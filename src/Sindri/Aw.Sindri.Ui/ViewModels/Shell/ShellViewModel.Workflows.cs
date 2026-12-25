@@ -62,6 +62,7 @@ internal sealed partial class ShellViewModel
             }
         };
         Workflows.SetViewsStalled(Health.Banner.IsStalled, Health.Banner.Rebuild);
+        Health.OnTick(Workflows.Age);
         var seen = 0L;
         Health.Follow((url, token) =>
         {

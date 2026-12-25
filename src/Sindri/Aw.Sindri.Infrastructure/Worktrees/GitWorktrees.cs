@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -47,8 +47,8 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         string[] add = plan.BranchExists
-            ? ["worktree", "add", request.Path, request.Branch]
-            : ["worktree", "add", "-b", request.Branch, request.Path, request.BaseCommit];
+            ? ["worktree", "add", "--quiet", request.Path, request.Branch]
+            : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
         var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
         if (made.Exit == 0)
         {
@@ -132,11 +132,9 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
                 : SindriErrors.WorktreeGitFailed.With($"git worktree remove {path} failed: {Reason(removed)}");
         }
 
+        // why no prune: git has dropped this tree's registration, and a prune would also drop that of any other tree whose folder is away just now
         _ = _repos.TryRemove(Normal(path), out _);
-        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], CancellationToken.None).ConfigureAwait(false);   // why: the tree is gone, so the remove is finished for a caller that left too
-        return pruned.Exit == 0
-            ? Results.Ok()
-            : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repository}: {Reason(pruned)}");
+        return Results.Ok();
     }
 
     /// <summary>
@@ -234,6 +232,11 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
             return SindriErrors.WorktreeGitFailed.With($"{request.Path} is listed as a worktree but its directory is gone and can't be pruned (is it locked?)");
         }
 
+        if (HalfMadeWorktree.Why(found.Path) is { } halfMade)
+        {
+            return SindriErrors.WorktreeGitFailed.With(halfMade);
+        }
+
         return found.Branch == HeadsPrefix + request.Branch && found.Head == request.BaseCommit
             ? new WorktreeCheckout(request.Path, found.Head, request.Branch)
             : SindriErrors.WorktreeConflict.With($"{request.Path} is already a worktree of {found.Branch ?? "a detached HEAD"} at {found.Head}, not of {request.Branch} at {request.BaseCommit}");
@@ -263,38 +266,4 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
     private static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
-
-    /// <summary>The entries of 'git worktree list --porcelain': blocks of 'worktree', 'HEAD' and 'branch' (or 'detached') lines separated by blank lines.</summary>
-    private static List<Listed> Parse(string porcelain)
-    {
-        var entries = new List<Listed>();
-        foreach (var block in porcelain.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
-        {
-            string? path = null, head = null, branch = null;
-            foreach (var line in block.Split('\n'))
-            {
-                if (line.StartsWith("worktree ", StringComparison.Ordinal))
-                {
-                    path = line["worktree ".Length..];
-                }
-                else if (line.StartsWith("HEAD ", StringComparison.Ordinal))
-                {
-                    head = line["HEAD ".Length..];
-                }
-                else if (line.StartsWith("branch ", StringComparison.Ordinal))
-                {
-                    branch = line["branch ".Length..];
-                }
-            }
-
-            if (path is not null)
-            {
-                entries.Add(new Listed(path, head ?? string.Empty, branch));
-            }
-        }
-
-        return entries;
-    }
-
-    private sealed record Listed(string Path, string Head, string? Branch);
 }

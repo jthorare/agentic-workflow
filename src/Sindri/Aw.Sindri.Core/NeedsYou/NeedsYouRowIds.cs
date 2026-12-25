@@ -28,6 +28,12 @@ public static class NeedsYouRowIds
     /// <returns>The id.</returns>
     public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-notify:{run.Value}:{node.Value}");
 
+    /// <summary>The row id of an agent node's waiting line (issue 6245): apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="node">The node.</param>
+    /// <returns>The id.</returns>
+    public static NeedsYouRowId WorkflowWaiting(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-waiting:{run.Value}:{node.Value}");
+
     /// <summary>The row id of a failed run: one row per run.</summary>
     /// <param name="run">The run.</param>
     /// <returns>The id.</returns>

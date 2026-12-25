@@ -148,6 +148,20 @@ public sealed class TmuxPaneSizeTests : IDisposable
         Assert.Equal(string.Empty, _tmux.Run("show-options", "-w", "-v", "-t", Session, "window-size")?.Trim());
     }
 
+    [Theory]
+    [InlineData(false, true, "45 30")]
+    [InlineData(true, false, "120 36")]
+    public async Task What_the_pane_says_about_resizing_is_what_a_size_does(bool foreign, bool resizable, string after)
+    {
+        await (await Open()).DisposeAsync();
+        using var source = Source(foreign);
+        await using var pane = await View(source);
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        Assert.Equal((resizable, after), (pane.Resizable, Size()));
+    }
+
     [Fact]
     public async Task Closing_gives_the_size_back_while_the_control_client_stays_attached()
     {
