@@ -42,70 +42,27 @@ internal static class ProjectSourceText
     /// <returns>One chip text each.</returns>
     internal static IReadOnlyList<string> Chips(IReadOnlyList<ProjectBranchView>? branches, IReadOnlyList<string>? items) => [.. Lines(branches), .. items ?? []];
 
-    /// <summary>The GitHub tree or branch-search links in <paramref name="links"/> paired with the branch chip text each names (#4564).</summary>
-    /// <param name="links">The saved links.</param>
-    /// <returns>Each matched branch and link pair in order.</returns>
-    internal static IReadOnlyList<(string Branch, string Url)> BranchesFromLinks(IReadOnlyList<string> links)
-    {
-        List<(string Branch, string Url)> found = [];
-        foreach (var link in links)
-        {
-            var trimmed = link.Trim();
-            if (BranchFromLink(trimmed) is { } branch)
-            {
-                found.Add((branch, trimmed));
-            }
-        }
-
-        return found;
-    }
-
-    private static string? BranchFromLink(string url)
-    {
-        if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0)
-        {
-            return null;
-        }
-
-        string[] parts = [.. uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString)];
-        return parts is [{ Length: > 0 } owner, { Length: > 0 } name, ..] ? BranchOf(owner + "/" + name, parts[2..], uri.Query) : null;
-    }
-
-    private static string? BranchOf(string repo, string[] rest, string query)
-    {
-        const string Query = "?query=";
-        if (query.Length == 0)
-        {
-            return rest is ["tree", _, ..] ? repo + ":" + string.Join('/', rest[1..]) : null;
-        }
-
-        var prefix = query.StartsWith(Query, StringComparison.Ordinal) && !query.Contains('&', StringComparison.Ordinal) ? Uri.UnescapeDataString(query[Query.Length..]) : string.Empty;
-        return rest is ["branches", "all"] && prefix.Length > 0 ? repo + ":" + prefix + "*" : null;
-    }
-
     /// <summary>Reads the branches field.</summary>
     /// <param name="text">The field, one branch per line.</param>
     /// <returns>The branches (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<ProjectBranchView> Branches(string text)
     {
-        var lines = Split(text);
-        if (lines.Length > Max)
-        {
-            return Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(lines.Length));
-        }
-
         var branches = new List<ProjectBranchView>();
-        foreach (var line in lines)
+        var seen = new HashSet<(string Repo, string Name, bool Prefix)>();
+        foreach (var line in Split(text))
         {
             if (One(line) is not { } branch)
             {
                 return Bad<ProjectBranchView>(Labels.ProjectBranchLineBad(line));
             }
 
-            branches.Add(branch);
+            if (seen.Add((branch.Repo.ToUpperInvariant(), branch.Name, branch.Prefix)))
+            {
+                branches.Add(branch);
+            }
         }
 
-        return new Reading<ProjectBranchView>(branches, Problem: null);
+        return branches.Count > Max ? Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(branches.Count)) : new Reading<ProjectBranchView>(branches, Problem: null);
     }
 
     /// <summary>Reads the items field.</summary>
@@ -113,10 +70,10 @@ internal static class ProjectSourceText
     /// <returns>The ids (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<string> Items(string text)
     {
-        var lines = Split(text);
-        return lines.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(lines.Length))
-            : lines.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
-            : new Reading<string>(lines, Problem: null);
+        string[] unique = [.. Split(text).Distinct(StringComparer.Ordinal)];
+        return unique.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(unique.Length))
+            : unique.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
+            : new Reading<string>(unique, Problem: null);
     }
 
     private static string[] Split(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

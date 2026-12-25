@@ -120,4 +120,40 @@ public sealed class ProjectLinkRefusalTests
         Assert.StartsWith("items:", error.Message, StringComparison.Ordinal);
         Assert.Contains("21 entries (at most 20)", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void RefilledFromLinks_names_valid_tree_and_search_links_deduped_and_skips_invalid_refs()
+    {
+        var edit = new ProjectEdit(
+            Links:
+            [
+                "https://github.com/acme/api/tree/feat/x",
+                "https://github.com/ACME/API/tree/feat/x",
+                "https://github.com/acme/api/branches/all?query=fix/",
+                "https://github.com/acme/api/tree/bad..name",
+                "https://example.com/docs",
+            ],
+            Branches: []);
+
+        var moved = ProjectDecisions.RefilledFromLinks(project: null, edit);
+
+        Assert.Equal(
+            [
+                new ProjectBranchFromLink("acme/api:feat/x", "https://github.com/acme/api/tree/feat/x"),
+                new ProjectBranchFromLink("acme/api:fix/*", "https://github.com/acme/api/branches/all?query=fix/"),
+            ],
+            moved);
+    }
+
+    [Fact]
+    public void RefilledFromLinks_finds_an_unchanged_tree_link_stored_on_the_project_and_returns_null_when_branches_not_cleared()
+    {
+        var row = new ProjectAttachedRow(ProjectRows.HandMadeId, Linear: null, "Kitchen", State: null, Links: [TreeOf("feat/x")], Notes: null, Target: null, Version: 1, _now, FinishedAt: null, _now, Sequence: 1, [Branch("feat/x")]);
+
+        var moved = ProjectDecisions.RefilledFromLinks(row, new ProjectEdit(Branches: []));
+        var notCleared = ProjectDecisions.RefilledFromLinks(row, new ProjectEdit(Links: [TreeOf("feat/x")], Branches: [Branch("feat/x")]));
+
+        Assert.Equal([new ProjectBranchFromLink("acme/api:feat/x", TreeOf("feat/x"))], moved);
+        Assert.Null(notCleared);
+    }
 }

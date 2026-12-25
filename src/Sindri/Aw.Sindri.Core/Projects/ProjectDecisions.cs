@@ -84,6 +84,16 @@ public static partial class ProjectDecisions
                 Branches: ProjectSourceRules.Clean(split.Branches), Items: ProjectSourceRules.Clean(split.Items));
     }
 
+    /// <summary>Branches that an emptied branch list got back from GitHub tree or branch-search links in the same change (#4564); null when none.</summary>
+    /// <param name="project">The project as the view held it before the change, or null.</param>
+    /// <param name="edit">The change that was accepted.</param>
+    /// <returns>The distinct valid branches named by links, or null.</returns>
+    public static IReadOnlyList<ProjectBranchFromLink>? RefilledFromLinks(ProjectAttachedRow? project, ProjectEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        return ProjectLinks.Refilled(project, edit);
+    }
+
     /// <summary>Removes an attached or hand-made project that is still at the version the owner saw.</summary>
     /// <param name="command">The command's id.</param>
     /// <param name="id">The project the owner named.</param>
