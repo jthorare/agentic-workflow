@@ -278,7 +278,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
 
-        Assert.Equal("Try the queue", Named<TextBlock>(window, "ItemTitle").Text);
+        Assert.Equal("Try the queue", Named<TextBlock>(window, "SheetSubjectText").Text);
         Assert.False(Visible(window, "ItemIdText"));   // 456-3: the raw id waits behind Details too, with Copy
         Assert.False(Visible(window, "ItemVersion"));   // F3: who made it, the version and the run's address wait behind Details
         shell.Item.DetailsOpen = true;
