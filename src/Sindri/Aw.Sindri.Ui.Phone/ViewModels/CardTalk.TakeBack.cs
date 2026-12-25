@@ -22,7 +22,7 @@ internal sealed partial class CardTalk
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry || !IsSafe(entry))
+        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
         {
             return;
         }
@@ -169,7 +169,8 @@ internal sealed partial class CardTalk
         Forget(id);
         if (own is not null)
         {
-            GiveBack(own, id);
+            // why: what Sindri stored is what would have gone to the agent, so it wins over what this phone remembers
+            GiveBack(whole is { Length: > 0 } ? whole : own, id);
         }
         else
         {

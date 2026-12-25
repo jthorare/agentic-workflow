@@ -16,11 +16,7 @@ internal sealed partial class CardTalk
     private static bool IsPhone(string from) => from.Length == 0 || Is(from, "phone");
 
     private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), TextOf(waiting), SenderOf(waiting.From), IsSafe(waiting), new PhoneCommand(() => TakeBack(waiting.ReplyId)));
-
-    // why: of a reply this phone doesn't hold, a read tells only the start, so one tap could destroy the rest
-    private bool IsSafe(CardReplyWaitingView waiting) =>
-        _queued.ContainsKey(waiting.ReplyId) || _try.Text(waiting.ReplyId) is not null || (waiting.Text.Length > 0 && !IsCut(waiting.Text));
+        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), TextOf(waiting), SenderOf(waiting.From), CanTakeBack: true, new PhoneCommand(() => TakeBack(waiting.ReplyId)));
 
     // why: what Sindri holds is what goes to the agent, so it wins over what this phone remembers
     private string? TextOf(CardReplyWaitingView waiting)

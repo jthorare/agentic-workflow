@@ -22,7 +22,9 @@ internal static class CardLabels
 
     internal const string Sent = "Your reply was sent. Look at the agent's terminal to see that it arrived.";
 
-    internal const string Released = "Released. Nothing was sent. If the agent didn't get your last reply, send it again.";
+    internal const string Released = "Released. Sindri has no proof that your last reply arrived. If the agent didn't get it, send it again.";
+
+    internal const string Unlisted = "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again.";
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 

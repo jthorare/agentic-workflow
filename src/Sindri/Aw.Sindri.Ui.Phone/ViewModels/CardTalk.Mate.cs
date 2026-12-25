@@ -31,12 +31,6 @@ internal sealed partial class CardTalk
         var reply = read.Reply ?? new();
         var listed = (reply.Waiting ?? []).Select(static w => w.ReplyId).ToHashSet(StringComparer.Ordinal);
         CardSeatWaitingView[] more = [.. new CardSeat(_wakeOff ? null : read.Agent).Waiting.Where(w => !listed.Contains(w.RequestId))];
-        foreach (var own in more.Where(static w => IsPhone(w.Source) && w.Text.Length > 0))
-        {
-            // why: the seat tells the whole text, so a long message of this phone can be taken back without losing its end
-            _ = _queued.TryAdd(own.RequestId, own.Text);
-        }
-
         return more.Length == 0 ? read : read with { Reply = reply with { Waiting = [.. reply.Waiting ?? [], .. more.Select(static w => new CardReplyWaitingView(w.RequestId, string.Empty, FirstPart(w.Text), w.Source))] } };
     }
 
