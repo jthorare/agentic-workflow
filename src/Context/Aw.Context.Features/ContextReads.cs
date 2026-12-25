@@ -36,22 +36,16 @@ internal sealed class ContextReads(
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
     {
-        var stored = new List<StoredRecord>();
-        foreach (var key in keys.Distinct())
+        var read = await pulls.GetMany(keys, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            var record = await pulls.Get(key, cancellationToken).ConfigureAwait(false);
-            if (record.IsError)
-            {
-                return record.Error;
-            }
-
-            if (record.Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
-            {
-                stored.Add(pull);
-            }
+            return read.Error;
         }
 
-        return stored;
+        var found = read.Value.ToDictionary(static r => r.Key);
+        return keys.Distinct().Select(key => found.GetValueOrDefault(key)).OfType<StoredRecord>()
+            .Where(pull => pull is { Kind: RecordKind.Pr, RemovedAt: null } && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
+            .ToList();
     }
 
     public ValueTask<Result<IReadOnlyList<RepoHead>>> Heads(ContextScope scope, CancellationToken cancellationToken) => heads.Handle(new MapHeadsRequest(scope), cancellationToken);

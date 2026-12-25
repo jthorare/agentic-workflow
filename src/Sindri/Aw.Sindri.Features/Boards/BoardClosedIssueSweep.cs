@@ -81,7 +81,7 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return allBoards.Error;
         }
 
-        var active = ran.Where(static r => IsActive(r.Status)).Select(static r => CardBoundRun.CardOf(r.Trigger)).ToHashSet();
+        var active = ran.Where(static r => RunWords.IsActive(r.Status)).Select(static r => CardBoundRun.CardOf(r.Trigger)).ToHashSet();
         var boards = allBoards.Value.Where(static b => !b.Archived && b.Assignee is null).ToDictionary(static b => b.Id);
         return all
             .Where(c => !c.Archived && !c.HandsOff && boards.ContainsKey(c.Board) && !active.Contains(c.Id))
@@ -139,11 +139,6 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
     // the owner took the card over, or another writer changed it, since the read
     private static bool IsLater(Error error) =>
         string.Equals(error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.CardConflict.Code, StringComparison.Ordinal);
-
-    private static bool IsActive(string status) =>
-        string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Queued), StringComparison.Ordinal);
 
     private sealed record Candidate(BoardCardRow Card, BoardRow Board);
 }

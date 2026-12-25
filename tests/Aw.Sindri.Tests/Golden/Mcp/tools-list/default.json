@@ -966,7 +966,7 @@
   },
   {
     "name": "board_card_upsert",
-    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1015,6 +1015,45 @@
       "required": [
         "board",
         "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_details",
+    "description": "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "notes": {
+          "type": "string",
+          "description": "The card's notes, at most 8000 characters"
+        },
+        "priority": {
+          "type": "string",
+          "description": "A priority word, at most 300 characters"
+        },
+        "due": {
+          "type": "string",
+          "description": "A due date, at most 300 characters"
+        },
+        "labels": {
+          "type": "string",
+          "description": "Labels, at most 300 characters"
+        }
+      },
+      "required": [
+        "card"
       ]
     },
     "annotations": {
@@ -1499,6 +1538,36 @@
       "required": [
         "card"
       ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "repo_list",
+    "description": "List the repos of the Sindri profile with each one's name and checkout path. board_create takes a name.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "linear_team_list",
+    "description": "List the Linear teams the Sindri profile picks, with each key and name, and where the Linear keys stand. Names are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
     },
     "annotations": {
       "readOnlyHint": true,

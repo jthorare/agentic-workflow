@@ -49,7 +49,7 @@ public sealed class SnapshotTerminalPaneLocatorTests
         Assert.Equal("SND-AGENT-020", found.Match(static _ => string.Empty, static error => error.Code));
     }
 
-    [Theory]
+    [Theory, Trait("Lane", "unit")]
     [InlineData("tmux", "SND-SESSION-003", "SND-AGENT-020")]
     [InlineData("processes", "SND-SESSION-003", "SND-AGENT-020")]
     [InlineData("unix-sockets", "SND-SESSION-001", "SND-AGENT-020")]
@@ -67,7 +67,7 @@ public sealed class SnapshotTerminalPaneLocatorTests
         Assert.Equal(expected, found.Match(static _ => string.Empty, static error => error.Code));
     }
 
-    [Theory]
+    [Theory, Trait("Lane", "unit")]
     [InlineData(true)]
     [InlineData(false)]   // tmux's own timeout and its skip window fail the read without a problem row
     public async Task A_listed_tmux_session_with_no_pane_is_not_said_to_have_none(bool noted)
