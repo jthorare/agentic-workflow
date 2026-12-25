@@ -131,10 +131,19 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var sessions = detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
+        return Pick(listed.Value, run?.Id.Value, detail.Links);
+    }
+
+    /// <summary>The live launch a card's reply goes to, or null.</summary>
+    /// <param name="launches">Every launch.</param>
+    /// <param name="run">The card's open run, or null.</param>
+    /// <param name="links">The card's links.</param>
+    internal static LaunchRow? Pick(IReadOnlyList<LaunchRow> launches, string? run, IReadOnlyList<BoardCardLinkView> links)
+    {
+        var sessions = links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
             .Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
-        var live = listed.Value.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
-        return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
+        var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
+        return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal)))
             ?? live.Find(l => sessions.Contains(LaunchSessionName.For(l.Id))
                 || (l.SessionId is { } known && sessions.Contains(known.Value))
                 || (l.ReportedSessionId is { } reported && sessions.Contains(reported.Value)));

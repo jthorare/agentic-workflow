@@ -10,3 +10,5 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks
+Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks.Link(Aw.Sindri.Core.Graph.Runs.WorkflowRun! run, Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.AgentId agent, string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
