@@ -130,6 +130,13 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     /// <summary>True on the list of workflows.</summary>
     public bool IsList => _level == Level.List;
 
+    /// <summary>Words the shown runs' "N ago" again from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        Runs.Age();
+        Run.Age();
+    }
+
     /// <summary>True on one workflow's runs.</summary>
     public bool IsRuns => _level == Level.Runs;
 

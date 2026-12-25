@@ -153,7 +153,7 @@ Line spec Appendix D and LN-WF9. Every key is optional and applies on save. A pr
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `workflow` | object (`judge`) | no | none | A repo's override of the box `workflow:` settings. Only `workflow.judge.providers` and `workflow.judge.parallel` are read: the repo's value wins over the box's for items in that repo (see `judge` above) |
+| `workflow` | object (`judge`, `agentRules`) | no | none | A repo's override of the box `workflow:` settings, read from `workflow.judge.providers`, `workflow.judge.parallel` and `workflow.agentRules`. The repo's judge value wins over the box's for items in that repo (see `judge` above). `workflow.agentRules` is text of at most 4000 characters: your rules for agent steps in this repo, such as a shared build lock or which projects to build. It ends the first message of every `run_agent` session in the repo, so a task no longer has to repeat them. A `run_skill` session gets none: its first message is the skill's one command line, and text after it would become the skill's arguments. Put rules a skill needs in the repo's instruction file. It adds to the step's brief and allows no push or other write. Rules that belong to everybody who works in the repo go into the repo's instruction file instead |
 
 ### `workflow.forge`
 

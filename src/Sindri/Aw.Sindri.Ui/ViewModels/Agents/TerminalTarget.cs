@@ -41,4 +41,7 @@ internal sealed record TerminalTarget
 
     /// <summary>The command that resumes the session; empty when none is known.</summary>
     public string ResumeCommand { get; init; } = string.Empty;
+
+    /// <summary>The session ref "Jump to it" asks for, where <see cref="Key"/> is not one.</summary>
+    public string JumpSession { get; init; } = string.Empty;
 }
