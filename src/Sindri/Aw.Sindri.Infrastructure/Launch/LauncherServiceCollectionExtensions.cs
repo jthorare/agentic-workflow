@@ -34,6 +34,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
             .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()), sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))   // issue 5895
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
+            .AddSingleton<ILaunchTerminal>(static sp => new TmuxLaunchTerminal(sp.GetRequiredService<TmuxSessionHost>()))   // issue 6168
             .AddSingleton<NoSessionHost>()
             .AddSingleton(sp => T3Options(sp, environment))
             .AddSingleton(static sp => new T3Credentials(sp.GetRequiredService<T3Options>(), sp.GetRequiredService<TimeProvider>()))
