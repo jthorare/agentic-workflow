@@ -40,4 +40,8 @@ public sealed record SessionRow(
     /// <summary>What the sandbox says about the session (sandbox spec §8); null, and left out, for a session whose launch was not sandboxed or that has no launch of Sindri's.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Sandbox.SessionSandbox? Sandbox { get; init; }
+
+    /// <summary>Why a non-asking session still needs the owner (#3082: limited or at the recycle mark); null (and omitted) when none applies.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionNeedsYou? NeedsYou { get; init; }
 }

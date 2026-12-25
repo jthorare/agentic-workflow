@@ -702,3 +702,21 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+Aw.Sindri.Core.Sessions.SessionNeedsYou
+Aw.Sindri.Core.Sessions.SessionNeedsYou.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionNeedsYou!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Deconstruct(out string! Kind, out int Rank, out string! Reason) -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Equals(Aw.Sindri.Core.Sessions.SessionNeedsYou? other) -> bool
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Kind.get -> string!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Kind.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Rank.get -> int
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Rank.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Reason.get -> string!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Reason.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.SessionNeedsYou(string! Kind, int Rank, string! Reason) -> void
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.ToString() -> string!
+static Aw.Sindri.Core.Sessions.SessionNeedsYou.operator !=(Aw.Sindri.Core.Sessions.SessionNeedsYou? left, Aw.Sindri.Core.Sessions.SessionNeedsYou? right) -> bool
+static Aw.Sindri.Core.Sessions.SessionNeedsYou.operator ==(Aw.Sindri.Core.Sessions.SessionNeedsYou? left, Aw.Sindri.Core.Sessions.SessionNeedsYou? right) -> bool
+Aw.Sindri.Core.Sessions.SessionRow.NeedsYou.get -> Aw.Sindri.Core.Sessions.SessionNeedsYou?
+Aw.Sindri.Core.Sessions.SessionRow.NeedsYou.init -> void

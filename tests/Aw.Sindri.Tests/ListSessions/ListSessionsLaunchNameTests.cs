@@ -19,7 +19,7 @@ public sealed class ListSessionsLaunchNameTests
     private readonly SessionsRig _r = new();
 
     private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, _r.Base.Clock,
-        new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), new ListSessionsBoardScope(new ViewsHarness().Views));
+        new ListSessionsFacts(new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), _r.Home), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private GetSessionService Sheet() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()));
 

@@ -14,6 +14,15 @@ internal static partial class Labels
     /// <summary>The pinned group of the asking rows (#3082).</summary>
     internal const string NeedsYouGroup = "Needs you";
 
+    /// <summary>The group of running sessions not launched by Sindri (#3082).</summary>
+    internal const string WorkingGroup = "Working";
+
+    /// <summary>The group of idle sessions not launched by Sindri (#3082).</summary>
+    internal const string IdleGroup = "Idle";
+
+    /// <summary>The folded group of sessions whose host place is unknown (#3082).</summary>
+    internal const string OtherGroup = "Other";
+
     /// <summary>The page's footer: what the list can't show.</summary>
     internal const string CursorChatsNotShown = "Cursor IDE chats aren't shown";
 

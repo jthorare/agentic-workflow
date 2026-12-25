@@ -39,6 +39,9 @@ internal sealed class SessionsRig
     /// <summary>What the plan-file and cgroup reader answers for a sandboxed launch.</summary>
     public FakeSessionSandboxes Sandboxes { get; } = new();
 
+    /// <summary>The Home view holding open lane-recycle and agent-limited rows (#3082).</summary>
+    public InMemoryHomeView Home { get; } = new();
+
     /// <summary>A launches view whose every read fails, as a locked or half-rebuilt views.db does.</summary>
     public sealed class UnreadableLaunches : ILaunchViews
     {
