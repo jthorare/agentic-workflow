@@ -13,7 +13,7 @@ public static class PlanArgvPaths
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(argv);
-        var hidden = argv.FirstOrDefault(a => IsPath(a) && Hidden(plan, a));
+        var hidden = argv.FirstOrDefault(a => IsPath(a) && Hidden(plan.Mounts, a));
         return hidden is null
             ? null
             : SandboxRefusal.For(SindriErrors.LaunchUnconfinable, SandboxReasons.PathHidden, $"the agent is given the path {hidden}, which the sandbox hides (fix: put the file where the plan binds it)");
@@ -24,9 +24,9 @@ public static class PlanArgvPaths
         argument.Length > 1 && argument[0] == '/' && !argument.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
 
     // The last mount over the path decides. A tmpfs or a deny hides it; /run is the sandbox's own empty directory (the net sockets), and a path no mount names is the sandbox's own root or /tmp.
-    private static bool Hidden(SandboxPlan plan, string path)
+    internal static bool Hidden(IReadOnlyList<PlanMount> mounts, string path)
     {
-        var covering = plan.Mounts.LastOrDefault(m => string.Equals(m.Path, path, StringComparison.Ordinal) || path.StartsWith(m.Path + "/", StringComparison.Ordinal));
+        var covering = mounts.LastOrDefault(m => string.Equals(m.Path, path, StringComparison.Ordinal) || path.StartsWith(m.Path + "/", StringComparison.Ordinal));
         if (covering is null)
         {
             return false;

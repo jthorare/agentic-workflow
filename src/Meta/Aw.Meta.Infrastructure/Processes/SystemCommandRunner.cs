@@ -13,6 +13,8 @@ namespace Aw.Meta.Infrastructure.Processes;
 /// </summary>
 internal sealed partial class SystemCommandRunner : ICommandRunner
 {
+    private delegate void Sink(ReadOnlySpan<char> chunk);
+
     private readonly TimeSpan _drainGrace;
     private readonly TimeSpan _termGrace;
 
@@ -88,33 +90,44 @@ internal sealed partial class SystemCommandRunner : ICommandRunner
     {
         using var stopPumping = new CancellationTokenSource();
         var reading = Task.CompletedTask;
+        var output = Task.CompletedTask;
         try
         {
             var stdout = new TailBuffer(request.TailCharacters);
             var stderr = new TailBuffer(request.TailCharacters);
             process.StandardInput.Close();
 #pragma warning disable CA2025 // awaited in the finally below, before the caller disposes the process and stopPumping goes out of scope
-            reading = Task.WhenAll(
-                Pump(process.StandardOutput, stdout, log, stopPumping.Token), Pump(process.StandardError, stderr, log, stopPumping.Token));
+            var filter = request.KeepStdoutLine is { } keep ? new LineFilter(stdout, keep) : null;
+            output = Pump(process.StandardOutput, filter is null ? stdout.Append : filter.Append, log, stopPumping.Token);
+            reading = Task.WhenAll(output, Pump(process.StandardError, stderr.Append, log, stopPumping.Token));
 #pragma warning restore CA2025
             var timedOut = await Wait(process, request, request.Timeout, cancellationToken).ConfigureAwait(false);
             _ = await Task.WhenAny(reading, Task.Delay(_drainGrace, CancellationToken.None)).ConfigureAwait(false);
-            return new CommandResult(timedOut ? -1 : process.ExitCode, stdout.ToString(), stderr.ToString(), timedOut);
+            // Stopped and awaited before the result is read, so no pump still writes a buffer; an output not at its end is marked
+            var cut = !output.IsCompletedSuccessfully;
+            await StopReading(stopPumping, reading).ConfigureAwait(false);
+            filter?.Finish();
+            return new CommandResult(timedOut ? -1 : process.ExitCode, stdout.ToString(), stderr.ToString(), timedOut) { StdoutCut = cut };
         }
         finally
         {
-            // A grandchild can keep the pipes open after the command ended: after the grace the pumps are cancelled and
-            // awaited, so none still reads the process's streams or writes the log once the caller disposes them.
-            await stopPumping.CancelAsync().ConfigureAwait(false);
-            try
-            {
-                await reading.ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is OperationCanceledException or IOException or ObjectDisposedException)
-            {
-                // The output a grandchild produced after the grace is dropped, and a pump that failed (a log that can't
-                // be written, a pipe that closed) loses output only: the command's own result stands.
-            }
+            await StopReading(stopPumping, reading).ConfigureAwait(false);
+        }
+    }
+
+    // A grandchild can keep the pipes open after the command ended: after the grace the pumps are cancelled and awaited, so none
+    // still reads the process's streams or writes the log once the caller disposes them.
+    private static async Task StopReading(CancellationTokenSource stopPumping, Task reading)
+    {
+        await stopPumping.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await reading.ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            // The output a grandchild produced after the grace is dropped, and a pump that failed (a log that can't
+            // be written, a pipe that closed) loses output only: the command's own result stands.
         }
     }
 
@@ -242,16 +255,13 @@ internal sealed partial class SystemCommandRunner : ICommandRunner
         }
     }
 
-    private static async Task Pump(StreamReader reader, TailBuffer tail, StreamWriter? log, CancellationToken stop)
+    private static async Task Pump(StreamReader reader, Sink keep, StreamWriter? log, CancellationToken stop)
     {
         var buffer = new char[4096];
         int read;
         while ((read = await reader.ReadAsync(buffer.AsMemory(), stop).ConfigureAwait(false)) > 0)
         {
-            lock (tail)
-            {
-                tail.Append(buffer.AsSpan(0, read));
-            }
+            keep(buffer.AsSpan(0, read));
 
             if (log is not null)
             {

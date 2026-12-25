@@ -66,7 +66,7 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
 
     private GetWorkflowResponse Respond(WorkflowRecord record, WorkflowRevision shown, WorkflowRevision newest, WorkflowRevision running, TestedView? tested) =>
         new(record.Id, record.Slug, record.Name, shown.Revision, record.ActiveRevision, record.LatestRevision, record.ArchivedAt, record.CreatedBy,
-            newest.CreatedBy, newest.CreatedAt, shown.SpecHash, SpecJson(shown.Spec), WorkflowPositions.Of(shown.Spec), [.. shown.Spec.Nodes.Select(Summary)],
+            newest.CreatedBy, newest.CreatedAt, shown.SpecHash, SpecJson(shown.Spec), WorkflowPositions.Of(shown.Spec), PayloadReads.Of(shown.Spec), [.. shown.Spec.Nodes.Select(Summary)],
             WorkflowNextRun.Of(record, running.Spec, clock.GetUtcNow()), tested);
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)

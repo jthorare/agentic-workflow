@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowBlocks;
@@ -59,12 +60,16 @@ internal static class WfReadText
         return text.ToString();
     }
 
-    internal static string Runs(ListWorkflowRunsResponse answer)
+    /// <summary>The runs, a line each, or a sentence when there are none.</summary>
+    /// <param name="answer">The route's answer.</param>
+    /// <param name="filter">The filter flags as typed ('--status failed'), or empty when none was set.</param>
+    /// <returns>The text to print.</returns>
+    internal static string Runs(ListWorkflowRunsResponse answer, string filter)
     {
         ArgumentNullException.ThrowIfNull(answer);
         if (answer.Runs.Count == 0)
         {
-            return $"No runs of {answer.Slug.Value} yet.\n";
+            return filter.Length == 0 ? $"No runs of {answer.Slug.Value} yet.\n" : $"No runs of {answer.Slug.Value} match {filter}.\n";
         }
 
         var text = new StringBuilder();
@@ -94,6 +99,10 @@ internal static class WfReadText
         foreach (var node in answer.Nodes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
+            if (node.Raw is { } raw && raw.Contains(AgentTerminalText.Heading, StringComparison.Ordinal))
+            {
+                _ = text.Append("  | ").Append(raw.Replace("\n", "\n  | ", StringComparison.Ordinal)).Append('\n');
+            }
         }
 
         return text.ToString();
