@@ -45,7 +45,7 @@ internal sealed partial class LinkKeeper
     // Null: it was given up.
     private async ValueTask<ProbeResult?> ProbeUnlessMoved(LiveLink live, int round, CancellationToken stop)
     {
-        var again = Volatile.Read(ref _kick).Task;
+        var again = KickFromHere();
         var asking = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var asked = Probe(live, asking.Token).AsTask();
         try
@@ -55,7 +55,7 @@ internal sealed partial class LinkKeeper
                 return null;
             }
 
-            // why: the wait above took the kick of a "check now" that came meanwhile, so that check is asked for again
+            // why: the wait above took the kick of a "check now" that came after this check began, so that check is asked for again
             if (again.IsCompleted)
             {
                 Wake();
@@ -67,6 +67,19 @@ internal sealed partial class LinkKeeper
         {
             _ = GiveUp(asked, asking);
         }
+    }
+
+    // The kick that a "check now" from here on sets. One that is set already is taken: the check that begins now answers it, so a "check now" and
+    // the timer that are due together make one check and at most one miss.
+    private Task KickFromHere()
+    {
+        var kick = Volatile.Read(ref _kick);
+        if (kick.Task.IsCompleted)
+        {
+            _ = Interlocked.CompareExchange(ref _kick, NewKick(), kick);
+        }
+
+        return Volatile.Read(ref _kick).Task;
     }
 
     // Cancels a check and doesn't wait for it: one that ignores that must hold up nothing. Whatever it ends with is dropped.
