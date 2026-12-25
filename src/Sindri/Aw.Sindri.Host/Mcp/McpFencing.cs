@@ -3,8 +3,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
-using Aw.Sindri.Core.Boards;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Host.Mcp;
 
