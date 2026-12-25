@@ -91,7 +91,7 @@ public sealed class LinearWorkStatesTests
 
         var work = await _f.Shown(Token);
 
-        Assert.Equal(("Linear sync failing since 22:05 (SND-LINEAR-010)", false), (work.FeedText, work.IsSindriDown));
+        Assert.Equal(("Linear sync is failing.", "Since 22:05 · SND-LINEAR-010", false), (work.StripReason, work.StripDetail, work.IsSindriDown));
         Assert.Equal(3, work.Mine.Rows.Count);
     }
 
@@ -100,7 +100,7 @@ public sealed class LinearWorkStatesTests
     {
         var work = await _f.Shown(Token);
 
-        Assert.Equal((string.Empty, string.Empty), (work.FeedText, work.UpdatingText));
+        Assert.Equal((string.Empty, string.Empty), (work.StripReason, work.UpdatingText));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class LinearWorkStatesTests
 
         Assert.Equal((true, "as of 00:00", 3), (work.IsSindriDown, work.AsOfText, work.Mine.Rows.Count));
         Assert.Equal("Sindri isn't answering", ViewModels.Labels.LinearSindriDown);
-        Assert.Equal(string.Empty, work.FeedText);
+        Assert.Equal(string.Empty, work.StripReason);
     }
 
     [Fact]

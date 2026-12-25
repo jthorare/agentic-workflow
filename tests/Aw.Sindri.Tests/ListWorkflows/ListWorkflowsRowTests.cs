@@ -83,6 +83,70 @@ public sealed class ListWorkflowsRowTests
         Assert.Equal(new WorkflowLastRun(WorkflowRunId.Of(WorkflowSlug.From("w"), 1, 2), "failed", _now.AddMinutes(-3)), row.LastRun);
     }
 
+    [Theory]
+    [InlineData("stopped", "stopped")]
+    [InlineData("nothing", "nothing")]
+    [InlineData("later", "other")]
+    [InlineData("done", null)]
+    public async Task The_last_run_says_when_it_did_not_do_the_work(string kind, string? told)
+    {
+        var id = WorkflowId.From("WF-00000000000000000000000000000001");
+        var spec = new GraphSpec(Version: 1, Name: "Plan", Description: null, Concurrency: null, Resources: null,
+            Nodes:
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, Config: [], OnFailure: null),
+                new GraphNode(NodeId.From("ended"), "run_outcome", Title: null, Config: [], OnFailure: null),
+            ],
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("ended"))]);
+        _ = (await _workflows.Create(id, WorkflowSlug.From("w"), spec, "owner", Token)).Value;
+        var run = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await _runs.RecordNodeRun(new NodeRun(run.Id, NodeId.From("ended"), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+
+        var row = (await _service.Handle(new ListWorkflowsRequest(), Token)).Value.Workflows.Single();
+
+        Assert.Equal((told, told), (row.LastRun?.Outcome, row.Recent[0].Outcome));
+    }
+
+    [Fact]
+    public async Task A_last_run_whose_revision_cannot_be_read_fails_the_list()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = (await _workflows.Save(id, 1, Spec("w", "manual", cron: null), "owner", Token)).Value;
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var service = new ListWorkflowsService(new RevisionCountingWorkflowStore(_workflows) { Broken = 1 }, _runs, _clock);
+
+        var listed = await service.Handle(new ListWorkflowsRequest(), Token);
+
+        Assert.True(listed.IsError);
+    }
+
+    [Fact]
+    public async Task A_last_run_whose_revision_no_longer_exists_is_listed_as_before()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = (await _workflows.Save(id, 1, Spec("w", "manual", cron: null), "owner", Token)).Value;
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var service = new ListWorkflowsService(new RevisionCountingWorkflowStore(_workflows) { Gone = 1 }, _runs, _clock);
+
+        var row = Assert.Single((await service.Handle(new ListWorkflowsRequest(), Token)).Value.Workflows);
+
+        Assert.Equal("succeeded", row.LastRun?.Status);
+        Assert.Null(row.LastRun?.Outcome);
+    }
+
+    [Fact]
+    public async Task The_last_runs_revision_is_not_read_again_when_the_row_already_has_it()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var store = new RevisionCountingWorkflowStore(_workflows);
+
+        _ = (await new ListWorkflowsService(store, _runs, _clock).Handle(new ListWorkflowsRequest(), Token)).Value;
+
+        Assert.Equal(1, store.RevisionReads);
+    }
+
     [Fact]
     public async Task The_strip_holds_the_newest_ten_runs_newest_first()
     {

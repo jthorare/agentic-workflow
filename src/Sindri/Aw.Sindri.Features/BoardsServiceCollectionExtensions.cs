@@ -30,7 +30,7 @@ internal static class BoardsServiceCollectionExtensions
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
-            .AddSingleton<CardRunIndex>().AddScoped<CardRunProgressReader>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
+            .AddSingleton<CardRunIndex>().AddScoped<CardRunProgressReader>().AddScoped<BoardPullReads>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
@@ -51,17 +51,18 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
             .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
+            .AddScoped<IValidator<ListBoardDefinitionsRequest>, AcceptAllValidator<ListBoardDefinitionsRequest>>().AddQuery<ListBoardDefinitionsRequest, ListBoardDefinitionsResponse, ListBoardDefinitionsService>().AddScoped<IValidator<ApplyBoardDefinitionRequest>, AcceptAllValidator<ApplyBoardDefinitionRequest>>().AddCommand<ApplyBoardDefinitionRequest, ApplyBoardDefinitionResponse, ApplyBoardDefinitionService>()
+            .AddScoped<IValidator<AnswerForOwnerRequest>, AcceptAllValidator<AnswerForOwnerRequest>>().AddCommand<AnswerForOwnerRequest, AnswerForOwnerResponse, AnswerForOwnerService>()
             .AddScoped<IValidator<SetBoardMergePermissionRequest>, AcceptAllValidator<SetBoardMergePermissionRequest>>().AddCommand<SetBoardMergePermissionRequest, SetBoardMergePermissionResponse, SetBoardMergePermissionService>().AddScoped<IValidator<SetCardMergePermissionRequest>, AcceptAllValidator<SetCardMergePermissionRequest>>().AddCommand<SetCardMergePermissionRequest, SetCardMergePermissionResponse, SetCardMergePermissionService>().AddScoped<IValidator<MergeCardRequest>, AcceptAllValidator<MergeCardRequest>>().AddCommand<MergeCardRequest, MergeCardResponse, MergeCardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
-            .AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddScoped<CardReplyRecords>()
+            .AddScoped<CardStatuses>().AddScoped<CardSubtasks>().AddScoped<BoardReading>().AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddScoped<CardReplyRecords>()
             .AddScoped<IValidator<ReplyToCardRequest>, AcceptAllValidator<ReplyToCardRequest>>().AddUngatedCommand<ReplyToCardRequest, ReplyToCardResponse, ReplyToCardService>()   // ungated: a terminal or workflow send must not hold the command gate
             .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
+            .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
-            .AddTrackerPorts()
-            .AddMateSlices()
-            .AddCollisionRadarAndSweep();
+            .AddTrackerPorts().AddMateSlices().AddCollisionRadarAndSweep();
     }
 
     /// <summary>The Mate's reads and its restart.</summary>

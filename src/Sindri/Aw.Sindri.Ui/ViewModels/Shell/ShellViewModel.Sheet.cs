@@ -7,8 +7,12 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The detail sheet and its subject (UI spec §3.3, §4.2): open, closed to the edge tab, reopened. <see cref="Navigate(DeepLink)"/> opens it.</summary>
 internal sealed partial class ShellViewModel
 {
-    /// <summary>True while the detail sheet is open.</summary>
-    public bool IsSheetOpen { get; private set; }
+    /// <summary>True while the detail sheet is open on the page shown: a sheet belongs to the page it opened on, and waits there while another shows.</summary>
+    public bool IsSheetOpen => _sheetOpened && _sheetPage == CurrentPage;
+
+    // Opened and not closed since, and the page it belongs to (issues 2792, 3086).
+    private bool _sheetOpened;
+    private PageId _sheetPage;
 
     /// <summary>The sheet's subject (the deep link's subject); kept after the sheet closes for the edge tab; empty before the first.</summary>
     public string SheetSubject => SheetLink?.Subject ?? string.Empty;
@@ -67,10 +71,7 @@ internal sealed partial class ShellViewModel
 #pragma warning restore IDE0072
 
     /// <summary>The edge tab shows when the sheet is closed and has a subject, over a visible page, on the page it was closed on.</summary>
-    public bool IsEdgeTabShown => !IsSheetOpen && HasEdgeTab && !IsSessionSheet && IsConnected && _edgeTabPage == CurrentPage;
-
-    // The page the sheet was closed on: the edge tab belongs to it and goes when the page is left.
-    private PageId? _edgeTabPage;
+    public bool IsEdgeTabShown => !_sheetOpened && HasEdgeTab && !IsSessionSheet && IsConnected && _sheetPage == CurrentPage;
 
     /// <summary>True while the sheet shows its "not served yet" placeholder: until a lane's content claims the link's kind.</summary>
 #pragma warning disable IDE0072 // the lanes populate the kinds they claim; every other kind keeps the placeholder
@@ -98,20 +99,26 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Opens the sheet on a deep link's subject, keeping the link's kind (an item and a workflow with one subject are two sheets).</summary>
     /// <param name="link">The link, with a subject.</param>
-    internal void OpenSheet(DeepLink link)
+    /// <param name="opened">What else to do once the sheet is open; it runs later when a question comes first, and not at all when the answer keeps the old sheet.</param>
+    internal void OpenSheet(DeepLink link, Action? opened = null)
     {
+        if (AsksBeforeReplacing(link, goOn: () => OpenSheet(link, opened)))
+        {
+            return;
+        }
+
         SheetLink = link;
-        IsSheetOpen = true;
+        (_sheetOpened, _sheetPage) = (true, CurrentPage);
         ForgetRowSheetUnless(link);
         OnSheetOpened(link);
         Changed(nameof(IsItemSheet), nameof(IsNeedsYouSheet), nameof(IsDecisionSheet), nameof(SheetLink), nameof(SheetSubject), nameof(SheetTitle), nameof(SheetTitleIsMono), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText), nameof(IsSheetOpen), nameof(HasEdgeTab), nameof(IsSheetShown), nameof(IsEdgeTabShown), nameof(IsSheetPlaceholderShown));
+        opened?.Invoke();
     }
 
     /// <summary>Closes the sheet (Esc); its subject stays on the edge tab.</summary>
     internal void CloseSheet()
     {
-        IsSheetOpen = false;
-        _edgeTabPage = CurrentPage;
+        _sheetOpened = false;
         if (IsLibrarySheet)
         {
             Reviews.Library.Close();
@@ -139,10 +146,45 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        (IsSheetOpen, OpenerRow, OpenerSession) = (true, null, null);
-        OnJobSheetReopened();
-        OnConnectionSheetReopened();
-        OnProjectSheetReopened();
+        (_sheetOpened, _sheetPage, OpenerRow, OpenerSession) = (true, CurrentPage, null, null);
+        RefreshSheet();
         Changed(nameof(IsSheetOpen), nameof(IsSheetShown), nameof(IsEdgeTabShown));
     }
+
+    // A page change hides another page's sheet, and shows this page's again with what is true now.
+    private void OnSheetPageChanged()
+    {
+        if (!_sheetOpened)
+        {
+            return;
+        }
+
+        Changed(nameof(IsSheetOpen), nameof(IsSheetShown));
+        if (IsSheetOpen)
+        {
+            RefreshSheet();
+        }
+    }
+
+    private void RefreshSheet()
+    {
+        if (Health.ApiUrl() is { } url)
+        {
+            _ = RefreshOpenSheet(url, CancellationToken.None);
+        }
+    }
+
+    // The one read of an open sheet, followed on every event and made again on return. Nobody sees a closed sheet, or one waiting on another page, so it costs no reads.
+#pragma warning disable IDE0072 // the other kinds have nothing to read again
+    private Task RefreshOpenSheet(Uri url, CancellationToken cancellationToken) => !IsSheetOpen ? Task.CompletedTask : SheetLink?.Kind switch
+    {
+        DeepLinkKind.Item => Item.Refresh(url, cancellationToken),
+        DeepLinkKind.Job => JobSheet.Refresh(url, cancellationToken),
+        DeepLinkKind.Connection => ConnectionSheet.Refresh(url, cancellationToken),
+        DeepLinkKind.Project => ProjectSheet.Refresh(url, cancellationToken),
+        DeepLinkKind.Session => AgentSheet.Refresh(url, cancellationToken),
+        DeepLinkKind.Issue => IssueSheet.Refresh(url, cancellationToken),
+        _ => Task.CompletedTask,
+    };
+#pragma warning restore IDE0072
 }

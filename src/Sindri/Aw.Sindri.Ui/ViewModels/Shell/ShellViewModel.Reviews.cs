@@ -28,9 +28,9 @@ internal sealed partial class ShellViewModel
     // A review link opens one PR's page over the Reviews list, not a sheet.
     private void OpenReviewPage(string repo, int number)
     {
-        if (IsSheetOpen)
+        if (IsSheetOpen || (_sheetOpened && _sheetPage == PageId.Reviews))
         {
-            CloseSheet();
+            CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
         GoTo(PageId.Reviews);
@@ -70,17 +70,16 @@ internal sealed partial class ShellViewModel
 
     private void InitReviewFix()
     {
-        ReviewPage.FixRequested += (_, e) =>
+        ReviewPage.FixRequested += (_, e) => OpenSheet(DeepLink.FixTaskSheet, () =>
         {
-            OpenSheet(DeepLink.FixTaskSheet);
             if (Health.ApiUrl() is { } url)
             {
                 ReviewFix.Open(url, e);
             }
-        };
+        });
         ReviewFix.Closed += (_, e) =>
         {
-            if (IsSheetOpen)
+            if (_sheetOpened && IsFixTaskSheet)
             {
                 CloseSheet();
             }
@@ -98,14 +97,10 @@ internal sealed partial class ShellViewModel
     private void InitReviews(WindowPorts ports)
     {
         Reviews = new ReviewsPageViewModel(_api, _clock, _store);
-        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store, ports.Terminal);
+        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store, ports.Terminal, _clock);
         ReviewPage.Opened += (_, e) => _ = Reviews.MarkSeen(e.Repo, e.Number, e.HeadSha);
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
-        Reviews.LibraryRequested += (_, _) =>
-        {
-            OpenSheet(DeepLink.LibrarySheet);
-            OpenerLibrary = true;
-        };
+        Reviews.LibraryRequested += (_, _) => OpenSheet(DeepLink.LibrarySheet, () => OpenerLibrary = true);
         InitReviewFix();
         ReviewPage.BackRequested += (_, _) => CloseReviewPage();
         Reviews.OpenRequested += (_, e) => Navigate(e.Link);

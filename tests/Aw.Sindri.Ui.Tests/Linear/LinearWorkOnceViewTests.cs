@@ -1,0 +1,89 @@
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Linear;
+using Aw.Sindri.Ui.ViewModels.Shell;
+
+namespace Aw.Sindri.Ui.Tests.Linear;
+
+/// <summary>Issue 3094: keyboard focus on a row follows its issue between the list and the since-you-looked card, and J, Tab and Enter work on the card's rows.</summary>
+[Lane(TestLane.Integration)]
+public sealed class LinearWorkOnceViewTests : FrameHost
+{
+    [Fact]
+    public Task A_focused_row_keeps_the_focus_when_its_issue_moves_to_the_card_and_back() => OnUi(async () =>
+    {
+        var (window, shell) = await Page(RouteAnswer.Api("linear-since", "empty"));
+        var title = Listed(window, "ENG-31") ?? throw new InvalidOperationException("ENG-31 is not listed");
+        Assert.True(title.Focus(NavigationMethod.Tab));
+        Settle(window);
+
+        Server.LinearSinceAnswer = News("ENG-31");
+        await shell.Linear.RetryStrip();
+        await Until(window, () => Focused(window) is ("LinearSinceRowOpen", "ENG-31"), "the focus did not follow the issue into the card");
+
+        await shell.Linear.MarkAllSeen();
+        await Until(window, () => Focused(window) is ("LinearRowTitle", "ENG-31"), "the focus did not follow the issue back to the list");
+    });
+
+    [Fact]
+    public Task J_and_Tab_reach_the_cards_rows_and_Enter_opens_the_focused_one() => OnUi(async () =>
+    {
+        var (window, shell) = await Page(News("ENG-57", "ENG-44"));
+        var opened = new List<string>();
+        shell.Linear.IssueRequested += (_, e) => opened.Add(e.Key);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text == "Listed above, under Since you last looked");
+
+        shell.Linear.Move(1);
+        await Until(window, () => Focused(window) is ("LinearSinceRowOpen", "ENG-57"), "J did not focus the card's row");
+
+        var second = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "LinearSinceRowOpen" && b.DataContext is LinearSinceRowViewModel { Key: "ENG-44" });
+        Assert.True(second.Focus(NavigationMethod.Tab));
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal(("ENG-44", "ENG-44"), (shell.Linear.SelectedKey, Assert.Single(opened)));
+    });
+
+    private static RouteAnswer News(params string[] keys)
+    {
+        var items = new JsonArray([.. keys.Select(static (key, i) => new JsonObject
+        {
+            ["kind"] = "mentioned",
+            ["key"] = key,
+            ["title"] = "News on " + key,
+            ["actor"] = null,
+            ["at"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"2025-12-31T23:{59 - i:00}:00Z"),
+            ["from"] = null,
+            ["to"] = null,
+        })]);
+        return LinearFixture.Served(new JsonObject { ["marker"] = "lin_08de48c5e9b68800", ["count"] = keys.Length, ["items"] = items });
+    }
+
+    private static Button? Listed(Window window, string key) =>
+        window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "LinearRowTitle" && b.DataContext is LinearIssueRowViewModel row && row.Key == key);
+
+    // the focused control's name and its issue
+    private static (string?, string?) Focused(Window window) => window.FocusManager?.GetFocusedElement() is Control control
+        ? (control.Name, (control.DataContext as LinearSinceRowViewModel)?.Key ?? (control.DataContext as LinearIssueRowViewModel)?.Key)
+        : (null, null);
+
+    private async Task<(Window Window, ShellViewModel Shell)> Page(RouteAnswer since)
+    {
+        Server.LinearIssuesFor = static query => RouteAnswer.Api("linear-issues", query.Group == "teams" ? "teams-page2" : "mine");
+        Server.LinearSinceAnswer = since;
+        var (window, shell) = await Connected(width: 1400, height: 900);
+        shell.GoTo(PageId.Work);
+        shell.Linear.Choose(linear: true);
+        await Until(window, () => Listed(window, "ENG-31") is not null);
+        Settle(window);
+        return (window, shell);
+    }
+}

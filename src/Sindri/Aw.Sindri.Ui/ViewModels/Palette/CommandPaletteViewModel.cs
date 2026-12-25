@@ -114,6 +114,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         _all ??= Build();
         Query = string.Empty;
         IsOpen = true;
+        _ = ReadAgents();   // the actions show at once; the agents follow
     }
 
     /// <summary>Closes it (Esc) and clears the query.</summary>
@@ -239,26 +240,6 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     // The entries the live region counts: every one that runs, a sending one too, so a position and its total do not
     // change when the user moves off an entry that started sending.
     private List<PaletteEntry> Counted() => [.. Entries.Where(e => e.Runs)];
-
-    private void Filter()
-    {
-        _all ??= Build();
-        var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
-        var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
-        Sections = query.Length == 0 ? [.. matching] : Ranked(matching, query);
-        Entries = [.. Sections.SelectMany(s => s.Entries)];
-        OnChanged(nameof(IsEmpty));
-        FollowsSelection = false;
-        Selected = Entries.FirstOrDefault(e => e.IsEnabled);
-        Announce();
-    }
-
-    // A typed query puts the best match first: entries by their rank within a section, sections by their best entry (both stable), so
-    // the top row, the one Enter runs, is the closest match and a page for "work" is ahead of an action with "work" inside a word.
-    private static List<PaletteSection> Ranked(IEnumerable<PaletteSection> sections, string query) =>
-    [
-        .. sections.Select(s => s with { Entries = [.. s.Entries.OrderBy(e => e.Rank(query))] }).OrderBy(s => s.Entries.Min(e => e.Rank(query))),
-    ];
 
     // The live region says the selected entry (its name carries the status) and where it is among the entries that run;
     // "Nothing matches" when empty; never "" (Avalonia #22312 crashes VoiceOver on an empty live region).

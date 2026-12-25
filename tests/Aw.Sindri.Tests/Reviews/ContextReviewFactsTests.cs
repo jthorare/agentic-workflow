@@ -81,7 +81,6 @@ public sealed class ContextReviewFactsTests
         Assert.Equal(("api", null), (api.ProfileRepo?.Value, snapshot.Pulls[1].ProfileRepo?.Value));
         Assert.Equal(("Title of github:pr/acme/api/7", "sam-dev", false, "abc123", true, "https://github.com/github:pr/acme/api/7"), (api.Title, api.Author, api.Draft, api.HeadSha, api.ReviewersRead, api.Url));
         Assert.Equal(["joi-example"], api.RequestedReviewers, StringComparer.Ordinal);
-        Assert.Equal(["acme/api", "acme/web"], snapshot.ReadRepos.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(("kim-dev", "def456", 2), (api.Reviews[0].Login, api.Reviews[0].Commit, api.Reviews[0].NewCommits));
         var web = snapshot.Pulls[1];
         Assert.True(web.Draft);

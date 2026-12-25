@@ -48,7 +48,7 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         return page with
         {
             Panels = [.. page.Panels.Select(p => IsConversation(p) ? p with { Data = earlier.Data } : p)],   // why: it stays an error, so nothing marks old threads as fine
-            Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note)] : page.Strip,
+            Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note) { At = hit.CachedAt }] : page.Strip,
         };
     }
 
@@ -74,13 +74,31 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
             : null;
     }
 
-    internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPullRef pull, string? refusedCode, CancellationToken cancellationToken)
+    // The newest cached page, marked as the one a newer read follows; null when there is none for this caller.
+    internal async ValueTask<ReviewPageModel?> Shown(ReviewPageAsk ask, CancellationToken cancellationToken) =>
+        await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit ? Marked(hit, "reading a newer copy") : null;
+
+    private ReviewPageModel Marked(CachedReviewPage hit, string note) =>
+        hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", " + note) };
+
+    internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPageAsk ask, string? refusedCode, CancellationToken cancellationToken)
     {
         var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";
-        var cached = await pages.Newest(pull, cancellationToken).ConfigureAwait(false);
-        return cached.IsSuccess && cached.Value is { } hit
-            ? hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", the PR may have moved" + refused) }
+        return await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit
+            ? Marked(hit, "the PR may have moved" + refused)
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
+    }
+
+    // why: a cached page names the docs its builder could read, so it answers only a caller who reads all of them; anyone narrower gets a page built from its own read or none
+    private async ValueTask<CachedReviewPage?> Newest(ReviewPageAsk ask, CancellationToken cancellationToken)
+    {
+        if (!ask.Stored.FullAudience)
+        {
+            return null;
+        }
+
+        var cached = await pages.Newest(ask.Pull, cancellationToken).ConfigureAwait(false);
+        return cached.IsSuccess ? cached.Value : null;
     }
 
     private ReviewSummary Summary(ReviewPageModel page, ReviewPageFacts facts, int? keptOpen)

@@ -13,7 +13,8 @@ internal sealed partial class ReviewsPageViewModel
     {
         var github = list.Freshness.FirstOrDefault(f => string.Equals(f.Source, "github", StringComparison.Ordinal));
         var stale = list.Stale;
-        StaleText = stale is not null && groupCount > 0 ? Labels.ReviewsStaleRows(stale.Text) : stale?.Text;
+        var text = stale is null ? null : ServedTime.Local(stale.Text, "PR list is from ", github?.At, _clock.LocalTimeZone);
+        StaleText = text is not null && groupCount > 0 ? Labels.ReviewsStaleRows(text) : text;
         StaleDetail = stale?.Code;
         ShowHeader(list, groupCount, stale is null ? github : null);
         var verified = stale is null && string.Equals(github?.State, "ok", StringComparison.Ordinal);

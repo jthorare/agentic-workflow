@@ -24,6 +24,7 @@
     <Style Selector="Border.bar.ok"><Setter Property="Background" Value="{DynamicResource Brush.Success}" /></Style>
     <Style Selector="Border.bar.failed"><Setter Property="Background" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="Border.bar.hollow"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="Border.bar.ended"><Setter Property="Background" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
     <!-- A run's tokens at its budget when the run did not end on it (#4690): attention, not the failed colour; the line's words say "at its budget" too. -->
     <Style Selector="TextBlock.at-budget"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
@@ -192,7 +193,7 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="wf:RunBarViewModel">
                               <!-- A failed run is the tall bar, a cancelled one hollow, an empty slot a dash: colour is never the only cue. The tooltip sits on the bar it describes. -->
-                              <Border Name="RunBar" Classes="bar" Classes.ok="{Binding IsOk}" Classes.failed="{Binding IsTall}" Classes.hollow="{Binding IsHollow}" Classes.empty="{Binding IsEmpty}"
+                              <Border Name="RunBar" Classes="bar" Classes.ok="{Binding IsOk}" Classes.failed="{Binding IsTall}" Classes.hollow="{Binding IsHollow}" Classes.ended="{Binding IsEnded}" Classes.empty="{Binding IsEmpty}"
                                       Width="6" Height="{Binding BarHeight}" VerticalAlignment="Bottom" CornerRadius="1" ToolTip.Tip="{Binding TipText}" ToolTip.Placement="Top" />
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
@@ -468,6 +469,7 @@
         <Button Content="{Binding Run.StartRetryText}" Click="OnRetryStartRunPage" IsVisible="{Binding Run.DidNotStart}" AutomationProperties.AutomationId="RunPageStartRetry" AutomationProperties.Name="{Binding Run.StartRetryText}" />
         <Button x:Name="RunCancel" Content="{Binding Run.CancelText}" Click="OnCancelRun" IsVisible="{Binding Run.CanCancel}" IsEnabled="{Binding Run.CanPressCancel}" AutomationProperties.Name="{Binding Run.CancelText}" />
       </StackPanel>
+      <SelectableTextBlock x:Name="RunOutcomeSentence" Classes="caption" Text="{Binding Run.OutcomeText}" IsVisible="{Binding Run.HasOutcomeText}" TextWrapping="Wrap" />
       <Border x:Name="RunNoticeName" IsVisible="{Binding Run.HasNotice}" AutomationProperties.Name="{Binding Run.NoticeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption" Text="{Binding Run.NoticeText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>

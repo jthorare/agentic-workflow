@@ -22,7 +22,7 @@ One field on every card of `GET /sindri/boards/{board}` and `GET /sindri/board-c
 | `word` | one of the words below | what the chip says |
 | `tone` | `quiet`, `active`, `waiting`, `failed`, `ok` | the colour |
 | `line` | text, 90 characters at most | the one small line, for example `Build · step 3 of 6 · 12 min` |
-| `since` | UTC time | the screen counts the minutes from it |
+| `since` | UTC time, or left out | when an agent began to work or ask, or the run ended; the screen counts the minutes from it |
 | `needsYou` | boolean | true only when a person must act |
 | `stage`, `step`, `steps` | text, number, number, or null | the place in the workflow |
 
@@ -67,6 +67,8 @@ It merges when all of these hold at that moment. Otherwise it answers `409` with
 
 Each merge records who allowed it: the owner's press or drag, or the permission, its date and who gave it. The request says which in `how` (`press`, the default, or `drag`); it counts only on the owner's own call. Each entry of `reasons` holds `code`, `reason` and, for the review's own reasons, `details`.
 
+Who allowed it is stored before the forge call. Only a merge that happened is replayed for the same `requestId`; a refusal is checked again. The same request means the same `card` or `pull`, `head` and `how`. When the process died after the forge merged, a retry reads that the pull request merged and answers as a merge that happened.
+
 Owner decision: on a card of a mission, an agent session may set "on its own", but never on a card it worked on (D2 and D8 of the missions spec). The home Mate counts as an agent session and is named. Outside missions only the owner gives the permission.
 
 Owner decision: the owner's drag to Done merges, without another question. It calls this route with the head on the screen. If a check fails, the card stays in its column with every reason, and nothing merges later by itself. A move by an agent or a workflow is never a yes. Neither is the answer of an agent session to the question before a merge: only the owner's own answer counts, in the app or on the paired phone.
@@ -104,7 +106,7 @@ The table of `linux/seams.md`, part 8, copied as it is. The original counts.
 |---|---|---|
 | `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
 | `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
-| `*/PublicAPI.Unshipped.Boards.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `*/PublicAPI.Unshipped*.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
 | `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriBoardsJsonContext.cs` (work), `SindriRemoteJsonContext.cs` (mac), `SindriEngineJsonContext.cs` (linux). Until L0 is merged: linux only. |
 | `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
 | `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |

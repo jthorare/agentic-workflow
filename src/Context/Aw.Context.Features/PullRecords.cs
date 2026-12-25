@@ -21,6 +21,12 @@ internal sealed class PullRecords(IRecordStore records, OpenPullsKept? kept = nu
     /// <returns>The record, null when the store holds none, or the read's error.</returns>
     public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken) => records.Get(key, cancellationToken);
 
+    /// <summary>The records of many keys, in one read.</summary>
+    /// <param name="keys">The keys.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The records the store has, or the read's error.</returns>
+    public ValueTask<Result<IReadOnlyList<StoredRecord>>> GetMany(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken) => records.GetMany(keys, cancellationToken);
+
     private async ValueTask<Result<IReadOnlyList<StoredRecord>>> ListOpen(CancellationToken cancellationToken)
     {
         const int pageSize = 500;

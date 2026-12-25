@@ -19,7 +19,7 @@ internal sealed partial class BoardHubViewModel
     private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
 
     /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    public bool ShowReply => IsStoredCard && !(Decision.HasAsk && HasReplyQuestion) && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
@@ -30,7 +30,8 @@ internal sealed partial class BoardHubViewModel
             if (_replyCard is { } card && !string.Equals(ReplyDraft, value, StringComparison.Ordinal))
             {
                 _replyDrafts[card] = value;
-                Changed(nameof(ReplyDraft), nameof(CanSendReply));
+                AimOf(card).Types(HasDraft(card));
+                Changed(nameof(ReplyDraft), nameof(CanSendReply), nameof(ReplyStatusText));
             }
         }
     }
@@ -43,7 +44,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>Where the reply goes, or why it cannot.</summary>
-    public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
+    public string ReplyStatusText => ReplyWarning ?? _replyDetail?.Reply switch
     {
         null => "Checking destination…",
         { Route: var route, Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
@@ -86,6 +87,7 @@ internal sealed partial class BoardHubViewModel
         else
         {
             _replyDetail = read.Value;
+            AimOf(card).Shows(ReplyDestination, HasDraft(card));
             DropStaleNote();
         }
 
@@ -95,7 +97,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Sends the draft once.</summary>
     internal async Task SendReply(CancellationToken cancellationToken)
     {
-        if (CanSendReply)
+        if (CanSendReply && !AcceptsAnother())
         {
             await Deliver(ReplyDraft, cancellationToken).ConfigureAwait(true);
         }
@@ -110,6 +112,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var run = SelectedCard?.LatestRunId;
+        AimOf(card).Sends();
         (_replySending, ReplyNote, _noteAbout) = (true, "Sending…", null);
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
@@ -158,6 +161,7 @@ internal sealed partial class BoardHubViewModel
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
         {
             _replyDrafts[card] = string.Empty;
+            AimOf(card).Types(typed: false);
         }
 
         return (delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.", true);

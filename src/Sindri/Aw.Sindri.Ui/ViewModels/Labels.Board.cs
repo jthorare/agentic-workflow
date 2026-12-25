@@ -72,9 +72,6 @@ internal static partial class Labels
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
 
-    /// <summary>The note of a linked pull request whose repo is read and doesn't hold it among the open ones.</summary>
-    internal const string BoardPrNotOpen = "PR no longer open";
-
     /// <summary>The line when the system refused the link.</summary>
     internal const string BoardLinkRefused = "Couldn't open the link.";
 
@@ -107,6 +104,12 @@ internal static partial class Labels
 
     /// <summary>The Open in Rex action.</summary>
     internal static string BoardOpenInRex => Action("FocusRexSession");
+
+    /// <summary>The line of a card while its Start is in flight.</summary>
+    internal const string BoardStartingAgent = "Starting agent…";
+
+    /// <summary>The word of a card while its Start is in flight.</summary>
+    internal const string BoardStarting = "Starting";
 
     /// <summary>The radar pill: "PRs left behind (3)".</summary>
     /// <param name="count">How many PRs are left behind.</param>
@@ -210,4 +213,26 @@ internal static partial class Labels
         "CURSOR" => "Cursor",
         _ => provider.Trim(),
     };
+
+    /// <summary>The chip of a run that succeeded and says the work was not done.</summary>
+    internal static string BoardRunEnded(string kind, string workflow)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return $"■ Stopped {workflow}";
+        }
+
+        return string.Equals(kind, "nothing", StringComparison.Ordinal) ? $"○ Nothing to do · {workflow}" : $"○ Ended {workflow}";
+    }
+
+    /// <summary>The run page's and the list's chip for a run that succeeded and says the work was not done.</summary>
+    internal static (string Glyph, string Word) WfRunEnded(string kind)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return ("■", "Stopped");
+        }
+
+        return ("○", string.Equals(kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended");
+    }
 }

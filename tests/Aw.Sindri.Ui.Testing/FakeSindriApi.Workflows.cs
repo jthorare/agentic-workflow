@@ -277,10 +277,17 @@ internal sealed partial class FakeSindriApi
 
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
 
-    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
+    /// <summary>Holds each answer until completed.</summary>
+    public TaskCompletionSource? AnswerStepGate { get; set; }
+
+    /// <summary>Refuses each answer while set.</summary>
+    public Error? AnswerStepRefusal { get; set; }
+
+    public async Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
     {
         AnsweredSteps.Add((runId, node, answer));
-        return Task.FromResult<Result<StepAnswered>>(new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty));
+        await WaitFor(AnswerStepGate, cancellationToken).ConfigureAwait(false);
+        return AnswerStepRefusal is { } refused ? refused : new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty);
     }
 
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)

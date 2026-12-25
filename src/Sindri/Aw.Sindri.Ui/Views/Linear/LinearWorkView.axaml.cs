@@ -16,6 +16,8 @@ internal sealed partial class LinearWorkView : UserControl
 {
     private readonly TranslateTransform _stripOffset = new();
     private LinearWorkViewModel? _subscribed;
+    private Control? _held;   // the row that last took the focus
+    private string? _heldKey;
 
     public LinearWorkView()
     {
@@ -80,20 +82,58 @@ internal sealed partial class LinearWorkView : UserControl
     private void OnFilterFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => LinearFilterBar.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault()?.Focus(NavigationMethod.Tab), DispatcherPriority.Input);
 
-    // Focus arriving on a row (a click, Tab) selects it, as in the queue.
-    private void OnRowFocused(object? sender, RoutedEventArgs e)
+    // why: a row goes when its issue moves between the list and the card, or a read replaces it; the keyboard focus it held then goes to the issue's row where it is drawn now
+    private void Hold(Control row, string key)
     {
-        if (sender is Control { DataContext: LinearIssueRowViewModel row })
+        _held?.DetachedFromVisualTree -= OnHeldRowGone;
+        (_held, _heldKey) = (row, key);
+        row.DetachedFromVisualTree += OnHeldRowGone;
+    }
+
+    private void OnHeldRowGone(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control gone && _heldKey is { } key)
         {
-            Work?.Select(row.Key);
+            Dispatcher.UIThread.Post(() => Refocus(gone, key), DispatcherPriority.Loaded);
         }
     }
 
-    // The row's title button takes focus: it is the row's first control.
+    // someone who moved on to another control keeps their place
+    private void Refocus(Control gone, string key)
+    {
+        var now = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        var lost = now is null or TopLevel || (now is Visual visual && TopLevel.GetTopLevel(visual) is null);
+        if (lost && ReferenceEquals(_held, gone))
+        {
+            FocusRow(key);
+        }
+    }
+
+    // Focus arriving on a row (a click, Tab) selects it, as in the queue.
+    private void OnRowFocused(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: { } row } control && KeyOf(row) is { } key)
+        {
+            Work?.Select(key);
+            Hold(control, key);
+        }
+    }
+
+    private static string? KeyOf(object row) => row switch
+    {
+        LinearIssueRowViewModel listed => listed.Key,
+        LinearSinceRowViewModel changed => changed.Key,
+        _ => null,
+    };
+
+    // A list row's title button, or the card's row, takes focus as a key press would, so its ring shows.
     private void FocusRow(string key) =>
         this.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
-            ?.Focus();
+            .FirstOrDefault(b => b.IsEffectivelyVisible && IsRowButton(b) && b.DataContext is { } row && string.Equals(KeyOf(row), key, StringComparison.Ordinal))
+            ?.Focus(NavigationMethod.Tab);
+
+    private static bool IsRowButton(Button button) =>
+        string.Equals(button.Name, "LinearRowTitle", StringComparison.Ordinal) || string.Equals(button.Name, "LinearSinceRowOpen", StringComparison.Ordinal);
 
     // The inner scroller has already received the request. Reveal the group below the pinned header
     // without returning to the top of the card when focus moves to a later group.

@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Worktrees;
 namespace Aw.Sindri.Features.StartSession;
 
 /// <summary>
-/// Makes what a start needs (agents spec §15.8): the one-off worktree when asked (60 s), then 'sindri-&lt;actId&gt;' on the Sindri tmux server (4 s) with a clean environment, then its pane. A failure after the
+/// Makes what a start needs (agents spec §15.8): the one-off worktree when asked (as long as its files are still being written), then 'sindri-&lt;actId&gt;' on the Sindri tmux server (4 s) with a clean environment, then its pane. A failure after the
 /// worktree was made removes the half-made session and worktree. A host error of kind Conflict comes back as it is (a start that went through earlier); every other failure is SND-AGENT-014.
 /// </summary>
 /// <param name="worktrees">Makes and removes the one-off worktree.</param>
@@ -17,7 +17,6 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="clock">The clock for the worktree name.</param>
 internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host, ISessionPanes panes, IEnvironmentReader environment, TimeProvider clock)
 {
-    private static readonly TimeSpan _worktreeDeadline = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan _startDeadline = TimeSpan.FromSeconds(4);
     private static readonly HostSize _size = new(120, 40);
 
@@ -61,19 +60,10 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
             return (OneOffWorktree?)null;
         }
 
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(_worktreeDeadline);
-        try
-        {
-            var made = await worktrees.Make(repoPath, OneOffName.Of(clock.GetLocalNow(), request.Prompt, request.Agent), deadline.Token).ConfigureAwait(false);
-            return made.IsError
-                ? SindriErrors.AgentStartFailed.With("the worktree could not be made: " + made.Error.Message)
-                : made.Value;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return SindriErrors.AgentStartFailed.With("the worktree was not made within 60 s");
-        }
+        var made = await worktrees.Make(repoPath, OneOffName.Of(clock.GetLocalNow(), request.Prompt, request.Agent), cancellationToken).ConfigureAwait(false);
+        return made.IsError
+            ? SindriErrors.AgentStartFailed.With("the worktree could not be made: " + made.Error.Message)
+            : made.Value;
     }
 
     /// <summary>Removes what a failed start made: the session if it came up, then the worktree (git refuses a tree with changes; a fresh one has none).</summary>

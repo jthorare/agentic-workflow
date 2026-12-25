@@ -79,6 +79,14 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         return rows.IsError ? rows.Error : new LinearIssueCounts(rows.Value.ToDictionary(static r => r.Key, static r => r.Value, StringComparer.Ordinal), rows.Value.Sum(static r => r.Value));
     }
 
+    public async ValueTask<Result<IReadOnlyList<LinearSubtask>>> Subtasks(IReadOnlyList<string> identifiers, RecordAudience audience, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(identifiers);
+        ArgumentNullException.ThrowIfNull(audience);
+        var statement = new SqlStatement(LinearSql.Subtasks, c => Audience(c, audience).Bind("@identifiers", SqliteLexicalLeg.JsonArray(identifiers)));
+        return await Read(statement, SubtaskMapper, cancellationToken).ConfigureAwait(false);
+    }
+
     public async ValueTask<Result<IReadOnlyList<LinearCommentRow>>> Comments(RecordKey key, RecordAudience audience, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(audience);
@@ -138,6 +146,9 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         TeamOf(LinearRowReads.Text(r, 7)), LinearRowReads.ReadFields(r, 8), LinearRowReads.Text(r, 22)));
 
     private static IRowMapper<(LinearIssueRow Issue, bool Removed)> DetailMapper { get; } = new Mapper<(LinearIssueRow Issue, bool Removed)>(r => (IssueMapper.Map(r), r.GetInt64(23) == 1));
+
+    private static IRowMapper<LinearSubtask> SubtaskMapper { get; } = new Mapper<LinearSubtask>(r => new LinearSubtask(
+        r.GetString(0), r.GetString(1), r.GetString(2), LinearRowReads.Text(r, 3), LinearRowReads.Text(r, 4)));
 
     private static IRowMapper<KeyValuePair<string, int>> CountMapper { get; } = new Mapper<KeyValuePair<string, int>>(r => new KeyValuePair<string, int>(r.GetString(0), r.GetInt32(1)));
 

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed record BoardCardArgs(IReadOnlyList<string> Words, IReadOnlyDictionary<string, string> Values, IReadOnlySet<string> Switches)
 {
     private static readonly HashSet<string> _valued = new(
-        ["--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr", "--text", "--reply-id", "--release", "--request-id", "--cancel"],
+        ["--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr", "--text", "--reply-id", "--release", "--request-id", "--cancel", "--notes", "--priority", "--due", "--labels"],
         StringComparer.Ordinal);
 
     private static readonly HashSet<string> _switches = new(["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin"], StringComparer.Ordinal);

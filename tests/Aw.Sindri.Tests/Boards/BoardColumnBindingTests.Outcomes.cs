@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Tests.ListWorkflows;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -52,6 +53,113 @@ public sealed partial class BoardColumnBindingTests
         var shown = (await rig.Harness.Detail(card.Id)).Card;
         Assert.Equal("In Progress", shown.Column);
         Assert.Equal(BoardAutoMoveReasons.DoneWithoutCode, shown.AutoMove?.Reason);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("stopped", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("nothing", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("later", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("done", "In Review", BoardAutoMoveReasons.Moved)]
+    public async Task Only_a_run_that_says_done_or_nothing_at_all_moves_the_card(string kind, string column, string reason)
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await rig.Runs.RecordNodeRun(new NodeRun(run, NodeId.From("ended"), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.Equal(column, (await rig.Harness.Detail(card.Id)).Card.Column);
+        Assert.Equal(reason, (await Decision(rig, run))?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_whose_revision_cannot_be_read_stays_unsettled_and_the_next_pass_reads_how_it_ended()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await Said(rig, run, "ended", "stopped");
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+        var broken = new BoardRunOutcomes(rig.Bindings, rig.Runs, new RevisionCountingWorkflowStore(rig.Workflows) { Broken = 1 }, rig.Cards, rig.Gate, rig.Dispatcher, new BoardRunPass());
+
+        var failed = await broken.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.True(failed.IsError);
+        Assert.Equal("In Progress", (await rig.Harness.Detail(card.Id)).Card.Column);
+        Assert.Null(await Decision(rig, run));
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+        Assert.Equal(BoardAutoMoveReasons.NotDone, (await Decision(rig, run))?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_whose_revision_no_longer_exists_moves_its_card_as_before()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+        var gone = new BoardRunOutcomes(rig.Bindings, rig.Runs, new RevisionCountingWorkflowStore(rig.Workflows) { Gone = 1 }, rig.Cards, rig.Gate, rig.Dispatcher, new BoardRunPass());
+
+        var settled = await gone.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.True(settled.IsSuccess);
+        Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stopped_run_on_a_board_with_auto_move_off_says_auto_move_is_off()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        Assert.True((await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: false), Token)).IsSuccess);
+        await rig.CatchUp();
+        await Said(rig, run, "ended", "stopped");
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.Equal(BoardAutoMoveReasons.AutoMoveOff, (await Decision(rig, run))?.Reason);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stopped_run_of_a_card_a_person_moved_says_the_person_moved_it()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await HumanMove(rig, card.Id, "Drafts");
+        await Said(rig, run, "ended", "stopped");
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.Equal(BoardAutoMoveReasons.MovedByPerson, (await Decision(rig, run))?.Reason);
+    }
+
+    // why: a called run that stopped holds its caller's card; 'nothing' there may be one empty step of a run that did work
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("stopped", "In Progress")]
+    [InlineData("nothing", "In Review")]
+    public async Task A_run_that_says_nothing_itself_is_held_by_a_called_run_that_stopped(string kind, string column)
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var parent = (await rig.Runs.Get(run, Token)).Value;
+        var child = WorkflowRunId.From("plan@1:1");
+        _ = (await rig.Runs.Insert(parent with { Id = child, Trigger = new JsonObject { ["kind"] = "call", ["parentRun"] = run.Value }.ToJsonString(), Status = WorkflowRunStatus.Succeeded }, Token)).Value;
+        await Said(rig, child, "ended", kind);
+        _ = (await rig.Runs.RecordNodeRun(new NodeRun(run, NodeId.From("call"), 0, NodeRunStatus.Succeeded, Input: null, new JsonObject { ["runId"] = child.Value }.ToJsonString(), Truncated: false, Error: null, Usage: null), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.Equal(column, (await rig.Harness.Detail(card.Id)).Card.Column);
+    }
+
+    private static async Task Said(Rig rig, WorkflowRunId run, string node, string kind)
+    {
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await rig.Runs.RecordNodeRun(new NodeRun(run, NodeId.From(node), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
     }
 
     [Fact, Trait("Lane", "unit")]

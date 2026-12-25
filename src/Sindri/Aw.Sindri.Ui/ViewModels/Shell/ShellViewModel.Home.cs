@@ -24,7 +24,7 @@ internal sealed partial class ShellViewModel
     public bool IsDecisionSheet => SheetLink?.Kind == DeepLinkKind.Decision;
 
     /// <summary>True when Home's selected Needs-you row is the one whose sheet is open.</summary>
-    internal bool IsSelectedNeedsYouRowOpen => IsHome && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
+    internal bool IsSelectedNeedsYouRowOpen => IsHome && IsSheetOpen && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
 
     /// <summary>True when the selected row (a queue row or a Needs-you row) is the one whose sheet is open.</summary>
     internal bool IsSelectedSheetOpen => IsSelectedRowOpen || IsSelectedNeedsYouRowOpen;
@@ -49,6 +49,7 @@ internal sealed partial class ShellViewModel
     private void InitNeedsYou(IClipboard clipboard)
     {
         Health.Follow(ReadNeedsYou);
+        NeedsYou.SheetIsSeen = () => IsSheetOpen;
         NeedsYou.SheetRequested += (_, e) => OpenNeedsYouRow(e.RowId);
         NeedsYou.ActionRequested += (_, e) => Decide(e);
         Decision.Refused += (_, _) => Navigate(new DeepLink(DeepLinkKind.Decision, Decision.DecisionId));

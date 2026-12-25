@@ -8,8 +8,9 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Github">The GitHub source's state; null when no GitHub source is configured.</param>
 /// <param name="SessionOnly">Live agent sessions working on the repo not linked to a card or open PR; null or empty when none.</param>
 /// <param name="Removed">The cards removed from this board, each restorable; null or empty when none.</param>
+/// <param name="Finished">The newest of the cards cleanup archived once their work was finished; null or empty when none.</param>
+/// <param name="FinishedCount">How many finished cards the board has.</param>
 /// <param name="Saved">The saved board's cards, when served.</param>
-/// <param name="PullsRead">True when a linked pull request of the board's repo that has no state here is no longer open.</param>
 /// <param name="ReadPulls">The board's repo (owner/name) while GitHub is connected and Sindri doesn't read its pull requests; null otherwise.</param>
 internal sealed record ComposedBoardView(
     BoardRowView Board,
@@ -20,5 +21,6 @@ internal sealed record ComposedBoardView(
     IReadOnlyList<BoardSessionOnlyCardView>? SessionOnly = null,
     IReadOnlyList<BoardCardRowView>? Saved = null,
     IReadOnlyList<BoardCardRowView>? Removed = null,
-    string? ReadPulls = null,
-    bool PullsRead = false);
+    IReadOnlyList<BoardCardRowView>? Finished = null,
+    int FinishedCount = 0,
+    string? ReadPulls = null);

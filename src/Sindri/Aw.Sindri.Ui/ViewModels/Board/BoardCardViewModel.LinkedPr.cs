@@ -1,34 +1,36 @@
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>A pull request the card is linked to while the served board holds no state for it (<see cref="BoardCardViewModel"/>, continued): Sindri reads no pull requests of the repo, or this one is no longer open.</summary>
+/// <summary>A pull request the card is linked to while the served board holds no live state for it (<see cref="BoardCardViewModel"/>, continued): it merged, it was closed, or Sindri has no record of it.</summary>
 internal sealed partial class BoardCardViewModel
 {
-    private string? _readRepo;
+    // what became of the bound pull request once it is no longer open; null when it is open or not known
+    private bool? _prMerged;
 
     /// <summary>True when the card draws a PR: an open one with its state, or a linked one Sindri has no state for.</summary>
     public bool ShowsPr => HasPr || PrimaryPr.Length > 0;
 
-    /// <summary>"PR state unknown" for a linked PR with no state, "PR no longer open" when its repo's open ones are all here; empty otherwise, and on a done card, which already reads as merged.</summary>
-    public string PrStateNote => !ShowsPr || HasPr || IsDoneColumn ? string.Empty
-        : IsPrGone ? Labels.BoardPrNotOpen : Labels.BoardPrStateUnknown;
+    /// <summary>True only when a stored record says that the card's pull request merged. One that left the open list may also be closed, or not read.</summary>
+    internal bool IsPrMerged => ShowsPr && !HasPr && _prMerged == true;
+
+    /// <summary>True when a stored record says that the card's pull request was closed without a merge.</summary>
+    internal bool IsPrClosed => ShowsPr && !HasPr && _prMerged == false;
+
+    /// <summary>True when nobody can say what became of the card's pull request.</summary>
+    internal bool IsMergeNotKnown => ShowsPr && !HasPr && _prMerged is null;
+
+    /// <summary>"PR closed, not merged", or "PR state unknown" for a linked PR with no state; empty otherwise, and unknown on a done card, whose "Merged" step says it.</summary>
+    public string PrStateNote =>
+        IsPrClosed ? Labels.BoardPrClosed
+        : IsMergeNotKnown && !IsDoneColumn ? Labels.BoardPrStateUnknown
+        : string.Empty;
+
+    // the reason of the "Merged" step with no answer, for the card's accessible name
+    private string MergeNote => IsMergeNotKnown ? Labels.BoardMergeNotKnown : string.Empty;
+
+    private string MergedStatusLine => IsPrMerged ? $"Merged · PR {PrNumberText}" : string.Empty;
 
     /// <summary>True when there is a note about the PR's state.</summary>
     public bool HasPrStateNote => PrStateNote.Length > 0;
-
-    /// <summary>Takes the repo whose open pull requests the board holds in full, or null when Sindri can't say that of the board's repo.</summary>
-    /// <param name="repo">owner/name.</param>
-    internal void ReadRepo(string? repo)
-    {
-        if (string.Equals(_readRepo, repo, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        _readRepo = repo;
-        RebuildVisualDerived();
-    }
-
-    private bool IsPrGone => _readRepo is not null && _pr is null && PrimaryPr.StartsWith(_readRepo + "#", StringComparison.OrdinalIgnoreCase);
 
     private void AddPrStateNote(List<BoardChip> chips)
     {

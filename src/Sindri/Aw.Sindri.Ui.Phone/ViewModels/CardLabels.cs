@@ -34,7 +34,7 @@ internal static class CardLabels
 
     internal const string BackToLeftBehind = "Back to PRs left behind";
 
-    internal const string AnotherAgent = "Another agent works on this card now. Check your text before you send it.";
+    internal const string AnotherAgent = ReplyAim.AnotherAgent;
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
 

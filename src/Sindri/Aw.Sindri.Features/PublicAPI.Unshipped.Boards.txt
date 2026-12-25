@@ -27,6 +27,40 @@ Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.get -> bool
 Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.init -> void
 Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardNumbersRequest!
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Board.get -> string!
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Board.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Equals(Aw.Sindri.Features.Boards.GetBoardNumbersRequest? other) -> bool
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Public.get -> bool
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Public.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Since.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardNumbersResponse!
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Board.get -> string?
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Board.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Deconstruct(out string? Board, out System.DateTimeOffset Since, out System.DateTimeOffset Until, out Aw.Sindri.Core.Boards.BoardNumbers! Numbers) -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Equals(Aw.Sindri.Features.Boards.GetBoardNumbersResponse? other) -> bool
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.GetBoardNumbersResponse(string? Board, System.DateTimeOffset Since, System.DateTimeOffset Until, Aw.Sindri.Core.Boards.BoardNumbers! Numbers) -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Numbers.get -> Aw.Sindri.Core.Boards.BoardNumbers!
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Numbers.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Since.get -> System.DateTimeOffset
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Since.init -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Until.get -> System.DateTimeOffset
+Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Until.init -> void
+override Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardNumbersRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardNumbersRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetBoardNumbersResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetBoardNumbersResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetBoardNumbersResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.GetBoardNumbersRequest.operator !=(Aw.Sindri.Features.Boards.GetBoardNumbersRequest? left, Aw.Sindri.Features.Boards.GetBoardNumbersRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardNumbersRequest.operator ==(Aw.Sindri.Features.Boards.GetBoardNumbersRequest? left, Aw.Sindri.Features.Boards.GetBoardNumbersRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardNumbersResponse.operator !=(Aw.Sindri.Features.Boards.GetBoardNumbersResponse? left, Aw.Sindri.Features.Boards.GetBoardNumbersResponse? right) -> bool
+static Aw.Sindri.Features.Boards.GetBoardNumbersResponse.operator ==(Aw.Sindri.Features.Boards.GetBoardNumbersResponse? left, Aw.Sindri.Features.Boards.GetBoardNumbersResponse? right) -> bool
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Deconstruct(out string! Board, out string! Since, out bool Public) -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.GetBoardNumbersRequest(string! Board, string! Since, bool Public = false) -> void
+Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Since.get -> string!
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.At.get -> System.DateTimeOffset
@@ -139,3 +173,98 @@ Aw.Sindri.Features.Boards.MergeCardRequest.Deconstruct(out string! Head, out Aw.
 Aw.Sindri.Features.Boards.MergeCardRequest.MergeCardRequest(string! Head, Aw.Sindri.Core.Ids.MergeRequestId RequestId, string? Card = null, string? Pull = null, Aw.Sindri.Core.Boards.MergeGesture How = Aw.Sindri.Core.Boards.MergeGesture.Press) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.How.get -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Features.Boards.MergeCardRequest.How.init -> void
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.get -> bool
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Board.get -> string!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Board.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Definition.get -> string!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Definition.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Settings.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.DryRun.get -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.DryRun.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Adopt.get -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Adopt.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.operator !=(Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest? left, Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest? right) -> bool
+static Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.operator ==(Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest? left, Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest? right) -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Board.get -> string!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Board.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Setup.get -> Aw.Sindri.Core.Boards.BoardSetup!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Setup.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Workflows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Workflows.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.DryRun.get -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.DryRun.init -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.operator !=(Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse? left, Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse? right) -> bool
+static Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.operator ==(Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse? left, Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse? right) -> bool
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Equals(Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse? other) -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.<Clone>$() -> Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.Deconstruct(out string! Board, out Aw.Sindri.Core.Boards.BoardSetup! Setup, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>! Workflows, out bool DryRun) -> void
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Equals(Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest? other) -> bool
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.<Clone>$() -> Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest!
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.Deconstruct(out string! Board, out string! Definition, out System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, out bool DryRun, out bool Adopt) -> void
+Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.operator !=(Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest? left, Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest? right) -> bool
+static Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.operator ==(Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest? left, Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest? right) -> bool
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.Equals(Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest? other) -> bool
+Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest!
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.Definitions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardDefinitionEntry!>!
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.Definitions.init -> void
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.operator !=(Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse? left, Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse? right) -> bool
+static Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.operator ==(Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse? left, Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse? right) -> bool
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.Equals(Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse? other) -> bool
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.<Clone>$() -> Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse!
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardDefinitionEntry!>! Definitions) -> void
+Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.ListBoardDefinitionsResponse(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardDefinitionEntry!>! Definitions) -> void
+Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.ListBoardDefinitionsRequest() -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ApplyBoardDefinitionResponse(string! Board, Aw.Sindri.Core.Boards.BoardSetup! Setup, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>! Workflows, bool DryRun) -> void
+Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ApplyBoardDefinitionRequest(string! Board, string! Definition, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, bool DryRun = false, bool Adopt = false) -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Card.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Question.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Question.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Choice.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Choice.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Words.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Words.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.AnswerForOwnerRequest(string! Card, string! Question, string! Choice, string! Words) -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Deconstruct(out string! Card, out string! Question, out string! Choice, out string! Words) -> void
+override Aw.Sindri.Features.Boards.AnswerForOwnerRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.AnswerForOwnerRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.Equals(Aw.Sindri.Features.Boards.AnswerForOwnerRequest? other) -> bool
+Aw.Sindri.Features.Boards.AnswerForOwnerRequest.<Clone>$() -> Aw.Sindri.Features.Boards.AnswerForOwnerRequest!
+static Aw.Sindri.Features.Boards.AnswerForOwnerRequest.operator !=(Aw.Sindri.Features.Boards.AnswerForOwnerRequest? left, Aw.Sindri.Features.Boards.AnswerForOwnerRequest? right) -> bool
+static Aw.Sindri.Features.Boards.AnswerForOwnerRequest.operator ==(Aw.Sindri.Features.Boards.AnswerForOwnerRequest? left, Aw.Sindri.Features.Boards.AnswerForOwnerRequest? right) -> bool
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Card.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Card.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Question.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Question.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Choice.get -> string!
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Choice.init -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.AnswerForOwnerResponse(string! Card, string! Question, string! Choice) -> void
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Deconstruct(out string! Card, out string! Question, out string! Choice) -> void
+override Aw.Sindri.Features.Boards.AnswerForOwnerResponse.ToString() -> string!
+override Aw.Sindri.Features.Boards.AnswerForOwnerResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Equals(object? obj) -> bool
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.Equals(Aw.Sindri.Features.Boards.AnswerForOwnerResponse? other) -> bool
+Aw.Sindri.Features.Boards.AnswerForOwnerResponse.<Clone>$() -> Aw.Sindri.Features.Boards.AnswerForOwnerResponse!
+static Aw.Sindri.Features.Boards.AnswerForOwnerResponse.operator !=(Aw.Sindri.Features.Boards.AnswerForOwnerResponse? left, Aw.Sindri.Features.Boards.AnswerForOwnerResponse? right) -> bool
+static Aw.Sindri.Features.Boards.AnswerForOwnerResponse.operator ==(Aw.Sindri.Features.Boards.AnswerForOwnerResponse? left, Aw.Sindri.Features.Boards.AnswerForOwnerResponse? right) -> bool

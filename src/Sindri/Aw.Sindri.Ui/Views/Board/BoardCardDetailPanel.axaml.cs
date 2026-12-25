@@ -15,6 +15,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     public BoardCardDetailPanel()
     {
         InitializeComponent();
+        KeepPrFocus();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
@@ -110,6 +111,9 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
     internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
+
+    /// <summary>The panel's quick action button, which takes the focus back when its question goes.</summary>
+    internal Button AdvanceButton => DetailQuickActionButton;
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
 

@@ -56,7 +56,7 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // The control stands where the pill is, the only control that turns the filter off, so the filter goes off with it.
+    // The call to action takes the place of the radar's menu item, the only control that turns the filter off, so the filter goes off with it.
     private void ShowSource(ComposedBoardView composed)
     {
         _github = composed.Github;
@@ -64,22 +64,15 @@ internal sealed partial class BoardHubViewModel
         _offered = reading ? null : composed.ReadPulls;
         ShowsConnect = _offered is not null || (!reading && _github is not { Usable: true });
         ConnectText = _offered is { } repo ? Labels.ReadPulls(BoardText.Clean(repo)) : Labels.BoardConnectGithub;
+        // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
+        _radarStale = _github is { Usable: true, LastCode: { } code } && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
         SourceText = SourceLine(reading ? composed.Board.Repo : null);
         if (ShowsConnect)
         {
             SetRadar(on: false);
         }
 
-        MarkClosedPulls(composed.PullsRead && !reading ? composed.Board.Repo : null);
-    }
-
-    // why: a repo added a moment ago has no pull requests yet, so while it is first read none of its linked ones reads as closed
-    private void MarkClosedPulls(string? readRepo)
-    {
-        foreach (var card in _cards.Values)
-        {
-            card.ReadRepo(readRepo);
-        }
+        Changed(nameof(ShowsConnectOnLine), nameof(ShowsRadarPill));
     }
 
     private string SourceLine(string? reading)
@@ -94,7 +87,7 @@ internal sealed partial class BoardHubViewModel
             return _readPullsFailed is { } failed && string.Equals(failed.Repo, _offered, StringComparison.OrdinalIgnoreCase) ? failed.Text : string.Empty;
         }
 
-        return _github is { Usable: false } stale ? Labels.BoardGithubStale(stale.LastCode) : string.Empty;
+        return _github is { } github && (!github.Usable || _radarStale) ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
     }
 
     // From the click until the source synced again or says why it can't: then what it serves is the state.

@@ -113,7 +113,7 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
             return (found.Title, found.Source);
         }
 
-        var localSource = BoardCardIds.Local("issue:" + issueKey.ToUpperInvariant());
+        var localSource = BoardCardIds.OfIssueKey(issueKey);
         return !string.IsNullOrWhiteSpace(explicitTitle)
             ? (explicitTitle.Trim(), localSource)
             : (FallbackIssueTitle(issueKey), localSource);

@@ -194,6 +194,60 @@ public sealed class GetReviewPageServiceTests : IDisposable
         Assert.Equal(new string('2', 40), page.Pr.Head.Sha);
     }
 
+    private ValueTask<Result<ReviewPageModel>> ReadCached() => _service.Handle(new GetReviewPageRequest("acme", "api", 2071) { Cached = true }, Token);
+
+    [Fact]
+    public async Task A_cached_ask_answers_the_cached_page_without_a_forge_call_and_says_a_newer_read_follows()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        var calls = _forge.Calls.Count;
+        _h.Clock.Advance(TimeSpan.FromMinutes(14));
+
+        var page = (await ReadCached()).Value;
+
+        Assert.Equal(calls, _forge.Calls.Count);
+        Assert.Equal(("as of 00:00, reading a newer copy", KnownInstants.Epoch, Head), (page.Offline?.Text, page.Offline?.CachedAt, page.Pr.Head.Sha));
+    }
+
+    [Fact]
+    public async Task A_cached_ask_with_nothing_cached_reads_the_forge()
+    {
+        await Approve();
+
+        var page = (await ReadCached()).Value;
+
+        Assert.NotEmpty(_forge.Calls);
+        Assert.Null(page.Offline);
+    }
+
+    [Fact]
+    public async Task A_cached_ask_from_a_caller_with_fewer_docs_reads_the_forge_and_not_the_cache()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        var calls = _forge.Calls.Count;
+        _store.FullAudience = false;
+
+        var page = (await ReadCached()).Value;
+
+        Assert.True(_forge.Calls.Count > calls);
+        Assert.Null(page.Offline);
+    }
+
+    [Fact]
+    public async Task An_unreachable_forge_gives_a_caller_with_fewer_docs_no_cached_page()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        _forge.GetFailure = SindriErrors.ForgeUnavailable.With("github can't be reached");
+        _store.FullAudience = false;
+
+        var error = (await Read()).Error;
+
+        Assert.Equal(SindriErrors.ReviewOfflineUncached.Code, error.Code);
+    }
+
     [Fact]
     public async Task When_the_forge_cannot_be_reached_the_newest_cached_page_answers_with_the_time_it_was_cached()
     {

@@ -49,8 +49,9 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
         var endedVisible = current.RecentlyEnded;
         var steps = await launchFacts.Steps(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
         var sandboxed = await launchFacts.Sandboxes(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
-        var shown = matching.Select(s => Row(s, paths, steps, sandboxed)).ToList();
-        var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).ToList();
+        var names = await launchFacts.Names(steps, cancellationToken).ConfigureAwait(false);
+        var shown = matching.Select(s => LaunchNames.Named(Row(s, paths, steps, sandboxed), names)).ToList();
+        var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).Select(e => e with { Session = LaunchNames.Named(e.Session, names) }).ToList();
         var counts = new SessionCounts(visible.Count, visible.Count(static s => s.State == SessionState.Asking), visible.Count(static s => s.LaunchId is null));
         return new SessionList(shown, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt);
     }

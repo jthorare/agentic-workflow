@@ -39,6 +39,12 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
 
     public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken) => ReadCore(includeLibrary: false, cancellationToken);
 
+    public async ValueTask<Result<IReadOnlyList<ReviewPull>>> OpenPulls(CancellationToken cancellationToken)
+    {
+        var read = await ReviewScopes.Read(approvals, callers, engine, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : await Pulls(read.Value.Settings.GitHub?.Repos ?? [], read.Value.Audience, includeClaims: false, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<ReviewFactsSnapshot>> ReadCore(bool includeLibrary, CancellationToken cancellationToken)
     {
         if (callers.Current is null)
@@ -67,7 +73,6 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         return new ReviewFactsSnapshot(pulls.Value, github is null ? null : new ProjectSourceFreshness(github.Source.Value, github.Usable, github.LastSync, github.LastCode), libraryFacts)
         {
             Unread = await Unread(settings, scope, cancellationToken).ConfigureAwait(false),
-            ReadRepos = Listed(settings),
         };
     }
 

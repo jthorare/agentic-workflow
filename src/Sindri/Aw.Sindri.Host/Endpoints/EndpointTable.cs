@@ -17,6 +17,7 @@ internal static class EndpointTable
         _ = MapQueries(queries);
         _ = MapCommands(commands);
         _ = queries.MapRemoteReads();
+        _ = queries.MapNotificationReads();
         _ = commands.MapRemoteWrites();
         _ = app.MapRemoteApp();   // /app on the remote port (boards PR 13); 404 on this one
         return app;
@@ -68,7 +69,7 @@ internal static class EndpointTable
         _ = queries.MapGetLiveLinearProject();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
-        _ = queries.MapBoardReads().MapWakeRead().MapMateRead();
+        _ = queries.MapBoardDefinitionReads().MapBoardReads().MapWakeRead().MapMateRead();
         _ = queries.MapHomeReads();
         _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
@@ -137,7 +138,7 @@ internal static class EndpointTable
         _ = commands.MapApproveProfile();
         _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapArmWorkflowTimer().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapClearNotices().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow().MapReopenTriage();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapMergeWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites().MapWakeWrites();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapMergeWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites().MapWakeWrites().MapBoardDefinitionWrites().MapCardMateWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
@@ -157,6 +158,7 @@ internal static class EndpointTable
         _ = commands.MapReviewContextMap();
         _ = commands.MapStopProcess();
         _ = commands.MapFirstRunWrites();
+        _ = commands.MapNotificationWrites();
         _ = commands.MapAddRepo();
         _ = commands.MapRegisterMcp();
         _ = commands.MapOnboardRepo();

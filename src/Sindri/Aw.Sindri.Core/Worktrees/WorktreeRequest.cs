@@ -9,6 +9,9 @@ namespace Aw.Sindri.Core.Worktrees;
 /// <param name="Path">Where the worktree goes, an absolute path.</param>
 public sealed record WorktreeRequest(string RepoRoot, string BaseCommit, string Branch, string Path)
 {
+    /// <summary>Called by an adapter that runs git calls before its 'worktree add', just before that add; null when nobody watches it.</summary>
+    public Action? Adding { get; init; }
+
     /// <summary>Checks the request without touching the disk.</summary>
     /// <returns>SND-WT-001 naming the first problem, or null when the request is well formed.</returns>
     public Error? Validate() => this switch

@@ -17,6 +17,12 @@ internal interface ILinearIssueFacts
     /// <returns>The page, or the error Context gave.</returns>
     public ValueTask<Result<LinearIssueFactsPage>> Issues(LinearIssueFactsFilter filter, LinearIssuePosition? after, CancellationToken cancellationToken);
 
+    /// <summary>Reads the sub-issues that <paramref name="keys"/> name, either as the parent or as the child, for the current caller.</summary>
+    /// <param name="keys">Issue keys, 'ENG-12'.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The sub-issues, or the error Context gave.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearSubtaskFacts>>> Subtasks(IReadOnlyList<string> keys, CancellationToken cancellationToken);
+
     /// <summary>Reads one stored issue by its human key for the current caller, past a removal.</summary>
     /// <param name="key">The key as typed, 'ENG-12'.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

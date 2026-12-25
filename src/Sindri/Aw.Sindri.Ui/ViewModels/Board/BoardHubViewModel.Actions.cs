@@ -4,10 +4,10 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>Clawban stats strip, live search filter, and card mutations (<see cref="BoardHubViewModel"/>, continued): inline "+ Add card", move column, live Hands-off toggle, and Start card.</summary>
+/// <summary>The top line's counts, live search filter, and card mutations (<see cref="BoardHubViewModel"/>, continued): inline "+ Add card", move column, live Hands-off toggle, and Start card.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    /// <summary>Live search query typed into the strip's Filter box; filters every column immediately.</summary>
+    /// <summary>Live search query typed into the top line's Filter box; filters every column immediately.</summary>
     public string FilterQuery
     {
         get;
@@ -31,26 +31,11 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Number of cards with an active running agent session.</summary>
     public int RunningCount { get; private set; }
 
-    /// <summary>"Running 2".</summary>
-    public string RunningText => Labels.BoardRunning(RunningCount);
-
-    /// <summary>True when at least one agent is running (blue highlight).</summary>
-    public bool HasRunning => RunningCount > 0;
-
     /// <summary>Number of cards waiting on the owner or left behind.</summary>
     public int NeedsYouCount { get; private set; }
 
-    /// <summary>"Needs you: 1".</summary>
-    public string NeedsYouText => Labels.BoardNeedsYou(NeedsYouCount);
-
-    /// <summary>True when at least one card needs the owner (amber highlight).</summary>
-    public bool HasNeedsYou => NeedsYouCount > 0;
-
     /// <summary>Number of non-Done cards on the board.</summary>
     public int OpenCount { get; private set; }
-
-    /// <summary>"10 open".</summary>
-    public string OpenCountText => Labels.BoardOpenCount(OpenCount);
 
     /// <summary>Number of open PRs on the board.</summary>
     public int OpenPrCount { get; private set; }
@@ -86,16 +71,6 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>Clears the live filter query.</summary>
     internal void ClearFilter() => FilterQuery = string.Empty;
-
-    /// <summary>Selects the first card needing the owner (waiting or failed or left behind) and opens its Detail Panel.</summary>
-    internal void JumpToFirstNeedsYou()
-    {
-        var target = Columns.SelectMany(static c => c.All).FirstOrDefault(static c => c.IsWaiting || c.IsFailed || c.IsLeftBehind);
-        if (target is not null)
-        {
-            SelectCard(target);
-        }
-    }
 
     private readonly HashSet<string> _addingCards = new(StringComparer.OrdinalIgnoreCase);
 
@@ -149,7 +124,7 @@ internal sealed partial class BoardHubViewModel
         var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
         card.SetQuickActionContext(QuickActionContext());
         _cards[(0, id)] = card;
-        column.Show([.. column.All, card], IsRadarOn, FilterQuery);
+        column.Show([.. column.All, card], FiltersLeftBehind, FilterQuery);
         RecomputeStripMetrics();
     }
 
@@ -195,27 +170,28 @@ internal sealed partial class BoardHubViewModel
     {
         foreach (var column in Columns)
         {
-            column.Filter(IsRadarOn, FilterQuery);
+            column.Filter(FiltersLeftBehind, FilterQuery);
         }
+
+        _ = Finished.FilterAsync(FilterQuery, CancellationToken.None);
     }
 
     private void RecomputeStripMetrics()
     {
         var all = Columns.SelectMany(static c => c.All).ToList();
         RunningCount = all.Count(static c => c.IsActive && !c.IsDoneColumn);
-        HasActiveWorkflowRun = all.Exists(static c => c.HasActiveRun);
-        NeedsYouCount = all.Count(static c => !c.IsDoneColumn && (c.IsWaiting || c.IsFailed || c.IsLeftBehind));
+        NeedsTick = all.Exists(static c => c.HasActiveRun || c.LineCounts);
+        NeedsYouCount = all.Count(static c => !c.IsDoneColumn && c.WantsYou);
         OpenCount = all.Count(static c => !c.IsDoneColumn);
         OpenPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn);
-        FailingPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn && c.IsFailed);
+        FailingPrCount = all.Count(static c => c.IsPrBroken);
         CardsText = Labels.BoardCards(all.Count);
         PrOnlyText = Labels.BoardPrOnlyCount(all.Count(static c => c.IsPrOnly));
         RebuildSidebarAgents(all);
         SyncSidebarBoardSelection(all.Count, NeedsYouCount);
+        RefreshTopLine(all);
         Changed(
-            nameof(RunningCount), nameof(RunningText), nameof(HasRunning),
-            nameof(NeedsYouCount), nameof(NeedsYouText), nameof(HasNeedsYou),
-            nameof(OpenCount), nameof(OpenCountText),
+            nameof(RunningCount), nameof(NeedsYouCount), nameof(OpenCount),
             nameof(OpenPrCount), nameof(FailingPrCount), nameof(PrSummaryText), nameof(HasOpenPrs), nameof(HasFailingPrs),
             nameof(RepoPillText), nameof(HasRepoPill),
             nameof(VisibleCards), nameof(ShowsRadarEmpty));

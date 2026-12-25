@@ -177,6 +177,10 @@ public sealed class FakeContextEngine : IContextEngine
         ValueTask.FromResult<Result<LinearIssueDetail?>>(Down());
 
     /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<IReadOnlyList<LinearSubtask>>>(Down());
+
+    /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<LinearIssueCounts>>(Down());
 
@@ -199,6 +203,14 @@ public sealed class FakeContextEngine : IContextEngine
     /// <param name="lookups">The answer, given the team and the scope.</param>
     /// <returns>The engine.</returns>
     public static FakeContextEngine WithLookups(Func<string, ContextScope, Result<LinearTeamLookups?>> lookups) => new(probes: null) { Lookups = lookups };
+
+    /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<UserRef?>>(Down());
+
+    /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<IReadOnlyDictionary<ExternalId, string>>>(Down());
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>

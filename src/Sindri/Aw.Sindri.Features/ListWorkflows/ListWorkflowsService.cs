@@ -60,15 +60,21 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             return recent.Error;
         }
 
+        var undone = await UndoneRuns.Of(workflows, runs, [newest, shown.Value], recent.Value, cancellationToken).ConfigureAwait(false);
+        if (undone.IsError)
+        {
+            return undone.Error;
+        }
+
         var trigger = WorkflowNextRun.Trigger(shown.Value.Spec);
-        var strip = recent.Value.Select(static r => new WorkflowRecentRun(r.Id, RunWords.Of(r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt))).ToList();
+        var strip = recent.Value.Select(r => new WorkflowRecentRun(r.Id, RunWords.Of(r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt)) { Outcome = undone.Value.GetValueOrDefault(r.Id) }).ToList();
         return new WorkflowSummary(record.Slug, record.Name, record.ActiveRevision, record.LatestRevision, newest.CreatedBy, newest.CreatedAt)
         {
             Archived = record.ArchivedAt is null ? null : true,
             Trigger = TriggerWords.Of(trigger, clock.LocalTimeZone, clock.GetUtcNow()),
             Paused = record.WasActivated && record.ActiveRevision is null,
             NextRunAt = WorkflowNextRun.Of(record, shown.Value.Spec, clock.GetUtcNow()),
-            LastRun = recent.Value.Count == 0 ? null : new WorkflowLastRun(recent.Value[0].Id, strip[0].Status, recent.Value[0].StartedAt),
+            LastRun = strip is [var last, ..] ? new WorkflowLastRun(last.Run, last.Status, last.StartedAt) { Outcome = last.Outcome } : null,
             Recent = strip,
         };
     }

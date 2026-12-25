@@ -5,11 +5,17 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The review page's strip and panels (<see cref="ReviewPageViewModel"/>, continued; review page spec §6.2, §6.3).</summary>
 internal sealed partial class ReviewPageViewModel
 {
+    internal TimeProvider Clock { get; }
+
+    private string? OfflineNote(ReviewOfflineView? offline) =>
+        offline is null ? null : ServedTime.Local(offline.Text, "as of ", offline.CachedAt, Clock.LocalTimeZone);
+
     private void ShowPanels(ReviewPage page)
     {
-        var strip = page.Strip.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
+        List<ReviewStripPartView> parts = [.. page.Strip.Select(s => s with { Text = ServedTime.Local(s.Text, "threads from ", s.At, Clock.LocalTimeZone) })];
+        var strip = parts.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
         Patch(Panels, [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))]);
-        Patch(Strip, [.. page.Strip.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
+        Patch(Strip, [.. parts.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
     }
 
     // An empty panel says something is absent: grey and no pass glyph (#2791 item 5).
@@ -96,43 +102,5 @@ internal sealed partial class ReviewPageViewModel
         _load?.Cancel();
         _load?.Dispose();
         _load = null;
-    }
-
-    private async Task Read(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return;
-        }
-
-        Dispose();
-        var read = ++_reads;
-        var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _load = load;
-        try
-        {
-            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
-            if (read != _reads)
-            {
-                return;   // a newer read or leave happened: drop the stale answer
-            }
-
-            if (answer.IsSuccess)
-            {
-                var viewed = await StoredViewed(load.Token).ConfigureAwait(true);
-                if (read == _reads)
-                {
-                    Show(answer.Value, viewed);
-                }
-
-                return;
-            }
-
-            Fail(answer.Error);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // superseded by a newer Open/Reload or cancelled on navigation away
-        }
     }
 }

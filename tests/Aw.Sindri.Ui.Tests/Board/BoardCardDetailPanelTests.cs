@@ -70,8 +70,8 @@ public sealed class BoardCardDetailPanelTests
     {
         var hub = await Shown();
 
-        Assert.Equal((1, "Running 1", 2, "Needs you: 2", 5, "5 open", 2, 1, "2 PRs open · 1 failing", "acme/trailhead"),
-            (hub.RunningCount, hub.RunningText, hub.NeedsYouCount, hub.NeedsYouText, hub.OpenCount, hub.OpenCountText, hub.OpenPrCount, hub.FailingPrCount, hub.PrSummaryText, hub.RepoPillText));
+        Assert.Equal((1, 2, 5, "1 running · 5 open", 2, 1, "2 PRs open · 1 failing", "acme/trailhead"),
+            (hub.RunningCount, hub.NeedsYouCount, hub.OpenCount, hub.FactsText, hub.OpenPrCount, hub.FailingPrCount, hub.PrSummaryText, hub.RepoPillText));
 
         hub.FilterQuery = "TRL-7";
         Assert.Equal(1, hub.VisibleCards);
@@ -216,7 +216,7 @@ public sealed class BoardCardDetailPanelTests
     {
         var hub = await Shown();
 
-        hub.JumpToFirstNeedsYou();
+        hub.OpenWaiting(hub.FirstWaiting);
 
         Assert.NotNull(hub.SelectedCard);
         Assert.True(hub.SelectedCard.IsWaiting || hub.SelectedCard.IsFailed || hub.SelectedCard.IsLeftBehind);

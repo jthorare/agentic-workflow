@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -30,6 +32,21 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with titles and Linear names fenced.</returns>
     public IResult Triage(GetLinearTriageResponse triage);
 
+    /// <summary>A team's pickers as a session reads them.</summary>
+    /// <param name="lookups">The pickers.</param>
+    /// <returns>The JSON answer with the names of the team, states, members, labels and cycles fenced.</returns>
+    public IResult Lookups(LinearLookupsResponse lookups);
+
+    /// <summary>The Linear connection as a session reads it.</summary>
+    /// <param name="connection">The connection.</param>
+    /// <returns>The JSON answer with the team names fenced.</returns>
+    public IResult Connection(LinearConnectionView connection);
+
+    /// <summary>The changes since a marker as a session reads them.</summary>
+    /// <param name="since">The changes.</param>
+    /// <returns>The JSON answer with titles and the names of people and states fenced.</returns>
+    public IResult Since(LinearSinceResponse since);
+
     /// <summary>An applied edit as a session reads it.</summary>
     /// <param name="change">The edit, with the re-read issue.</param>
     /// <returns>The JSON answer with the issue fenced as <see cref="One"/> fences it.</returns>
@@ -56,7 +73,22 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with the name and description fenced.</returns>
     public IResult Project(LinearProjectWriteView project);
 
-    /// <summary>A session's project edit as it goes on: a new name or description that holds the fence is refused. Its opened values are hashes, so nothing is taken out of a fence.</summary>
+    /// <summary>A session's new project as it goes on: a name or description that holds the fence of an issue read or of a project read is refused.</summary>
+    /// <param name="request">The create as the session sent it.</param>
+    /// <returns>The create unchanged, or SND-CLI-003.</returns>
+    public Result<CreateLinearProjectRequest> Sent(CreateLinearProjectRequest request);
+
+    /// <summary>A session's project update as it goes on: a body that holds the fence of an issue read or of a project read is refused.</summary>
+    /// <param name="body">The update as the session sent it.</param>
+    /// <returns>The update unchanged, or SND-CLI-003.</returns>
+    public Result<PostLinearProjectUpdateBody> Sent(PostLinearProjectUpdateBody body);
+
+    /// <summary>A posted project update as a session reads it.</summary>
+    /// <param name="update">The update's answer.</param>
+    /// <returns>The JSON answer with the update's text fenced.</returns>
+    public IResult Updated(PostLinearProjectUpdateResponse update);
+
+    /// <summary>A session's project edit as it goes on: a new name or description that holds the fence of an issue read or of a project read is refused. Its opened values are hashes, so nothing is taken out of a fence.</summary>
     /// <param name="body">The edit as the session sent it.</param>
     /// <returns>The edit unchanged, or SND-CLI-003.</returns>
     public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body);

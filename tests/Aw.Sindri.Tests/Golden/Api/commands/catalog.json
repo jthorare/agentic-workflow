@@ -130,6 +130,24 @@
       "confirm": null
     },
     {
+      "action": "AnswerForOwner",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/answer",
+      "cli": "sindri board card answer <card> --question <id> --choice <choice> --words <text>",
+      "ui": "pending:W9",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AnswerQuestion",
       "class": "desk",
       "allowedCallers": [
@@ -142,6 +160,24 @@
       "route": "/sindri/workflow-runs/{run}/nodes/{node}/answer",
       "cli": "sindri answer <question> [--text <text>] [--choice <choice>] [--item <index>]",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ApplyBoardDefinition",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/definition",
+      "cli": "sindri board definition apply <definition> --board <board>",
+      "ui": "pending:W3",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -2822,6 +2858,24 @@
       "confirm": null
     },
     {
+      "action": "SetBanners",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/notifications",
+      "cli": "sindri profile set <key> <value>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardAssignee",
       "class": "desk",
       "allowedCallers": [
@@ -2898,8 +2952,7 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
@@ -2934,8 +2987,7 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
