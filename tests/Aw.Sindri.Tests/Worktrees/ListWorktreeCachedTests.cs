@@ -23,7 +23,7 @@ public sealed class ListWorktreeCachedTests
 
         Assert.Equal(0, git.Reads);
         Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w is { NotRead: true, Dirty: true, Reclaimable: false, ReadAt: null }));
-        Assert.Equal(["demo"], listed.Value.PendingRepos!);
+        Assert.Equal(["demo"], listed.Value.PendingRepos);
         Assert.Null(listed.Value.UnreadRepos);
         Assert.All(listed.Value.Worktrees.Where(static w => w.Tracked), static w => Assert.True(w.Pending));
     }
