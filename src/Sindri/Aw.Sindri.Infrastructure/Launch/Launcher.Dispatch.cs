@@ -8,6 +8,22 @@ internal sealed partial class Launcher
     public async ValueTask<LaunchResult> Launch(LaunchRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = _starting.AddOrUpdate(request.Launch, 1, static (_, n) => n + 1);
+        try
+        {
+            return await LaunchInTurn(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (_starting.AddOrUpdate(request.Launch, 0, static (_, n) => n - 1) <= 0)
+            {
+                _ = _starting.TryRemove(new KeyValuePair<LaunchId, int>(request.Launch, 0));
+            }
+        }
+    }
+
+    private async ValueTask<LaunchResult> LaunchInTurn(LaunchRequest request, CancellationToken cancellationToken)
+    {
         using var turn = await _gates.Turn(request.Launch, cancellationToken).ConfigureAwait(false);
         if (stages is not null && await stages.Check(request, dispatch: false, cancellationToken).ConfigureAwait(false) is { IsError: true } stale)
         {
