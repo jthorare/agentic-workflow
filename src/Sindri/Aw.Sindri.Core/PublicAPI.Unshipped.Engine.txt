@@ -186,6 +186,9 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PersonalHooks
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Guard(string! command, string! eventName) -> string!
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Notes(string! settingsJson, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanMount!>! mounts, string! searchPath, string! home, System.Func<string!, string?>! executable) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Launch.IOpenTerminalPane.Resizable.get -> bool
 Aw.Sindri.Core.Launches.LaunchEndFile
 const Aw.Sindri.Core.Launches.LaunchEndFile.Unsupervised = "unsupervised" -> string!
@@ -194,6 +197,8 @@ static Aw.Sindri.Core.Launches.LaunchRules.Lease.get -> System.TimeSpan
 Aw.Sindri.Core.Connections.GitHubHosts
 static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
+Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
 const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceSuffix = ".background-since" -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedSuffix = ".waiting-noted" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!

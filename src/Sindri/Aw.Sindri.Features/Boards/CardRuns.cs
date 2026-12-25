@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -181,9 +182,10 @@ internal static class CardRuns
         var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
         var baseSummary = WithWait(Summarize(run), env.Lookup.QuestionFor(run), sessionWaits, launch, env) with { LaunchSession = launchSession };
         var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, sessionWaits);
+        var summary = CardRunProgress.Enrich(baseSummary, input) with { Outcome = RunOutcomes.Of(env.Lookup.SpecFor(run), env.Lookup.NodesFor(run)) };
         return card with
         {
-            LatestRun = CardRunProgress.Enrich(baseSummary, input),
+            LatestRun = summary,
             Sessions = launchSession is null ? card.Sessions : PrependSession(card.Sessions, launchSession),
             HadAgent = env.Runs.Of(card.Card.Id.Value).Any(r => env.WithAgent.Contains(r.Id.Value)),
         };

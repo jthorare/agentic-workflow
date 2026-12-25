@@ -50,6 +50,18 @@ public sealed class WfAnswerCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task A_note_is_posted_beside_the_choice()
+    {
+        var api = new RoutedApi().OnPost(Route, HttpStatusCode.OK, new AnswerQuestionResponse(WorkflowRunId.From("nightly@3:12"), NodeId.From("ask"), "yes", "owner"));
+
+        var code = await Run(api, "nightly@3:12/ask", "--choice", "yes", "--note", "after the freeze");
+
+        Assert.Equal(0, code);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(api.Calls, static c => c.Method == "POST").Body!)!;
+        Assert.Equal(("yes", "after the freeze"), (body["choice"]!.GetValue<string>(), body["note"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task A_refusal_is_printed_with_its_code_and_exits_2()
     {
         var api = new RoutedApi().OnRaw(Route, HttpStatusCode.Conflict, """{"type":"about:blank","title":"SND-GRAPH-130","status":409,"detail":"'ask' is not waiting for an answer"}""");
@@ -66,6 +78,8 @@ public sealed class WfAnswerCommandTests : IDisposable
     [InlineData("nightly@3:12", "--text", "a")]
     [InlineData("--text", "a")]
     [InlineData("nightly@3:12/ask", "--text")]
+    [InlineData("nightly@3:12/ask", "--note", "a")]
+    [InlineData("nightly@3:12/ask", "--choice", "yes", "--note")]
     public async Task Bad_arguments_are_refused_before_any_call(params string[] args)
     {
         var api = new RoutedApi();
