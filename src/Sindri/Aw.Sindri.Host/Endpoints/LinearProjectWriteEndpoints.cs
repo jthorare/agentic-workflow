@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.LinearIssues;
@@ -18,13 +19,8 @@ internal static class LinearProjectWriteEndpoints
     {
         _ = group.MapPost("/linear/projects", static async Task<IResult> (CreateLinearProjectRequest request, IService<CreateLinearProjectRequest, CreateLinearProjectResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
         {
-            var sent = callers.Current?.Class == CallerClass.Session ? fencing.Sent(request) : request;
-            if (sent.IsError)
-            {
-                return sent.ToHttpResult();
-            }
-
-            var created = await service.Handle(sent.Value, ct).ConfigureAwait(false);
+            var refused = callers.Current?.Class == CallerClass.Session ? fencing.NewProject(request.Name, request.Description) : null;
+            var created = refused is null ? await service.Handle(request, ct).ConfigureAwait(false) : refused;
             return created.IsError ? created.ToHttpResult() : TypedResults.Created("/sindri/projects/" + Uri.EscapeDataString(created.Value.Project.Project), created.Value);
         });
         MapChange(group);
