@@ -50,20 +50,28 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
             return SindriErrors.AuthRefused.With(refusedActivation);
         }
 
+        if (await FindingsOf(record.Slug, revision.Value.Spec, cancellationToken).ConfigureAwait(false) is { } findings)
+        {
+            return findings;
+        }
+
+        return await ActivateAndRecord(record, revision.Value, request.By, cancellationToken).ConfigureAwait(false);
+    }
+
+    // null when the revision may be activated
+    private async ValueTask<Error?> FindingsOf(WorkflowSlug slug, GraphSpec spec, CancellationToken cancellationToken)
+    {
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
-        var result = validator.Validate(revision.Value.Spec, GraphMode.Activate);
-        var loops = await CallLoops.Find(record.Slug, revision.Value.Spec, workflows, cancellationToken).ConfigureAwait(false);
+        var result = validator.Validate(spec, GraphMode.Activate);
+        var loops = await CallLoops.Find(slug, spec, workflows, cancellationToken).ConfigureAwait(false);
         if (loops.IsError)
         {
             return loops.Error;
         }
 
-        if (!result.Passed || loops.Value.Count > 0)
-        {
-            return SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Concat(loops.Value).Select(static f => f.ToString())));
-        }
-
-        return await ActivateAndRecord(record, revision.Value, request.By, cancellationToken).ConfigureAwait(false);
+        return !result.Passed || loops.Value.Count > 0
+            ? SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Concat(loops.Value).Select(static f => f.ToString())))
+            : null;
     }
 
     private async ValueTask<Result<WorkflowRecord>> FindActive(WorkflowSlug slug, CancellationToken cancellationToken)
