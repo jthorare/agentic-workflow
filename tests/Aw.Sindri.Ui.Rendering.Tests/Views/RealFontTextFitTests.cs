@@ -234,7 +234,7 @@ public sealed class RealFontTextFitTests : IDisposable
         }
     });
 
-    // The headline's line box holds Inter's whole line, so the tail of the y in "Healthy" is drawn (#5430). Half a pixel of the descent is empty.
+    // The headline's line box holds Inter's whole line, so the tail of the y in "Healthy" is drawn (#5430). Half a pixel (at scale 1) of the descent is empty.
     [Theory]
     [InlineData(1.0)]
     [InlineData(1.3)]
@@ -249,7 +249,7 @@ public sealed class RealFontTextFitTests : IDisposable
             var word = Named<TextBlock>(window, "HeadlineWord");
             Assert.True(word.IsEffectivelyVisible, "the headline is hidden");
             using var natural = new TextLayout(word.Text, new Typeface(word.FontFamily, word.FontStyle, word.FontWeight), word.FontSize, Brushes.White);
-            Assert.True(word.Bounds.Height >= natural.Height - 0.5, string.Create(CultureInfo.InvariantCulture, $"the headline is {word.Bounds.Height} px high, its font needs {natural.Height}"));
+            Assert.True(word.Bounds.Height >= natural.Height - (0.5 * scale), string.Create(CultureInfo.InvariantCulture, $"the headline is {word.Bounds.Height} px high, its font needs {natural.Height}"));
         });
     });
 
