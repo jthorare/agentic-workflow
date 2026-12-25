@@ -29,6 +29,8 @@ internal sealed partial class ShellViewModel
         if (_shownFrom is { } shown && ReferenceEquals(shown.List, list.Value) && ReferenceEquals(shown.Catalog, listed))
         {
             NeedsYou.Age();   // unchanged (a 304): the rows stay, only how long they have waited moves on
+            Inbox.Age();
+            Reattend();   // the tray's rows say their ages
             Notices.Update(_needsYou?.Notices ?? []);
             FollowDecision();   // an open decision's "filed ... ago" moves on too
             return;
