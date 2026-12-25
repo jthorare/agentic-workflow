@@ -176,7 +176,7 @@ public sealed class LiveWallKeybindNonCollisionAndSlotTests
         using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
         wall.SyncSessions([Session("claude-code", "s1")], _url);
 
-        wall.Panes[0].Terminal.Press(Aw.Sindri.Ui.ViewModels.Agents.TerminalCardButton.Jump);
+        wall.Panes[0].Terminal.Press(TerminalCardButton.Jump);
 
         Assert.Contains("focus-session claude-code/s1", _server.BoardCallLog, StringComparer.Ordinal);
     }

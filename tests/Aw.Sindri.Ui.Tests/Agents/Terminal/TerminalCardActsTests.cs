@@ -36,7 +36,7 @@ public sealed class TerminalCardActsTests
     [Fact]
     public void A_jump_that_Rex_refuses_says_why()
     {
-        _f.Server.FocusRexError = new Aw.Kernel.Error("SND-BOARD-005", Aw.Kernel.ErrorKind.Unavailable, "Rex can't focus it");
+        _f.Server.FocusRexError = new Kernel.Error("SND-BOARD-005", Kernel.ErrorKind.Unavailable, "Rex can't focus it");
         var view = Cannot();
 
         view.Press(TerminalCardButton.Jump);
