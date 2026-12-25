@@ -1,6 +1,4 @@
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
