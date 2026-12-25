@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Xunit;
 
 namespace Aw.Sindri.Testing.Connections;
 
@@ -190,9 +191,9 @@ public sealed class FakeMcpServer : IDisposable
     // Beside the accept loop, so that a slow answer holds back no other request.
     private async Task Unknown(HttpListenerContext context, JsonNode id)
     {
-        await Task.Delay(DiscoverDelay);
         try
         {
+            await Task.Delay(DiscoverDelay, TestContext.Current.CancellationToken);
             if (Discovers)
             {
                 Reply(context, 200, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = Discovery() });
@@ -202,9 +203,9 @@ public sealed class FakeMcpServer : IDisposable
                 MethodNotFound(context, id);
             }
         }
-        catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException)
+        catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException or OperationCanceledException)
         {
-            // the client stopped waiting
+            // the client stopped waiting, or the test ended
         }
     }
 
