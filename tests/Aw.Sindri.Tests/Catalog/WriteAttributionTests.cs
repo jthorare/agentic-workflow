@@ -27,7 +27,7 @@ public sealed class WriteAttributionTests
     // Write routes ("METHOD /route/template") this check skips, each with the reason: it writes no ledger event, or no golden scenario makes it write one as a launched session.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/worktrees/sweep"] = "no golden scenario makes it append an event as a launched session; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/worktrees/sweep"] = "no attribution fixture has a merged tree to sweep (git deletes, D13): a session's sweep drops only the trees it made (WorktreeSweepKeepsTests), and 'worktree.released' takes the caller as on a remove",
         ["POST /sindri/triage/{key}/reopen"] = "no golden scenario makes it append an event as a launched session; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "no golden scenario makes it append an event as a launched session; StartSessionTests covers the person's agent.op",

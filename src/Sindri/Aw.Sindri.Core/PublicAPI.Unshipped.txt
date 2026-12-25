@@ -26858,6 +26858,7 @@ static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator !=(Aw.Sindri.Core.Wor
 static Aw.Sindri.Core.Worktrees.UntrackedWorktree.operator ==(Aw.Sindri.Core.Worktrees.UntrackedWorktree? left, Aw.Sindri.Core.Worktrees.UntrackedWorktree? right) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBase(string! reference) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckBranch(string! branch) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckNewBranch(string! branch) -> Aw.Kernel.Error?
 static Aw.Sindri.Core.Worktrees.WorktreeNames.IdOf(string! path) -> string!
 static Aw.Sindri.Core.Worktrees.WorktreeNames.LooksLikePath(string! idOrPath) -> bool
 static Aw.Sindri.Core.Worktrees.WorktreeNames.Slug(string! branch, string? issue = null) -> string!
@@ -33193,6 +33194,8 @@ Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
+Aw.Sindri.Core.Worktrees.IgnoredFiles
+static Aw.Sindri.Core.Worktrees.IgnoredFiles.KeptFor(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Control.IControlPlaneLauncher.InBackground(int pid, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Graph.Runs.StepRecovery
 Aw.Sindri.Core.Graph.Runs.StepRecovery.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.StepRecovery!
@@ -33336,3 +33339,4 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveKeepingIgnored(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

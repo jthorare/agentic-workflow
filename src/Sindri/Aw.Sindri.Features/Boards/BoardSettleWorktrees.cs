@@ -20,8 +20,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="agents">Whether an agent works in a tree.</param>
 internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry registry, TrackedWorktreeRemoval removal, CardRunWorktrees runTrees, IWorktreeInspector inspector, WorktreeAgents agents)
 {
-    private const int MaxNamed = 5;
-
     // the refusals that are about the tree itself: it stays and the card moves on
     private static readonly string[] _stays = [SindriErrors.WorktreeDirty.Code, SindriErrors.WorktreeInUse.Code, SindriErrors.WorktreeGitFailed.Code];
 
@@ -91,7 +89,7 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
         }
 
         var reason = run is null
-            ? await IgnoredIn(tree.Path, cancellationToken).ConfigureAwait(false)
+            ? await IgnoredFiles.KeptFor(inspector, tree.Path, cancellationToken).ConfigureAwait(false)
             : await StaysFor(tree, run, worktree.Unsure, mergedHead, cancellationToken).ConfigureAwait(false);
         if (reason is not null)
         {
@@ -99,7 +97,7 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
         }
 
         return run is null
-            ? await removal.Remove(tree, mergedHead, cancellationToken).ConfigureAwait(false)
+            ? await removal.RemoveKeepingIgnored(tree, mergedHead, cancellationToken).ConfigureAwait(false)
             : await removal.RemoveUntracked(tree, mergedHead, cancellationToken).ConfigureAwait(false);
     }
 
@@ -123,19 +121,7 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             return $"{tree.Path} is on the branch {tree.Branch} now, which the run that made it did not make";
         }
 
-        return await IgnoredIn(tree.Path, cancellationToken).ConfigureAwait(false);
-    }
-
-    // neither git nor the removal looks at ignored files, so this does, for every tree a settle removes
-    private async ValueTask<string?> IgnoredIn(string path, CancellationToken cancellationToken)
-    {
-        if (await inspector.Ignored(path, cancellationToken).ConfigureAwait(false) is not { } ignored)
-        {
-            return $"the files git ignores in {path} can't be listed";
-        }
-
-        var worth = IgnoredFiles.Worth(ignored);
-        return worth.Count == 0 ? null : $"{path} holds ignored files that a remove would delete: {string.Join(", ", worth.Take(MaxNamed))}{(worth.Count > MaxNamed ? ", …" : string.Empty)}";
+        return await IgnoredFiles.KeptFor(inspector, tree.Path, cancellationToken).ConfigureAwait(false);
     }
 
     private static bool Serves(WorktreeRow row, BoardCardRow card, string pr)
