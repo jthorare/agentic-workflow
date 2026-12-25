@@ -125,9 +125,12 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
         else
         {
             OnChanged(nameof(Age));
-            OnChanged(nameof(Details));   // a failure's "Failed" line says the age too
-            OnChanged(nameof(PrimaryDetails));
-            OnChanged(nameof(MoreDetails));
+            if (DrawnFailureAgeIsOld)
+            {
+                OnChanged(nameof(Details));
+                OnChanged(nameof(PrimaryDetails));
+                OnChanged(nameof(MoreDetails));
+            }
         }
     }
 
@@ -219,6 +222,10 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
 
     // Built when the row or its age changes, not on every read.
     private (NeedsYouEntry? Entry, string Age) _detailsFor;
+
+    // A failure's "Failed" line says the age. Only when that line was read and its age moved are the details new.
+    private bool DrawnFailureAgeIsOld =>
+        _detailsFor.Entry is { Subject.Kind: NeedsYouKinds.Service } && !string.Equals(_detailsFor.Age, Age, StringComparison.Ordinal);
 
     /// <summary>The row's id.</summary>
     public string Id => Entry.Id;
