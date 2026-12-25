@@ -45,6 +45,20 @@ public sealed class ProjectSheetCountsTests
     }
 
     [Fact]
+    public async Task The_PR_count_is_the_listed_open_PRs_without_the_drafts()
+    {
+        _f.Serve(Led, c =>
+        {
+            c["openPrs"] = 0;
+            c["truth"] = Truth(done: 0, total: 0, Pr("acme/api", 1, "One", "ciRed"), Pr("acme/api", 2, "Two", "ready"), Pr("acme/api", 3, "Three", "draft"));
+        });
+
+        var sheet = await _f.Opened(Led, Token);
+
+        Assert.Equal(("2 open PRs", true), (sheet.PrsText, sheet.CanOpenPrs));
+    }
+
+    [Fact]
     public async Task Progress_line_shows_done_over_total_items_when_truth_has_items()
     {
         _f.Serve(Led, c => c["truth"] = Truth(done: 5, total: 12));
@@ -172,6 +186,14 @@ public sealed class ProjectSheetCountsTests
 
         shell.Navigate(new DeepLink(DeepLinkKind.Project, Subject(Led)));
         await Until(() => shell.ProjectSheet.IsShown, Token);
+        shell.ProjectSheet.BeginEdit();
+        shell.ProjectSheet.EditNotes = "half a sentence";
+
+        await shell.ProjectSheet.OpenIssues(Token);
+
+        Assert.Equal((true, "half a sentence"), (shell.IsSheetOpen, shell.ProjectSheet.EditNotes));
+        Assert.Empty(server.LinearQueries);
+        shell.ProjectSheet.EditNotes = string.Empty;
 
         await shell.ProjectSheet.OpenIssues(Token);
         await Until(() => server.LinearQueries.Any(q => string.Equals(q.Project, LedUuid, StringComparison.Ordinal)), Token);
