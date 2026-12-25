@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
@@ -25,7 +24,7 @@ public sealed class ShellStartTests : IDisposable
     [Fact]
     public async Task Sindri_stopping_after_the_app_opened_with_it_up_starts_nothing_and_shows_the_button()
     {
-        var starter = new CountingStarter();
+        var starter = new CountingSindriStarter();
         _records.Write(A.Record());
         _server.Current = A.Status();
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard(), window: WindowPorts.None with { Starter = starter });
@@ -48,28 +47,5 @@ public sealed class ShellStartTests : IDisposable
         }
 
         Assert.True(condition());
-    }
-
-    private sealed class CountingStarter : ISindriStarter
-    {
-        public event EventHandler<SindriExitedEventArgs>? Exited { add { } remove { } }
-
-        public int Starts { get; private set; }
-
-        public int Launch => Starts;
-
-        public string LogPath => "/logs/serve.log";
-
-        public void Release()
-        {
-        }
-
-        public string? LastError() => null;
-
-        public Result<SindriStartOutcome> Start()
-        {
-            Starts++;
-            return SindriStartOutcome.Started;
-        }
     }
 }
