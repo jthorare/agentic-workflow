@@ -36,8 +36,8 @@ public sealed class ResourcesFocusRingTests : FrameHost
 
             var layer = AdornerLayer.GetAdornerLayer(button)!;
             var ring = Assert.Single(layer.Children, c => ReferenceEquals(AdornerLayer.GetAdornedElement(c), button));
-            var at = button.TranslatePoint(default, layer)!.Value;
-            Assert.Equal(new Rect(at, button.Bounds.Size).Inflate(4), ring.Bounds);
+            // why: the layer places a ring by its transform, so the ring's bounds count from the button's own corner
+            Assert.Equal(new Rect(button.Bounds.Size).Inflate(4), ring.Bounds);
         }
         finally
         {
