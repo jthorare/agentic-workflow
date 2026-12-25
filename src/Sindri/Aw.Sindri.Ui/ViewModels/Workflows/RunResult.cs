@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Ui.Api.Workflows;
@@ -58,7 +57,7 @@ internal static partial class RunResult
 
         var kept = steps.EnumerateObject()
             .Where(static p => p.Value.ValueKind == JsonValueKind.Object ? p.Value.GetPropertyCount() > 0 : p.Value.ValueKind != JsonValueKind.Null)
-            .Select(static p => string.Create(CultureInfo.InvariantCulture, $"\"{JsonEncodedText.Encode(p.Name)}\":{p.Value.GetRawText()}"))
+            .Select(static p => $"\"{JsonEncodedText.Encode(p.Name)}\":{p.Value.GetRawText()}")
             .ToList();
         return kept.Count == 0 ? null : JsonElement.Parse("{" + string.Join(',', kept) + "}");
     }
