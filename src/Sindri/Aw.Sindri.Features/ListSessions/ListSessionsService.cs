@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
@@ -47,12 +48,23 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 
         var matching = visible.Where(s => Matches(request, s) && (scope.Value is not { } onBoard || BoardSessionScope.Matches(s, onBoard.Board, onBoard.Linked))).ToList();
         var endedVisible = current.RecentlyEnded;
-        var steps = await launchFacts.Steps(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
-        var sandboxed = await launchFacts.Sandboxes(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
-        var shown = matching.Select(s => Row(s, paths, steps, sandboxed)).ToList();
-        var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).ToList();
+        var facts = await ReadFacts(paths, matching, endedVisible, cancellationToken).ConfigureAwait(false);
+        List<SessionRow> shown = [.. matching.Select(s => Row(s, facts, live: true))];
+        List<EndedSessionRow> ended = [.. endedVisible.Select(e => Ended(e, facts))];
         var counts = new SessionCounts(visible.Count, visible.Count(static s => s.State == SessionState.Asking), visible.Count(static s => s.LaunchId is null));
-        return new SessionList(shown, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt);
+        var spend = SessionSpendRules.Totals(shown.Select(static r => r.Spend), launchFacts.TodaySpend(catalog));
+        return new SessionList(shown, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt) { Spend = spend };
+    }
+
+    private async ValueTask<RowFacts> ReadFacts(
+        IReadOnlyDictionary<string, string> paths, IReadOnlyList<ObservedSession> matching, IReadOnlyList<EndedSession> ended, CancellationToken cancellationToken)
+    {
+        LaunchId[] launchIds = [.. matching.Concat(ended.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>()];
+        var steps = await launchFacts.Steps(launchIds, cancellationToken).ConfigureAwait(false);
+        var sandboxed = await launchFacts.Sandboxes(launchIds, cancellationToken).ConfigureAwait(false);
+        var needs = await launchFacts.NeedsYou(cancellationToken).ConfigureAwait(false);
+        var spends = await launchFacts.Spends(matching, cancellationToken).ConfigureAwait(false);
+        return new RowFacts(paths, steps, sandboxed, needs, spends);
     }
 
     private static bool Matches(ListSessionsRequest request, ObservedSession s) =>
@@ -61,12 +73,16 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
         && (request.Repo is not { } repo || Equals(s.Repo, repo))
         && (request.InWorkflow is not { } inWorkflow || (s.LaunchId is not null) == inWorkflow);
 
-    private SessionRow Row(ObservedSession s, IReadOnlyDictionary<string, string> paths, IReadOnlyDictionary<LaunchId, LaunchStep> steps, IReadOnlyDictionary<LaunchId, SessionSandbox> sandboxed) =>
-        SessionRows.Of(s, catalog.Resolve(s.Ref.Provider), s.Repo is { } repo ? paths.GetValueOrDefault(repo.Value) : null, s.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
-            s.LaunchId is { } sandboxLaunch ? sandboxed.GetValueOrDefault(sandboxLaunch) : null);
+    private SessionRow Row(ObservedSession s, RowFacts facts, bool live) =>
+        SessionRows.Of(s, catalog.Resolve(s.Ref.Provider), s.Repo is { } repo ? facts.Paths.GetValueOrDefault(repo.Value) : null, s.LaunchId is { } launch ? facts.Steps.GetValueOrDefault(launch) : null,
+            s.LaunchId is { } sandboxLaunch ? facts.Sandboxed.GetValueOrDefault(sandboxLaunch) : null) with
+        {
+            NeedsYou = live ? SessionNeedsRules.For(s, facts.Needs) : null,
+            Spend = live ? facts.Spends.GetValueOrDefault(s.Ref) : null,
+        };
 
-    private EndedSessionRow Ended(EndedSession e, IReadOnlyDictionary<string, string> paths, IReadOnlyDictionary<LaunchId, LaunchStep> steps, IReadOnlyDictionary<LaunchId, SessionSandbox> sandboxed) =>
-        new(Row(e.Session, paths, steps, sandboxed), e.EndedAt, SessionRows.Resume(e.Session, catalog.Resolve(e.Session.Ref.Provider)));
+    private EndedSessionRow Ended(EndedSession e, RowFacts facts) =>
+        new(Row(e.Session, facts, live: false), e.EndedAt, SessionRows.Resume(e.Session, catalog.Resolve(e.Session.Ref.Provider)));
 
     private async ValueTask<IReadOnlyDictionary<string, string>> RepoPaths(CancellationToken cancellationToken)
     {
@@ -75,4 +91,11 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
             ? (loaded.Profile.Repos ?? []).GroupBy(static r => r.Name, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First().Path, StringComparer.Ordinal)
             : new Dictionary<string, string>(StringComparer.Ordinal);
     }
+
+    private sealed record RowFacts(
+        IReadOnlyDictionary<string, string> Paths,
+        IReadOnlyDictionary<LaunchId, LaunchStep> Steps,
+        IReadOnlyDictionary<LaunchId, SessionSandbox> Sandboxed,
+        IReadOnlyList<HomeRow> Needs,
+        IReadOnlyDictionary<SessionRef, SessionSpend> Spends);
 }

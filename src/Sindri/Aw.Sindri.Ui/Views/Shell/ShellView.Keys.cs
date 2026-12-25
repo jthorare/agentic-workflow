@@ -60,6 +60,7 @@ internal sealed partial class ShellView
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
         shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || e.Source is TextBox
         || AnyLayerOpen(shell)
+        || (shell.IsProjects && shell.Projects.RowAction.IsOpen)
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
 
     // §11.2: with the sheet beside the page and open on the selected row's item (the row drawn on this page), Enter again moves into its first action
@@ -198,7 +199,22 @@ internal sealed partial class ShellView
             return e.Key.ToString();   // #3710: on a focused Agents row the arrows walk the rows like J and K
         }
 
-        return e.Key is >= Key.A and <= Key.Z && e.KeyModifiers == KeyModifiers.None ? e.Key.ToString() : null;
+        return ExtraKeyName(e);
+    }
+
+    private static string? ExtraKeyName(KeyEventArgs e)
+    {
+        if (e.KeyModifiers == KeyModifiers.Shift)
+        {
+            return e.Key == Key.O ? "Shift+O" : null;
+        }
+
+        if (e.KeyModifiers != KeyModifiers.None)
+        {
+            return null;
+        }
+
+        return e.Key is Key.Delete or Key.Back or (>= Key.A and <= Key.Z) ? e.Key.ToString() : null;
     }
 
     // The forms and dialogs over the shell: the new issue form, then the create form.

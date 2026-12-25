@@ -161,6 +161,21 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     /// <summary>`L`: the other tab.</summary>
     internal void Toggle() => Choose(!IsLinear);
 
+    /// <summary>Clears other filters and filters the Linear list to one project (#2971).</summary>
+    /// <param name="projectId">The Linear project id.</param>
+    /// <param name="projectName">The project's name for the filter bar.</param>
+    internal void FilterByProject(string projectId, string projectName)
+    {
+        foreach (var filter in Filters)
+        {
+            filter.Reset();
+        }
+
+        var project = Filter("project");
+        project.Offer(projectId, projectName);
+        project.Pick(projectId);
+    }
+
     /// <summary>A key on a tab: Left and Right move to the other tab, Home to the first, End to the last.</summary>
     /// <param name="key">Left, Right, Home or End.</param>
     /// <returns>True when it is a tab key.</returns>

@@ -13,7 +13,7 @@ internal sealed partial class ProjectSheetViewModel
     /// <returns>A task that ends when the answer is drawn.</returns>
     internal async Task Save(CancellationToken cancellationToken)
     {
-        if (_one is not { } one || !IsEditing)
+        if (_one is not { } one || !IsEditing || !CanSave)
         {
             return;
         }
@@ -34,9 +34,22 @@ internal sealed partial class ProjectSheetViewModel
             return;
         }
 
+        var refilled = RefilledBranches(change);
         if (await Send((url, ct) => Api.ChangeProject(url, card.Id, change, ct), cancellationToken).ConfigureAwait(true))
         {
             await Saved(cancellationToken).ConfigureAwait(true);
+            NoteRefilledBranches(refilled);
+        }
+    }
+
+    private static IReadOnlyList<(string Branch, string Url)> RefilledBranches(ProjectChange change) =>
+        change is { Branches.Count: 0, Links.Count: > 0 } ? ProjectSourceText.BranchesFromLinks(change.Links) : [];
+
+    private void NoteRefilledBranches(IReadOnlyList<(string Branch, string Url)> refilled)
+    {
+        if (refilled.Count > 0 && Note.Length == 0)
+        {
+            Note = string.Join('\n', refilled.Select(static r => Labels.ProjectBranchFromLink(r.Branch, r.Url)));
         }
     }
 
@@ -54,7 +67,7 @@ internal sealed partial class ProjectSheetViewModel
             return change;
         }
 
-        var target = EditTarget.Trim();
+        var target = TargetIso();
         var links = EditLinks.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return change with
         {

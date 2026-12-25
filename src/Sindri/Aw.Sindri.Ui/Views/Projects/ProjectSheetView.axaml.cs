@@ -26,6 +26,7 @@ internal sealed partial class ProjectSheetView : UserControl
         {
             old.KeepFocusRequested -= OnKeepFocus;
             old.RemoveFocusRequested -= OnRemoveFocus;
+            old.NotesFocusRequested -= OnNotesFocus;
         }
 
         _watched = Sheet;
@@ -33,6 +34,7 @@ internal sealed partial class ProjectSheetView : UserControl
         {
             now.KeepFocusRequested += OnKeepFocus;
             now.RemoveFocusRequested += OnRemoveFocus;
+            now.NotesFocusRequested += OnNotesFocus;
         }
     }
 
@@ -44,12 +46,37 @@ internal sealed partial class ProjectSheetView : UserControl
     private void OnRemoveFocus(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = this.FindControl<Button>("ProjectRemove")?.Focus(Avalonia.Input.NavigationMethod.Tab), DispatcherPriority.Loaded);
 
+    // Edit notes was asked by key: focus moves into the notes box once laid out.
+    private void OnNotesFocus(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => { if (Sheet is { IsEditing: true }) { _ = ProjectEditNotes.Focus(); } else { ProjectNotesEditorView.FocusBox(); } }, DispatcherPriority.Loaded);
+
     private void OnOpenLink(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ProjectLinkItem link })
         {
             e.Handled = true;
             _ = link.Open(CancellationToken.None);
+        }
+    }
+
+    private void OnOpenIssues(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenIssues(CancellationToken.None);
+    }
+
+    private void OnOpenPrs(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenPrs(CancellationToken.None);
+    }
+
+    private void OnOpenPr(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectSheetPrItem pr })
+        {
+            e.Handled = true;
+            Sheet?.OpenPr(pr);
         }
     }
 

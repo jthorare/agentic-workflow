@@ -73,6 +73,12 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     /// <summary>The head's accessible name.</summary>
     public string HeadName => HasHead ? Labels.Agents + ", " + Head : Labels.Agents;
 
+    /// <summary>Live and today spend totals in the header (#3025); empty when unknown.</summary>
+    public string SpendHead { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True when the header has a spend total to show.</summary>
+    public bool HasSpendHead => SpendHead.Length > 0;
+
     /// <summary>The page's footer: what the list can't show.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string Footer => Labels.CursorChatsNotShown;
@@ -188,8 +194,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         (_list, IsReading, IsUnreadable, IsStale) = (list, false, false, false);
         UnavailableText = string.Empty;
         Head = Labels.AgentsHead(list.Counts.Live, list.Counts.Asking);
+        SpendHead = Labels.AgentsSpendHead(list.Spend);
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadName));
+        OnChanged(nameof(HasSpendHead));
         ObserveCounts(list.Counts.Live, list.Counts.Asking);
         Patch.To(ProblemLines, [.. list.Problems.Select(p => p.Text)]);
         HasProblems = ProblemLines.Count > 0;
@@ -204,8 +212,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         (_list, _counts) = (null, null);
         (IsReading, IsUnreadable, IsStale) = (false, false, false);
         Head = string.Empty;
+        SpendHead = string.Empty;
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadName));
+        OnChanged(nameof(HasSpendHead));
         UnavailableText = Labels.SessionsUnavailable(detail);
         ProblemLines.Clear();
         HasProblems = false;
@@ -245,9 +255,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     {
         var shownSessions = list.Sessions.Where(Matches).ToList();
         var kept = shownSessions.Select(Held).Select(Row).ToList();
+        var totalNeeds = list.Sessions.Count(static s => string.Equals(s.State, "asking", StringComparison.Ordinal) || s.NeedsYou is not null);
         Head = IsFiltered
-            ? Labels.AgentsFilteredHead(shownSessions.Count, list.Counts.Live, shownSessions.Count(s => string.Equals(s.State, "asking", StringComparison.Ordinal)))
-            : Labels.AgentsHead(list.Counts.Live, list.Counts.Asking);
+            ? Labels.AgentsFilteredNeedsHead(shownSessions.Count, list.Counts.Live, kept.Count(static r => r.IsAsking), kept.Count(static r => r.NeedsYou))
+            : Labels.AgentsNeedsHead(list.Counts.Live, list.Counts.Asking, totalNeeds);
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadName));
         var live = new HashSet<string>(list.Sessions.Select(s => s.Ref), StringComparer.Ordinal);

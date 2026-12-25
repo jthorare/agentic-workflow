@@ -245,4 +245,145 @@ public sealed class DecisionSourcesTests
         Assert.Equal(new HomeSourceRead("aw-meta-owner", Ok: false, "no aw-meta") { NotSetUp = notSetUp }, read.Read);
         Assert.Empty(read.Sightings);
     }
+
+    [Fact]
+    public async Task Every_live_team_is_read_even_when_none_is_selected_and_same_number_is_two_rows()
+    {
+        var alphaQuestion = new MetaOwnerQuestion(12, "alpha-api", "Ship alpha?", _now, Answer: null, AnsweredAt: null);
+        var betaQuestion = new MetaOwnerQuestion(12, "beta-ui", "Ship beta?", _now.AddMinutes(1), Answer: null, AnsweredAt: null);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused"))
+        {
+            Board = MetaBoardRead.Empty(team: null, MetaReadOutcome.Unavailable, "several teams exist and none is selected"),
+            LiveTeams = ["alpha", "beta"],
+        };
+        team.Boards["alpha"] = Board([alphaQuestion], [], "alpha");
+        team.Boards["beta"] = Board([betaQuestion], [], "beta");
+
+        var read = await new MetaOwnerQueueSource(team, new PassThroughScrubber()).Read([], _now, Token);
+        var plan = HomeDecisionReconcile.Plan(read.Sightings, [read.Read], [], _now);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        Assert.NotNull(read.Read.KeyPrefixes);
+        Assert.Equal(["meta:alpha/", "meta:beta/"], read.Read.KeyPrefixes, StringComparer.Ordinal);
+        Assert.Equal(["need:meta:alpha/q12", "need:meta:beta/q12"], [.. plan.Raised.Select(static r => r.Row.Id.Value)], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task When_one_of_several_live_teams_cannot_be_read_the_others_reach_Home_and_its_held_rows_stay()
+    {
+        var alphaQuestion = new MetaOwnerQuestion(1, "alpha-api", "Ship alpha?", _now, Answer: null, AnsweredAt: null);
+        var betaQuestion = new MetaOwnerQuestion(5, "beta-ui", "Ship beta?", _now, Answer: null, AnsweredAt: null);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = Board([betaQuestion], [], "beta") };
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+        var held = Held((await source.Read([], _now, Token)).Sightings);
+        team.LiveTeams = ["alpha", "beta"];
+        team.Boards["alpha"] = Board([alphaQuestion], [], "alpha");
+        team.Boards["beta"] = MetaBoardRead.Empty("beta", MetaReadOutcome.Unavailable, "aw-meta exited 2");
+
+        var read = await source.Read(held, _now, Token);
+        var plan = HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        Assert.Equal("need:meta:alpha/q1", Assert.Single(plan.Raised).Row.Id.Value);
+        Assert.Empty(plan.Cleared);
+    }
+
+    [Fact]
+    public async Task When_every_live_team_fails_the_source_is_failed_and_held_rows_stay()
+    {
+        var held = HeldLegacy(new MetaOwnerQuestion(3, "alpha-api", "Q?", _now, Answer: null, AnsweredAt: null));
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { LiveTeams = ["alpha", "beta"] };
+        team.Boards["alpha"] = MetaBoardRead.Empty("alpha", MetaReadOutcome.Unavailable, "alpha db damaged");
+        team.Boards["beta"] = MetaBoardRead.Empty("beta", MetaReadOutcome.Unavailable, "beta db damaged");
+
+        var read = await new MetaOwnerQueueSource(team, new PassThroughScrubber()).Read(held, _now, Token);
+
+        Assert.False(read.Read.Ok);
+        Assert.Empty(read.Sightings);
+        Assert.True(HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now).IsEmpty);
+    }
+
+    [Fact]
+    public async Task When_no_team_is_live_held_questions_stay_and_answers_still_settle()
+    {
+        var third = new MetaOwnerQuestion(3, "alpha-api", "First?", _now, Answer: null, AnsweredAt: null);
+        var fourth = third with { Number = 4, Text = "Second?" };
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { Board = Board([third, fourth], [], "alpha") };
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+        var held = Held((await source.Read([], _now, Token)).Sightings);
+        team.LiveTeams = [];
+        team.Boards["alpha"] = Board([fourth], [third with { Answer = "yes", AnsweredAt = _now }], "alpha");
+
+        var read = await source.Read(held, _now, Token);
+        var plan = HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        Assert.Equal("need:meta:alpha/q3", Assert.Single(plan.Settled).Id.Value);
+        Assert.Empty(plan.Cleared);
+        Assert.Equal(HomeState.Open, Assert.Single(HomePlanFold.Apply(held, plan), static r => string.Equals(r.Id.Value, "need:meta:alpha/q4", StringComparison.Ordinal)).State);
+    }
+
+    [Fact]
+    public async Task A_legacy_default_row_clears_when_replaced_by_a_live_teams_key_and_settles_when_answered()
+    {
+        var question = new MetaOwnerQuestion(12, "alpha-api", "Ship alpha?", _now, Answer: null, AnsweredAt: null);
+        var held = HeldLegacy(question);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { LiveTeams = ["alpha"] };
+        team.Boards["alpha"] = Board([question], [], "alpha");
+        var source = new MetaOwnerQueueSource(team, new PassThroughScrubber());
+
+        var replaced = await source.Read(held, _now, Token);
+        var replacePlan = HomeDecisionReconcile.Plan(replaced.Sightings, [replaced.Read], held, _now);
+
+        Assert.Equal("need:meta:alpha/q12", Assert.Single(replacePlan.Raised).Row.Id.Value);
+        Assert.Equal("need:meta:default/q12", Assert.Single(replacePlan.Cleared).Value);
+
+        team.Boards["alpha"] = Board([], [question with { Answer = "yes", AnsweredAt = _now }], "alpha");
+        var answered = await source.Read(held, _now, Token);
+        var answerPlan = HomeDecisionReconcile.Plan(answered.Sightings, [answered.Read], held, _now);
+
+        Assert.Equal("need:meta:default/q12", Assert.Single(answerPlan.Settled).Id.Value);
+        Assert.Empty(answerPlan.Cleared);
+    }
+
+    [Fact]
+    public async Task A_legacy_default_row_stays_while_a_live_team_cannot_be_read()
+    {
+        var question = new MetaOwnerQuestion(12, "beta-ui", "Ship beta?", _now, Answer: null, AnsweredAt: null);
+        var held = HeldLegacy(question);
+        var team = new FakeMetaTeamReader(MetaTeamRead.NotAvailable("unused")) { LiveTeams = ["alpha", "beta"] };
+        team.Boards["alpha"] = Board([], [], "alpha");
+        team.Boards["beta"] = MetaBoardRead.Empty("beta", MetaReadOutcome.Unavailable, "aw-meta exited 2");
+
+        var read = await new MetaOwnerQueueSource(team, new PassThroughScrubber()).Read(held, _now, Token);
+        var plan = HomeDecisionReconcile.Plan(read.Sightings, [read.Read], held, _now);
+
+        Assert.True(read.Read.Ok, read.Read.Reason);
+        Assert.Empty(plan.Cleared);
+    }
+
+    private static IReadOnlyList<HomeRow> HeldLegacy(MetaOwnerQuestion question)
+    {
+        var key = HomeDecisionIdentity.MetaQuestion("default", question.Number);
+        var number = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"q{question.Number}");
+        var row = new HomeRow(
+            HomeRowId.From("meta:question:" + number),
+            Version: 1,
+            HomeKind.Question,
+            HomeGroup.NeedsYou,
+            question.Text,
+            [new HomeFact(HomeFactKind.Why, "asking"), new HomeFact(HomeFactKind.Ref, number), new HomeFact(HomeFactKind.From, question.AskedBy)],
+            WaitsOn: "you",
+            question.AskedAt,
+            new HomeRank(Blocks: 0, MetaOwnerQueueSource.Weight, SinceRank: 0, Position: 0),
+            BlocksList: [],
+            Links: [],
+            HomeState.Open,
+            SnoozeUntil: null,
+            DoneAt: null,
+            Actions: ["answer", "open-session"],
+            new HomeSource(MetaOwnerQueueSource.SourceName, _now, Connection: null));
+        var version = question.AskedAt.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Held([new HomeSighting(key, new HomeSurface(MetaOwnerQueueSource.SourceName, number), row, new HomeDecisionFacts(Version: version), HomeUrgency.Blocking, "Answer the lane's question")]);
+    }
 }

@@ -66,6 +66,48 @@ internal static class AwMetaJson
         }
     }
 
+    /// <summary>The live teams from 'team-list --json': {teams[]} with name and live. Returns null when 'teams' is empty (no team on this box); throws on any other shape.</summary>
+    /// <param name="teamList">The answer.</param>
+    /// <returns>The names of the live teams in the order listed, or null when no team exists at all.</returns>
+    public static IReadOnlyList<string>? LiveTeams(string teamList)
+    {
+        using var document = JsonDocument.Parse(teamList);
+        if (document.RootElement.ValueKind != JsonValueKind.Object
+            || !document.RootElement.TryGetProperty("teams", out var teams)
+            || teams.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("team-list has no teams array");
+        }
+
+        if (teams.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        var live = new List<string>();
+        foreach (var entry in teams.EnumerateArray())
+        {
+            if (LiveName(entry) is { } name)
+            {
+                live.Add(name);
+            }
+        }
+
+        return live;
+    }
+
+    private static string? LiveName(JsonElement entry)
+    {
+        if (entry.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("team-list entry is not an object");
+        }
+
+        return entry.TryGetProperty("live", out var isLive) && isLive.ValueKind == JsonValueKind.True
+            ? Text(entry, "name") ?? throw new JsonException("live team has no name")
+            : null;
+    }
+
     /// <summary>The questions from 'owner --json --all': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
     /// <param name="owner">The answer.</param>
     /// <returns>The questions, in the order aw-meta printed them.</returns>

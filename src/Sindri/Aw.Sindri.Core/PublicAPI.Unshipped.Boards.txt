@@ -192,3 +192,75 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> 
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
+Aw.Sindri.Core.Home.HomeSourceRead.KeyPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Home.HomeSourceRead.KeyPrefixes.init -> void
+Aw.Sindri.Core.Home.IMetaTeamReader.ReadLiveTeams(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Home.MetaTeamsRead!>
+Aw.Sindri.Core.Home.MetaTeamsRead
+Aw.Sindri.Core.Home.MetaTeamsRead.<Clone>$() -> Aw.Sindri.Core.Home.MetaTeamsRead!
+Aw.Sindri.Core.Home.MetaTeamsRead.Deconstruct(out Aw.Sindri.Core.Home.MetaReadOutcome Outcome, out System.Collections.Generic.IReadOnlyList<string!>! Teams, out string? Problem) -> void
+Aw.Sindri.Core.Home.MetaTeamsRead.Equals(Aw.Sindri.Core.Home.MetaTeamsRead? other) -> bool
+Aw.Sindri.Core.Home.MetaTeamsRead.MetaTeamsRead(Aw.Sindri.Core.Home.MetaReadOutcome Outcome, System.Collections.Generic.IReadOnlyList<string!>! Teams, string? Problem = null) -> void
+Aw.Sindri.Core.Home.MetaTeamsRead.Outcome.get -> Aw.Sindri.Core.Home.MetaReadOutcome
+Aw.Sindri.Core.Home.MetaTeamsRead.Outcome.init -> void
+Aw.Sindri.Core.Home.MetaTeamsRead.Problem.get -> string?
+Aw.Sindri.Core.Home.MetaTeamsRead.Problem.init -> void
+Aw.Sindri.Core.Home.MetaTeamsRead.Teams.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Home.MetaTeamsRead.Teams.init -> void
+override Aw.Sindri.Core.Home.MetaTeamsRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Home.MetaTeamsRead.GetHashCode() -> int
+override Aw.Sindri.Core.Home.MetaTeamsRead.ToString() -> string!
+static Aw.Sindri.Core.Home.MetaTeamsRead.Empty(Aw.Sindri.Core.Home.MetaReadOutcome outcome, string! problem) -> Aw.Sindri.Core.Home.MetaTeamsRead!
+static Aw.Sindri.Core.Home.MetaTeamsRead.operator !=(Aw.Sindri.Core.Home.MetaTeamsRead? left, Aw.Sindri.Core.Home.MetaTeamsRead? right) -> bool
+static Aw.Sindri.Core.Home.MetaTeamsRead.operator ==(Aw.Sindri.Core.Home.MetaTeamsRead? left, Aw.Sindri.Core.Home.MetaTeamsRead? right) -> bool
+Aw.Sindri.Core.Sessions.SessionNeedsYou
+Aw.Sindri.Core.Sessions.SessionNeedsYou.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionNeedsYou!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Deconstruct(out string! Kind, out int Rank, out string! Reason) -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Equals(Aw.Sindri.Core.Sessions.SessionNeedsYou? other) -> bool
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Kind.get -> string!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Kind.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Rank.get -> int
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Rank.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Reason.get -> string!
+Aw.Sindri.Core.Sessions.SessionNeedsYou.Reason.init -> void
+Aw.Sindri.Core.Sessions.SessionNeedsYou.SessionNeedsYou(string! Kind, int Rank, string! Reason) -> void
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.SessionNeedsYou.ToString() -> string!
+static Aw.Sindri.Core.Sessions.SessionNeedsYou.operator !=(Aw.Sindri.Core.Sessions.SessionNeedsYou? left, Aw.Sindri.Core.Sessions.SessionNeedsYou? right) -> bool
+static Aw.Sindri.Core.Sessions.SessionNeedsYou.operator ==(Aw.Sindri.Core.Sessions.SessionNeedsYou? left, Aw.Sindri.Core.Sessions.SessionNeedsYou? right) -> bool
+Aw.Sindri.Core.Sessions.SessionRow.NeedsYou.get -> Aw.Sindri.Core.Sessions.SessionNeedsYou?
+Aw.Sindri.Core.Sessions.SessionRow.NeedsYou.init -> void
+Aw.Sindri.Core.Sessions.SessionRow.Spend.get -> Aw.Sindri.Core.Sessions.SessionSpend?
+Aw.Sindri.Core.Sessions.SessionRow.Spend.init -> void
+Aw.Sindri.Core.Sessions.SessionSpend
+Aw.Sindri.Core.Sessions.SessionSpend.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionSpend!
+Aw.Sindri.Core.Sessions.SessionSpend.Basis.get -> string!
+Aw.Sindri.Core.Sessions.SessionSpend.Basis.init -> void
+Aw.Sindri.Core.Sessions.SessionSpend.ContextPercent.get -> int?
+Aw.Sindri.Core.Sessions.SessionSpend.ContextPercent.init -> void
+Aw.Sindri.Core.Sessions.SessionSpend.Deconstruct(out decimal Usd, out long Tokens, out string! Basis, out int? ContextPercent) -> void
+Aw.Sindri.Core.Sessions.SessionSpend.Equals(Aw.Sindri.Core.Sessions.SessionSpend? other) -> bool
+Aw.Sindri.Core.Sessions.SessionSpend.SessionSpend(decimal Usd, long Tokens, string! Basis, int? ContextPercent = null) -> void
+Aw.Sindri.Core.Sessions.SessionSpend.Tokens.get -> long
+Aw.Sindri.Core.Sessions.SessionSpend.Tokens.init -> void
+Aw.Sindri.Core.Sessions.SessionSpend.Usd.get -> decimal
+Aw.Sindri.Core.Sessions.SessionSpend.Usd.init -> void
+override Aw.Sindri.Core.Sessions.SessionSpend.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.SessionSpend.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.SessionSpend.ToString() -> string!
+static Aw.Sindri.Core.Sessions.SessionSpend.operator !=(Aw.Sindri.Core.Sessions.SessionSpend? left, Aw.Sindri.Core.Sessions.SessionSpend? right) -> bool
+static Aw.Sindri.Core.Sessions.SessionSpend.operator ==(Aw.Sindri.Core.Sessions.SessionSpend? left, Aw.Sindri.Core.Sessions.SessionSpend? right) -> bool
+Aw.Sindri.Core.Sessions.SessionSpendTotals
+Aw.Sindri.Core.Sessions.SessionSpendTotals.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionSpendTotals!
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Deconstruct(out Aw.Sindri.Core.Sessions.SessionSpend? Live, out Aw.Sindri.Core.Sessions.SessionSpend? Today) -> void
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Equals(Aw.Sindri.Core.Sessions.SessionSpendTotals? other) -> bool
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Live.get -> Aw.Sindri.Core.Sessions.SessionSpend?
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Live.init -> void
+Aw.Sindri.Core.Sessions.SessionSpendTotals.SessionSpendTotals(Aw.Sindri.Core.Sessions.SessionSpend? Live, Aw.Sindri.Core.Sessions.SessionSpend? Today) -> void
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Today.get -> Aw.Sindri.Core.Sessions.SessionSpend?
+Aw.Sindri.Core.Sessions.SessionSpendTotals.Today.init -> void
+override Aw.Sindri.Core.Sessions.SessionSpendTotals.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.SessionSpendTotals.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.SessionSpendTotals.ToString() -> string!
+static Aw.Sindri.Core.Sessions.SessionSpendTotals.operator !=(Aw.Sindri.Core.Sessions.SessionSpendTotals? left, Aw.Sindri.Core.Sessions.SessionSpendTotals? right) -> bool
+static Aw.Sindri.Core.Sessions.SessionSpendTotals.operator ==(Aw.Sindri.Core.Sessions.SessionSpendTotals? left, Aw.Sindri.Core.Sessions.SessionSpendTotals? right) -> bool

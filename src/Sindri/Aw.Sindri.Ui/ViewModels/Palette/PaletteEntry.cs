@@ -96,6 +96,9 @@ internal sealed class PaletteEntry : ObservableObject
     /// <summary>For a Settings entry, the words that filter the Settings page to its setting; empty otherwise (#3362).</summary>
     public string SettingWords { get; private init; } = string.Empty;
 
+    /// <summary>A direct callback action (e.g. a dynamic Projects entry; #2964), or null.</summary>
+    internal Action? Action { get; private init; }
+
     /// <summary>A page entry's page, or null.</summary>
     public PageId? Page { get; }
 
@@ -131,6 +134,8 @@ internal sealed class PaletteEntry : ObservableObject
     /// <param name="words">The filter words that show only its section.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForSetting(string id, string label, string words) => new("setting:" + id, label, key: string.Empty, enabled: true, control: null, page: null) { SettingWords = words };
+
+    internal static PaletteEntry ForAction(string id, string label, string key, Action action) => new(id, label, key, enabled: true, control: null, page: null) { Action = action };
 
     /// <summary>A page's entry.</summary>
     /// <param name="page">The page.</param>

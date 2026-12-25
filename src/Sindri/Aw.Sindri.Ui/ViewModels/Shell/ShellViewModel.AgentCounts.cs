@@ -35,7 +35,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    private string LiveText() => Health.Sessions is { } sessions ? sessions.Live.ToString(CultureInfo.InvariantCulture) : "";
+    private string LiveText() => Health.Sessions is { Live: > 0 } sessions ? sessions.Live.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     private void ShowTabCount(string live)
     {

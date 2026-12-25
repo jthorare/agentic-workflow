@@ -5,6 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>A fold under the rows ("Finished", "Hidden"): closed until opened, and kept open across reads.</summary>
 internal sealed class ProjectFoldViewModel : ObservableObject
 {
+    private bool? _openBeforeSearch;
+
     internal ProjectFoldViewModel(string title, string why)
     {
         (Title, Why) = (title, why);
@@ -33,6 +35,25 @@ internal sealed class ProjectFoldViewModel : ObservableObject
 
     /// <summary>Opens or closes the fold.</summary>
     internal void Toggle() => IsOpen = !IsOpen;
+
+    /// <summary>Opens the fold while search matches a row in it, and restores its prior state once search clears (#2965).</summary>
+    /// <param name="searching">True while a search query is active.</param>
+    internal void SetSearchOpen(bool searching)
+    {
+        if (searching)
+        {
+            _openBeforeSearch ??= IsOpen;
+            if (Count > 0)
+            {
+                IsOpen = true;
+            }
+        }
+        else if (_openBeforeSearch is { } was)
+        {
+            _openBeforeSearch = null;
+            IsOpen = was;
+        }
+    }
 
     /// <summary>Shows these cards.</summary>
     /// <param name="cards">The cards, in order.</param>

@@ -84,7 +84,14 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                       <DataTemplate x:DataType="mm:MemoryTagViewModel">
-                                        <Button x:Name="MemoryTagForget" Classes="caption" Content="{Binding Tag}" Click="OnForgetTag" IsEnabled="{Binding CanForget}" Margin="0,0,8,0" AutomationProperties.Name="{Binding ForgetText}" />
+                                        <!-- why: a string Content is drawn by AccessText, which eats the first "_" of a tag like release_notes (#3353); the template draws it as plain text -->
+                                        <Button x:Name="MemoryTagForget" Classes="caption" Content="{Binding Tag}" Click="OnForgetTag" IsEnabled="{Binding CanForget}" Margin="0,0,8,0" AutomationProperties.Name="{Binding ForgetText}">
+                                          <Button.ContentTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                              <TextBlock Text="{Binding}" />
+                                            </DataTemplate>
+                                          </Button.ContentTemplate>
+                                        </Button>
                                       </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                   </ItemsControl>
@@ -111,7 +118,15 @@
                       <TextBlock Classes="body-strong" Text="{Binding WriteHeading}" />
                       <TextBox x:Name="MemoryFactBox" Text="{Binding WriteText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" AutomationProperties.Name="{Binding FactFieldName}" />
                       <TextBox x:Name="MemoryTagsBox" Text="{Binding WriteTags, Mode=TwoWay}" PlaceholderText="{Binding TagsFieldName}" AutomationProperties.Name="{Binding TagsFieldName}" />
-                      <TextBox x:Name="MemoryExpiresBox" Text="{Binding WriteExpires, Mode=TwoWay}" PlaceholderText="{Binding ExpiresFieldName}" AutomationProperties.Name="{Binding ExpiresFieldName}" />
+                      <TextBox x:Name="MemoryExpiresBox" Classes.field-invalid="{Binding WriteExpiresInvalid}" Text="{Binding WriteExpires, Mode=TwoWay}" PlaceholderText="{Binding ExpiresFieldName}" AutomationProperties.Name="{Binding ExpiresFieldName}" />
+                      <Border x:Name="MemoryExpiresPreview" IsVisible="{Binding WriteExpiresPreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              AutomationProperties.Name="{Binding WriteExpiresPreview}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                        <TextBlock Classes="caption subtle" Text="{Binding WriteExpiresPreview}" AutomationProperties.AccessibilityView="Raw" />
+                      </Border>
+                      <Border x:Name="MemoryExpiresError" IsVisible="{Binding WriteExpiresError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                              AutomationProperties.Name="{Binding WriteExpiresError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                        <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding WriteExpiresError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                      </Border>
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="MemoryWriteButton" Content="{Binding WriteActionText}" Click="OnWrite" IsEnabled="{Binding CanWrite}" AutomationProperties.Name="{Binding WriteActionText}" />
                         <Border x:Name="MemoryWriteResultName" IsVisible="{Binding HasWriteResult}" VerticalAlignment="Center" AutomationProperties.Name="{Binding WriteResult}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">

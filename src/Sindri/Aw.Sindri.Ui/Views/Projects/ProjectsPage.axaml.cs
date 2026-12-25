@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -12,6 +14,8 @@ namespace Aw.Sindri.Ui.Views.Projects;
 /// <summary>The Projects page: it tells its view model its own width, which sets which columns show; a row's click asks for its sheet, focus on a row selects it, the tabs and menus pick the view, sort and grouping, and a write that closed a sheet moves focus.</summary>
 internal sealed partial class ProjectsPage : UserControl
 {
+    private const double DefaultRowHeight = 40;
+
     private ProjectsPageViewModel? _watched;
 
     public ProjectsPage()
@@ -25,7 +29,7 @@ internal sealed partial class ProjectsPage : UserControl
         };
         AddHandler(ProjectRow.OpenEvent, OnOpen);
         AddHandler(GotFocusEvent, OnRowFocused, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(KeyDownEvent, OnRowKey, RoutingStrategies.Bubble);
+        AddHandler(KeyDownEvent, OnRowKey, RoutingStrategies.Tunnel);
     }
 
     // The Expander's inner toggle is what a screen reader lands on, and it announces expanded or collapsed itself, so its name is just the fold's visible words ("Finished (1)").
@@ -62,6 +66,7 @@ internal sealed partial class ProjectsPage : UserControl
             old.FocusRequested -= OnFocusRequested;
             old.MenuRequested -= OnMenuRequested;
             old.SearchRequested -= OnSearchRequested;
+            old.RowAction.PropertyChanged -= OnRowActionChanged;
         }
 
         _watched = DataContext as ProjectsPageViewModel;
@@ -70,6 +75,7 @@ internal sealed partial class ProjectsPage : UserControl
             now.FocusRequested += OnFocusRequested;
             now.MenuRequested += OnMenuRequested;
             now.SearchRequested += OnSearchRequested;
+            now.RowAction.PropertyChanged += OnRowActionChanged;
         }
     }
 
@@ -90,26 +96,47 @@ internal sealed partial class ProjectsPage : UserControl
         }
     }
 
-    // On a row: Up and Down walk the rows like K and J, Enter opens the row's sheet. A key with a modifier is left alone.
+    // On a row: Up/Down, Home/End and PageUp/PageDown walk the rows across groups and open folds, and Enter opens the row's sheet.
+    // Handled on the tunnel so ProjectsScroll and default directional navigation never steal keys or focus out of the list (#2951).
     private void OnRowKey(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || e.Source is not Border frame || !string.Equals(frame.Name, "ProjectRowFrame", StringComparison.Ordinal) || DataContext is not ProjectsPageViewModel page)
+        if (e.KeyModifiers != KeyModifiers.None || DataContext is not ProjectsPageViewModel page || RowFrameOf(e.Source as Visual) is not { } frame)
         {
             return;
         }
 
-        e.Handled = PressRowKey(page, e.Key);
+        if (e.Key == Key.Enter && !ReferenceEquals(e.Source, frame))
+        {
+            return;
+        }
+
+        e.Handled = PressRowKey(page, frame, e.Key);
     }
 
+    private static Border? RowFrameOf(Visual? source) =>
+        source is not null && source.FindAncestorOfType<TextBox>(includeSelf: true) is null
+            ? source.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => string.Equals(b.Name, "ProjectRowFrame", StringComparison.Ordinal))
+            : null;
+
 #pragma warning disable IDE0072 // every other key is not the rows'
-    private static bool PressRowKey(ProjectsPageViewModel page, Key key) => key switch
+    private bool PressRowKey(ProjectsPageViewModel page, Border frame, Key key) => key switch
     {
         Key.Down => page.Press("J"),
         Key.Up => page.Press("K"),
+        Key.Home => page.Press("Home"),
+        Key.End => page.Press("End"),
+        Key.PageDown => page.Move(PageRows(frame)),
+        Key.PageUp => page.Move(-PageRows(frame)),
         Key.Enter => page.Press("Enter"),
         _ => false,
     };
 #pragma warning restore IDE0072
+
+    private int PageRows(Border frame)
+    {
+        var rowHeight = frame.Bounds.Height > 0 ? frame.Bounds.Height : DefaultRowHeight;
+        return Math.Max(1, (int)Math.Floor(ProjectsScroll.Viewport.Height / rowHeight));
+    }
 
     // O and B open the Sort and the Group menu under their buttons, the way a click does.
     private void OnMenuRequested(object? sender, ProjectMenuRequestedEventArgs e)
@@ -125,7 +152,7 @@ internal sealed partial class ProjectsPage : UserControl
     private void OnSearchRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = ProjectsSearch.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
 
-    // In the field: Esc clears it (then, empty, is left to the shell's Esc), Down goes to the list, Enter opens the selected row (the first when none is).
+    // In the field: Esc clears it (then, empty, returns focus to the row), Down goes to the first matching row, Enter opens the selected row (the first when none is).
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers != KeyModifiers.None || DataContext is not ProjectsPageViewModel page)
@@ -139,9 +166,9 @@ internal sealed partial class ProjectsPage : UserControl
 #pragma warning disable IDE0072 // every other key is the search box's own
     private static bool PressSearchKey(ProjectsPageViewModel page, Key key) => key switch
     {
-        Key.Escape => page.ClearSearch(),
-        Key.Down => page.Press("J"),
-        Key.Enter => (page.SelectedId is not null || page.Press("J")) && page.Press("Enter"),
+        Key.Escape => page.ClearSearch() || page.LeaveSearch(),
+        Key.Down => page.FocusFirstMatch(),
+        Key.Enter => (page.SelectedId is not null || page.FocusFirstMatch()) && page.Press("Enter"),
         _ => false,
     };
 #pragma warning restore IDE0072
@@ -186,10 +213,46 @@ internal sealed partial class ProjectsPage : UserControl
 
     private void OnConnect(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RequestConnect();
 
+    private void OnRowActionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(ProjectRowActionViewModel.IsOpen), StringComparison.Ordinal) && _watched?.RowAction.IsOpen == true)
+        {
+            Dispatcher.UIThread.Post(() => _ = ProjectRowAction.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void OnRowActionKey(object? sender, KeyEventArgs e)
+    {
+        if ((e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None && DataContext is ProjectsPageViewModel { RowAction: { IsOpen: true } action })
+        {
+            e.Handled = action.HandleKey(e.Key.ToString());
+        }
+    }
+
+    private void OnRowStatePick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectStateChip chip } && DataContext is ProjectsPageViewModel page)
+        {
+            page.RowAction.Pick(chip.Choice);
+            _ = page.RowAction.Confirm(CancellationToken.None);
+        }
+    }
+
+    private void OnRowActionConfirm(object? sender, RoutedEventArgs e) => _ = (DataContext as ProjectsPageViewModel)?.RowAction.Confirm(CancellationToken.None);
+
+    private void OnRowActionCancel(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RowAction.Close();
+
     // After the list is read again and the sheet has closed, or a key moved the selection: the row's frame, the Add button, or a fold's button. The empty block's
     // Add button stands in when the header's is not usable, and the page title when neither is.
     private void OnFocusRequested(object? sender, ProjectFocusEventArgs e) =>
-        Dispatcher.UIThread.Post(() => _ = Target(e)?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Target(e) is { } target)
+            {
+                target.BringIntoView();
+                _ = target.Focus(NavigationMethod.Tab);
+            }
+        }, DispatcherPriority.Loaded);
 
     private Control? Target(ProjectFocusEventArgs e) => e.Target switch
     {

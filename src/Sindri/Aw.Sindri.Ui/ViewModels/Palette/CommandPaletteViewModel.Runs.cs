@@ -188,6 +188,10 @@ internal sealed partial class CommandPaletteViewModel
                 NewTodo?.Invoke();
                 Close();
                 return true;
+            case { Action: { } run }:
+                run();
+                Close();
+                return true;
             default:
                 return false;
         }

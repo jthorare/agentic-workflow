@@ -51,6 +51,17 @@ public sealed class RunsTableTests
         Assert.DoesNotContain(row.TimeText, row.Id, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_run_rows_accessible_name_leads_with_the_workflow_name_and_when_it_ran_not_its_id()
+    {
+        var page = await Open(Run(7, "failed", TimeSpan.FromMinutes(22), trigger: "schedule", seconds: 9));
+
+        var row = page.Runs.Rows.Single();
+
+        Assert.StartsWith("Morning check, Ended ", row.Name, StringComparison.Ordinal);
+        Assert.DoesNotContain(row.Id, row.Name, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("manual", "By hand")]
     [InlineData("schedule", "On schedule")]

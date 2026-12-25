@@ -2,9 +2,10 @@ using System.Collections.ObjectModel;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
-/// <summary>A group of sessions on the Agents page ("Outside a workflow", "Started by Sindri"): its rows, in the served order, expanded unless the human collapsed it.</summary>
+/// <summary>A group of sessions on the Agents page ("Needs you", "Started by Sindri", "Working", "Idle", "Other"): its rows, in order, expanded unless folded.</summary>
 /// <param name="name">The group's name.</param>
-internal sealed class SessionGroupViewModel(string name) : ObservableObject
+/// <param name="expanded">True to start expanded; false to start folded (for example Other).</param>
+internal sealed class SessionGroupViewModel(string name, bool expanded = true) : ObservableObject
 {
     /// <summary>The group's name.</summary>
     public string Name { get; } = name;
@@ -13,7 +14,7 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     public ObservableCollection<SessionRowViewModel> Rows { get; } = [];
 
     /// <summary>True while the rows show.</summary>
-    public bool IsExpanded { get; private set => Set(ref field, value); } = true;
+    public bool IsExpanded { get; private set => Set(ref field, value); } = expanded;
 
     /// <summary>The header: the name and the row count.</summary>
     public string Header => Labels.GroupHeader(Name, Rows.Count);

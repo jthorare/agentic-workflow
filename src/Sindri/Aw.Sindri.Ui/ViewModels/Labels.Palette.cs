@@ -79,5 +79,23 @@ internal static partial class Labels
         ("⌘Z / Ctrl+Z", "Undo the last action"),
         ("F6 / Shift+F6", "Next / previous area"),
         .. TodoPanelKeys,
+        .. ProjectsKeys,
     ];
+
+    internal static IReadOnlyList<(string Keys, string Action)> ProjectsKeys { get; } =
+    [
+        ("1 – 4", "On Projects: switch view (Needs me, My work, Projects, Triage)"),
+        ("O, B", "On Projects: sort, group"),
+        ("C", "On Projects: add project"),
+        ("S", "On a project: set state"),
+        ("H", "On a project: hide or unhide"),
+        ("E", "On a project: edit notes"),
+        ("Shift+O", "On a project row: open link"),
+        ("Delete / Backspace", "On a project: remove"),
+    ];
+
+    internal static string PaletteOpenProject(string name) => "Open project " + name;
+    internal static string PaletteProjectAction(string verb, string name) => verb + ": " + name;
+    internal const string PaletteOpenInLinear = "Open in Linear";
+    internal const string PaletteOpenLink = "Open link";
 }

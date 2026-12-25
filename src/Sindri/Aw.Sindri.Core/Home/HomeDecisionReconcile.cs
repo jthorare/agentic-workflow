@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Home;
 /// <list type="bullet">
 /// <item><description>One surface that says the decision is answered (<see cref="HomeSighting.Answered"/>) takes it off Home for every surface.</description></item>
 /// <item><description>A surface that only stops reporting it, with its source read, leaves the row's list of surfaces. The row stays while another surface asks and is cleared when none is left.</description></item>
-/// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing. One that read only a part (<see cref="HomeSourceRead.KeyPrefix"/>) counts as not read for every other key.</description></item>
+/// <item><description>A source that was not read keeps its surfaces and facts: its silence changes nothing. One that read only a part (<see cref="HomeSourceRead.KeyPrefix"/> or <see cref="HomeSourceRead.KeyPrefixes"/>) counts as not read for every other key.</description></item>
 /// <item><description>A surface that comes back while the row is open joins it again. An answered decision opens again only when a surface asks with a materially changed fact (<see cref="HomeDecisionFacts"/>).</description></item>
 /// <item><description>A row with no repo takes the first one a surface knows; a repo, once set, never changes.</description></item>
 /// <item><description>A snoozed decision opens again when its time comes, or earlier when the ask moved (issue 5251).</description></item>
@@ -55,7 +55,12 @@ public static class HomeDecisionReconcile
 
     // The sources that say nothing of a decision by their silence: not read at all, or read only for other keys.
     private static HashSet<string> Unread(string key, IReadOnlyList<HomeSourceRead> reads) =>
-        reads.Where(r => !r.Ok || (r.KeyPrefix is { } prefix && !key.StartsWith(prefix, StringComparison.Ordinal))).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+        reads.Where(r => !Covers(r, key)).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+
+    private static bool Covers(HomeSourceRead read, string key) =>
+        read.Ok
+        && (read.KeyPrefix is null || key.StartsWith(read.KeyPrefix, StringComparison.Ordinal))
+        && (read.KeyPrefixes is null || read.KeyPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal)));
 
     // One pass's working lists.
     private sealed class Pass(DateTimeOffset now)

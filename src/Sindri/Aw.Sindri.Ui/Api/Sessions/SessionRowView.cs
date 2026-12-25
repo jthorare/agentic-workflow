@@ -43,4 +43,13 @@ internal sealed record SessionRowView(
     string? Title,
     int? Pid,
     SessionLaunchView? Launch = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null)
+{
+    /// <summary>Why a non-asking session still needs the owner (#3082); null when none applies.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionNeedsYouView? NeedsYou { get; init; }
+
+    /// <summary>Tokens, cost and optional context % (#3025); null when unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionSpendView? Spend { get; init; }
+}

@@ -233,6 +233,25 @@
       </StackPanel>
     </Border>
 
+    <Border x:Name="ProjectRowAction" Classes="card" Focusable="True" IsVisible="{Binding RowAction.IsOpen}" KeyDown="OnRowActionKey" AutomationProperties.Name="{Binding RowAction.Heading}">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock x:Name="ProjectRowActionHeading" Classes="body-strong" Text="{Binding RowAction.Heading}" VerticalAlignment="Center" />
+          <TextBlock x:Name="ProjectRowActionFilter" Classes="caption subtle" Text="{Binding RowAction.FilterText}" IsVisible="{Binding RowAction.FilterText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock x:Name="ProjectRowActionMessage" Classes="body muted" Text="{Binding RowAction.Message}" IsVisible="{Binding RowAction.IsLinearOwnedState}" TextWrapping="Wrap" />
+        <ItemsControl x:Name="ProjectRowActionChoices" ItemsSource="{Binding RowAction.ChoiceChips}" IsVisible="{Binding RowAction.CanPickState}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="pvm:ProjectStateChip"><Button Classes.accent="{Binding IsPicked}" Content="{Binding Word}" Click="OnRowStatePick" Margin="0,0,8,0" AutomationProperties.Name="{Binding Word}" /></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="ProjectRowActionError" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding RowAction.Error}" IsVisible="{Binding RowAction.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ProjectRowActionConfirm" Classes="accent" Content="{Binding RowAction.ConfirmText}" IsVisible="{Binding RowAction.IsConfirmingHide}" IsEnabled="{Binding !RowAction.IsSaving}" Click="OnRowActionConfirm" AutomationProperties.Name="{Binding RowAction.ConfirmText}" />
+          <Button x:Name="ProjectRowActionCancel" Content="{Binding RowAction.CancelText}" Click="OnRowActionCancel" AutomationProperties.Name="{Binding RowAction.CancelText}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
     <Border x:Name="ProjectsFactsMissing" IsVisible="{Binding ShowsFactsMissing}" Padding="{StaticResource Row.Inset.Thickness}"
             AutomationProperties.Name="{Binding FactsMissingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
       <TextBlock Classes="caption failing" Text="{Binding FactsMissingText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

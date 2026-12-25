@@ -5,7 +5,35 @@ namespace Aw.Kernel.Dates;
 /// <summary>The one due-word parser (todo spec D7): the quick-add box and the CLI read a trailing word, with the machine's local date passed in.</summary>
 public static class DueWords
 {
-    private const string Hint = "Use today, tomorrow, mon..sun, MM-dd or yyyy-MM-dd.";
+    private const string Hint = "Use today, tomorrow, mon..sun, next fri, Dec 5, MM-dd or yyyy-MM-dd.";
+
+    private static readonly Dictionary<string, int> _months = new(StringComparer.Ordinal)
+    {
+        ["jan"] = 1,
+        ["january"] = 1,
+        ["feb"] = 2,
+        ["february"] = 2,
+        ["mar"] = 3,
+        ["march"] = 3,
+        ["apr"] = 4,
+        ["april"] = 4,
+        ["may"] = 5,
+        ["jun"] = 6,
+        ["june"] = 6,
+        ["jul"] = 7,
+        ["july"] = 7,
+        ["aug"] = 8,
+        ["august"] = 8,
+        ["sep"] = 9,
+        ["sept"] = 9,
+        ["september"] = 9,
+        ["oct"] = 10,
+        ["october"] = 10,
+        ["nov"] = 11,
+        ["november"] = 11,
+        ["dec"] = 12,
+        ["december"] = 12,
+    };
 
     /// <summary>Takes a trailing due word off <paramref name="typed"/>: 'today', 'tomorrow', a weekday, short or long ('mon', 'thurs', 'friday'; the next one, never today), 'MM-dd' (the next one, so next year once passed) or 'yyyy-MM-dd'. A trailing quote mark keeps the word as text.</summary>
     /// <param name="typed">The typed text.</param>
@@ -45,7 +73,7 @@ public static class DueWords
     {
         ArgumentNullException.ThrowIfNull(word);
         var w = word.Trim().ToLowerInvariant();
-        var read = Relative(w, today) ?? MonthDay(w, today) ?? Written(w);
+        var read = Relative(w, today) ?? MonthNameDay(w, today) ?? MonthDay(w, today) ?? Written(w);
         return read is { } date ? date : DueErrors.BadDue.With($"'{word}' isn't a date. {Hint}");
     }
 
@@ -61,7 +89,8 @@ public static class DueWords
             return today.AddDays(1);
         }
 
-        if (Weekday(w) is not { } target)
+        var dayWord = w.StartsWith("next ", StringComparison.Ordinal) ? w[5..].TrimStart() : w;
+        if (Weekday(dayWord) is not { } target)
         {
             return null;
         }
@@ -70,15 +99,30 @@ public static class DueWords
         return today.AddDays(ahead == 0 ? 7 : ahead);
     }
 
-    private static DateOnly? MonthDay(string w, DateOnly today)
+    private static DateOnly? MonthNameDay(string w, DateOnly today)
     {
-        if (w.Length != 5 || w[2] != '-' || !IsDigits(w, 0, 2) || !IsDigits(w, 3, 2))
+        var cut = w.IndexOf(' ', StringComparison.Ordinal);
+        if (cut < 0)
         {
             return null;
         }
 
-        var month = Number(w, 0, 2);
-        var day = Number(w, 3, 2);
+        var dayText = w[(cut + 1)..].TrimStart();
+        if (!_months.TryGetValue(w[..cut], out var month) || dayText.Length is < 1 or > 2 || !IsDigits(dayText, 0, dayText.Length))
+        {
+            return null;
+        }
+
+        return NextMonthDay(month, Number(dayText, 0, dayText.Length), today);
+    }
+
+    private static DateOnly? MonthDay(string w, DateOnly today) =>
+        w.Length == 5 && w[2] == '-' && IsDigits(w, 0, 2) && IsDigits(w, 3, 2)
+            ? NextMonthDay(Number(w, 0, 2), Number(w, 3, 2), today)
+            : null;
+
+    private static DateOnly? NextMonthDay(int month, int day, DateOnly today)
+    {
         for (var year = today.Year; year <= today.Year + 8; year++)
         {
             if (Exists(year, month, day) && new DateOnly(year, month, day) >= today)

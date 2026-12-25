@@ -7,4 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <param name="Where">The host and lane column.</param>
 /// <param name="Doing">The asking or step column.</param>
 /// <param name="For">How long it has been in its status.</param>
-internal sealed record AgentColumns(string Status, string Agent, string Repo, string Where, string Doing, string For);
+internal sealed record AgentColumns(string Status, string Agent, string Repo, string Where, string Doing, string For)
+{
+    /// <summary>The Usage (context %, tokens, cost) column's head (#3025).</summary>
+    public string Usage { get; init; } = Labels.ColumnUsage;
+}

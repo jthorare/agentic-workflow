@@ -34,6 +34,8 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
 
     public ValueTask<MetaTeamRead> Read(CancellationToken cancellationToken) => program.Read(cancellationToken);
 
+    public ValueTask<MetaTeamsRead> ReadLiveTeams(CancellationToken cancellationToken) => program.ReadLiveTeams(cancellationToken);
+
     public async ValueTask<MetaBoardRead> ReadBoard(string? team, CancellationToken cancellationToken)
     {
         if (MetaQueryRules.TeamProblem(team) is { } refused)

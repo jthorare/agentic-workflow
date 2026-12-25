@@ -60,6 +60,9 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
             ? MetaPrGate.Empty(pr, team, MetaReadOutcome.Refused, refused)
             : await Task.Run(() => ReadPrGateBlocking(team, pr, cancellationToken), cancellationToken).ConfigureAwait(false);
 
+    public async ValueTask<MetaTeamsRead> ReadLiveTeams(CancellationToken cancellationToken) =>
+        await Task.Run(() => ReadLiveTeamsBlocking(cancellationToken), cancellationToken).ConfigureAwait(false);
+
     private MetaBoardRead ReadBoardBlocking(string? team, CancellationToken cancellationToken)
     {
         var name = team ?? Selected(cancellationToken);
@@ -89,6 +92,26 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
     {
         var teams = Run(Program(), _teamList, cancellationToken);
         return teams.Problem is null ? AwMetaJson.SelectedName(teams.Output) : null;
+    }
+
+    private MetaTeamsRead ReadLiveTeamsBlocking(CancellationToken cancellationToken)
+    {
+        var answer = Run(Program(), _teamList, cancellationToken);
+        if (answer.Problem is { } problem)
+        {
+            return MetaTeamsRead.Empty(answer.NotSetUp ? MetaReadOutcome.NotSetUp : MetaReadOutcome.Unavailable, problem);
+        }
+
+        try
+        {
+            return AwMetaJson.LiveTeams(answer.Output) is { } live
+                ? new MetaTeamsRead(MetaReadOutcome.Cli, live)
+                : MetaTeamsRead.Empty(MetaReadOutcome.NotSetUp, "aw-meta has no team on this box");
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)   // boundary: aw-meta's JSON is outside text
+        {
+            return MetaTeamsRead.Empty(MetaReadOutcome.Unavailable, $"aw-meta printed JSON this build can't read ({e.GetType().Name})");
+        }
     }
 
     private MetaPrGate ReadPrGateBlocking(string? team, int pr, CancellationToken cancellationToken)

@@ -198,19 +198,21 @@ public static partial class ProjectDecisions
     {
         var (links, linked) = ProjectLinks.Split(draft.Links);
         var branches = ProjectSourceRules.Clean(linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked]);   // #4564: the cap counts what is stored
+        var items = ProjectSourceRules.Clean(draft.Items);
         var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
             return fields.Error;
         }
 
-        return ProjectSourceRules.Check(branches, draft.Items, draft.CarriedBranches) is { } refused
+        return ProjectSourceRules.Check(branches, items, draft.CarriedBranches) is { } refused
             ? refused
-            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: ProjectSourceRules.Clean(draft.Items));
+            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: items);
     }
 
-    // #4499: only a list the edit sends is checked; a project keeps the typed sources it already holds
-    private static Error? TypedSourcesError(ProjectEdit edit) => ProjectSourceRules.Check(ProjectSourceRules.Clean(edit.Branches), edit.Items);
+    // #4499, #4564: only a list the edit sends is checked, after de-duplication; a project keeps the typed sources it already holds
+    private static Error? TypedSourcesError(ProjectEdit edit) =>
+        ProjectSourceRules.Check(ProjectSourceRules.Clean(edit.Branches), ProjectSourceRules.Clean(edit.Items));
 
     private static Error? RenameError(ProjectAttachedRow project, string? name) =>
         name is null ? null

@@ -8,10 +8,11 @@ internal sealed class RunRowViewModel : ObservableObject
 {
     private readonly WorkflowRunRowView _row;
     private readonly TimeProvider _clock;
+    private readonly string _workflowName;
 
-    internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock)
+    internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock, string workflowName = "")
     {
-        (_row, _clock) = (row, clock);
+        (_row, _clock, _workflowName) = (row, clock, workflowName);
         (Id, Status) = (row.Id, row.Status);
         var (glyph, word) = Labels.WfChip(row.Status);
         Tone = RunStatus.Tone(row.Status);
@@ -41,7 +42,7 @@ internal sealed class RunRowViewModel : ObservableObject
         TimeTip = Labels.WfDayTime(local, seconds: true) + "\n" + Labels.WfExactAge(_clock.GetUtcNow() - _row.StartedAt);
         if (!DidNotStart)
         {
-            Name = Labels.WfRunRowName(Id, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
+            Name = Labels.WfRunRowName(_workflowName, WhenText, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), ErrorText);
         }
     }
 
@@ -72,7 +73,7 @@ internal sealed class RunRowViewModel : ObservableObject
     internal void MarkDidNotStart()
     {
         DidNotStart = true;
-        Name = Labels.WfRunRowName(Id, Labels.WfRunDidNotStart.TrimEnd('.').ToLowerInvariant(), string.Empty, string.Empty, string.Empty);
+        Name = Labels.WfRunRowName(_workflowName, WhenText, Labels.WfRunDidNotStart.TrimEnd('.').ToLowerInvariant(), string.Empty, string.Empty);
     }
 
     /// <summary>The run's id.</summary>

@@ -231,7 +231,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
         SelectionMovedOnItsOwn = true;
         if (shown is not null)
         {
-            Announcement = Labels.Cleared(shown.ShownId.Length > 0 ? shown.ShownId : shown.Id);
+            Announcement = Labels.Cleared(shown.Title.Length > 0 ? shown.Title : shown.ShownId.Length > 0 ? shown.ShownId : shown.Id);
             OnChanged(nameof(Announcement));
         }
 

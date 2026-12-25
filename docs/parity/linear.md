@@ -152,10 +152,10 @@ Evidence paths are relative to the repo root.
 | Create / edit a project | name, summary, lead, teams, start and target date | CLI and API: `sindri linear project create` and `edit` (the owner's only; an edit doesn't change the teams or the status); no form in the app yet | partial | `Features/LinearIssues/CreateLinearProjectService.cs`, `ChangeLinearProjectService.cs`; #4980 |
 | Project state / hide / notes | n/a | Hand-made: S picker; hide / unhide, notes; Linear-fed shows "state is Linear's" | done | `Api/Projects/ProjectHide.cs`; #2961 comment |
 | Card opens something | click through | "A card opens nothing; counts link nowhere" | missing #2971 | #2971 |
-| Project keys (`S`, `H`, `E`, `O`, `Delete`) | n/a | Missing | missing #2962 | #2962 |
+| Project keys (`S`, `H`, `E`, `Shift+O`, `Delete`) | n/a | Focused row: `S` state picker, `H` hide/unhide confirm, `E` edit notes, `Shift+O` open link (`O` stays Sort from #3717), `Delete`/`Backspace` remove | done | `ProjectsPageViewModel.Keys.cs`; `ProjectRowActionViewModel.cs` (#2962) |
 | Projects `J`/`K`, `Home`/`End` | n/a | Missing | missing #2966 | #2966 |
 | Projects `/` filter | n/a | Missing | missing #2965 | #2965 |
-| Projects in palette, `C` adds a project | n/a | Missing | missing #2964 | #2964 |
+| Projects in palette, `C` adds a project | n/a | `C` on Projects opens Add project; palette lists Add project, Open project, and active project actions; `?` lists Projects keys | done | `ShellViewModel.Projects.cs`; `CommandPaletteViewModel.cs`; `Labels.Palette.cs` (#2964) |
 | Project sheet save keys | n/a | Missing | missing #2967 | #2967 |
 | Projects layout and freshness rows | n/a | Three card layouts; source line reads as four errors | missing #2972, #2805, #2806 | #2972, #2805, #2806 |
 | Project issues list | project page | Work > Linear filter by project | partial | `LinearIssueQuery.cs` |

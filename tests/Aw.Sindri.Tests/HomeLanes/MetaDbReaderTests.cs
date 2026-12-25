@@ -198,6 +198,17 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
     public void A_kv_list_entry_reads_like_aw_metas_own_parser(string stored, int pr, long? expected) =>
         Assert.Equal(expected, MetaDbReader.KvEntry(stored, pr));
 
+    [Fact]
+    public async Task ReadLiveTeams_asks_the_program()
+    {
+        var program = new FakeMetaTeamReader(Team) { LiveTeams = ["alpha", "beta"] };
+
+        var teams = await Reader(program).ReadLiveTeams(Token);
+
+        Assert.Equal(MetaReadOutcome.Cli, teams.Outcome);
+        Assert.Equal(["alpha", "beta"], teams.Teams, StringComparer.Ordinal);
+    }
+
     protected override IMetaTeamReader Create(MetaTeamRead team) => Reader(new FakeMetaTeamReader(team));
 
     private MetaDbReader Reader(IMetaTeamReader program) => new(_root.FullName, program);

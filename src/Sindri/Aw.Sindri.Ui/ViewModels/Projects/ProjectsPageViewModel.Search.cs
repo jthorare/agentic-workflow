@@ -10,6 +10,7 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 internal sealed partial class ProjectsPageViewModel
 {
     private bool _searchFocused;
+    private string? _selectedBeforeSearch;
 
     /// <summary>`/` asked for the search field: the view focuses it.</summary>
     internal event EventHandler? SearchRequested;
@@ -20,15 +21,25 @@ internal sealed partial class ProjectsPageViewModel
         get;
         set
         {
+            var wasSearching = IsSearching;
             var text = value ?? string.Empty;
             if (string.Equals(field, text, StringComparison.Ordinal))
             {
                 return;
             }
 
+            if (!wasSearching && text.Trim().Length > 0)
+            {
+                _selectedBeforeSearch = SelectedId;
+            }
+
             Set(ref field, text);
             OnChanged(nameof(IsSearching));
             Arrange();
+            if (wasSearching && !IsSearching)
+            {
+                RestoreSelectedBeforeSearch();
+            }
         }
     } = string.Empty;
 
@@ -76,6 +87,48 @@ internal sealed partial class ProjectsPageViewModel
         return true;
     }
 
+    /// <summary>Down from the search box: selects and focuses the first matching row (#2965).</summary>
+    /// <returns>True when a matching row exists.</returns>
+    internal bool FocusFirstMatch()
+    {
+        var ids = Walk();
+        if (ids.Count == 0)
+        {
+            return false;
+        }
+
+        _selectedBeforeSearch = null;
+        SelectedId = ids[0];
+        MarkSelected();
+        FocusRequested?.Invoke(this, new ProjectFocusEventArgs(ProjectFocus.Card, ids[0]));
+        return true;
+    }
+
+    /// <summary>Esc on an empty search box: returns focus to the selected row, else the first row or Add project (#2965).</summary>
+    /// <returns>True.</returns>
+    internal bool LeaveSearch()
+    {
+        var ids = Walk();
+        var target = SelectedId is { } selected && ids.Contains(selected, StringComparer.Ordinal)
+            ? selected
+            : ids.Count > 0 ? ids[0] : null;
+        FocusRequested?.Invoke(this, target is not null
+            ? new ProjectFocusEventArgs(ProjectFocus.Card, target)
+            : new ProjectFocusEventArgs(ProjectFocus.Add, cardId: null));
+        return true;
+    }
+
+    private void RestoreSelectedBeforeSearch()
+    {
+        var before = _selectedBeforeSearch;
+        _selectedBeforeSearch = null;
+        if (before is not null && Walk().Contains(before, StringComparer.Ordinal))
+        {
+            SelectedId = before;
+            MarkSelected();
+        }
+    }
+
     /// <summary>The field got or lost focus: the footer shows the field's keys (Esc clear, ↓ to the list, Enter open) while it has it.</summary>
     /// <param name="focused">True while the field has focus.</param>
     internal void SearchFocused(bool focused)
@@ -92,19 +145,29 @@ internal sealed partial class ProjectsPageViewModel
 
     // The projects the search keeps: all while the field is empty.
     private IReadOnlyList<ProjectCardView> Searched(IReadOnlyList<ProjectCardView> cards) =>
-        IsSearching ? [.. cards.Where(c => ByName(c) || ByLead(c) || ByNote(c))] : cards;
+        IsSearching ? [.. cards.Where(MatchesSearch)] : cards;
+
+    private bool MatchesSearch(ProjectCardView card) =>
+        ByName(card) || ByLead(card) || ByState(card) || ByKey(card) || ByNote(card);
 
     private bool ByName(ProjectCardView card) => card.Name.Contains(Query, StringComparison.OrdinalIgnoreCase);
 
     private bool ByLead(ProjectCardView card) => card.Lead?.Name?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
+
+    private bool ByState(ProjectCardView card) =>
+        Labels.ProjectStateWord(card.State).Contains(Query, StringComparison.OrdinalIgnoreCase)
+        || (card.State?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true);
+
+    private bool ByKey(ProjectCardView card) => card.Id.Contains(Query, StringComparison.OrdinalIgnoreCase);
 
     private bool ByNote(ProjectCardView card) => card.Notes?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
 
     // After a layout: the field's count, the no-match state, and the rows found only by their note.
     private void ShowSearch(IReadOnlyList<ProjectCardView> inView, int total, int found)
     {
+        var foldMatches = !IsTriageView && (Finished.Count > 0 || Hidden.Count > 0);
         SearchCount = IsSearching ? Labels.ProjectsSearchCount(found, total) : string.Empty;
-        IsSearchEmpty = IsSearching && found == 0 && (!IsTriageView || total > 0);
+        IsSearchEmpty = IsSearching && found == 0 && !foldMatches && (!IsTriageView || total > 0);
         SearchEmptyTitle = IsSearchEmpty ? Labels.ProjectsSearchNone(Query) : string.Empty;
         MarkNoteMatches(inView);
     }
@@ -115,7 +178,7 @@ internal sealed partial class ProjectsPageViewModel
         {
             if (_cards.TryGetValue(served.Id, out var card))
             {
-                card.MatchedInNote = IsSearching && !ByName(served) && !ByLead(served) && ByNote(served);
+                card.MatchedInNote = IsSearching && !ByName(served) && !ByLead(served) && !ByState(served) && !ByKey(served) && ByNote(served);
             }
         }
     }

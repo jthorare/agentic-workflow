@@ -101,27 +101,27 @@ internal sealed partial class AgentsPageViewModel
     private List<SessionGroupViewModel> ShownGroups(List<SessionRowViewModel> kept)
     {
         var shown = new List<SessionGroupViewModel>();
-        var asking = Ordered(kept.Where(r => r.IsAsking));
-        var rest = kept.Where(r => !r.IsAsking).ToList();
-        if (asking.Count > 0)
-        {
-            shown.Add(Group(Labels.NeedsYouGroup, asking));
-        }
-
-        var launched = Ordered(rest.Where(r => r.IsLaunched));
-        var outside = Ordered(rest.Where(r => !r.IsLaunched));
-        if (launched.Count > 0)
-        {
-            shown.Add(Group(Labels.StartedBySindri, launched));
-        }
-
-        if (outside.Count > 0)
-        {
-            shown.Add(Group(Labels.OutsideWorkflow, outside));
-        }
-
+        AddGroup(shown, Labels.NeedsYouGroup, OrderedNeedsYou(kept.Where(static r => r.NeedsYou)), expanded: true);
+        List<SessionRowViewModel> rest = [.. kept.Where(static r => !r.NeedsYou)];
+        AddGroup(shown, Labels.StartedBySindri, Ordered(rest.Where(static r => r.IsLaunched)), expanded: true);
+        List<SessionRowViewModel> unlaunched = [.. rest.Where(static r => !r.IsLaunched)];
+        AddGroup(shown, Labels.WorkingGroup, Ordered(unlaunched.Where(static r => !r.IsUnknownPlace && r.IsRunning)), expanded: true);
+        AddGroup(shown, Labels.IdleGroup, Ordered(unlaunched.Where(static r => !r.IsUnknownPlace && !r.IsRunning)), expanded: true);
+        AddGroup(shown, Labels.OtherGroup, Ordered(unlaunched.Where(static r => r.IsUnknownPlace)), expanded: false);
         return shown;
     }
+
+    private void AddGroup(List<SessionGroupViewModel> shown, string name, List<SessionRowViewModel> rows, bool expanded)
+    {
+        if (rows.Count > 0)
+        {
+            shown.Add(Group(name, rows, expanded));
+        }
+    }
+
+    // Needs you always ranks asking (0) > limited (1) > recycle (2), then applies the active column order within each rank.
+    private List<SessionRowViewModel> OrderedNeedsYou(IEnumerable<SessionRowViewModel> rows) =>
+        [.. rows.GroupBy(static r => r.NeedsYouRank).OrderBy(static g => g.Key).SelectMany(Ordered)];
 
     private List<SessionRowViewModel> Ordered(IEnumerable<SessionRowViewModel> rows)
     {

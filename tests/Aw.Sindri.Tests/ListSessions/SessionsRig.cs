@@ -38,6 +38,42 @@ internal sealed class SessionsRig
     /// <summary>What the plan-file and cgroup reader answers for a sandboxed launch.</summary>
     public FakeSessionSandboxes Sandboxes { get; } = new();
 
+    /// <summary>The Home view holding open lane-recycle and agent-limited rows (#3082).</summary>
+    public InMemoryHomeView Home { get; } = new();
+
+    /// <summary>The per-session token usage reader (#3025).</summary>
+    public FakeLaunchUsage Usage { get; } = new();
+
+    /// <summary>Today's per-agent spend reader (#3025).</summary>
+    public FakeDaySpend Spend { get; } = new();
+
+    /// <summary>Builds the list-sessions facts bundle over this rig.</summary>
+    internal Features.ListSessions.ListSessionsLaunchFacts Facts() => new(LaunchViews, Sandboxes, Home, Usage, Spend);
+
+    /// <summary>Per-session usage fake: returns configured per-model tokens, or null when unconfigured.</summary>
+    public sealed class FakeLaunchUsage : ILaunchUsage
+    {
+        private readonly Dictionary<(AgentId Agent, SessionId Session), IReadOnlyList<ModelTokens>> _used = [];
+
+        public void Set(string agent, string session, params ModelTokens[] tokens) => _used[(AgentId.From(agent), SessionId.From(session))] = tokens;
+
+        public ValueTask<IReadOnlyList<ModelTokens>?> OfSession(AgentId target, SessionId session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(_used.TryGetValue((target, session), out var tokens) ? tokens : null);
+    }
+
+    /// <summary>Today's spend fake: answers <see cref="Peek"/> with landed or pending spend.</summary>
+    public sealed class FakeDaySpend : ILaunchSpend
+    {
+        private readonly Dictionary<AgentId, SpendPeek> _peeks = [];
+
+        public void Set(string agent, AgentSpend? spend, bool landed = true) => _peeks[AgentId.From(agent)] = new SpendPeek(landed, spend);
+
+        public SpendPeek Peek(AgentId target) => _peeks.TryGetValue(target, out var peek) ? peek : new SpendPeek(Landed: false, Spend: null);
+
+        public ValueTask<Kernel.Result<AgentSpend?>> Today(AgentId target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Kernel.Results.Success(_peeks.TryGetValue(target, out var peek) ? peek.Spend : null));
+    }
+
     /// <summary>A launches view whose every read fails, as a locked or half-rebuilt views.db does.</summary>
     public sealed class UnreadableLaunches : ILaunchViews
     {

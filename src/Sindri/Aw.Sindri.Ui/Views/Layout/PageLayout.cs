@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 
@@ -26,7 +27,8 @@ internal static class PageLayout
     internal static void SetTier(Control control, PageTier tier) => control.SetValue(TierProperty, tier);
 
     /// <summary>What the Work table's header and rows need to lay their columns out: the table's width and which optional columns have anything in them.</summary>
-    internal readonly record struct ColumnPlan(double Width, bool HasRepo, bool HasAction);
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ColumnPlan(double Width, bool HasRepo, bool HasAction, bool HasClosed = false);
 
     /// <summary>The Work table's column plan, set by the page and read by its header and rows.</summary>
     internal static readonly AttachedProperty<ColumnPlan> PlanProperty =
@@ -49,10 +51,11 @@ internal static class PageLayout
     /// <param name="width">The table's width.</param>
     /// <param name="hasRepo">False when no shown row has a repo.</param>
     /// <param name="hasAction">False when no shown row has an action.</param>
+    /// <param name="hasClosed">True while the Closed fold is open so closed ages fit without clipping.</param>
     /// <returns>The widths, title column first (0 for the star).</returns>
-    internal static double[] Widths(double width, bool hasRepo, bool hasAction)
+    internal static double[] Widths(double width, bool hasRepo, bool hasAction, bool hasClosed = false)
     {
-        double[] widths = [0, hasRepo ? 150 : 0, 130, 110, 70, hasAction ? 260 : 0];
+        double[] widths = [0, hasRepo ? 150 : 0, 130, 110, hasClosed ? 130 : 80, hasAction ? 260 : 0];
         const double TitleMin = 160;
         if (TitleMin + widths.Sum() > width)
         {
@@ -83,7 +86,7 @@ internal static class PageLayout
     /// <param name="plan">The plan.</param>
     internal static void Apply(Grid table, ColumnPlan plan)
     {
-        var widths = Widths(plan.Width, plan.HasRepo, plan.HasAction);
+        var widths = Widths(plan.Width, plan.HasRepo, plan.HasAction, plan.HasClosed);
         for (var i = 0; i < table.ColumnDefinitions.Count; i++)
         {
             table.ColumnDefinitions[i].Width = i == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(widths[i]);

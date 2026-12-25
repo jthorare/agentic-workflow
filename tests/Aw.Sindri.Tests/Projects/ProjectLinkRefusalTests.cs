@@ -21,6 +21,8 @@ public sealed class ProjectLinkRefusalTests
 
     private static BranchSource[] Branches(int count) => [.. Enumerable.Range(1, count).Select(static n => Branch("feat/b" + n.ToString(System.Globalization.CultureInfo.InvariantCulture)))];
 
+    private static string[] Items(int count) => [.. Enumerable.Range(1, count).Select(static n => "ITM-" + n.ToString("x32", System.Globalization.CultureInfo.InvariantCulture))];
+
     private static string TreeOf(string name) => "https://github.com/acme/api/tree/" + name;
 
     private Result<ProjectAttached> Attach(IReadOnlyList<string> links, IReadOnlyList<BranchSource>? branches = null) =>
@@ -74,6 +76,48 @@ public sealed class ProjectLinkRefusalTests
         var error = Change(new ProjectEdit(Links: [TreeOf("feat/new")]), Branches(20)).Error;
 
         Assert.StartsWith("branches:", error.Message, StringComparison.Ordinal);
+        Assert.Contains("21 entries (at most 20)", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_draft_with_20_items_and_a_duplicate_stores_20_on_attach()
+    {
+        var twenty = Items(20);
+        string[] withDuplicate = [.. twenty, " " + twenty[2] + " "];
+
+        var attached = ProjectDecisions.Attach(_command, ProjectRows.HandMadeId, new ProjectDraft(Name: "Kitchen", Items: withDuplicate), [], led: false).Value;
+
+        Assert.Equal(20, attached.Items!.Count);
+    }
+
+    [Fact]
+    public void A_change_with_20_items_and_a_duplicate_stores_20()
+    {
+        var twenty = Items(20);
+        string[] withDuplicate = [.. twenty, twenty[0]];
+
+        var changed = Change(new ProjectEdit(Items: withDuplicate)).Value;
+
+        Assert.Equal(20, changed.Items!.Count);
+    }
+
+    [Fact]
+    public void A_led_notes_change_with_20_items_and_a_duplicate_stores_20()
+    {
+        var twenty = Items(20);
+        string[] withDuplicate = [.. twenty, twenty[0]];
+
+        var noted = ProjectDecisions.LedNotes(_command, ProjectRows.LinearKey, current: null, new ProjectEdit(Items: withDuplicate), seenVersion: 0).Value;
+
+        Assert.Equal(20, noted.Items!.Count);
+    }
+
+    [Fact]
+    public void A_21st_distinct_item_is_still_refused()
+    {
+        var error = Change(new ProjectEdit(Items: Items(21))).Error;
+
+        Assert.StartsWith("items:", error.Message, StringComparison.Ordinal);
         Assert.Contains("21 entries (at most 20)", error.Message, StringComparison.Ordinal);
     }
 }

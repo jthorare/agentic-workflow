@@ -18,6 +18,9 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>True when the What it is doing column shows: the page is wide and some row asks or runs a Step.</summary>
     public bool ShowsDoing { get; private set => Set(ref field, value); }
 
+    /// <summary>True when the Usage column shows: the page is wide and some row has usage facts (#3025).</summary>
+    public bool ShowsSpend { get; private set => Set(ref field, value); }
+
     /// <summary>"Clear filters": the button on the no-match line.</summary>
     public string ClearFiltersText { get; } = Labels.ClearFilters;
 
@@ -60,10 +63,14 @@ internal sealed partial class AgentsPageViewModel
     {
         var shown = rows.ToList();
         _columnRows = shown;
-        (ShowsRepo, ShowsWhere, ShowsDoing) = (IsWide && shown.Exists(static r => r.HasRepoValue), IsWide && shown.Exists(static r => r.HasWhereValue), IsWide && shown.Exists(static r => r.HasDoingValue));
+        (ShowsRepo, ShowsWhere, ShowsDoing, ShowsSpend) = (
+            IsWide && shown.Exists(static r => r.HasRepoValue),
+            IsWide && shown.Exists(static r => r.HasWhereValue),
+            IsWide && shown.Exists(static r => r.HasDoingValue),
+            IsWide && shown.Exists(static r => r.HasSpendValue));
         foreach (var row in _rows.Values)
         {
-            row.SetColumns(ShowsRepo, ShowsWhere, ShowsDoing);
+            row.SetColumns(ShowsRepo, ShowsWhere, ShowsDoing, ShowsSpend);
         }
     }
 

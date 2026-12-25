@@ -136,5 +136,8 @@ public sealed class MetaAlertSourceTests
         public ValueTask<MetaBoardRead> ReadBoard(string? team, CancellationToken cancellationToken) => ValueTask.FromResult(board);
 
         public ValueTask<MetaPrGate> ReadPrGate(string? team, int pr, CancellationToken cancellationToken) => ValueTask.FromResult(MetaPrGate.Empty(pr, team, MetaReadOutcome.Unavailable, "unused"));
+
+        public ValueTask<MetaTeamsRead> ReadLiveTeams(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new MetaTeamsRead(MetaReadOutcome.Cli, board.Team is null ? [] : [board.Team]));
     }
 }

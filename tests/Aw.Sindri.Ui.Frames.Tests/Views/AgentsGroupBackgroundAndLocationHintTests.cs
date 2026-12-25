@@ -52,8 +52,9 @@ public sealed class AgentsGroupBackgroundAndLocationHintTests : FrameHost
         var known = sessions[1]!; // why: the second session has a Warp host
         unknown["launchId"] = null;
         unknown["launch"] = null;
+        unknown["state"] = "asking";
         known["asking"] = null;
-        known["state"] = "running";
+        known["state"] = "asking";
         if (!mixed)
         {
             known["host"] = unknown["host"]?.DeepClone();

@@ -18,6 +18,9 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
     /// <summary>Gets what a board read that names a team answers when <see cref="Board"/> is another team's; a team not in it can't be read.</summary>
     public IDictionary<string, MetaBoardRead> Boards { get; } = new Dictionary<string, MetaBoardRead>(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets the live teams <see cref="ReadLiveTeams"/> reports; null derives a single live team (or failure) from <see cref="Board"/>.</summary>
+    public IReadOnlyList<string>? LiveTeams { get; set; }
+
     /// <summary>Gets the gates a pull request gate read answers, by number; a number not in it reads as no gate.</summary>
     public IDictionary<int, MetaPrGate> Gates { get; } = new Dictionary<int, MetaPrGate>();
 
@@ -40,12 +43,17 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
         }
 
         BoardReads++;
+        if (team is not null && Boards.TryGetValue(team, out var other))
+        {
+            return ValueTask.FromResult(other with { Team = team });
+        }
+
         if (team is null || Board.Team is null || string.Equals(team, Board.Team, StringComparison.Ordinal))
         {
             return ValueTask.FromResult(Board with { Team = team ?? Board.Team });
         }
 
-        return ValueTask.FromResult(Boards.TryGetValue(team, out var other) ? other with { Team = team } : MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, "no meta.db of that team"));
+        return ValueTask.FromResult(MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, "no meta.db of that team"));
     }
 
     /// <inheritdoc />
@@ -58,5 +66,23 @@ public sealed class FakeMetaTeamReader(MetaTeamRead team) : IMetaTeamReader
 
         BoardReads++;
         return ValueTask.FromResult(Gates.TryGetValue(pr, out var gate) ? gate with { Team = team } : MetaPrGate.Empty(pr, team, Board.Outcome, Board.Problem));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<MetaTeamsRead> ReadLiveTeams(CancellationToken cancellationToken)
+    {
+        if (LiveTeams is { } teams)
+        {
+            return ValueTask.FromResult(new MetaTeamsRead(MetaReadOutcome.Cli, teams));
+        }
+
+        if (Board.Outcome is MetaReadOutcome.Unavailable or MetaReadOutcome.Refused or MetaReadOutcome.NotSetUp)
+        {
+            return ValueTask.FromResult(MetaTeamsRead.Empty(Board.Outcome, Board.Problem ?? "aw-meta could not be read"));
+        }
+
+        return ValueTask.FromResult(string.IsNullOrEmpty(Board.Team)
+            ? MetaTeamsRead.Empty(MetaReadOutcome.Unavailable, "aw-meta did not say which team it read")
+            : new MetaTeamsRead(MetaReadOutcome.Cli, [Board.Team]));
     }
 }

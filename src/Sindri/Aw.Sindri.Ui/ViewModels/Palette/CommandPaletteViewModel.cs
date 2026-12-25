@@ -19,6 +19,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     private readonly Action? _openTodo;
     private readonly Action<string> _remember;
     private IReadOnlyList<PaletteSection>? _all;
+    private IReadOnlyList<PaletteEntry> _dynamic = [];
 
     /// <summary>The palette over the catalog.</summary>
     /// <param name="catalog">The catalog (read on connect).</param>
@@ -39,6 +40,9 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
 
     /// <summary>Opens the Add project sheet (the AttachProject entry, "Add project", runs it; issue 3717); null leaves that entry unrunnable.</summary>
     internal Action? AddProject { get; init; }
+
+    /// <summary>Builds dynamic Projects entries when the palette opens (#2964); null leaves the Projects section out.</summary>
+    internal Func<IReadOnlyList<PaletteEntry>>? ProjectEntries { get; init; }
 
     /// <summary>Shows Settings filtered to the words it is given (a Settings entry runs it); null leaves the Settings section out (#3362).</summary>
     internal Action<string>? OpenSetting { get; init; }
@@ -112,6 +116,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
+        _dynamic = ProjectEntries?.Invoke() ?? [];
         Query = string.Empty;
         IsOpen = true;
     }
@@ -120,6 +125,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Close()
     {
         IsOpen = false;
+        _dynamic = [];
         HandBack();   // a run still sending is then spoken by the shell's region, or by its own control when its view is on show
         Query = string.Empty;
     }
@@ -244,7 +250,8 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     {
         _all ??= Build();
         var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
-        var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
+        var source = _dynamic.Count > 0 ? _all.Append(new(Labels.Projects, _dynamic)) : _all;
+        var matching = source.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
         Sections = query.Length == 0 ? [.. matching] : Ranked(matching, query);
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));

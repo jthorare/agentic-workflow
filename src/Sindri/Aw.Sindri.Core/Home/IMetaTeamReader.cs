@@ -24,4 +24,9 @@ public interface IMetaTeamReader
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The read.</returns>
     public ValueTask<MetaPrGate> ReadPrGate(string? team, int pr, CancellationToken cancellationToken);
+
+    /// <summary>The live teams on this box from 'team-list --json' (issue 5471). A missing program or an empty team list is <see cref="MetaReadOutcome.NotSetUp"/>; a failed command or unreadable JSON is <see cref="MetaReadOutcome.Unavailable"/>.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The live team names, or why none could be read.</returns>
+    public ValueTask<MetaTeamsRead> ReadLiveTeams(CancellationToken cancellationToken);
 }

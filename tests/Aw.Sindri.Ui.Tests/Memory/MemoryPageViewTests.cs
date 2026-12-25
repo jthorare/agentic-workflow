@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Memory;
 using Aw.Sindri.Ui.Views.Memory;
@@ -120,4 +122,20 @@ public sealed class MemoryPageViewTests : FrameHost
             ["MemoryCreateButton", "MemoryFactForget", "MemoryForgetExpired", "MemorySearchButton", "MemoryStoreToggle", "MemoryTagForget", "MemoryWriteButton"],
             buttons);
     });
+
+    // #3353: a Button with string Content draws it through AccessText, which drops the first "_" of a tag like "release_notes".
+    [Fact]
+    public Task A_tag_buttons_underscore_is_drawn_as_plain_text_not_an_access_key()
+    {
+        _ = _f.Server.SeedMemory(MemoryFixture.Store, FakeSindriApi.FactRow("f1", "Deploys go out on Tuesdays", ["release_notes"]));
+        return OnPage(async (window, _) =>
+        {
+            await OpenAndSearch(window, "Deploys");
+
+            var tag = Named<Button>(window, "MemoryTagForget");
+            Assert.Empty(tag.GetVisualDescendants().OfType<AccessText>());
+            var drawn = Assert.Single(tag.GetVisualDescendants().OfType<TextBlock>());
+            Assert.Equal("release_notes", drawn.Text);
+        });
+    }
 }

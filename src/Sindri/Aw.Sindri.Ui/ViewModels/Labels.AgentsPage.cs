@@ -33,7 +33,41 @@ internal static partial class Labels
 
     internal const string ColumnDoing = "What it is doing";
 
+    internal const string ColumnUsage = "Usage";
+
     internal const string ColumnFor = "For";
+
+    internal const string PriceUnknown = "price unknown";
+
+    /// <summary>Formats a token count cleanly ("120k", "3.1M", "500").</summary>
+    internal static string FormatTokens(long tokens) => tokens switch
+    {
+        >= 1_000_000 => string.Create(CultureInfo.InvariantCulture, $"{tokens / 1_000_000.0:0.0}M"),
+        >= 1_000 => string.Create(CultureInfo.InvariantCulture, $"{tokens / 1_000.0:0.#}k"),
+        _ => tokens.ToString(CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>Formats optional context %, tokens and priced USD (or 'price unknown', never $0; #3025).</summary>
+    internal static string FormatSpend(decimal usd, long tokens, string basis, int? contextPercent)
+    {
+        var cost = string.Equals(basis, "price-table", StringComparison.Ordinal) ? string.Create(CultureInfo.InvariantCulture, $"${usd:0.00}") : PriceUnknown;
+        var tok = FormatTokens(tokens);
+        return contextPercent is { } pct ? string.Create(CultureInfo.InvariantCulture, $"{pct}% · {tok} · {cost}") : $"{tok} · {cost}";
+    }
+
+    /// <summary>Formats the live and today spend totals for the Agents header (#3025).</summary>
+    internal static string AgentsSpendHead(Api.Sessions.SessionSpendTotalsView? spend)
+    {
+        var live = spend?.Live is { } l ? FormatSpend(l.Usd, l.Tokens, l.Basis, l.ContextPercent) : null;
+        var today = spend?.Today is { } t ? FormatSpend(t.Usd, t.Tokens, t.Basis, t.ContextPercent) : null;
+        return (live, today) switch
+        {
+            ({ Length: > 0 }, { Length: > 0 }) => $"Live {live} · Today {today}",
+            ({ Length: > 0 }, _) => $"Live {live}",
+            (_, { Length: > 0 }) => $"Today {today}",
+            _ => string.Empty,
+        };
+    }
 
     internal const string RecentlyEnded = "Recently ended";
 

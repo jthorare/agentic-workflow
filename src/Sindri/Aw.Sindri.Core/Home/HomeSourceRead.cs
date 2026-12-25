@@ -11,4 +11,7 @@ public sealed record HomeSourceRead(string Name, bool Ok, string? Reason = null)
 
     /// <summary>What the keys of the decisions this read covered start with, when the source read only a part of what it can report (one aw-meta team of several); null for a read of everything. The source counts as not read for a decision with any other key.</summary>
     public string? KeyPrefix { get; init; }
+
+    /// <summary>Every key prefix this read covered when the source read a subset of teams (issue 5471); null when not restricted to a list. When set (including empty), the source counts as not read for any key that matches none of these prefixes.</summary>
+    public IReadOnlyList<string>? KeyPrefixes { get; init; }
 }

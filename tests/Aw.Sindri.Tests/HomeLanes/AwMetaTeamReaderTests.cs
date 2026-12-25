@@ -198,6 +198,45 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
         }
     }
 
+    [Fact]
+    public async Task ReadLiveTeams_lists_only_live_teams_even_when_none_is_selected()
+    {
+        const string Json = """{"teams":[{"name":"alpha","live":true,"selected":false},{"name":"stopped","live":false,"selected":false},{"name":"beta","live":true,"selected":false}]}""";
+        var runner = new FakeToolRunner((_, _) => new ToolRun(ToolOutcome.Exited, 0, Json));
+
+        var teams = await new AwMetaTeamReader(runner, static _ => null).ReadLiveTeams(Token);
+
+        Assert.Equal(["team-list --json"], [.. runner.Calls.Select(static c => string.Join(' ', c.Arguments))]);
+        Assert.Equal(MetaReadOutcome.Cli, teams.Outcome);
+        Assert.Equal(["alpha", "beta"], teams.Teams, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadLiveTeams_is_not_set_up_when_aw_meta_is_missing_or_has_no_team()
+    {
+        var missing = await new AwMetaTeamReader(new FakeToolRunner(ToolRun.Missing), static _ => null).ReadLiveTeams(Token);
+        var empty = await Reader((_, _) => new ToolRun(ToolOutcome.Exited, 0, """{"teams":[]}""")).ReadLiveTeams(Token);
+
+        Assert.Equal(MetaReadOutcome.NotSetUp, missing.Outcome);
+        Assert.Equal((MetaReadOutcome.NotSetUp, "aw-meta has no team on this box"), (empty.Outcome, empty.Problem));
+    }
+
+    [Theory]
+    [InlineData("""{"teams":null}""")]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    public async Task ReadLiveTeams_is_unavailable_on_bad_json_or_exit_2_and_empty_when_all_stopped(string badJson)
+    {
+        var stopped = await Reader((_, _) => new ToolRun(ToolOutcome.Exited, 0, """{"teams":[{"name":"alpha","live":false,"selected":false}]}""")).ReadLiveTeams(Token);
+        var bad = await Reader((_, _) => new ToolRun(ToolOutcome.Exited, 0, badJson)).ReadLiveTeams(Token);
+        var exited = await Reader((_, _) => new ToolRun(ToolOutcome.Exited, 2, "")).ReadLiveTeams(Token);
+
+        Assert.Equal(MetaReadOutcome.Cli, stopped.Outcome);
+        Assert.Empty(stopped.Teams);
+        Assert.Equal(MetaReadOutcome.Unavailable, bad.Outcome);
+        Assert.Equal((MetaReadOutcome.Unavailable, "aw-meta team-list exited 2"), (exited.Outcome, exited.Problem));
+    }
+
     private static Func<string, IReadOnlyList<string>, ToolRun> Exits2With(string teamList) =>
         (_, args) => args[0] == "team-list" ? new ToolRun(ToolOutcome.Exited, 0, teamList) : new ToolRun(ToolOutcome.Exited, 2, "");
 

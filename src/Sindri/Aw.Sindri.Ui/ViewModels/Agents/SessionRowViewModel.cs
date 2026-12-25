@@ -70,6 +70,9 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>How long it has been in its state.</summary>
     public string SinceText { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Context %, tokens and USD for this session (#3025); empty when unknown.</summary>
+    public string SpendText { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The host's label, with the tmux session after it when no lane names the row.</summary>
     public string HostText { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -94,6 +97,9 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>True when the row asks something or runs a Step.</summary>
     internal bool HasDoingValue => HasAsking || HasStep;
 
+    /// <summary>True when the row carries token/cost usage facts (#3025).</summary>
+    internal bool HasSpendValue => SpendText.Length > 0;
+
     /// <summary>True when the Repository cell shows (the page drops a column every row leaves empty).</summary>
     public bool ShowsRepo { get; private set => Set(ref field, value); } = true;
 
@@ -103,11 +109,15 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>True when the What it is doing cell shows.</summary>
     public bool ShowsDoing { get; private set => Set(ref field, value); } = true;
 
+    /// <summary>True when the Usage cell shows (#3025).</summary>
+    public bool ShowsSpend { get; private set => Set(ref field, value); }
+
     /// <summary>Takes which optional columns the page shows.</summary>
     /// <param name="repo">The Repository column.</param>
     /// <param name="where">The Where it runs column.</param>
     /// <param name="doing">The What it is doing column.</param>
-    internal void SetColumns(bool repo, bool where, bool doing) => (ShowsRepo, ShowsWhere, ShowsDoing) = (repo, where, doing);
+    /// <param name="spend">The Usage column.</param>
+    internal void SetColumns(bool repo, bool where, bool doing, bool spend = false) => (ShowsRepo, ShowsWhere, ShowsDoing, ShowsSpend) = (repo, where, doing, spend);
 
     /// <summary>Sets the row's layout for the page's width.</summary>
     /// <param name="compact">True under the width where only three columns stay.</param>
@@ -128,6 +138,18 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
 
     /// <summary>True when the state is asking.</summary>
     public bool IsAsking => string.Equals(Row.State, "asking", StringComparison.Ordinal);
+
+    /// <summary>True when the session needs the owner (asking, limited or at the recycle mark; #3082).</summary>
+    internal bool NeedsYou => IsAsking || Row.NeedsYou is not null;
+
+    /// <summary>How soon the session needs the owner (0 asking, 1 limited, 2 recycle; <see cref="int.MaxValue"/> otherwise).</summary>
+    internal int NeedsYouRank => IsAsking ? 0 : Row.NeedsYou?.Rank ?? int.MaxValue;
+
+    /// <summary>True when the session is running.</summary>
+    internal bool IsRunning => string.Equals(Row.State, "running", StringComparison.Ordinal);
+
+    /// <summary>True when the host place is unknown and no lane names the row (#3082).</summary>
+    internal bool IsUnknownPlace => string.Equals(Row.Host.Kind, "unknown", StringComparison.OrdinalIgnoreCase) && Row.Lane is null;
 
     /// <summary>True when the row has an asking detail.</summary>
     public bool HasAsking => AskingText.Length > 0;
@@ -189,6 +211,7 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         TitleText = title;
         (AskingText, EstimatedText) = (AskingOf(Row), EstimatedOf(Row));
         WorktreeText = Row.Worktree ?? string.Empty;
+        SpendText = Row.Spend is { } spend ? Labels.FormatSpend(spend.Usd, spend.Tokens, spend.Basis, spend.ContextPercent) : string.Empty;
         Age();
         (HostText, LaneText) = (HostOf(Row), LaneOf(Row));
         StepText = Row.Launch is { } launch && launch.Instance is { Length: > 0 } ? Labels.SessionStep(launch.State, launch.Attempt) : string.Empty;
@@ -196,7 +219,7 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         WhereText = string.Join(" · ", new[] { HostText, LaneText }.Where(p => p.Length > 0));
         RepoText = string.Join(" · ", new[] { Row.Repo ?? string.Empty, SessionPresentation.Folder(WorktreeText) }.Where(p => p.Length > 0)) is { Length: > 0 } repoText ? repoText : Labels.EmptyCell;
         Name = Labels.SessionName(Row.ProviderLabel, title, chip.Word.ToLowerInvariant() + (EstimatedText.Length > 0 ? " (" + EstimatedText + ")" : string.Empty), string.Join(", ", new[] { AskingText, StepText }.Where(p => p.Length > 0)), HostText);
-        Signature = string.Join('|', Row.State, AskingText, EstimatedText, title, WorktreeText, HostText, LaneText, StepText, Row.Focus.Method, Row.Repo);
+        Signature = string.Join('|', Row.State, AskingText, EstimatedText, title, WorktreeText, HostText, LaneText, StepText, SpendText, Row.Focus.Method, Row.Repo);
         Focus.Show(Row.Ref);
         foreach (var name in (string[])[nameof(StatusTip), nameof(IsAsking), nameof(HasAsking), nameof(IsEstimated), nameof(EstimatedTip), nameof(HasWorktree), nameof(HasLane), nameof(IsLaunched), nameof(HasStep), nameof(HasNoStep)])
         {
@@ -204,7 +227,8 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         }
     }
 
-    private static string AskingOf(SessionRowView row) => row.Asking is { } asking ? Labels.AskingDetail(asking.Reason, asking.Tool) : string.Empty;
+    private static string AskingOf(SessionRowView row) =>
+        row.Asking is { } asking ? Labels.AskingDetail(asking.Reason, asking.Tool) : row.NeedsYou?.Reason ?? string.Empty;
 
     private static string EstimatedOf(SessionRowView row) => row.Estimated && string.Equals(row.StateSource, "transcript", StringComparison.Ordinal) ? "estimated" : string.Empty;
 

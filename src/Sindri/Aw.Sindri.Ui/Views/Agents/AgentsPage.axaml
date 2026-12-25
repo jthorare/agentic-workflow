@@ -30,6 +30,9 @@
             <TextBlock x:Name="AgentsHead" Classes="caption subtle" Text="{Binding Head}" AutomationProperties.AccessibilityView="Raw" />
           </Border>
         </Button>
+        <Border x:Name="AgentsSpendName" IsVisible="{Binding HasSpendHead}" AutomationProperties.Name="{Binding SpendHead}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
+          <TextBlock x:Name="AgentsSpend" Classes="caption subtle" Text="{Binding SpendHead}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
       </StackPanel>
       <WrapPanel x:Name="AgentsFilters" Grid.Column="2" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center" IsVisible="{Binding ShowsFilters}">
         <TextBox x:Name="AgentsSearch" Text="{Binding SearchText, Mode=TwoWay}" MinWidth="180" PlaceholderText="Search (/)" KeyDown="OnSearchKey" AutomationProperties.Name="Search agents" />
@@ -95,6 +98,7 @@
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgRepo" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgWhere" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgDoing" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="AgUsage" />
               <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="AgFor" />
             </Grid.ColumnDefinitions>
             <Button x:Name="AgentsSortStatus" Classes="link" Padding="0" Margin="0,0,8,0" HorizontalAlignment="Left" Tag="State" Click="OnSortHeader" AutomationProperties.Name="{Binding StatusHeader}"><TextBlock Classes="caption subtle" Text="{Binding StatusHeader}" /></Button>
@@ -102,7 +106,8 @@
             <Button x:Name="AgentsSortRepo" Grid.Column="2" Classes="link" Padding="0" Margin="0,0,8,0" HorizontalAlignment="Left" Tag="Repo" Click="OnSortHeader" IsVisible="{Binding ShowsRepo}" AutomationProperties.Name="{Binding RepoHeader}"><TextBlock Classes="caption subtle" Text="{Binding RepoHeader}" /></Button>
             <TextBlock Grid.Column="3" Margin="0,0,8,0" Classes="caption subtle" Text="{Binding Columns.Where}" IsVisible="{Binding ShowsWhere}" />
             <TextBlock Grid.Column="4" Margin="0,0,8,0" Classes="caption subtle" Text="{Binding Columns.Doing}" IsVisible="{Binding ShowsDoing}" />
-            <Button x:Name="AgentsSortAge" Grid.Column="5" Classes="link" Padding="0" HorizontalAlignment="Right" Tag="Age" Click="OnSortHeader" AutomationProperties.Name="{Binding ForHeader}"><TextBlock Classes="caption subtle" Text="{Binding ForHeader}" /></Button>
+            <TextBlock Grid.Column="5" Margin="0,0,8,0" Classes="caption subtle" HorizontalAlignment="Right" Text="{Binding Columns.Usage}" IsVisible="{Binding ShowsSpend}" />
+            <Button x:Name="AgentsSortAge" Grid.Column="6" Classes="link" Padding="0" HorizontalAlignment="Right" Tag="Age" Click="OnSortHeader" AutomationProperties.Name="{Binding ForHeader}"><TextBlock Classes="caption subtle" Text="{Binding ForHeader}" /></Button>
           </Grid>
         </Border>
         <ItemsControl x:Name="AgentGroups" ItemsSource="{Binding Groups}">

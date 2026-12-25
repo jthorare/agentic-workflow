@@ -73,6 +73,7 @@ public sealed class AgentsMonitoringTests : FrameHost
         window.RequestedThemeVariant = ThemeVariant.Dark;
         shell.GoTo(PageId.Agents);
         await Until(window, () => shell.Agents.Groups.Count > 0);
+        shell.Agents.Groups.Single(g => string.Equals(g.Name, Labels.OtherGroup, StringComparison.Ordinal)).Toggle();
         Settle(window);
 
         Frame(window, string.Create(CultureInfo.InvariantCulture, $"list-{width}-mixed-{mixed}"), "agents-monitoring-");
@@ -80,7 +81,11 @@ public sealed class AgentsMonitoringTests : FrameHost
         var rows = page.GetVisualDescendants().OfType<SessionRow>().ToList();
         Assert.Equal(8, rows.Count);
         Assert.Equal(mixed, shell.Agents.ShowsWhere);
-        Assert.Contains("Started by you (8)", Words(page), StringComparer.Ordinal);
+        Assert.Contains(mixed ? "Other (7)" : "Other (8)", Words(page), StringComparer.Ordinal);
+        if (mixed)
+        {
+            Assert.Contains("Working (1)", Words(page), StringComparer.Ordinal);
+        }
         Assert.DoesNotContain(rows.SelectMany(Words), word => string.Equals(word, "unknown", StringComparison.OrdinalIgnoreCase));
         if (mixed)
         {

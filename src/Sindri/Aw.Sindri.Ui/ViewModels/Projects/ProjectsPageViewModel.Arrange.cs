@@ -56,6 +56,8 @@ internal sealed partial class ProjectsPageViewModel
         var all = View == ProjectView.All;
         Finished.Show(all ? [.. Searched(ProjectRows.Sorted(list.Finished, Sort)).Select(Card)] : []);
         Hidden.Show(all ? [.. Searched(ProjectRows.Sorted(list.Hidden, Sort)).Select(Card)] : []);
+        Finished.SetSearchOpen(IsSearching);
+        Hidden.SetSearchOpen(IsSearching);
     }
 
     private void CountTabs(ProjectList list)

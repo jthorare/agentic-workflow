@@ -13,4 +13,9 @@ internal sealed record SessionList(
     IReadOnlyList<SessionProblemView> Problems,
     SessionListCounts Counts,
     string? Empty,
-    DateTimeOffset AsOf);
+    DateTimeOffset AsOf)
+{
+    /// <summary>Live and today spend totals (#3025); null when unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionSpendTotalsView? Spend { get; init; }
+}

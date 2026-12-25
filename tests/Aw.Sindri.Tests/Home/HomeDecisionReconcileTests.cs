@@ -370,4 +370,30 @@ public sealed class HomeDecisionReconcileTests
         Assert.NotEqual(new HomeDecisionFacts("1", "abc").Digest(), new HomeDecisionFacts("2", "abc").Digest(), StringComparer.Ordinal);
         Assert.Equal("abc", HomeDecisionFacts.None.Over(new HomeDecisionFacts(Head: "abc")).Head);
     }
+
+    [Fact]
+    public void A_source_with_several_key_prefixes_clears_under_each_prefix_and_keeps_other_keys()
+    {
+        var first = HomeDecisionIdentity.MetaQuestion("alpha", 1);
+        var second = HomeDecisionIdentity.MetaQuestion("beta", 2);
+        var other = HomeDecisionIdentity.MetaQuestion("gamma", 3);
+        _ = Pass([See(first, Meta), See(second, Meta), See(other, Meta)]);
+
+        var plan = Pass([], new HomeSourceRead(Meta, Ok: true) { KeyPrefixes = ["meta:alpha/", "meta:beta/"] });
+
+        Assert.Equal(["need:" + first, "need:" + second], [.. plan.Cleared.Select(static id => id.Value)], StringComparer.Ordinal);
+        Assert.Equal("need:" + other, Assert.Single(Open()).Id.Value);
+    }
+
+    [Fact]
+    public void A_source_with_an_empty_key_prefixes_list_clears_nothing()
+    {
+        var first = HomeDecisionIdentity.MetaQuestion("alpha", 1);
+        _ = Pass([See(first, Meta)]);
+
+        var plan = Pass([], new HomeSourceRead(Meta, Ok: true) { KeyPrefixes = [] });
+
+        Assert.True(plan.IsEmpty);
+        Assert.Equal("need:" + first, Assert.Single(Open()).Id.Value);
+    }
 }

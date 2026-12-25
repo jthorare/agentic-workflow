@@ -10,4 +10,9 @@ namespace Aw.Sindri.Features.ListSessions;
 /// <param name="Empty">'No agent sessions are running.' when there is none to show, else null.</param>
 /// <param name="AsOf">When the last pass ran.</param>
 public sealed record SessionList(
-    IReadOnlyList<SessionRow> Sessions, IReadOnlyList<EndedSessionRow> RecentlyEnded, IReadOnlyList<SessionProblem> Problems, SessionCounts Counts, string? Empty, DateTimeOffset AsOf);
+    IReadOnlyList<SessionRow> Sessions, IReadOnlyList<EndedSessionRow> RecentlyEnded, IReadOnlyList<SessionProblem> Problems, SessionCounts Counts, string? Empty, DateTimeOffset AsOf)
+{
+    /// <summary>Live and today spend totals (#3025); null (and omitted) when no usage is known.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionSpendTotals? Spend { get; init; }
+}

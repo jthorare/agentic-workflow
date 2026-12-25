@@ -36,11 +36,68 @@ internal static class ProjectSourceText
         return new Typed(branches.Value.Count > 0 ? branches.Value : null, items.Value.Count > 0 ? items.Value : null, branches.Problem ?? items.Problem);
     }
 
-    /// <summary>The chips of a card: its branch lines, then its item ids.</summary>
+    /// <summary>The chips of a card: its branch lines, then its items (each with its title and id tooltip when known, else the bare id).</summary>
     /// <param name="branches">The card's branches, or null.</param>
     /// <param name="items">The card's item ids, or null.</param>
-    /// <returns>One chip text each.</returns>
-    internal static IReadOnlyList<string> Chips(IReadOnlyList<ProjectBranchView>? branches, IReadOnlyList<string>? items) => [.. Lines(branches), .. items ?? []];
+    /// <param name="itemTitles">Resolved item titles by id, or null.</param>
+    /// <returns>One chip each.</returns>
+    internal static IReadOnlyList<ProjectSourceChip> Chips(
+        IReadOnlyList<ProjectBranchView>? branches,
+        IReadOnlyList<string>? items,
+        IReadOnlyDictionary<string, string>? itemTitles = null) =>
+        [.. Lines(branches).Select(static line => new ProjectSourceChip(line)), .. (items ?? []).Select(id => ItemChip(id, itemTitles))];
+
+    private static ProjectSourceChip ItemChip(string id, IReadOnlyDictionary<string, string>? itemTitles) =>
+        itemTitles is not null && itemTitles.TryGetValue(id, out var title)
+            ? new ProjectSourceChip(title, Tooltip: id)
+            : new ProjectSourceChip(id);
+
+    /// <summary>The GitHub tree or branch-search links in <paramref name="links"/> paired with the branch chip text each names (#4564).</summary>
+    /// <param name="links">The saved links.</param>
+    /// <returns>Each matched branch and link pair in order.</returns>
+    internal static IReadOnlyList<(string Branch, string Url)> BranchesFromLinks(IReadOnlyList<string> links)
+    {
+        List<(string Branch, string Url)> found = [];
+        foreach (var link in links)
+        {
+            var trimmed = link.Trim();
+            if (BranchFromLink(trimmed) is { } branch)
+            {
+                found.Add((branch, trimmed));
+            }
+        }
+
+        return found;
+    }
+
+    private static string? BranchFromLink(string url)
+    {
+        if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0)
+        {
+            return null;
+        }
+
+        string[] parts = [.. uri.AbsolutePath.Trim('/').Split('/').Select(Uri.UnescapeDataString)];
+        return parts is [{ Length: > 0 } owner, { Length: > 0 } name, ..] ? BranchOf(owner + "/" + name, parts[2..], uri.Query) : null;
+    }
+
+    private static string? BranchOf(string repo, string[] rest, string query) =>
+        query.Length == 0 ? TreeBranch(repo, rest) : PrefixBranch(repo, rest, query);
+
+    private static string? TreeBranch(string repo, string[] rest) =>
+        rest.Length >= 2 && string.Equals(rest[0], "tree", StringComparison.Ordinal) ? repo + ":" + string.Join('/', rest[1..]) : null;
+
+    private static string? PrefixBranch(string repo, string[] rest, string query)
+    {
+        const string Query = "?query=";
+        if (rest.Length != 2 || !string.Equals(rest[0], "branches", StringComparison.Ordinal) || !string.Equals(rest[1], "all", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var prefix = query.StartsWith(Query, StringComparison.Ordinal) && !query.Contains('&', StringComparison.Ordinal) ? Uri.UnescapeDataString(query[Query.Length..]) : string.Empty;
+        return prefix.Length > 0 ? repo + ":" + prefix + "*" : null;
+    }
 
     /// <summary>Reads the branches field.</summary>
     /// <param name="text">The field, one branch per line.</param>
