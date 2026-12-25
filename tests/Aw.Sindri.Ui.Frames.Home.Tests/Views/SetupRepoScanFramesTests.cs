@@ -64,6 +64,32 @@ public sealed class SetupRepoScanFramesTests : FrameHost
     });
 
     [Fact]
+    public Task A_refused_scan_keeps_the_other_folder_button_in_reach() => OnUi(async () =>
+    {
+        Server.ScanReposError = RouteAnswer.Problem(System.Net.HttpStatusCode.BadRequest, "SND-SETUP-008", "outside home");
+
+        var (window, _) = await OnSettings(900);
+        var row = RepoRow(window);
+
+        Assert.True(Named<Button>(row, "SetupScanOtherFolder").IsEffectivelyVisible);
+        Assert.False(Named<Button>(row, "SetupScanAgain").IsVisible);
+    });
+
+    [Fact]
+    public Task A_finished_scan_can_be_run_again() => OnUi(async () =>
+    {
+        var (window, _) = await OnSettings(900);
+        var row = RepoRow(window);
+
+        var again = Named<Button>(row, "SetupScanAgain");
+        Assert.True(again.IsEffectivelyVisible);
+        again.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal(2, Server.ScanCalls.Count);
+    });
+
+    [Fact]
     public Task Dropping_a_folder_onto_the_repo_form_adds_a_ticked_row_and_clicking_Add_sends_it() => OnUi(async () =>
     {
         var (window, _) = await OnSettings(1440);

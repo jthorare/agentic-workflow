@@ -82,6 +82,18 @@ public sealed class SindriApiClientSetupScanTests
         Assert.True(lines[1].Value.End?.KnownFailed == true);
     }
 
+    [Fact]
+    public async Task ScanRepos_that_the_caller_cancels_ends_as_cancelled_not_as_unreachable()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var server = new FakeSindriApi { ScanReposRows = [new RepoScanRowView("/work/app", "github.com", "acme/app", Known: false, InProfile: false, Worktrees: 0)] };
+        server.BeforeScanRow = (_, ct) => Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        var client = new SindriApiClient(new HttpClient(new FakeSindriHandler(server)), new InMemoryHumanToken("tok-1"), TimeProvider.System);
+        stop.CancelAfter(TimeSpan.FromMilliseconds(100));
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Collect(client.ScanRepos(_api, root: null, depth: null, stop.Token)));
+    }
+
     private static async Task<List<Result<RepoScanLineView>>> Collect(IAsyncEnumerable<Result<RepoScanLineView>> stream)
     {
         var list = new List<Result<RepoScanLineView>>();

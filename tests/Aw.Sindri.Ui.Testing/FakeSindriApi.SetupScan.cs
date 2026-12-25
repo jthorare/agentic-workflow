@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -21,6 +20,12 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Optional pause before row index i, so a test can observe streaming or cancel mid-scan.</summary>
     public Func<int, CancellationToken, Task>? BeforeScanRow { get; set; }
+
+    /// <summary>When true the stream ends without its closing line, as a cut connection leaves it.</summary>
+    public bool ScanReposDropEnd { get; set; }
+
+    /// <summary>When true a cancelled scan still yields what it had: rows already on the wire when the caller stopped.</summary>
+    public bool ScanReposIgnoresCancel { get; set; }
 
     /// <summary>Every (root, depth) scan request seen, in order.</summary>
     public IReadOnlyList<(string? Root, int? Depth)> ScanCalls { get { lock (_gate) { return [.. _scanCalls]; } } }
@@ -48,8 +53,17 @@ internal sealed partial class FakeSindriApi
                 await pause(i, cancellationToken).ConfigureAwait(false);
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
+            if (!ScanReposIgnoresCancel)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             yield return new RepoScanLineView(rows[i], End: null);
+        }
+
+        if (ScanReposDropEnd)
+        {
+            yield break;
         }
 
         var end = ScanReposEnd ?? new RepoScanEndView(Done: true, Folders: rows.Count, Repos: rows.Count, KnownFailed: false);

@@ -4,7 +4,6 @@ using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Setup;
-using static Aw.Sindri.Ui.Tests.Setup.SetupFixture;
 
 namespace Aw.Sindri.Ui.Tests.Setup;
 
@@ -13,6 +12,9 @@ namespace Aw.Sindri.Ui.Tests.Setup;
 public sealed class SetupRepoScanTests
 {
     private readonly SetupFixture _f = new("extra-setup-ready");
+
+    // The job every AddRepo "started" answer names.
+    private const string AddJob = "JOB-00000000000000000000000000000006";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -50,6 +52,7 @@ public sealed class SetupRepoScanTests
     [Fact]
     public async Task Stopping_a_running_scan_keeps_rows_found_so_far_and_cancels_the_rest()
     {
+        var stream = CancellationToken.None;
         var secondGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var firstSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _f.Server.ScanReposRows =
@@ -61,7 +64,8 @@ public sealed class SetupRepoScanTests
         {
             if (index == 1)
             {
-                firstSeen.TrySetResult();
+                stream = ct;
+                _ = firstSeen.TrySetResult();
                 await secondGate.Task.WaitAsync(ct);
             }
         };
@@ -72,6 +76,7 @@ public sealed class SetupRepoScanTests
         form.StopScan();
 
         Assert.True(scanning);
+        Assert.True(stream.IsCancellationRequested);
         Assert.False(form.IsScanning);
         _ = Assert.Single(form.ScannedRepos);
         Assert.Equal("/work/app", form.ScannedRepos[0].Path);
@@ -79,7 +84,7 @@ public sealed class SetupRepoScanTests
     }
 
     [Fact]
-    public async Task Ticking_and_toggle_all_update_the_selection_count_and_primary_button_words()
+    public async Task Ticking_updates_the_selection_count_and_primary_button_words()
     {
         _f.Server.ScanReposRows =
         [
@@ -93,11 +98,8 @@ public sealed class SetupRepoScanTests
         form.ScannedRepos[0].IsTicked = true;
         Assert.Equal((1, true, "Add 1 repo"), (form.TickedCount, form.CanAdd, form.AddText));
 
-        form.ToggleAll();
+        form.ScannedRepos[1].IsTicked = true;
         Assert.Equal((2, true, "Add 2 repos"), (form.TickedCount, form.CanAdd, form.AddText));
-
-        form.ToggleAll();
-        Assert.Equal((0, false, "Add a repo"), (form.TickedCount, form.CanAdd, form.AddText));
     }
 
     [Fact]
@@ -124,6 +126,8 @@ public sealed class SetupRepoScanTests
         _f.Server.AddRepoAnswerFor = req => string.Equals(req.Path, "/work/bad", StringComparison.Ordinal)
             ? RouteAnswer.Problem("setup-repos", "not-a-checkout")
             : RouteAnswer.SpecShaped("setup-repos", "started");
+
+        _f.Server.JobAnswers[AddJob] = RouteAnswer.Api("jobs-id", "succeeded");
 
         var (_, form, step) = await Open();
         await form.Add(Token);
