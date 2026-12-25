@@ -527,7 +527,7 @@ public sealed class QueueFramesTests : IDisposable
         Frame(window, "item-body");
     });
 
-    // L7 (corr-7): a failed first read shows the code and detail on the page; a later failed read marks what is shown stale.
+    // L7 (corr-7): a failed first read shows a plain sentence with Try again; a later failed read marks what is shown stale.
     [Fact]
     public Task A_failed_first_queue_read_shows_its_problem_and_a_later_failure_marks_the_panels_stale() => OnUi(async () =>
     {
