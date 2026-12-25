@@ -83,7 +83,8 @@ public sealed class ListWorktreeCachedTests
     {
         using var rig = await WorktreeRig.Create();
         var id = (await rig.Create(WorktreeRig.Human(), "feat/goes")).Value.WorktreeId!.Value.Value;   // why a real tree: git removes it, and a seeded record has only an empty folder
-        _ = await rig.List(WorktreeRig.Human(), cached: true);
+        var before = await rig.List(WorktreeRig.Human(), cached: true);
+        Assert.Contains(before.Value.Worktrees, w => string.Equals(w.WorktreeId?.Value, id, StringComparison.Ordinal));
         await rig.States.ReadNext(Token);
         await rig.States.ReadNext(Token);
 
