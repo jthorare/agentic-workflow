@@ -12,7 +12,7 @@ internal static class BoardScenarios
     private const string Body = """{"name":"Sprint 12"}""";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), .. BoardWriteScenarios.All];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), (BoardStatusScenarios.Slug, BoardStatusScenarios.Composed), .. BoardWriteScenarios.All];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -25,7 +25,7 @@ internal static class BoardScenarios
     /// <param name="ct">Cancels the start.</param>
     /// <returns>A started host.</returns>
     public static Task<GoldenHost> Start(string slug, CancellationToken ct) =>
-        slug == "boards" ? GoldenHost.Start(temporary: true, ct) : BoardWriteScenarios.Start(slug, ct);
+        string.Equals(slug, "boards", StringComparison.Ordinal) || string.Equals(slug, BoardStatusScenarios.Slug, StringComparison.Ordinal) ? GoldenHost.Start(temporary: true, ct) : BoardWriteScenarios.Start(slug, ct);
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the answer's body.</summary>
     /// <param name="host">The golden host.</param>
@@ -36,6 +36,11 @@ internal static class BoardScenarios
     public static async Task<string> Answer(GoldenHost host, string slug, string scenario, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(host);
+        if (slug == BoardStatusScenarios.Slug)
+        {
+            return await BoardStatusScenarios.Answer(host, ct);
+        }
+
         if (slug != "boards")
         {
             return await BoardWriteScenarios.Answer(host, slug, scenario, ct);

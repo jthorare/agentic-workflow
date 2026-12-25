@@ -27,6 +27,8 @@ internal sealed partial class CardTalk : ObservableObject
     private readonly Dictionary<string, string> _queued = new(StringComparer.Ordinal);
     private readonly List<(CardReplyWaitingView Entry, DateTimeOffset Until)> _answered = [];
     private IReadOnlyList<CardReplyWaitingView> _held = [];
+    // why: a text that comes back was meant for the agent it went to
+    private readonly Dictionary<string, string> _meant = new(StringComparer.Ordinal);
     private string? _askedRelease;
     private string? _unsure;
     private string _said = string.Empty;
@@ -137,6 +139,9 @@ internal sealed partial class CardTalk : ObservableObject
 
     private bool IsForAnother => _aim.IsForAnother(Place.Destination);
 
+    // why: a text typed while no agent was seen was not for another one
+    private bool WasForAnother => IsForAnother && !_aim.TypedForNobody;
+
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
     internal async Task Read()
@@ -170,10 +175,11 @@ internal sealed partial class CardTalk : ObservableObject
         _aim.Shows(Place.Destination, Draft.Length > 0);
         DropStaleAsk();
         Show();
+        await Confirm(read.Value).ConfigureAwait(true);
     }
 
     // why: the ask for a second tap ends with what it says, when that agent is gone or the box was emptied
-    private void DropStaleAsk() => Note = !_aim.AsksAgain && Is(Note, CardLabels.TapAgain) ? null : Note;
+    private void DropStaleAsk() => Note = !_aim.AsksAgain && (Is(Note, CardLabels.TapAgain) || Is(Note, CardLabels.TapAgainUnseen)) ? null : Note;
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
 
@@ -188,7 +194,7 @@ internal sealed partial class CardTalk : ObservableObject
 
         Question = place.Question;
         ShowsBox = Draft.Length > 0 || place.HasBox;
-        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother);
+        Status = CardLabels.Status(place.State, ShowsBox, WasForAnother);
         ShowHistory();
         if (place.Said is { } said && !Is(said, _said))
         {
@@ -202,9 +208,12 @@ internal sealed partial class CardTalk : ObservableObject
     private void ShowSaid()
     {
         var cut = !_whole && _said.Length > Short;
-        LastMessage = _said.Length == 0 ? null : cut ? _said[..(char.IsHighSurrogate(_said[Short - 1]) ? Short - 1 : Short)].TrimEnd() + "…" : _said;
+        LastMessage = _said.Length == 0 ? null : cut ? Cut(_said, Short) : _said;
         HasMore = cut;
     }
+
+    // why: never half of a surrogate pair
+    private static string Cut(string text, int length) => text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)].TrimEnd() + "…";
 
     // why: the same replies keep their drawing, so a read every few seconds moves nothing
     private void ShowHistory()
@@ -226,15 +235,13 @@ internal sealed partial class CardTalk : ObservableObject
 
         if (IsForAnother)
         {
-            // why: the text was typed for the agent before this one, so one tap only takes the new one
-            _aim.Accept(target);
-            Note = CardLabels.TapAgain;
-            Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
+            AskAgain(target);
             return;
         }
 
         var text = Draft;
         var id = _try.For(text, target);
+        _meant[id] = target;
         (Note, IsSending) = (null, true);
         try
         {
@@ -254,6 +261,15 @@ internal sealed partial class CardTalk : ObservableObject
         {
             IsSending = false;
         }
+    }
+
+    // why: the text was not typed for this agent, so one tap only takes it
+    private void AskAgain(string target)
+    {
+        var why = WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen;
+        _aim.Accept(target);
+        Note = why;
+        Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
     }
 
     /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>

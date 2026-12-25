@@ -16,6 +16,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
@@ -289,7 +290,7 @@ public sealed class BoardCardHttpHostTests
 
     private static async Task<string> CreateBoard(GoldenHost host, string name)
     {
-        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // a write that reads views is refused (503, SND-API-010) until the first projector pass ends (#5615)
+        await BuiltViews.Wait(host.App.Services, TestContext.Current.CancellationToken);
         var answer = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);
