@@ -68,8 +68,8 @@ public sealed class DoctorPartsTests
         held.SetResult();
         _ = await running.WaitAsync(_cap, Ct);
 
-        Assert.DoesNotContain("held", early);
-        Assert.DoesNotContain("last", early);   // why: "last" is done but must not print before "held"
+        Assert.DoesNotContain("held", early, StringComparer.Ordinal);
+        Assert.DoesNotContain("last", early, StringComparer.Ordinal);   // why: "last" is done but must not print before "held"
         Assert.Equal(["first", "held", "last"], seen, StringComparer.Ordinal);
         Assert.Equal(["first", "held", "last"], timer.Parts.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
