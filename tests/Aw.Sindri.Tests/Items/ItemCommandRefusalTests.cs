@@ -8,6 +8,7 @@ using Aw.Sindri.Host;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Items;
@@ -58,6 +59,7 @@ public sealed class ItemCommandRefusalTests : IDisposable
         }
 
         await app.StartAsync(ct);
+        await BuiltViews.Wait(app.Services, ct);
         return app;
     }
 
