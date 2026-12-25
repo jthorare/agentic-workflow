@@ -129,7 +129,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     // The ended jobs that count as tries, newest first, each read as an attempt: a pending job is "no progress" when it ended with no more vectors than the job before it.
     private static List<EmbedAttempt> Attempts(List<JobRow> mine)
     {
-        var finished = IndexJobs.Tries(mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded)).Take(RecentRuns + 1).ToList();
+        var finished = IndexBuildTries.Of(mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded)).Take(RecentRuns + 1).ToList();
         var attempts = new List<EmbedAttempt>();
         for (var i = 0; i < Math.Min(finished.Count, RecentRuns); i++)
         {

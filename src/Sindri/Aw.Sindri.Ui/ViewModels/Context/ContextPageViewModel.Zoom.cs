@@ -161,14 +161,15 @@ internal sealed partial class ContextPageViewModel
         return BackToWholeMap();
     }
 
-    /// <summary>The clear button and Esc: the box empties, nothing dims and the camera fits the whole map.</summary>
+    /// <summary>The clear button and Esc: the box empties, the "Did you mean" rows go, nothing dims and the camera fits the whole map.</summary>
     internal void ClearSearch()
     {
         AnchorText = string.Empty;   // an empty box ends the search itself
         _ = BackToWholeMap();
-        if (HasProblem)
+        if (HasProblem || HasChoices)
         {
-            SetProblem(string.Empty);   // a miss (or a refusal) ends with the search, zoomed or not
+            SetProblem(string.Empty);   // a miss (or a refusal) and its rows end with the search, zoomed or not
+            Choices = [];
             Refresh();
         }
     }

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// The fix-task sheet (review page spec §8.2, §6.3, §6.4, §16): a text box pre-filled for a check or a requirement, exactly what Send will do, the Sending pattern,
 /// the outcomes (session, waiting, item only), the half-done send with Retry, and where focus goes after.
 /// </summary>
-internal sealed partial class ReviewFixSheetViewModel : ObservableObject
+internal sealed partial class ReviewFixSheetViewModel : ObservableObject, ITypedSheet
 {
     private const int Limit = 2000;
     private static readonly TimeSpan _sendingAfter = TimeSpan.FromMilliseconds(300);
@@ -18,6 +18,7 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
     private Uri? _url;
     private ReviewFixRequestedEventArgs? _request;
     private string? _item;
+    private string _prefill = string.Empty;
     private int _opened;   // counts opens and closes: an answer for an earlier sheet is dropped
 
     internal ReviewFixSheetViewModel(ISindriApi api, TimeProvider clock)
@@ -165,6 +166,7 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
             ReviewFixKind.Line => string.Empty,
             _ => throw new ArgumentOutOfRangeException(nameof(request), source.Kind, message: null),
         };
+        _prefill = Text;
         Refresh();
         Focus = new ReviewFocus(ReviewFocusRegion.FixText);
     }
@@ -272,4 +274,7 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
         ReviewFixKind.Line => "line",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
+
+    // why: a sheet that starts over while its send runs would drop the answer and arm Send again
+    bool ITypedSheet.HoldsTypedText => IsOpen && (IsSending || (Outcome is ReviewFixOutcome.None or ReviewFixOutcome.Failed && !string.Equals(Text, _prefill, StringComparison.Ordinal)));
 }

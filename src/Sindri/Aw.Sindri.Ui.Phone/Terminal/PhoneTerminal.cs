@@ -92,6 +92,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     public void Dispose()
     {
         _typing.Use(link: null);   // a paste question, or a clipboard still being read, ends with the view
+        _retry.Opacity = 0;   // a picture that stays offers no retry of its own; not IsVisible, which would move the terminal
         _closed.Cancel();
         _closed.Dispose();
     }

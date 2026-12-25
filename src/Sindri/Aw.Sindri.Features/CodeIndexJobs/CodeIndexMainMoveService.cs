@@ -199,7 +199,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     // The repo's own decision: the stored index against the head, the key's running and ended builds.
     private (MainMoveAction Action, bool Failing) Decide(string repo, CommitSha commit, CommitSha? stored, List<JobRow> mine, Due due)
     {
-        var finished = IndexJobs.Tries(mine).Take(RecentRuns).ToList();
+        var finished = IndexBuildTries.Of(mine).Take(RecentRuns).ToList();
         var now = pace.Now;
         var onDefault = new Dictionary<string, string>(StringComparer.Ordinal) { [repo] = commit.Value };
         var attempts = finished.Select(static j => new SyncAttempt(j.State == JobState.Failed, j.EndedAt ?? default)).ToList();

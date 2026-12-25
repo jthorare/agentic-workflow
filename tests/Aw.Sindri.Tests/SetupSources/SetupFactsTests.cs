@@ -539,6 +539,27 @@ public sealed class SetupFactsTests
         Assert.DoesNotContain("xoxb-live-secret-0123", string.Join('|', fact.Items.Lines.Select(static i => i.Detail)), StringComparison.Ordinal);
     }
 
+    // the app's "Connect an account" opens the Connections page, which writes no profile source (#3054)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("github", false)]
+    [InlineData("slack", true)]
+    [InlineData("linear", true)]
+    public async Task A_connected_account_finishes_the_accounts_step_though_the_profile_names_no_source(string preset, bool profiled)
+    {
+        await using var rig = new SetupFactsRig();
+        if (profiled)
+        {
+            await rig.Approve(SetupFactsRig.ProfileWithRepos());
+        }
+
+        await rig.Connect(preset, Core.Connections.ConnectionStatus.Connected);
+
+        var fact = (await rig.Facts.Sources(Token)).Value;
+
+        Assert.Equal([(preset, SetupState.Done, "connected")], fact.Items.Lines.Select(static i => (i.Repo, i.State, i.Detail)));
+        Assert.Equal(SetupState.Done, SetupSteps.Sources(fact).State);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Sources_read_from_the_live_profile()
     {
