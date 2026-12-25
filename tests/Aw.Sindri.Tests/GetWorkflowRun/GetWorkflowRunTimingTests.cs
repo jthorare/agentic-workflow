@@ -61,6 +61,14 @@ public sealed class GetWorkflowRunTimingTests
         Assert.Equal(served, shown.TriggerKind);
     }
 
+    [Fact]
+    public async Task A_run_without_an_outcome_step_has_no_outcome()
+    {
+        await Insert("{\"kind\":\"manual\",\"by\":\"owner\"}");
+
+        Assert.Null((await _service.Handle(new GetWorkflowRunRequest(_run), Token)).Value.Outcome);
+    }
+
     private static NodeRun Node(string id, NodeRunStatus status, DateTimeOffset? started, DateTimeOffset? ended) =>
         new(_run, NodeId.From(id), 0, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null, Raw: null, started, ended);
 

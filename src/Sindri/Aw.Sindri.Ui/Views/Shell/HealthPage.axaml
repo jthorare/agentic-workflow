@@ -190,6 +190,7 @@
                            AutomationProperties.Name="{Binding Text.ControlPlaneCard}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                   <icons:StateIcon x:Name="ProcessGlyph" Glyph="{Binding Pill.ProcessGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Icon="Spinner" IsVisible="{Binding Pill.IsStarting}" Spins="{Binding Pill.IsStarting}" VerticalAlignment="Center" />
                   <TextBlock x:Name="ProcessWord" Classes="body-strong head-word" Text="{Binding Pill.ProcessWord}" AutomationProperties.Name="{Binding Pill.ProcessText}" />
                 </StackPanel>
               </Grid>

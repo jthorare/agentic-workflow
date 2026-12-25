@@ -15,6 +15,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     public BoardCardDetailPanel()
     {
         InitializeComponent();
+        KeepPrFocus();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);

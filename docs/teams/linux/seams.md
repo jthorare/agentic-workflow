@@ -52,21 +52,21 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
-**A reply that waits (POST .../reply and GET /sindri/board-cards/{card}).** `reply.waiting` lists the waiting replies in their order: `{replyId, note, text, from}`, with `text` the first 80 characters (fenced for an agent session) and `from` `owner`, `phone` or the caller's id. `reply.canWait` is there when no agent runs and a Claude Code session of the card can be resumed; a reply then takes `reply.target` and `accepts:["queued"]`. The first version queues only for agents that report the end of their turn (Claude Code). A message taken back answers `cancelled`; a repeat of a released one says to send it again with a new id.
+**A reply that waits (POST .../reply and GET /sindri/board-cards/{card}).** `reply.waiting` lists the waiting replies in their order: `{replyId, note, text, from}`, with `text` the first 80 characters (fenced for an agent session) and `from` `owner`, `phone` or the caller's id. A person's waiting reply goes only to the agent that person saw, or to a launch that continues its conversation; while another agent has the card it keeps waiting, says so in `note`, and holds nothing back. `reply.canWait` is there when no agent runs and a Claude Code session of the card can be resumed; a reply then takes `reply.target` and `accepts:["queued"]`. The first version queues only for agents that report the end of their turn (Claude Code). A message taken back answers `cancelled`; a repeat of a released one says to send it again with a new id.
 
-**Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
+**Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`. The answer also has `text`, the whole message as stored (redacted), so the box can show it again; it is there only with `cancelled`, also on a repeated call.
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
 - The same call again gives the first answer again.
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
-The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
+The phone may make these calls. It can take a waiting message back (`cancel`) when it holds the whole text. It has no button for `now`, `interrupt` or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
-1. The card is hands-off or removed: refuse.
-2. The request id or the event key is known: give the first answer again, or `cancelled` when the message was taken back.
+1. The request id is known: answer where its message stands now, or `cancelled` when the message was taken back. This comes before the card's state, so a request that comes again gets its answer when the card is hands-off or off its board. The caller's right is checked first, against the card that holds the message.
+2. The card is hands-off or removed: refuse. An event key that the card already has gives its first message's answer.
 3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`), whatever `when` says. With `now` or `interrupt`, `note` says so. Any other source: `queued`.
 4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`), or at once with `when`. If `now` or `interrupt` can't be done, the outcome is `queued` and `note` says why. The same holds for a live card's Mate.
 5. The step is being continued after a restart: `queued`. The text goes in with the continuation.
@@ -75,7 +75,7 @@ What the server does, in this order, under the card's lock (`CardAutomationGate`
 
 **A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
 
-Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
+Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refusal that comes after the lookup of the request id also has `kept`: `true` when the card's queue holds a message with this id, `false` when none was taken. `SND-WAKE-001` always says `true`: the message is kept and goes in when the agent takes a line again. A refusal from before the lookup (a bad request, `SND-WAKE-007`, `SND-WAKE-012`, a 503) has no `kept`.
 
 | Code | HTTP | When |
 |---|---|---|
@@ -95,7 +95,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
-| `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
+| `SND-BOARD-003` | 403 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
 
@@ -215,9 +215,11 @@ A block declares its `effect` in its manifest:
 
 Default for a block without the field: `once`. A shell command (`command_gate`) is `once`, unless the node sets `effect: read`. Merge, push, open a PR, comment and Linear writes are `checked`. A model call is `read` with a cost: it counts against the run's budget again.
 
-Every block in the code and every step that needs it in a shipped template gets its `effect` in L3, the same PR that adds the field. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+The field comes first, on a node only. The words per block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
 
-A node may set `effect` too, beside `type` and `config`, not inside `config`. Before L3 no workflow file may hold the field: a node with an unknown field is refused today (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So `work` may merge its W2 before L3 and names each effect in the PR text. A small second PR adds the field right after L3. A build from before L3 can't read such a workflow, so going back past L3 needs the field taken out first.
+L3's engine PR gives every block in the code and every step that needs it in a shipped template its `effect`. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+
+A node may set `effect` too, beside `type` and `config`, not inside `config`. A workflow file may hold the field once the PR that adds it is on main. A build from before that PR refuses a node with an unknown field (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So going back past it needs the field taken out first. A `work` board workflow that merged before it names each effect in its PR text.
 
 How many steps would still ask, if they are cut in the middle? Counted by reading the 14 templates on main, 107 steps:
 

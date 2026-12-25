@@ -22,7 +22,12 @@ internal sealed class CardWakeHistory(SqliteLedger ledger, EventFactory events, 
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var reply = BoardReplyId.From(wake.Request);
+        // why: a row whose id is no reply id has no history line to write; an error here would stop the delivery of every other card
+        if (!BoardReplyId.TryFrom(wake.Request, out var reply))
+        {
+            return Unit.Value;
+        }
+
         var launch = wake.Launch ?? string.Empty;
         var said = new BoardCardReplied(wake.Card, reply, wake.Actor, launch, Route, "launch:" + launch, RequestSequence: 0, scrubber.Scrub(wake.Payload));
         var entry = events.Entry(EventTypes.BoardCardReplied, said, "board.card.replied:" + wake.Card.Value + ":" + reply.Value);

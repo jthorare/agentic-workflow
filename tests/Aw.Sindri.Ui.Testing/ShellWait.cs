@@ -56,7 +56,7 @@ internal static class ShellWait
             if (!condition())
             {
                 var woke = run is null ? held.Task : Task.WhenAny(held.Task, run);
-                await woke.WaitAsync(_bound, cancellationToken).ConfigureAwait(true);
+                await woke.WaitAsync(_bound, TimeProvider.System, cancellationToken).ConfigureAwait(true);
             }
         }
         finally

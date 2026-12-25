@@ -55,32 +55,33 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)");
         }
 
-        var resume = await ResumeFor(request, cancellationToken).ConfigureAwait(false);
+        var resume = await ResumeFor(request, path, cancellationToken).ConfigureAwait(false);
         if (resume.IsError)
         {
             return resume.Error;
         }
 
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, Worktree: null, Step: null, Run: null, resume.Value) { ResumedFrom = request.Resumes };
+        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session);
     }
 
-    /// <summary>The session a resume addresses (null for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by).</summary>
-    private async ValueTask<Result<SessionId?>> ResumeFor(Core.Events.ItemOpenRequested request, CancellationToken cancellationToken)
+    /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
+    private async ValueTask<Result<(SessionId? Session, string? Folder)>> ResumeFor(Core.Events.ItemOpenRequested request, string repoPath, CancellationToken cancellationToken)
     {
         if (request.Mode != LaunchMode.Resume)
         {
-            return (SessionId?)null;
+            return (null, null);
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        var found = history.IsError ? null
-            : request.Resumes is { } from ? history.Value.FirstOrDefault(row => row.Id == from)?.ResumableId   // a wake names the conversation: never the item's newest one instead
-            : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target))?.ResumableId;
-        if (found is null)
+        var ended = history.IsError ? null
+            : request.Resumes is { } from ? history.Value.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
+            : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
+        if (ended?.ResumableId is not { } found)
         {
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume
         }
 
-        return found;
+        var folder = LaunchFolders.Of(repoPath, ended.Id, ended.Folder, ended.Sandbox is not null);
+        return (found, string.Equals(folder.TrimEnd('/'), repoPath.TrimEnd('/'), StringComparison.Ordinal) ? null : folder);
     }
 }

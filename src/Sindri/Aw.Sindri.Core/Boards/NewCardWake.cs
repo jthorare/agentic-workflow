@@ -13,4 +13,7 @@ public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, 
 {
     /// <summary>Who sends it, for the card's history.</summary>
     public string Actor { get; init; } = string.Empty;
+
+    /// <summary>The launch a person wrote it for, or null: a person's message is typed only into this launch or one that continues its conversation.</summary>
+    public string? Launch { get; init; }
 }

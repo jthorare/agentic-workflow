@@ -14,28 +14,25 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="seams">What the sweep of a dead launch's sandbox files asks of the box (SB-9c); null is this box.</param>
 internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null) : ILaunchFiles
 {
-    public Result<Unit> Verify(LaunchId launch, LaunchSecret secret)
+    public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => Matches(LaunchSecrets.PathFor(options.SecretsDirectory, launch), secret)
+        ? Unit.Value
+        : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
+
+    private static bool Matches(string path, LaunchSecret secret)
     {
-        var refused = SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
         if (string.IsNullOrEmpty(secret.Value))
         {
-            return refused;
+            return false;
         }
 
         try
         {
-            var path = LaunchSecrets.PathFor(options.SecretsDirectory, launch);
-            if (!File.Exists(path))
-            {
-                return refused;
-            }
-
-            var stored = Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim());
-            return CryptographicOperations.FixedTimeEquals(stored, Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value))) ? Unit.Value : refused;
+            return File.Exists(path)
+                && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim()), Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return refused;
+            return false;
         }
     }
 
@@ -206,7 +203,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.SecretsDirectory, "*.secret");
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
-        AddNamed(found, options.PolicyDirectory, "LCH-*.turn-hooks");
         return [.. found];
     }
 
@@ -257,6 +253,8 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnFailedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.ToolRunningName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundWorkName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundSinceName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.WaitingNotedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.RemindedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
@@ -279,6 +277,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|background-work|nudged|reminded|prompted|owner-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

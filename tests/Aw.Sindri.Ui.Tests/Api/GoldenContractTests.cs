@@ -52,6 +52,7 @@ public sealed class GoldenContractTests
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
+        ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,
@@ -95,6 +96,7 @@ public sealed class GoldenContractTests
         ["projects"] = As<ProjectList>,   // GET /projects: the Projects page's three groups (projects page spec §6.2)
         ["reviews"] = As<ReviewList>,   // GET /reviews: the Reviews tab, its badge and Home's waiting line (review page spec §6.1)
         ["reviews-login"] = As<ReviewLoginSaved>,   // POST /reviews/login: the Reviews tab's login Save (review page spec §6.1); the refusals are ProblemDetails
+        ["reviews-repos"] = As<ReadPullsSaved>,   // POST /reviews/repos: the board's and Reviews' "Read pull requests of owner/name"; the refusals are ProblemDetails
         ["reviews-fix"] = As<ReviewFixSent>,   // POST /reviews/{owner}/{repo}/{number}/fix: Send as fix task (review page spec §8.2); the 403, 404, 409 refusals are ProblemDetails
         ["reviews-action"] = As<ReviewActionRan>,   // POST /reviews/{owner}/{repo}/{number}/action: a custom shell action of the review bar (#5525 R3); the 403 and 400 refusals are ProblemDetails
         ["reviews-pr"] = As<Ui.Api.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails

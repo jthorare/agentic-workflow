@@ -45,9 +45,9 @@ public sealed record LaunchRequest(
     /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
     public NodeRunAddress? Continues { get; init; }
 
-    /// <summary>Null, or the launch whose conversation this one continues (a wake of a card): its worktree and ref namespace are used again.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public LaunchId? ResumedFrom { get; init; }
+    /// <summary>With <see cref="Continues"/>, every session the continued step had. The launcher asks about each again right before it starts the new agent.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<LaunchId>? EarlierSessions { get; init; }
 
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

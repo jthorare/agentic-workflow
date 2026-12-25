@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,6 +17,8 @@ internal sealed partial class LinearWorkView : UserControl
 {
     private readonly TranslateTransform _stripOffset = new();
     private LinearWorkViewModel? _subscribed;
+    private bool _retryHeld;   // Retry had the focus when it was pressed and its line has not gone yet
+    private TopLevel? _top;
 
     public LinearWorkView()
     {
@@ -68,32 +71,36 @@ internal sealed partial class LinearWorkView : UserControl
 
         _subscribed?.FocusRequested -= OnFocusRequested;
         _subscribed?.FilterFocusRequested -= OnFilterFocusRequested;
+        _subscribed?.PropertyChanged -= OnWorkChanged;
+        _retryHeld = false;
         _subscribed = Work;
         _subscribed?.FocusRequested += OnFocusRequested;
         _subscribed?.FilterFocusRequested += OnFilterFocusRequested;
+        _subscribed?.PropertyChanged += OnWorkChanged;
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(GotFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _top?.RemoveHandler(GotFocusEvent, OnFocusMoved);
+        (_top, _owed) = (null, null);
+        base.OnDetachedFromVisualTree(e);
     }
 
     private void OnFocusRequested(object? sender, FocusRequestedEventArgs e) =>
-        Dispatcher.UIThread.Post(() => FocusRow(e.ItemId), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => FocusRow(e.ItemId, NavigationMethod.Tab, e.KeepPlace), DispatcherPriority.Loaded);
 
     // `/`: the first filter takes focus.
     private void OnFilterFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => LinearFilterBar.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault()?.Focus(NavigationMethod.Tab), DispatcherPriority.Input);
-
-    // Focus arriving on a row (a click, Tab) selects it, as in the queue.
-    private void OnRowFocused(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: LinearIssueRowViewModel row })
-        {
-            Work?.Select(row.Key);
-        }
-    }
-
-    // The row's title button takes focus: it is the row's first control.
-    private void FocusRow(string key) =>
-        this.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
-            ?.Focus();
 
     // The inner scroller has already received the request. Reveal the group below the pinned header
     // without returning to the top of the card when focus moves to a later group.
@@ -159,6 +166,65 @@ internal sealed partial class LinearWorkView : UserControl
 
     private void OnClearFilters(object? sender, RoutedEventArgs e) => Work?.ClearFilters();
 
-    private void OnShowMore(object? sender, RoutedEventArgs e) => _ = Work?.ShowMore();
+    private void OnShowMore(object? sender, RoutedEventArgs e) => _ = ShowMore();
+
+    private void OnRetryList(object? sender, RoutedEventArgs e)
+    {
+        if (Work is { } work)
+        {
+            _retryHeld = LinearReadRetry.IsFocused;
+            _ = work.RetryStrip();
+        }
+    }
+
+    // A slow read ends after the person may have gone elsewhere: focus moves only while it is still on what they pressed, or nowhere.
+    private bool Stayed(Control pressed) =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not { } focused || ReferenceEquals(focused, pressed);
+
+    // A failed "Show more" says why at the top of the page: focus on the line's Retry brings it into view (#5259).
+    private async Task ShowMore()
+    {
+        if (Work is not { } work)
+        {
+            return;
+        }
+
+        var rows = Shown(work);
+        await work.ShowMore(() => Stayed(LinearShowMore)).ConfigureAwait(true);
+        if (work.ShowsReadProblem && Shown(work) == rows && Stayed(LinearShowMore))
+        {
+            Dispatcher.UIThread.Post(() => LinearReadRetry.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        }
+    }
+
+    // A Retry that works takes its own button away, whichever read ends up doing it: its own, or a newer one that overtook it.
+    private void OnWorkChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_retryHeld && string.Equals(e.PropertyName, nameof(LinearWorkViewModel.ShowsReadProblem), StringComparison.Ordinal) && Work is { ShowsReadProblem: false })
+        {
+            _retryHeld = false;
+            Dispatcher.UIThread.Post(AfterRetry, DispatcherPriority.Loaded);
+        }
+    }
+
+    // The focus Retry held goes to the first row, or to the first filter when there is no row.
+    private void AfterRetry()
+    {
+        if (Work is not { } work || !Stayed(LinearReadRetry))
+        {
+            return;
+        }
+
+        if (work.Mine.Rows.Concat(work.Teams.Rows).FirstOrDefault() is { } first)
+        {
+            FocusRow(first.Key, NavigationMethod.Tab, keepPlace: false);
+        }
+        else
+        {
+            OnFilterFocusRequested(this, EventArgs.Empty);
+        }
+    }
+
+    private static int Shown(LinearWorkViewModel work) => work.Mine.Rows.Count + work.Teams.Rows.Count;
 }
 #pragma warning restore MA0182

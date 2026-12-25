@@ -11,10 +11,6 @@ CREATE TABLE card_wake (
     source TEXT NOT NULL,
     state TEXT NOT NULL DEFAULT 'waiting'
         CHECK (state IN ('waiting','dispatched','uncertain','delivered','cancelled','released')),
-    actor TEXT NOT NULL DEFAULT '',
-    launch TEXT,
-    tries INTEGER NOT NULL DEFAULT 0,
-    recorded INTEGER NOT NULL DEFAULT 0,
     UNIQUE (card_id, event_key)
 );
 

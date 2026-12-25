@@ -11,7 +11,12 @@ internal static class BoardWorkingSessions
     private static readonly TimeSpan _fresh = TimeSpan.FromSeconds(60);
 
     /// <summary>The names a running session goes by: its ref, its id, and the name of the launch it belongs to.</summary>
-    public static IReadOnlySet<string> Running(SessionSnapshot? snapshot, DateTimeOffset now)
+    public static IReadOnlySet<string> Running(SessionSnapshot? snapshot, DateTimeOffset now) => In(SessionState.Running, snapshot, now);
+
+    /// <summary>The names of the sessions that wait for a person, as <see cref="Running"/> names them.</summary>
+    public static IReadOnlySet<string> Asking(SessionSnapshot? snapshot, DateTimeOffset now) => In(SessionState.Asking, snapshot, now);
+
+    private static HashSet<string> In(SessionState state, SessionSnapshot? snapshot, DateTimeOffset now)
     {
         var running = new HashSet<string>(StringComparer.Ordinal);
         if (Fresh(snapshot, now) is not { } scan)
@@ -19,12 +24,24 @@ internal static class BoardWorkingSessions
             return running;
         }
 
-        foreach (var session in scan.Sessions.Where(static s => s.State == SessionState.Running))
+        foreach (var session in scan.Sessions.Where(s => s.State == state))
         {
             running.UnionWith(Names(session));
         }
 
         return running;
+    }
+
+    /// <summary>When the first of <paramref name="sessions"/> that is in <paramref name="state"/> got there; null when none is, or no source says.</summary>
+    public static DateTimeOffset? Began(SessionState state, SessionSnapshot? snapshot, DateTimeOffset now, IReadOnlyList<string> sessions)
+    {
+        if (Fresh(snapshot, now) is not { } scan)
+        {
+            return null;
+        }
+
+        var linked = sessions.Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
+        return scan.Sessions.Where(s => s.State == state && s.Since != default && linked.Overlaps(Names(s))).Min(static s => (DateTimeOffset?)s.Since);
     }
 
     /// <summary>The snapshot while it is fresh enough to say what the agents do now; else null.</summary>

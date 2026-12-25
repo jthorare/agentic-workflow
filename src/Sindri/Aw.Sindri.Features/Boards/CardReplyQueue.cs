@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -12,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Keeps a reply for the end of the agent's turn (issue 6030). The order of a card's replies is the order they arrive in: while one waits, a later
 /// one waits too or is refused, and an uncertain one blocks all until a person releases it, so that none overtakes it unseen.
 /// </summary>
-internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICallerContextAccessor callers)
+internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICallerContextAccessor callers, CardReplyTargets targets, ITextScrubber scrubber)
 {
     private const string NoHook = "Sent now: this agent does not report the end of its turn, so a message can't wait for it.";
 
@@ -32,7 +33,13 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         var accepts = ask.Request.Accepts?.Contains("queued", StringComparer.Ordinal) == true;
         var reports = files.ReportsTurnEnds(ask.Launch);
         var now = Now(accepts, reports);
-        var waiting = open.Value.Count > 0;
+        var ahead = await Ahead(open.Value, ask.Launch, cancellationToken).ConfigureAwait(false);
+        if (ahead.IsError)
+        {
+            return ahead.Error;
+        }
+
+        var waiting = ahead.Value;
         if (!waiting && !MidTurn(ask.Launch))
         {
             return now;
@@ -44,6 +51,26 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         }
 
         return waiting ? Behind() : now;
+    }
+
+    // why: a message kept for another agent does not hold back a reply to this one
+    private async ValueTask<Result<bool>> Ahead(IReadOnlyList<CardWake> open, LaunchId launch, CancellationToken cancellationToken)
+    {
+        foreach (var wake in open)
+        {
+            if (wake.State != CardWakeState.Waiting || !CardWakeSentences.IsPerson(wake.Source) || wake.Launch is not { } aimed)
+            {
+                return true;
+            }
+
+            var same = await targets.Conversation(aimed, cancellationToken).ConfigureAwait(false);
+            if (same.IsError || same.Value.Contains(launch.Value))
+            {
+                return same.IsError ? same.Error : true;
+            }
+        }
+
+        return false;
     }
 
     private static CardReplyQueued Now(bool accepts, bool reports) => new(Answer: null, accepts && !reports ? NoHook : null);
@@ -58,7 +85,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
             return SindriErrors.InvalidInput.With("stale_card: the card changed; nothing was sent (fix: read the card again)");
         }
 
-        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, request.Text, Source(ask.Caller)) { Actor = ask.Caller };
+        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, scrubber.Scrub(request.Text), Source(ask.Caller)) { Actor = ask.Caller, Launch = ask.Launch.Value };
         var added = await wakes.Add(wake, cancellationToken).ConfigureAwait(false);
         return added.IsError
             ? added.Error

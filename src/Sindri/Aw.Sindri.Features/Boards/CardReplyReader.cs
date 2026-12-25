@@ -35,7 +35,47 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         }
 
         var runs = open.Value.Count == 0 ? Results.Success(value: true) : await targets.HasAgent(detail, cancellationToken).ConfigureAwait(false);
-        return runs.IsError ? runs.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, runs.Value));
+        if (runs.IsError)
+        {
+            return runs.Error;
+        }
+
+        var stranded = await Stranded(detail, open.Value, cancellationToken).ConfigureAwait(false);
+        return stranded.IsError ? stranded.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, runs.Value, stranded.Value));
+    }
+
+    // a person's waiting messages that were written for another agent than the one that has the card now
+    private async ValueTask<Result<IReadOnlySet<string>>> Stranded(BoardCardDetail detail, IReadOnlyList<CardWake> open, CancellationToken cancellationToken)
+    {
+        var stranded = new HashSet<string>(StringComparer.Ordinal);
+        var aimed = open.Where(static w => w is { State: CardWakeState.Waiting, Launch: not null } && CardWakeSentences.IsPerson(w.Source)).ToList();
+        if (aimed.Count == 0)
+        {
+            return Results.Success<IReadOnlySet<string>>(stranded);
+        }
+
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
+        if (target.IsError || target.Value.Terminal is not { } now)
+        {
+            return target.IsError ? target.Error : Results.Success<IReadOnlySet<string>>(stranded);
+        }
+
+        foreach (var wake in aimed)
+        {
+            // why: the filter above keeps only rows that name a launch
+            var same = await targets.Conversation(wake.Launch!, cancellationToken).ConfigureAwait(false);
+            if (same.IsError)
+            {
+                return same.Error;
+            }
+
+            if (!same.Value.Contains(now.Value))
+            {
+                _ = stranded.Add(wake.Request);
+            }
+        }
+
+        return Results.Success<IReadOnlySet<string>>(stranded);
     }
 
     // nothing runs, and a session of the card can come back: the reply box stays, and what is sent waits
@@ -82,7 +122,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 Reason: "Reply may not have been submitted. Check the agent's terminal, then release before sending again.");
         }
 
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
         var last = target.IsError ? null : await LastMessage(target.Value, cancellationToken).ConfigureAwait(false);
         return target.IsError
             ? new CardReplyState("unavailable", Reason: target.Error.Message)

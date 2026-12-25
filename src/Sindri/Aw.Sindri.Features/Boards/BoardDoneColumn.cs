@@ -12,6 +12,10 @@ internal static class BoardDoneColumn
     /// <summary>Whether a column's name says its cards are finished.</summary>
     public static bool Is(string column) => _names.Contains(column, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether cards in <paramref name="column"/> of a board with <paramref name="columns"/> are finished: by its name, or because it is the last one.</summary>
+    public static bool Finished(string column, IReadOnlyList<string> columns) =>
+        Is(column) || (columns.Count > 0 && string.Equals(column, columns[^1], StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The column a finished card goes to: 'Done', or the last one of a board without it; null when the board has none.</summary>
     public static string? Of(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase))

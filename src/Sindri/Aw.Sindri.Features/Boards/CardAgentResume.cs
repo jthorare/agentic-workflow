@@ -21,7 +21,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 {
     private const string Agent = "claude-code";
 
-    /// <summary>The conversation that can go on, null when the card has none, or SND-WAKE-001 when an agent may still be there.</summary>
+    /// <summary>The card's last agent when none runs: gone and able to go on, or not proven gone; null when there is nothing to continue.</summary>
     internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -38,70 +38,70 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var links = CardSessionLinks.Of(card);
-        if (links.Any(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))))
+        if (links.FirstOrDefault(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) is { } unknown)
         {
-            return SindriErrors.WakeAgentUnreachable.With("The card links a session that Sindri did not start, and it can't tell that the session is gone, so nothing starts beside it (fix: write in that session, or remove the link)");
+            return new CardConversation(unknown, Gone: null);   // a session Sindri did not start: nothing proves it gone
         }
 
         var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
-        return last is null ? Results.Success<CardConversation?>(value: null) : Proven(listed.Value, last);
+        return Results.Success(last is null ? null : Proven(last));
     }
 
-    /// <summary>Asks the launcher for the new session. A second ask for the same ended one answers its launch and starts nothing.</summary>
-    internal async ValueTask<Result<(LaunchId Launch, bool Started)>> Start(CardConversation conversation, CancellationToken cancellationToken)
+    /// <summary>
+    /// The launch that continues an ended one, and whether it was asked for already: its id comes from the ended one, so a second ask starts nothing.
+    /// SND-LAUNCH-004 when an earlier try found that the conversation can't go on.
+    /// </summary>
+    internal async ValueTask<Result<(LaunchId Launch, bool Asked)>> Next(LaunchRow last, CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
-            var launch = Next(conversation.Last.Id, attempt);
-            var key = $"{EventTypes.ItemOpenRequested}:{launch.Value}";
-            var asked = await ledger.ByKey(key, cancellationToken).ConfigureAwait(false);
-            if (asked.IsError)
+            var launch = Id(last.Id, attempt);
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
             {
-                return asked.Error;
-            }
-
-            if (asked.Value is null)
-            {
-                return await Ask(conversation, launch, key, cancellationToken).ConfigureAwait(false);
+                return asked.IsError ? asked.Error : (launch, false);
             }
 
             var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
             if (row.IsError || row.Value?.State != LaunchState.Failed)
             {
-                return row.IsError ? row.Error : (launch, false);
+                return row.IsError ? row.Error : (launch, true);
+            }
+
+            if (string.Equals(row.Value.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal))
+            {
+                return SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {row.Value.Message}");
             }
         }
     }
 
-    private static Result<CardConversation?> Proven(IReadOnlyList<LaunchRow> all, LaunchRow last)
-    {
-        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit })
-        {
-            return SindriErrors.WakeAgentUnreachable.With("The card's agent is not proven gone, so nothing starts beside it (fix: look at its terminal)");
-        }
-
-        if (last.ResumableId is not { } session || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run))
-        {
-            return Results.Success<CardConversation?>(value: null);
-        }
-
-        var origin = all.Where(l => l.StartedProcess && l.ResumableId == session).OrderBy(static l => l.Sequence).First();
-        return new CardConversation(origin, last);
-    }
-
-    private static LaunchId Next(LaunchId from, int attempt) =>
-        LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
-
-    private async ValueTask<Result<(LaunchId Launch, bool Started)>> Ask(CardConversation conversation, LaunchId launch, string key, CancellationToken cancellationToken)
+    /// <summary>Asks the launcher for the session.</summary>
+    internal async ValueTask<Result<Unit>> Start(LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var last = conversation.Last;
-        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = conversation.Origin.Id };
-        var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, key, last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : (launch, true);
+        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id };
+        var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : Unit.Value;
     }
+
+    private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
+
+    private static CardConversation? Proven(LaunchRow last)
+    {
+        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit })
+        {
+            return new CardConversation(last.Id.Value, Gone: null);
+        }
+
+        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+            ? null
+            : new CardConversation(last.Id.Value, last);
+    }
+
+    private static LaunchId Id(LaunchId from, int attempt) =>
+        LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
 }

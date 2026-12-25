@@ -18,6 +18,6 @@ internal sealed class CancelCardWakeService(ICardWakes wakes, ICallerContextAcce
         }
 
         var cancelled = await wakes.Cancel(request.Request, cancellationToken).ConfigureAwait(false);
-        return cancelled.IsError ? cancelled.Error : new CancelCardWakeResponse(cancelled.Value.Request, cancelled.Value.Card, "cancelled");
+        return cancelled.IsError ? cancelled.Error : new CancelCardWakeResponse(cancelled.Value.Request, cancelled.Value.Card, "cancelled") { Text = cancelled.Value.Payload };
     }
 }

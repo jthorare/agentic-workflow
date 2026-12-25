@@ -32,7 +32,7 @@ public sealed record BoardSessionOnlyCard(
     /// <summary>The key prefix of a synthesized live-session card.</summary>
     public const string KeyPrefix = "sess:";
 
-    /// <summary>The card's status line (seam A); null, and left out, until W6 fills it.</summary>
+    /// <summary>The card's status line (seam A); null, and left out, when none was made.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardStatus? Status { get; init; }
 }

@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>An ended conversation of a card that can go on: the launch that began it, and the newest one of it.</summary>
-/// <param name="Origin">The launch whose worktree holds the conversation.</param>
-/// <param name="Last">The newest ended launch of it.</param>
-internal sealed record CardConversation(LaunchRow Origin, LaunchRow Last);
+/// <summary>The last agent of a card with none running.</summary>
+/// <param name="Seen">The launch, or the linked session Sindri does not know: what a person's message is aimed at.</param>
+/// <param name="Gone">The ended launch whose conversation can go on; null when the agent is not proven gone.</param>
+internal sealed record CardConversation(string Seen, LaunchRow? Gone);

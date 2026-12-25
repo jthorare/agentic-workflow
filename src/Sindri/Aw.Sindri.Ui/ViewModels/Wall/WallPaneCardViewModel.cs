@@ -21,6 +21,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     private TerminalSession? _socket;
     private CancellationTokenSource? _socketEnds;
     private (int Cols, int Rows)? _fit;
+    private string _noOutput = string.Empty;
     private TerminalAttention _attention = TerminalAttention.Hidden;
     private Uri? _apiUrl;
 
@@ -43,6 +44,9 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         Terminal.PropertyChanged += (_, e) => OnTerminalChanged(e.PropertyName);
         Terminal.SocketRequested += (_, _) => Reconnect();
         Terminal.OpenInRexRequested += (_, _) => _ = OpenInRex(CancellationToken.None);
+        // not OpenInRex: that says nothing for a pane with no tmux and no block, and a button that says nothing does nothing
+        Terminal.Acts = new TerminalCardActs((target, cancellationToken) =>
+            target.RexBlock.Length > 0 ? _focusRex(target.RexBlock, cancellationToken) : (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken));
         Apply(row);
         OpenTerminalTarget();
     }
@@ -107,8 +111,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>Short provider badge ("Claude", "Antigravity", "Codex", "Cursor").</summary>
     public string ProviderBadge { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>Terminal source badge ("Rex" or "tmux").</summary>
-    public string SourceBadge { get; private set => Set(ref field, value); } = "tmux";
+    /// <summary>Terminal source badge: "Rex", "tmux", or for a session outside both the host it runs in.</summary>
+    public string SourceBadge { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Session state ("running", "asking", "idle", "unknown").</summary>
     public string SessionState { get; private set => Set(ref field, value); } = "running";
@@ -180,7 +184,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     public bool IsGone => Terminal.State is TerminalState.Gone or TerminalState.Ended;
 
     /// <summary>True while the WebSocket is reconnecting.</summary>
-    public bool IsReconnecting => Terminal.State == TerminalState.Reconnecting;
+    public bool IsReconnecting => Terminal.State is TerminalState.Reconnecting or TerminalState.CantTell;
 
     /// <summary>Status word for screen readers and header dot.</summary>
     public string StateLabel =>
@@ -224,10 +228,14 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         IsTmuxBacked = !string.IsNullOrWhiteSpace(row.Host.Pane);
         RexBlock = row.Host.RexBlock;
         var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
-        CanStream = IsTmuxBacked || hasRex;
+        // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
+        CanStream = IsTmuxBacked || hasRex || string.Equals(row.Host.Kind, "tmux", StringComparison.Ordinal);
         SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
+        var host = HostName(row.Host);
+        _noOutput = Labels.WallNoOutput(row.Host.Kind, host);
+        SourceBadge = CanStream ? SourceBadge : host;
         Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));
     }
 

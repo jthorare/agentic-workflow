@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -17,37 +18,28 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return lost.IsError ? lost.Error : await RecordDelivered(cancellationToken).ConfigureAwait(false);
     }
 
+    // why: one card's error must not keep the cards after it waiting, so the pass goes on and answers with the first error
     public async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
     {
         var recorded = await RecordDelivered(cancellationToken).ConfigureAwait(false);
-        if (recorded.IsError)
-        {
-            return recorded.Error;
-        }
-
         var waiting = await ports.Wakes.WaitingCards(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
         {
             return waiting.Error;
         }
 
+        var first = recorded;
         foreach (var card in waiting.Value)
         {
-            var sent = await Deliver(card, unseen: false, cancellationToken).ConfigureAwait(false);
-            if (sent.IsError)
-            {
-                return sent.Error;
-            }
+            var sent = await Deliver(card, cancellationToken).ConfigureAwait(false);
+            first = first.IsError ? first : sent;
         }
 
-        return Unit.Value;
+        return first;
     }
 
-    /// <summary>
-    /// One card's oldest waiting message, right after a wake kept it. An agent that does not report the end of its turns takes it at once:
-    /// no mark will ever come for it, and a message must not wait for ever.
-    /// </summary>
-    internal ValueTask<Result<Unit>> Card(BoardCardId card, CancellationToken cancellationToken) => Deliver(card, unseen: true, cancellationToken);
+    /// <summary>One card's oldest waiting message, right after a wake kept it, without the wait for the next pass.</summary>
+    internal ValueTask<Result<Unit>> Card(BoardCardId card, CancellationToken cancellationToken) => Deliver(card, cancellationToken);
 
     private async ValueTask<Result<Unit>> RecordDelivered(CancellationToken cancellationToken)
     {
@@ -70,49 +62,97 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return Unit.Value;
     }
 
-    private async ValueTask<Result<Unit>> Deliver(BoardCardId card, bool unseen, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Deliver(BoardCardId card, CancellationToken cancellationToken)
     {
-        var ready = await Ready(card, unseen, cancellationToken).ConfigureAwait(false);
-        if (ready.IsError || ready.Value is not { } at)
+        var open = await ports.Wakes.Open(card, cancellationToken).ConfigureAwait(false);
+        if (open.IsError || open.Value.Any(static w => w.State != CardWakeState.Waiting))
         {
-            return ready.IsError ? ready.Error : Unit.Value;
+            return open.IsError ? open.Error : Unit.Value;
         }
 
-        var taken = await ports.Wakes.Take(card, ownerOnly: false, cancellationToken).ConfigureAwait(false);
+        var read = await ports.Cards.Get(card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { } detail)
+        {
+            return read.IsError ? read.Error : Unit.Value;
+        }
+
+        return await Oldest(detail, open.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
+    // why: one given up for a gone agent is not this agent's, so it holds nothing back
+    private async ValueTask<Result<Unit>> Oldest(BoardCardDetail detail, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
+    {
+        foreach (var wake in waiting)
+        {
+            var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
+            if (ready.IsError)
+            {
+                return ready.Error;
+            }
+
+            if (ready.Value is { } at)
+            {
+                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+            }
+        }
+
+        return Unit.Value;
+    }
+
+    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at)
+    {
+        // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
+        var taken = await ports.Wakes.Next(card, request, CancellationToken.None).ConfigureAwait(false);
         if (taken.IsError || taken.Value is not { } wake)
         {
             return taken.IsError ? taken.Error : Unit.Value;
         }
 
-        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, cancellationToken).ConfigureAwait(false);
-        return aimed.IsError ? aimed.Error : await Type(wake, at).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> Ready(BoardCardId card, bool unseen, CancellationToken cancellationToken)
-    {
-        var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
-        var read = await ports.Cards.Get(card, cancellationToken).ConfigureAwait(false);
-        if (read.IsError || read.Value is not { } detail)
+        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
+        if (aimed.IsError)
         {
-            return read.IsError ? read.Error : none;
+            // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent
+            var back = await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
+            return back.IsError ? back.Error : aimed.Error;
         }
 
-        // a card with no agent, or one that asks through its run, keeps the message
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
-        return target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch, unseen || target.Value.Resumed) is not { } turn ? none : (launch, turn);
+        return await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
+    }
+
+    // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> Ready(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
+    {
+        var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
+        var person = CardWakeSentences.IsPerson(wake.Source);
+        var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
+        if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        {
+            return target.IsError ? target.Error : none;
+        }
+
+        if (!person || wake.Launch is not { } meant)
+        {
+            return (launch, turn);
+        }
+
+        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
+        return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
     }
 
     // the turn that takes a message now, or null: a session a person holds is left alone
-    private DateTimeOffset? EndedTurn(LaunchId launch, bool unseen)
+    private DateTimeOffset? EndedTurn(LaunchId launch)
     {
         if (ports.Files.TakenOver(launch))
         {
             return null;
         }
 
+        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
         if (!ports.Files.ReportsTurnEnds(launch))
         {
-            return unseen ? clock.GetUtcNow() : null;
+            var now = clock.GetUtcNow();
+            return turns.Due(launch, now, now) ? now : null;
         }
 
         return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is { } turn && turns.Due(launch, turn, clock.GetUtcNow()) ? turn : null;
@@ -121,7 +161,18 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
     private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at)
     {
-        var typed = await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false);
+        CardReplySend typed;
+        try
+        {
+            typed = await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // why: the line may be typed or not, so it is uncertain and a person looks; left as being sent it would block the card until a restart
+            var unknown = await ports.Wakes.Settle(wake.Request, proven: false, CancellationToken.None).ConfigureAwait(false);
+            return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
+        }
+
         if (typed is CardReplySend.Refused or CardReplySend.Asking)
         {
             turns.Refused(at.Launch, clock.GetUtcNow());

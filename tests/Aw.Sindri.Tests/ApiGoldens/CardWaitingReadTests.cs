@@ -62,6 +62,7 @@ public sealed class CardWaitingReadTests
     public async Task A_stopped_agent_that_can_come_back_takes_a_reply_that_waits()
     {
         var files = new FakeLaunchFiles();
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
         await using var host = await Start(files);
         var (human, body) = await Card(host);
         await Stop(host);
@@ -76,9 +77,22 @@ public sealed class CardWaitingReadTests
     }
 
     [Fact]
+    public async Task A_stopped_agent_that_never_reported_its_turns_is_not_offered_to_wait_for()
+    {
+        await using var host = await Start(new FakeLaunchFiles());
+        var (human, _) = await Card(host);
+        await Stop(host);
+
+        var reply = (await Read(host, human)).GetProperty("reply");
+
+        Assert.False(reply.TryGetProperty("canWait", out var can) && can.GetBoolean());
+    }
+
+    [Fact]
     public async Task An_older_client_is_never_told_queued_for_a_stopped_agent()
     {
         var files = new FakeLaunchFiles();
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
         await using var host = await Start(files);
         var (human, body) = await Card(host);
         await Stop(host);

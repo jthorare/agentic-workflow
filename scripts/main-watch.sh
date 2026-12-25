@@ -22,6 +22,8 @@
 # own, so they don't queue behind the builds of an agent session. A pass run by hand in a session does: one heavy job at a
 # time per session. All still share the computer's slots (one for the whole-solution build, the light ones for a test
 # project). heavy gives up after 90 minutes, then this ends with exit 75 and the next run tries again.
+# A part of full-run.json with "each" takes a heavy entry per item and gives the slot back in between: the style check
+# runs project by project in a light slot, so a big build never waits for all of it (#6254).
 #
 # One pass builds the newest origin/main. It built: main-builds moves to it, forward only and never forced. Then it runs the
 # tests of the projects that changed (with all that reference them; a change to a shared build file runs all). A change in
@@ -66,6 +68,9 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(dirname "$HERE") GITHUB="" STATE_ISSUE=6031
+# affected: the test projects a change can reach
+# shellcheck source=ci/affected-tests.sh
+. "$HERE/ci/affected-tests.sh" || exit 75 # without it a pass would test nothing and say green
 MIN_FREE_GB=10
 STATE_DIR=${AW_STATE_DIR:-$HOME/.agentic-workflow}
 W=$STATE_DIR/main-watch
@@ -476,8 +481,30 @@ name_crashes() { # log of the bash suites
     else echo "($s ended with $code)"; fi
   done
 }
+# each_item <name> <outdir> <slot> <minutes> <command> <list command>: a part with "each" (#6254). Its command runs once
+# per line that the list command prints, as "$1", and every time in a heavy entry of its own: the slot is free in between,
+# so no other job waits for the whole part. One log, with a "  failed: <item>" line per item that did not pass. The answer
+# is 0, 1 when an item failed, or the code of the item that ended with a fault of the computer (no item starts after it).
+each_item() {
+  local name=$1 out=$2 slot=$3 limit=$4 cmd=$5 items item one rc=0 n=0
+  : > "$out/$name.log"
+  items=$(cd "$TREE" && bash -c "$6" 2>> "$out/$name.log" < /dev/null) || { echo "the list of $name could not be made" >> "$out/$name.log"; return 2; }
+  while IFS= read -r item; do
+    [ -n "$item" ] || continue
+    n=$((n + 1))
+    run "$out/$name.item" "$HEAVY" "--$slot" "${JOB[@]}" "${LIMITED[@]}" "${limit}m" bash -c "$cmd" "$name" "$item"; one=$?
+    { echo "== $item"; cat "$out/$name.item"; } >> "$out/$name.log"
+    # a format run that printed errors and left with 0 has happened
+    if [ "$name" = format ] && [ "$one" = 0 ]; then ! grep -q ' error ' "$out/$name.item" || one=log; fi
+    [ "$one" != 0 ] || continue
+    if [ "$one" != log ] && machine_fault "$one" "$out/$name.item"; then return "$one"; fi
+    echo "  failed: $item" >> "$out/$name.log"; rc=1
+  done <<< "$items"
+  [ "$n" -gt 0 ] || { echo "the list of $name is empty" >> "$out/$name.log"; return 2; }
+  return "$rc"
+}
 script_part() {
-  local name=$1 out=$2 rc cmd slot limit failed s i=0; shift 2
+  local name=$1 out=$2 rc cmd slot limit failed each s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
@@ -492,8 +519,9 @@ script_part() {
     return
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
-  limit=$(part_field "$name" minutes)
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" "${LIMITED[@]}" "${limit:-45}m" bash -c "$cmd"
+  limit=$(part_field "$name" minutes) each=$(part_field "$name" each)
+  if [ -n "$each" ]; then each_item "$name" "$out" "${slot:-light}" "${limit:-45}" "$cmd" "$each"
+  else run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" "${LIMITED[@]}" "${limit:-45}m" bash -c "$cmd"; fi
   rc=$?
   # out of time says nothing about main: neither a failure nor a pass
   [ "$rc" != 124 ] || fault "the part $name ran into its time limit of ${limit:-45} minutes"
@@ -509,43 +537,6 @@ script_part() {
   echo "${failed:-(the run ended with $rc)}"
   # the leak check only prints its finding when a suite failed too: it must not pass with that suite's second run
   ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(left temp files)"
-}
-
-# The test projects that the changes between two commits can reach, one directory a line. The tree stands at the newer one.
-affected() { # base head
-  local file all="" changed=" " d
-  while IFS= read -r file; do
-    case "$file" in
-      Directory.* | global.json | nuget.config | .editorconfig | BannedSymbols* | *.slnx | tests/fixtures/* | tests/*.props | src/*.props) all=1 ;;
-      src/* | tests/*)
-        d=$(dirname "$file")
-        while [ "$d" != . ] && ! compgen -G "$TREE/$d/*.csproj" > /dev/null; do d=$(dirname "$d"); done
-        if [ "$d" = . ]; then all=1; else changed="$changed$d "; fi ;;
-    esac
-  done < <(git -C "$TREE" diff --name-only "$1" "$2")
-  local t
-  for t in "$TREE"/tests/*.Tests; do
-    [ -d "$t" ] || continue
-    t=${t#"$TREE"/}
-    if [ -n "$all" ] || reaches "$t" "$changed"; then echo "$t"; fi
-  done
-}
-reaches() { # project dir, " changed dirs ": it, or one it references, changed
-  local queue=("$1") seen=" " d proj ref
-  while [ ${#queue[@]} -gt 0 ]; do
-    d=${queue[0]} queue=("${queue[@]:1}")
-    case "$seen" in *" $d "*) continue ;; esac
-    seen="$seen$d "
-    case "$2" in *" $d "*) return 0 ;; esac
-    for proj in "$TREE/$d"/*.csproj; do
-      [ -f "$proj" ] || continue
-      while IFS= read -r ref; do
-        ref=$(realpath -m "$TREE/$d/${ref//\\//}")
-        queue+=("$(dirname "${ref#"$(realpath -m "$TREE")"/}")")
-      done < <(sed -n 's/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$proj")
-    done
-  done
-  return 1
 }
 
 # rerun <sha> <part> <items file> <outdir>: runs only that part at that commit, and sorts the items into <outdir>/failed,

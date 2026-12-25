@@ -55,6 +55,7 @@ public sealed class BoardCardReplyStatusTests
     {
         var hub = await Answered("unknown", "stage-a@1:1");
 
+        hub.ReplyDraft = string.Empty;   // text still in the box would be warned about, as it was typed for the first question (issue 5942)
         await Show(hub, "stage-b@1:2", "tok-2");
 
         Assert.Equal(Unsure, hub.ReplyStatusText);
@@ -92,10 +93,13 @@ public sealed class BoardCardReplyStatusTests
 
         Assert.Equal(["You: first", "You, from your phone: second"], hub.WaitingReplies.Select(static r => r.Line), StringComparer.Ordinal);
 
+        _server.TakenBackText = "second, in full";
+
         await hub.TakeBackReply(hub.WaitingReplies[1], Token);
 
         Assert.Equal(["id-2"], _server.TakenBack);
         Assert.Equal("That message was taken back.", hub.ReplyStatusText);
+        Assert.Equal("second, in full", hub.ReplyDraft);
     }
 
     private async Task<BoardHubViewModel> Answered(string outcome, string run)

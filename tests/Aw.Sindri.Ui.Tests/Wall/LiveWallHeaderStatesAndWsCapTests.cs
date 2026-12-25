@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Wall;
 using Aw.Sindri.Ui.Views.Work;
 using Microsoft.Extensions.Time.Testing;
@@ -64,6 +65,27 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
             new SessionFocusView("none", Possible: false, Why: null),
             Title: title,
             Pid: 2000);
+
+    [Fact]
+    public async Task A_retry_asks_the_server_when_the_pane_row_has_lost_its_tmux_pane()
+    {
+        var connector = new FakeTerminalConnector { Script = [], EndsWith = 4017 };
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), connector, () => "brd_1", isMac: true);
+        wall.SetShown(shown: true);
+        var row = Session("claude-code", "s1", "Pane 1");
+        wall.SyncSessions([row], _url);
+        var pane = Assert.Single(wall.Panes);
+        for (var i = 0; i < 200 && pane.Terminal.State != TerminalState.CantTell; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        wall.SyncSessions([row with { Host = row.Host with { Pane = null } }], _url);
+        var before = connector.Connected.Count;
+        pane.Terminal.RetryNow();
+
+        Assert.Equal(before + 1, connector.Connected.Count);
+    }
 
     [Fact]
     public void Sanitizer_strips_ANSI_escapes_and_Unicode_bidi_controls()
