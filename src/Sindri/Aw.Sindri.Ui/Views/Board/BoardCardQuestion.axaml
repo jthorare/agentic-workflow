@@ -6,6 +6,8 @@
              IsVisible="{Binding HasAnswerChoices}">
   <!-- The choices of the question the card's run asks, with a note that goes with the answer (issue 6351). -->
   <StackPanel Spacing="{StaticResource Space.XSM}">
+    <TextBlock Classes="board-card-status waiting" Text="{Binding AnswerQuestionText}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption subtle" Text="{Binding AnswerObservedText}" IsVisible="{Binding HasAnswerObserved}" TextWrapping="Wrap" />
     <ItemsControl ItemsSource="{Binding AnswerChoices}" IsEnabled="{Binding CanAnswer}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
