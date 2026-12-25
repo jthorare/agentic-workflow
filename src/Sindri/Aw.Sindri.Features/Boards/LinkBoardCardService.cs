@@ -11,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Links a card (issue 5247; desk, the owner's) through <see cref="IBoardCards.Link"/>, serialized under <see cref="ICardAutomationGate"/>.</summary>
 /// <param name="cards">The card writer.</param>
 /// <param name="gate">The per-card lock, serializing version-bumping writes.</param>
+/// <param name="views">Says whether Sindri launched the session a link names.</param>
 /// <param name="callers">The caller.</param>
 internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers) : IService<LinkBoardCardRequest, BoardCardResponse>
 {
