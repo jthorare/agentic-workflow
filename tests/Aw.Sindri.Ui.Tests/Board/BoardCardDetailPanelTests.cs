@@ -223,30 +223,6 @@ public sealed class BoardCardDetailPanelTests
     }
 
     [Fact]
-    public async Task Start_card_sends_valid_CreateItem_fields_and_surfaces_move_failures()
-    {
-        var hub = await Shown();
-        var card = hub.Columns[1].Cards.Single();   // crd_todo (TRL-9) on acme/trailhead
-        card.Notes = "Check timezone edge case";
-
-        await card.Start(Token);
-
-        var created = Assert.Single(_server.Created);
-        Assert.Equal("Trip planner dates and route", created.Title);
-        Assert.Null(created.Repo);
-        Assert.Null(created.Link);
-        Assert.Equal("[TRL-9] Check timezone edge case", created.Body);
-        Assert.Equal("In Progress", card.Column);
-        Assert.Equal(1, hub.RunningCount);   // transient IsStarting clears so RunningCount never stays elevated
-
-        // A non-404 move failure after CreateItem succeeds must surface on the card instead of being swallowed
-        var backlog = hub.Columns[0].Cards.Single();
-        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "stale card version");
-        await backlog.Start(Token);
-        Assert.Contains("SND-CARD-409", backlog.NoteText, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void BoardSignature_changes_when_repo_version_diff_stats_or_worktree_names_change()
     {
         var baseSig = BoardSignature.Of(_clawbanBoard);

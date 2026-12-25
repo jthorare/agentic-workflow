@@ -385,10 +385,13 @@ internal sealed partial class FakeSindriApi
 
     internal List<CardWakeBody> Woken { get; } = [];
 
+    /// <summary>Answers a wake; null says that an agent started.</summary>
+    internal Func<CardWakeBody, Task<Result<CardWakeResult>>>? Wake { get; set; }
+
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken)
     {
         Woken.Add(body);
-        return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
+        return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
     internal List<string> TakenBack { get; } = [];

@@ -150,6 +150,7 @@
         <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <boardViews:BoardAdvanceQuestion x:Name="DetailAdvanceQuestion" Margin="0,0,0,4" />
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
+          <TextBlock x:Name="DetailStartLine" Classes="caption subtle" Text="{Binding StartLine}" IsVisible="{Binding HasStartLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
         <boardViews:BoardDecisionView x:Name="DetailDecision" DataContext="{Binding Decision}" x:DataType="board:CardDecisionViewModel" IsVisible="{Binding IsShown}" />
