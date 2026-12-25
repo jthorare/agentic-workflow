@@ -12,8 +12,6 @@ namespace Aw.Sindri.Core.Projects.Cards;
 /// </summary>
 public static class ProjectCards
 {
-    private static readonly string[] _freshnessOrder = ["linear-projects", "linear", "github"];
-
     /// <summary>The finished fold keeps a project this long after it finished, unless 'all' is asked.</summary>
     public static readonly TimeSpan FinishedWindow = TimeSpan.FromDays(14);
 
@@ -38,7 +36,7 @@ public static class ProjectCards
         return new ProjectsPage(
             empty,
             snapshot?.Owner?.Name,
-            FreshnessRows(inputs, now),
+            ProjectFreshness.Rows(inputs, now),
             [.. open.OrderBy(static c => GroupRank(c.State)).ThenByDescending(static c => c.LastActivity.HasValue).ThenByDescending(static c => c.LastActivity).ThenBy(static c => c.Name, StringComparer.Ordinal)],
             [.. finished.OrderByDescending(static c => c.FinishedAt.HasValue).ThenByDescending(static c => c.FinishedAt).ThenBy(static c => c.Name, StringComparer.Ordinal)],
             [.. hidden.OrderBy(static c => c.Name, StringComparer.Ordinal)])
@@ -214,7 +212,7 @@ public static class ProjectCards
     {
         if (snapshot is null)
         {
-            return ("Linear and GitHub data unavailable: " + OneLine(inputs.Facts.Error.Message), ProjectsEmptyTone.Error);
+            return ("Linear and GitHub data unavailable: " + ProjectFreshness.OneLine(inputs.Facts.Error.Message), ProjectsEmptyTone.Error);
         }
 
         if (!inputs.LinearConfigured)
@@ -240,58 +238,5 @@ public static class ProjectCards
         }
 
         return (null, null);
-    }
-
-    private static List<ProjectFreshnessRow> FreshnessRows(ProjectPageInputs inputs, DateTimeOffset now)
-    {
-        var rows = new List<ProjectFreshnessRow>();
-        if (inputs.Freshness.IsSuccess)
-        {
-            var sources = inputs.Freshness.Value;
-            foreach (var source in sources.OrderBy(static s => OrderOf(s.Source)))
-            {
-                rows.Add(source.LastCode is not null
-                    ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Failing, $"needs attention ({source.LastCode})", source.LastSync)
-                    : !source.Usable
-                        ? new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Syncing, "still syncing", source.LastSync)
-                        : new ProjectFreshnessRow(source.Source, ProjectFreshnessState.Ok, SyncedText(source.LastSync, now), source.LastSync));
-            }
-        }
-
-        if (inputs.Facts.IsError || inputs.Freshness.IsError)
-        {
-            var error = inputs.Facts.IsError ? inputs.Facts.Error : inputs.Freshness.Error;
-            rows.Add(new ProjectFreshnessRow("context", ProjectFreshnessState.Failing, OneLine(error.Message), At: null));
-        }
-
-        return rows;
-    }
-
-    private static int OrderOf(string source)
-    {
-        var index = Array.IndexOf(_freshnessOrder, source);
-        return index < 0 ? _freshnessOrder.Length : index;
-    }
-
-    private static string SyncedText(DateTimeOffset? at, DateTimeOffset now)
-    {
-        if (at is null)
-        {
-            return "synced";
-        }
-
-        var minutes = (long)Math.Floor((now - at.Value).TotalMinutes);
-        return minutes switch
-        {
-            < 1 => "synced just now",
-            < 60 => string.Create(CultureInfo.InvariantCulture, $"synced {minutes} min ago"),
-            _ => string.Create(CultureInfo.InvariantCulture, $"synced {minutes / 60} h ago"),
-        };
-    }
-
-    private static string OneLine(string message)
-    {
-        var line = message.Split('\n', 2)[0].Trim();
-        return line;
     }
 }

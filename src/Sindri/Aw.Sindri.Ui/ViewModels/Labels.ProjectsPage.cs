@@ -55,7 +55,7 @@ internal static partial class Labels
     internal static string ProjectFreshnessPart(string source, string text) => source switch
     {
         "linear-projects" => "Linear projects " + text,
-        "linear" => "Linear issues " + text,
+        "linear" => "Linear " + text,
         "github" => "GitHub " + text,
         "context" => text,
         "sindri" => ProjectSindriFactsMissing,

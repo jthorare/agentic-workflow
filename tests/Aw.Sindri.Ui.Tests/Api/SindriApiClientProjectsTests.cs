@@ -70,7 +70,7 @@ public sealed class SindriApiClientProjectsTests
         _ = Assert.Single(list.Finished);
         Assert.True(list.Finished[0].FinishedAt is not null);
         _ = Assert.Single(list.Hidden);
-        Assert.Equal(("Jo Smith", 3, null), (list.Viewer, list.Freshness.Count, list.Empty));
+        Assert.Equal(("Jo Smith", 2, null), (list.Viewer, list.Freshness.Count, list.Empty));
     }
 
     [Fact]

@@ -262,7 +262,7 @@ public sealed class ProjectCardsTests
         Expect.Equal(2, page.Projects.Count);
         var linear = page.Projects.Single(static c => c.Origin == ProjectOrigin.Attached);
         Expect.Equal(("Named", true, null), (linear.Name, linear.Synced, linear.OpenIssues));
-        Expect.Equal(new ProjectFreshnessRow("context", ProjectFreshnessState.Failing, "context is down", At: null), page.Freshness.Single(static r => r.Source == "context"));
+        Expect.Equal(new ProjectFreshnessRow("context", ProjectFreshnessState.Failing, "context is down", At: null) { Code = SindriErrors.ProjectFactsUnavailable.Code }, page.Freshness.Single(static r => r.Source == "context"));
     }
 
     [Fact]
@@ -418,8 +418,8 @@ public sealed class ProjectCardsTests
 
         var rows = Page(freshness: freshness).Freshness;
 
-        Expect.Sequence(["linear-projects", "linear", "github", "other"], rows.Select(static r => r.Source));
-        Expect.Sequence(["synced 4 min ago", "synced 59 min ago", "synced 2 h ago", "synced just now"], rows.Select(static r => r.Text));
+        Expect.Sequence(["linear", "github", "other"], rows.Select(static r => r.Source));
+        Expect.Sequence(["synced 4 min ago", "synced 2 h ago", "synced just now"], rows.Select(static r => r.Text));
         Expect.Equal(ProjectFreshnessState.Ok, rows[0].State);
         Expect.Equal(_now.AddMinutes(-4), rows[0].At);
     }
@@ -433,7 +433,7 @@ public sealed class ProjectCardsTests
 
         var rows = Page(freshness: freshness).Freshness;
 
-        Expect.Equal((ProjectFreshnessState.Failing, "needs attention (LINEAR-TOKEN)"), (rows[0].State, rows[0].Text));
+        Expect.Equal((ProjectFreshnessState.Failing, "sync failed", "LINEAR-TOKEN"), (rows[0].State, rows[0].Text, rows[0].Code));
         Expect.Equal((ProjectFreshnessState.Syncing, "still syncing"), (rows[1].State, rows[1].Text));
     }
 
@@ -443,6 +443,6 @@ public sealed class ProjectCardsTests
         var page = Page([Fact()], freshness: SindriErrors.ProjectFactsUnavailable.With("no status"));
 
         Expect.True(page.Empty is null);
-        Expect.Equal(new ProjectFreshnessRow("context", ProjectFreshnessState.Failing, "no status", At: null), page.Freshness.Single());
+        Expect.Equal(new ProjectFreshnessRow("context", ProjectFreshnessState.Failing, "no status", At: null) { Code = SindriErrors.ProjectFactsUnavailable.Code }, page.Freshness.Single());
     }
 }

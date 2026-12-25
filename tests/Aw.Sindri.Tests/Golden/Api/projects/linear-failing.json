@@ -10,16 +10,11 @@
   "viewer": "Jo Smith",
   "freshness": [
     {
-      "source": "linear-projects",
-      "state": "ok",
-      "text": "synced 14 min ago",
-      "at": "2025-12-31T23:45:36.0000000Z"
-    },
-    {
       "source": "linear",
       "state": "failing",
-      "text": "needs attention (SND-INDEX-401)",
-      "at": "2025-12-31T00:00:00.0000000Z"
+      "text": "sync failed",
+      "at": "2025-12-31T00:00:00.0000000Z",
+      "code": "SND-INDEX-401"
     }
   ],
   "projects": [

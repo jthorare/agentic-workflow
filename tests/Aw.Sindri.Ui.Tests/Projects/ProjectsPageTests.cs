@@ -111,7 +111,7 @@ public sealed class ProjectsPageTests
     {
         var page = await _f.Shown(Token);
 
-        Assert.Equal("Linear projects synced 14 min ago · Linear issues synced 14 min ago · GitHub synced 14 min ago · Linear says you're Jo Smith", page.Freshness);
+        Assert.Equal("Linear synced 14 min ago · GitHub synced 14 min ago · Linear says you're Jo Smith", page.Freshness);
         Assert.False(page.FreshnessFailing);
     }
 
@@ -142,7 +142,8 @@ public sealed class ProjectsPageTests
         var page = await _f.Shown(Token);
 
         Assert.True(page.FreshnessFailing);
-        Assert.Contains("Linear issues needs attention (SND-INDEX-401)", page.Freshness, StringComparison.Ordinal);
+        Assert.Contains("Linear sync failed", page.Freshness, StringComparison.Ordinal);
+        Assert.DoesNotContain("SND-INDEX-401", page.Freshness, StringComparison.Ordinal);
     }
 
     [Fact]

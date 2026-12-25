@@ -10,7 +10,7 @@
   "viewer": "Jo Smith",
   "freshness": [
     {
-      "source": "linear-projects",
+      "source": "linear",
       "state": "syncing",
       "text": "still syncing",
       "at": null
