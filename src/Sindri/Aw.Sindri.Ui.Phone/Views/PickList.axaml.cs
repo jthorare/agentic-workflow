@@ -39,7 +39,7 @@ internal sealed partial class PickList : UserControl
         };
         view.DataContextChanged += (_, _) =>
         {
-            panes()?.BringUp = () => BringUp(view, panes());
+            panes()?.BringUp = () => BringUp(view, panes(), closed: false);
             Fit(view, panes(), view.Bounds.Width, inFront);
         };
         view.AddHandler(
@@ -93,11 +93,11 @@ internal sealed partial class PickList : UserControl
         }
 
         panes.IsWide = width >= Wide;
-        BringUp(view, panes);
+        BringUp(view, panes, closed: !panes.IsWide);
     }
 
     // why: the item has its place only after the next layout
-    private static void BringUp(Control view, ListDetail? panes) => Dispatcher.UIThread.Post(
+    private static void BringUp(Control view, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
         () =>
         {
             if (panes is not null && Place(view, panes) is { } place)
@@ -106,6 +106,12 @@ internal sealed partial class PickList : UserControl
                 // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
                 if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && page.Extent.Height > page.Viewport.Height)
                 {
+                    // why: a note the person has not closed comes before the card. The page stands at its start unless they were past the note.
+                    if (closed && page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 })
+                    {
+                        return;
+                    }
+
                     page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
                 }
 
