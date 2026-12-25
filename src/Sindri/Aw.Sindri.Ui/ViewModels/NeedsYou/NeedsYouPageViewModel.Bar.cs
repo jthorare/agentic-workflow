@@ -43,5 +43,9 @@ internal sealed partial class NeedsYouPageViewModel
         {
             OnChanged(nameof(ShowsBarButtons));
         }
+        else if (string.Equals(e.PropertyName, nameof(NeedsYouBarViewModel.HasBar), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(NeedsYouBarViewModel.ShowsRowControls), StringComparison.Ordinal))
+        {
+            OnChanged(nameof(ShowsCardCli));
+        }
     }
 }

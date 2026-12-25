@@ -36,10 +36,10 @@ internal static partial class Labels
     /// <summary>The repo chip's accessible name.</summary>
     internal const string RepoChipName = "Repo";
 
-    /// <summary>The All segment with its count.</summary>
-    /// <param name="count">How many items.</param>
-    /// <returns>"All 12".</returns>
-    internal static string QueueAllSegment(int count) => string.Create(CultureInfo.InvariantCulture, $"All {count}");
+    /// <summary>The Open segment with its count of open items (#2737).</summary>
+    /// <param name="count">How many open items.</param>
+    /// <returns>"Open 12".</returns>
+    internal static string QueueAllSegment(int count) => string.Create(CultureInfo.InvariantCulture, $"Open {count}");
 
     /// <summary>The Running segment with its count.</summary>
     /// <param name="count">How many items run.</param>

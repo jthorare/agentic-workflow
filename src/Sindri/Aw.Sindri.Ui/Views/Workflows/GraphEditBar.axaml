@@ -35,6 +35,7 @@
     <Border x:Name="EditPicker" Classes="panel" IsVisible="{Binding IsAdding}" AutomationProperties.Name="{Binding PickBlockText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel Spacing="8" Margin="16,8">
         <TextBlock Classes="body-strong" Text="{Binding PickBlockText}" />
+        <TextBlock x:Name="EditReplaceTrigger" Classes="caption subtle" Text="{Binding ReplaceTriggerText}" IsVisible="{Binding HasReplaceTrigger}" TextWrapping="Wrap" />
         <ItemsControl x:Name="EditGroups" ItemsSource="{Binding Groups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="wa:WorkflowBlockGroup">

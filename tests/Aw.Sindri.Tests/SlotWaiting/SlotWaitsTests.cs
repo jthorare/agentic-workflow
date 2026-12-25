@@ -24,6 +24,15 @@ public sealed class SlotWaitsTests
     public void Another_folder_a_broken_line_and_time_before_the_step_do_not_count() =>
         Assert.Equal(TimeSpan.FromSeconds(40), Waited([Line(0, 100, "/r/wt2"), "half a li", Line(-100, 40, "/r/wt"), string.Empty]));
 
+    // #6437: the node row of a step says that a job of its worktree waits for a build slot now
+    [Fact]
+    public void The_oldest_job_that_waits_now_in_the_worktree_says_since_when() =>
+        Assert.Equal(_start.AddSeconds(100), SlotWaits.WaitingSince([(_start.AddSeconds(300), "/r/wt"), (_start.AddSeconds(100), "/r/wt/src"), (_start, "/r/wt2")], "/r/wt"));
+
+    [Fact]
+    public void A_worktree_with_no_job_that_waits_now_has_no_wait() =>
+        Assert.Null(SlotWaits.WaitingSince([(_start, "/r/wt2"), (_start, "/r")], "/r/wt"));
+
     [Fact]
     public void A_job_that_waits_now_counts_up_to_now() => Assert.Equal(TimeSpan.FromSeconds(100), Waited([], (_start.AddSeconds(900), "/r/wt")));
 

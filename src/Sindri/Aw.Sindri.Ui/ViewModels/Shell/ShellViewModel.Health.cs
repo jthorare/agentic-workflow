@@ -43,9 +43,19 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>Restart Sindri in the Unreadable banner: ask the running one to stop, then start the installed build.</summary>
+    /// <summary>Restart Sindri, from the Unreadable banner or a page: ask the one that gave the unreadable answer, else the one the app reads, to stop, then start the installed build.</summary>
     /// <returns>A task that ends when the restart was started or refused.</returns>
-    internal Task RestartSindri() => Health.ApiUrl() is { } url ? Start.Restart(() => _api.RestartSindri(url, CancellationToken.None)) : Task.CompletedTask;
+    internal Task RestartSindri()
+    {
+        var from = Health.State == ShellState.Unreadable ? Health.UnreadableFrom : Health.ApiUrl() ?? Health.UnreadableFrom;   // a page's button is there while the health answer is good
+        if (from is { } url)
+        {
+            return Start.Restart(() => _api.RestartSindri(url, CancellationToken.None));
+        }
+
+        Start.NoAddressToRestart();
+        return Task.CompletedTask;
+    }
 
     // Keeps a page's Restart Sindri button and refusal note in step with Start without making the page reference Shell.
     private void WireRestart(PageRestart target)

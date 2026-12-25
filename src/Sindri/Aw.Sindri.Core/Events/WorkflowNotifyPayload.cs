@@ -17,7 +17,7 @@ public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, strin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Waiting { get; init; }
 
-    /// <summary>The 'for_each' item the waiting agent works on, counted from 1; 0, and left out, outside a loop or when the launch does not name one (issue 6368).</summary>
+    /// <summary>The 'for_each' item, counted from 1: the 'notify' node's for its note, the waiting agent's for a waiting line. 0, and left out, outside a loop or when the launch does not name one (issue 6368).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Item { get; init; }
 }

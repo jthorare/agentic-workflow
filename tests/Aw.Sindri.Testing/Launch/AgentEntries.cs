@@ -40,6 +40,12 @@ public static class AgentEntries
         PolicyForm = PolicyForm.CursorConfig,
     };
 
+    /// <summary>The built-in antigravity entry as a start uses it: no id and no resume here; a test that needs them adds them with 'with'.</summary>
+    public static AgentEntry Antigravity { get; } = new(AgentId.From("antigravity"), "Antigravity", "agy", ProcessName: "agy", Transcripts: null, Resume: null)
+    {
+        PolicyForm = PolicyForm.Antigravity,
+    };
+
     /// <summary>A user-added entry with no id and no resume.</summary>
     public static AgentEntry Aider { get; } = new(AgentId.From("aider"), "Aider", "aider", ProcessName: "aider", Transcripts: null, Resume: null)
     {

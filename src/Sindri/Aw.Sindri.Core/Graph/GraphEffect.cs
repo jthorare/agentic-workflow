@@ -19,5 +19,20 @@ public static class GraphEffect
     /// <param name="value">The word.</param>
     /// <returns>True for a known word.</returns>
     public static bool IsKnown(string value) =>
-        string.Equals(value, Read, StringComparison.Ordinal) || string.Equals(value, Keyed, StringComparison.Ordinal) || string.Equals(value, Checked, StringComparison.Ordinal) || string.Equals(value, Once, StringComparison.Ordinal);
+        Strictness(value) >= 0;
+
+    /// <summary>Whether a step that says <paramref name="value"/> is at least as strict as a block that says <paramref name="block"/>: read, keyed, checked, once, from least to most strict.</summary>
+    /// <param name="value">The step's word.</param>
+    /// <param name="block">The block's word.</param>
+    /// <returns>True when the step is not weaker than the block.</returns>
+    public static bool IsAtLeast(string value, string block) => Strictness(value) >= Strictness(block);
+
+    private static int Strictness(string value) => value switch
+    {
+        Read => 0,
+        Keyed => 1,
+        Checked => 2,
+        Once => 3,
+        _ => -1,
+    };
 }
