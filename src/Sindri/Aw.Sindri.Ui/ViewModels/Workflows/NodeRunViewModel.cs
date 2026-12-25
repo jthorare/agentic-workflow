@@ -188,8 +188,8 @@ internal sealed partial class NodeRunViewModel : ObservableObject
     /// <summary>The interpolated config the block got, as indented JSON, without a code step's body; empty for none.</summary>
     public string InputText { get; }
 
-    /// <summary>True when the node has an input.</summary>
-    public bool HasInput => InputText.Length > 0 && !IsNotification;
+    /// <summary>True when the node's input shows: not on a step that waits for an answer, whose input is the question shown under the graph (issue 6444).</summary>
+    public bool HasInput => InputText.Length > 0 && !IsNotification && !HasQuestion;
 
     /// <summary>What the block produced, as indented JSON; empty for none.</summary>
     public string OutputText { get; }

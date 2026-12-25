@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -10,7 +11,10 @@ internal static class WorkflowJson
     // the code block's config field (CodeBlock in Aw.Sindri.Core)
     private const string CodeField = "code";
 
-    /// <summary>A value as indented JSON (written by hand, so no serializer metadata is needed); a string as itself; empty for none.</summary>
+    /// <summary>
+    /// A value as indented JSON (written by hand, so no serializer metadata is needed); a string as itself; empty for none. A value that holds a text of several lines (a plan) is not
+    /// written as JSON, which would show it as one line full of escapes: each field reads under its name, with its real line breaks (issue 6444).
+    /// </summary>
     /// <param name="value">The served value.</param>
     /// <returns>The text.</returns>
     internal static string Pretty(JsonElement? value)
@@ -25,7 +29,7 @@ internal static class WorkflowJson
             return element.GetString() ?? string.Empty;
         }
 
-        return Write(element.WriteTo);
+        return HasLines(element) ? Readable(string.Empty, element) : Write(element.WriteTo);
     }
 
     /// <summary>
@@ -42,6 +46,11 @@ internal static class WorkflowJson
         }
 
         var rest = element.EnumerateObject().Where(static p => !string.Equals(p.Name, CodeField, StringComparison.Ordinal)).ToList();
+        if (rest.Exists(static p => HasLines(p.Value)))
+        {
+            return (code.GetString() ?? string.Empty, string.Join("\n\n", rest.Select(static p => Readable(p.Name, p.Value))));
+        }
+
         var text = rest.Count == 0 ? string.Empty : Write(writer =>
         {
             writer.WriteStartObject();
@@ -53,6 +62,34 @@ internal static class WorkflowJson
             writer.WriteEndObject();
         });
         return (code.GetString() ?? string.Empty, text);
+    }
+
+    private static bool HasLines(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString()?.Contains('\n', StringComparison.Ordinal) == true,
+        JsonValueKind.Object => element.EnumerateObject().Any(static p => HasLines(p.Value)),
+        JsonValueKind.Array => element.EnumerateArray().Any(HasLines),
+        _ => false,
+    };
+
+    // "name: value" for a short field; "name:" over its lines for a long text; a field inside another is "outer.inner" or "outer[0]"
+    private static string Readable(string name, JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString()?.ReplaceLineEndings("\n") ?? string.Empty;
+            return name.Length == 0 ? text : name + (HasLines(element) ? ":\n" : ": ") + text;
+        }
+
+        if (!HasLines(element))
+        {
+            return name + ": " + Write(element.WriteTo);
+        }
+
+        var parts = element.ValueKind == JsonValueKind.Object
+            ? element.EnumerateObject().Select(p => Readable(name.Length == 0 ? p.Name : name + "." + p.Name, p.Value))
+            : element.EnumerateArray().Select((item, index) => Readable(string.Create(CultureInfo.InvariantCulture, $"{name}[{index}]"), item));
+        return string.Join("\n\n", parts);
     }
 
     private static string Write(Action<Utf8JsonWriter> write)
