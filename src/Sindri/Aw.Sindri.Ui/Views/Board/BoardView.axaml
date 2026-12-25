@@ -151,6 +151,7 @@
                     AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem x:Name="BoardMenuFilter" Header="{x:Static vm:Labels.BoardTopMenuFilter}" Click="OnFilterCards" />
                   <MenuItem x:Name="BoardMenuConnect" Header="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" />
                   <MenuItem x:Name="BoardMenuRadar" Header="{Binding LeftBehindText}" ToggleType="CheckBox" IsChecked="{Binding IsRadarOn, Mode=OneWay}"
                             Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" AutomationProperties.Name="{Binding LeftBehindName}" />
