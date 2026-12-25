@@ -245,7 +245,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         _all ??= Build();
         var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
         var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
-        Sections = query.Length == 0 ? [.. matching] : Ranked(matching, query);
+        Sections = query.Length == 0 ? [.. matching] : Ranked(matching.Concat(CardSection(query)), query);
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));
         FollowsSelection = false;
