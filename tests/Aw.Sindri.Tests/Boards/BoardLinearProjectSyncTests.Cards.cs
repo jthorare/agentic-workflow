@@ -47,11 +47,11 @@ public sealed partial class BoardLinearProjectSyncTests
         await h.Rebuild();
 
         issues.Clear();
-        issues.Add(Issue(IssueA, "OPS-9", "Build checkout API", "completed"));
+        issues.Add(Issue(IssueA, "WEB-9", "Build checkout API", "completed"));
         _ = (await sync.SyncBoard(board, Token)).Value;
 
         var card = Assert.Single(await h.AllCards());
-        Assert.Equal((made.Id, "OPS-9", "Done"), (card.Id, card.IssueKey, card.Column));
+        Assert.Equal((made.Id, "WEB-9", "Done"), (card.Id, card.IssueKey, card.Column));
     }
 
     [Fact, Trait("Lane", "unit")]
