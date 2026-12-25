@@ -34,7 +34,16 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>What the step's jobs waited for a build slot.</summary>
     public TimeSpan SlotWait { get; set; }
 
-    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken) => Task.FromResult(SlotWait);
+    private int _slotAsks;
+
+    /// <summary>How often the workflow asked for it.</summary>
+    public int SlotAsks => Volatile.Read(ref _slotAsks);
+
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _slotAsks);
+        return Task.FromResult(SlotWait);
+    }
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 
