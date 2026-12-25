@@ -89,20 +89,22 @@ internal sealed partial class ListLinearIssuesService(ILinearIssueFacts facts, I
             return led.Error;
         }
 
-        // why: Linear's own order puts "no priority" (0) last, after low (4)
-        List<LinearIssueRowView> matching =
-        [
-            .. collected.Value
-                .DistinctBy(static i => i.Record, StringComparer.Ordinal)
-                .Where(q.Matches)
-                .OrderBy(PriorityRank)
-                .ThenByDescending(static i => i.UpdatedAt)
-                .ThenBy(static i => i.Record, StringComparer.Ordinal),
-        ];
+        var matching = InOrder(q, collected.Value);
         List<LinearIssueRowView> shown = [.. matching.Skip(offset.Value).Take(q.Limit).Select(i => Annotate(i, viewer.Id, led.Value, q.Scope))];
         var end = offset.Value + shown.Count;
         return new Found(shown, end < matching.Count ? "m" + end.ToString(CultureInfo.InvariantCulture) : null, matching.Count);
     }
+
+    // why: Linear's own order puts "no priority" (0) last, after low (4)
+    private static List<LinearIssueRowView> InOrder(Query q, IEnumerable<LinearIssueRowView> issues) =>
+    [
+        .. issues
+            .DistinctBy(static i => i.Record, StringComparer.Ordinal)
+            .Where(q.Matches)
+            .OrderBy(PriorityRank)
+            .ThenByDescending(static i => i.UpdatedAt)
+            .ThenBy(static i => i.Record, StringComparer.Ordinal),
+    ];
 
     private async ValueTask<Result<Found>> ReadTeams(Query q, LinearSourceFacts source, CancellationToken cancellationToken)
     {
