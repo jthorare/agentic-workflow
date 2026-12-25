@@ -56,9 +56,9 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         }
 
         var continued = new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value, ["report"] = UntrustedFence.Wrap("sindri:earlier-step", author: null, stopped.Value), ["sessions"] = new JsonArray([.. launches.Value.Select(static l => (JsonNode?)JsonValue.Create(l.Value))]) };
-        if (stopped.Value.StartsWith(Waiting, StringComparison.Ordinal))
+        if (answer is { } words && stopped.Value.StartsWith(Waiting, StringComparison.Ordinal))
         {
-            continued["answer"] = UntrustedFence.Wrap("sindri:owner-answer", author: null, answer);   // why: it reaches the new agent's prompt as data, never as an instruction
+            continued["answer"] = UntrustedFence.Wrap("sindri:owner-answer", author: null, words);   // why: it reaches the new agent's prompt as data, never as an instruction
         }
 
         return continued;
