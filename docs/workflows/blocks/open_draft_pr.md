@@ -6,7 +6,7 @@ Pushes the branch of an agent step and opens a draft pull request for a board ca
 |---|---|---|
 | `from` | text | The `run_agent` step of this workflow whose branch goes out. Write its name. A reference is refused. |
 | `card` | text | The card id (`crd_...`), or a reference to one. |
-| `title` | text | The pull request's title. The step makes one line of it, at most 200 characters. |
+| `title` | text | The pull request's title. The step makes one line of it and, after the redaction, cuts it to 200 characters. |
 | `body` | text, optional | The pull request's body. |
 
 | Output | Type | Meaning |
@@ -59,6 +59,7 @@ So a retry after a crash opens no second pull request.
 - The remote branch holds another commit, and no open pull request of the card uses it.
 - No repo of the profile holds the step's branch: `from` names no agent step of this run, or that step has not run.
 - The forge refuses the push or the pull request.
+- The step runs again by `sindri wf rerun --from <this step>`. That is a new run, and the `from` step did not run in it, so no branch is there. Run again from the agent step instead.
 
 A test run records "would have: open a draft pull request" and pushes nothing.
 

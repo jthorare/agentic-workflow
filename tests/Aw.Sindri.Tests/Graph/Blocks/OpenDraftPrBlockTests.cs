@@ -52,8 +52,12 @@ public sealed class OpenDraftPrBlockTests
     }
 
     [Fact]
-    public void A_title_is_cut_at_200_characters() =>
-        Assert.Equal(OpenDraftPrBlock.MaxTitleCharacters, OpenDraftPrBlock.OneLine(new string('x', 500)).Length);
+    public void A_title_is_cut_at_200_characters_and_never_inside_a_character()
+    {
+        Assert.Equal(OpenDraftPrBlock.MaxTitleCharacters, OpenDraftPrBlock.Cut(new string('x', 500)).Length);
+        Assert.Equal(new string('x', 199), OpenDraftPrBlock.Cut(new string('x', 199) + "\U0001F600" + "tail"));
+        Assert.Equal("short", OpenDraftPrBlock.Cut("short"));
+    }
 
     [Fact]
     public async Task The_step_is_the_one_the_workflow_names_never_a_value_of_another_step()

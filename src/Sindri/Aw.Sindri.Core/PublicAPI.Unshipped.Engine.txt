@@ -404,3 +404,4 @@ Aw.Sindri.Core.Forge.IBranchTips.Tip(string! checkout, string! branch, System.Th
 Aw.Sindri.Core.Forge.IBranchTips.Contains(string! checkout, string! tip, string! ancestor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Checks.IPushScan
 Aw.Sindri.Core.Checks.IPushScan.Outgoing(string! checkout, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+static Aw.Sindri.Core.Graph.Blocks.OpenDraftPrBlock.Cut(string! title) -> string!

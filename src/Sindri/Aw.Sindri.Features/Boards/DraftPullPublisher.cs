@@ -164,7 +164,7 @@ internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips 
 
         // why Draft is a constant: this port has no way to open a pull request that is ready, to mark one ready or to merge one
         var opened = await pulls.Open(
-            new OpenPull(source.Repo, source.Remote, target.Value, source.Sha, scrubber.Scrub(ask.Title), scrubber.Scrub(ask.Body), Draft: true, MarkerOf(ask)), cancellationToken).ConfigureAwait(false);
+            new OpenPull(source.Repo, source.Remote, target.Value, source.Sha, OpenDraftPrBlock.Cut(scrubber.Scrub(ask.Title)), scrubber.Scrub(ask.Body), Draft: true, MarkerOf(ask)), cancellationToken).ConfigureAwait(false);
         return opened.IsError ? opened.Error : new DraftPullMade(opened.Value.Link, opened.Value.Number, source.Remote, source.Sha, DraftPullMade.Opened);
     }
 

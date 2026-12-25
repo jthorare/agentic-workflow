@@ -182,6 +182,18 @@ public sealed class DraftPullPublisherTests
         Assert.Equal((Remote, _tip), (_forge.Pushed[0].Branch, _forge.Pushed[0].Sha));
     }
 
+    [Fact]
+    public async Task A_long_title_is_redacted_before_it_is_cut_so_no_part_of_a_secret_is_left()
+    {
+        var made = await Publisher().Publish(_ask with { Title = new string('x', 196) + " hunter2" }, Token);
+
+        Assert.True(made.IsSuccess);
+        var title = Assert.Single(_forge.Opened).Title;
+        Assert.Equal(OpenDraftPrBlock.MaxTitleCharacters, title.Length);
+        Assert.EndsWith(" [r", title, StringComparison.Ordinal);
+        Assert.DoesNotContain("hun", title, StringComparison.Ordinal);
+    }
+
     private sealed class Approved(SindriProfile profile) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>

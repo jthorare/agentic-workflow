@@ -56,14 +56,27 @@ public sealed class OpenDraftPrBlock(IDraftPullPort pulls) : IGraphBlock
     /// <returns>The branch name.</returns>
     public static string BranchOf(BoardCardId card) => "sindri/" + card.Value;
 
-    /// <summary>A title as one line of at most <see cref="MaxTitleCharacters"/> characters: line breaks and other control characters become spaces.</summary>
+    /// <summary>A title as one line: line breaks and other control characters become spaces. It is not cut here, because the cut comes after the redaction (<see cref="Cut"/>).</summary>
     /// <param name="text">The 'title' value.</param>
     /// <returns>The line; empty when the text holds nothing to show.</returns>
     public static string OneLine(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var line = string.Join(' ', string.Concat(text.Select(static c => char.IsControl(c) ? ' ' : c)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return line.Length > MaxTitleCharacters ? line[..MaxTitleCharacters] : line;
+        return string.Join(' ', string.Concat(text.Select(static c => char.IsControl(c) ? ' ' : c)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>A redacted title cut to <see cref="MaxTitleCharacters"/> characters. Cut after the redaction, so no part of a secret is left at the end; a character of two code units is never split.</summary>
+    /// <param name="title">The title, already redacted.</param>
+    /// <returns>The title, or its start.</returns>
+    public static string Cut(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        if (title.Length <= MaxTitleCharacters)
+        {
+            return title;
+        }
+
+        return title[..(char.IsHighSurrogate(title[MaxTitleCharacters - 1]) ? MaxTitleCharacters - 1 : MaxTitleCharacters)];
     }
 
     /// <inheritdoc />
