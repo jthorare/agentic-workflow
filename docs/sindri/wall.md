@@ -17,7 +17,7 @@ With no session running, the Wall says to start one. With sessions running and n
 
 ## A session outside tmux and Rex
 
-It gets a pane with no live output. The pane says where the session runs and that Sindri shows output for sessions in tmux or Rex. A tmux session whose pane Sindri did not find says that instead. A host Sindri could not tell reads "Unknown terminal".
+It gets a pane with no live output. The pane says where the session runs and that Sindri shows output for sessions in tmux or Rex. A tmux session whose pane Sindri has not found yet says that instead. A host Sindri could not tell reads "Unknown terminal".
 
 ## Keyboard Chords (Collision-Free)
 

@@ -60,7 +60,7 @@ public sealed class LiveWallNoOutputPaneTests
     // why: asked of the sentence itself, so the test holds however the pane decides which tmux rows get a socket
     [Fact]
     public void A_tmux_session_whose_pane_was_not_found_is_not_told_to_use_tmux() =>
-        Assert.Equal("tmux · Warp: Sindri can't find this session's tmux pane, so it can't show its output.", Labels.WallNoOutput("tmux", "tmux · Warp"));
+        Assert.Equal("tmux · Warp: Sindri hasn't found this session's tmux pane yet, so it can't show its output.", Labels.WallNoOutput("tmux", "tmux · Warp"));
 
     [Fact]
     public void A_session_with_no_known_host_is_not_called_unknown()

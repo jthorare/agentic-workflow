@@ -24,7 +24,7 @@ internal static partial class Labels
     /// <param name="host">Where the session runs.</param>
     /// <returns>The sentence.</returns>
     internal static string WallNoOutput(string kind, string host) => string.Equals(kind, "tmux", StringComparison.Ordinal)
-        ? host + ": Sindri can't find this session's tmux pane, so it can't show its output."
+        ? host + ": Sindri hasn't found this session's tmux pane yet, so it can't show its output."
         : (string.Equals(host, WallUnknownHost, StringComparison.Ordinal) ? string.Empty : host + ": ")
             + "Sindri can't show this session's output. It shows sessions that run in tmux or Rex, so start the agent in one of those to watch it here.";
 
