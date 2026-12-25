@@ -1510,6 +1510,9 @@ Two kinds of message pick a launch differently:
    agent that a person linked.
 
 To pick between two agents, link the one you want again. Sindri records the pick, also when the card holds that link already.
+The card names the agent that gets the next reply. `sindri board card show` prints `next: ready via terminal to claude-code/<session>`, in the words of
+the card's session link, and adds the run and step for a step's agent. The read has it as `reply.agent`. A reply that was typed answers with the same
+name: `delivered <id> to claude-code/<session>` (`to` in the JSON). A repeated reply id types nothing and names no agent.
 An agent session that links a session the card holds already gets a success with `Changed: false`, and the replies don't move.
 
 A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
