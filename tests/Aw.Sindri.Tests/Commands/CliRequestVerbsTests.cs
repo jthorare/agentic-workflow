@@ -51,7 +51,7 @@ public sealed class CliRequestVerbsTests : IDisposable
 
         var code = await Verbs(api, NoToken).Run(["request", "rescope", "--item", A.FirstItemId.Value, "Split", "the", "work."], Token);
 
-        Assert.Equal((0, $"{A.FirstRequestId.Value} filed; {A.FirstDecisionId.Value} waits for a human (sequence 6)\n"), (code, Out));
+        Assert.Equal((0, $"{A.FirstRequestId.Value} filed; {A.FirstDecisionId.Value} waits for a decision (sequence 6)\n"), (code, Out));
         var call = Assert.Single(api.Calls);
         Assert.Equal(("POST", "session", $$"""{"kind":"rescope","text":"Split the work.","item":"{{A.FirstItemId.Value}}"}"""), (call.Method, call.Headers[SindriHeaders.Caller], call.Body));
     }
