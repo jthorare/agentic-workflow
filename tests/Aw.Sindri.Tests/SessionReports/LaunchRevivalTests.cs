@@ -1,0 +1,74 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+
+namespace Aw.Sindri.Tests.SessionReports;
+
+/// <summary>A lost agent that reports again (issue 6385): shown, and live again only on a person's word.</summary>
+[Lane(TestLane.Unit)]
+public sealed class LaunchRevivalTests
+{
+    private static readonly LaunchSecret _secret = new(FakeLaunchFiles.DefaultProof);
+    private readonly SessionHarness _s = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private LaunchRevival Revival() => new(_s.Files, _s.Liveness, new LaunchViews(_s.Views.Views), _s.Views.Slice.Held, _s.Views.Slice.Store, _s.Views.Slice.Events, _s.Views.Slice.Clock);
+
+    private async Task Lost()
+    {
+        await _s.Started();
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.True(await _s.Events().EndIfSilent(A.FirstLaunchId, Token));
+        await _s.Views.Fold(EventTypes.SessionEnded, new SessionEnded(A.FirstLaunchId, SessionEndReason.Lost, ExitCode: null));
+    }
+
+    private IEnumerable<string> Types => _s.Views.Slice.Store.Events.Select(static e => e.Envelope.Type);
+
+    [Fact]
+    public async Task A_heartbeat_alone_is_noted_once_and_brings_nothing_back()
+    {
+        await Lost();
+
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+
+        Expect.Equal(1, Types.Count(static t => string.Equals(t, EventTypes.LaunchReturned, StringComparison.Ordinal)));
+        Assert.DoesNotContain(EventTypes.LaunchRevived, Types);
+        Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsError);
+    }
+
+    [Fact]
+    public async Task A_person_brings_it_back_and_a_second_loss_is_recorded_again()
+    {
+        await Lost();
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+
+        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+
+        Assert.True(revived.IsSuccess, revived.IsError ? revived.Error.Message : null);
+        Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsSuccess);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.True(await _s.Events().EndIfSilent(A.FirstLaunchId, Token));
+        Expect.Equal(2, Types.Count(static t => string.Equals(t, EventTypes.SessionEnded, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_launch_that_stopped_beating_again_cannot_be_brought_back()
+    {
+        await Lost();
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        _s.Views.Slice.Clock.Advance(LaunchRules.LostAfter);
+
+        await Revival().SweepSilent(Token);
+        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+
+        Assert.True(revived.IsError);
+        Expect.Equal(2, Types.Count(static t => string.Equals(t, EventTypes.LaunchReturned, StringComparison.Ordinal)));
+    }
+}

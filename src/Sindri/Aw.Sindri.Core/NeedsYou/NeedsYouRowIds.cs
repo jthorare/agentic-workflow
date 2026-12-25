@@ -46,4 +46,9 @@ public static class NeedsYouRowIds
     /// <returns>The id.</returns>
     public static NeedsYouRowId WorkflowQuestion(WorkflowRunId run, NodeId node, int? item = null) =>
         NeedsYouRowId.From($"question:{run.Value}:{node.Value}" + (item is { } at ? ":" + at.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty));
+
+    /// <summary>The 'agent-back:' row of a lost launch whose agent reports again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The row id.</returns>
+    public static NeedsYouRowId AgentBack(LaunchId launch) => NeedsYouRowId.From("agent-back:" + launch.Value);
 }
