@@ -15,6 +15,7 @@ internal sealed partial class GitWorktrees
         string[] add = branchExists
             ? ["worktree", "add", "--quiet", request.Path, request.Branch]
             : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
+        request.Adding?.Invoke();
         try
         {
             return await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long; it ends with the caller's cancellation

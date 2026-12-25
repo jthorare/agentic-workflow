@@ -84,7 +84,7 @@ public sealed class LaunchWorktreeTests : IDisposable
         Assert.Equal(SindriErrors.LaunchRepoMissing.Code, cut?.Code);
         Assert.Equal(SindriErrors.LaunchRepoMissing.Code, again?.Code);
         Assert.Contains("kept this tree", again!.Message, StringComparison.Ordinal);
-        Assert.Contains("saved.txt", again.Message, StringComparison.Ordinal);
+        Assert.Contains("untracked", again.Message, StringComparison.Ordinal);
     }
 
     [Fact]

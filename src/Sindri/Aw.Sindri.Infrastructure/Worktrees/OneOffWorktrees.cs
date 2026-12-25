@@ -15,63 +15,71 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// The worktree of a one-off session (agents spec §15.4). The folder comes from the toolkit's 'skills/_shared/worktree-path.sh' (one root per repo), the base is the repo's remote default branch (the local copy of origin/HEAD, no fetch, so as fresh as the last fetch; then origin/main, origin/master, local main, master, and only then HEAD: a main checkout parked on someone's feature branch or a stale commit must not seed a new session, #5511 PR 3), and the checkout is made by
 /// <see cref="IWorktrees"/>, which never forces. A name whose folder or branch exists gets '-2', '-3'. Makes in one repo run one at a time (#3472): the lock is keyed by the repo's git common dir,
 /// which git gives as a real path, so two starts with the same name at once, through a symlink, or from a linked worktree of the same repo, can't both pass the name check and share one checkout.
-/// 'rev-parse --path-format=absolute' needs git 2.31 or later. A make has no fixed time: it is given up when, from the create on, git wrote nothing for <paramref name="quiet"/>, and then the half-made tree and its branch are removed.
+/// 'rev-parse --path-format=absolute' needs git 2.31 or later. A make is given up when, from the 'worktree add' on, git wrote nothing for <paramref name="quiet"/>, or when it is not finished after <paramref name="ceiling"/> (the git folder's downloads are shared by the repo, so other git work there counts as writing). Then the half-made tree and its branch are removed.
 /// </summary>
 /// <param name="worktrees">Makes and removes the checkout.</param>
 /// <param name="environment">Reads one environment variable (AW_TOOLKIT, HOME).</param>
 /// <param name="quiet">How long a make may go on without writing a file; null for 60 s.</param>
-/// <param name="ceiling">How long the checkout may take in all; null for 30 min.</param>
+/// <param name="ceiling">How long the checkout may take in all, looked at once per quiet time; null for 30 min.</param>
 internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment, TimeSpan? quiet = null, TimeSpan? ceiling = null) : IOneOffWorktrees
 {
     private const int Attempts = 20;
     private static readonly string[] _baseRefs = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
     private static readonly TimeSpan _scriptBudget = TimeSpan.FromSeconds(10);
     private readonly TimeSpan _quiet = quiet ?? TimeSpan.FromSeconds(60);
-    internal TimeSpan Ceiling { get; } = ceiling ?? TimeSpan.FromMinutes(30);
+    private readonly TimeSpan _ceiling = ceiling ?? TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _repoLocks = new(StringComparer.Ordinal);
 
     public async ValueTask<Result<OneOffWorktree>> Make(string repoPath, string name, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var written = new StrongBox<string[]?>();
+        var written = new StrongBox<Watched?>();
         var making = MakeOne(repoPath, name, written, limit.Token);
+        var stopped = string.Empty;
         try
         {
-            await StopWhenQuiet(making, written, limit).ConfigureAwait(false);
+            stopped = await StopWhenQuiet(making, written, limit).ConfigureAwait(false);
             return await making.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return SindriErrors.WorktreeGitFailed.With(string.Create(CultureInfo.InvariantCulture, $"no file was written for {_quiet.TotalSeconds} s, so it was stopped and nothing was left behind (fix: start it again)"));
+            return SindriErrors.WorktreeGitFailed.With($"{stopped}, so it was stopped and nothing was left behind (fix: start it again)");
         }
     }
 
     /// <summary>
-    /// Waits for the make, and cancels it once the folders git writes in hold as many bytes as a <see cref="_quiet"/> ago. One walk of them per <see cref="_quiet"/>. The time counts from the create on, also while the tree's
-    /// folder is still missing, as a 'worktree add' can hang before it makes one. Before that the make waits for another one in the repo, or runs git calls that have their own limit.
+    /// Waits for the make, and cancels it once the folders git writes in hold as many bytes as a <see cref="_quiet"/> ago, or the <see cref="_ceiling"/> has passed. One walk of them per <see cref="_quiet"/>. Both count from the 'worktree add' on, also while the tree's
+    /// folder is still missing, as an add can hang before it makes one. Before that the make waits for another one in the repo, or runs git calls that have their own limit.
     /// </summary>
-    private async Task StopWhenQuiet(Task making, StrongBox<string[]?> written, CancellationTokenSource limit)
+    /// <returns>Why it cancelled the make; empty when it did not.</returns>
+    private async Task<string> StopWhenQuiet(Task making, StrongBox<Watched?> written, CancellationTokenSource limit)
     {
         long? before = null;
         while (await Task.WhenAny(making, Task.Delay(_quiet, limit.Token)).ConfigureAwait(false) != making)
         {
             if (limit.IsCancellationRequested)
             {
-                return;   // the caller left: the make ends by itself
+                break;   // the caller left: the make ends by itself
             }
 
-            long? now = written.Value is { } folders ? folders.Sum(static f => WorktreeSizeCache.Walk(f, CancellationToken.None) ?? 0) + (Directory.Exists(folders[0]) ? 1 : 0) : null;   // 0: not there, or files went away under the walk; 1: the tree's new folder counts as written
-            if (now is not null && now == before)
+            var watched = written.Value;
+            long? now = watched is null ? null : watched.Folders.Sum(static f => WorktreeSizeCache.Walk(f, CancellationToken.None) ?? 0) + (Directory.Exists(watched.Folders[0]) ? 1 : 0);   // 0: not there, or files went away under the walk; 1: the tree's new folder counts as written
+            var over = watched is not null && Stopwatch.GetElapsedTime(watched.Since) >= _ceiling;
+            if (over || (now is not null && now == before))
             {
                 await limit.CancelAsync().ConfigureAwait(false);
-                return;
+                return over
+                    ? string.Create(CultureInfo.InvariantCulture, $"the checkout was not finished in {_ceiling.TotalSeconds} s")
+                    : string.Create(CultureInfo.InvariantCulture, $"no file was written for {_quiet.TotalSeconds} s");
             }
 
             before = now;
         }
+
+        return string.Empty;
     }
 
-    private async Task<Result<OneOffWorktree>> MakeOne(string repoPath, string name, StrongBox<string[]?> written, CancellationToken cancellationToken)
+    private async Task<Result<OneOffWorktree>> MakeOne(string repoPath, string name, StrongBox<Watched?> written, CancellationToken cancellationToken)
     {
         var repo = await GitProcess.Run(repoPath, ["rev-parse", "--path-format=absolute", "--git-common-dir", "HEAD"], cancellationToken).ConfigureAwait(false);
         var lines = repo.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -107,7 +115,7 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
         return head;
     }
 
-    private async ValueTask<Result<OneOffWorktree>> MakeLocked((string Path, string GitFolder) repo, string head, string name, StrongBox<string[]?> written, CancellationToken cancellationToken)
+    private async ValueTask<Result<OneOffWorktree>> MakeLocked((string Path, string GitFolder) repo, string head, string name, StrongBox<Watched?> written, CancellationToken cancellationToken)
     {
         var repoPath = repo.Path;
         for (var attempt = 1; attempt <= Attempts; attempt++)
@@ -125,13 +133,17 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
                 continue;
             }
 
-            written.Value = [path.Value, Path.Combine(repo.GitFolder, "lfs"), Path.Combine(repo.GitFolder, "objects", "pack")];   // why: git-lfs and a partial clone download into the git folder before a file reaches the tree
-            var made = await worktrees.Create(new WorktreeRequest(repoPath, head, candidate, path.Value), cancellationToken).ConfigureAwait(false);
+            string[] folders = [path.Value, Path.Combine(repo.GitFolder, "lfs"), Path.Combine(repo.GitFolder, "objects", "pack")];   // why: git-lfs and a partial clone download into the git folder before a file reaches the tree
+            var request = new WorktreeRequest(repoPath, head, candidate, path.Value) { Adding = () => written.Value = new Watched(folders, Stopwatch.GetTimestamp()) };
+            var made = await worktrees.Create(request, cancellationToken).ConfigureAwait(false);
             return made.IsError ? made.Error : new OneOffWorktree(made.Value.Path, made.Value.Branch);
         }
 
         return SindriErrors.WorktreeConflict.With($"{name} and its {Attempts} numbered forms all exist in {repoPath}");
     }
+
+    /// <summary>The folders a running 'worktree add' writes in, and when it began.</summary>
+    private sealed record Watched(string[] Folders, long Since);
 
     public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) => worktrees.Remove(path, cancellationToken);
 
