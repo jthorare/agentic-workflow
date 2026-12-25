@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace Aw.Sindri.Ui.Phone.Views;
+namespace Aw.Sindri.Ui.Phone.Layout;
 
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>

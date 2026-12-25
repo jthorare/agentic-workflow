@@ -5,9 +5,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
-using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Views.Controls;
 

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <UserControl.Styles>
@@ -24,7 +25,7 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
       <!-- As high as its button from the start, so that nothing under it moves when the button shows. -->
-      <v:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
+      <l:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
         <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
         <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
           <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
@@ -33,7 +34,7 @@
             <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
           </Panel>
         </Button>
-      </v:BesideOrUnder>
+      </l:BesideOrUnder>
     </Border>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">
     <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">

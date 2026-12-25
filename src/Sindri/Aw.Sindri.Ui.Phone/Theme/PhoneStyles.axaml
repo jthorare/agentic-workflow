@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="using:Aw.Sindri.Ui.Phone.Views">
+        xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+        xmlns:l="using:Aw.Sindri.Ui.Phone.Layout">
   <!-- The phone's look (proof: the approved mockups). Every touch target is 44 or taller. Colours are the desktop's Brush.* tokens. -->
   <Style Selector="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
@@ -218,10 +219,10 @@
   <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
   <Style Selector="Border.banner.error TextBlock.banner-words"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
   <!-- The terminal's sentence and its buttons stop growing where the banner's do: over them is the terminal. -->
-  <Style Selector="DockPanel.terminal v|BesideOrUnder > TextBlock">
+  <Style Selector="DockPanel.terminal l|BesideOrUnder > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
   </Style>
-  <Style Selector="DockPanel.terminal v|BesideOrUnder :is(Button)">
+  <Style Selector="DockPanel.terminal l|BesideOrUnder :is(Button)">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
   </Style>
   <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
