@@ -54,6 +54,23 @@ public abstract class LaunchFilesContract
         Expect.True(files.Verify(A.FirstLaunchId, new LaunchSecret("p-1")).IsError);
     }
 
+    /// <summary>A waiting line's sequence reads back until it is forgotten, one way or the other.</summary>
+    [Fact]
+    public void MarkWaitingNoted_is_read_back_until_it_is_taken_back_or_the_launch_is_forgotten()
+    {
+        var files = Create();
+        Expect.True(files.WaitingNoted(A.FirstLaunchId) is null);
+
+        files.MarkWaitingNoted(A.FirstLaunchId, 41);
+        var recorded = files.WaitingNoted(A.FirstLaunchId);
+        files.MarkWaitingNoted(A.FirstLaunchId, sequence: null);
+        var taken = files.WaitingNoted(A.FirstLaunchId);
+        files.MarkWaitingNoted(A.FirstLaunchId, 0);
+        files.Forget(A.FirstLaunchId);
+
+        Expect.Equal((41L, true, true), (recorded!.Value, taken is null, files.WaitingNoted(A.FirstLaunchId) is null));
+    }
+
     /// <summary>A re-prompt that was recorded reads back with its time, and Forget clears it.</summary>
     [Fact]
     public void MarkNudged_is_read_back_by_NudgedAt_until_the_launch_is_forgotten()
