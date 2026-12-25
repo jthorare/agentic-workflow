@@ -14,6 +14,8 @@ internal sealed partial class ShellViewModel
         Palette.Close();
         Shortcuts.Close();
         QuickAdd.Close();
+        NewAgent.Close();
+        Mate.Close();
     }
 
     internal bool OfferFirstTour() => State == ShellState.Normal && !IsSheetOpen && !IsTourBlockedByLayer() && Tour.OpenIfFirstRun();
