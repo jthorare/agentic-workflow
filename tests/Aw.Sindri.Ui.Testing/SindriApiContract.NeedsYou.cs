@@ -30,6 +30,24 @@ public abstract partial class SindriApiContract
         Expect.Equal((true, (long)served["asOf"]!["cursor"]!, (long)served["asOf"]!["ledgerHead"]!), (list.AsOf.Stalled, list.AsOf.Cursor, list.AsOf.LedgerHead));
     }
 
+    // #2953: an unchanged answer is the same list and a changed one a new one; the plain read always gives a new one.
+    [Fact]
+    public async Task NeedsYou_unchanged_answers_the_same_list_and_a_change_a_new_one()
+    {
+        var server = new FakeSindriApi();
+        var api = Reach(server);
+
+        var first = (await api.NeedsYouIfChanged(_api, Token)).Value;
+        var again = (await api.NeedsYouIfChanged(_api, Token)).Value;
+        var plain = (await api.NeedsYou(_api, Token)).Value;
+        server.NeedsYouView = RouteAnswer.Api("needs-you", "after-decide");
+        var changed = (await api.NeedsYouIfChanged(_api, Token)).Value;
+
+        Expect.True(ReferenceEquals(first, again));
+        Expect.True(!ReferenceEquals(first, plain));
+        Expect.True(!ReferenceEquals(first, changed));
+    }
+
     [Fact]
     public async Task Decide_conflict_is_a_problem_not_an_exception()
     {

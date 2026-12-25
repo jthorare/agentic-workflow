@@ -1,3 +1,4 @@
+using System.Buffers;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Controls;
@@ -7,6 +8,9 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>A session that ended recently (collector spec CU-1): what it was, when it ended and the command that resumes it, with Copy.</summary>
 internal sealed class EndedSessionViewModel : ObservableObject
 {
+    // The characters every POSIX shell reads as themselves; a word with any other one is single-quoted.
+    private static readonly SearchValues<char> _plain = SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-");
+
     private readonly IClipboard _clipboard;
     private readonly TimeProvider _clock;
     private int _copies;
@@ -35,10 +39,13 @@ internal sealed class EndedSessionViewModel : ObservableObject
     /// <summary>"ended 4m ago".</summary>
     public string EndedText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>The resume command, its arguments joined by spaces (an argument with whitespace or a quote is single-quoted), or "no resume command".</summary>
+    /// <summary>The resume command as the row shows it: its arguments joined by spaces (an argument with a sign the shell reads is single-quoted), or "no resume command".</summary>
     public string ResumeText { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>The text Copy puts on the clipboard; empty when there is no resume command.</summary>
+    /// <summary>
+    /// The line Copy puts on the clipboard: "cd &lt;the session's folder&gt; &amp;&amp; &lt;the command&gt;" when the folder is served, because an agent such as Claude Code finds a session
+    /// by the folder it ran in (#6565); else the command alone. Empty when there is no resume command.
+    /// </summary>
     public string ResumeCommand { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when there is a command to copy.</summary>
@@ -66,8 +73,9 @@ internal sealed class EndedSessionViewModel : ObservableObject
         TitleText = ended.Session.ProviderLabel + " · " + (ended.Session.Title is { Length: > 0 } title ? title : ended.Session.Repo is { Length: > 0 } repo ? repo + "/" + id8 : id8);
         RepoText = ended.Session.Repo is { Length: > 0 } name ? name : Labels.EmptyCell;
         EndedText = Labels.EndedAgo(_clock.GetUtcNow() - ended.EndedAt);
-        ResumeCommand = ended.Resume is { Count: > 0 } argv && !argv.Any(a => a.Any(char.IsControl)) ? string.Join(' ', argv.Select(Quote)) : string.Empty;
-        ResumeText = ResumeCommand.Length > 0 ? ResumeCommand : Labels.NoResumeCommand;
+        var command = Command(ended.Resume, ended.Cwd);
+        ResumeCommand = command.Length > 0 && ended.Cwd is { Length: > 0 } cwd ? "cd " + Quote(cwd) + " && " + command : command;
+        ResumeText = command.Length > 0 ? command : Labels.NoResumeCommand;
         Name = TitleText + ", " + EndedText + ", " + ResumeText;
         OnChanged(nameof(CanCopy));
         OnChanged(nameof(CopyName));
@@ -105,7 +113,11 @@ internal sealed class EndedSessionViewModel : ObservableObject
         }
     }
 
-    // POSIX single quotes, only around an argument that holds whitespace or a quote (an embedded ' becomes '\'').
-    private static string Quote(string argument) =>
-        argument.Any(c => char.IsWhiteSpace(c) || c is '\'' or '"') ? "'" + argument.Replace("'", "'\\''", StringComparison.Ordinal) + "'" : argument;
+    // The argv as one shell line; empty when there is none, or when an argument or the folder holds a control character (a line break in a pasted line would run its rest).
+    private static string Command(IReadOnlyList<string>? argv, string? cwd) =>
+        argv is { Count: > 0 } && !argv.Append(cwd ?? string.Empty).Any(static a => a.Any(char.IsControl)) ? string.Join(' ', argv.Select(Quote)) : string.Empty;
+
+    // POSIX single quotes around every word that is empty or holds a character the shell could read (a space, $, ;, &, a quote: an embedded ' becomes '\'').
+    private static string Quote(string word) =>
+        word.Length > 0 && !word.AsSpan().ContainsAnyExcept(_plain) ? word : "'" + word.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 }

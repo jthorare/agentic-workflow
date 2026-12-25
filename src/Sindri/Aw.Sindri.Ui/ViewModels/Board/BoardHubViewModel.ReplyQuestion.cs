@@ -28,7 +28,7 @@ internal sealed partial class BoardHubViewModel
     {
         if (!_replySending && ReplyChoices.Any(c => string.Equals(c.Value, choice.Value, StringComparison.Ordinal)))
         {
-            await Deliver(choice.Value, cancellationToken).ConfigureAwait(true);
+            await Deliver(choice.Value, chosen: true, cancellationToken).ConfigureAwait(true);
         }
     }
 }

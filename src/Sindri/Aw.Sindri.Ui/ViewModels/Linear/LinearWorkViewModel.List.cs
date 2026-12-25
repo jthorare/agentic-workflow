@@ -53,11 +53,6 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>"Updating issues… 412 of 1,000" while the feed re-reads; empty otherwise.</summary>
     public string UpdatingText => _list is { } list && string.Equals(list.Feed.State, "rereading", StringComparison.Ordinal) ? Labels.LinearUpdating(list.Feed.Reread) : string.Empty;
 
-    /// <summary>"Linear sync failing since 22:05 (SND-LINEAR-010)" while the feed fails; empty otherwise.</summary>
-    public string FeedText => _list is { } list && string.Equals(list.Feed.State, "failing", StringComparison.Ordinal)
-        ? Labels.LinearFeedFailing(list.Feed.LastSyncedAt is { } at ? Clock(at) : string.Empty, list.Feed.Code ?? string.Empty)
-        : string.Empty;
-
     /// <summary>True when the last read could not reach the API (the rows shown are the last good ones).</summary>
     public bool IsSindriDown { get; private set => Set(ref field, value); }
 
@@ -139,12 +134,19 @@ internal sealed partial class LinearWorkViewModel
     private void Added(bool mine, LinearIssueList page)
     {
         var added = page.Rows.Select(Row).ToList();
-        (mine ? Mine : Teams).Append(added, page.Total);
+        var group = mine ? Mine : Teams;
+        group.Append(added, page.Total);
+        EnrichStrip();   // the page can hold an issue the card shows
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
-        if (added.Count > 0)
+        if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
         {
-            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
+        }
+        else if (!HasMore && added.Count > 0)
+        {
+            // the button goes with the last page: the card's row of the first new issue takes the focus, and the page stays
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false, keepPlace: true));
         }
     }
 
@@ -188,6 +190,7 @@ internal sealed partial class LinearWorkViewModel
             Missed();
         }
         (_mineNext, _teamsNext) = (mine.Next, teams.Next);
+        ListEachOnce();   // a first answer can turn Connect Linear off, and the card's issues with it
         foreach (var row in mine.Rows.Concat(teams.Rows))
         {
             OfferFrom(row);
