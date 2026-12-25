@@ -101,7 +101,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
 
         if (sent.IsError)
         {
-            return await Conflicted(command.Key, sent.Error, probe, set, hidden, ct).ConfigureAwait(false);
+            return await Conflicted(command.Key, sent.Error, (probe, set), hidden, ct).ConfigureAwait(false);
         }
 
         await Warned(output, sent.Value.Value.Warning).ConfigureAwait(false);
@@ -109,12 +109,12 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
     }
 
     // the refusal, then for a title or a description Linear's text as it is now and the way on
-    private async Task<int> Conflicted(string key, Error refusal, Dictionary<string, JsonElement> probe, Dictionary<string, JsonElement> set, bool hidden, CancellationToken ct)
+    private async Task<int> Conflicted(string key, Error refusal, (Dictionary<string, JsonElement> Probe, Dictionary<string, JsonElement> Set) edit, bool hidden, CancellationToken ct)
     {
         var exit = await Refused(output, refusal).ConfigureAwait(false);
         if (LinearEditConflict.Concerns(refusal))
         {
-            var now = await Send(key, probe, set, ct).ConfigureAwait(false);
+            var now = await Send(key, edit.Probe, edit.Set, ct).ConfigureAwait(false);
             if (now.IsError && LinearEditConflict.Help(now.Error, hidden) is { } help)
             {
                 await output.Notice(help).ConfigureAwait(false);
