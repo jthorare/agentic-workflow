@@ -289,12 +289,28 @@ public sealed class PhoneWallTests
 
         wall.Keep(picture: true);
         wall.Shown(on: false);
-        Assert.Equal("Ended", Assert.Single(wall.Panes).State);
+        Assert.Equal(string.Empty, Assert.Single(wall.Panes).State);
         wall.Keep(picture: false);
         wall.Shown(on: true);
 
         Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
         Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_after_the_link_went_puts_no_line_over_the_pictures()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        wall.Keep(picture: true);
+        wall.Shown(on: false);
+
+        _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        await wall.Refresh(Cancel);
+
+        Assert.Equal(string.Empty, wall.Message);
     }
 
     [Fact]

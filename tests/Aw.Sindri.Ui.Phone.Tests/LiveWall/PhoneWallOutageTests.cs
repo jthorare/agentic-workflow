@@ -13,27 +13,37 @@ namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 [Trait("Lane", "unit")]
 public sealed class PhoneWallOutageTests : IDisposable
 {
-    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true));
+    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true));
     private readonly List<FakeTerminal> _opened = [];
     private readonly PhoneWallViewModel _wall;
+    private bool _made;
 
     public PhoneWallOutageTests()
     {
-        _wall = new PhoneWallViewModel(
-            static _ => Task.FromResult<Result<SessionList>>(new SessionList([Session("a"), Session("b")], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-            _ =>
-            {
-                var terminal = new FakeTerminal();
-                _opened.Add(terminal);
-                return terminal;
-            },
-            _rig.Clock);
+        _wall = Wall();
         _rig.Tabs =
         [
-            new PhoneTabKind("Wall", _ => _wall, static () => new object()),
+            // the first computer's wall is the one the tests watch; another computer gets its own
+            new PhoneTabKind("Wall", _ => _made ? Wall() : First(), static () => new object()),
             new PhoneTabKind("Other", static _ => new Other(), static () => new object()),
         ];
     }
+
+    private PhoneWallViewModel First()
+    {
+        _made = true;
+        return _wall;
+    }
+
+    private PhoneWallViewModel Wall() => new(
+        static _ => Task.FromResult<Result<SessionList>>(new SessionList([Session("a"), Session("b")], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+        _ =>
+        {
+            var terminal = new FakeTerminal();
+            _opened.Add(terminal);
+            return terminal;
+        },
+        _rig.Clock);
 
     private int Streaming => _opened.Count(static t => !t.Closed);
 
@@ -48,8 +58,8 @@ public sealed class PhoneWallOutageTests : IDisposable
 
         Assert.Same(pane, Assert.Single(_wall.Panes));
         Assert.Equal(0, Streaming);
-        Assert.Equal(PhoneTone.Neutral, pane.Tone);
-        Assert.All(_wall.Pills, static pill => Assert.Equal(PhoneTone.Neutral, pill.Tone));
+        Assert.Equal((PhoneTone.Neutral, string.Empty), (pane.Tone, pane.State));
+        NoDotSaysLive();
     });
 
     [Fact]
@@ -88,6 +98,7 @@ public sealed class PhoneWallOutageTests : IDisposable
         home.Tab = "Wall";
 
         Assert.Empty(_wall.Panes);
+        NoDotSaysLive();
         await Back(home);
         Assert.Equal((1, 1), (_wall.Panes.Count, Streaming));
     });
@@ -102,6 +113,8 @@ public sealed class PhoneWallOutageTests : IDisposable
         _rig.Clock.Advance(TimeSpan.FromMinutes(1));
         _ = Assert.Single(_opened);
         await _rig.App.Return();
+        Assert.False(home.IsLive);
+        NoDotSaysLive();
 
         await Back(home);
         Assert.Equal((1, 2), (Streaming, _opened.Count));
@@ -117,6 +130,29 @@ public sealed class PhoneWallOutageTests : IDisposable
         await _rig.Until(() => _wall.Panes.Count == 0);
         Assert.Equal(0, Streaming);
     });
+
+    [Fact]
+    public void Another_computer_chosen_while_the_first_is_away_never_shows_its_picture() => Flow(async home =>
+    {
+        var first = Assert.Single(_wall.Panes);
+        await _rig.Known(PhoneRig.Work);
+        await Drop(home);
+
+        await home.OpenComputers.Run();
+        await _rig.Tap(row: 1);
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel next && next.Computer == PhoneRig.Work && next.IsLive, clock: true);
+
+        Assert.Empty(_wall.Panes);
+        var other = Assert.IsType<PhoneWallViewModel>(_rig.On<HomeViewModel>().Pages[0].Model);
+        Assert.NotSame(_wall, other);
+        Assert.DoesNotContain(first, other.Panes);
+    });
+
+    private void NoDotSaysLive()
+    {
+        Assert.NotEmpty(_wall.Pills);
+        Assert.All(_wall.Pills, static pill => Assert.Equal(PhoneTone.Neutral, pill.Tone));
+    }
 
     private async Task Drop(HomeViewModel home)
     {

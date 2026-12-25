@@ -8,11 +8,14 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
@@ -96,10 +99,12 @@ public sealed class PhoneWallViewTests
             Assert.Contains(window.GetVisualDescendants().OfType<Ellipse>(), dot => ReferenceEquals(Green(window), dot.Fill));
             var sent = terminals.Sent.Count;
             Assert.True(sent > 0, "a live terminal takes the key");
+            var places = drawn.Select(p => p.TranslatePoint(default, window)).ToList();
 
             wall.Keep(picture: true);
             wall.Shown(on: false);
             await Settle();
+            Assert.Equal(places, drawn.Select(p => p.TranslatePoint(default, window)));
             await Type(window, "b");
 
             Assert.Equal(sent, terminals.Sent.Count);
@@ -107,6 +112,61 @@ public sealed class PhoneWallViewTests
             Assert.Equal(drawn, window.GetVisualDescendants().OfType<TerminalPaneControl>().Where(static p => p.IsEffectivelyVisible));
             Assert.All(window.GetVisualDescendants().OfType<Ellipse>(), dot => Assert.NotSame(Green(window), dot.Fill));
             FrameFile.Save(window, "phone-wall-away-" + name);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task A_picture_offers_no_retry_of_its_own_and_nothing_moves() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var terminals = new FakeTerminals();
+            _ = terminals.Add(closeCode: 4019);
+            SessionRowView[] sessions = [Session("sample-api", "running")];
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(1, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target => new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), target));
+            var window = new Window { Width = 381, Height = 678, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            await Settle();
+            var retry = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) && b.IsEffectivelyVisible);
+            var pane = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+            var place = pane.TranslatePoint(default, window);
+
+            wall.Keep(picture: true);
+            wall.Shown(on: false);
+            await Settle();
+
+            Assert.Equal(0, retry.Opacity);
+            Assert.Equal(place, pane.TranslatePoint(default, window));
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task In_the_frame_of_the_computer_the_picture_is_dimmed_and_the_keyboard_goes(int width, int height) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("8-live-wall"));
+            var window = new Window { Width = width, Height = height, Content = new HomeView { DataContext = home } };
+            window.Show();
+            await Settle();
+            await Type(window, "a");
+            _ = Assert.IsType<TextBox>(window.FocusManager?.GetFocusedElement());
+
+            home.Follow(LinkState.Reconnecting(1));
+            await Settle();
+
+            var page = window.GetVisualDescendants().OfType<DockPanel>().Single(static d => d.Name == "TabPage");
+            Assert.Equal((false, 0.4), (page.IsEffectivelyEnabled, page.Opacity));
+            Assert.Contains(page.GetVisualDescendants().OfType<TerminalPaneControl>(), static p => p.IsEffectivelyVisible);
+            Assert.Null(window.FocusManager?.GetFocusedElement());
             window.Close();
             return true;
         },
