@@ -71,10 +71,10 @@ public sealed partial class CardReplyServiceTests
         Assert.True(typo.IsError);
     }
 
-    private static async Task<Result<CardAgentSeat>> Seat(World w, bool live = true) =>
-        await new GetCardAgentService(new OneCard(), Seats(w, live)).Handle(new GetCardAgentRequest(_card.Value), Token);
+    private static async Task<Result<CardAgentSeat>> Seat(World w, bool live = true, string? session = null) =>
+        await new GetCardAgentService(new OneCard(session), Seats(w, live)).Handle(new GetCardAgentRequest(_card.Value), Token);
 
     // why: a card with no agent never reaches the run store, the ledger or the event factory
     private static CardSeats Seats(World w, bool live) =>
-        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live), w.Files);
+        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live, w.Views), w.Files);
 }
