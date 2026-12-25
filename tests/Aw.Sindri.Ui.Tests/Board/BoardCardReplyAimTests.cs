@@ -169,6 +169,36 @@ public sealed class BoardCardReplyAimTests
         Assert.Equal("Couldn't load replies: Sindri did not answer", hub.ReplyStatusText);
     }
 
+    [Fact]
+    public async Task The_note_of_a_delivered_choice_does_not_hide_an_agent_that_took_over_later()
+    {
+        var hub = await Typed("agent-1");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"], FreeText: true));
+        await hub.LoadReplies(Token);
+        await hub.ChooseReply(hub.ReplyChoices[0], Token);
+        Assert.Equal("Reply delivered.", hub.ReplyStatusText);
+
+        await Read(hub, "ready", "agent-2");
+
+        Assert.Equal(Another, hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task A_good_read_takes_the_load_failure_away_and_the_ask_shows_again()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        await hub.SendReply(Token);
+        _server.CardRepliesError = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer");
+        await hub.LoadReplies(Token);
+        Assert.Equal("Couldn't load replies: Sindri did not answer", hub.ReplyStatusText);
+
+        _server.CardRepliesError = null;
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(TapAgain, hub.ReplyStatusText);
+    }
+
     private async Task<BoardHubViewModel> Typed(string target, params string[] others)
     {
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
