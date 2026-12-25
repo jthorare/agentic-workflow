@@ -234,4 +234,6 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.Parked.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Parked.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.DecisionsSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.BoardCardView.DecisionsSince.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

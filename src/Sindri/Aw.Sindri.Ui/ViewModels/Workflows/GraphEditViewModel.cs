@@ -13,7 +13,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
     private static readonly string[] _watchedNames =
     [
         nameof(CanEdit), nameof(CanAdd), nameof(CanRemove), nameof(CanConnect), nameof(Groups), nameof(Targets), nameof(ReloadPromptText), nameof(HasReloadPrompt), nameof(FailureText), nameof(HasFailure),
-        nameof(IsAdding), nameof(IsConnecting), nameof(IsConfirmingRemove), nameof(ConfirmText), nameof(SheetOpen), nameof(SheetOpenText),
+        nameof(IsAdding), nameof(IsConnecting), nameof(IsPickingExit), nameof(Exits), nameof(IsConfirmingRemove), nameof(ConfirmText), nameof(SheetOpen), nameof(SheetOpenText),
     ];
 
     private readonly RunsViewModel _runs;
@@ -101,7 +101,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
     }
 
     /// <summary>Set by the page: opens the editor sheet on a new step (the block, the id it gets, the node it follows). Nothing is sent until the sheet's Save.</summary>
-    internal Action<WorkflowBlock, string, string?>? OpenNewStep { get; set; }
+    internal Action<WorkflowBlock, string, string?, string?>? OpenNewStep { get; set; }
 
     /// <summary>Starts a step of a block: the editor sheet opens on its settings, pre-filled with the block's example, placed after the selected node when one is selected. Nothing is sent; Save in the sheet sends one add_node.</summary>
     /// <param name="block">The block.</param>
@@ -116,7 +116,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
 
         var after = _runs.Graph?.SelectedId;
         SetMode(Mode.None);
-        OpenNewStep?.Invoke(block, FreshId(block.Type), after);
+        await ByExit(exit => Open(block, after, exit), cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>Asks to remove the selected node: the confirm names it, nothing is sent yet.</summary>
@@ -161,7 +161,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
             return;
         }
 
-        await Send(() => Editor.Connect(from, id, output: null, cancellationToken), cancellationToken).ConfigureAwait(true);
+        await ByExit(exit => Send(() => Editor.Connect(from, id, exit, cancellationToken), cancellationToken), cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>Closes the picker, the target list or the confirm.</summary>
@@ -261,7 +261,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
     // another node was selected: a list or confirm open for the old one is closed
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(WorkflowGraphViewModel.SelectedId), StringComparison.Ordinal) && _mode is Mode.Connect or Mode.Remove)
+        if (string.Equals(e.PropertyName, nameof(WorkflowGraphViewModel.SelectedId), StringComparison.Ordinal) && _mode is Mode.Connect or Mode.Remove or Mode.Exit)
         {
             _mode = Mode.None;
         }
