@@ -33,7 +33,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<IStartedSessions>(static sp => new StartedSessions(sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<EventFactory>()))   // the start and the worktree remove share it (A7)
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
-            .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()), sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))   // issue 5895
+            .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<LauncherOptions>().Home), sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))   // issue 5895
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
             .AddSingleton<ILaunchTerminal>(static sp => new TmuxLaunchTerminal(sp.GetRequiredService<TmuxSessionHost>()))   // issue 6168
             .AddSingleton<NoSessionHost>()
@@ -48,7 +48,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddScoped<ILaunchProbes, LaunchProbeRecorder>()
             .AddScoped<LaunchStopEnd>()
             .AddSingleton(_ => Options(environment, settings))
-            .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS())))
+            .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS()), sp.GetService<ISlotWaits>(), sp.GetService<TimeProvider>()))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
             .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())

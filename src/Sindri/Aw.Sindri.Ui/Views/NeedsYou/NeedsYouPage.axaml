@@ -30,8 +30,13 @@
             <TextBlock x:Name="NeedsYouInboxTitle" Classes="detail-title" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
             <TextBlock x:Name="NeedsYouInboxCount" Grid.Column="1" Classes="caption muted" Text="{Binding CountText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding CountText}" />
           </Grid>
-          <TextBlock x:Name="NeedsYouInboxBanner" Grid.Row="1" Classes="caption" Text="{Binding Banner}" IsVisible="{Binding HasBanner}" Margin="16,0,16,8"
-                     TextWrapping="Wrap" AutomationProperties.Name="{Binding Banner}" />
+          <StackPanel x:Name="NeedsYouInboxBannerRow" Grid.Row="1" IsVisible="{Binding HasBanner}" Margin="16,0,16,8" Spacing="6">
+            <TextBlock x:Name="NeedsYouInboxBanner" Classes="caption" Text="{Binding Banner}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Banner}" />
+            <Panel IsVisible="{Binding HasRebuild}" HorizontalAlignment="Left">
+              <ctl:CommandControl x:Name="NeedsYouBannerRebuild" DataContext="{Binding BannerRebuild}" />
+            </Panel>
+            <Button x:Name="NeedsYouBannerRetry" Content="{Binding RetryText}" IsVisible="{Binding ShowBannerRetry}" Click="OnBannerRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+          </StackPanel>
           <Button x:Name="NeedsYouInboxHeld" Grid.Row="2" Classes="held-pill" Click="OnShowHeld" IsVisible="{Binding HasHeld}" HorizontalAlignment="Center" Margin="0,0,0,8"
                   AutomationProperties.Name="{Binding HeldText}">
             <TextBlock Classes="caption" Text="{Binding HeldText}" />
@@ -86,7 +91,12 @@
                           AutomationProperties.Name="{Binding Card.OpenPrText}">
                     <TextBlock Classes="caption muted" Text="{Binding Card.OpenPrText}" AutomationProperties.AccessibilityView="Raw" />
                   </Button>
-                  <SelectableTextBlock x:Name="NeedsYouCardPrFailed" Classes="caption" Text="{Binding PrLaunch.FailedText}" IsVisible="{Binding PrLaunch.Failed}" TextWrapping="Wrap" AutomationProperties.Name="{Binding PrLaunch.FailedText}" />
+                  <Grid x:Name="NeedsYouCardPrFailedRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding PrLaunch.Failed}">
+                    <SelectableTextBlock x:Name="NeedsYouCardPrFailed" Classes="caption" Text="{Binding PrLaunch.FailedText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding PrLaunch.FailedText}" />
+                    <Button x:Name="NeedsYouCardPrCopyLink" Grid.Column="1" Classes="copy" Click="OnCopyPrLink" IsVisible="{Binding PrLaunch.HasFailedUrl}" VerticalAlignment="Center" AutomationProperties.Name="{Binding PrCopy.Announcement}">
+                      <TextBlock Classes="caption" Text="{Binding PrCopy.Label}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                  </Grid>
                   <Button x:Name="NeedsYouCardItem" Classes="row-title" Click="OnItem" IsVisible="{Binding Card.CanOpenItem}" HorizontalAlignment="Left"
                           AutomationProperties.Name="{Binding OpenItemWord}">
                     <TextBlock Classes="caption muted" Text="{Binding OpenItemWord}" AutomationProperties.AccessibilityView="Raw" />
@@ -137,7 +147,7 @@
                 <Button x:Name="NeedsYouCardRun" Classes="command-control primary" Content="{Binding Card.OpenLabel}" IsEnabled="{Binding !IsCleared}" Click="OnRun"
                         HorizontalAlignment="Left" AutomationProperties.Name="{Binding Card.OpenLabel}" />
               </Border>
-              <Border x:Name="NeedsYouCardCliBox" Classes="card-section" IsVisible="{Binding Card.ShowsCliUpFront}">
+              <Border x:Name="NeedsYouCardCliBox" Classes="card-section" IsVisible="{Binding ShowsCardCli}">
                 <TextBlock x:Name="NeedsYouCardCli" Classes="mono" Text="{Binding Card.Cli}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Card.Cli}" />
               </Border>
               <Expander x:Name="NeedsYouCardMore" Header="{Binding Card.MoreHeading}" IsExpanded="{Binding Card.DetailsOpen, Mode=TwoWay}" IsVisible="{Binding Card.HasMoreDetails}"

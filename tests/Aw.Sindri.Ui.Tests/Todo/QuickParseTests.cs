@@ -87,6 +87,8 @@ public sealed class QuickParseTests
     [InlineData("call tomorrow\"", "call tomorrow")]
     [InlineData("go 11-10\"", "go 11-10")]
     [InlineData("go today\"  ", "go today")]
+    [InlineData("call next fri\"", "call next fri")]
+    [InlineData("call Dec 5\"", "call Dec 5")]
     public void The_quote_works_for_every_kind_of_day_word(string typed, string saved) =>
         Assert.Equal((saved, null), Read(typed));
 
