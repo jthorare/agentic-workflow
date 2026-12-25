@@ -28,7 +28,7 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
             .AddSingleton<RerunGate>()
-            .AddScoped<IValidator<RerunReviewChecksRequest>, RerunReviewChecksValidator>().AddCommand<RerunReviewChecksRequest, RerunReviewChecksResponse, RerunReviewChecksService>()
+            .AddScoped<IValidator<RerunReviewChecksRequest>, RerunReviewChecksValidator>().AddUngatedCommand<RerunReviewChecksRequest, RerunReviewChecksResponse, RerunReviewChecksService>()   // waits on GitHub; RerunGate keeps presses apart
             .AddSingleton<ReviewSendGate>()
             .AddScoped<IValidator<SendReviewRequest>, SendReviewValidator>().AddUngatedCommand<SendReviewRequest, SendReviewResponse, SendReviewService>()   // waits on GitHub; ReviewSendGate keeps sends apart
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()

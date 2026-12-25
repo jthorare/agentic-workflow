@@ -335,8 +335,6 @@ Features.SearchMemory.SearchMemoryRequest
 Features.SearchMemory.SearchMemoryResponse
 Features.SearchMessages.SearchMessagesRequest
 Features.SearchMessages.SearchMessagesResponse
-Features.RerunReviewChecks.RerunReviewChecksRequest
-Features.RerunReviewChecks.RerunReviewChecksResponse
 Features.SetPages.PageWritten
 Features.SetPages.SetPagesRequest
 Features.SetPages.SetPagesResult
