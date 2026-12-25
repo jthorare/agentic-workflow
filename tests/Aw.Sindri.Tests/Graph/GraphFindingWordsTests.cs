@@ -8,7 +8,7 @@ namespace Aw.Sindri.Tests.Graph;
 public sealed partial class GraphFindingWordsTests
 {
     // a whole code, or the prefix the validator completes with -001 and -002
-    [GeneratedRegex("\"(?<code>GRAPH-[A-Z]+(-[0-9]{3})?)\"", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("\"(?<code>GRAPH-[A-Z]+(?:-[0-9]{3})?)\"", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Code { get; }
 
     [Fact]
