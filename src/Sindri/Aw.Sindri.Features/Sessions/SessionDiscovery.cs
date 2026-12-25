@@ -109,8 +109,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var (outcome, environment) = pass.Run("environment", pid, _ => processes.Environment(pid));
         if (outcome == SourceOutcome.Done && environment is not null)
         {
-            pass.Answers.Keep("environment", pid, environment);   // the pass reads it again, and that read may be the late one
-            return environment.ContainsKey("AW_JUDGE_CHILD");
+            return pass.Keep("environment", pid, environment).ContainsKey("AW_JUDGE_CHILD");   // kept: the pass reads it again, and that read may be the late one
         }
 
         pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);

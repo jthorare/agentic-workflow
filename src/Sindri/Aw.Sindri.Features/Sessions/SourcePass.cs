@@ -118,13 +118,26 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         var (outcome, value) = Run(name, pid, read, allowance);
         if (outcome == SourceOutcome.Done)
         {
-            var answer = value ?? fallback;   // a source that answers "nothing" (no cwd) is not a problem
-            Answers.Keep(name, pid, answer);
-            return answer;
+            return Keep(name, pid, value ?? fallback);   // a source that answers "nothing" (no cwd) is not a problem
         }
 
         Note(name, outcome);
         return Answers.Find<T>(name, pid) ?? fallback;
+    }
+
+    /// <summary>
+    /// Keeps an answer about one process and returns what holds. An empty one does not replace a kept one: macOS answers a failed lsof or sysctl with nothing, and a
+    /// running process has a directory, open files and an environment.
+    /// </summary>
+    internal T Keep<T>(string name, int pid, T answer)
+    {
+        if (answer is null or System.Collections.ICollection { Count: 0 } && Answers.Find<T>(name, pid) is { } kept)
+        {
+            return kept;
+        }
+
+        Answers.Keep(name, pid, answer);
+        return answer;
     }
 
     /// <summary>A source read once for the whole pass (no pid): its answer, or what it answered last (else <paramref name="fallback"/>) with a problem row when it fails or runs late.</summary>

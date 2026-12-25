@@ -118,6 +118,19 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
+            // why: a capture may be long ago (a hidden pane has none), and the path may be another server's by now
+            var server = await Call(["display-message", "-p", "-t", target.Pane, "#{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
+            if (server.ExitCode is TimedOut or NotStarted)
+            {
+                return Sent(server);
+            }
+
+            if (server.ExitCode == 0 && int.TryParse(server.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var answering) && _server != 0 && answering != _server)
+            {
+                Volatile.Write(ref _gone, true);
+                return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
+            }
+
             return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
         }
 
