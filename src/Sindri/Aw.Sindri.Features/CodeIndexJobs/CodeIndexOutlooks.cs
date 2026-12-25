@@ -26,6 +26,11 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
     public async ValueTask<Result<IReadOnlyDictionary<string, IndexOutlookDetail>>> Read(MapHoldState hold, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hold);
+        if (await Off(cancellationToken).ConfigureAwait(false))
+        {
+            return await new NoIndexOutlooks().Read(hold, cancellationToken).ConfigureAwait(false);   // no index is coming: a map never waits for one
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
@@ -49,9 +54,16 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
         return Results.Success(all);
     }
 
+    public ValueTask<bool> Off(CancellationToken cancellationToken) => scopes.Off(cancellationToken);
+
     public async ValueTask<Result<IReadOnlyDictionary<string, string>>> IndexCommits(IReadOnlyList<string> repos, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repos);
+        if (await Off(cancellationToken).ConfigureAwait(false))
+        {
+            return await new NoIndexOutlooks().IndexCommits(repos, cancellationToken).ConfigureAwait(false);
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {

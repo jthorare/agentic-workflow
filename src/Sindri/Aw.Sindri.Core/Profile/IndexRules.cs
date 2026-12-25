@@ -20,8 +20,11 @@ internal static class IndexRules
         ?? (profile.Repos ?? []).Select(r => Repo(profile, r)).FirstOrDefault(static e => e is not null);
 
     private static Error? Repo(SindriProfile profile, RepoEntry r) =>
-        Section($"repos.{r.Name}.index", r.Index, Ids(profile.Index?.Concepts), profile.Index?.Concepts ?? [])
+        MachineWide(r) ?? Section($"repos.{r.Name}.index", r.Index, Ids(profile.Index?.Concepts), profile.Index?.Concepts ?? [])
         ?? SharedIds($"repos.{r.Name}.index.concepts", profile.Index?.Concepts, r.Index?.Concepts);
+
+    private static Error? MachineWide(RepoEntry r) =>
+        r.Index?.Code is null ? null : Invalid($"repos.{r.Name}.index.code", "is machine-wide: set index.code at the top of the profile");
 
     /// <summary>A page under a repo's own 'index.pages' belongs to that repo: its 'repo:' must be absent or equal it (pages spec §3.1). Nothing else about pages is refused here: the write rules run at write and a read never refuses.</summary>
     private static Error? RepoPageRepos(SindriProfile profile) =>

@@ -30,7 +30,8 @@ internal sealed class FirstMapDoctorCheck(IJobViews jobs, IServicePauses pauses,
         var builds = await jobs.List(state: null, BuildKind, cancellationToken).ConfigureAwait(false);
         var indexBuilds = await jobs.List(JobState.Succeeded, IndexBuildKind, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<JobRow> mapJobs = [.. Rows(refreshes), .. Rows(builds)];
-        var indexed = Rows(indexBuilds).Select(static j => j.Repo?.Value).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // why: with the code index off the map waits for no index, so the row treats every repo as indexed
+        var indexed = (CodeSettings.Off(approved?.Profile) ? repos : Rows(indexBuilds).Select(static j => j.Repo?.Value).OfType<string>()).ToHashSet(StringComparer.Ordinal);
         return FirstMapRow.Of(repos, !paused.IsError && paused.Value.Contains(ContextMapRefreshService.ServiceId), mapJobs, indexed, [.. named.Except(repos, StringComparer.Ordinal)]);
     }
 

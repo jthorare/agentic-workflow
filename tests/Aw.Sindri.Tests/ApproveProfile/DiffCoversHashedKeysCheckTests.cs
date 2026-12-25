@@ -111,6 +111,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void Every_change_to_the_code_index_switch_changes_the_diff() =>
+        AssertDiffSees("index.code.enabled", _approved with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) });
+
+    [Fact]
     public void Every_change_to_a_worktrees_key_changes_the_diff()
     {
         AssertDiffSees("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) });

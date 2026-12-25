@@ -113,7 +113,7 @@ internal sealed class MapSetupReader(IApprovedProfile approvals, IContextEngine 
             return new MapFact(MapPhase.Building, files is { Total: > 0 } ? new SetupProgress(files.Done, files.Total, "files") : null) { Stage = MapStage.Map };
         }
 
-        var mapped = (profile.Repos ?? []).Select(static r => r.Name).ToList();
+        var mapped = IndexedRepos(profile);
         var ours = indexes.Value.Where(j => mapped.Exists(r => IndexBuildWords.IsBuildOf(j, r))).ToList();
         if (ours.FirstOrDefault(static j => j.State == JobState.Running) is { } indexing)
         {
@@ -125,6 +125,10 @@ internal sealed class MapSetupReader(IApprovedProfile approvals, IContextEngine 
         var lastIndex = Ended(ours);
         return await FirstTickDue(lastMap, lastIndex, cancellationToken).ConfigureAwait(false) ? new MapFact(MapPhase.Building) { Stage = MapStage.Map } : LastTry(lastMap, lastIndex);
     }
+
+    // The repos whose index builds count; with the code index off, an old index job says nothing about the map.
+    private static List<string> IndexedRepos(SindriProfile profile) =>
+        CodeSettings.Off(profile) ? [] : [.. (profile.Repos ?? []).Select(static r => r.Name)];
 
     // #3593: the first map starts on the context-map-refresh service's next tick (it runs every minute), not chained off the index build. In that gap nothing runs; the step reads
     // building while the newest index build of a mapped repo succeeded after the newest ended map job, it ended less than two ticks ago and the service is not paused.
