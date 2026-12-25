@@ -53,7 +53,8 @@ internal sealed record UiPreferences(
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
-    ReviewChatPrefs? ReviewsChat = null)
+    ReviewChatPrefs? ReviewsChat = null,
+    BoardGroupPrefs? BoardGroups = null)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -175,7 +176,8 @@ internal sealed record UiPreferences(
         FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
-        (ReviewsChat ?? new ReviewChatPrefs()).Clamp());
+        (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
+        (BoardGroups ?? new BoardGroupPrefs()).Clamp());
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -260,7 +262,7 @@ internal sealed record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat) && BoardGroupPrefs.Same(BoardGroups, other.BoardGroups);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

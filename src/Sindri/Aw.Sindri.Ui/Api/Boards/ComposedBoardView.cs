@@ -23,4 +23,5 @@ internal sealed record ComposedBoardView(
     IReadOnlyList<BoardCardRowView>? Removed = null,
     string? ReadPulls = null,
     IReadOnlyList<BoardCardRowView>? Finished = null,
-    int FinishedCount = 0);
+    int FinishedCount = 0,
+    BoardProjectGroupingView? ProjectGroups = null);

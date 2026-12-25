@@ -173,8 +173,22 @@ public sealed class FakeContextEngine : IContextEngine
         new(probes: null) { LinearIssues = issues, LinearWorkspace = workspace };
 
     /// <inheritdoc cref="IssueList"/>
-    public ValueTask<Result<LinearIssueDetail?>> IssueGet(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LinearIssueDetail?>>(Down());
+    public ValueTask<Result<LinearIssueDetail?>> IssueGet(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (LinearIssues is not { } answer)
+        {
+            return ValueTask.FromResult<Result<LinearIssueDetail?>>(Down());
+        }
+
+        var page = answer(new LinearIssueFilter(), scope);
+        if (page.IsError)
+        {
+            return ValueTask.FromResult<Result<LinearIssueDetail?>>(page.Error);
+        }
+
+        var found = page.Value.Issues.FirstOrDefault(i => string.Equals(i.Fields.Identifier, key.ToString(), StringComparison.OrdinalIgnoreCase));
+        return ValueTask.FromResult(Results.Success<LinearIssueDetail?>(found is null ? null : new LinearIssueDetail(found, Removed: false, Parent: null, [])));
+    }
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
@@ -195,8 +209,21 @@ public sealed class FakeContextEngine : IContextEngine
         ValueTask.FromResult<Result<LinearIssueCounts>>(Down());
 
     /// <inheritdoc cref="IssueList"/>
-    public ValueTask<Result<LinearIssueRow?>> IssueGet(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LinearIssueRow?>>(Down());
+    public ValueTask<Result<LinearIssueRow?>> IssueGet(RecordKey key, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (LinearIssues is not { } answer)
+        {
+            return ValueTask.FromResult<Result<LinearIssueRow?>>(Down());
+        }
+
+        var page = answer(new LinearIssueFilter(), scope);
+        if (page.IsError)
+        {
+            return ValueTask.FromResult<Result<LinearIssueRow?>>(page.Error);
+        }
+
+        return ValueTask.FromResult(Results.Success(page.Value.Issues.FirstOrDefault(i => i.Key == key)));
+    }
 
     /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>

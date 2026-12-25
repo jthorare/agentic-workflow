@@ -54,4 +54,5 @@ internal sealed record PreferencesFile(
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
-    ReviewChatPrefs? ReviewsChat = null);
+    ReviewChatPrefs? ReviewsChat = null,
+    BoardGroupPrefs? BoardGroups = null);

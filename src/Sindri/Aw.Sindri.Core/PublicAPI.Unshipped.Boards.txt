@@ -702,3 +702,60 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+Aw.Sindri.Core.Boards.ComposedBoard.ProjectGroups.get -> Aw.Sindri.Core.Boards.BoardProjectGrouping?
+Aw.Sindri.Core.Boards.ComposedBoard.ProjectGroups.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup
+Aw.Sindri.Core.Boards.BoardProjectGroup.<Clone>$() -> Aw.Sindri.Core.Boards.BoardProjectGroup!
+Aw.Sindri.Core.Boards.BoardProjectGroup.BlockedDecisions.get -> int
+Aw.Sindri.Core.Boards.BoardProjectGroup.BlockedDecisions.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.BoardProjectGroup(string? Key, string? Name, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards, System.Collections.Generic.IReadOnlyList<string!>! PrOnly, int OpenCards, int DoneCards, int MergedPrs, int BlockedDecisions, int ProofGaps = 0, int? OutstandingRequirements = null, string? Url = null, System.Collections.Generic.IReadOnlyList<string!>? SessionOnly = null) -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.Cards.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>!
+Aw.Sindri.Core.Boards.BoardProjectGroup.Cards.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.Deconstruct(out string? Key, out string? Name, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards, out System.Collections.Generic.IReadOnlyList<string!>! PrOnly, out int OpenCards, out int DoneCards, out int MergedPrs, out int BlockedDecisions, out int ProofGaps, out int? OutstandingRequirements, out string? Url, out System.Collections.Generic.IReadOnlyList<string!>? SessionOnly) -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.DoneCards.get -> int
+Aw.Sindri.Core.Boards.BoardProjectGroup.DoneCards.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.Equals(Aw.Sindri.Core.Boards.BoardProjectGroup? other) -> bool
+Aw.Sindri.Core.Boards.BoardProjectGroup.Key.get -> string?
+Aw.Sindri.Core.Boards.BoardProjectGroup.Key.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.MergedPrs.get -> int
+Aw.Sindri.Core.Boards.BoardProjectGroup.MergedPrs.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.Name.get -> string?
+Aw.Sindri.Core.Boards.BoardProjectGroup.Name.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.OpenCards.get -> int
+Aw.Sindri.Core.Boards.BoardProjectGroup.OpenCards.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.OutstandingRequirements.get -> int?
+Aw.Sindri.Core.Boards.BoardProjectGroup.OutstandingRequirements.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.PrOnly.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.BoardProjectGroup.PrOnly.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.ProofGaps.get -> int
+Aw.Sindri.Core.Boards.BoardProjectGroup.ProofGaps.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.SessionOnly.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Boards.BoardProjectGroup.SessionOnly.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGroup.Url.get -> string?
+Aw.Sindri.Core.Boards.BoardProjectGroup.Url.init -> void
+override Aw.Sindri.Core.Boards.BoardProjectGroup.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardProjectGroup.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardProjectGroup.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardProjectGroup.operator !=(Aw.Sindri.Core.Boards.BoardProjectGroup? left, Aw.Sindri.Core.Boards.BoardProjectGroup? right) -> bool
+static Aw.Sindri.Core.Boards.BoardProjectGroup.operator ==(Aw.Sindri.Core.Boards.BoardProjectGroup? left, Aw.Sindri.Core.Boards.BoardProjectGroup? right) -> bool
+Aw.Sindri.Core.Boards.BoardProjectGrouping
+Aw.Sindri.Core.Boards.BoardProjectGrouping.<Clone>$() -> Aw.Sindri.Core.Boards.BoardProjectGrouping!
+Aw.Sindri.Core.Boards.BoardProjectGrouping.BoardProjectGrouping(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardProjectGroup!>! Groups, bool Stale, Aw.Sindri.Core.Projects.Facts.ProjectSourceFreshness? Linear = null, string? StaleReason = null) -> void
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardProjectGroup!>! Groups, out bool Stale, out Aw.Sindri.Core.Projects.Facts.ProjectSourceFreshness? Linear, out string? StaleReason) -> void
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Equals(Aw.Sindri.Core.Boards.BoardProjectGrouping? other) -> bool
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Groups.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardProjectGroup!>!
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Groups.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Linear.get -> Aw.Sindri.Core.Projects.Facts.ProjectSourceFreshness?
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Linear.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Stale.get -> bool
+Aw.Sindri.Core.Boards.BoardProjectGrouping.Stale.init -> void
+Aw.Sindri.Core.Boards.BoardProjectGrouping.StaleReason.get -> string?
+Aw.Sindri.Core.Boards.BoardProjectGrouping.StaleReason.init -> void
+override Aw.Sindri.Core.Boards.BoardProjectGrouping.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardProjectGrouping.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardProjectGrouping.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardProjectGrouping.operator !=(Aw.Sindri.Core.Boards.BoardProjectGrouping? left, Aw.Sindri.Core.Boards.BoardProjectGrouping? right) -> bool
+static Aw.Sindri.Core.Boards.BoardProjectGrouping.operator ==(Aw.Sindri.Core.Boards.BoardProjectGrouping? left, Aw.Sindri.Core.Boards.BoardProjectGrouping? right) -> bool
+Aw.Sindri.Core.Boards.BoardProjectGrouper
+static readonly Aw.Sindri.Core.Boards.BoardProjectGrouper.StaleAfter -> System.TimeSpan
+static Aw.Sindri.Core.Boards.BoardProjectGrouper.Apply(Aw.Sindri.Core.Boards.ComposedBoard! board, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.BoardCardId, string!>! cardProjects, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Projects.Facts.LinearProjectFact!>! projectFacts, Aw.Sindri.Core.Projects.Facts.ProjectSourceFreshness? linearFreshness, System.DateTimeOffset now) -> Aw.Sindri.Core.Boards.ComposedBoard!

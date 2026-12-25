@@ -7,4 +7,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Fleet">The fleet hook's state files.</param>
 /// <param name="Sessions">The collected sessions.</param>
 /// <param name="Origins">Where each profile repo was cloned from; null matches repos by name only.</param>
-internal sealed record BoardLiveSources(IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null);
+/// <param name="ProjectGroups">Groups board cards under stored Linear projects; null skips grouping.</param>
+internal sealed record BoardLiveSources(IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null, BoardProjectGroupsReader? ProjectGroups = null);

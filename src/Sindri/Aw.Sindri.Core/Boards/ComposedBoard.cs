@@ -42,4 +42,8 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     /// <summary>The shared board it was set up from (seam C); null, and left out, until W3 stores it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardSetup? Setup { get; init; }
+
+    /// <summary>Cards already on this board grouped under their stable Linear project key (issue 5253); left out when absent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardProjectGrouping? ProjectGroups { get; init; }
 }
