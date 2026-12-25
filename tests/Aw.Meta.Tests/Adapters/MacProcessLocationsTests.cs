@@ -211,6 +211,12 @@ public sealed class MacProcessLocationsTests
     [InlineData("txt", "", "vnode: FD unavailable")]
     [InlineData("cwd", "", "vnode: process unavailable")]
     [InlineData("3", "", "something lsof could not name")]
+    [InlineData("cwd", "DIR", "")]
+    [InlineData("rtd", "", "")]
+    [InlineData("txt", "REG", "")]
+    [InlineData("twd", "", "")]
+    [InlineData("3", "REG", "")]
+    [InlineData("3", "DIR", "")]
     [InlineData("3", "PIPE", "pipe info error: Bad file descriptor")]
     public async Task A_name_that_should_be_a_path_and_is_not_is_AW_META_010(string fd, string type, string name)
     {
@@ -224,6 +230,7 @@ public sealed class MacProcessLocationsTests
     [InlineData("3", "IPv4", "127.0.0.1:80")]
     [InlineData("3", "unix", "->0x1234")]
     [InlineData("3", "PIPE", "")]
+    [InlineData("3", "", "")]
     [InlineData("3", "KQUEUE", "count=0, state=0x1")]
     [InlineData("3", "CHAN", "flowsw")]
     // a process whose terminal is gone, and a file closed while lsof read it: neither holds a file in a tree
@@ -280,11 +287,29 @@ public sealed class MacProcessLocationsTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_name_that_is_wrong_on_cwd_is_not_scanned_again()
     {
-        var runner = Scans(Holding("vnode: FD unavailable", "cwd", ""), Holding("/w/file"));
+        var runner = Scans(Holding("(revoked)", "cwd", ""), Holding("/w/file"));
 
         var scan = await Make(runner).Locations(["/w"], TestContext.Current.CancellationToken);
 
         Assert.True(scan.IsError);
         _ = Assert.Single(runner.Requests);
+    }
+
+    // a process that ends during the scan: on a numbered descriptor that is skipped, on cwd and txt the next scan must answer
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("cwd", "vnode: process unavailable")]
+    [InlineData("txt", "vnode: FD unavailable")]
+    public async Task What_cwd_and_txt_could_not_give_is_scanned_again_and_never_skipped(string fd, string text)
+    {
+        var once = Scans(Holding(text, fd, ""), Holding("/w/file"));
+        var always = Scans(Holding(text, fd, ""));
+
+        var recovered = await Make(once).Locations(["/w"], TestContext.Current.CancellationToken);
+        var refused = await Make(always).Locations(["/w"], TestContext.Current.CancellationToken);
+
+        Assert.True(recovered.IsSuccess, recovered.IsError ? recovered.Error.Message : string.Empty);
+        Assert.Equal(2, once.Requests.Count);
+        Assert.Contains(text, refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(3, always.Requests.Count);
     }
 }
