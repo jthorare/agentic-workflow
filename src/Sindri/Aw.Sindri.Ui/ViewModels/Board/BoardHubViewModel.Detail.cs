@@ -32,6 +32,7 @@ internal sealed partial class BoardHubViewModel
 
             Set(ref field, value);
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+            FollowDecision();
         }
     }
 

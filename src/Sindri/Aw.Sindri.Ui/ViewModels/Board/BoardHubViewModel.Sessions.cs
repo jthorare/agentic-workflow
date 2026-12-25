@@ -58,6 +58,7 @@ internal sealed partial class BoardHubViewModel
             _boardCache[composed.Board.Id] = composed;
             Show(composed);
             LoadQuestions(url);
+            FollowDecision();
         }
     }
 }
