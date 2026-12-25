@@ -14,7 +14,7 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, s.State, Lit(s) ? "on" : string.Empty)));
+        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
         if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
         {
             return;
@@ -30,18 +30,9 @@ internal sealed partial class PhoneWallViewModel
 
     private void Sync()
     {
-        var wanted = Wanted();
+        var wanted = _kept ? KeptShown() : Wanted();
         Label(wanted);
-        for (var i = _terminals.Count - 1; i >= 0; i--)
-        {
-            if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
-            {
-                _terminals[i].Terminal.Dispose();
-                _terminals.RemoveAt(i);
-                Panes.RemoveAt(i);
-            }
-        }
-
+        Drop(wanted);
         for (var i = 0; i < wanted.Count; i++)
         {
             var at = _terminals.FindIndex(t => string.Equals(t.Ref, wanted[i].Ref, StringComparison.Ordinal));
@@ -69,6 +60,24 @@ internal sealed partial class PhoneWallViewModel
         }
     }
 
+    // takes the panes off that no longer show, and closes their terminals; a picture's was closed already
+    private void Drop(List<SessionRowView> wanted)
+    {
+        for (var i = _terminals.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
+            {
+                if (!_kept)
+                {
+                    _terminals[i].Terminal.Dispose();
+                }
+
+                _terminals.RemoveAt(i);
+                Panes.RemoveAt(i);
+            }
+        }
+    }
+
     // why: picking the neighbor that already shows moves nothing
     private List<SessionRowView> Wanted()
     {
@@ -83,8 +92,17 @@ internal sealed partial class PhoneWallViewModel
         return [.. _sessions.Skip(first).Take(_columns)];
     }
 
-    private static PhoneTone ToneOf(string state) => state switch
+    // the pictures that have room, the picked one among them; a closed pane is never opened again here
+    private List<SessionRowView> KeptShown()
     {
+        var kept = _sessions.FindAll(s => _terminals.Exists(t => string.Equals(t.Ref, s.Ref, StringComparison.Ordinal)));
+        return kept.Count <= _columns ? kept : kept.FindAll(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal));
+    }
+
+    // no dot says "live" over a picture
+    private PhoneTone ToneOf(string state) => state switch
+    {
+        _ when _kept => PhoneTone.Neutral,
         "running" => PhoneTone.Ok,
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,

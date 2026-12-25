@@ -156,8 +156,9 @@ internal sealed class HomeViewModel : ObservableObject
         if (IsLive != was)
         {
             Listen();
-            Tell();
         }
+
+        Tell();   // why: a link that closed for good takes the kept pictures, and IsLive doesn't move then
     }
 
     /// <summary>Takes a page off that lies over the tabs, when this computer's frame goes for good.</summary>
@@ -180,9 +181,12 @@ internal sealed class HomeViewModel : ObservableObject
     private void Tell()
     {
         var live = IsLive && !_away;
+        var waiting = !IsLive && !_away && _state.Phase != LinkPhase.Idle;
         foreach (var page in Pages)
         {
-            page.Tell(live && Sheet is null && page.IsShown);
+            var seen = Sheet is null && page.IsShown;
+            page.Model.Keep(waiting && seen);
+            page.Tell(live && seen);
         }
 
         Sheet?.Tell(live);
