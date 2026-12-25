@@ -31977,6 +31977,7 @@ static Aw.Sindri.Core.Boards.BoardCardArchiving.operator ==(Aw.Sindri.Core.Board
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator !=(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator ==(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.NotDone = "not-done" -> string!
 Aw.Sindri.Core.Skills.SkillReport
 override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
 static Aw.Sindri.Core.Skills.SkillReport.operator !=(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool

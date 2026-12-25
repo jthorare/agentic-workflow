@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -35,6 +36,13 @@ public sealed class CardStatusRulesTests
         var status = CardStatusRules.Of(facts);
         return $"{status.Word}|{status.Tone}|{status.Line}|{status.NeedsYou}";
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("stopped", "Stopped|Quiet|Stopped · Stopped at Review the plan.|False")]
+    [InlineData("nothing", "Idle|Quiet|Nothing to do · Stopped at Review the plan.|False")]
+    [InlineData("later", "Idle|Quiet|Ended · Stopped at Review the plan.|False")]
+    public void A_run_that_did_not_do_the_work_says_so_and_never_done(string kind, string told) =>
+        Assert.Equal(told, Told(_quiet with { Run = Run("succeeded") with { Outcome = new RunOutcome(kind, "Stopped at Review the plan.", "person") } }));
 
     [Fact, Trait("Lane", "unit")]
     public void A_hands_off_card_is_the_persons_work_whatever_else_is_true() =>
