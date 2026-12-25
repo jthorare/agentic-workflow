@@ -135,6 +135,8 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 LastMessage = last,
                 InTerminal = target.Value.AskedInTerminal,
                 Agent = target.Value.Agent,
+                Run = target.Value.Run,
+                Node = target.Value.Node,
             };
     }
 }

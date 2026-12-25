@@ -174,6 +174,28 @@ public interface IWorkflowRunStore
     /// <returns>The node runs.</returns>
     public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRuns(WorkflowRunId id, CancellationToken cancellationToken);
 
+    /// <summary>The node runs of many runs; a store that can, reads them in one query.</summary>
+    /// <param name="ids">The runs.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Their node runs, in no set order.</returns>
+    public async ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsOf(IReadOnlyList<WorkflowRunId> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var found = new List<NodeRun>();
+        foreach (var id in ids)
+        {
+            var read = await NodeRuns(id, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
+            }
+
+            found.AddRange(read.Value);
+        }
+
+        return found;
+    }
+
     /// <summary>The rows a node inside a 'for_each' reads: every row at item index 0 (the trigger side, the 'for_each' and the nodes outside the loop) and the rows of one item. Not the other items' rows, so a loop of N items does not read N squared rows.</summary>
     /// <param name="id">The run.</param>
     /// <param name="itemIndex">The item's position counted from 1.</param>

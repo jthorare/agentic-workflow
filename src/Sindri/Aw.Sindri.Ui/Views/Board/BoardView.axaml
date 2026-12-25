@@ -317,7 +317,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="board:BoardCardViewModel">
                             <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                    Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Focusable="True"
+                                    Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Classes.asking="{Binding IsAskingAdvance}" Focusable="True"
                                     PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown"
                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                               <StackPanel Spacing="6">
@@ -358,14 +358,15 @@
                                   </ItemsControl.ItemsPanel>
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardLifecycleStage">
-                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0">
-                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" />
+                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0" ToolTip.Tip="{Binding Tip}"
+                                                  AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" />
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Label}" />
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
                                       </StackPanel>
                                     </DataTemplate>
                                   </ItemsControl.ItemTemplate>
@@ -408,6 +409,7 @@
                                            TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
+                                <TextBlock x:Name="TwinNote" Classes="caption subtle" Text="{Binding TwinNote}" IsVisible="{Binding HasTwinNote}" TextWrapping="Wrap" />
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->
                                 <WrapPanel Orientation="Horizontal">
@@ -467,6 +469,8 @@
                                           AutomationProperties.Name="{Binding MoveToName}" />
                                 </WrapPanel>
 
+                                <boardViews:BoardCardQuestion />
+                                <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                               </StackPanel>
@@ -474,6 +478,45 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
+
+                      <Panel IsVisible="{Binding HasFinished}">
+                        <ContentControl Content="{Binding Finished}">
+                          <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="board:BoardFinishedViewModel">
+                              <Border x:Name="BoardFinishedRoot" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Hairline}" Margin="8,8,8,0" Padding="0,4,0,0">
+                                <StackPanel Spacing="8">
+                                  <ToggleButton x:Name="BoardFinishedHeader" Classes="finished-fold" IsChecked="{Binding IsOpen, Mode=OneWay}" Click="OnToggleFinished" BorderThickness="0" Padding="4,6"
+                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                      <TextBlock Classes="body-strong" Text="{Binding Chevron}" />
+                                      <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Title}" />
+                                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" />
+                                    </Grid>
+                                  </ToggleButton>
+                                  <StackPanel Spacing="8" IsVisible="{Binding IsOpen}" Margin="4,0">
+                                    <TextBlock Classes="caption error" Text="{Binding FailedText}" IsVisible="{Binding HasFailed}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="board:BoardFinishedCard">
+                                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                                            <StackPanel Spacing="2">
+                                              <TextBlock Classes="body" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                              <TextBlock Classes="caption subtle" Text="{Binding Line}" />
+                                              <TextBlock Classes="caption error" Text="{Binding FailedText}" IsVisible="{Binding HasFailed}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="{Binding ReopenText}" Click="OnReopenFinished" VerticalAlignment="Center" AutomationProperties.Name="{Binding ReopenName}" />
+                                          </Grid>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button x:Name="BoardFinishedMore" Classes="accent-link" Content="{Binding MoreText}" Click="OnMoreFinished" IsVisible="{Binding HasMore}" Padding="0" />
+                                  </StackPanel>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ContentControl.ContentTemplate>
+                        </ContentControl>
+                      </Panel>
 
                       <!-- Inline "+ Add card" at the bottom of each column -->
                       <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
