@@ -60,7 +60,7 @@ public sealed class QueueViewModelTests
         Assert.All(queue.Groups[3].Rows, r => Assert.Null(r.PrimaryAction));
     }
 
-    // §4.5: each row is id, title, repo, state as a word, step and since, named with its id for the screen reader.
+    // §4.5 / #3136: each row is id, title, repo, state as a word, step and since, named by its title and state for the screen reader.
     [Fact]
     public async Task A_row_shows_the_apis_fields_as_words()
     {
@@ -70,7 +70,7 @@ public sealed class QueueViewModelTests
 
         var row = queue.Groups[3].Rows[3];
         Assert.Equal((A.NewItem, "Try the queue", "agentic-workflow", "New", "5m"), (row.Id, row.Title, row.Repo, row.StateWord, row.Age));
-        Assert.Equal(A.NewItem + " Try the queue, New", row.Name);
+        Assert.Equal("Try the queue, New", row.Name);
         Assert.Equal("Needs decision", queue.Groups[0].Rows[0].StateWord);
     }
 
@@ -283,7 +283,7 @@ public sealed class QueueViewModelTests
         Assert.Same(queued, queue.Groups[3]);
         Assert.False(queued.IsExpanded);
         Assert.Same(row, queue.Groups[3].Rows[3]);
-        Assert.Equal(("Renamed item", A.NewItem + " Renamed item, New"), (row.Title, row.Name));
+        Assert.Equal(("Renamed item", "Renamed item, New"), (row.Title, row.Name));
     }
 
     // L1: the lists the views bind are patched in place, so the controls built for them survive.

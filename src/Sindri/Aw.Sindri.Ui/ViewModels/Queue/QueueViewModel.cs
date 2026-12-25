@@ -137,6 +137,12 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         await LearnClosed(url, cancellationToken).ConfigureAwait(true);
     }
 
+    /// <summary>The row the list already holds for <paramref name="itemId"/> (open or closed), or null.</summary>
+    /// <param name="itemId">The item's id.</param>
+    /// <returns>The row, or null when the list doesn't hold it.</returns>
+    internal ItemRowViewModel? RowOf(string itemId) =>
+        _rows.TryGetValue(itemId, out var row) ? row : ClosedRows.FirstOrDefault(r => string.Equals(r.Id, itemId, StringComparison.Ordinal));
+
     /// <summary>Shows the running group (Home's "Show all N in Queue") or all of them (G Q, the Work tab); a selection the filter hides is cleared, silently.</summary>
     /// <param name="filter">The filter.</param>
     internal void Filter(QueueFilter filter)

@@ -281,13 +281,13 @@ public sealed class QueueKeysTests
         Assert.Equal((A.NewItem, false, Labels.Sindri), (queue.SelectedId, queue.IsAnnouncing, queue.Announcement));
     }
 
-    // a11y-11: the title button is named for what it does.
+    // a11y-11 / #3136: the title button is named for what it opens, by the item's title.
     [Fact]
-    public async Task A_rows_title_button_is_named_open_and_its_id()
+    public async Task A_rows_title_button_is_named_open_and_its_title()
     {
         var queue = await Queue();
 
-        Assert.Equal("Open " + A.NewItem, queue.Groups[3].Rows[3].OpenName);
+        Assert.Equal("Open Try the queue", queue.Groups[3].Rows[3].OpenName);
     }
 
     // The golden queue with the item removed (the projector cleared it), or its primary action set.

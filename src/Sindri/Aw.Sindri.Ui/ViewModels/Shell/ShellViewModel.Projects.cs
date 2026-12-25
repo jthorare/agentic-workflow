@@ -21,10 +21,12 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet is the Add project sheet.</summary>
     public bool IsProjectAddSheet => SheetLink?.Kind == DeepLinkKind.ProjectAdd;
 
-    /// <summary>The session reference is an identifier during loading. The resolved session name uses the UI face.</summary>
+    /// <summary>The session reference and an unread item's id are identifiers during loading. Their resolved titles use the UI face.</summary>
     public bool SheetTitleIsMono => IsSessionSheet
         ? string.Equals(SheetTitle, AgentSheet.Ref, StringComparison.Ordinal)
-        : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
+        : IsItemSheet
+            ? Item.Title.Length == 0
+            : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
 
     /// <summary>True when the sheet's subject is a project.</summary>
     public bool IsProjectSheet => SheetLink?.Kind == DeepLinkKind.Project;
