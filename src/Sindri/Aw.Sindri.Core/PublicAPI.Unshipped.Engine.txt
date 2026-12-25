@@ -295,3 +295,8 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.get -> string?
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.init -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.get -> string?
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.init -> void
