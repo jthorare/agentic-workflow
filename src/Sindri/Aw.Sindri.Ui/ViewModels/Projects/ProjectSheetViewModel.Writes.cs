@@ -13,7 +13,7 @@ internal sealed partial class ProjectSheetViewModel
     /// <returns>A task that ends when the answer is drawn.</returns>
     internal async Task Save(CancellationToken cancellationToken)
     {
-        if (_one is not { } one || !IsEditing)
+        if (_one is not { } one || !IsEditing || !CanSave)
         {
             return;
         }
@@ -54,7 +54,7 @@ internal sealed partial class ProjectSheetViewModel
             return change;
         }
 
-        var target = EditTarget.Trim();
+        var target = TargetIso();
         var links = EditLinks.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return change with
         {

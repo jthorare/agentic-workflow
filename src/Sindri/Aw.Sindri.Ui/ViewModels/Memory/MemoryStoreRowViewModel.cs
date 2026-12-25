@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Memory;
 
@@ -15,6 +14,7 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly BusyFlag _writing = new();
     private readonly BusyFlag _forgetting = new();
+    private TargetDateReading _expiresRead;
 
     /// <summary>The row over a served store.</summary>
     /// <param name="store">The store.</param>
@@ -83,16 +83,19 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
     public string WriteTags { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
 
     /// <summary>The expiry being written, as a date word or yyyy-MM-dd; empty for none.</summary>
-    public string WriteExpires { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
+    public string WriteExpires { get; set { Set(ref field, value ?? string.Empty); ReadExpires(); } } = string.Empty;
 
     /// <summary>The date read from <see cref="WriteExpires"/> ("Sat 5 Dec 2026"), or empty.</summary>
     public string WriteExpiresPreview { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Why <see cref="WriteExpires"/> couldn't be read, or empty.</summary>
-    public string WriteExpiresError { get; private set => Set(ref field, value); } = string.Empty;
+    public string WriteExpiresError { get; private set { Set(ref field, value); OnChanged(nameof(WriteExpiresInvalid)); OnChanged(nameof(CanWrite)); } } = string.Empty;
 
-    /// <summary>False while a write is in flight.</summary>
-    public bool CanWrite => _writing.IsFree;
+    /// <summary>True when <see cref="WriteExpires"/> holds text that doesn't read as a date.</summary>
+    public bool WriteExpiresInvalid => WriteExpiresError.Length > 0;
+
+    /// <summary>False while a write is in flight or the expiry box can't be read.</summary>
+    public bool CanWrite => _writing.IsFree && WriteExpiresError.Length == 0;
 
     /// <summary>False while any forget of this store is in flight.</summary>
     public bool CanForget => _forgetting.IsFree;
@@ -135,12 +138,13 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
             return;
         }
 
-        if (!TryExpiry(out var expires))
+        if (!_expiresRead.IsValid)
         {
-            WriteResult = Labels.MemoryExpiresInvalid;
+            WriteResult = _expiresRead.Error;
             return;
         }
 
+        DateTimeOffset? expires = _expiresRead.Date is { } day ? new DateTimeOffset(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero) : null;
         if (expires is { } at && at <= _clock.GetUtcNow())
         {
             WriteResult = Labels.MemoryExpiresPast;
@@ -186,22 +190,14 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
         }
 
         (WriteText, WriteTags, WriteExpires) = (string.Empty, string.Empty, string.Empty);
-        (WriteExpiresPreview, WriteExpiresError) = (string.Empty, string.Empty);
     }
 
-    // An empty field is no expiry; anything else has to be yyyy-mm-dd.
-    private bool TryExpiry(out DateTimeOffset? expires)
+    private void ReadExpires()
     {
-        expires = null;
-        var typed = WriteExpires.Trim();
-        if (typed.Length == 0)
-        {
-            return true;
-        }
-
-        var ok = DateTimeOffset.TryParseExact(typed, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at);
-        expires = ok ? at : null;
-        return ok;
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
+        _expiresRead = TargetDateReader.Read(WriteExpires, today);
+        WriteExpiresPreview = _expiresRead.Preview;
+        WriteExpiresError = _expiresRead.Error;
     }
 
     // ---- forget (memory_forget): one fact, every fact with a tag, every expired fact ----
