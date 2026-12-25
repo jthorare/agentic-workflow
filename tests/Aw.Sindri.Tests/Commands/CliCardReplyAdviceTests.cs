@@ -18,10 +18,9 @@ public sealed class CliCardReplyAdviceTests : IDisposable
 {
     private const string Card = "crd_0123456789abcdef0123456789abcdef";
     private const string Id = "00000000-0000-4000-8000-000000000001";
-    private const string Unanswered = "(to try again without sending it twice, add --reply-id " + Id + ")";
     private const string Answered = "(to try again without sending it twice, add --reply-id " + Id + "; if Sindri then says the id is spent, leave it out)";
     private const string LeaveOut = "(to send it again, leave out --reply-id)";
-    private const string LookFirst = "(look at the agent's terminal first; to send it again, leave out --reply-id)";
+    private const string LookFirst = "(check the card or the agent's terminal first; to send it again, leave out --reply-id)";
     private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
 
     private readonly StringWriter _out = new();
@@ -80,11 +79,11 @@ public sealed class CliCardReplyAdviceTests : IDisposable
     [Theory, Trait("Lane", "unit")]
     [InlineData(HttpStatusCode.InternalServerError, "the answer was lost")]
     [InlineData(HttpStatusCode.ServiceUnavailable, """{"type":"about:blank","title":"SND-API-010","status":503,"detail":"not ready"}""")]
-    public async Task Without_an_answer_the_id_is_repeated(HttpStatusCode status, string body)
+    public async Task Without_an_answer_the_id_may_turn_out_spent_too(HttpStatusCode status, string body)
     {
         await Reply(status, body);
 
-        Assert.EndsWith(Unanswered, _error.ToString().TrimEnd(), StringComparison.Ordinal);
+        Assert.EndsWith(Answered, _error.ToString().TrimEnd(), StringComparison.Ordinal);
     }
 
     private static string Problem(string code, string detail) => $$"""{"type":"about:blank","title":"{{code}}","status":409,"detail":"{{detail}}"}""";
