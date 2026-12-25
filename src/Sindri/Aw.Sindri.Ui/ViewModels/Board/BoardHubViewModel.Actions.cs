@@ -197,6 +197,8 @@ internal sealed partial class BoardHubViewModel
         {
             column.Filter(FiltersLeftBehind, FilterQuery);
         }
+
+        _ = Finished.FilterAsync(FilterQuery, CancellationToken.None);
     }
 
     private void RecomputeStripMetrics()

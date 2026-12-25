@@ -20,9 +20,9 @@ internal static class BoardEndpoints
             var read = await service.Handle(new GetBoardsRequest(), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
         });
-        _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, int? finished, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var read = await service.Handle(new GetBoardsRequest(board), ct).ConfigureAwait(false);
+            var read = await service.Handle(new GetBoardsRequest(board, finished), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
         });
         _ = group.MapGet("/boards/{board}/bindings", static async Task<IResult> (string board, string? fence, IService<ListBoardBindingsRequest, ListBoardBindingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>

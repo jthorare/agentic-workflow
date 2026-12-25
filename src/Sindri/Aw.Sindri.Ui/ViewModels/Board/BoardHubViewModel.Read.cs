@@ -54,7 +54,7 @@ internal sealed partial class BoardHubViewModel
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var boardTask = ReadBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
         var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
         var one = await boardTask.ConfigureAwait(true);
@@ -169,6 +169,7 @@ internal sealed partial class BoardHubViewModel
         ShowSource(composed);
         cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowFinished(composed);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));

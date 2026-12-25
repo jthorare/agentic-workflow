@@ -25,6 +25,10 @@ internal sealed class GetBoardsService(
     IProjectorStatus status,
     ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
 {
+    // what the closed fold needs; "Show all" asks for more, up to the cap
+    private const int FinishedShown = 2;
+    private const int FinishedMost = 200;
+
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -50,11 +54,12 @@ internal sealed class GetBoardsService(
         var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
-            : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
+            : await One(request, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
+    private async ValueTask<Result<GetBoardsResponse>> One(GetBoardsRequest request, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
     {
+        var board = request.Board;
         if (!BoardId.TryFrom(board, out var id))
         {
             return SindriErrors.InvalidInput.With($"'{board}' is not a board id");
@@ -71,6 +76,10 @@ internal sealed class GetBoardsService(
 
         return read.Value is null
             ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
-            : list with { Board = read.Value };
+            : list with { Board = FirstFinished(read.Value, Math.Clamp(request.Finished ?? FinishedShown, 0, FinishedMost)) };
     }
+
+    // why: no notes; the fold doesn't draw them, a restore doesn't need them, and every board read would carry them
+    private static ComposedBoard FirstFinished(ComposedBoard board, int take) =>
+        board.Finished is { } finished ? board with { Finished = [.. finished.Take(take).Select(static card => card with { Notes = null })] } : board;
 }
