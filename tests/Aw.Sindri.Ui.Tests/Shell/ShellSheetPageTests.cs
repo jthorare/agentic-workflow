@@ -117,7 +117,7 @@ public sealed class ShellSheetPageTests
         shell.IssueSheet.CommentText = "Budget resets at midnight UTC: agreed.";
         shell.GoTo(PageId.Connections);
 
-        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+        _ = shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
         var asked = (shell.IssueSheet.IsConfirmingDiscard, shell.IsIssueSheet, shell.IsSheetOpen, shell.CurrentPage);
         shell.IssueSheet.Discard();
 
@@ -134,7 +134,7 @@ public sealed class ShellSheetPageTests
         page.Name = "Typed name";
         shell.GoTo(PageId.Connections);
 
-        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+        _ = shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
 
         Assert.Equal((true, true, true, PageId.Context), (shell.IsPageSheet, shell.IsSheetOpen, page.IsConfirmingDiscard, shell.CurrentPage));
         Assert.Same(page, shell.Context.PageSheet);
@@ -148,7 +148,7 @@ public sealed class ShellSheetPageTests
         _ = await PageSheet(shell);
         shell.GoTo(PageId.Connections);
 
-        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+        _ = shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
 
         Assert.Equal((true, true), (shell.IsConnectionSheet, shell.IsSheetOpen));
     }, Token);
@@ -194,7 +194,7 @@ public sealed class ShellSheetPageTests
         shell.Decision.Note = "half written";
         shell.GoTo(PageId.Connections);
 
-        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+        _ = shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
 
         Assert.Equal((true, true, "half written"), (shell.IsDecisionSheet, shell.IsSheetOpen, shell.Decision.Note));
     }, Token);
