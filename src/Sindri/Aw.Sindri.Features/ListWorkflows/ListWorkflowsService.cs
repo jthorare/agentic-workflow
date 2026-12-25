@@ -62,14 +62,14 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             return recent.Error;
         }
 
-        var waiting = await WaitingRuns.Of(runs, asks, recent.Value, cancellationToken).ConfigureAwait(false);
+        var waiting = await QuestionAsks.Waiting(asks, runs, recent.Value, cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
         {
             return waiting.Error;
         }
 
         var trigger = WorkflowNextRun.Trigger(shown.Value.Spec);
-        var strip = recent.Value.Select(static r => new WorkflowRecentRun(r.Id, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt))).ToList();
+        var strip = recent.Value.Select(r => new WorkflowRecentRun(r.Id, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt))).ToList();
         return new WorkflowSummary(record.Slug, record.Name, record.ActiveRevision, record.LatestRevision, newest.CreatedBy, newest.CreatedAt)
         {
             Archived = record.ArchivedAt is null ? null : true,

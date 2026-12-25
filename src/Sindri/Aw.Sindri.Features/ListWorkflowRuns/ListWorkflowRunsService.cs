@@ -51,7 +51,7 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
 
         var rows = found.Value.Take(limit).ToList();
         var titles = await Titles(record.Id, rows, cancellationToken).ConfigureAwait(false);
-        var waiting = await WaitingRuns.Of(runs, asks, rows, cancellationToken).ConfigureAwait(false);
+        var waiting = await QuestionAsks.Waiting(asks, runs, rows, cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
         {
             return waiting.Error;
