@@ -63,6 +63,12 @@ internal sealed partial class ShellViewModel
     private async Task ReadQueue(Uri url, CancellationToken cancellationToken)
     {
         await Queue.Refresh(url, cancellationToken).ConfigureAwait(true);
+        var runs = await _api.RunningRuns(url, cancellationToken).ConfigureAwait(true);
+        if (runs.IsSuccess)
+        {
+            Queue.ShowRuns(runs.Value);
+        }
+
         Recount();
     }
 
