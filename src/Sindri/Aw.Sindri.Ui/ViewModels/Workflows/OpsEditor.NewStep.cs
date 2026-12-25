@@ -186,17 +186,24 @@ internal sealed partial class OpsEditor
             add["config"] = config;
         }
 
-        var ops = new JsonArray((JsonNode)add);
-        if (step.After is not null)
-        {
-            var connect = new JsonObject { ["op"] = "connect", ["from"] = step.After, ["to"] = step.Id };
-            if (step.Exit is not null)
-            {
-                connect["output"] = step.Exit;
-            }
+        return await Send(WithConnect(add, step.After, step.Id, step.Exit), cancellationToken).ConfigureAwait(true);
+    }
 
-            ops.Add((JsonNode)connect);
+    private static JsonArray WithConnect(JsonObject add, string? after, string id, string? exit)
+    {
+        var ops = new JsonArray((JsonNode)add);
+        if (after is null)
+        {
+            return ops;
         }
-        return await Send(ops, cancellationToken).ConfigureAwait(true);
+
+        var connect = new JsonObject { ["op"] = "connect", ["from"] = after, ["to"] = id };
+        if (exit is not null)
+        {
+            connect["output"] = exit;
+        }
+
+        ops.Add((JsonNode)connect);
+        return ops;
     }
 }
