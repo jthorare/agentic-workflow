@@ -92,4 +92,7 @@ internal sealed partial class FakeSindriApi
         _ = Interlocked.Increment(ref _stopCalls);
         return Task.FromResult(Answer<StopAcceptedView>(api, ServiceRoutes.Stop, StopAnswer));
     }
+
+    public Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(NotReceived<StopAcceptedView>(api) is { } unanswered ? unanswered : Answer<StopAcceptedView>(api, ServiceRoutes.Restart, StopAnswer));
 }

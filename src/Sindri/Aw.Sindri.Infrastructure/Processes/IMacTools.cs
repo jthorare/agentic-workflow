@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>Runs one of the macOS tools (ps, lsof) and returns its standard output.</summary>
 internal interface IMacTools

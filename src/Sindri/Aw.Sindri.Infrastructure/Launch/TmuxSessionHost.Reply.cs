@@ -68,7 +68,7 @@ internal sealed partial class TmuxSessionHost
     {
         try
         {
-            await Task.Delay(_submitPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
             var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
             return (shown.ExitCode == 0 ? AgentInputBox.Holds(shown.Output, line) : null) switch
             {
@@ -131,7 +131,7 @@ internal sealed partial class TmuxSessionHost
             }
 
             textTyped = true;
-            await Task.Delay(_submitPause, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
             if (!await mayType().ConfigureAwait(false))
             {
                 return CardReplySend.Unknown;

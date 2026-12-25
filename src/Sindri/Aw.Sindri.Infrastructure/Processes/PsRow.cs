@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>One live process of the current user as ps listed it.</summary>
 /// <param name="Pid">The process id.</param>

@@ -105,7 +105,7 @@ public sealed class LostSessionRegressionHeartbeatTests
         var harness = new SessionHarness();
         await harness.Started();
         var exit = new SessionExitService(harness.Events(), new RecordingUsageSampler(harness), new NoTerminal(), new FakeGraphLaunchRuns(), TimeProvider.System);
-        var beat = new SessionHeartbeatService(harness.Events());
+        var beat = new SessionHeartbeatService(harness.Events(), harness.Revival());
         var turn = await harness.Liveness.Sessions.Turn(A.FirstLaunchId, ct);
         var ending = exit.Handle(A.SessionExitRequest().Build(), ct).AsTask();
         var reporting = beat.Handle(A.SessionHeartbeatRequest().WithSessionId(ReportedId).Build(), ct).AsTask();

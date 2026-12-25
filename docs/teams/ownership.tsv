@@ -494,6 +494,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6259	work	1	S	#6274	the hook denies harmless commands on macOS	yes
 6260	work	4	S	-	dead typed-confirmation code and words	-
 6261	linux	1	S	-	a live terminal reads as ended	yes
+6438	linux	1	S	-	an open terminal stops retrying and says Sindri can't be reached	yes
 6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
 6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
 6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
@@ -568,6 +569,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6416	work	4	S	-	warning when the sandbox proxy closes early	-
 6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
 6418	linux	2	M	-	an idle serve uses 7% of a core	-
+6434	work	3	S	-	sindri status never says when a service last ran	-
 6441	linux	1	S	-	Reviews and board read no pull request; folder name	yes
 6443	linux	2	M	-	workflow run list and page do not name the card	-
 6444	linux	2	M	-	workflow plan reads as escaped JSON	-
