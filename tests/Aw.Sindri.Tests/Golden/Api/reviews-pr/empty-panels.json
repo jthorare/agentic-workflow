@@ -49,7 +49,7 @@
     {
       "id": "requiredChecks",
       "state": "empty",
-      "text": "No required checks for this project",
+      "text": "No required checks apply to this PR",
       "data": {
         "checks": []
       }

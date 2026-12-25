@@ -8,6 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider clock, IClipboard? clipboard = null) : ObservableObject
 {
     private int _reads;
+    private DateTimeOffset _since;
     private Uri? _url;
 
     /// <summary>The run's id.</summary>
@@ -186,6 +187,20 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Changed();
     }
 
+    /// <summary>Words "Started 2m ago" or "Ended 5m ago" again from the clock now (the shell's one-second beat calls it); nothing before a read.</summary>
+    internal void Age()
+    {
+        if (WhenText.Length > 0)
+        {
+            WhenText = When();
+        }
+    }
+
+    /// <summary>True while the open run has not ended.</summary>
+    internal bool IsLive => RunStatus.IsLive(Status);
+
+    private string When() => Labels.JobWhen(running: IsLive, clock.GetUtcNow() - _since);
+
     private void Show(WorkflowRunView run)
     {
         ShowStatus(run);
@@ -194,10 +209,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         TokensText = Labels.WfRunTokensLine(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
         TokensAtBudget = Labels.WfRunAtBudget(run.Tokens);   // at its cap, not ended on it: attention, not failed (#4690)
-        var live = RunStatus.IsLive(run.Status);
-        WhenText = live
-            ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
-            : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
+        _since = IsLive ? run.StartedAt : run.EndedAt ?? run.StartedAt;
+        WhenText = When();
         ErrorText = run.Error ?? string.Empty;
         ReadLoops(run);
         _rerunnable = RerunnableSteps(run);

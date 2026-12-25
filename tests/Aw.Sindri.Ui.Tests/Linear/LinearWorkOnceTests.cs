@@ -108,7 +108,7 @@ public sealed class LinearWorkOnceTests
             {
                 null => Page("p2", 4, "ENG-1"),
                 "p2" => Page("p3", 4, "ENG-77", "ENG-78"),
-                _ => Page(null, 4, "ENG-79"),
+                _ => Page(next: null, 4, "ENG-79"),
             };
         Card("ENG-77", "ENG-79");
         var work = await _f.Shown(Token);
@@ -152,7 +152,7 @@ public sealed class LinearWorkOnceTests
     public async Task Show_all_takes_more_issues_out_of_the_list_and_Show_fewer_brings_them_back()
     {
         string[] keys = ["ENG-1", "ENG-2", "ENG-3", "ENG-4", "ENG-5", "ENG-6"];
-        _f.Server.LinearIssuesFor = query => query.Group == "teams" ? LinearFixture.Nothing("teams") : Page(null, 6, keys);
+        _f.Server.LinearIssuesFor = query => query.Group == "teams" ? LinearFixture.Nothing("teams") : Page(next: null, 6, keys);
         Card(keys);
         var work = await _f.Shown(Token);
         var group = Assert.Single(work.StripGroups);

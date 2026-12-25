@@ -9,9 +9,9 @@ namespace Aw.Context.Infrastructure.Records;
 
 /// <summary>The pickers' lists in context.db (migration 0032_s1l_linear_hub, Linear hub spec 2026-11-04 §4.2): a team's states, cycles, members and labels, replaced together in one transaction and read back by the team's key.</summary>
 /// <param name="database">The context database.</param>
-internal sealed class SqliteLinearLookupStore(ContextDatabase database) : ILinearLookupStore
+internal sealed partial class SqliteLinearLookupStore(ContextDatabase database) : ILinearLookupStore
 {
-    public async ValueTask<Result<Unit>> ReplaceTeam(LinearTeamLookups team, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> ReplaceTeam(LinearTeamLookups team, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(team);
         if (team.TeamId is not { } teamId)
@@ -19,57 +19,16 @@ internal sealed class SqliteLinearLookupStore(ContextDatabase database) : ILinea
             throw new ArgumentException("A team is stored under its Linear id; one with none has nothing to store.", nameof(team));
         }
 
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
-        if (begun.IsError)
-        {
-            return ContextDatabase.Translate(begun.Error);
-        }
-
-        await using (begun.Value.ConfigureAwait(false))
-        {
-            if (await Replace(begun.Value, team, teamId.Value, cancellationToken).ConfigureAwait(false) is { } failure)
-            {
-                return failure;   // the session rolls back when it is disposed uncommitted
-            }
-
-            var committed = await begun.Value.Commit(cancellationToken).ConfigureAwait(false);
-            database.RestrictFiles();
-            return committed.IsError ? ContextDatabase.Translate(committed.Error) : Unit.Value;
-        }
+        return Write(session => Replace(session, team, teamId.Value, cancellationToken), cancellationToken);
     }
 
-    public async ValueTask<Result<Unit>> ReplaceWorkspaceUrlKey(string urlKey, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> ReplaceWorkspaceUrlKey(string urlKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(urlKey);
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
-        if (begun.IsError)
-        {
-            return ContextDatabase.Translate(begun.Error);
-        }
-
-        await using (begun.Value.ConfigureAwait(false))
-        {
-            if (await Exec(begun.Value, LinearLookupSql.ReplaceWorkspace, c => c.Bind("@key", urlKey), cancellationToken).ConfigureAwait(false) is { } failure)
-            {
-                return failure;
-            }
-
-            var committed = await begun.Value.Commit(cancellationToken).ConfigureAwait(false);
-            database.RestrictFiles();
-            return committed.IsError ? ContextDatabase.Translate(committed.Error) : Unit.Value;
-        }
+        return Write(
+            async session => await ClearOtherWorkspace(session, urlKey, cancellationToken).ConfigureAwait(false)
+                ?? await Exec(session, LinearLookupSql.ReplaceWorkspace, c => c.Bind("@key", urlKey), cancellationToken).ConfigureAwait(false),
+            cancellationToken);
     }
 
     public async ValueTask<Result<string?>> WorkspaceUrlKey(CancellationToken cancellationToken)

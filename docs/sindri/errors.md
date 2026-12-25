@@ -44,7 +44,7 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
 | `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
-| `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
+| `SND-BOARD-409` | A board with that name already exists for that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |

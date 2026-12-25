@@ -48,16 +48,10 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         return Refusal(body.Set, _projectText, _projectFences) is { } refused ? refused : body;
     }
 
-    public Result<CreateLinearProjectRequest> Sent(CreateLinearProjectRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (Holds(request.Name, _projectFences))
-        {
-            return FenceRefused(LinearProjectFields.Name);
-        }
-
-        return Holds(request.Description, _projectFences) ? FenceRefused(LinearProjectFields.Description) : request;
-    }
+    public Error? NewProject(string? name, string? description) =>
+        Holds(name, _projectFences) ? FenceRefused(LinearProjectFields.Name)
+        : Holds(description, _projectFences) ? FenceRefused(LinearProjectFields.Description)
+        : null;
 
     public Result<PostLinearProjectUpdateBody> Sent(PostLinearProjectUpdateBody body)
     {

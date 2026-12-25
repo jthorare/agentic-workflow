@@ -351,7 +351,7 @@ function listPage() {
         <div style="display:flex;gap:var(--xs);align-items:center"><div class="input on focus" style="flex:1;outline-offset:1px">${ME}<span style="margin-left:1px;border-left:1px solid var(--ink);height:16px"></span></div><button class="btn primary">Save</button></div>
 </div>`;
     case 'error':
-      return headHtml(FRESH) + `<div class="banner err" role="alert">${word('err', 'fail', 'PR list is from 13:52: GitHub failed: API rate limit exceeded, resets 14:41')}</div>` +
+      return headHtml(FRESH) + `<div class="banner err" role="alert">${word('err', 'fail', 'PR list is from 13:52. GitHub didn\'t answer.')}</div>` +
         group('Waiting on you', waiting, 'wait', true) + group('Yours', yours);
     case 'pre2b':
       return headHtml('Review requests show here once Sindri reads requested reviewers.') + group('Yours', yours, '', true);

@@ -186,7 +186,7 @@ public sealed class ReviewPagePanelsTests
 
         Assert.Equal(
             [
-                "No required checks for this project", "This PR names no design doc", "No test plan rows for the claimed items", "No CI runs on a1b2c3d yet",
+                "No required checks apply to this PR", "This PR names no design doc", "No test plan rows for the claimed items", "No CI runs on a1b2c3d yet",
                 "No evidence found for a1b2c3d", "No risky paths touched", "No threads yet",
             ],
             page.Panels.Select(p => p.Text),

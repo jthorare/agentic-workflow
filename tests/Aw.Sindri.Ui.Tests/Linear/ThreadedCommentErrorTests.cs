@@ -15,19 +15,10 @@ public sealed class ThreadedCommentErrorTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<CommentThreadViewModel> Typed()
-    {
-        _ = await _f.Opened(Token);
-        var thread = _f.Thread(ThreadedCommentFixture.Sam);
-        thread.StartReply();
-        thread.ReplyText = Reply;
-        return thread;
-    }
-
     [Fact]
     public async Task Linear_unreachable_keeps_the_box_open_with_its_text_and_says_nothing_was_changed()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-LINEAR-010", "Linear unreachable"));
 
         await thread.Post(Token);
@@ -39,7 +30,7 @@ public sealed class ThreadedCommentErrorTests
     [Fact]
     public async Task Typing_again_after_a_refusal_clears_the_banner()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-LINEAR-010", "Linear unreachable"));
         await thread.Post(Token);
 
@@ -51,7 +42,7 @@ public sealed class ThreadedCommentErrorTests
     [Fact]
     public async Task A_rate_limit_keeps_the_text_and_says_when_to_try_again()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(RouteAnswer.Problem("linear-change", "rate-limited"));
 
         await thread.Post(Token);
@@ -62,7 +53,7 @@ public sealed class ThreadedCommentErrorTests
     [Fact]
     public async Task A_refusal_whose_code_has_no_words_of_its_own_shows_the_servers_message()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(RouteAnswer.Problem(HttpStatusCode.BadRequest, "SND-LINEAR-006", "That comment is not on ENG-12."));
 
         await thread.Post(Token);
@@ -75,7 +66,7 @@ public sealed class ThreadedCommentErrorTests
     [InlineData(true)]
     public async Task No_confirmation_locks_the_box_asks_retry_and_retry_sends_the_same_client_id_text_and_parent(bool sindriSilent)
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(sindriSilent
             ? RouteAnswer.Problem(HttpStatusCode.GatewayTimeout, "SND-UI-002", "127.0.0.1:7410 didn't answer within 120 s")
             : RouteAnswer.Problem("linear-comment", "unknown"));
@@ -98,7 +89,7 @@ public sealed class ThreadedCommentErrorTests
     [Fact]
     public async Task A_record_warning_on_a_reply_closes_the_box_and_says_not_to_post_it_again()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         var served = RouteAnswer.Api("linear-comment", "applied");
         _f.Edit.Server.QueueLinearComment(served with { Body = served.Body.TrimEnd()[..^1].TrimEnd() + ",\n  \"warning\": \"SND-LEDGER-002\"\n}" });
 
@@ -110,7 +101,7 @@ public sealed class ThreadedCommentErrorTests
     [Fact]
     public async Task While_a_reply_is_out_the_box_is_locked_post_says_sending_and_cancel_is_off()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.LinearCommentGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var posting = thread.Post(Token);
@@ -123,22 +114,22 @@ public sealed class ThreadedCommentErrorTests
     }
 
     [Fact]
-    public async Task A_session_that_may_not_write_loses_every_reply_box_with_no_banner()
+    public async Task A_session_that_may_not_write_loses_the_Reply_buttons_and_keeps_the_typed_reply_with_no_banner()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.QueueLinearComment(RouteAnswer.Refused());
 
         await thread.Post(Token);
 
-        Assert.Equal((false, false, false, string.Empty), (_f.Edit.Sheet.Threads.CanReply, thread.ShowsReplyButton, thread.ShowsReplyBox, thread.ReplyError));
+        Assert.Equal((false, false, true, Reply, false, string.Empty), (_f.Edit.Sheet.Threads.CanReply, thread.ShowsReplyButton, thread.ShowsReplyBox, thread.ReplyText, thread.CanType, thread.ReplyError));
         Assert.False(_f.Thread(ThreadedCommentFixture.Run).ShowsReplyButton);
-        Assert.False(_f.Edit.Sheet.HasUnsaved);
+        Assert.True(_f.Edit.Sheet.HasUnsaved);
     }
 
     [Fact]
     public async Task An_answer_that_arrives_after_another_issue_took_the_sheet_is_ignored()
     {
-        var thread = await Typed();
+        var thread = await _f.Typed(Reply, Token);
         _f.Edit.Server.LinearCommentGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var posting = thread.Post(Token);
         _f.Issue["key"] = "ENG-31";

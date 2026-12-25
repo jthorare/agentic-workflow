@@ -58,6 +58,17 @@ public sealed class ShellWorktreesTests
     }, Token);
 
     [Fact]
+    public Task Running_the_palette_entry_goes_to_Worktrees() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Palette.Open();
+
+        await shell.Palette.Run(shell.Palette.Entries.First(static e => string.Equals(e.Id, "go:Worktrees", StringComparison.Ordinal)), Token);
+
+        Assert.Equal(PageId.Worktrees, shell.CurrentPage);
+    }, Token);
+
+    [Fact]
     public Task Open_in_Rex_on_a_bound_worktree_goes_to_the_Agents_page() => UiThread.Run(async () =>
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui") with { Session = "claude-code/s1" });

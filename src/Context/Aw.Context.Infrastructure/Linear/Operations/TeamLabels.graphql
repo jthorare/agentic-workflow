@@ -1,0 +1,6 @@
+query TeamLabels($id: String!, $after: String!) {
+  team(id: $id) {
+    id key
+    labels(first: 250, after: $after) { nodes { id name color } pageInfo { hasNextPage endCursor } }
+  }
+}

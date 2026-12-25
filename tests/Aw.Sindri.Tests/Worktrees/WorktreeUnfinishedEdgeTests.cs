@@ -59,11 +59,11 @@ public sealed class WorktreeUnfinishedEdgeTests
         _ = Directory.CreateDirectory(repo);
         var (exit, _, error) = await host.Run("-C", repo, "init", "-q", "--ref-format=reftable", "-b", "main");
         Assert.SkipWhen(exit != 0, "this git has no reftable format: " + error);
-        await Git(repo, "commit", "-q", "--allow-empty", "-m", "one");
+        await TempGitRepo.GitAs(repo, "commit", "-q", "--allow-empty", "-m", "one");
         await File.WriteAllTextAsync(Path.Combine(repo, "a.txt"), "a\n", Token);
-        await Git(repo, "add", "a.txt");
-        await Git(repo, "commit", "-q", "-m", "two");
-        await Git(repo, "worktree", "add", "-q", "--detach", tree);
+        await TempGitRepo.GitAs(repo, "add", "a.txt");
+        await TempGitRepo.GitAs(repo, "commit", "-q", "-m", "two");
+        await TempGitRepo.GitAs(repo, "worktree", "add", "-q", "--detach", tree);
         await Start(host, tree, operation);
 
         var removed = await new GitWorktrees().Remove(tree, Token);
@@ -81,10 +81,26 @@ public sealed class WorktreeUnfinishedEdgeTests
         await TempGitRepo.GitIn(tree.Path, "bisect", "start");
         var warnings = new List<string>();
 
-        await LaunchWorktree.Remove(rig.Repo.Path, tree.Path, warnings.Add);
+        await LaunchWorktree.Remove(tree.Path, warnings.Add);
 
         Assert.True(Directory.Exists(tree.Path), "the tree is gone");
         Assert.Contains("a bisect is under way", Assert.Single(warnings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_changed_tree_with_unpushed_commits_names_the_operation_under_way()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig, "notes.txt", "true");
+        await TempGitRepo.GitAs(tree.Path, "commit", "-q", "--allow-empty", "-m", "local only");
+        var side = await rig.Repo.Git("-C", tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "side");
+        await TempGitRepo.GitAs(tree.Path, "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", side);
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "new.txt"), "x", Token);
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("a merge is under way", removed.Error.Message, StringComparison.Ordinal);
     }
 
     // a tree with 'run.sh' (executable) and 'notes.txt' (not), one of them marked assume-unchanged
@@ -102,15 +118,12 @@ public sealed class WorktreeUnfinishedEdgeTests
         return tree;
     }
 
-    private static Task Git(string directory, params string[] args) =>
-        TempGitRepo.GitIn(directory, ["-c", "user.email=test@example.invalid", "-c", "user.name=test", .. args]);
-
     private static async Task Start(TempGitRepo host, string tree, string operation)
     {
         if (string.Equals(operation, "notes merge", StringComparison.Ordinal))
         {
-            await Git(tree, "notes", "--ref=x", "add", "-m", "one");
-            await Git(tree, "notes", "--ref=y", "add", "-m", "two");
+            await TempGitRepo.GitAs(tree, "notes", "--ref=x", "add", "-m", "one");
+            await TempGitRepo.GitAs(tree, "notes", "--ref=y", "add", "-m", "two");
         }
 
         string[] args = operation switch
@@ -122,7 +135,7 @@ public sealed class WorktreeUnfinishedEdgeTests
         _ = await host.Run(["-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", .. args]);   // why: cherry-pick and the notes merge stop with an exit code, which is the state under test
         if (string.Equals(operation, "revert", StringComparison.Ordinal))
         {
-            await Git(tree, "checkout", "-q", "HEAD", "--", ".");
+            await TempGitRepo.GitAs(tree, "checkout", "-q", "HEAD", "--", ".");
         }
     }
 }

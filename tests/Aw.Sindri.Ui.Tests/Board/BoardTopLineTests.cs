@@ -81,7 +81,7 @@ public sealed class BoardTopLineTests
 
         await hub.SetAutoMoveAsync(enabled: true, Token);
 
-        Assert.Contains(nameof(BoardHubViewModel.FactsDetail), changed);
+        Assert.Contains(nameof(BoardHubViewModel.FactsDetail), changed, StringComparer.Ordinal);
     }
 
     [Fact]

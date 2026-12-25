@@ -15,6 +15,20 @@ internal sealed class LinearLookups(LinearSources linear) : ILinearLookups
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<LinearLookupProject>>> FetchProjects(LinearSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return linear.CreateChoicesReader(settings).ReadProjects(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<LinearLookupInitiative>>> FetchInitiatives(LinearSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return linear.CreateChoicesReader(settings).ReadInitiatives(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<string?>> FetchWorkspaceUrlKey(LinearSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);

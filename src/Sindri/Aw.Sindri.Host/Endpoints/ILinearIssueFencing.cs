@@ -73,10 +73,11 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with the name and description fenced.</returns>
     public IResult Project(LinearProjectWriteView project);
 
-    /// <summary>A session's new project as it goes on: a name or description that holds the fence of an issue read or of a project read is refused.</summary>
-    /// <param name="request">The create as the session sent it.</param>
-    /// <returns>The create unchanged, or SND-CLI-003.</returns>
-    public Result<CreateLinearProjectRequest> Sent(CreateLinearProjectRequest request);
+    /// <summary>Refuses a session's new project whose name or description holds the fence of an issue read or of a project read.</summary>
+    /// <param name="name">The name as the session sent it.</param>
+    /// <param name="description">The description as the session sent it, or null.</param>
+    /// <returns>SND-CLI-003, or null when neither holds a fence.</returns>
+    public Error? NewProject(string? name, string? description);
 
     /// <summary>A session's project update as it goes on: a body that holds the fence of an issue read or of a project read is refused.</summary>
     /// <param name="body">The update as the session sent it.</param>

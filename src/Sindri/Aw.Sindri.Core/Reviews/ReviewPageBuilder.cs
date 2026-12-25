@@ -84,7 +84,9 @@ public static partial class ReviewPageBuilder
         var open = RequiredChecks.OpenCount(results);
         var text = results.Count == 0 ? "No required checks" : open == 0 ? "none open" : string.Create(CultureInfo.InvariantCulture, $"{open} open");
         var rows = new RequiredChecksData([.. results.Select(Check)]);
-        return (results.Count == 0 ? Empty(id, "No required checks for this project", rows) : Ready(id, rows), text);
+        // why: 'when' globs can drop every check of a project that names some, so the panel's words go by the settings
+        var none = f.Settings.Resolved.Checks.Count == 0 ? "No required checks for this project" : "No required checks apply to this PR";
+        return (results.Count == 0 ? Empty(id, none, rows) : Ready(id, rows), text);
     }
 
     private static ReviewPageCheck Check(RequiredCheckResult r)

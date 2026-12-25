@@ -237,7 +237,7 @@ public sealed class BoardAssigneeSyncTests
             var source = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, FakeContextEngine.WithLinearIssues((_, _) => Results.Success(new LinearIssuePage([], Next: null)), workspace: "acme"),
                 cards, h.Gate(), h.Boards.Slice.Callers, new AssignedSources(linear, writer, h.Progress(), h.Boards.Slice.Store));
             var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
-            var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, source);
+            var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, h.Boards.Seen, source);
             var optIn = new SetBoardAssigneeService(h.Boards.Views.Views, source, writer);
             return new World(h, linear, cards, source, create, optIn);
         }

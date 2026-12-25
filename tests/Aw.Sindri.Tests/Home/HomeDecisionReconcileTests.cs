@@ -391,6 +391,7 @@ public sealed class HomeDecisionReconcileTests
 
         var changed = Assert.Single(plan.Changed);
         Assert.Equal((friday, true), (changed.Row.Since, changed.Restarted));
+        Assert.Equal(friday, Assert.Single(Open()).Since);
     }
 
     [Fact]

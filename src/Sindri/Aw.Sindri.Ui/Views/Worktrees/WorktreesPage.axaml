@@ -146,8 +146,8 @@
                     <Border AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
                       <TextBlock x:Name="WorktreeConfirmText" Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                     </Border>
-                    <Button x:Name="WorktreeRemoveConfirm" Content="{Binding ConfirmButtonText}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
-                    <Button x:Name="WorktreeRemoveKeep" Content="{Binding KeepText}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
+                    <Button x:Name="WorktreeRemoveConfirm" Content="{Binding ConfirmButtonText}" Click="OnConfirm" IsEnabled="{Binding CanConfirm}" AutomationProperties.Name="{Binding ConfirmName}" />
+                    <Button x:Name="WorktreeRemoveKeep" Content="{Binding KeepText}" Click="OnKeep" IsEnabled="{Binding CanConfirm}" AutomationProperties.Name="{Binding KeepName}" />
                   </WrapPanel>
                 </StackPanel>
               </Border>

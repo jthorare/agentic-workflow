@@ -22,7 +22,8 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
     private const string TokenKey = "context.sources.linear.token";
     private const int PageSize = 250;
     private const int ProjectsPage = 100;   // why: a project with its teams is about 68 points
-    private const int TeamsPage = 8;   // why: Linear refuses a query over 10,000 points and counts the page asked for, not the rows; a team with its four lists is about 891
+    private const int InitiativesPage = 50;   // why: an initiative with its first 50 projects is about 60 points
+    private const int TeamsPage = 8;   // why: Linear refuses a query over 10,000 points and counts the page asked for, not the rows; a team with its first page of four lists is about 421
     private readonly LinearReadKey _key = new(settings.Token, parts.Environment, parts.Credential);
     private readonly LinearCalls _calls = new(settings, parts.Logger, $"Create a read-only personal API key, store it behind {TokenKey} and save the profile again (spec §8.8).");
 
@@ -32,7 +33,8 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
     internal static int PageOf(string operation) => operation switch
     {
         "Lookups" => TeamsPage,
-        "Projects" => ProjectsPage,
+        "Projects" or "LookupProjects" => ProjectsPage,
+        "LookupInitiatives" => InitiativesPage,
         _ => PageSize,
     };
 
@@ -97,7 +99,7 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
     /// <param name="cancellationToken">The caller's cancellation.</param>
     /// <typeparam name="TData">The operation's data record.</typeparam>
     /// <typeparam name="TNode">The node record.</typeparam>
-    /// <returns>The nodes in the order Linear gave them, or the first error.</returns>
+    /// <returns>The nodes in the order Linear gave them, or the first error (a list that goes on without a cursor is one, never a shorter list).</returns>
     public async ValueTask<Result<List<TNode>>> Pages<TData, TNode>(LinearList<TData, TNode> list, Func<TimeSpan> left, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(list);
@@ -115,9 +117,14 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
 
             var connection = list.Pick(data.Value);
             nodes.AddRange(connection.Nodes);
-            if (nodes.Count >= list.Want || connection.PageInfo is not { HasNextPage: true, EndCursor: { } cursor })
+            if (nodes.Count >= list.Want || connection.PageInfo is not { HasNextPage: true })
             {
                 return nodes.Count > list.Want ? nodes[..list.Want] : nodes;
+            }
+
+            if (connection.PageInfo.EndCursor is not { } cursor)
+            {
+                return _calls.Failed(list.Operation, ContextErrors.LinearUnexpectedReply.With($"{list.Operation}: Linear says the list goes on and gives no cursor"), status: null);
             }
 
             after = cursor;

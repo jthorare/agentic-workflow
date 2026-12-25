@@ -1,8 +1,10 @@
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
 
@@ -140,6 +142,43 @@ public sealed class CreateBoardTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_name_made_a_moment_ago_is_taken_before_the_views_hold_it()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        _ = await h.Create().Handle(new CreateBoardRequest("Sprint", "web"), Token);
+
+        var again = await h.Create().Handle(new CreateBoardRequest("sprint", "web"), Token);
+
+        Assert.Equal(SindriErrors.BoardNameTaken.Code, again.Error.Code);
+        _ = Assert.Single(h.Created());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_board_made_a_moment_ago_is_listed_and_its_repo_gets_no_default_board()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        var made = await h.Create().Handle(new CreateBoardRequest("Web work", "web"), Token);
+
+        var listed = (await h.Reads().Handle(new GetBoardsRequest(), Token)).Value.Boards;
+
+        Assert.Equal(made.Value.Board.Id, Assert.Single(listed, static b => string.Equals(b.Repo, "jthorare/web", StringComparison.Ordinal)).Id);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_name_that_scrubbing_makes_longer_is_cut_to_the_longest_name()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+
+        var made = await h.Create(new LengtheningScrubber()).Handle(new CreateBoardRequest(new string('a', 70)), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        Assert.Equal(DefaultBoard.MaxName, made.Value.Board.Name.Length);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_catalog_row_is_a_desk_post_a_session_may_run_and_it_waits_for_the_views()
     {
         var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("CreateBoard"));
@@ -148,5 +187,11 @@ public sealed class CreateBoardTests
             (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]", "ready"),
             (row.Action, row.CommandType, row.Class, row.Method, row.Route, row.Cli.Text, row.Ui));
         Assert.True(row is { SessionOk: true, ReadsViews: true, Destructive: false, NeedsTerminal: false });
+    }
+
+    // a scrubber whose redaction marks are longer than what they replace
+    private sealed class LengtheningScrubber : ITextScrubber
+    {
+        public string Scrub(string text) => text + new string('*', 20);
     }
 }

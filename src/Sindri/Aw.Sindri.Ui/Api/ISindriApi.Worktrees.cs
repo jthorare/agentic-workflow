@@ -15,9 +15,10 @@ internal partial interface ISindriApi
     /// <summary>POST /sindri/worktrees/sweep: lists (dry run) or removes the tracked worktrees that are clean and merged. Never forced.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="apply">True removes; false only lists what would go.</param>
+    /// <param name="ids">The only worktrees to take; null takes every one that qualifies.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>What the sweep found, the API's refusal (SND-AUTH-002 for a caller that is not the person), or SND-UI-002/003.</returns>
-    public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken);
+    public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, IReadOnlyList<string>? ids, CancellationToken cancellationToken);
 
     /// <summary>DELETE /sindri/worktrees/{worktreeId}: removes one tracked worktree. Never forced.</summary>
     /// <param name="api">The base URL.</param>

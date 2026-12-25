@@ -20,6 +20,7 @@ internal sealed partial class LinearIssueSheetView : UserControl
     private static readonly KeyModifiers _command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     private LinearIssueSheetViewModel? _sheet;
+    private InputElement? _left;   // what held focus when the discard question took it
 
     public LinearIssueSheetView()
     {
@@ -70,9 +71,15 @@ internal sealed partial class LinearIssueSheetView : UserControl
             return;
         }
 
-        InputElement? target = where switch
+        if (where == LinearIssueFocus.KeepEditing)
         {
-            LinearIssueFocus.Title or LinearIssueFocus.Form => this.FindControl<TextBox>("IssueTitleBox"),
+            _left = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as InputElement;
+        }
+
+        var target = where switch
+        {
+            LinearIssueFocus.Form => Left() ?? this.FindControl<TextBox>("IssueTitleBox"),
+            LinearIssueFocus.Title => this.FindControl<TextBox>("IssueTitleBox"),
             LinearIssueFocus.Banner => this.FindControl<Border>("IssueConflict"),
             LinearIssueFocus.KeepEditing => this.FindControl<Button>("IssueKeepEditing"),
             LinearIssueFocus.CommentBox => this.FindControl<TextBox>("IssueCommentBox"),
@@ -81,12 +88,16 @@ internal sealed partial class LinearIssueSheetView : UserControl
         _ = target?.Focus();
     }
 
-    // Only the two answers wait for their turn: the other places are asked for by the owner's own key or click, or by a conflict that needs an answer.
+    // Where the owner was before the question, when it is still there to go back to.
+    private InputElement? Left() => _left is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } at && this.IsVisualAncestorOf(at) ? at : null;
+
+    // An answer waits for its turn; the other places are asked for by the owner's own key or click. The footer says that a conflict saved nothing, so its banner leaves focus in a comment or reply box.
     private bool MayMove(LinearIssueFocus where) => where switch
     {
+        LinearIssueFocus.Banner => Part("IssueCommentEdit") is not { IsKeyboardFocusWithin: true } && Part("IssueComments") is not { IsKeyboardFocusWithin: true },
         LinearIssueFocus.Title => LinearFocus.MayMove(this, Part("IssueTitleEdit"), Part("IssueEditFields"), Part("IssueDescriptionBox"), Part("IssueConflict"), Part("IssueFooter")),
         LinearIssueFocus.CommentBox => LinearFocus.MayMove(this, Part("IssueCommentEdit")),
-        LinearIssueFocus.Form or LinearIssueFocus.Banner or LinearIssueFocus.KeepEditing => true,
+        LinearIssueFocus.Form or LinearIssueFocus.KeepEditing => true,
         _ => true,
     };
 

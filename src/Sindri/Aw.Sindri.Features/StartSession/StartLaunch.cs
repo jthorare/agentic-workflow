@@ -28,7 +28,8 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
             return made.Error;
         }
 
-        var session = new HostSession("sindri-" + actId, made.Value?.Path ?? plan.RepoPath, AgentEnvironment.Argv(plan.Agent, request.Prompt), AgentEnvironment.Of(environment, request.Agent))
+        var folder = made.Value?.Path ?? plan.RepoPath;
+        var session = new HostSession("sindri-" + actId, folder, AgentEnvironment.Argv(plan.Agent, request.Prompt, folder), AgentEnvironment.Of(environment, request.Agent))
         {
             Size = _size,
             RemainOnExit = true,

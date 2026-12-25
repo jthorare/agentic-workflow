@@ -70,13 +70,13 @@ public sealed class CliBoardCreateVerbTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_taken_name_prints_the_conflict_and_exits_nonzero()
+    public async Task A_taken_name_prints_the_conflict_and_exits_2()
     {
         var api = new RoutedApi().OnPostRaw(Route, HttpStatusCode.Conflict, """{"type":"about:blank","title":"SND-BOARD-409","status":409,"detail":"A board named 'Sprint 12' already exists for jthorare/web"}""");
 
         var code = await Run(api, "create", "Sprint 12", "--repo", "web");
 
-        Assert.NotEqual(0, code);
+        Assert.Equal(2, code);
         Assert.Equal(string.Empty, Out);
         Assert.Contains("SND-BOARD-409", Err, StringComparison.Ordinal);
     }

@@ -48,7 +48,14 @@ internal static class LinearSql
     // why: one filter for the list and the count, so what a count says is what the list pages through
     private const string IssueFilter =
         "AND (@team IS NULL OR r.audience_key = 'linear:' || @team) AND (@assignee IS NULL OR i.assignee_id = @assignee) " +
-        "AND (@states IS NULL OR i.state_type IN (SELECT value FROM json_each(@states))) AND (@project IS NULL OR i.project_id = @project) AND (@cycle IS NULL OR i.cycle_id = @cycle) ";
+        "AND (@states IS NULL OR i.state_type IN (SELECT value FROM json_each(@states))) AND (@project IS NULL OR i.project_id = @project) AND (@cycle IS NULL OR i.cycle_id = @cycle) " +
+        "AND (@state IS NULL OR i.state_id = @state) AND (@priority IS NULL OR i.priority = @priority) AND (@label IS NULL OR EXISTS (SELECT 1 FROM json_each(i.labels) WHERE value = @label)) " +
+        "AND (@initiative IS NULL OR i.project_id IN (" + InitiativeProjects + ")) ";
+
+    // why: an initiative holds the projects of every initiative below it too. UNION drops an id the walk already has, so initiatives that are each other's parent end it; UNION ALL would run forever
+    private const string InitiativeProjects =
+        "WITH RECURSIVE below (id) AS (SELECT @initiative UNION SELECT c.id FROM linear_initiative c JOIN below b ON c.parent_id = b.id) " +
+        "SELECT p.project_id FROM linear_initiative_project p JOIN below b ON p.initiative_id = b.id";
 
     /// <summary>Issues newest first by Linear's update time, then key; a page continues after (@afterAt, @afterKey). A filter that is NULL does not narrow.</summary>
     internal const string ListIssues =

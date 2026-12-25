@@ -51,10 +51,10 @@ internal sealed partial class SweepWorktreesService(
 
         var name = repo?.Value.Name;
         var tracked = loaded.Value.Where(w => name is null || string.Equals(w.Repo, name, StringComparison.Ordinal)).ToList();
-        return await Sweep(tracked, request.Apply, cancellationToken).ConfigureAwait(false);
+        return await Sweep(tracked, request.Apply, request.Ids, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<SweepWorktreesResponse>> Sweep(List<ManagedWorktree> tracked, bool apply, CancellationToken cancellationToken)
+    private async ValueTask<Result<SweepWorktreesResponse>> Sweep(List<ManagedWorktree> tracked, bool apply, IReadOnlyList<string>? only, CancellationToken cancellationToken)
     {
         var context = new SweepContext(removal, apply, [], []);
         var mergedHeads = await ReadMergedHeads(tracked, cancellationToken).ConfigureAwait(false);
@@ -71,7 +71,7 @@ internal sealed partial class SweepWorktreesService(
                 }
             }
 
-            if (!state.Reclaimable)
+            if (!state.Reclaimable || only?.Contains(worktree.Ref, StringComparer.Ordinal) == false)
             {
                 continue;
             }

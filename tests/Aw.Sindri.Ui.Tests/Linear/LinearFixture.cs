@@ -36,6 +36,12 @@ internal sealed class LinearFixture
 
     internal static RouteAnswer Served(JsonNode answer) => new(HttpStatusCode.OK, answer.ToJsonString());
 
+    /// <summary>A refusal from a Sindri that answers: its ledger is busy.</summary>
+    internal static RouteAnswer Busy() => RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-LEDGER-002", "the ledger is busy");
+
+    /// <summary>Both list reads get this answer.</summary>
+    internal void ListAnswers(RouteAnswer answer) => (Mine, Teams) = (answer, answer);
+
     /// <summary>The filtered-empty golden for a group.</summary>
     internal static RouteAnswer Nothing(string group)
     {

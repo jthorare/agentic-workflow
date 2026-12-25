@@ -44,24 +44,24 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
-        // why: every part runs whatever another part met, and the first error is the pass's: a failing watch must not keep the worktrees of closed PRs or leave runs on hands-off cards
+        // why: every part runs whatever another part met, and the pass's error names each one that failed: a failing watch must not keep the worktrees of closed PRs or leave runs on hands-off cards
         var reopened = await watches.Reverts.Run(cancellationToken).ConfigureAwait(false);
         var stopped = await watches.HandsOff.Run(cancellationToken).ConfigureAwait(false);
         var cleaned = await watches.Clean(cancellationToken).ConfigureAwait(false);
         var released = await Release(run, cancellationToken).ConfigureAwait(false);
         // why: after the closes. When a worktree's PR closed and its branch already has another open one, the binding is the later event, so the worktree ends up live
         var changed = await watches.Worktrees.Run(run, cancellationToken).ConfigureAwait(false);
-        if (reopened.IsError)
-        {
-            return reopened.Error;
-        }
-
-        return stopped.IsError ? stopped.Error
-            : cleaned.IsError ? cleaned.Error
-            : released.IsError ? released.Error
-            : changed.IsError ? changed.Error
+        Error?[] parts = [Failure(reopened), Failure(stopped), Failure(cleaned), Failure(released), Failure(changed)];
+        Error[] failed = [.. parts.OfType<Error>()];
+        return failed.Length > 0
+            ? failed.Skip(1).Aggregate(failed[0], Also)
             : Summed(released.Value, changed.Value.Words(), reopened.Value, stopped.Value, cleaned.Value);
     }
+
+    private static Error? Failure<T>(Result<T> part) => part.IsError ? part.Error : null;
+
+    // why: the pass has one error; without this a second failed part would be reported nowhere
+    private static Error Also(Error first, Error next) => first with { Message = $"{first.Message}; also failed: {next.Code}: {next.Message}" };
 
     // one line for the tick: the closes first, then what the other parts changed
     private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, (int Cards, int Runs) cleaned)

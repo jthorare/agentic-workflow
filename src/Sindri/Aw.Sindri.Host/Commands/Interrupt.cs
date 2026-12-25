@@ -6,7 +6,7 @@ namespace Aw.Sindri.Host.Commands;
 /// Ctrl-C and SIGTERM as a cancelled token, for a verb that runs until it is told to stop ('workflow events --follow'), so it ends with
 /// its own exit code instead of the runtime killing the process. Every other verb keeps the default
 /// behaviour (Ctrl-C ends it, also at a prompt that is waiting for typed text), so only a verb that
-/// <see cref="Streams"/> listens.
+/// <see cref="Streams"/>, follows a job or has a retry id to print listens.
 /// </summary>
 internal sealed class Interrupt : IDisposable
 {
@@ -50,10 +50,15 @@ internal sealed class Interrupt : IDisposable
         !args.Contains("--detach", StringComparer.Ordinal)
         && (args is ["services", "run", ..] or ["index", "sync", ..] or ["library", "sync", ..] or ["context", "sources", "sync", ..] or ["context", "map", "build", ..] or ["context", "map", "refresh", ..] or ["context", "eval", "backtest", ..] or ["context", "pin", "set" or "remove", ..] or ["context", "page", "set" or "remove", ..] or ["launch", "probe", ..] or ["repo", "add", ..] or ["repo", "onboard", ..] || IndexEmbedArguments.Runs(args));
 
-    /// <summary>Starts listening when <paramref name="args"/> <see cref="Streams"/> or <see cref="FollowsJob"/>.</summary>
+    /// <summary>Whether <paramref name="args"/> is a write that prints a retry id when it is cut off.</summary>
+    /// <param name="args">The command line.</param>
+    /// <returns>True for such a write.</returns>
+    public static bool NamesRetry(string[] args) => args is ["linear", "project", "create" or "update", ..];
+
+    /// <summary>Starts listening when <paramref name="args"/> <see cref="Streams"/>, <see cref="FollowsJob"/> or <see cref="NamesRetry"/>.</summary>
     /// <param name="args">The command line.</param>
     /// <returns>The listener; dispose it to stop listening.</returns>
-    public static Interrupt For(string[] args) => new(Streams(args), FollowsJob(args));
+    public static Interrupt For(string[] args) => new(Streams(args) || NamesRetry(args), FollowsJob(args));
 
     /// <summary>Cancels <see cref="Token"/> as a Ctrl-C does (tests: a signal can't be sent to the test host).</summary>
     internal void Raise() => _source.Cancel();

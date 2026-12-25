@@ -20,6 +20,11 @@ public interface ILinearSideFacts
     /// <returns>As <see cref="Lookups"/>; the caller's refusal (SND-CONTEXT-020, 021, 003) when a session may not write at all.</returns>
     public ValueTask<Result<LinearLookupsResponse?>> LookupsForWrite(string team, CancellationToken cancellationToken);
 
+    /// <summary>Reads the choices of every Linear filter: each picked team's lists, the projects and the initiatives.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The last stored choices with the code of each part whose last read failed; not connected and empty when no Linear source is set up. Context's error otherwise (SND-CONTEXT-020 for a session).</returns>
+    public ValueTask<Result<LinearWorkspaceLookupsResponse>> WorkspaceLookups(CancellationToken cancellationToken);
+
     /// <summary>Reads whether the profile names any Linear team (<c language="text">context.sources.linear.teams</c>).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>True when it does; the error when the profile can't be read.</returns>

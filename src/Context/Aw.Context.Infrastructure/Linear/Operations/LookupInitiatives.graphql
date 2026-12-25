@@ -1,0 +1,11 @@
+query LookupInitiatives($first: Int, $after: String) {
+  initiatives(first: $first, after: $after) {
+    nodes {
+      id name status
+      owner { id }
+      parentInitiative { id }
+      projects(first: 50, includeSubInitiatives: false) { nodes { id } pageInfo { hasNextPage endCursor } }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}

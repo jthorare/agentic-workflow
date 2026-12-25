@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
@@ -71,7 +72,7 @@ internal sealed class BoardsHarness
         new DefaultBoards(Repos(), Writer(), Views.Progress, Seen), Views.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
-    internal CreateBoardService Create() => new(Views.Views, Repos(), Writer(), new PassThroughScrubber(), Slice.Callers, Slice.Ids);
+    internal CreateBoardService Create(ITextScrubber? scrubber = null) => new(Views.Views, Repos(), Writer(), scrubber ?? new PassThroughScrubber(), Slice.Callers, Slice.Ids, Seen);
 
     private BoardRepos Repos() => new(Slice.Profiles, Tree, Slice.Clock, Seen);
 

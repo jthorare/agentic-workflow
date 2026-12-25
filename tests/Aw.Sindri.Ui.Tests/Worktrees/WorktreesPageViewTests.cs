@@ -215,6 +215,16 @@ public sealed class WorktreesPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task Remove_puts_focus_on_its_confirm_button() => OnPage(async (window, _) =>
+    {
+        var second = Frames(window)[1];
+
+        Click(In<Button>(second, "WorktreeRemove"));
+
+        await Until(window, () => ReferenceEquals(window.FocusManager?.GetFocusedElement(), In<Button>(second, "WorktreeRemoveConfirm")));
+    });
+
+    [Fact]
     public Task The_cap_banner_shows_only_when_a_cap_is_served() => OnPage(async (window, page) =>
     {
         Assert.False(Visible(window, "WorktreesCap"));

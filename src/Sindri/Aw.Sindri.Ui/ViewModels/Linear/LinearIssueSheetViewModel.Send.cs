@@ -114,6 +114,7 @@ internal sealed partial class LinearIssueSheetViewModel
         Lock(locked: false);
         if (HasConflict)
         {
+            StatusLine = Labels.LinearNotSaved(ConflictHeadline);   // the banner can be off screen; the footer is always in view
             FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Banner));
         }
     }
@@ -135,6 +136,10 @@ internal sealed partial class LinearIssueSheetViewModel
         field.Rebase(linear);
         ConflictRows = [.. ConflictRows.Where(r => !ReferenceEquals(r, row))];
         HasConflict = ConflictRows.Count > 0;
+        if (!HasConflict)
+        {
+            StatusLine = string.Empty;
+        }
     }
 
     private void Refused(Error error)

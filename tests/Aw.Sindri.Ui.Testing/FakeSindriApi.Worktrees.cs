@@ -27,6 +27,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>The ids an applied sweep keeps as dirty (SND-WT-004) instead of removing.</summary>
     public IReadOnlyList<string> SweepKeeps { get; set; } = [];
 
+    /// <summary>Trees an applied sweep leaves, each with the skip it answers for them.</summary>
+    public IReadOnlyList<SweepSkipView> SweepSkips { get; set; } = [];
+
+    /// <summary>The ids the last applied sweep was limited to; null when it named none.</summary>
+    public IReadOnlyList<string>? SweptIds { get; private set; }
+
     /// <summary>When set, RemoveWorktree answers this refusal (the row stays).</summary>
     public Error? RemoveWorktreeError { get; set; }
 
@@ -76,7 +82,7 @@ internal sealed partial class FakeSindriApi
         }
     }
 
-    public async Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken)
+    public async Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, IReadOnlyList<string>? ids, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -86,6 +92,11 @@ internal sealed partial class FakeSindriApi
         if (SweepGate is { } gate)
         {
             await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (NotReceived<SweepWorktreesResult>(api) is { } unanswered)
+        {
+            return unanswered;
         }
 
         lock (_gate)
@@ -101,11 +112,22 @@ internal sealed partial class FakeSindriApi
                 return new SweepWorktreesResult(Applied: false, reclaimable, []);
             }
 
-            var kept = reclaimable.Where(w => SweepKeeps.Contains(w.WorktreeId, StringComparer.Ordinal)).ToList();
-            var gone = reclaimable.Except(kept).ToList();
-            _ = _worktrees.RemoveAll(gone.Contains);
-            return new SweepWorktreesResult(Applied: true, gone, [.. kept.Select(static w => new SweepSkipView(w.WorktreeId!, "SND-WT-004", w.Path + " has changes and was left as it is"))]);
+            SweptIds = ids;
+            _ = _worktrees.RemoveAll(static w => w is { Tracked: true, Missing: true });   // the server drops the records whose folder is gone
+            return ApplySweep(ids is null ? reclaimable : [.. reclaimable.Where(w => ids.Contains(w.WorktreeId, StringComparer.Ordinal))]);
         }
+    }
+
+    private SweepWorktreesResult ApplySweep(List<WorktreeView> asked)
+    {
+        var skipped = asked
+            .Where(w => SweepKeeps.Contains(w.WorktreeId, StringComparer.Ordinal))
+            .Select(static w => new SweepSkipView(w.WorktreeId!, "SND-WT-004", w.Path + " has changes and was left as it is"))
+            .Concat(SweepSkips.Where(s => asked.Exists(w => string.Equals(w.WorktreeId, s.WorktreeId, StringComparison.Ordinal))))
+            .ToList();
+        var gone = asked.Where(w => !skipped.Exists(s => string.Equals(s.WorktreeId, w.WorktreeId, StringComparison.Ordinal))).ToList();
+        _ = _worktrees.RemoveAll(gone.Contains);
+        return new SweepWorktreesResult(Applied: true, gone, skipped);
     }
 
     public async Task<Result<RemovedWorktree>> RemoveWorktree(Uri api, string worktreeId, CancellationToken cancellationToken)
@@ -118,6 +140,11 @@ internal sealed partial class FakeSindriApi
         if (RemoveWorktreeGate is { } gate)
         {
             await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (NotReceived<RemovedWorktree>(api) is { } unanswered)
+        {
+            return unanswered;
         }
 
         lock (_gate)

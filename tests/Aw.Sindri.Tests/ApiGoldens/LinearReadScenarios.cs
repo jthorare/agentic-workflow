@@ -1,4 +1,12 @@
+using Aw.Context.Core.Linear;
+using Aw.Context.Core.Sources;
+using Aw.Context.Core.Sync;
+using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features.LinearIssues;
+using Aw.Sindri.Features.LinearSideFacts;
 using Aw.Sindri.Tests.LinearReads;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,13 +17,18 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 /// <summary>
 /// The Linear hub's side reads (#2077 Ph3 1a; Linear hub spec 2026-11-04 §3, §4.2, §4.3; contract AGREED by api and ui): 'GET /linear/lookups/{team}' and 'GET /linear/since'. The port behind them
 /// (<see cref="ILinearSideFacts"/>) is a <see cref="FakeLinearSideFacts"/> left empty: these rows are the refusals and the empty strip. The clock stands at the epoch.
+/// 'GET /linear/lookups' (issue 5257, folder linear-workspace-lookups) runs the real <see cref="ContextLinearSideFacts"/> over a <see cref="LinearEngineProxy"/>, so its 'session' row is Context's own refusal.
 /// </summary>
 internal static class LinearReadScenarios
 {
+    // why: the route's own slug would be linear-lookups, which the per-team goldens hold with another shape
+    private const string Workspace = "linear-workspace-lookups";
+
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
         ("linear-lookups", "eng"), ("linear-lookups", "not-synced"), ("linear-lookups", "session"),
+        (Workspace, "full"), (Workspace, "part-failed"), (Workspace, "not-connected"), (Workspace, "session"),
         ("linear-since", "three"), ("linear-since", "empty"), ("linear-since", "session"),
     ];
 
@@ -24,7 +37,7 @@ internal static class LinearReadScenarios
 
     /// <summary>Starts the scenario's host: the item profile over the scenario's facts.</summary>
     public static Task<GoldenHost> Start(string slug, string scenario, CancellationToken ct) =>
-        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => services.Replace(ServiceDescriptor.Singleton<ILinearSideFacts>(Facts(slug, scenario))));
+        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => services.Replace(slug == Workspace ? OverContext(scenario) : ServiceDescriptor.Singleton<ILinearSideFacts>(Facts(slug, scenario))));
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare.</summary>
     public static async Task<string> Body(GoldenHost host, string slug, string scenario)
@@ -33,6 +46,7 @@ internal static class LinearReadScenarios
         var caller = scenario == "session" ? ItemScenarios.Session("demo") : ItemScenarios.Human(host);
         var path = (slug, scenario) switch
         {
+            (Workspace, _) => "/sindri/linear/lookups",
             ("linear-lookups", "not-synced") => "/sindri/linear/lookups/OPS",
             ("linear-lookups", _) => "/sindri/linear/lookups/ENG",
             ("linear-since", "empty") => "/sindri/linear/since?after=lin_000000000000003f",
@@ -67,6 +81,26 @@ internal static class LinearReadScenarios
             : new FakeLinearSideFacts();
     }
 
+    // why: the adapter is built as the host builds it, with only the engine replaced, so the shape and the refusal in the goldens are the ones the route really serves
+    private static ServiceDescriptor OverContext(string scenario)
+    {
+        var engine = LinearEngineProxy.Create();
+        engine.Viewer = Results.Success<UserRef?>(new UserRef(ExternalId.From(LinearChoiceData.Viewer), "Sam Example"));
+        engine.Choices = LinearChoiceData.OwnerOnly(scenario switch
+        {
+            "part-failed" => LinearChoiceData.ProjectsFailed(),
+            "not-connected" => LinearFilterChoices.Empty,
+            _ => LinearChoiceData.Full(),
+        });
+        if (scenario == "not-connected")
+        {
+            engine.Feed = Results.Success<SourceProgress?>(value: null);
+        }
+
+        return ServiceDescriptor.Scoped<ILinearSideFacts>(sp => new ContextLinearSideFacts(
+            sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ICallerContextAccessor>(), engine.Proxy, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<LinearScopes>().Write));
+    }
+
     // the golden linear-lookups/eng: ENG after a lookups tick at 23:58, with a member who left and two cycles
     private static LinearLookupsResponse Eng() => new(
         new LinearTeamRef("00000000-0000-4000-8000-0000000000e1", "ENG", "Engineering"),
@@ -79,7 +113,7 @@ internal static class LinearReadScenarios
             new LinearStateOption("00000000-0000-4000-8000-000000000055", "Done", "completed", 4),
         ],
         [
-            new LinearMemberOption("00000000-0000-4000-8000-0000000000a1", "Joi Example", Active: true),
+            new LinearMemberOption("00000000-0000-4000-8000-0000000000a1", "Sam Example", Active: true),
             new LinearMemberOption("00000000-0000-4000-8000-0000000000a2", "Sam Lee", Active: true),
             new LinearMemberOption("00000000-0000-4000-8000-0000000000a3", "Former Member", Active: false),
         ],

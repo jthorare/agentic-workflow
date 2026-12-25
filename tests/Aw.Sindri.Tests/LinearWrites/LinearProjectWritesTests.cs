@@ -238,12 +238,26 @@ public sealed class LinearProjectWritesTests
     public async Task An_update_by_the_id_of_a_url_is_posted_on_the_projects_own_id()
     {
         const string Slug = "0a1b2c3d4e5f";
-        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Id = ExternalId.From(Slug) });
+        _writes.SetLive(LinearProjectWriteScenarios.Live(), ExternalId.From(Slug));
         using var entered = Owner();
 
         _ = await Update(Slug);
 
         Expect.Sequence(["LiveProject", "PostProjectUpdate"], _writes.Calls.Select(static c => c.Method));
+        Assert.Equal(ExternalId.From(ProjectId), _writes.Calls[^1].ProjectId);
+    }
+
+    [Theory]
+    [InlineData("""{"name":""}""")]
+    [InlineData("""{"name":"  "}""")]
+    public async Task An_edit_to_an_empty_name_is_bad_input_and_reads_nothing(string set)
+    {
+        using var entered = Owner();
+
+        var result = await Change(set);
+
+        Assert.Equal("SND-CLI-003", result.Error.Code);
+        Assert.Empty(_writes.Calls);
     }
 
     [Fact]

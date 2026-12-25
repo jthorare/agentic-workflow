@@ -149,16 +149,34 @@ public sealed class LinearIssueSheetViewTests : FrameHost
     }));
 
     [Fact]
-    public Task Keep_editing_always_gives_focus_to_the_title() => OnUi(() => Shown(async (window, sheet) =>
+    public Task Keep_editing_gives_focus_back_to_the_box_the_owner_left() => OnUi(() => Shown(async (window, sheet) =>
     {
-        _ = await Replying(window);
-        F.Thread(ThreadedCommentFixture.Sam).ReplyText = "Then we agree.";
+        var thread = await Replying(window);
+        thread.ReplyText = "Then we agree.";
         Assert.True(sheet.Leaving());
         await Until(window, () => Named<Button>(window, "IssueKeepEditing").IsFocused, "the question never took focus");
 
         sheet.KeepEditing();
 
-        await Until(window, () => Named<TextBox>(window, "IssueTitleBox").IsFocused, "focus never went to the title");
+        await Until(window, () => ReplyBox(window, thread).IsFocused, "focus never went back to the reply box");
+    }));
+
+    [Fact]
+    public Task A_conflict_leaves_focus_in_the_reply_box_the_owner_is_typing_in() => OnUi(() => Shown(async (window, sheet) =>
+    {
+        var gate = F.Edit.Server.LinearChangeGate = Gate();
+        F.Edit.Server.QueueLinearChange(LinearIssueEditFixture.PriorityConflict(3));
+        F.Edit.Pick("Priority", "High");
+        var saving = sheet.Save(Token);
+        var thread = await Replying(window);
+
+        gate.SetResult();
+        await saving;
+        Settle(window);
+
+        Assert.True(sheet.HasConflict);
+        Assert.True(ReplyBox(window, thread).IsFocused, "the conflict pulled focus out of the reply box");
+        Assert.StartsWith("Not saved. ", sheet.StatusLine, StringComparison.Ordinal);   // the banner is off screen, the footer isn't
     }));
 
     [Fact]

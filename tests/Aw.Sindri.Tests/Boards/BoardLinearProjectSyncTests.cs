@@ -214,7 +214,7 @@ public sealed partial class BoardLinearProjectSyncTests
         var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, gate ?? h.Gate(), h.Boards.Slice.Callers);
         var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
         var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
-        var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, sync);
+        var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, h.Boards.Seen, sync);
         return (create, sync, cards);
     }
 

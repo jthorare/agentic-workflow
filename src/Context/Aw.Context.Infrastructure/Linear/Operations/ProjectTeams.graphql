@@ -1,0 +1,6 @@
+query ProjectTeams($id: String!, $after: String!) {
+  project(id: $id) {
+    id name
+    teams(first: 250, after: $after) { nodes { id } pageInfo { hasNextPage endCursor } }
+  }
+}

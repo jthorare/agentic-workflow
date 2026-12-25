@@ -87,10 +87,24 @@ public sealed class FakeLinearSeed
 
     /// <summary>Adds a project.</summary>
     /// <param name="name">The project name.</param>
+    /// <param name="teams">The keys of the teams it belongs to; null puts it in every team.</param>
+    /// <param name="lead">The name of the member who leads it, or null.</param>
     /// <returns>This seed.</returns>
-    public FakeLinearSeed Project(string name)
+    public FakeLinearSeed Project(string name, IReadOnlyList<string>? teams = null, string? lead = null)
     {
-        Store.Projects.Add(new LinearRow(Store.NewId(), name));
+        Store.Projects.Add(new LinearRow(Store.NewId(), name, Lead: lead, Links: teams));
+        return this;
+    }
+
+    /// <summary>Adds an active initiative.</summary>
+    /// <param name="name">The initiative name.</param>
+    /// <param name="projects">The names of its own projects; null for none.</param>
+    /// <param name="parent">The name of its parent initiative, or null.</param>
+    /// <param name="owner">The name of the member who owns it, or null.</param>
+    /// <returns>This seed.</returns>
+    public FakeLinearSeed Initiative(string name, IReadOnlyList<string>? projects = null, string? parent = null, string? owner = null)
+    {
+        Store.Initiatives.Add(new LinearRow(Store.NewId(), name, Type: "Active", Lead: owner, Parent: parent, Links: projects ?? []));
         return this;
     }
 

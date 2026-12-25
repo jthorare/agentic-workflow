@@ -51,8 +51,9 @@ internal static class BoardScenarios
         var owner = Human(host.Token.Value);
         if (scenario == "name-taken")
         {
-            _ = await host.Http.Ask(Post(Route, Body, owner));
-            await ViewScenarios.CatchUp(host, ct);
+            var first = await host.Http.Ask(Post(Route, Body, owner));
+            Assert.True((int)first.Status < 300, $"seed: {first.Status} {first.Body}");
+            await ViewScenarios.CatchUp(host, ct);   // why: the second write waits for the views, and no projector runs in a golden host
         }
 
         return (await host.Http.Ask(Post(Route, Body, owner))).Body;

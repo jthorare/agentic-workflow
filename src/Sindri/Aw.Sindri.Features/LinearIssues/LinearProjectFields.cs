@@ -108,6 +108,7 @@ internal static class LinearProjectFields
 
         return name switch
         {
+            Name => string.IsNullOrWhiteSpace(element.GetString()) ? "must not be empty" : null,
             StartDate or TargetDate => Day(element.GetString()) is null ? "must be a day, yyyy-MM-dd, or null" : null,
             Lead => string.IsNullOrWhiteSpace(element.GetString()) ? "must be a member's name or Linear id, or null" : null,
             _ => null,

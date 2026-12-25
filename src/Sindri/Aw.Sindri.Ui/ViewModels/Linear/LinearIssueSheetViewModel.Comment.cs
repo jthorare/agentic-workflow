@@ -197,6 +197,7 @@ internal sealed partial class LinearIssueSheetViewModel
 
     private void NotifyComment()
     {
+        OnChanged(nameof(CanDiscard));
         OnChanged(nameof(CanComment));
         OnChanged(nameof(CanPost));
         OnChanged(nameof(CanRetryComment));

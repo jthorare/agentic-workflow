@@ -1,0 +1,6 @@
+query InitiativeProjects($id: String!, $after: String!) {
+  initiative(id: $id) {
+    id name
+    projects(first: 250, after: $after, includeSubInitiatives: false) { nodes { id } pageInfo { hasNextPage endCursor } }
+  }
+}

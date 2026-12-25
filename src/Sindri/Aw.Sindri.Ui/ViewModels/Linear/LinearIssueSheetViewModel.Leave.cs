@@ -46,12 +46,15 @@ internal sealed partial class LinearIssueSheetViewModel : ITypedSheet
         FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Form));
     }
 
+    /// <summary>True when Discard works: no save, comment or reply is out.</summary>
+    public bool CanDiscard => !IsSaving && !IsPosting && !Threads.IsPosting;
+
     /// <summary>Drops the edits and lets the leaving go ahead.</summary>
     internal void Discard()
     {
-        if (!IsConfirmingDiscard || IsSaving || IsPosting || Threads.IsPosting)
+        if (!IsConfirmingDiscard || !CanDiscard)
         {
-            return;   // no question, or a save is out: its answer decides what is left to drop (an unknown outcome can still be dropped)
+            return;   // no question, or a write is out: its answer decides what is left to drop (an unknown outcome can still be dropped)
         }
 
         // Taken before the revert: putting the last field back settles the question, which drops the pending way on.

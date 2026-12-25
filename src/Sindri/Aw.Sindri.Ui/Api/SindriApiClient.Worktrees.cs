@@ -12,8 +12,8 @@ internal sealed partial class SindriApiClient
         Get<WorktreeList>(api, WorktreeRoutes.Root, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken) =>
-        Call<SweepWorktreesResult>(api, HttpMethod.Post, WorktreeRoutes.Sweep, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SweepWorktreesBody(Repo: null, apply), Json)));
+    public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, IReadOnlyList<string>? ids, CancellationToken cancellationToken) =>
+        Call<SweepWorktreesResult>(api, HttpMethod.Post, WorktreeRoutes.Sweep, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SweepWorktreesBody(Repo: null, apply, ids), Json)));
 
     /// <inheritdoc />
     public Task<Result<RemovedWorktree>> RemoveWorktree(Uri api, string worktreeId, CancellationToken cancellationToken) =>

@@ -105,6 +105,18 @@ public sealed class ReviewPageBuilderTests
     }
 
     [Fact]
+    public void A_project_whose_checks_all_miss_this_PRs_files_does_not_say_the_project_has_none()
+    {
+        var checks = new[] { new PrReviewCheck("ui", "Ui tests ran", When: ["src/ui/**"], new PrReviewNeed(Ci: "frames")) };
+
+        var page = ReviewPageBuilder.Build(Facts(With(checks: checks), files: [File("docs/a.md")]));
+
+        var panel = Panel(page, "requiredChecks");
+        Assert.Equal(("empty", "No required checks apply to this PR"), (panel.State, panel.Text));
+        Assert.Equal("No required checks", page.Strip.Single(static s => s.Panel == "requiredChecks").Text);
+    }
+
+    [Fact]
     public void Required_checks_come_from_the_evaluator_and_only_a_fail_offers_a_fix_task()
     {
         var checks = new[]

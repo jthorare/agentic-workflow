@@ -6,7 +6,7 @@ Each JSON file contains the operations applied with Sindri's `workflow_apply_ops
 | --- | --- | --- |
 | event-pr-review-comment | comment | Validated and active |
 | event-pr-conflict | conflict | Validated and active |
-| event-pr-ci-failed | checks | Active, but its filter never matched (#5974) |
+| event-pr-ci-failed | checks | Active, but its filter never matched (#5974). The file is fixed, see below |
 
 Each workflow keeps its existing checkout mapping to `agentic-workflow`. The filters admit PRs by `jthorare` in `jthorare/agentic-workflow` before placement.
 

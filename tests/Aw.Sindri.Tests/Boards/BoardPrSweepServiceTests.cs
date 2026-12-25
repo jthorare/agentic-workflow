@@ -150,6 +150,20 @@ public sealed class BoardPrSweepServiceTests
     }
 
     [Fact]
+    public async Task When_the_revert_watch_and_the_closes_both_fail_the_error_names_both()
+    {
+        await Track("a", Pr);
+        _ = _index.Fail(Core.SindriErrors.NotRunning.With("index down"));
+
+        var result = await Service(BoardSweepParts.FailingReverts(Core.SindriErrors.InvalidInput.With("boom"), _index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);
+
+        Assert.Equal(Core.SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Contains("boom", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(Core.SindriErrors.NotRunning.Code, result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("index down", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_untrusted_open_pr_source_for_reverts_is_a_quiet_pass()
     {
         var result = await Service(BoardSweepParts.NoReverts(_index, _v.Views)).Run(new ScheduledRun(await Grant(), _v.Slice.Clock.GetUtcNow()), Token);

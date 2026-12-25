@@ -142,11 +142,9 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
                 : SindriErrors.WorktreeGitFailed.With($"git worktree remove {path} failed: {Reason(removed)}");
         }
 
+        // why no prune: git has dropped this tree's registration, and a prune would also drop that of any other tree whose folder is away just now
         _ = _repos.TryRemove(Normal(path), out _);
-        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], CancellationToken.None).ConfigureAwait(false);   // why: the tree is gone, so the remove is finished for a caller that left too
-        return pruned.Exit == 0
-            ? Results.Ok()
-            : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repository}: {Reason(pruned)}");
+        return Results.Ok();
     }
 
     /// <summary>

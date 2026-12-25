@@ -93,7 +93,15 @@ internal sealed partial class LinearIssueSheetViewModel
     public string SaveText => IsSaving ? Labels.LinearSending : Labels.LinearSave;
 
     /// <summary>True while a save is out.</summary>
-    public bool IsSaving { get; private set => Set(ref field, value); }
+    public bool IsSaving
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanDiscard));
+        }
+    }
 
     /// <summary>True while the fields are locked: a save is out, or its outcome is unknown.</summary>
     public bool IsLocked => IsSaving || IsUnknown;

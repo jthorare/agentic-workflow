@@ -25,6 +25,8 @@ internal sealed class LinearStore
 
     public List<LinearRow> Projects { get; } = [];
 
+    public List<LinearRow> Initiatives { get; } = [];
+
     /// <summary>What a project mutation wrote, by project id; a seeded project nobody wrote has only its row in <see cref="Projects"/>.</summary>
     public Dictionary<string, FakeLinearProject> WrittenProjects { get; } = new(StringComparer.Ordinal);
 

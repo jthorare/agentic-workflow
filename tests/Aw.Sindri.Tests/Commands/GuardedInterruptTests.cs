@@ -32,6 +32,12 @@ public sealed class GuardedInterruptTests
         Assert.Equal(string.Empty, stderr.ToString());
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, "linear", "project", "create", "Billing", "--team", "ENG")]
+    [InlineData(true, "linear", "project", "update", "p1", "text", "--health", "on-track")]
+    [InlineData(false, "linear", "project", "edit", "p1", "--name", "a")]
+    public void A_write_that_names_a_retry_id_listens_for_ctrl_C(bool listens, params string[] args) => Assert.Equal(listens, Interrupt.NamesRetry(args));
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_verb_that_ends_normally_keeps_its_exit_code()
     {

@@ -50,7 +50,7 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         var clientId = command.ClientId();
         var body = new CreateLinearProjectRequest(
             clientId, command.Words[0], command.Values["--team"], command.One("--description"), command.One("--lead"), command.Day("--start"), command.Day("--target"));
-        var sent = await client.Post<CreateLinearProjectRequest, CreateLinearProjectResponse>(Route, body, ct).ConfigureAwait(false);
+        var sent = await Named(clientId, client.Post<CreateLinearProjectRequest, CreateLinearProjectResponse>(Route, body, ct)).ConfigureAwait(false);
         return sent.IsError
             ? await Unsure(sent.Error, clientId).ConfigureAwait(false)
             : await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => $"created {a.Project.Project}{(a.Project.Url is { } url ? "  " + url : string.Empty)}").ConfigureAwait(false);
@@ -68,7 +68,7 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         var set = Set(command);
         var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", LinearProjectOpened.Body(live.Value.Value, set), ct).ConfigureAwait(false);
         return sent.IsError
-            ? await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false)
+            ? await Refused(sent.Error).ConfigureAwait(false)
             : await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => (a.AlreadyApplied ? "nothing to change on " : "edited ") + a.Project.Project).ConfigureAwait(false);
     }
 
@@ -76,10 +76,35 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
     {
         var clientId = command.ClientId();
         var body = new PostLinearProjectUpdateBody(clientId, command.Health ?? string.Empty, command.Words[1]);
-        var sent = await client.Post<PostLinearProjectUpdateBody, PostLinearProjectUpdateResponse>(Of(command) + "/updates", body, ct).ConfigureAwait(false);
+        var sent = await Named(clientId, client.Post<PostLinearProjectUpdateBody, PostLinearProjectUpdateResponse>(Of(command) + "/updates", body, ct)).ConfigureAwait(false);
         return sent.IsError
             ? await Unsure(sent.Error, clientId).ConfigureAwait(false)
             : await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => $"posted an update on {a.Project} ({a.Update.Id})").ConfigureAwait(false);
+    }
+
+    private async Task<int> Refused(Error error)
+    {
+        var code = await LinearVerbs.Refused(output, error).ConfigureAwait(false);
+        foreach (var line in LinearProjectConflict.Lines(error))
+        {
+            await output.Notice(line).ConfigureAwait(false);
+        }
+
+        return code;
+    }
+
+    // why: a caller that gives up (Ctrl-C) can't know whether Linear has the write, so the id to retry with is printed on the way out
+    private async Task<T> Named<T>(string clientId, Task<T> sending)
+    {
+        try
+        {
+            return await sending.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await output.Notice("retry with --client-id " + clientId).ConfigureAwait(false);
+            throw;
+        }
     }
 
     private static string Of(LinearProjectArguments.Parsed command) => Route + "/" + Uri.EscapeDataString(command.Project);

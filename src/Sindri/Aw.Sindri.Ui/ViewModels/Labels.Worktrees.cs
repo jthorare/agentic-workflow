@@ -84,6 +84,9 @@ internal static partial class Labels
     /// <summary>The badge of a worktree whose remove is still running.</summary>
     internal const string WorktreeRemoving = "Being removed";
 
+    /// <summary>The confirm button's words while its remove is on its way.</summary>
+    internal const string WorktreeRemovingNow = "Removing…";
+
     /// <summary>What "Not read in time" means, for the badge's tip and for assistive tech.</summary>
     internal const string WorktreeNotReadTip = "Git took too long here. Sindri treats this worktree as having changes until it can read it.";
 
@@ -215,4 +218,7 @@ internal static partial class Labels
     /// <param name="kept">Each kept worktree in words.</param>
     /// <returns>The words.</returns>
     internal static string WorktreeSweepKeptDirty(IEnumerable<string> kept) => "Left as they are: these worktrees have uncommitted, untracked or unpushed work. " + string.Join("; ", kept);
+
+    /// <summary>The banner when a sweep left worktrees for more than one kind of reason.</summary>
+    internal static string WorktreeSweepKeptSome(IEnumerable<string> kept) => "Left as they are: " + string.Join("; ", kept);
 }

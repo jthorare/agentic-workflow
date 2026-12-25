@@ -17,7 +17,8 @@ public sealed class UntrustedTextTests
     [InlineData("bell\u0007 and null\u0000 and del\u007F", "bell and null and del")]
     [InlineData("user\u202Egnp.exe", "usergnp.exe")]
     [InlineData("a\u2066b\u2069c\u200Ed\u200Fe\u061Cf", "abcdef")]
-    [InlineData("tab\there", "tabhere")]
+    [InlineData("tab\there", "tab here")]
+    [InlineData("two\r\nlines\nand\rmore", "two lines and more")]
     [InlineData("lone escape \u001B then", "lone escape  then")]
     [InlineData("cut short \u001B[12", "cut short ")]
     public void A_line_loses_its_escape_sequences_controls_and_bidi_marks(string text, string plain) => Assert.Equal(plain, UntrustedText.Line(text));

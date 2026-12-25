@@ -1,0 +1,6 @@
+query TeamMembers($id: String!, $after: String!) {
+  team(id: $id) {
+    id key
+    members(first: 250, after: $after, includeDisabled: true) { nodes { id name displayName active } pageInfo { hasNextPage endCursor } }
+  }
+}

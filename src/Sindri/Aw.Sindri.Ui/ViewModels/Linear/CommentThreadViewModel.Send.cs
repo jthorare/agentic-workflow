@@ -17,6 +17,7 @@ internal sealed partial class CommentThreadViewModel
         (ReplyStatus, ReplyError) = (string.Empty, string.Empty);
         IsPosting = true;
         NotifyReply();
+        _panel.DraftChanged();   // Discard goes off while the reply is out
         var answer = await _api.LinearReply(url, key, new LinearCommentBody(clientId, text, RootId), cancellationToken).ConfigureAwait(true);
         if (_dropped)
         {
@@ -67,14 +68,11 @@ internal sealed partial class CommentThreadViewModel
     {
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
+            _panel.CanReply = false;   // the write was refused (SND-AUTH-002): the boxes turn off, with no banner, and a typed reply stays on screen
             if (!IsUnknown)
             {
-                Reset();   // the write was refused (SND-AUTH-002): the reply boxes go, with no banner, and a box nobody can see holds no text
-                _panel.CanReply = false;
                 return;
             }
-
-            _panel.CanReply = false;   // an unconfirmed reply stays on screen with the refusal: only the owner drops it
         }
 
         // A reply is a create: with no answer from Sindri the POST may have gone through, and SND-UI-002 can't say it didn't.

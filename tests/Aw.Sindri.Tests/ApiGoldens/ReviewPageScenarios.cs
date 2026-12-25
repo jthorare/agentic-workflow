@@ -22,7 +22,7 @@ internal static class ReviewPageScenarios
     private const string Link = "https://github.com/acme/api/pull/2071";
     private const string PagePath = "/sindri/reviews/acme/api/2071";
 
-    // why: every check has a 'when', so a PR that changes no files has none that apply ('empty-panels' reads "No required checks for this project")
+    // why: every check has a 'when', so a PR that changes no files has none that apply ('empty-panels' reads "No required checks apply to this PR")
     private const string ReviewBlock =
         "review:\n  login: joi-example\n  projects:\n    - { project: prj_0000000000000000000000000A, repos: [acme/api], settings: sindri }\n  settings:\n    sindri:\n"
         + "      panels: [requiredChecks, docMap, testPlan, ci, evidence, risk, conversation]\n"

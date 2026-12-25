@@ -17,4 +17,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.AnswerForOwnerRequest)), JsonSerializable(typeof(Features.Boards.AnswerForOwnerResponse))]   // work W9: the card's Mate passes on an answer
 [JsonSerializable(typeof(Features.LinearIssues.GetLiveLinearProjectRequest))]   // the live project read (#5489)
 [JsonSerializable(typeof(Mcp.McpRepoList))]   // repo_list (#6102)
+[JsonSerializable(typeof(Features.GetLinearWorkspaceLookups.GetLinearWorkspaceLookupsRequest)), JsonSerializable(typeof(Core.Linear.LinearWorkspaceLookupsResponse))]   // every Linear filter's choices (#5257)
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

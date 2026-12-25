@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
@@ -39,10 +40,22 @@ internal static class AgentEnvironment
         return env;
     }
 
-    /// <summary>The argv: the agent's executable, then the interactive prompt for agy or the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.</summary>
-    internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt) =>
-        BypassFlags.AfterBin(string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt), agent);
+    /// <summary>
+    /// The argv: the agent's executable, then the interactive prompt for agy or the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.
+    /// agy also gets <paramref name="folder"/> as a trusted workspace for this session ('--settings' is never saved), because in a folder it doesn't know it asks and waits (issue 6551).
+    /// </summary>
+    internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt, string folder)
+    {
+        IReadOnlyList<string> argv = string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt);
+        return BypassFlags.AfterBin(IsAntigravity(agent) ? Trusting(argv, folder) : argv, agent);
+    }
+
+    private static bool IsAntigravity(AgentEntry agent) => agent.Id.Value == "antigravity";
 
     private static IReadOnlyList<string> WithPrompt(AgentEntry agent, string prompt) =>
-        agent.Id.Value == "antigravity" ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];
+        IsAntigravity(agent) ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];
+
+    // why: before the prompt flag, where agy stops reading flags
+    private static IReadOnlyList<string> Trusting(IReadOnlyList<string> argv, string folder) =>
+        [argv[0], "--settings", new JsonObject { ["trustedWorkspaces"] = new JsonArray(folder) }.ToJsonString(), .. argv.Skip(1)];
 }

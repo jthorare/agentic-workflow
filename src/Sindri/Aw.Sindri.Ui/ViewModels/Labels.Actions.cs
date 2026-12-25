@@ -120,6 +120,7 @@ internal static partial class Labels
         ["CheckTodoNote"] = "Check todo note",
         ["ClearNotices"] = "Clear all notices",
         ["ImportTodoNote"] = "Import the todo note",
+        ["SetBanners"] = "Turn banners on or off",
         ["SetTodoNote"] = "Set the todo note",
         ["StopTodoNote"] = "Stop syncing the todo note",
         ["EmbedCodeIndex"] = "Embed code index",

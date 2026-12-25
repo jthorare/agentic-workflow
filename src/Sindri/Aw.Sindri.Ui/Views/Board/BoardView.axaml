@@ -178,7 +178,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="board:BoardChip">
                 <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                   <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
                           AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                     <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
@@ -326,7 +326,7 @@
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardChip">
                                       <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4">
-                                        <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                                        <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                                         <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}">
                                           <TextBlock Text="{Binding Text}" />
                                         </Border>

@@ -45,7 +45,7 @@ public sealed class LinearWorkOnceViewTests : FrameHost
         shell.Linear.Move(1);
         await Until(window, () => Focused(window) is ("LinearSinceRowOpen", "ENG-57"), "J did not focus the card's row");
 
-        var second = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "LinearSinceRowOpen" && b.DataContext is LinearSinceRowViewModel { Key: "ENG-44" });
+        var second = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "LinearSinceRowOpen" && b.DataContext is LinearSinceRowViewModel row && string.Equals(row.Key, "ENG-44", StringComparison.Ordinal));
         Assert.True(second.Focus(NavigationMethod.Tab));
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);

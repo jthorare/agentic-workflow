@@ -97,7 +97,7 @@ The designs are in [`docs/sindri/outcomes` at 3f033099f8](https://github.com/jth
 | #5942, #5956 | #5942 fixes the reply box. #5956 removed it while a terminal is live. | Try #5942 on main: close it, or keep it for the card's Mate. |
 | #5593 | It says an agent step in a loop always fails. `docs/csharp/sindri-graph.md:32` calls that error retired, only for old runs. | Not clear. Run its example first. Its comment names two more gaps. |
 | #3052 | It asks for a restart route that keeps runs. Its own comment says the first-run spec replaced that. | The spec, plus the new rule that agents outlive a restart. |
-| #5974 | The real board filters on `failure`. The event says `red`, and the file in the repo asks for that since #6037. | `red`. |
+| #5974 | The real board filters on `failure`. The event says `red`, and the file in the repo asks for that since #6037. | `red`. Left: apply the file to the live workflow. |
 
 ## Fixed in code, but a check is missing
 

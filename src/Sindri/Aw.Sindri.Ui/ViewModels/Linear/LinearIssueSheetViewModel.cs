@@ -115,12 +115,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     public IReadOnlyList<LinearCommentViewModel> Comments
     {
         get;
-        private set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(CommentsHeading));
-            OnChanged(nameof(HasComments));
-        }
+        private set => Set(ref field, value);
     } = [];
 
     /// <summary>The comments as threads, each with its reply box (boards spec D5).</summary>
@@ -140,17 +135,6 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
 
     /// <summary>The line when the issue has no description.</summary>
     public string NoDescriptionText => Labels.LinearIssueNoDescription;
-#pragma warning restore CA1822, MA0041
-
-    /// <summary>The heading over the comments.</summary>
-    public string CommentsHeading => Labels.LinearIssueComments(Comments.Count);
-
-    /// <summary>True when there are comments.</summary>
-    public bool HasComments => Comments.Count > 0;
-
-    /// <summary>The mark on a comment Sindri wrote.</summary>
-#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
-    public string FromSindriText => Labels.LinearFromSindri;
 #pragma warning restore CA1822, MA0041
 
     private ISindriApi Api { get; } = api;

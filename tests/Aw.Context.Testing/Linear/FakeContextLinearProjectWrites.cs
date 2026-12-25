@@ -77,6 +77,18 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
         }
     }
 
+    /// <summary>Gives a project that a read by <paramref name="asked"/> answers, as Linear does for the id at the end of a url; its own id stays.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="asked">The other id it answers to.</param>
+    public void SetLive(LinearProjectView project, ExternalId asked)
+    {
+        SetLive(project);
+        lock (_gate)
+        {
+            _live[asked] = project;
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken)
     {

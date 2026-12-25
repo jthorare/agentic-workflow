@@ -187,8 +187,8 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>True when the Reply button shows: the owner may reply and the box is closed.</summary>
     public bool ShowsReplyButton => Allowed && !IsReplying;
 
-    /// <summary>True when the reply box shows. An unconfirmed reply stays on screen also when the issue stops taking writes: only the owner drops it.</summary>
-    public bool ShowsReplyBox => IsReplying && (Allowed || IsUnknown);
+    /// <summary>True when the reply box shows. A typed or unconfirmed reply stays on screen also when the issue stops taking writes: only the owner drops it.</summary>
+    public bool ShowsReplyBox => IsReplying && (Allowed || IsUnknown || HasDraft);
 
     /// <summary>True when the box takes typing: no reply is out or unknown.</summary>
     public bool CanType => Allowed && !IsLocked;

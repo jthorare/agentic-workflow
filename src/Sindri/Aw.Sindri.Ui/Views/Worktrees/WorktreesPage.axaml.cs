@@ -29,7 +29,7 @@ internal sealed partial class WorktreesPage : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        if (e.Key == Key.Escape && _page?.Escape() == true)
+        if (e.Key == Key.Escape && _page?.Escape(Row(e.Source)) == true)
         {
             e.Handled = true;   // spent on the open question; the window's Esc does nothing more
         }
@@ -79,12 +79,18 @@ internal sealed partial class WorktreesPage : UserControl
         _ = ((Control?)frame ?? WorktreesSweep).Focus(NavigationMethod.Tab);
     }
 
-    // Remove and Keep hide the button that was pressed: the row takes focus first, so it is never dropped to nothing.
+    // Remove, Keep and Confirm hide or disable the button that was pressed: the row takes focus first, so it is never dropped to nothing.
+    // Remove then moves it on to the confirm button, which exists after the next layout.
     private void OnRemove(object? sender, RoutedEventArgs e)
     {
-        _ = (sender as Control)?.FindAncestorOfType<Border>()?.Focus(NavigationMethod.Tab);
+        var frame = (sender as Control)?.FindAncestorOfType<Border>();
+        _ = frame?.Focus(NavigationMethod.Tab);
         Row(sender)?.AskRemove();
+        Dispatcher.UIThread.Post(() => FocusConfirm(frame), DispatcherPriority.Loaded);
     }
+
+    private static void FocusConfirm(Border? frame) =>
+        _ = frame?.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => string.Equals(b.Name, "WorktreeRemoveConfirm", StringComparison.Ordinal))?.Focus(NavigationMethod.Tab);
 
     private void OnKeep(object? sender, RoutedEventArgs e)
     {
@@ -125,6 +131,7 @@ internal sealed partial class WorktreesPage : UserControl
     {
         if (Row(sender) is { } row)
         {
+            _ = (sender as Control)?.FindAncestorOfType<Border>()?.Focus(NavigationMethod.Tab);
             await row.ConfirmRemove(CancellationToken.None).ConfigureAwait(true);
         }
     }

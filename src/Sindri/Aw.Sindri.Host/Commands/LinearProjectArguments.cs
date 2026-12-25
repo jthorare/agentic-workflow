@@ -11,7 +11,7 @@ internal static class LinearProjectArguments
 {
     private const string Usage = "linear project create <name> --team <key>... [--description <text>] [--lead <name|id>] [--start <yyyy-MM-dd>] [--target <yyyy-MM-dd>] [--client-id <uuid>] [--json]"
         + " | linear project edit <project> [--name <text>] [--description <text>] [--lead <name|id> | --clear-lead] [--start <yyyy-MM-dd> | --clear-start] [--target <yyyy-MM-dd> | --clear-target] [--json]"
-        + " | linear project update <project> <text> --health <on-track|at-risk|off-track> [--client-id <uuid>] [--json]   (add --no-start to any)";
+        + " | linear project update <project> <text> --health <on-track|at-risk|off-track> [--client-id <uuid>] [--json]   (add --no-start to any; a text that starts with -- goes last, after a bare --)";
 
     private static readonly Dictionary<string, string[]> _valued = new(StringComparer.Ordinal)
     {
@@ -82,6 +82,7 @@ internal static class LinearProjectArguments
         var words = new List<string>();
         var values = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var switches = new HashSet<string>(StringComparer.Ordinal);
+        (args, var text) = AtDashes(args);
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -103,7 +104,15 @@ internal static class LinearProjectArguments
             }
         }
 
+        words.AddRange(text);
         return (words, values, switches);
+    }
+
+    // why: what follows a bare '--' is words, whatever it starts with
+    private static (string[] Flagged, string[] Words) AtDashes(string[] args)
+    {
+        var at = Array.IndexOf(args, "--");
+        return at < 0 ? (args, []) : (args[..at], args[(at + 1)..]);
     }
 
     private static Error Bad() => SindriErrors.InvalidInput.With("usage: sindri " + Usage);

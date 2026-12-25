@@ -65,6 +65,7 @@ public sealed class ReviewPageHeaderTests
 
         Assert.Equal([("requiredChecks", "No required checks"), ("docMap", "No doc named")], page.Strip.Select(s => (s.Panel, s.Text)));
         Assert.All(page.Strip, s => Assert.True(s.IsMuted));
+        Assert.All(page.Strip, s => Assert.Equal(StateGlyph.None, s.Glyph));
     }
 
     [Fact]

@@ -86,9 +86,9 @@
               "waitingText": "reviewed, 2 new commits",
               "newCommits": 2,
               "ci": "pass",
-              "requiredOpen": 0,
-              "requiredState": "counted",
-              "requiredText": "none open",
+              "requiredOpen": null,
+              "requiredState": "noneNamed",
+              "requiredText": null,
               "claimsDoc": false,
               "href": "/reviews/acme/web/880",
               "labels": [

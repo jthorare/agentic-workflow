@@ -73,9 +73,13 @@ internal sealed partial class LinearWorkView : UserControl
 
         _subscribed?.FocusRequested -= OnFocusRequested;
         _subscribed?.FilterFocusRequested -= OnFilterFocusRequested;
+        _subscribed?.ReadLineLeaving -= OnReadLineLeaving;
+        _subscribed?.ChoicesLineLeaving -= OnChoicesLineLeaving;
         _subscribed = Work;
         _subscribed?.FocusRequested += OnFocusRequested;
         _subscribed?.FilterFocusRequested += OnFilterFocusRequested;
+        _subscribed?.ReadLineLeaving += OnReadLineLeaving;
+        _subscribed?.ChoicesLineLeaving += OnChoicesLineLeaving;
     }
 
     /// <inheritdoc />
@@ -235,6 +239,8 @@ internal sealed partial class LinearWorkView : UserControl
 
     private void OnReconnect(object? sender, RoutedEventArgs e) => Work?.Reconnect();
 
+    private void OnRetryChoices(object? sender, RoutedEventArgs e) => _ = Work?.RetryChoices();
+
     private void OnRetryStrip(object? sender, RoutedEventArgs e) => _ = Work?.RetryStrip();
 
     private void OnOpenStripRow(object? sender, RoutedEventArgs e)
@@ -256,7 +262,5 @@ internal sealed partial class LinearWorkView : UserControl
     private void OnConnect(object? sender, RoutedEventArgs e) => Work?.RequestConnect();
 
     private void OnClearFilters(object? sender, RoutedEventArgs e) => Work?.ClearFilters();
-
-    private void OnShowMore(object? sender, RoutedEventArgs e) => _ = Work?.ShowMore();
 }
 #pragma warning restore MA0182

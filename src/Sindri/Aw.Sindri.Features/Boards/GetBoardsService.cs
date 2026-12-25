@@ -12,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The boards (boards spec D14): without an id the list from the 'boards' view, oldest first; with one the board composed at read time by <see cref="OpenPrBoardComposer"/> (its stored cards with the live state of their PRs, and the open PRs
 /// no card holds as PR-only cards). SND-BOARD-404 when no board has that id; SND-API-INVALID when the id isn't an id. Both reads first make the default board of each profile
 /// repo no board reads yet (<see cref="DefaultBoards"/>, issue 5044), and show it before the views hold it.
+/// That append makes this read the one named exception to "queries don't write": a repo's board has to be there the first time someone looks.
 /// </summary>
 /// <param name="views">The boards.</param>
 /// <param name="reading">Reads one board with everything on its cards.</param>

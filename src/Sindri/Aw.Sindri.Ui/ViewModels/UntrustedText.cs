@@ -15,7 +15,7 @@ internal static class UntrustedText
     private const char OscC1 = '\u009D';
     private const char StC1 = '\u009C';
 
-    /// <summary>One line: the escape sequences, the control characters (tabs and line breaks too) and the bidirectional marks are dropped.</summary>
+    /// <summary>One line: the escape sequences, the control characters and the bidirectional marks are dropped; a tab or a line break becomes one space.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The line as plain text.</returns>
     internal static string Line(string text) => Strip(text, keepBreaks: false);
@@ -38,15 +38,30 @@ internal static class UntrustedText
                 continue;
             }
 
-            if (Stays(text[at], keepBreaks))
-            {
-                _ = kept.Append(text[at]);
-            }
+            Keep(kept, text, at, keepBreaks);
 
             at++;
         }
 
-        return kept.Length == text.Length ? text : kept.ToString();
+        var plain = kept.ToString();
+        return string.Equals(plain, text, StringComparison.Ordinal) ? text : plain;
+    }
+
+    // In one line a break stands for the space between two words; a CRLF is one break.
+    private static void Keep(StringBuilder kept, string text, int at, bool keepBreaks)
+    {
+        var c = text[at];
+        if (!keepBreaks && c is '\t' or '\n' or '\r')
+        {
+            if (c != '\r' || at + 1 >= text.Length || text[at + 1] != '\n')
+            {
+                _ = kept.Append(' ');
+            }
+        }
+        else if (Stays(c, keepBreaks))
+        {
+            _ = kept.Append(c);
+        }
     }
 
     // Where the escape sequence that starts at this character ends; the same index when none starts here.

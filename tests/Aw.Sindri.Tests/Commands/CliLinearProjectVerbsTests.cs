@@ -144,7 +144,29 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
 
         var code = await Run(api, args);
 
-        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\n"), (code, Out, Err));
+        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\nname in Linear now: Sync worker\n"), (code, Out, Err));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("token", "a text with a secret in it (open Linear)")]
+    [InlineData("escape", "Sync\\x1bworker")]
+    [InlineData("none", "nothing")]
+    public async Task Linears_value_in_a_conflict_is_printed_without_its_secrets_and_control_characters(string value, string shown)
+    {
+        var secret = "ghp_" + new string('a', 36);   // why: built here, so no scan reads a token in this file
+        var linear = value switch
+        {
+            "token" => secret,
+            "escape" => "Sync\u001bworker",
+            _ => null,
+        };
+        var body = $$"""{"type":"about:blank","title":"SND-LINEAR-409","status":409,"detail":"changed","fields":[{"field":"name","linear":{{JsonSerializer.Serialize(linear)}}}]}""";
+        var api = Live().OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.Conflict, body);
+
+        _ = await Run(api, "edit", Key, "--name", "a");
+
+        Assert.Contains("name in Linear now: " + shown, Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, Err, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -175,6 +197,28 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
         using var sent = JsonDocument.Parse(api.Body!);
         Assert.Equal((1, string.Empty), (code, Out));
         Assert.Contains("retry with --client-id " + Text(sent.RootElement, "clientId"), Err, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_text_that_starts_with_two_dashes_goes_after_a_bare_two_dashes()
+    {
+        var api = new RoutedApi().OnPostRaw($"{Projects}/{Id}/updates", HttpStatusCode.OK, Posted);
+
+        var code = await Run(api, "update", Id, "--health", "on-track", "--", "--dry-run shipped");
+
+        Assert.Equal((0, "--dry-run shipped"), (code, Text(Body(api), "body")));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_create_cut_off_while_it_waits_still_names_its_client_id()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var api = new CancelledApi(cancel);
+        using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
+
+        _ = await Record.ExceptionAsync(() => new LinearProjectVerbs(client, new Output(_out, _error, SliceHarness.Json)).Run(["create", "Billing", "--team", "ENG", "--client-id", ClientId], cancel.Token));
+
+        Assert.Contains("retry with --client-id " + ClientId, Err, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]

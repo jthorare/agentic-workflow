@@ -193,11 +193,12 @@ public sealed class TickLookupsTests
     public async Task An_unusable_or_refused_key_or_a_rate_limit_is_not_asked_again(string code)
     {
         using var world = Rig();
-        world.Lookups.Answer = new[] { ContextErrors.SourceNotConfigured, ContextErrors.LinearKeyRefused, ContextErrors.SourceUnavailable }.Single(e => e.Code == code).With("no");
+        // why: the workspace key is asked first, so it is the read that meets the unusable key
+        world.Lookups.UrlKeyAnswer = new[] { ContextErrors.SourceNotConfigured, ContextErrors.LinearKeyRefused, ContextErrors.SourceUnavailable }.Single(e => e.Code == code).With("no");
 
         _ = await Tick(world);
 
-        Assert.Equal(0, world.Lookups.UrlKeyCalls);
+        Assert.Equal((1, 0), (world.Lookups.UrlKeyCalls, world.Lookups.Calls));
     }
 
     /// <summary>A feed whose first page takes longer than a run may.</summary>

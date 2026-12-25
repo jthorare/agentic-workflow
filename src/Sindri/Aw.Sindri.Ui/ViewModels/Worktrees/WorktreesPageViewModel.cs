@@ -16,6 +16,8 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
     private Uri? _url;
     private bool _retrying;
+    private long _reads;
+    private long _shownRead;
 
     /// <summary>The page over its port.</summary>
     /// <param name="api">The API.</param>
@@ -197,20 +199,32 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
     {
         var was = IsActive;
         IsActive = shown;
+        if (!shown && Phase == SweepPhase.Asking)
+        {
+            Phase = SweepPhase.Idle;   // nobody sees the question any more
+        }
+
         if (shown && !was && _url is { } url)
         {
             CatchUp = Refresh(url, CancellationToken.None);
         }
     }
 
-    /// <summary>Reads the list: one row per worktree. A row that was asking "Remove?" still asks after the read.</summary>
+    /// <summary>Reads the list: one row per worktree. An unchanged row stays the same object, so focus stays on it; an answer older than the one shown is dropped.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the list is shown.</returns>
     internal async Task Refresh(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
+        var number = ++_reads;
         var read = await _api.ListWorktrees(url, cancellationToken).ConfigureAwait(true);
+        if (number < _shownRead)
+        {
+            return;
+        }
+
+        _shownRead = number;
         IsReading = false;
         if (read.IsError)
         {
@@ -220,32 +234,11 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
 
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
-        // the reads made during a remove leave unchanged rows alone, so keyboard focus is not lost every two seconds
-        if (!_rereading || !read.Value.Worktrees.SequenceEqual(Rows.Select(static r => r.View)))
-        {
-            ShowRows(read.Value.Worktrees);
-        }
-
+        ShowRows(read.Value.Worktrees);
         ShowSummary(read.Value);
         if (!_rereading && IsActive && HasRemoving)
         {
             Reread = RereadWhileRemoving();
-        }
-    }
-
-    private void ShowRows(IReadOnlyList<WorktreeView> worktrees)
-    {
-        // a row whose remove is on its way is not asked again: its answer clears the question on the row it was sent from (#5199)
-        var asking = Rows.Where(r => r.IsConfirming && !(r.View.WorktreeId is { } id && _removing.Contains(id))).Select(static r => r.View.Path).ToHashSet(StringComparer.Ordinal);
-        Rows.Clear();
-        foreach (var worktree in worktrees)
-        {
-            var row = new WorktreeRowViewModel(worktree, Remove, session => OpenSession?.Invoke(session));
-            Rows.Add(row);
-            if (asking.Contains(worktree.Path))
-            {
-                row.AskRemove();
-            }
         }
     }
 

@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Makes a board (issue 5044; desk, and an agent session may run it): the name is checked (<see cref="DefaultBoard.Name"/>) and scrubbed, a typed repo must be one of the live
 /// profile's (by its profile name or its origin's 'owner/name') with a usable origin, and no board reading the same repo may hold the name already (case ignored): SND-BOARD-409.
-/// It records 'board.created' with the default columns under a new 'brd_' id. Its catalog row reads the views, so the name check sees every board recorded before it.
+/// It records 'board.created' with the default columns under a new 'brd_' id. Its catalog row reads the views, and the name check also counts the boards recorded a moment ago (<see cref="DefaultBoardsSeen"/>).
 /// </summary>
 /// <param name="views">The boards.</param>
 /// <param name="repos">The live profile's repos.</param>
@@ -23,6 +23,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="scrubber">Redacts the name.</param>
 /// <param name="callers">The caller: the command id.</param>
 /// <param name="ids">The id source for the board.</param>
+/// <param name="seen">The recorded boards the views don't hold yet.</param>
 /// <param name="linearSync">Best-effort initial Linear project sync when a project key is supplied; optional for unit tests.</param>
 internal sealed class CreateBoardService(
     IViewReader views,
@@ -31,6 +32,7 @@ internal sealed class CreateBoardService(
     ITextScrubber scrubber,
     ICallerContextAccessor callers,
     IIdGenerator ids,
+    DefaultBoardsSeen seen,
     BoardLinearProjectSync? linearSync = null)
     : IService<CreateBoardRequest, CreateBoardResponse>
 {
@@ -54,6 +56,8 @@ internal sealed class CreateBoardService(
             return recorded.Error;
         }
 
+        // why: a list, a show or a second create may come before the projector folds this one
+        seen.Wait(recorded.Value.Board);
         var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
         return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
     }
@@ -61,7 +65,7 @@ internal sealed class CreateBoardService(
     // the checked request as the event that records it
     private async ValueTask<Result<BoardCreated>> NewBoard(CreateBoardRequest request, CancellationToken cancellationToken)
     {
-        if (DefaultBoard.Name(request.Name) is not { } typed || DefaultBoard.Name(scrubber.Scrub(typed)) is not { } name)
+        if (DefaultBoard.Name(request.Name) is not { } typed || DefaultBoard.Name(DefaultBoard.Cut(scrubber.Scrub(typed))) is not { } name)
         {
             return SindriErrors.InvalidInput.With($"a board name is 1 to {DefaultBoard.MaxName} characters on one line");
         }
@@ -124,7 +128,7 @@ internal sealed class CreateBoardService(
             return boards.Error;
         }
 
-        return boards.Value.Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
+        return boards.Value.Concat(seen.Waiting(boards.Value)).Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
             ? SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo ?? "every repo"} (sindri board list shows them). Pick another name.")
             : Unit.Value;
     }

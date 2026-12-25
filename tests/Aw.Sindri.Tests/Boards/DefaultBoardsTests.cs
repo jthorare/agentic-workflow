@@ -188,6 +188,22 @@ public sealed class DefaultBoardsTests
         Assert.NotEqual(id, DefaultBoard.IdOf("acme/a..c").Value, StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void A_default_boards_name_is_no_longer_than_a_typed_one()
+    {
+        var made = DefaultBoard.For("acme/" + new string('r', 100));
+
+        Assert.Equal(DefaultBoard.MaxName, made.Name.Length);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_cut_name_never_ends_in_half_a_character()
+    {
+        var cut = DefaultBoard.Cut(new string('a', 79) + "\U0001F600tail");
+
+        Assert.Equal(new string('a', 79) + "…", cut);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("  Sprint 12 ", "Sprint 12")]
     [InlineData("", null)]

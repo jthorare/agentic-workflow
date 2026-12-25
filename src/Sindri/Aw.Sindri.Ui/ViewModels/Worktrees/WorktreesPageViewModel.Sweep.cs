@@ -11,6 +11,8 @@ internal sealed partial class WorktreesPageViewModel
 {
     private static readonly string[] _sweepProperties = [nameof(IsSweepAsking), nameof(IsSweepBusy), nameof(SweepText), nameof(SweepName)];
 
+    private IReadOnlyList<string> _offered = [];
+
     /// <summary>Where the sweep stands.</summary>
     public SweepPhase Phase
     {
@@ -75,27 +77,42 @@ internal sealed partial class WorktreesPageViewModel
 
         (NoteText, ErrorText, ErrorCode) = (string.Empty, string.Empty, string.Empty);
         Phase = SweepPhase.Checking;
-        var found = await _api.SweepWorktrees(url, apply: false, cancellationToken).ConfigureAwait(true);
-        if (found.IsError)
+        try
         {
-            Phase = SweepPhase.Idle;
-            Fail(Labels.WorktreeSweepFailed, found.Error);
-            return;
-        }
+            var found = await _api.SweepWorktrees(url, apply: false, ids: null, cancellationToken).ConfigureAwait(true);
+            if (found.IsError)
+            {
+                Fail(Labels.WorktreeSweepFailed, found.Error);
+                return;
+            }
 
-        if (found.Value.Reclaimed.Count == 0)
+            Offer(found.Value.Reclaimed);
+        }
+        finally
         {
-            Phase = SweepPhase.Idle;
+            if (Phase == SweepPhase.Checking)
+            {
+                Phase = SweepPhase.Idle;
+            }
+        }
+    }
+
+    // The dry run's answer: the question over what it listed, or that there is nothing.
+    private void Offer(IReadOnlyList<WorktreeView> found)
+    {
+        if (found.Count == 0)
+        {
             Say(Labels.WorktreeSweepNothing);
             return;
         }
 
         SweepCandidates.Clear();
-        foreach (var worktree in found.Value.Reclaimed)
+        foreach (var worktree in found)
         {
             SweepCandidates.Add(worktree.Branch.Length > 0 ? worktree.Branch + " · " + worktree.Path : worktree.Path);
         }
 
+        _offered = [.. found.Select(static w => w.WorktreeId).OfType<string>()];
         SweepAskText = Labels.WorktreeSweepAsk(SweepCandidates.Count);
         Phase = SweepPhase.Asking;
     }
@@ -122,17 +139,18 @@ internal sealed partial class WorktreesPageViewModel
             return;
         }
 
+        (NoteText, ErrorText, ErrorCode) = (string.Empty, string.Empty, string.Empty);
         Phase = SweepPhase.Sweeping;
         try
         {
-            var swept = await _api.SweepWorktrees(url, apply: true, cancellationToken).ConfigureAwait(true);
+            var swept = await _api.SweepWorktrees(url, apply: true, _offered, cancellationToken).ConfigureAwait(true);
+            await Refresh(url, cancellationToken).ConfigureAwait(true);   // a failed or timed-out sweep may have removed some
             if (swept.IsError)
             {
                 Fail(Labels.WorktreeSweepFailed, swept.Error);
                 return;
             }
 
-            await Refresh(url, cancellationToken).ConfigureAwait(true);
             ShowSwept(swept.Value);
         }
         finally
@@ -142,22 +160,17 @@ internal sealed partial class WorktreesPageViewModel
         }
     }
 
-    // The result: how many went and how many stayed; the ones that stayed because they turned dirty go in the banner (SND-WT-004).
+    // The result: how many went and how many stayed; each one that stayed is named in the banner with its code.
     private void ShowSwept(SweepWorktreesResult swept)
     {
-        var dirty = swept.Skipped.Where(static s => string.Equals(s.Code, Labels.WorktreeDirtyCode, StringComparison.Ordinal)).ToList();
-        if (dirty.Count > 0)
+        if (swept.Skipped.Count > 0)
         {
-            (ErrorText, ErrorCode) = (Labels.WorktreeSweepKeptDirty(dirty.Select(static s => Labels.WorktreeSweepKept(s.WorktreeId, s.Code, s.Reason))), Labels.WorktreeDirtyCode);
+            var kept = swept.Skipped.Select(static s => Labels.WorktreeSweepKept(s.WorktreeId, s.Code, s.Reason));
+            var dirty = swept.Skipped.Count(static s => string.Equals(s.Code, Labels.WorktreeDirtyCode, StringComparison.Ordinal));
+            ErrorText = dirty == swept.Skipped.Count ? Labels.WorktreeSweepKeptDirty(kept) : Labels.WorktreeSweepKeptSome(kept);
+            ErrorCode = dirty > 0 ? Labels.WorktreeDirtyCode : swept.Skipped[0].Code;
         }
 
-        var result = Labels.WorktreeSwept(swept.Reclaimed.Count, swept.Skipped.Count);
-        if (ShowRetry)
-        {
-            Announce(result);   // the re-read failed: its failed text stands, and the result is still said
-            return;
-        }
-
-        Say(result);
+        Report(Labels.WorktreeSwept(swept.Reclaimed.Count, swept.Skipped.Count));
     }
 }

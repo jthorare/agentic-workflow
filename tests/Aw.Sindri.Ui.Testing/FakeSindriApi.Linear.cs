@@ -39,6 +39,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, the lookups read waits for it.</summary>
     public TaskCompletionSource? LinearLookupsGate { get; set; }
 
+    /// <summary>When set, one team's lookups answer; a null answer falls back to <see cref="LinearLookupsAnswer"/>.</summary>
+    public Func<string, RouteAnswer?>? LinearLookupsFor { get; set; }
+
     /// <summary>When set, the since read waits for it (after it has recorded its marker).</summary>
     public TaskCompletionSource? LinearSinceGate { get; set; }
 
@@ -90,7 +93,7 @@ internal sealed partial class FakeSindriApi
         }
 
         await WaitFor(LinearLookupsGate, cancellationToken).ConfigureAwait(false);
-        return Answer<LinearLookups>(api, LinearRoutes.Lookups(team), LinearLookupsAnswer);
+        return Answer<LinearLookups>(api, LinearRoutes.Lookups(team), LinearLookupsFor?.Invoke(team) ?? LinearLookupsAnswer);
     }
 
     public async Task<Result<LinearSince>> LinearSince(Uri api, string? after, CancellationToken cancellationToken)

@@ -64,7 +64,7 @@ public sealed class LinearLookupsServiceTests
     {
         using var entered = _slice.Callers.Enter(A.Caller().Human().Build());
         var synced = new LinearLookupsResponse(new LinearTeamRef("t1", "ENG", "Engineering"), new DateTimeOffset(2025, 12, 31, 23, 58, 0, TimeSpan.Zero),
-            [new LinearStateOption("s1", "Todo", "unstarted", 1)], [new LinearMemberOption("u1", "Joi Example", Active: true)], [], []);
+            [new LinearStateOption("s1", "Todo", "unstarted", 1)], [new LinearMemberOption("u1", "Sam Example", Active: true)], [], []);
         _ = _facts.WithTeam(synced);
 
         var result = await Service().Handle(new GetLinearLookupsRequest("ENG"), Token);

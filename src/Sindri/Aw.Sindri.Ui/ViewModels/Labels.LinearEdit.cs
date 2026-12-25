@@ -115,6 +115,11 @@ internal static partial class Labels
     /// <returns>"ENG-12 changed in Linear at 10:01."</returns>
     internal static string LinearConflictHeadline(string key, string time) => $"{key} changed in Linear at {time}.";
 
+    /// <summary>The footer's line after a conflict.</summary>
+    /// <param name="headline">The banner's first line.</param>
+    /// <returns>"Not saved. ENG-12 changed in Linear at 10:01. See the top of the sheet."</returns>
+    internal static string LinearNotSaved(string headline) => $"Not saved. {headline} See the top of the sheet.";
+
     /// <summary>The banner when nobody changed Linear and the sheet's text is a copy with something left out.</summary>
     /// <param name="key">The issue.</param>
     /// <param name="fields">"title", "description" or both.</param>
@@ -198,4 +203,7 @@ internal static partial class Labels
     /// <returns>"Couldn't reach Linear. Try again." when Linear was unreachable; otherwise <see cref="LinearWriteError"/>'s text.</returns>
     internal static string LinearRetryError(Error error, string team, string key) =>
         string.Equals(error.Code, "SND-LINEAR-010", StringComparison.Ordinal) ? "Couldn't reach Linear. Try again." : LinearWriteError(error, team, key);
+
+    /// <summary>The page's line when the filter bar's choices could not all be read.</summary>
+    internal static string LinearChoicesFailed(Error error) => "Couldn't load all filter choices. " + LinearReadReason(error);
 }

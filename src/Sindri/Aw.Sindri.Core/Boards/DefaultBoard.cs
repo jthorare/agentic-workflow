@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Boards;
 
@@ -37,7 +38,16 @@ public static class DefaultBoard
     public static BoardCreated For(string repo)
     {
         ArgumentNullException.ThrowIfNull(repo);
-        return new BoardCreated(IdOf(repo), repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..], Columns, repo);
+        return new BoardCreated(IdOf(repo), Cut(repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..]), Columns, repo);
+    }
+
+    /// <summary>A name the program made, held to <see cref="MaxName"/>: a repo name, or a typed name that scrubbing made longer.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>One line of at most <see cref="MaxName"/> characters; a cut name ends with '…' and never splits a surrogate pair.</returns>
+    public static string Cut(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return SafeText.Line(name, MaxName);
     }
 
     /// <summary>Whether <paramref name="board"/> reads <paramref name="repo"/> (GitHub names ignore case); a board of every repo reads only the null repo.</summary>

@@ -48,9 +48,6 @@ internal static partial class Labels
     /// <summary>The line when the issue has no description.</summary>
     internal const string LinearIssueNoDescription = "No description";
 
-    /// <summary>The mark on a comment Sindri wrote.</summary>
-    internal const string LinearFromSindri = "Sindri";
-
     /// <summary>The PR chip's accessible name.</summary>
     /// <param name="text">The chip's text.</param>
     /// <returns>"PR #2071 waiting on you, open its review".</returns>

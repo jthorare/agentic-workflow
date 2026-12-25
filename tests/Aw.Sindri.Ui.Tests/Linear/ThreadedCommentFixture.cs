@@ -58,6 +58,16 @@ internal sealed class ThreadedCommentFixture
         return sheet.Threads;
     }
 
+    /// <summary>Opens ENG-12 and types a reply under Sam's comment.</summary>
+    internal async Task<CommentThreadViewModel> Typed(string reply, CancellationToken token)
+    {
+        _ = await Opened(token);
+        var thread = Thread(Sam);
+        thread.StartReply();
+        thread.ReplyText = reply;
+        return thread;
+    }
+
     /// <summary>The thread a comment id starts.</summary>
     internal CommentThreadViewModel Thread(string root) => Edit.Sheet.Threads.Threads.Single(t => string.Equals(t.RootId, root, StringComparison.Ordinal));
 
