@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -8,13 +9,21 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <summary>
 /// The process table over /proc (collector spec §4.1 steps 1, 2, 5, 6; CI-3). The root is injectable (AW_SESSIONS_PROC_ROOT, a test override). A process is
 /// the current user's when its status file's 'Uid:' line says so: compared with an own uid passed in, never the owner of the directory.
+/// Every pass reads each stat file. The status, cmdline and exe of a process whose start time and command name did not change are
+/// read again only after 30 seconds: reading all of them every 2 s was most of an idle serve's CPU time (#6418).
 /// </summary>
 /// <param name="root">The /proc directory (or a fixture tree shaped like it).</param>
 /// <param name="ownUid">The uid that counts as ours.</param>
-internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
+/// <param name="clock">Ages what is remembered about a process.</param>
+internal sealed class ProcProcessTable(string root, int ownUid, TimeProvider clock) : IProcessTable
 {
     // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
     private const int FdLimit = 256;
+
+    private static readonly TimeSpan _remembered = TimeSpan.FromSeconds(30);
+
+    // Passes can overlap (an abandoned one still runs, and other callers read the table).
+    private readonly ConcurrentDictionary<int, Known> _known = new();
 
     public Result<IReadOnlyList<ProcessEntry>> Read(CancellationToken cancellationToken)
     {
@@ -34,6 +43,7 @@ internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
         }
 
         var table = new List<ProcessEntry>();
+        var present = new HashSet<int>();
         foreach (var directory in directories)
         {
             if (cancellationToken.IsCancellationRequested)
@@ -41,12 +51,13 @@ internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
                 return SindriErrors.ApiTimeout.With("the process table read was cancelled");
             }
 
-            if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && Entry(pid, directory) is { } entry)
+            if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && present.Add(pid) && Entry(pid, directory) is { } entry)
             {
                 table.Add(entry);
             }
         }
 
+        Forget(present);
         return table.Count == 0 ? Unreadable() : Results.Success<IReadOnlyList<ProcessEntry>>([.. table.OrderBy(static p => p.Pid)]);
     }
 
@@ -73,7 +84,7 @@ internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
 
     private ProcessEntry? Entry(int pid, string directory)
     {
-        if (ProcFiles.RealUid(Path.Combine(directory, "status")) != ownUid || ProcFiles.Stat(Path.Combine(directory, "stat")) is not var (comm, fields) || fields.Length < 20)
+        if (ProcFiles.Stat(Path.Combine(directory, "stat")) is not var (comm, fields) || fields.Length < 20)
         {
             return null;
         }
@@ -85,10 +96,47 @@ internal sealed class ProcProcessTable(string root, int ownUid) : IProcessTable
             return null;
         }
 
-        return new ProcessEntry(pid, parent, comm, tty, ticks)
+        return Identity(pid, directory, ticks, comm) is { Ours: true } known
+            ? new ProcessEntry(pid, parent, comm, tty, ticks) { Argv0 = known.Argv0, ExePath = known.ExePath }
+            : null;
+    }
+
+    private Known? Identity(int pid, string directory, long ticks, string comm)
+    {
+        var now = clock.GetUtcNow();
+        if (_known.TryGetValue(pid, out var known) && known.StartTicks == ticks && string.Equals(known.Comm, comm, StringComparison.Ordinal) && now - known.ReadAt < _remembered)
         {
-            Argv0 = ProcFiles.ArgvZero(Path.Combine(directory, "cmdline")),
-            ExePath = ProcFiles.Link(Path.Combine(directory, "exe")),
+            return known;
+        }
+
+        if (ProcFiles.RealUid(Path.Combine(directory, "status")) is not { } uid)
+        {
+            return null;
+        }
+
+        var ours = uid == ownUid;
+        return _known[pid] = new Known(ticks, comm, now, ours)
+        {
+            Argv0 = ours ? ProcFiles.ArgvZero(Path.Combine(directory, "cmdline")) : null,
+            ExePath = ours ? ProcFiles.Link(Path.Combine(directory, "exe")) : null,
         };
+    }
+
+    private void Forget(HashSet<int> present)
+    {
+        foreach (var (pid, _) in _known)
+        {
+            if (!present.Contains(pid))
+            {
+                _ = _known.TryRemove(pid, out _);
+            }
+        }
+    }
+
+    private sealed record Known(long StartTicks, string Comm, DateTimeOffset ReadAt, bool Ours)
+    {
+        public string? Argv0 { get; init; }
+
+        public string? ExePath { get; init; }
     }
 }
