@@ -14,6 +14,7 @@ using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features;
 
@@ -59,6 +60,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
+            .AddSingleton<ICardAgentLinks>(static sp => new CardAgentLinks(sp.GetRequiredService<IBoardWritePort>(), (checkout, ct) => RepoOfScoped(sp, checkout, ct), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CardAgentLinks>>()))
             .AddTrackerPorts()
             .AddMateSlices()
             .AddCollisionRadarAndSweep();
@@ -117,6 +119,15 @@ internal static class BoardsServiceCollectionExtensions
         await using (scope.ConfigureAwait(false))
         {
             return await scope.ServiceProvider.GetRequiredService<WorkflowBoardWriter>().UpsertCard(card, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<string?> RepoOfScoped(IServiceProvider provider, string checkout, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<BoardRepos>().Of(checkout, cancellationToken).ConfigureAwait(false);
         }
     }
 
