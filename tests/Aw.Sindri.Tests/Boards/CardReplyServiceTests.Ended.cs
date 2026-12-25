@@ -198,6 +198,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal([asked.Launch], w.Terminal.SentTo);
     }
 
+    // why: the card links the ended one only, so nothing but the item's launches says that another session is starting or working there
+    [Theory]
+    [InlineData(LaunchMode.Resume, LaunchState.Requested, EndedConversation)]
+    [InlineData(LaunchMode.Open, LaunchState.Started, "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c")]
+    public async Task A_wake_starts_no_agent_beside_one_that_starts_or_works_on_the_item(LaunchMode mode, LaunchState state, string session)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var other = Ended(SessionEndReason.Exit) with { Id = _runLaunch, Mode = mode, State = state, RequestedAt = w.Slice.Clock.GetUtcNow(), SessionId = SessionId.From(session), Ended = null, Sequence = 2 };
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Exit), other)).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
