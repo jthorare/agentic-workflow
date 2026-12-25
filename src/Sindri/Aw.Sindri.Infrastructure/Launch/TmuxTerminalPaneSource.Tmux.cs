@@ -123,6 +123,11 @@ internal sealed partial class TmuxTerminalPaneSource
 
         private static Result<Unit> Sent(TmuxOutput run)
         {
+            if (run.ExitCode == TimedOut)
+            {
+                return SindriErrors.AgentPaneUnknown.With("tmux took too long to answer");
+            }
+
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
@@ -131,7 +136,26 @@ internal sealed partial class TmuxTerminalPaneSource
             return Unit.Value;
         }
 
+        /// <summary>Whether the last tmux call did not start or ran out of its budget: its failure then says nothing about the pane.</summary>
+        internal bool Unanswered => Volatile.Read(ref _unanswered);
+
+        // why: the socket reads a cancel that is not its own as the source's call budget and closes with 4017, try again (#6261)
+        private void StopIfUnanswered()
+        {
+            if (Unanswered)
+            {
+                throw new OperationCanceledException("tmux did not answer");
+            }
+        }
+
         private async Task<TmuxOutput> Call(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
+            var run = await Run(args, stdin, cancellationToken).ConfigureAwait(false);
+            Volatile.Write(ref _unanswered, run.ExitCode is TimedOut or NotStarted);
+            return run;
+        }
+
+        private async Task<TmuxOutput> Run(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
             // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
@@ -170,7 +194,7 @@ internal sealed partial class TmuxTerminalPaneSource
             }
             catch (Win32Exception)
             {
-                return new TmuxOutput(127, string.Empty);
+                return new TmuxOutput(NotStarted, string.Empty);
             }
 
             using (process)

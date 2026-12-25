@@ -22,7 +22,7 @@
         <!-- A fixed-height title row, both the title and the menu button centred in it, so every tile's title sits at the same y whether it has the menu button or not. -->
         <Grid ColumnDefinitions="*,Auto" Height="32"><!-- TODO(#2546): Row.Height.Default -->
           <TextBlock Classes="body-strong" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-          <Button x:Name="ServiceTileMenu" Grid.Column="1" Classes="icon" VerticalAlignment="Center" Content="⋯" IsVisible="{Binding !IsOffered}" AutomationProperties.Name="{Binding Text.More}">
+          <Button x:Name="ServiceTileMenu" Grid.Column="1" Classes="icon" VerticalAlignment="Center" Content="⋯" IsVisible="{Binding !IsOffered}" ToolTip.Tip="{Binding Text.More}" AutomationProperties.Name="{Binding Text.More}">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem x:Name="ServiceTileReconnect" Header="{Binding Text.Reconnect}" IsVisible="{Binding CanReconnect}" Click="OnSignIn" />

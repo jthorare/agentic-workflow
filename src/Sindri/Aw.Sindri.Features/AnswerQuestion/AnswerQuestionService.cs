@@ -18,7 +18,7 @@ internal sealed class AnswerQuestionService(CallerAnswers answers) : IService<An
     public async ValueTask<Result<AnswerQuestionResponse>> Handle(AnswerQuestionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var delivered = await answers.Deliver(new GraphAnswer(request.Run, request.Node, request.Text, request.Choice, request.By) { Item = request.Item }, request.Ask, cancellationToken).ConfigureAwait(false);
+        var delivered = await answers.Deliver(new GraphAnswer(request.Run, request.Node, request.Text, request.Choice, request.By) { Item = request.Item, Note = request.Note }, request.Ask, cancellationToken).ConfigureAwait(false);
         return delivered.IsError ? delivered.Error : new AnswerQuestionResponse(request.Run, request.Node, delivered.Value, request.By);
     }
 }
