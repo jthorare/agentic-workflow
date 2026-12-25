@@ -62,6 +62,31 @@ public sealed class CutOffCheckoutTests
     }
 
     [Fact]
+    public async Task A_finished_tree_with_an_ignored_file_stays_and_is_named()
+    {
+        using var rig = await CutOffRig.WithSlowHook("sleep 60");
+        var saved = Path.Combine(rig.TreeOf("work"), ".env");
+
+        var made = await CutOff(rig, () => Ignored(rig, ".env", saved));
+
+        AssertNamed(rig, made);
+        Assert.Contains(".env", made.Error.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(saved), "the ignored file is gone");
+        Assert.Equal("work", await Branch(rig), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_finished_tree_that_holds_only_ignored_build_output_goes()
+    {
+        using var rig = await CutOffRig.WithSlowHook("sleep 60");
+        var built = Path.Combine(rig.TreeOf("work"), "node_modules", "made.js");
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CutOff(rig, () => Ignored(rig, "node_modules/", built)));
+
+        Assert.False(Directory.Exists(rig.TreeOf("work")), "the tree is still there");
+    }
+
+    [Fact]
     public async Task A_finished_tree_with_a_change_that_git_status_hides_stays_and_is_named()
     {
         using var rig = await CutOffRig.WithSlowHook("sleep 60");
@@ -126,6 +151,13 @@ public sealed class CutOffCheckoutTests
     {
         var head = await rig.Repo.Git("rev-parse", "HEAD");
         return await rig.CutOff(ct => new GitWorktrees(log: log).Create(new WorktreeRequest(rig.Repo.Path, head, "work", rig.TreeOf("work")), ct), meanwhile);
+    }
+
+    private static async Task Ignored(CutOffRig rig, string rule, string file)
+    {
+        await File.AppendAllTextAsync(Path.Combine(rig.Repo.Path, ".git", "info", "exclude"), rule + "\n", Token);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "mine", Token);
     }
 
     // git removes no tree without its '.git' file, not even by force
