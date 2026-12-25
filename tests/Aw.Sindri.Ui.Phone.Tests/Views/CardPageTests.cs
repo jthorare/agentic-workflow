@@ -155,7 +155,7 @@ public sealed class CardPageTests : IDisposable
             Assert.Equal((TextWrapping.NoWrap, TextTrimming.CharacterEllipsis), (row.TextWrapping, row.TextTrimming));
 
             using var sent = JsonDocument.Parse(_sindri.Sent[0]);
-            _sindri.On(Detail, $$"""{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"{{sent.RootElement.GetProperty("replyId").GetString()}}"}}""");
+            _sindri.On(Detail, $$$"""{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"{{{sent.RootElement.GetProperty("replyId").GetString()}}}"}}""");
             _sindri.On("POST /sindri/boards/cards/card_1/reply/release", """{"replyId":"x","outcome":"released"}""");
             talk.Draft = "Something else";
             await talk.Read();
