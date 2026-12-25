@@ -105,7 +105,7 @@ public sealed class RunNowInputTests : IDisposable
     private async Task<WorkflowsPageViewModel> OnRuns(string[] names, bool whole, string? spec = null)
     {
         var shown = Golden("workflows-slug", "found");
-        shown["payloadReads"] = new JsonObject { ["names"] = new JsonArray([.. names.Select(static n => (JsonNode)n)]), ["whole"] = whole };
+        shown["payloadReads"] = new JsonObject { ["names"] = new JsonArray([.. names.Select(static n => JsonValue.Create(n))]), ["whole"] = whole };
         if (spec is not null)
         {
             shown["spec"]!["description"] = spec;
