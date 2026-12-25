@@ -38,6 +38,7 @@ public sealed class BoardCardLinkPrTests
     public async Task A_pull_request_is_read_and_linked_as_the_cards_primary_one(string typed, string reference)
     {
         var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        _server.SeedBoards(Board("acme/api", Linked("crd_1", reference)));   // what the server answers after the link
         hub.PrDraft = typed;
 
         await hub.LinkPr(Token);
@@ -212,6 +213,20 @@ public sealed class BoardCardLinkPrTests
         await hub.LinkPr(Token);
 
         Assert.Equal((string.Empty, "The pull request is linked. The card shows it when the board is read again.", true), (hub.PrDraft, hub.PrNote, hub.ShowLinkPr));
+    }
+
+    [Fact]
+    public async Task The_note_of_a_link_is_gone_when_the_row_comes_back_later()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        _server.SeedBoards(Board("acme/api", Linked("crd_1", "acme/api#42")));
+        hub.PrDraft = "42";
+        await hub.LinkPr(Token);
+        _server.SeedBoards(Board("acme/api", Plain("crd_1")));   // the link was removed on the command line
+
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal((string.Empty, true), (hub.PrNote, hub.ShowLinkPr));
     }
 
     private static void Open(BoardHubViewModel hub, string card) =>

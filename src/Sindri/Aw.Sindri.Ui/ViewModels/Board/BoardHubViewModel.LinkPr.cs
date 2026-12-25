@@ -83,7 +83,23 @@ internal sealed partial class BoardHubViewModel
     private void ShowPrLinked()
     {
         ClearPrDraft();
-        SayAboutPr(Labels.BoardDetailPrLinked, refused: false);
+        if (ShowLinkPr)
+        {
+            SayAboutPr(Labels.BoardDetailPrLinked, refused: false);
+        }
+    }
+
+    // a read that draws the pull request empties the row, so nothing old stands there when the link is removed later
+    private void RefreshLinkPr()
+    {
+        if (ShowLinkPr)
+        {
+            Changed(nameof(ShowLinkPr));
+        }
+        else
+        {
+            ClearPrDraft();
+        }
     }
 
     private void SayAboutPr(string note, bool refused) => (IsPrRefused, PrNote) = (refused, note);
