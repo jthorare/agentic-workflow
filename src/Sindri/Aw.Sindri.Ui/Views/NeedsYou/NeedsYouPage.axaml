@@ -60,10 +60,10 @@
             <TextBlock Classes="caption subtle" Text="{Binding KeyMoveWord}" VerticalAlignment="Center" />
             <Border Classes="kbd"><TextBlock Classes="kbd" Text="Enter" /></Border>
             <TextBlock Classes="caption subtle" Text="{Binding KeyOpenWord}" VerticalAlignment="Center" />
-            <Border Classes="kbd"><TextBlock Classes="kbd" Text="A" /></Border>
-            <TextBlock Classes="caption subtle" Text="{Binding KeyApproveWord}" VerticalAlignment="Center" />
-            <Border Classes="kbd"><TextBlock Classes="kbd" Text="D" /></Border>
-            <TextBlock Classes="caption subtle" Text="{Binding KeySendBackWord}" VerticalAlignment="Center" />
+            <Border Classes="kbd" IsVisible="{Binding Bar.HasBar}"><TextBlock Classes="kbd" Text="A" /></Border>
+            <TextBlock Classes="caption subtle" Text="{Binding KeyApproveWord}" IsVisible="{Binding Bar.HasBar}" VerticalAlignment="Center" />
+            <Border Classes="kbd" IsVisible="{Binding Bar.HasBar}"><TextBlock Classes="kbd" Text="D" /></Border>
+            <TextBlock Classes="caption subtle" Text="{Binding KeySendBackWord}" IsVisible="{Binding Bar.HasBar}" VerticalAlignment="Center" />
           </WrapPanel>
         </Grid>
       </Border>
@@ -132,6 +132,11 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <!-- A workflow's question shows cut here; the run that asks has all of it and one button per choice (#6179). -->
+              <Border x:Name="NeedsYouCardAnswer" Classes="card-section" IsVisible="{Binding Card.AnswersOnRun}">
+                <Button x:Name="NeedsYouCardRun" Classes="command-control primary" Content="{Binding Card.OpenLabel}" IsEnabled="{Binding !IsCleared}" Click="OnRun"
+                        HorizontalAlignment="Left" AutomationProperties.Name="{Binding Card.OpenLabel}" />
+              </Border>
               <Border x:Name="NeedsYouCardCliBox" Classes="card-section" IsVisible="{Binding Card.ShowsCliUpFront}">
                 <TextBlock x:Name="NeedsYouCardCli" Classes="mono" Text="{Binding Card.Cli}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Card.Cli}" />
               </Border>

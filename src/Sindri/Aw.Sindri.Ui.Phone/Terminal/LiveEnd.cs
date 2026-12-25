@@ -18,6 +18,9 @@ internal enum LiveEnd
     /// <summary>Remote access is off on the computer.</summary>
     RemoteOff,
 
+    /// <summary>The computer couldn't tell in time whether the session is there.</summary>
+    NoAnswer,
+
     /// <summary>The computer has as many terminals open as it takes.</summary>
     TooMany,
 }
