@@ -51,15 +51,21 @@ internal static class PageLayout
     /// <param name="width">The table's width.</param>
     /// <param name="hasRepo">False when no shown row has a repo.</param>
     /// <param name="hasAction">False when no shown row has an action.</param>
-    /// <param name="hasClosed">True while the Closed fold is open so closed ages fit without clipping.</param>
+    /// <param name="hasClosed">True while the Closed fold is open: closed ages need the Age column wider once Stage is gone.</param>
     /// <returns>The widths, title column first (0 for the star).</returns>
     internal static double[] Widths(double width, bool hasRepo, bool hasAction, bool hasClosed = false)
     {
-        double[] widths = [0, hasRepo ? 150 : 0, 130, 110, hasClosed ? 130 : 80, hasAction ? 260 : 0];
+        double[] widths = [0, hasRepo ? 150 : 0, 130, 110, 80, hasAction ? 260 : 0];
         const double TitleMin = 160;
         if (TitleMin + widths.Sum() > width)
         {
             widths[3] = 0;
+        }
+
+        // A closed row's age ("closed 12h 49m ago") runs over the Stage and Age columns; without Stage, Age is the whole of its room.
+        if (hasClosed && widths[3] == 0)
+        {
+            widths[4] = 150;
         }
 
         if (TitleMin + widths.Sum() > width)
@@ -94,7 +100,7 @@ internal static class PageLayout
 
         foreach (var cell in table.Children.Where(c => Grid.GetColumn(c) is >= 1 and <= 4))
         {
-            cell.IsVisible = widths[Grid.GetColumn(cell)] > 0;
+            cell.IsVisible = widths.Skip(Grid.GetColumn(cell)).Take(Grid.GetColumnSpan(cell)).Any(w => w > 0);
         }
     }
 }

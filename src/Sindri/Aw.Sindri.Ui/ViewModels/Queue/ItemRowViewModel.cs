@@ -38,13 +38,16 @@ internal sealed class ItemRowViewModel : ObservableObject
     public string StateWord { get; private set => Set(ref field, value); }
 
     /// <summary>The engine step, or empty before S2.</summary>
-    public string Step { get; private set { Set(ref field, value); OnChanged(nameof(HasStep)); OnChanged(nameof(Stage)); OnChanged(nameof(StageIsRaw)); } }
+    public string Step { get; private set { Set(ref field, value); OnChanged(nameof(HasStep)); OnChanged(nameof(AgeSpansStage)); OnChanged(nameof(Stage)); OnChanged(nameof(StageIsRaw)); } }
 
     /// <summary>The stage in plain words, or blank until a step starts (#2737).</summary>
     public string Stage => Labels.StageName(Step).Name;
 
     /// <summary>True when the stage shows the served step because the app has no plain name for it.</summary>
     public bool StageIsRaw => Labels.StageName(Step).Raw;
+
+    /// <summary>True for a closed row with no step: its age ("closed 12h 49m ago") runs over the empty Stage cell (#2737).</summary>
+    public bool AgeSpansStage => !HasStep && string.Equals(Group, "closed", StringComparison.Ordinal);
 
     /// <summary>True when the API names a step.</summary>
     public bool HasStep => Step.Length > 0;
@@ -84,6 +87,7 @@ internal sealed class ItemRowViewModel : ObservableObject
     internal void Update(ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
         (Group, Title, Repo, StateWord, Step, Age, Name, var action, Badge) = Fields(item, group, primaryAction, now);
+        OnChanged(nameof(AgeSpansStage));
         PrimaryAction = PrimaryAction is { } own && action is { } next && string.Equals(own.Action, next.Action, StringComparison.Ordinal) ? own : action;
     }
 

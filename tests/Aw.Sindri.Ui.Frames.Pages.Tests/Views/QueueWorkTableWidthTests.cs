@@ -1,8 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -147,7 +147,7 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
         var band = Assert.IsType<Border>(header.Parent);
         var title = header.Children.OfType<TextBlock>().First(t => string.Equals(t.Text, "Title", StringComparison.Ordinal));
         var top = title.TranslatePoint(default, band)!.Value.Y;   // why: title is inside band
-        var bottom = band.Bounds.Height - (top + title.Bounds.Height);
+        var bottom = band.Bounds.Height - (top + title.TextLayout.Height);
 
         Assert.InRange(Math.Abs(top - bottom), 0, 2.0);
     });
@@ -169,28 +169,34 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
         Assert.NotNull(closingBorder);
 
         var closedToggle = Named<ToggleButton>(window, "QueueClosedToggle");
-        var presenter = closedToggle.GetVisualDescendants().OfType<ContentPresenter>().First(p => string.Equals(p.Name, "PART_ContentPresenter", StringComparison.Ordinal));
-        Assert.True(presenter.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider missing while collapsed");
+        var rule = closedToggle.GetVisualDescendants().OfType<Border>().First(b => string.Equals(b.Name, "GroupRule", StringComparison.Ordinal));
+        Assert.True(rule.BorderThickness.Top > 0 && rule.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider missing while collapsed");
 
         await shell.ToggleClosed(Token);
         Settle(window);
-        Assert.True(presenter.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider vanished while open");
+        Assert.True(rule.BorderThickness.Top > 0 && rule.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider vanished while open");
     });
 
-    // #2737: opening the Closed fold widens the Age column so "closed 12h 49m ago" fits without clipping.
-    [Fact]
-    public Task Opening_the_closed_fold_widens_age_so_closed_ages_fit() => OnUi(async () =>
+    // #2737: with the Closed fold open a closed age reads in full, and the open rows keep their Stage column.
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1000)]
+    public Task A_closed_age_reads_in_full_and_the_stage_column_stays(int width) => OnUi(async () =>
     {
         ServeClosedItems();
-        var (window, shell) = await Connected(s => !s.Queue.IsLoading && s.Queue.ShowsClosed, width: 1280, height: 800);
+        var (window, shell) = await Connected(s => !s.Queue.IsLoading && s.Queue.ShowsClosed, width: width, height: 800);
         shell.GoTo(PageId.Work);
         Settle(window);
+        var before = Named<Grid>(window, "QueueHeader").ColumnDefinitions[3].Width.Value;
 
         await shell.ToggleClosed(Token);
         Settle(window);
 
-        var header = Named<Grid>(window, "QueueHeader");
-        Assert.True(header.ColumnDefinitions[4].Width.Value >= 120);
+        Assert.Equal(before, Named<Grid>(window, "QueueHeader").ColumnDefinitions[3].Width.Value);
+        var ages = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => string.Equals(t.Name, "AgeText", StringComparison.Ordinal) && t.IsEffectivelyVisible && t.Text?.StartsWith("closed ", StringComparison.Ordinal) == true).ToList();
+        Assert.NotEmpty(ages);
+        Assert.All(ages, age => Assert.True(age.Bounds.Width >= age.TextLayout.WidthIncludingTrailingWhitespace - 0.5, age.Text + " is cut at " + age.Bounds.Width.ToString(CultureInfo.InvariantCulture)));
     });
 
     private void ServeClosedItems()
