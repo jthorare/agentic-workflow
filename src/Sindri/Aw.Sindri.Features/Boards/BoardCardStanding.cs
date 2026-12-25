@@ -96,7 +96,7 @@ internal static class BoardCardStanding
             }
 
             var order = (Rank: PastedIssue.Rank(card), Added: lines.Value.Count == 0 ? 0 : lines.Value.Min(static l => l.Sequence));
-            if ((card.Source?.Kind == BoardCardSource.Linear || Recorded(lines.Value)) && order.CompareTo(bestOrder) < 0)
+            if (IsLinear(card, lines.Value) && order.CompareTo(bestOrder) < 0)
             {
                 (best, bestOrder) = (card, order);
             }
@@ -104,6 +104,8 @@ internal static class BoardCardStanding
 
         return Results.Success(best?.Id);
     }
+
+    private static bool IsLinear(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) => card.Source?.Kind == BoardCardSource.Linear || Recorded(lines);
 
     private static bool Recorded(IReadOnlyList<BoardCardHistoryRow> lines) =>
         lines.Any(static l => l.IsHold() && l.Target?.StartsWith(BoardCardTarget.SourceWord + ":", StringComparison.Ordinal) == true);
