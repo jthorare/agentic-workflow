@@ -315,4 +315,34 @@ public sealed class ProjectsRowActionsTests
         var expected = page.Groups[0].Cards.Single(c => string.Equals(c.Id, Mobile, StringComparison.Ordinal)).Link;
         Assert.Equal([expected, expected], asked);
     }
+
+    [Fact]
+    public async Task Enter_on_the_state_the_picker_opened_with_closes_without_a_write()
+    {
+        var page = await Shown();
+        Assert.True(page.Select(Mobile));
+        Assert.True(page.Press("S"));
+
+        await page.RowAction.Confirm(Token);
+
+        Assert.False(page.RowAction.IsOpen);
+        Assert.Empty(_f.Server.ProjectWrites);
+    }
+
+    [Fact]
+    public async Task A_project_with_no_known_state_opens_with_nothing_picked()
+    {
+        var list = Golden("mixed");
+        var mobile = list["projects"]!.AsArray().Single(p => string.Equals((string?)p!["id"], Mobile, StringComparison.Ordinal))!;   // why: the golden holds it
+        mobile["state"] = null;
+        _f.Serve(list);
+        var page = await Shown();
+        Assert.True(page.Select(Mobile));
+        Assert.True(page.Press("S"));
+
+        await page.RowAction.Confirm(Token);
+
+        Assert.Equal((true, null), (page.RowAction.IsOpen, page.RowAction.Picked));
+        Assert.Empty(_f.Server.ProjectWrites);
+    }
 }
