@@ -33,6 +33,20 @@ public static class LaunchRules
     /// <summary>How long a session wrap goes on without an answered heartbeat before it ends its agent: nobody is watching what the agent spends.</summary>
     public static TimeSpan Lease { get; } = TimeSpan.FromMinutes(30);
 
+    /// <summary>
+    /// Whether a stop of Sindri ends the launch's session (issue 6025). By default it doesn't: the session goes on under its wrap, and the next start watches it again.
+    /// A sandboxed session is ended, because its network runs through the process that stops.
+    /// </summary>
+    /// <param name="row">The launch.</param>
+    /// <param name="agents">True when the stop asked for the agents to end (<c lang="bash">sindri stop --agents</c>).</param>
+    /// <param name="keepOnStop">The profile's 'launch.keepOnStop'; null is true.</param>
+    /// <returns>True for a live session that the stop ends.</returns>
+    public static bool EndsOnStop(LaunchRow row, bool agents, bool? keepOnStop)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Live && (agents || keepOnStop == false || row.Sandbox is not null);
+    }
+
     /// <summary>The row a resume addresses among one item's launches (newest first): the newest resumable one, unless a session of that agent still runs (a second agent on it would fight the first).</summary>
     /// <param name="rows">The launches, newest first.</param>
     /// <returns>The row, or null.</returns>

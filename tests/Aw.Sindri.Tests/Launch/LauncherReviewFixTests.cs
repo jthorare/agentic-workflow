@@ -182,38 +182,6 @@ public sealed class LauncherReviewFixTests : IDisposable
         Expect.Equal(2, _host.Started.Count);
     }
 
-    private sealed class BlockingHost(FakeSessionHost inner) : ISessionHost
-    {
-        private int _starts;
-
-        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public HostKind Kind => inner.Kind;
-
-        public async ValueTask<Kernel.Result<HostRef>> Start(HostSession session, TimeSpan timeout, CancellationToken cancellationToken)
-        {
-            if (Interlocked.Increment(ref _starts) == 1)
-            {
-                _ = Entered.TrySetResult();
-                await Release.Task.ConfigureAwait(false);   // ignores the token, as a tmux call that has already been made does
-            }
-
-            return await inner.Start(session, timeout, CancellationToken.None).ConfigureAwait(false);
-        }
-
-        public ValueTask<Kernel.Result<Kernel.Unit>> Stop(HostRef host, CancellationToken cancellationToken) => inner.Stop(host, cancellationToken);
-
-        public ValueTask<bool> Exists(HostRef host, CancellationToken cancellationToken) => inner.Exists(host, cancellationToken);
-
-        public ValueTask<int> AttachedClients(HostRef host, CancellationToken cancellationToken) => inner.AttachedClients(host, cancellationToken);
-
-        public IReadOnlyList<string> AttachArgv(HostRef host) => inner.AttachArgv(host);
-
-        public ValueTask<HostFacts> Probe(CancellationToken cancellationToken) => inner.Probe(cancellationToken);
-    }
-
     private sealed class CancellingViewer(CancellationTokenSource cancel) : ITerminalViewer
     {
         public string Kind => "test";

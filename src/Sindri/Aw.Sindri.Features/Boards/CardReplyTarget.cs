@@ -20,6 +20,12 @@ internal sealed record CardReplyTarget(string Route, string Canonical, string To
 
     internal string? Question { get; init; }
 
+    /// <summary>The run that asks, or null for a terminal.</summary>
+    internal string? Run => Answer?.Run.Value;
+
+    /// <summary>The step that asks, or null for a terminal.</summary>
+    internal string? Node => Answer?.Node.Value;
+
     internal IReadOnlyList<string> Choices { get; init; } = [];
 
     internal bool FreeText { get; init; }

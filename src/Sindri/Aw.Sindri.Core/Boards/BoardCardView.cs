@@ -10,6 +10,10 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Sessions">The sessions linked to the card or its PR.</param>
 public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOnlyList<string> Worktrees, IReadOnlyList<string> Sessions)
 {
+    /// <summary>Whether the card stands for the issue it shows, and is not merely about it; left out when not (issue 5983).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OfIssue { get; init; }
+
     /// <summary>The Home rows of the open decisions that wait on the owner for this card (issue 5251), joined at read time from the same view Home reads, so an answer takes one off both; left out when there is none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<HomeRowId>? Decisions { get; init; }
@@ -28,6 +32,14 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     /// <summary>The latest live workflow run bound to this card, joined read-side from the workflow-runs view; left out when there is none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardRunSummary? LatestRun { get; init; }
+
+    /// <summary>Whether the card's PR merged, once it is no longer open: true when it merged, false when it was closed without a merge. Null, and left out, while it is open, when the card has none, and when no stored record says it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PrMerged { get; init; }
+
+    /// <summary>True when a workflow run of this card, ended or not, started an agent; left out when none is known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HadAgent { get; init; }
 
     /// <summary>The subtasks of the card's issue; left out when it has none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

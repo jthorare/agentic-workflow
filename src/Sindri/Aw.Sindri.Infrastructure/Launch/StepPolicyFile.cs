@@ -38,10 +38,10 @@ internal static class StepPolicyFile
         return [.. AwJson.Serialize(document, _json), .. "\n"u8];
     }
 
-    // what the session may not touch; a read-only path is also a directory it can read
+    // what the session may not call or touch; a read-only path is also a directory it can read
     private static List<string> Denied(StepPolicy policy, ref string[]? directories)
     {
-        var deny = new List<string>();
+        var deny = new List<string>(policy.DeniedTools ?? []);   // a bare tool name takes the tool out of the session, in every permission mode (issue 6647)
         foreach (var denied in policy.DeniedPaths ?? [])
         {
             deny.AddRange([$"Read(/{denied}/**)", $"Edit(/{denied}/**)"]);
