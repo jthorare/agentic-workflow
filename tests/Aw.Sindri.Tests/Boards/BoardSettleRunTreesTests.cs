@@ -77,6 +77,24 @@ public sealed class BoardSettleRunTreesTests
     }
 
     [Fact]
+    public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_runs_tree()
+    {
+        using var rig = await BoardSettleRig.Start();
+        await rig.Activate();
+        var card = await rig.Card();
+        var (path, _) = await rig.RunTree(CardGateRig.Trigger(card));
+        await rig.Ignore(".env");
+        rig.Trees.LateFile = ".env";
+        var run = await rig.Run(BoardSettleRig.PullEvent());
+
+        var settled = (await rig.Settle(run, card)).Value;
+
+        Assert.Empty(settled.Removed);
+        Assert.Contains(".env", Assert.Single(settled.Kept), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(path, ".env")));
+    }
+
+    [Fact]
     public async Task Settling_again_notes_a_kept_tree_on_the_card_once()
     {
         using var rig = await BoardSettleRig.Start();

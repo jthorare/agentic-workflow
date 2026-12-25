@@ -541,7 +541,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6346	linux	2	S	-	a run on a card with a PR silently does nothing	-
 6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
 6351	work	2	S	-	a card with a question offers Advance as main button	-
-6354	linux	2	S	-	worktree create can take over a running step's worktree	-
+6354	linux	2	S	linux/fix-6140-sweep-ignored	worktree create can take over a running step's worktree	-
 6382	linux	2	S	-	a claude-code: session link never matches the running agent	-
 6383	linux	2	S	-	card reply hides why a hand-started agent cannot be reached	-
 6384	linux	3	S	-	card link accepts a session that does not exist	-
