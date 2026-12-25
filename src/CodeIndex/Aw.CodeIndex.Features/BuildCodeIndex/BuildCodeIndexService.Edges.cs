@@ -56,6 +56,4 @@ public sealed partial class BuildCodeIndexService
         request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed"));
         return EdgeShares.Of(edges);
     }
-
-    /// <summary>Of the call sites, the share that resolved to nothing and the share that stayed ambiguous.</summary>
 }
