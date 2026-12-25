@@ -179,37 +179,77 @@ public sealed class CardReplyTakeBackTests : IDisposable
     [Fact]
     public async Task A_take_back_under_way_leaves_the_next_cards_page_alone()
     {
-        await Waiting("go on");
+        const string Row = """{"id":"brd_1","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
+        const string Cards = """{"card":{"id":"card_1","column":"In Progress","title":"First","version":1}},{"card":{"id":"card_2","column":"In Progress","title":"Second","version":1}}""";
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
+        _sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Cards}}}],"prOnly":[],"leftBehind":0}}""");
+        _sindri.On("GET /sindri/board-cards/card_2", $$"""{"card":{"version":1},"replies":[],"reply":{{Ready}}}""");
+        Says(Waits("a", "go on", "owner"));
+        var tab = new BoardsViewModel(_api, static () => RemoteSindri.Address(5000), doors: null, _clock);
+        await tab.Load();
+        var first = await Picked(tab, "card_1");
         Answers("cancelled");
         var held = _sindri.Hold(Cancel);
-        var taking = _talk.Waiting[0].TakeBack.Run();
+        var taking = first.Waiting[0].TakeBack.Run();
 
-        _sindri.On("GET /sindri/board-cards/card_2", $$"""{"card":{"version":1},"replies":[],"reply":{{Ready}}}""");
-        var next = new CardTalk(_api, static () => RemoteSindri.Address(5000), "card_2", _clock);
-        await next.Read();
+        var next = await Picked(tab, "card_2");
+        Says(Ready);
         held.SetResult();
-        await taking;
+        await taking.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal((string.Empty, null, null), (next.Draft, next.Note, next.Kept));
-        Assert.Equal("go on", _talk.Draft);
+        var back = await Picked(tab, "card_1");
+        Assert.Equal(("go on", CardLabels.TookBack), (back.Kept, back.Note));
     }
 
-    // why: "already sent" also answers for a reply that was released on the computer
-    [Fact]
-    public async Task A_row_that_stays_on_no_list_goes_and_gives_its_text_back()
+    // why: "already sent" also answers for a reply that was released on the computer, and for one the history names late
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_row_that_stays_on_no_list_keeps_its_text_beside_the_box(bool arrivesLate)
     {
-        await Waiting("go on");
-        _sindri.Drop(Detail);
-        await TakeBack();
-        Refuses("SND-WAKE-013");
-        Says(Ready);
-        await _talk.Read();
-        Assert.Empty(_talk.Draft);
+        await Going("go on");
 
         _clock.Advance(TimeSpan.FromSeconds(15));
         await _talk.Read();
 
-        Assert.Equal(("go on", CardLabels.Released), (_talk.Draft, _talk.Note));
+        Assert.Equal((string.Empty, "go on", CardLabels.NotKnown), (_talk.Draft, _talk.Kept, _talk.Note));
+        Assert.Empty(_talk.Waiting);
+        if (arrivesLate)
+        {
+            Says(Ready, Arrived(IdOf(0), "go on"));
+            await _talk.Read();
+            Assert.Equal((string.Empty, null, CardLabels.Delivered), (_talk.Draft, _talk.Kept, _talk.Note));
+        }
+    }
+
+    [Fact]
+    public async Task Another_pending_reply_keeps_the_row()
+    {
+        await Going("go on");
+        Says("""{"availability":"busy","pendingReplyId":"another"}""");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _talk.Read();
+
+        Assert.Equal((null, 1), (_talk.Kept, _talk.Waiting.Count));
+        Says(Ready);
+        await _talk.Read();
+        Assert.Equal((null, 1), (_talk.Kept, _talk.Waiting.Count));
+    }
+
+    [Fact]
+    public async Task A_short_text_of_somebody_else_stays_when_its_row_goes()
+    {
+        Says(Waits("a", "rebase first", "session:x"));
+        await _talk.Read();
+        Refuses("SND-WAKE-013");
+        Says(Ready);
+        await TakeBack();
+
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, "rebase first", CardLabels.Foreign), (_talk.Draft, _talk.Kept, _talk.KeptHead));
         Assert.Empty(_talk.Waiting);
     }
 
@@ -338,10 +378,13 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.Equal("t2", body.RootElement.GetProperty("expectedTarget").GetString());
     }
 
-    [Fact]
-    public async Task A_text_typed_while_no_agent_was_seen_asks_once_when_one_appears()
+    [Theory]
+    [InlineData("""{"availability":"unavailable","reason":"No agent of this card is running."}""")]
+    [InlineData("""{"availability":"busy","pendingReplyId":"another"}""")]
+    [InlineData("""{"availability":"uncertain","pendingReplyId":"another"}""")]
+    public async Task A_text_typed_while_no_agent_was_seen_asks_once_when_one_appears(string first)
     {
-        Says("""{"availability":"unavailable","reason":"No agent of this card is running."}""");
+        Says(first);
         await _talk.Read();
         _talk.Draft = "go on";
         Says(Ready);
@@ -353,6 +396,24 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.NotEqual(CardLabels.AnotherAgent, _talk.Status, StringComparer.Ordinal);
         await _talk.Send.Run();
         _ = Assert.Single(_sindri.Sent);
+    }
+
+    // A take back whose answer got lost, then "already sent", and a row that no read names.
+    private async Task Going(string text)
+    {
+        await Waiting(text);
+        _sindri.Drop(Detail);
+        await TakeBack();
+        Refuses("SND-WAKE-013");
+        Says(Ready);
+        await _talk.Read();
+    }
+
+    private static async Task<CardTalk> Picked(BoardsViewModel tab, string card)
+    {
+        tab.Panes.Pick(card);
+        await tab.Reading.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+        return Assert.IsType<PhoneBoardCard>(Assert.Single(tab.Panes.Beside)).Talk!;
     }
 
     private static string Waits(string id, string text, string from) =>
