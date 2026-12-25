@@ -44,7 +44,7 @@ internal sealed partial class GraphAgentLoop
     // At the end of the time limit: what the step's jobs waited for a build slot is given back, at most the limit again, then the time Sindri was stopped, and the deadline moves.
     private static async Task<TimeSpan> ForSlotWait(AgentWait wait, TimeSpan timeout, Session session)
     {
-        var extra = await SlotExtra(wait, timeout, session).ConfigureAwait(true);
+        var extra = await SlotExtra(wait, timeout, session).ConfigureAwait(true) + await DownExtra(wait).ConfigureAwait(true);
         if (extra > TimeSpan.Zero)
         {
             await session.Events.MoveDeadline(new DateTimeOffset(Workflow.UtcNow) + extra).ConfigureAwait(true);
@@ -63,6 +63,25 @@ internal sealed partial class GraphAgentLoop
         var waited = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.SlotWaitedAsync(new AgentSlotWait(worktree, since, new DateTimeOffset(Workflow.UtcNow))), _agentRead).ConfigureAwait(true);
         var extra = SlotWaits.Extra(waited, timeout, wait.SlotWait.Added);
         wait.SlotWait = (wait.SlotWait.Added + extra, waited);
+        return extra;
+    }
+
+    // The agent's session goes on while Sindri is stopped (issue 6025), and the node's clock ran through the gap: the node gets all of it back, each stop once.
+    private static async Task<TimeSpan> DownExtra(AgentWait wait)
+    {
+        if (wait.Since is not { } since || !Workflow.Patched("graph-down-gap-1"))
+        {
+            return TimeSpan.Zero;
+        }
+
+        var down = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.DownAsync(new AgentDownAsk(since, new DateTimeOffset(Workflow.UtcNow))), _agentRead).ConfigureAwait(true);
+        var extra = down - wait.DownAdded;
+        if (extra <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        wait.DownAdded = down;
         return extra;
     }
 

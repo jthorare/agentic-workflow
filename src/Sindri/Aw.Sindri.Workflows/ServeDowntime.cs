@@ -66,7 +66,30 @@ internal sealed class ServeDowntime(ILedgerStore ledger)
     /// <param name="since">The start of the span.</param>
     /// <param name="now">The end of the span.</param>
     /// <returns>The time.</returns>
-    internal static TimeSpan Sum(IEnumerable<(DateTimeOffset At, bool Up)> marks, DateTimeOffset since, DateTimeOffset now) => throw new NotSupportedException();
+    internal static TimeSpan Sum(IEnumerable<(DateTimeOffset At, bool Up)> marks, DateTimeOffset since, DateTimeOffset now)
+    {
+        var total = TimeSpan.Zero;
+        DateTimeOffset? stopped = null;
+        foreach (var (at, up) in marks.OrderBy(static m => m.At))
+        {
+            if (!up)
+            {
+                stopped = at;
+                continue;
+            }
+
+            if (stopped is { } down)
+            {
+                var from = down > since ? down : since;
+                var until = at < now ? at : now;
+                total += until > from ? until - from : TimeSpan.Zero;
+            }
+
+            stopped = null;
+        }
+
+        return total;
+    }
 
     private static string Key(string type, long epoch) => string.Create(CultureInfo.InvariantCulture, $"{type}:{epoch}");
 }
