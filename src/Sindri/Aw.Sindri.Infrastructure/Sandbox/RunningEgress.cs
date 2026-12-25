@@ -59,7 +59,7 @@ internal sealed class RunningEgress : IAsyncDisposable
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            // A warning callback threw; cleanup still runs and dispose does not throw.
+            // The loop ended on a fault, or a warning callback threw; cleanup still runs and dispose does not throw.
             _warn("egress: the flush loop ended with " + e.GetType().Name);
         }
         finally
