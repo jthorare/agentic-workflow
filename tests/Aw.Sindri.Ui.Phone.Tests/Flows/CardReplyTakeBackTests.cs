@@ -131,7 +131,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
     {
         Says(Waits("a", new string('x', 80), "owner"));
         await _talk.Read();
-        _sindri.On(Cancel, $$"""{"type":"about:blank","title":"{{code}}","status":{{(int)status}},"detail":"{{detail}}"}""", status);
+        _sindri.On(Cancel, $$"""{"type":"about:blank","title":"{{code}}","detail":"{{detail}}"}""", status);
 
         await TakeBack();
 
