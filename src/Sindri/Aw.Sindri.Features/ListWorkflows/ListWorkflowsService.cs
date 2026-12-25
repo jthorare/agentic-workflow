@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
@@ -103,7 +104,7 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
         var walked = await Walked(run, read, cancellationToken).ConfigureAwait(false);
         if (walked.IsError)
         {
-            return walked.Error;
+            return string.Equals(walked.Error.Code, SindriErrors.GraphNotFound.Code, StringComparison.Ordinal) ? Results.Success<string?>(value: null) : walked.Error;
         }
 
         if (!walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
