@@ -28,7 +28,7 @@ The bet: when a restart stops nothing, the linux team does its own work through 
 | Change our own workflow | the workflow editor | after L15 | named exits can't be connected [#5843](https://github.com/jthorare/agentic-workflow/issues/5843) |
 | Remove finished trees | Worktrees | day 1 | the list takes 27 s [#6005](https://github.com/jthorare/agentic-workflow/issues/6005) |
 
-The team drives the desktop app on a virtual screen on the Linux box, never on the owner's screen. This Sindri has its own home, its own ports and its own terminal server (see `docs/teams/own-sindri.md`). So it never touches the owner's agents, and no test touches it.
+The team drives the desktop app on a virtual screen on the Linux box, never on the owner's screen. For daily work it uses the installed Sindri (see `docs/teams/own-sindri.md`). It leaves the owner's agents alone. A test that stops Sindri or breaks data runs on a scratch home.
 
 Until L6 it runs a build of the newest main made that morning. After L6 it runs the newest good version, and after L10 it updates itself. (agent default)
 
