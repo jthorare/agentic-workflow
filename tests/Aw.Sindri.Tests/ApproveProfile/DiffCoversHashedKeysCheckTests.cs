@@ -106,6 +106,7 @@ public sealed class DiffCoversHashedKeysCheckTests
     {
         AssertDiffSees("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) });
         AssertDiffSees("worktrees.root", _approved with { Worktrees = new WorktreeSettings(Root: "~/repos/aw-wt") });
+        AssertDiffSees("worktrees.keep_after_run", _approved with { Worktrees = new WorktreeSettings { KeepAfterRun = "24h" } });
     }
 
     [Fact]
