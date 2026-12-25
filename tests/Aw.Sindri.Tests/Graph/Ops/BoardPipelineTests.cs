@@ -179,7 +179,23 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
     }
 
+    // #6753: after "revise" the second run starts from the plan step with the first run's picture of the card, and both runs linked themselves since
+    [Fact]
+    public void Builds_when_the_second_run_after_revise_linked_itself_to_the_card()
+    {
+        var after = Linked(
+            Link("run", "plan@1:1", "run start"), Link("session", "claude-code/snd-1", "run plan@1:1"), Link("branch", "org/app:wf/plan-1", "run plan@1:1"),
+            Link("run", "plan@1:2", "run start"), Link("session", "claude-code/snd-2", "run plan@1:2"), Link("branch", "org/app:wf/plan-2", "run plan@1:2"));
+
+        var result = Verified(Linked(Link("run", "plan@1:1", "run start")), after);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+    }
+
     [Theory]
+    [InlineData("run", "other@1:1", null)]
+    [InlineData("run", "other@1:1", "binding:bnd-1")]
+    [InlineData("pr", "org/app#43", "run start")]
     [InlineData("pr", "org/app#43", "run plan@1:1")]
     [InlineData("evidence", "docs/proof.md", null)]
     [InlineData("session", "claude-code/mine", null)]
