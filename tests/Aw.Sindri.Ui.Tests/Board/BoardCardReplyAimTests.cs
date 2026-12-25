@@ -89,8 +89,11 @@ public sealed class BoardCardReplyAimTests
         hub.ReplyDraft = "yes";
 
         await Read(hub, "ready", "agent-1");
+        Assert.Equal("Reply delivered.", hub.ReplyStatusText);   // the note of the pressed choice stays, with no warning about another agent
 
-        Assert.Equal(ToTerminal, hub.ReplyStatusText);
+        await hub.SendReply(Token);
+
+        Assert.Equal((2, "agent-1"), (_server.SentReplies.Count, _server.SentReplies[^1].ExpectedTarget));
     }
 
     [Fact]
