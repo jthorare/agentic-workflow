@@ -24,6 +24,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | Code | Finding |
 |---|---|
 | `GRAPH-TRIGGER-001` / `-002` | more than one trigger (names all) / none |
+| `GRAPH-CALL-001` / `-002` | a `run_workflow` step comes back to its own workflow, directly or through active revisions (activation, and validation by slug) / a graph file calls its own name (a warning). A target that holds a reference is not checked before the run |
 | `GRAPH-WIRING-001` | a node no trigger reaches |
 | `GRAPH-CYCLE-001` | a loop, with its path in spec order (`a -> b -> c -> a`) |
 | `GRAPH-REF-001` / `-002` / `-003` / `-004` / `-005` | a reference that can be empty at run time: to a node that is not upstream, to a node that can be skipped on a path to the reader (it sits on one branch of a condition that later joins), to a loop-body node from outside its for_each body (read the collect), or `{{item}}` / `{{itemIndex}}` outside a for_each body / to an output name the node does not have, or a `{{workflow.<field>}}` a run does not have (`id`, `name`, `runId`, `revision`) / to no node / a `{{` that is never closed (a `{{` inside a string literal of a condition is text, not a reference) / an output whose type does not fit the field it fills |
