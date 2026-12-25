@@ -23,6 +23,8 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>True when the PR has a text.</summary>
     public bool HasPrText => PrText.Length > 0;
 
+    internal void Comment(ReviewDiffLineViewModel line) => _ = (line, Draft);
+
     /// <summary>Sends the draft as one review. A press while one is on its way does nothing.</summary>
     /// <param name="verdict">approve, request-changes or comment.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

@@ -11,25 +11,43 @@ namespace Aw.Sindri.Ui.Tests.ReviewPage;
 [Lane(TestLane.Unit)]
 public sealed class ReviewPageSendTests
 {
+    private const string File = "src/Api/A/A.Core/X.cs";
     private readonly ReviewPageFixture _f = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static ReviewDiffLineViewModel Line(ReviewPageViewModel page, int number, bool removed = false) =>
+        page.Diff.Groups.SelectMany(g => g.Files).Single(f => string.Equals(f.Path, File, StringComparison.Ordinal))
+            .Hunks.SelectMany(h => h.Lines).First(l => l.IsRemoved == removed && l.Number == number);
+
+    private static void Write(ReviewPageViewModel page, int number, string text)
+    {
+        var line = Line(page, number);
+        page.Comment(line);
+        line.Comment!.Body = text;
+    }
 
     private void Answer(string outcome) => _f.Server.ReviewSendAnswer = new RouteAnswer(HttpStatusCode.OK, $$"""{"outcome":"{{outcome}}"}""");
 
     private void Fail() => _f.Server.ReviewSendAnswer = new RouteAnswer(HttpStatusCode.ServiceUnavailable, """{"code":"SND-FORGE-004","detail":"github can't be reached"}""");
 
     [Fact]
-    public async Task An_approval_is_one_send_with_the_head_and_the_text_and_then_nothing_is_left()
+    public async Task Three_comments_and_an_approval_are_one_send_and_then_nothing_is_left()
     {
         var page = await _f.Opened(Token);
-        page.Draft.Body = "Looks right";
+        Write(page, 11, "one");
+        Write(page, 12, "two");
+        Write(page, 13, "three");
+
+        Assert.Equal("3 comments not sent yet", page.Draft.PendingText);
 
         await page.SendReview("approve", Token);
 
         var send = Assert.Single(_f.Server.ReviewSends);
-        Assert.Equal(("approve", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "Looks right"), (send.Verdict, send.Head, send.Body));
-        Assert.Equal((string.Empty, "Sent to GitHub."), (page.Draft.Body, page.Draft.Outcome));
+        Assert.Equal(("approve", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"), (send.Verdict, send.Head));
+        Assert.Equal([new ReviewCommentSend(File, 11, "one"), new ReviewCommentSend(File, 12, "two"), new ReviewCommentSend(File, 13, "three")], send.Comments);
+        Assert.Equal((string.Empty, "Sent to GitHub."), (page.Draft.PendingText, page.Draft.Outcome));
+        Assert.Null(Line(page, 11).Comment);
     }
 
     [Fact]
@@ -37,12 +55,13 @@ public sealed class ReviewPageSendTests
     {
         var page = await _f.Opened(Token);
         page.Draft.Body = "Looks off";
+        Write(page, 11, "why");
         Fail();
 
         await page.SendReview("comment", Token);
 
         Assert.StartsWith("Not sent.", page.Draft.Outcome, StringComparison.Ordinal);
-        Assert.Equal("Looks off", page.Draft.Body);
+        Assert.Equal(("Looks off", "why"), (page.Draft.Body, Line(page, 11).Comment!.Body));
 
         Answer("sent");
         await page.SendReview("comment", Token);
@@ -70,17 +89,17 @@ public sealed class ReviewPageSendTests
     }
 
     [Fact]
-    public async Task A_pull_request_that_moved_on_is_read_again_and_keeps_the_text()
+    public async Task A_pull_request_that_moved_on_is_read_again_and_keeps_the_comments()
     {
         var page = await _f.Opened(Token);
-        page.Draft.Body = "why";
+        Write(page, 11, "why");
         Answer("moved");
 
         await page.SendReview("approve", Token);
 
         Assert.Equal(2, _f.Server.ReviewPageReads.Count);
         Assert.StartsWith("The pull request has new commits.", page.Draft.Outcome, StringComparison.Ordinal);
-        Assert.Equal("why", page.Draft.Body);
+        Assert.Equal("why", Line(page, 11).Comment!.Body);
     }
 
     [Fact]
@@ -98,13 +117,16 @@ public sealed class ReviewPageSendTests
     }
 
     [Fact]
-    public async Task Your_own_pull_request_takes_no_approval()
+    public async Task A_removed_line_takes_no_comment_and_your_own_PR_takes_no_approval()
     {
         _f.Serve("own-pr");
         var page = await _f.Opened(Token);
+        var removed = Line(page, 11, removed: true);
 
+        page.Comment(removed);
         await page.SendReview("approve", Token);
 
+        Assert.Null(removed.Comment);
         Assert.Empty(_f.Server.ReviewSends);
     }
 
@@ -115,14 +137,14 @@ public sealed class ReviewPageSendTests
         var preferences = new Preferences(store);
         var page = new ReviewPageViewModel(_f.Server, _f.Memory, preferences) { IsWide = true };
         await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
-        page.Draft.Body = "why";
+        Write(page, 11, "why");
         Fail();
         await page.SendReview("comment", Token);
         await preferences.Flush();
 
         var next = new ReviewPageViewModel(_f.Server, _f.Memory, new Preferences(store)) { IsWide = true };
         await next.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
-        Assert.Equal("why", next.Draft.Body);
+        Assert.Equal("why", Line(next, 11).Comment!.Body);
         Answer("sent");
         await next.SendReview("comment", Token);
 

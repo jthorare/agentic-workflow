@@ -34,6 +34,9 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
         }
     } = string.Empty;
 
+    /// <summary>"1 comment not sent yet" (stub).</summary>
+    public string PendingText { get; set; } = string.Empty;
+
     /// <summary>How the last send ended; empty before one.</summary>
     public string Outcome { get; private set => Set(ref field, value); } = string.Empty;
 

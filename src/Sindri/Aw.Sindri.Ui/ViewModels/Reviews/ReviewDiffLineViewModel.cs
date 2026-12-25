@@ -17,6 +17,9 @@ internal sealed class ReviewDiffLineViewModel : ObservableObject
         Key = path + ":" + Sign + Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The unsent comment on this line; null for none.</summary>
+    public ReviewDraftCommentViewModel? Comment { get; set => Set(ref field, value); }
+
     /// <summary>Context, added or removed.</summary>
     public ReviewDiffLineKind Kind { get; }
 
