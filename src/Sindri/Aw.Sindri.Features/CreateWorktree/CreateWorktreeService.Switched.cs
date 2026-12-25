@@ -24,7 +24,7 @@ internal sealed partial class CreateWorktreeService
             return null;
         }
 
-        var checkout = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, head.Value, request.Branch, spot.Path), claims.Stopping).ConfigureAwait(false);   // why: as in Make, a caller that leaves does not end git, and nothing after it ends with the caller
+        var checkout = await claims.LetFinish(git => worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, head.Value, request.Branch, spot.Path), git)).ConfigureAwait(false);   // why: as in Make, nothing after git ends with the caller
         if (checkout.IsError)
         {
             return checkout.Error;
