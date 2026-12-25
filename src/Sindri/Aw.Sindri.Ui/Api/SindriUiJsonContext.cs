@@ -66,6 +66,8 @@ namespace Aw.Sindri.Ui.Api;
 // LANE ANCHOR U11a: one [JsonSerializable] per Agents record. Insert immediately below this marker, never between the markers.
 [JsonSerializable(typeof(Sessions.SessionList))]
 [JsonSerializable(typeof(Sessions.SessionView))]
+[JsonSerializable(typeof(Sessions.SessionFocusBody))]
+[JsonSerializable(typeof(Sessions.SessionFocusResult))]
 // LANE ANCHOR L1: one [JsonSerializable] per agent-run record. Insert immediately below this marker, never between the markers.
 [JsonSerializable(typeof(LaunchView))]
 [JsonSerializable(typeof(OpenItemRequest))]

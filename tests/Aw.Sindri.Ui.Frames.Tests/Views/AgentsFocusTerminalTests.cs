@@ -28,9 +28,11 @@ public sealed class AgentsFocusTerminalTests : FrameHost
         var body = JsonNode.Parse(answer.Body)!; // why: the fixture contains the session
         body["session"]!["focus"] = new JsonObject { ["possible"] = supported, ["method"] = supported ? "fake" : "none", ["why"] = supported ? null : "not-built" }; // why: guaranteed by the fixture
         Server.SessionOneBody = (_, _) => answer with { Body = body.ToJsonString() };
-        if (ready)
+        if (!ready)
         {
-            Server.Catalog = Server.Catalog with { Body = Server.Catalog.Body.Replace("pending:CO-4a", "ready", StringComparison.Ordinal) };
+            var catalog = JsonNode.Parse(Server.Catalog.Body)!;
+            catalog["rows"]!.AsArray().First(c => string.Equals(c?["action"]?.GetValue<string>(), "FocusSession", StringComparison.Ordinal))!["ui"] = "pending:CO-4a";
+            Server.Catalog = Server.Catalog with { Body = catalog.ToJsonString() };
         }
 
         var (window, shell) = await Connected(width: 1000, height: 1000);

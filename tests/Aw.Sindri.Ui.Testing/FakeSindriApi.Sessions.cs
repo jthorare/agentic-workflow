@@ -22,8 +22,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, answers a one-session read before the shared answer does; return null to fall through.</summary>
     public Func<string, string, RouteAnswer?>? SessionOneBody { get; set; }
 
+    /// <summary>When set, answers POST /sessions/{provider}/{id}/focus.</summary>
+    public Func<string, string, SessionFocusBody, RouteAnswer>? FocusBody { get; set; }
+
     private int _sessionsCalls;
     private int _sessionCalls;
+    private int _focusCalls;
 
     /// <summary>How many times the session list was read.</summary>
     public int SessionsCalls => Volatile.Read(ref _sessionsCalls);
@@ -31,11 +35,17 @@ internal sealed partial class FakeSindriApi
     /// <summary>How many times one session was read.</summary>
     public int SessionCalls => Volatile.Read(ref _sessionCalls);
 
+    /// <summary>How many times a session focus was requested.</summary>
+    public int FocusCalls => Volatile.Read(ref _focusCalls);
+
     /// <summary>The query of the latest list read; null before the first.</summary>
     public SessionQuery? LastSessionsQuery { get; private set; }
 
     /// <summary>The ref (provider/id) of the latest one-session read; null before the first.</summary>
     public string? LastSessionRef { get; private set; }
+
+    /// <summary>The ref (provider/id) of the latest focus call; null before the first.</summary>
+    public string? LastFocusRef { get; private set; }
 
     /// <summary>When set, the list read waits on it before answering (the page shows its reading state meanwhile).</summary>
     public TaskCompletionSource? SessionsGate { get; set; }
@@ -53,5 +63,14 @@ internal sealed partial class FakeSindriApi
         _ = Interlocked.Increment(ref _sessionCalls);
         LastSessionRef = provider + "/" + id;
         return Task.FromResult(Answer<SessionView>(api, SessionRoutes.One(provider, id), SessionOneAnswer(provider, id)));
+    }
+
+    public Task<Result<SessionFocusResult>> FocusSession(Uri api, string provider, string id, SessionFocusBody request, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _focusCalls);
+        LastFocusRef = provider + "/" + id;
+        var answer = FocusBody?.Invoke(provider, id, request)
+            ?? new RouteAnswer(System.Net.HttpStatusCode.OK, """{"outcome":"focused","method":"warp","text":"Brought Warp forward","copy":null}""");
+        return Task.FromResult(Answer<SessionFocusResult>(api, SessionRoutes.One(provider, id) + "/focus", answer));
     }
 }

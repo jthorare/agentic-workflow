@@ -79,7 +79,7 @@ internal sealed partial class AgentsPageViewModel
         return true;
     }
 
-    // Enter opens the selected session's terminal view (its Transcript button opens the sheet); O opens the frame of the Step it works on, else puts keyboard focus on its Focus line (the send itself arrives in U11a-f).
+    // Enter opens the selected session's terminal view (its Transcript button opens the sheet); O jumps to its terminal (or copies the attach command) and keeps focus on the row (#3023).
     private bool PressOnLive(string key, SessionRowViewModel? row)
     {
         if (row is null)
@@ -87,12 +87,13 @@ internal sealed partial class AgentsPageViewModel
             return false;
         }
 
-        if (key == "Enter")
+        if (string.Equals(key, "Enter", StringComparison.Ordinal))
         {
             OpenTerminal(row);
         }
         else
         {
+            _ = JumpSelected(CancellationToken.None);
             RequestFocus(new AgentFocusEventArgs(row.Ref, toFocusLine: true, onlyIfLost: false));
         }
 
