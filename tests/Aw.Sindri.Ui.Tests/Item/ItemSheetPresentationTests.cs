@@ -144,19 +144,13 @@ public sealed class ItemSheetPresentationTests
     {
         _server.ItemTimelinePages[(A.NewItem, 0)] = new RouteAnswer(
             HttpStatusCode.OK,
-            """
-            {
-              "entries": [
-                {"sequence":1,"time":"2026-10-11T11:55:00.0000000Z","type":"item.created","actor":"human:prover","line":"Created: Try the queue"},
-                {"sequence":2,"time":"2026-10-11T11:55:01.0000000Z","type":"item.state-changed","actor":"service:host","line":"new → running"},
-                {"sequence":3,"time":"2026-10-11T11:55:02.0000000Z","type":"request.filed","actor":"session:mcp","line":"re-scope request filed"},
-                {"sequence":4,"time":"2026-10-11T11:55:03.0000000Z","type":"item.linked","actor":"human:cli","line":"Linked to ENG-1"},
-                {"sequence":5,"time":"2026-10-11T11:55:04.0000000Z","type":"custom.event","actor":"human:cli","line":"Something custom"}
-              ],
-              "next": null,
-              "asOf": {"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false}
-            }
-            """);
+            """{ "entries": [ """ +
+            """{"sequence":1,"time":"2026-10-11T11:55:00.0000000Z","type":"item.created","actor":"human:prover","line":"Created: Try the queue"}, """ +
+            """{"sequence":2,"time":"2026-10-11T11:55:01.0000000Z","type":"item.state-changed","actor":"service:host","line":"new → running"}, """ +
+            """{"sequence":3,"time":"2026-10-11T11:55:02.0000000Z","type":"request.filed","actor":"session:mcp","line":"re-scope request filed"}, """ +
+            """{"sequence":4,"time":"2026-10-11T11:55:03.0000000Z","type":"item.linked","actor":"human:cli","line":"Linked to ENG-1"}, """ +
+            """{"sequence":5,"time":"2026-10-11T11:55:04.0000000Z","type":"custom.event","actor":"human:cli","line":"Something custom"}""" +
+            """], "next": null, "asOf": {"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false} }""");
         var sheet = await Sheet();
 
         await sheet.Open(_api, A.NewItem, Token);
