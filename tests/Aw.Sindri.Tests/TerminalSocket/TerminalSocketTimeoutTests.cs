@@ -56,6 +56,18 @@ public sealed class TerminalSocketTimeoutTests
         Assert.Equal(4017, channel.Closed?.Code);
     }
 
+    [Fact]
+    public async Task A_close_by_Sindri_waits_for_the_answer_before_it_stops_receiving()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.CaptureTimesOut = true;
+        var channel = new FakeTerminalChannel(Hello()) { AnswersClose = true };
+
+        await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
+
+        Assert.False(channel.ReceiveCancelled);   // a cancelled receive aborts the socket: a TCP reset in place of the 4017
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

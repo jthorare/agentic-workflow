@@ -44,6 +44,14 @@
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
   </PropertyGroup>
 
+  <!-- The SDK writes the commit id into every assembly (InformationalVersion) and into SourceLink's file in the pdb, so every commit
+       and merge compiled the whole solution again (#6399). A publish that wants the commit passes -p:SourceRevisionId (install-cs.sh,
+       install-meta.sh, Meta's aot-smoke) and gets both as before. Check: scripts/check-commit-recompile.sh. -->
+  <PropertyGroup Label="No commit id unless asked" Condition="'$(SourceRevisionId)' == ''">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+
   <PropertyGroup Label="Lock files">
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>

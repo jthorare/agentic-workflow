@@ -188,6 +188,7 @@ Aw.Sindri.Core.Commands.IQuery<TView>
 Aw.Sindri.Core.Commands.IRefusalCli
 Aw.Sindri.Core.Commands.IRefusalCli.RefusalCli.get -> string?
 Aw.Sindri.Core.Commands.OwnerCaller
+static Aw.Sindri.Core.Commands.OwnerCaller.IsPerson(Aw.Sindri.Core.Commands.CallerContext! caller) -> bool
 Aw.Sindri.Core.Commands.SindriApi
 Aw.Sindri.Core.Control.ControlEndpoint
 Aw.Sindri.Core.Control.ControlEndpoint.<Clone>$() -> Aw.Sindri.Core.Control.ControlEndpoint!
@@ -19765,7 +19766,7 @@ Aw.Sindri.Core.Graph.Blocks.IGraphModelPort
 Aw.Sindri.Core.Graph.Blocks.IGraphModelPort.Ask(string! prompt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Graph.Blocks.IGraphModelPort.Untrusted(string! source, string! text) -> string!
 Aw.Sindri.Core.Graph.Blocks.INotifyPort
-Aw.Sindri.Core.Graph.Blocks.INotifyPort.Post(Aw.Sindri.Core.Graph.Ids.WorkflowRunId runId, Aw.Sindri.Core.Graph.Ids.NodeId node, string! title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Graph.Blocks.INotifyPort.Post(Aw.Sindri.Core.Graph.Blocks.NotifySource! source, string! title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Graph.Blocks.ManualBlock
 Aw.Sindri.Core.Graph.Blocks.ManualBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
 Aw.Sindri.Core.Graph.Blocks.ManualBlock.Example.get -> string!
@@ -20364,7 +20365,7 @@ static Aw.Sindri.Core.Events.WorkflowNotifyPayload.operator !=(Aw.Sindri.Core.Ev
 static Aw.Sindri.Core.Events.WorkflowNotifyPayload.operator ==(Aw.Sindri.Core.Events.WorkflowNotifyPayload? left, Aw.Sindri.Core.Events.WorkflowNotifyPayload? right) -> bool
 static Aw.Sindri.Core.NeedsYou.NeedsYouRoutes.WorkflowRun(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> string!
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.RunFailed(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> Aw.Sindri.Core.Ids.NeedsYouRowId
-static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowNotify(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowNotify(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int item = 0) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForRunFailed(Aw.Sindri.Core.Graph.Runs.WorkflowRun! run, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
 static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForWorkflowNotify(Aw.Sindri.Core.Events.WorkflowNotifyPayload! note, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
 Aw.Sindri.Core.Graph.Blocks.IGraphBlockType.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
@@ -21848,10 +21849,10 @@ static Aw.Sindri.Core.Graph.Layout.GraphPosition.operator !=(Aw.Sindri.Core.Grap
 static Aw.Sindri.Core.Graph.Layout.GraphPosition.operator ==(Aw.Sindri.Core.Graph.Layout.GraphPosition? left, Aw.Sindri.Core.Graph.Layout.GraphPosition? right) -> bool
 abstract Aw.Sindri.Core.Graph.Ops.GraphOp.<Clone>$() -> Aw.Sindri.Core.Graph.Ops.GraphOp!
 Aw.Sindri.Core.Graph.Ops.AddNodeOp
-Aw.Sindri.Core.Graph.Ops.AddNodeOp.AddNodeOp(Aw.Sindri.Core.Graph.Ids.NodeId Id, string! Type, string? Title = null, System.Text.Json.Nodes.JsonObject? Config = null, string? OnFailure = null) -> void
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.AddNodeOp(Aw.Sindri.Core.Graph.Ids.NodeId Id, string! Type, string? Title = null, System.Text.Json.Nodes.JsonObject? Config = null, string? OnFailure = null, string? Effect = null) -> void
 Aw.Sindri.Core.Graph.Ops.AddNodeOp.Config.get -> System.Text.Json.Nodes.JsonObject?
 Aw.Sindri.Core.Graph.Ops.AddNodeOp.Config.init -> void
-Aw.Sindri.Core.Graph.Ops.AddNodeOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Id, out string! Type, out string? Title, out System.Text.Json.Nodes.JsonObject? Config, out string? OnFailure) -> void
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Id, out string! Type, out string? Title, out System.Text.Json.Nodes.JsonObject? Config, out string? OnFailure, out string? Effect) -> void
 Aw.Sindri.Core.Graph.Ops.AddNodeOp.Equals(Aw.Sindri.Core.Graph.Ops.AddNodeOp? other) -> bool
 Aw.Sindri.Core.Graph.Ops.AddNodeOp.Id.get -> Aw.Sindri.Core.Graph.Ids.NodeId
 Aw.Sindri.Core.Graph.Ops.AddNodeOp.Id.init -> void
@@ -23645,11 +23646,11 @@ Aw.Sindri.Core.Graph.Blocks.ConnectionTool.ReadOnly.init -> void
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Config.get -> System.Text.Json.Nodes.JsonObject?
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Config.init -> void
-Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Type, out string? Title, out System.Text.Json.Nodes.JsonObject? Config) -> void
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string! Type, out string? Title, out System.Text.Json.Nodes.JsonObject? Config, out string? Effect) -> void
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Equals(Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp? other) -> bool
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Node.init -> void
-Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.ReplaceNodeOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Type, string? Title = null, System.Text.Json.Nodes.JsonObject? Config = null) -> void
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.ReplaceNodeOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string! Type, string? Title = null, System.Text.Json.Nodes.JsonObject? Config = null, string? Effect = null) -> void
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Title.get -> string?
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Title.init -> void
 Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Type.get -> string!
@@ -33370,3 +33371,8 @@ static Aw.Sindri.Core.Boards.RunSubject.Read(Aw.Sindri.Core.Views.IViewReader? v
 static Aw.Sindri.Core.Answers.QuestionAsks.Waiting(Aw.Sindri.Core.Answers.QuestionAsks? asks, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.init -> void
+Aw.Sindri.Core.Control.IRepoLocator.Real(string! path) -> string!
+Aw.Sindri.Core.Launches.SessionCheckouts
+Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
+Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!

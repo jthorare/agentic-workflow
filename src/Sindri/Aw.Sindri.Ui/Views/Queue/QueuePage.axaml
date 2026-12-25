@@ -99,7 +99,7 @@
             PointerEntered="OnPanelEntered" PointerExited="OnPanelExited">
       <StackPanel>
         <Border Classes="phead" IsVisible="{Binding Queue.ShowsColumns}">
-          <Grid x:Name="QueueHeader">
+          <Grid x:Name="QueueHeader" VerticalAlignment="Center">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MinWidth="160" /><ColumnDefinition Width="150" /><ColumnDefinition Width="130" />
         <ColumnDefinition Width="110" /><ColumnDefinition Width="70" /><ColumnDefinition Width="260" />
@@ -140,13 +140,15 @@
                   </StackPanel>
                 </ToggleButton>
                 <TextBlock Classes="caption quiet" Text="{Binding Empty}" IsVisible="{Binding ShowsEmpty}" AutomationProperties.Name="{Binding Empty}" />
-                <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="queue:ItemRowViewModel">
-                      <rows:ItemRow />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1" IsVisible="{Binding HasExpandedRows}">
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="queue:ItemRowViewModel">
+                        <rows:ItemRow />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
