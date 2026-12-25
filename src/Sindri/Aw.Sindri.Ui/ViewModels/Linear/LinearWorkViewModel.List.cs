@@ -236,7 +236,11 @@ internal sealed partial class LinearWorkViewModel
 
     // The line under "Assigned to you" while it has no row: finding the viewer, or nothing assigned; with filters on, the box says it.
     private string MineEmpty(LinearIssueList mine) =>
-        !mine.Connected ? string.Empty : mine.Viewer is null ? Labels.LinearFinding : HasFilters ? string.Empty : Labels.LinearNoneAssigned;
+        !mine.Connected ? string.Empty : mine.Viewer is null ? Labels.LinearFinding : HasFilters ? string.Empty : NoneAssigned(mine.Feed);
+
+    // "None assigned" is a claim about Linear: only a feed that has synced and is neither failing nor re-reading can make it (#5259).
+    private static string NoneAssigned(LinearFeed feed) =>
+        feed.LastSyncedAt is not null && string.Equals(feed.State, "ok", StringComparison.Ordinal) ? Labels.LinearNoneAssigned : Labels.LinearNoneSynced;
 
     private LinearIssueRowViewModel Row(LinearIssueRow served) => Row(served, _rows);
 
