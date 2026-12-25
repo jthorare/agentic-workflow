@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Host.Server;
 
@@ -23,7 +24,7 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
                 var scope = scopes.CreateAsyncScope();
                 await using (scope.ConfigureAwait(false))
                 {
-                    await scope.ServiceProvider.GetRequiredService<LaunchRevival>().SweepSilent(stoppingToken).ConfigureAwait(false);
+                    await scope.ServiceProvider.GetRequiredService<LaunchRevival>().SweepSilent(scope.ServiceProvider.GetRequiredService<IViewReader>(), stoppingToken).ConfigureAwait(false);
                     var lost = scope.ServiceProvider.GetRequiredService<ILostSessions>();
                     filesSwept = filesSwept || await lost.SweepFiles(_stale, stoppingToken).ConfigureAwait(false) is not null;   // once, as soon as the views know which sessions are live
                     var ended = await lost.Sweep(stoppingToken).ConfigureAwait(false);

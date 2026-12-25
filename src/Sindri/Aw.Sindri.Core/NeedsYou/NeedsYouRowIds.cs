@@ -47,8 +47,10 @@ public static class NeedsYouRowIds
     public static NeedsYouRowId WorkflowQuestion(WorkflowRunId run, NodeId node, int? item = null) =>
         NeedsYouRowId.From($"question:{run.Value}:{node.Value}" + (item is { } at ? ":" + at.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty));
 
+    internal const string AgentBackPrefix = "agent-back:";
+
     /// <summary>The 'agent-back:' row of a lost launch whose agent reports again.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The row id.</returns>
-    public static NeedsYouRowId AgentBack(LaunchId launch) => NeedsYouRowId.From("agent-back:" + launch.Value);
+    public static NeedsYouRowId AgentBack(LaunchId launch) => NeedsYouRowId.From(AgentBackPrefix + launch.Value);
 }

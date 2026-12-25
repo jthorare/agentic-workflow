@@ -77,10 +77,23 @@ public sealed class LaunchRevivalTests
         await Revival().Refused(A.FirstLaunchId, _secret, Token);
         _s.Views.Slice.Clock.Advance(LaunchRules.LostAfter);
 
-        await Revival().SweepSilent(Token);
+        await Revival().SweepSilent(_s.Views.Views, Token);
         var revived = await Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsError);
         Expect.Equal(2, Types.Count(static t => string.Equals(t, EventTypes.LaunchReturned, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_launch_lost_longer_than_the_lease_cannot_be_brought_back()
+    {
+        await Lost();
+        _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
+
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+
+        Assert.True(revived.IsError);
+        Assert.DoesNotContain(EventTypes.LaunchReturned, Types);
     }
 }

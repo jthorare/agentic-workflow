@@ -4,12 +4,15 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Launches;
 
 /// <summary>
 /// The lost agent that still runs (issue 6385). Its heartbeats stay refused; Sindri only records that they arrive, so a person sees it, and only a
-/// person's <see cref="Revive"/> makes the launch live again. A workflow step's launch is left alone: its run has already acted on the loss.
+/// person's <see cref="Revive"/> makes the launch live again, within <see cref="LaunchRules.Lease"/> of the loss and while its item has no later launch.
+/// A workflow step's launch is left alone: its run has already acted on the loss.
 /// </summary>
 /// <param name="files">The retired secret hashes.</param>
 /// <param name="liveness">The heartbeats.</param>
@@ -30,7 +33,7 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
     {
         using var turn = await liveness.Sessions.Turn(launch, cancellationToken).ConfigureAwait(false);
         if (!files.VerifyRetired(launch, secret) || await Lost(launch, cancellationToken).ConfigureAwait(false) is not { } row
-            || !liveness.Return(launch, clock.GetUtcNow()))
+            || (await Reclaimable(row, cancellationToken).ConfigureAwait(false)).IsError || !liveness.Return(launch, clock.GetUtcNow()))
         {
             return;
         }
@@ -41,11 +44,14 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
         }
     }
 
-    /// <summary>Takes back the returned launches whose heartbeats stopped again.</summary>
+    /// <summary>Takes back the returned launches whose heartbeats stopped again, the ones an earlier serve showed included.</summary>
+    /// <param name="shown">The Needs you rows.</param>
     /// <param name="cancellationToken">Cancels the reads and the appends.</param>
     /// <returns>A task that ends when they are recorded.</returns>
-    public async ValueTask SweepSilent(CancellationToken cancellationToken)
+    public async ValueTask SweepSilent(IViewReader shown, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(shown);
+        await Remember(shown, cancellationToken).ConfigureAwait(false);
         foreach (var launch in liveness.ReturnedSilent(clock.GetUtcNow(), LaunchRules.LostAfter))
         {
             if (await Lost(launch, cancellationToken).ConfigureAwait(false) is { } row
@@ -72,6 +78,12 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
         if (row is null || liveness.ReturnedAt(launch) is not { } at || clock.GetUtcNow() - at >= LaunchRules.LostAfter)
         {
             return SindriErrors.InvalidInput.With("this launch is not a lost agent that reports again, so there is nothing to bring back");
+        }
+
+        var allowed = await Reclaimable(row, cancellationToken).ConfigureAwait(false);
+        if (allowed.IsError)
+        {
+            return allowed.Error;
         }
 
         var count = await Revivals(ledger, launch, cancellationToken).ConfigureAwait(false);
@@ -113,6 +125,40 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
                 return found.IsError ? found.Error : Results.Success(n);
             }
         }
+    }
+
+    // why: after a restart only the row says that a launch was shown; it gets one silence window to report before the row goes
+    private async ValueTask Remember(IViewReader shown, CancellationToken cancellationToken)
+    {
+        var rows = await shown.List<NeedsYouRowRecord>(ViewNames.NeedsYou, cancellationToken).ConfigureAwait(false);
+        foreach (var record in rows.IsError ? [] : rows.Value)
+        {
+            var id = record.Row.Id.Value;
+            if (id.StartsWith(NeedsYouRowIds.AgentBackPrefix, StringComparison.Ordinal)
+                && LaunchId.TryParse(id[NeedsYouRowIds.AgentBackPrefix.Length..], provider: null, out var launch) && liveness.ReturnedAt(launch) is null)
+            {
+                _ = liveness.Return(launch, clock.GetUtcNow());
+            }
+        }
+    }
+
+    private async ValueTask<Result<Unit>> Reclaimable(LaunchRow row, CancellationToken cancellationToken)
+    {
+        // why: only a row that Lost returned reaches here, and it has an end
+        if (clock.GetUtcNow() - row.Ended!.At >= LaunchRules.Lease)
+        {
+            return SindriErrors.InvalidInput.With("this agent was lost too long ago to bring back (fix: open the item again)");
+        }
+
+        var all = await views.ForItem(row.Item, cancellationToken).ConfigureAwait(false);
+        if (all.IsError)
+        {
+            return all.Error;
+        }
+
+        return all.Value.Any(other => other.Id != row.Id && other.Mode != LaunchMode.Attach && other.State != LaunchState.Failed && other.RequestedAt >= row.RequestedAt)
+            ? SindriErrors.InvalidInput.With("this item has a later launch, so the lost agent stays ended")
+            : Unit.Value;
     }
 
     private async ValueTask<LaunchRow?> Lost(LaunchId launch, CancellationToken cancellationToken)

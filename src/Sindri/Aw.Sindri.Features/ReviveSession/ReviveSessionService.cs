@@ -11,7 +11,7 @@ internal sealed class ReviveSessionService(LaunchRevival revival, ICallerContext
     public async ValueTask<Result<CommandAccepted>> Handle(ReviveSessionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human or CallerClass.RemoteHuman } caller)
+        if (callers.Current is not { Class: CallerClass.Human } caller)
         {
             return SindriErrors.AuthRefused.With("only a person brings a lost agent back");
         }
