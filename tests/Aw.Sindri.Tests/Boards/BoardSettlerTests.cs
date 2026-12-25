@@ -88,6 +88,29 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
+    public async Task A_clean_tracked_tree_that_a_process_works_in_stays_and_the_answer_says_so()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        using var holder = Process.Start(new ProcessStartInfo("sleep", ["60"]) { WorkingDirectory = tree.Path, UseShellExecute = false })!;   // why: Start returns a process for a command it found
+
+        try
+        {
+            var settled = await rig.Settle(run, card);
+
+            await SettledButKept(rig, card, settled, tree.Path);
+            Assert.Contains("still works in", Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
+        }
+        finally
+        {
+            holder.Kill();
+            await holder.WaitForExitAsync(Token);
+        }
+    }
+
+    [Fact]
     public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_tracked_tree()
     {
         using var rig = await BoardSettleRig.Start();
