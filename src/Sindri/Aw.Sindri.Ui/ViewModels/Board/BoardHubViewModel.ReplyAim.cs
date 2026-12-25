@@ -12,8 +12,8 @@ internal sealed partial class BoardHubViewModel
     // the note says what became of a pressed choice, so the box's warning waits, but only while the destination is the one read after that send
     private (bool Said, string? At) _choice;
 
-    // a read without a destination (busy, uncertain, unavailable) is no change by itself
-    private string? ReplyDestination => _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) ? reply.Target : null;
+    // a read without a destination (busy, uncertain, unavailable, a question with choices alone) is no change by itself
+    private string? ReplyDestination => ShowReplyInput && _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) ? reply.Target : null;
 
     // why: a warning about the box only while the box is there; a question with choices alone hides it
     private string? ReplyWarning

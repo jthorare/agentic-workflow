@@ -16,12 +16,15 @@ internal sealed class ReplyAim
     /// <summary>Gets a value indicating whether a send took the new destination and waits to be asked again.</summary>
     internal bool AsksAgain => _accepted is not null;
 
-    /// <summary>Takes what a read shows. A read without a destination keeps the one seen last.</summary>
+    /// <summary>
+    /// Takes what a read shows. A read without a destination keeps the one seen last. When none was seen yet, text typed from then on is for nobody,
+    /// so the first destination asks for a second press.
+    /// </summary>
     /// <param name="destination">Where typed text goes now, or null.</param>
     /// <param name="typed">Whether the box holds text.</param>
     internal void Shows(string? destination, bool typed)
     {
-        _seen = destination ?? _seen;
+        _seen = destination ?? _seen ?? string.Empty;
         Types(typed);
         if (!string.Equals(destination, _accepted, StringComparison.Ordinal))
         {

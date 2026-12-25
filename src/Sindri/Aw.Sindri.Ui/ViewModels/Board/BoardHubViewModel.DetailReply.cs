@@ -57,7 +57,7 @@ internal sealed partial class BoardHubViewModel
     };
 
     /// <summary>True when Send may run.</summary>
-    public bool CanSendReply => !_replySending && string.Equals(_replyDetail?.Reply?.Availability, "ready", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(ReplyDraft);
+    public bool CanSendReply => !_replySending && ShowReplyInput && string.Equals(_replyDetail?.Reply?.Availability, "ready", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(ReplyDraft);
 
     /// <summary>True when an uncertain send waits for someone to check the conversation.</summary>
     public bool CanReleaseReply => !_replySending && string.Equals(_replyDetail?.Reply?.Availability, "uncertain", StringComparison.Ordinal) && _replyDetail?.Reply?.PendingReplyId is not null;
