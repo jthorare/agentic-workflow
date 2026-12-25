@@ -7,7 +7,6 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Jobs;
 using Aw.Sindri.Host;
@@ -19,6 +18,7 @@ using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Commands.Authorization;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -58,23 +58,11 @@ internal static class JobHost
             host.Own(new ViewsPump(host));
             if (!whileViewsBuild)
             {
-                await ViewsAreBuilt(host, ct);
+                await BuiltViews.Wait(host.App.Services, ct);
             }
         }
 
         return host;
-    }
-
-    /// <summary>Waits until the views are built, then asserts it.</summary>
-    /// <param name="host">The host.</param>
-    /// <param name="ct">Cancellation.</param>
-    /// <returns>A task that completes then.</returns>
-    // why: a fresh views.db is rebuilt on start, and until that ends a command that reads views gets 503 (#5771)
-    public static async Task ViewsAreBuilt(GoldenHost host, CancellationToken ct)
-    {
-        await ViewScenarios.CatchUp(host, ct);
-        var views = host.App.Services.GetRequiredService<IProjectorStatus>().Current;
-        Assert.True(views is { Rebuilding: false, Stalled: false, Starting: false }, $"the views aren't built: {views}");
     }
 
     /// <summary>The human's headers on <paramref name="host"/>.</summary>

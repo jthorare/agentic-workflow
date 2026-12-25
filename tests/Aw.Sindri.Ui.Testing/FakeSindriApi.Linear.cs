@@ -66,11 +66,17 @@ internal sealed partial class FakeSindriApi
         return Answer<LinearIssueList>(api, LinearRoutes.IssueList(query), answer);
     }
 
+    private int _linearIssueCalls;
+
+    /// <summary>How many times one issue was read.</summary>
+    public int LinearIssueCalls => Volatile.Read(ref _linearIssueCalls);
+
     /// <summary>When set, the issue read waits for it (after it has taken the answer served when it was asked).</summary>
     public TaskCompletionSource? LinearIssueGate { get; set; }
 
     public async Task<Result<LinearIssueOne>> LinearIssue(Uri api, string key, CancellationToken cancellationToken)
     {
+        _ = Interlocked.Increment(ref _linearIssueCalls);
         var answer = LinearIssueAnswer;   // what was served when the read was asked
         await WaitFor(LinearIssueGate, cancellationToken).ConfigureAwait(false);
         return Answer<LinearIssueOne>(api, LinearRoutes.Issue(key), answer);

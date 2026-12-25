@@ -39,4 +39,10 @@ check "an item add's sequence is SEQ" "ITM-00000000000000000000000000000014 crea
 check "a request and its decision id are REQ-ID and DEC-ID" "REQ-0192a1b2c3d4e5f6a7b8c9d0e1f2a301 filed; DEC-0192a1b2c3d4e5f6a7b8c9d0e1f2a302 waits for a human (sequence 14)" "REQ-ID filed; DEC-ID waits for a human (sequence SEQ)"
 check "a decision's command line names DEC-ID" "  sindri decide DEC-0192a1b2c3d4e5f6a7b8c9d0e1f2a302 accept" "  sindri decide DEC-ID accept"
 check "a job id is JOB-ID" "job JOB-0123456789abcdef0123456789abcdef started" "job JOB-ID started"
+# why (#6388): the scheduler holds these for its first minutes. A fast run lists them before their first slot (next: -), a slow one after it (a time).
+for name in code-index-embed code-index-main-move context-concept-scan context-map-refresh context-sync-gaps context-upkeep index-decisions index-embed index-sync; do
+  check "$name's next run reads the same before and after its first scheduled slot" "$(printf '%s  every 1m  last: ok  next: -\n%s  every 1m  last: ok  next: 2026-12-24T12:00:00Z' "$name" "$name")" "$(printf '%s  every 1m  last: ok  next: HELD\n%s  every 1m  last: ok  next: HELD' "$name" "$name")"
+done
+check "a held service's other next values are kept" "index-sync  every 5m  last: ok  next: paused" "index-sync  every 5m  last: ok  next: paused"
+check "a service that is not held keeps its next run" "$(printf 'setup  every 1m  last: ok  next: -\nsetup  every 1m  last: ok  next: 2026-12-24T12:00:00Z')" "$(printf 'setup  every 1m  last: ok  next: -\nsetup  every 1m  last: ok  next: TIME')"
 [ "$fail" -eq 0 ] && echo "PASS: sindri-smoke-normalize tests" || { echo "FAIL: sindri-smoke-normalize tests"; exit 1; }

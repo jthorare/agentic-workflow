@@ -61,6 +61,13 @@ internal sealed class MacHostReader(string stateDirectory, ICommandRunner runner
     internal ValueTask<Result<string>> Lsof(Func<string, bool> keepLine, CancellationToken cancellationToken) =>
         MacTools.Output(runner, [paths.Lsof, "-w", "-n", "-F", "pcnRt"], cancellationToken, exit1WithOutputIsUsable: true, keepLine);
 
+    /// <summary>The command lines of the given processes, from one ps ("ps -ww -o pid=,args= -p a,b"). A process that has ended has no line.</summary>
+    /// <param name="pids">The process ids; one of them must be running (the caller's own), or ps exits 1 and that is AW-META-010.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>ps's output, or AW-META-010.</returns>
+    internal ValueTask<Result<string>> CommandLines(IReadOnlyList<int> pids, CancellationToken cancellationToken) =>
+        MacTools.Output(runner, [paths.Ps, "-ww", "-o", "pid=,args=", "-p", string.Join(',', pids.Select(p => p.ToString(CultureInfo.InvariantCulture)))], cancellationToken);
+
     /// <summary>How long every live process has run, from one ps ("ps -axo pid=,etime=").</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Each listed pid's age in seconds, or AW-META-010.</returns>

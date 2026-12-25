@@ -50,6 +50,8 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
 
+**A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
+
 **Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
@@ -57,7 +59,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
-The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
+The phone may make these calls. It can take a waiting message back (`cancel`) when it holds the whole text. It has no button for `now`, `interrupt` or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 

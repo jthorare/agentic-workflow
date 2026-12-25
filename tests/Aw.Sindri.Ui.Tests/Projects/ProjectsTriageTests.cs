@@ -58,10 +58,10 @@ public sealed class ProjectsTriageTests
         var page = await f.Shown(Token);
         page.SetView(ProjectView.Triage);
 
-        f.Server.LinearTriageActAnswer = RouteAnswer.Problem(HttpStatusCode.Forbidden, "SND-AUTH-002", "Owner only");
+        f.Server.LinearTriageActAnswer = RouteAnswer.Problem(HttpStatusCode.Forbidden, "SND-AUTH-002", "Owner\u202E only\u001B[31m\u0007");
         await page.Triage.Act(page.Triage.Rows[0], "decline", Token);
 
-        Assert.Contains("Owner only", page.Triage.Error, StringComparison.Ordinal);
+        Assert.Equal("SPL-301: Owner only", page.Triage.Error);
         Assert.Equal(2, page.Triage.Rows.Count);
 
         f.Server.LinearTriageActAnswer = null;

@@ -157,7 +157,7 @@ public sealed class RunDetailViewModelTests
         var run = await OpenedWithItems(own: false, items: 3);
 
         var group = Group(run, "agent");
-        Assert.Equal((2, "agent · 3 items", true), (run.Groups.Count, group.HeaderText, group.IsForEach));
+        Assert.Equal((2, "Check the repos · 3 items", true), (run.Groups.Count, group.HeaderText, group.IsForEach));
         Assert.Equal(["Item 1 of 3", "Item 2 of 3", "Item 3 of 3"], group.Runs.Select(r => r.TitleText), StringComparer.Ordinal);
         _ = Assert.Single(Group(run, "start").Runs);
     }
@@ -170,7 +170,7 @@ public sealed class RunDetailViewModelTests
         var run = await OpenedWithItems(own: true, items: 3);
 
         var group = Group(run, "agent");
-        Assert.Equal(("agent · 3 items", true), (group.HeaderText, group.IsForEach));
+        Assert.Equal(("Check the repos · 3 items", true), (group.HeaderText, group.IsForEach));
         Assert.Equal(["Result", "Item 1 of 3", "Item 2 of 3", "Item 3 of 3"], group.Runs.Select(r => r.TitleText), StringComparer.Ordinal);
         Assert.Equal((true, "Result, succeeded"), (group.Runs[0].HasTitle, group.Runs[0].Name));
     }
@@ -190,7 +190,7 @@ public sealed class RunDetailViewModelTests
         var agent = Group(run, "agent").Runs[0];
         Assert.Equal(("✕ Failed", "boom", true), (agent.ChipGlyph + " " + agent.ChipWord, agent.ErrorText, agent.HasError));
         Assert.Equal(("✕ Failed", "node 'agent' failed", true), (run.ChipGlyph + " " + run.ChipWord, run.ErrorText, run.HasError));
-        Assert.Equal("agent, failed, boom", agent.Name);
+        Assert.Equal("Check the repos, failed, boom", agent.Name);
     }
 
     [Theory]
@@ -250,8 +250,8 @@ public sealed class RunDetailViewModelTests
 
         var group = Group(run, "agent");
         var row = Assert.Single(group.Runs);
-        Assert.Equal(("agent", string.Empty, false), (group.HeaderText, row.TitleText, row.HasTitle));
-        Assert.Equal("agent, succeeded", row.Name);   // the screen reader still hears which node
+        Assert.Equal(("Check the repos", string.Empty, false), (group.HeaderText, row.TitleText, row.HasTitle));
+        Assert.Equal("Check the repos, succeeded", row.Name);   // the screen reader still hears which node
     }
 
     [Fact]
