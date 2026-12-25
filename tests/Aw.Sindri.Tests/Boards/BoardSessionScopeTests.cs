@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -82,6 +83,21 @@ public sealed class BoardSessionScopeTests
         var linked = BoardSessionScope.LinkedSessions(_custom, cards, links);
 
         Assert.Equal(["by-issue", "by-pr"], linked.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_default_board_holds_the_sessions_of_the_clone_that_is_named_differently_gh6468()
+    {
+        var clone = GitHubPlaces.CloneOf("jthorare/web", new Dictionary<string, string>(StringComparer.Ordinal) { ["web-second"] = "/work/web-second" }, new ClonedFrom(new PullRepo("github.com", "jthorare", "web")));
+
+        Assert.Equal("web-second", clone);
+        Assert.True(BoardSessionScope.Matches(Session("a", "web-second"), _default, new HashSet<string>(StringComparer.Ordinal), clone));
+        Assert.False(BoardSessionScope.Matches(Session("b", "other"), _default, new HashSet<string>(StringComparer.Ordinal), clone));
+    }
+
+    private sealed class ClonedFrom(PullRepo origin) : IRepoOrigins
+    {
+        public PullRepo? Of(string path) => origin;
     }
 
     private static BoardCardRow Card(string id, BoardId board, string? issue, string? pr) =>
