@@ -107,7 +107,8 @@ internal sealed partial class CommandPaletteViewModel
             return [];
         }
 
-        PaletteEntry[] found = [.. Cards().Where(card => Finds(card, query)).Take(FoundPerKind).Select(static card => PaletteEntry.ForCard(card))];
+        // ranked before the cut: a number typed whole leads, and is never one of the cards left out
+        PaletteEntry[] found = [.. Cards().Where(card => Finds(card, query)).Select(static card => PaletteEntry.ForCard(card)).OrderBy(e => e.Rank(query)).Take(FoundPerKind)];
         return found.Length == 0 ? [] : [new PaletteSection(Labels.PaletteCards, found)];
     }
 
