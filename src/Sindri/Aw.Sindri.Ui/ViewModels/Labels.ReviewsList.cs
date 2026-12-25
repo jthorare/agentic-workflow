@@ -235,6 +235,12 @@ internal static partial class Labels
     /// <summary>The Retry button.</summary>
     internal const string ReviewsRetry = "Retry";
 
+    /// <summary>The Retry button while a retry read is in flight.</summary>
+    internal const string ReviewsRetrying = "Retrying…";
+
+    /// <summary>The line under Retry when an unreachable login prompt still gets no answer.</summary>
+    internal static string ReviewsLoginRetryFailed(string time) => $"Still no answer, tried at {time}";
+
     /// <summary>The words over the typed login box when a fix is offered first.</summary>
     internal const string ReviewsLoginOrType = "Or type your GitHub login";
 
