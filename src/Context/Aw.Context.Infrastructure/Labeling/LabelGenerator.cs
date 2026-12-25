@@ -40,7 +40,7 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
             var withPick = pickTokens + pack.Sum(l => PickTokens(l.Line));
             if (spent + Tokens(prompt) + answerCap + (spent > 0 ? withPick : 0) > maxTokens)
             {
-                return named.Count > 0 ? new Generated(named, Complete: false, Unavailable: null, spent) { Capped = true } : NothingNamed(maxTokens, answered: spent > 0);
+                return new Generated(named, Complete: false, Unavailable: null, spent) { Capped = named.Count > 0, CapError = named.Count > 0 ? null : NothingNamed(maxTokens, answered: spent > 0) };
             }
 
             pickTokens = withPick;

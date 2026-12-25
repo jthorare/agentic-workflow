@@ -1,4 +1,5 @@
 using Aw.Context.Core.Extract;
+using Aw.Kernel;
 
 namespace Aw.Context.Infrastructure.Labeling;
 
@@ -11,4 +12,7 @@ internal sealed record Generated(IReadOnlyList<(FileCluster Cluster, List<string
 {
     /// <summary>True when the pass stopped at its token cap; what it named still goes to the pick.</summary>
     internal bool Capped { get; init; }
+
+    /// <summary>SND-CONTEXT-042 when the cap was reached before any cluster was named: the pass's error, unless an earlier pass left names in it.</summary>
+    internal Error? CapError { get; init; }
 }
