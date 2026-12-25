@@ -16,6 +16,11 @@ internal sealed partial class NeedsYouPageViewModel
     /// <returns>A task that ends once the system answered.</returns>
     internal Task OpenPrLink(Uri uri) => PrLaunch.Open(uri, CancellationToken.None);
 
+    /// <summary>Opens the run that asks the selected question.</summary>
+    internal void OpenRun()
+    {
+    }
+
     /// <summary>Opens the pull request the selected request is about, when it names one.</summary>
     internal void OpenPr()
     {
