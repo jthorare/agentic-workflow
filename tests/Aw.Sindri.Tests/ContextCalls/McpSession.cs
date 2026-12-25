@@ -55,7 +55,10 @@ internal sealed class McpSession : IAsyncDisposable
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions { Endpoint = new Uri(host.Http.BaseAddress!, path), TransportMode = HttpTransportMode.StreamableHttp, AdditionalHeaders = headers },
             http, loggerFactory: null, ownsHttpClient: false);
-        var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+        // No limit of its own for the server/discover probe (5 s by default): on a busy box it ran out, and the server refused the
+        // client's fallback to initialize (#6295). Our server answers the probe; InitializationTimeout (60 s) still ends a hang.
+        var options = new McpClientOptions { DiscoverProbeTimeout = Timeout.InfiniteTimeSpan };
+        var client = await McpClient.CreateAsync(transport, options, cancellationToken: ct);
         return new McpSession(client, http, recorder);
     }
 

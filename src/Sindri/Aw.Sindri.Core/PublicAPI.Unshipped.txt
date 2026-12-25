@@ -1938,6 +1938,8 @@ Aw.Sindri.Core.Scheduling.ScheduledRun.Deconstruct(out Aw.Sindri.Core.Lease.Leas
 Aw.Sindri.Core.Scheduling.ScheduledRun.Equals(Aw.Sindri.Core.Scheduling.ScheduledRun? other) -> bool
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.get -> Aw.Sindri.Core.Lease.LeaseGrant!
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.init -> void
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.get -> bool
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.init -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.ScheduledRun(Aw.Sindri.Core.Lease.LeaseGrant! Grant, System.DateTimeOffset Slot) -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.get -> System.DateTimeOffset
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.init -> void
@@ -7803,6 +7805,7 @@ const Aw.Sindri.Core.Sandbox.SandboxReasons.LockfileMissing = "lockfile-missing"
 const Aw.Sindri.Core.Sandbox.SandboxReasons.Login = "login" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.Memory = "memory" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NetDeny = "net-deny" -> string!
+const Aw.Sindri.Core.Sandbox.SandboxReasons.PathLook = "path-look" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NetForward = "net-forward" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NoBwrap = "no-bwrap" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NoSeatbelt = "no-seatbelt" -> string!
@@ -12026,6 +12029,7 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltAgentFiles(string! runArea) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltTemp(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.init -> void
@@ -12075,6 +12079,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.SandboxPlan(int PlanVersion, Aw.Sindri.C
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.ToSummary() -> Aw.Sindri.Core.Sandbox.SandboxSummary!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AgentFiles.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AgentFiles.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Writable.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -24114,6 +24120,16 @@ override Aw.Sindri.Core.Launch.TerminalFrame.GetHashCode() -> int
 override Aw.Sindri.Core.Launch.TerminalFrame.ToString() -> string!
 static Aw.Sindri.Core.Launch.TerminalFrame.operator !=(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
 static Aw.Sindri.Core.Launch.TerminalFrame.operator ==(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace
+Aw.Sindri.Core.Scheduling.BuildPace.BuildPace(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Scheduling.BuildPace.Now.get -> System.DateTimeOffset
+Aw.Sindri.Core.Scheduling.BuildPace.Expected(string! repo) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace.Reset(string! repo) -> void
+Aw.Sindri.Core.Scheduling.BuildPace.Waits(string! repo, string! head, System.DateTimeOffset? lastBuilt) -> bool
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Gap -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.MostBehind -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Overdue -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Quiet -> System.TimeSpan
 Aw.Sindri.Core.Scheduling.MainMovePause
 static Aw.Sindri.Core.Scheduling.MainMovePause.Active(Aw.Sindri.Core.Scheduling.IServicePauses! pauses, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 static Aw.Sindri.Core.Scheduling.MainMovePause.Service.get -> Aw.Sindri.Core.Ids.ServiceName
@@ -28221,6 +28237,8 @@ Aw.Sindri.Core.Boards.IOpenPrIndex
 Aw.Sindri.Core.Boards.IOpenPrIndex.Closed(System.Collections.Generic.IReadOnlyList<string!>! prs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Boards.ClosedPull!>?>!>
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void
+Aw.Sindri.Core.Reviews.ReviewPull.HeadRepo.get -> string?
+Aw.Sindri.Core.Reviews.ReviewPull.HeadRepo.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow
 Aw.Sindri.Core.HomeReads.HomeServedRow.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeServedRow!
 Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(Aw.Sindri.Core.HomeReads.HomeServedRow? other) -> bool
@@ -33278,3 +33296,6 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardSt
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Core.Graph.Validation.CallLoops
+static Aw.Sindri.Core.Graph.Validation.CallLoops.Find(Aw.Sindri.Core.Graph.Ids.WorkflowSlug slug, Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Graph.IWorkflowStore! workflows, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!>!>
+static Aw.Sindri.Core.Graph.Validation.CallLoops.SameName(Aw.Sindri.Core.Graph.GraphSpec! spec) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!

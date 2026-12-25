@@ -4818,6 +4818,7 @@ Aw.Context.Core.Symbols.SymbolSite.StartLine.get -> int
 Aw.Context.Core.Symbols.SymbolSite.StartLine.init -> void
 Aw.Context.Core.Symbols.SymbolSite.SymbolSite(string! Ref, string! Name, string! Kind, string! Path, int StartLine, int EndLine, string? Signature, bool Exported) -> void
 Aw.Context.Core.Trust.IEgressScrubber
+Aw.Context.Core.Trust.IEgressScrubber.IsSecretName(string! name) -> bool
 Aw.Context.Core.Trust.IEgressScrubber.Scrub(string! value) -> Aw.Context.Core.Trust.ScrubbedField!
 Aw.Context.Core.Trust.IIngestFilter
 Aw.Context.Core.Trust.IIngestFilter.Clean(string! raw, bool singleLine) -> Aw.Context.Core.Trust.ScrubbedField!
@@ -6650,6 +6651,7 @@ static Aw.Context.Core.Trust.ScrubRuleset.TryFrom(string? value, out Aw.Context.
 static Aw.Context.Core.Trust.ScrubRuleset.TryParse(string? s, System.IFormatProvider? provider, out Aw.Context.Core.Trust.ScrubRuleset result) -> bool
 static Aw.Context.Core.Trust.UntrustedFence.CapOnWord(string! text, int max = 200) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Cap(string! text, int max = 200) -> string!
+static Aw.Context.Core.Trust.UntrustedFence.Holds(string! source, string! text) -> bool
 static Aw.Context.Core.Trust.UntrustedFence.Escape(string! text) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Prefix(string! text, int length) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Unwrap(string! source, string! fenced) -> string?
@@ -9592,10 +9594,8 @@ Aw.Context.Core.ConceptSynthesis.GroupingSettings.SplitStep.get -> float
 Aw.Context.Core.ConceptSynthesis.GroupingSettings.SplitStep.init -> void
 Aw.Context.Core.ConceptSynthesis.ConceptGrouper
 Aw.Context.Core.ConceptSynthesis.CosineHistogram
-Aw.Context.Core.ConceptSynthesis.RecordVectors
 static Aw.Context.Core.ConceptSynthesis.ConceptGrouper.Group(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.ConceptSynthesis.RecordVector!>! records, Aw.Context.Core.ConceptSynthesis.GroupingSettings! settings, Aw.Context.Core.Vectors.IVectorScan! scan) -> Aw.Kernel.Result<Aw.Context.Core.ConceptSynthesis.GroupingResult!>!
 static Aw.Context.Core.ConceptSynthesis.CosineHistogram.Buckets(System.Collections.Generic.IReadOnlyList<float>! cosines, float width = 0.05) -> System.Collections.Generic.IReadOnlyList<(float Lower, int Count)>!
-static Aw.Context.Core.ConceptSynthesis.RecordVectors.Mean(string! record, string! version, string! source, System.Collections.Generic.IEnumerable<float[]!>! chunks) -> Aw.Context.Core.ConceptSynthesis.RecordVector?
 Aw.Context.Core.ConceptSynthesis.ConceptAnswer
 Aw.Context.Core.ConceptSynthesis.ConceptAnswer.<Clone>$() -> Aw.Context.Core.ConceptSynthesis.ConceptAnswer!
 Aw.Context.Core.ConceptSynthesis.ConceptAnswer.ConceptAnswer(string! Name, string! Summary) -> void
@@ -12958,3 +12958,6 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 Aw.Context.Core.Records.IRecordStore.GetMany(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.StoredRecord!>!>!>
+static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
+Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
+Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void

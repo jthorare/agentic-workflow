@@ -252,6 +252,9 @@
   <Thickness x:Key="Space.XXS.Thickness">4</Thickness>
   <x:Double x:Key="Space.XS">8</x:Double>
   <Thickness x:Key="Space.XS.Thickness">8</Thickness>
+  <!-- The half step between a chip's edge and its word, and between a button's word and its key (#6076). -->
+  <x:Double x:Key="Space.XSM">6</x:Double>
+  <Thickness x:Key="Space.XSM.Thickness">6</Thickness>
   <x:Double x:Key="Space.SM">12</x:Double>
   <Thickness x:Key="Space.SM.Thickness">12</Thickness>
   <x:Double x:Key="Space.MD">16</x:Double>
