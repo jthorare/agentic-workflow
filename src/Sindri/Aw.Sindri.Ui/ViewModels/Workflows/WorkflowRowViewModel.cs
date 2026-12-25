@@ -5,8 +5,13 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// <summary>One workflow on the list: its name, whether it is on (a glyph and a word), which revision, and who changed it last. It maps served fields to words and decides nothing.</summary>
 internal sealed class WorkflowRowViewModel : ObservableObject
 {
+    private readonly WorkflowRowView _row;
+    private readonly WorkflowLastRunView? _last;
+    private readonly TimeProvider _clock;
+
     internal WorkflowRowViewModel(WorkflowRowView row, TimeProvider clock)
     {
+        (_row, _clock) = (row, clock);
         Slug = row.Slug;
         NextRunAt = row.NextRunAt;
         NameText = row.Name;
@@ -16,18 +21,29 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         var (glyph, word) = Labels.WfState(IsActive, IsArchived);
         (ChipWord, ChipGlyph, ChipToneWord) = (word, glyph, IsActive && !IsArchived ? "ok" : "neutral");
         RevisionText = Labels.WfRevision(row.ActiveRevision, row.LatestRevision);
-        ChangedText = Labels.WfChangedBy(row.ChangedBy, clock.GetUtcNow() - row.ChangedAt);
         TriggerText = row.Trigger ?? string.Empty;
         IsPaused = row.Paused == true;
         StateText = IsArchived ? "Archived" : StateOf(IsPaused, IsActive);
-        var last = LatestRun(row);
-        HistoryNote = HistoryNoteOf(row, last);
-        NeedsLook = NeedsLookOf(last, IsPaused, TriggerText);
-        (LastRunText, LastRunToneWord) = LastRunOf(last, IsPaused, clock);
+        _last = LatestRun(row);
+        HistoryNote = HistoryNoteOf(row, _last);
+        NeedsLook = NeedsLookOf(_last, IsPaused, TriggerText);
+        LastRunToneWord = LastRunToneOf(_last, IsPaused);
         NextRunText = NextRunOf(row, IsPaused, clock);
-        Activity = last?.At ?? row.ChangedAt;
+        Activity = _last?.At ?? row.ChangedAt;
         Strip = StripOf(row, clock);
-        Name = Labels.WfRowName(NameText, word.ToLowerInvariant(), RevisionText.ToLowerInvariant(), ChangedText.ToLowerInvariant());
+        Age();
+    }
+
+    /// <summary>Re-words the row's ages from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        ChangedText = Labels.WfChangedBy(_row.ChangedBy, _clock.GetUtcNow() - _row.ChangedAt);
+        LastRunText = LastRunTextOf(_last, IsPaused, _clock);
+        Name = Labels.WfRowName(NameText, ChipWord.ToLowerInvariant(), RevisionText.ToLowerInvariant(), ChangedText.ToLowerInvariant());
+        foreach (var bar in Strip)
+        {
+            bar.Age();
+        }
     }
 
     /// <summary>True for an archived workflow: its chip says "Archived", never "Off".</summary>
@@ -37,7 +53,7 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     public string TriggerText { get; }
 
     /// <summary>"Failed 3m ago", or "Paused" for a paused workflow; empty when there is nothing to say.</summary>
-    public string LastRunText { get; }
+    public string LastRunText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The last run chip's tone: ok, error, attention, running or neutral.</summary>
     public string LastRunToneWord { get; }
@@ -133,10 +149,10 @@ internal sealed class WorkflowRowViewModel : ObservableObject
     public string RevisionText { get; }
 
     /// <summary>"Changed by you, 5m ago" for the person's own actor, "Changed by owner, 5m ago" or "session:abc" as served.</summary>
-    public string ChangedText { get; }
+    public string ChangedText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The row's accessible name.</summary>
-    public string Name { get; }
+    public string Name { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when triggers run a revision.</summary>
     public bool IsActive { get; }
@@ -160,34 +176,24 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         _ => "Unavailable",
     };
 
-    private static (string Text, string Tone) LastRunOf(WorkflowLastRunView? last, bool paused, TimeProvider clock)
-    {
-        if (paused)
-        {
-            return ("Paused", "attention");   // never drops: when the State column goes, this chip still says it
-        }
-
-        if (last is null)
-        {
-            return (string.Empty, "neutral");
-        }
-
-        var status = last.Status.ToLowerInvariant();
-        if (RunOutcomeView.EndedWord(status, last.Outcome) is { } ended)
-        {
-            return (Labels.WfRunEnded(ended).Word + " " + Labels.AgoWords(clock.GetUtcNow() - last.At), "neutral");
-        }
-
-        var tone = status switch
+    private static string LastRunToneOf(WorkflowLastRunView? last, bool paused) => paused ? "attention"
+        : last is not null && RunOutcomeView.EndedWord(last.Status.ToLowerInvariant(), last.Outcome) is not null ? "neutral"
+        : last?.Status.ToLowerInvariant() switch
         {
             "succeeded" => "ok",
             "failed" => "error",
             "running" or "waiting" or "queued" => "running",
             _ => "neutral",
         };
-        var word = Labels.WfChip(status).Word;
-        return (word + " " + Labels.AgoWords(clock.GetUtcNow() - last.At), tone);
-    }
+
+    private static string LastRunTextOf(WorkflowLastRunView? last, bool paused, TimeProvider clock) =>
+        paused ? "Paused"   // never drops: when the State column goes, this chip still says it
+        : last is null ? string.Empty
+        : RunWordOf(last) + " " + Labels.AgoWords(clock.GetUtcNow() - last.At);
+
+    private static string RunWordOf(WorkflowLastRunView last) => RunOutcomeView.EndedWord(last.Status.ToLowerInvariant(), last.Outcome) is { } ended
+        ? Labels.WfRunEnded(ended).Word
+        : Labels.WfChip(last.Status.ToLowerInvariant()).Word;
 
     private static string StateOf(bool paused, bool active) => paused ? "Paused" : active ? "Active" : "Off";
 

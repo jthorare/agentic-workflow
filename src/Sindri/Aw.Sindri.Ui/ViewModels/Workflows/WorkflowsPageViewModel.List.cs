@@ -28,6 +28,14 @@ internal sealed partial class WorkflowsPageViewModel
         }
     }
 
+    private void AgeRows()
+    {
+        foreach (var row in Rows)
+        {
+            row.Age();
+        }
+    }
+
     // "Needs a look" first (last run failed, or paused with a schedule), then by latest activity. The first row of each group carries the group's header, and a name two workflows share shows the short id.
     private static List<WorkflowRowViewModel> Sorted(List<WorkflowRowViewModel> rows)
     {

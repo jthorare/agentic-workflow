@@ -29,6 +29,8 @@ internal sealed partial class ShellViewModel
         Connections = new ConnectionsPageViewModel(_api, launcher, _clock);
         ConnectionSheet = new ConnectionSheetViewModel(_api, launcher, _clock);
         Health.Follow(Connections.Refresh);
+        Health.Follow((url, token) => IsConnectionSheet && IsSheetOpen ? ConnectionSheet.Refresh(url, token) : Task.CompletedTask);
+        Health.OnTick(TickConnections);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsConnections), StringComparison.Ordinal))
@@ -49,6 +51,19 @@ internal sealed partial class ShellViewModel
                 Changed(nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName));
             }
         };
+    }
+
+    private void TickConnections()
+    {
+        if (IsConnections)
+        {
+            Connections.Age();
+        }
+
+        if (IsConnectionSheet && IsSheetOpen)
+        {
+            ConnectionSheet.Age();
+        }
     }
 
     // The connection part of opening the sheet (OnSheetOpened): the sheet names its connection at once and reads it.

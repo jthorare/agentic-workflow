@@ -129,6 +129,9 @@ internal sealed class ConnectionSheetViewModel : ObservableObject
         return Heading.Length == 0 ? Task.CompletedTask : Read(cancellationToken);
     }
 
+    /// <summary>Re-words the connection's age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age() => Row?.Age();
+
     /// <summary>The sheet was closed: a row action still waiting (a sign-in's browser wait) stops.</summary>
     internal void Close() => _actions.Close();
 

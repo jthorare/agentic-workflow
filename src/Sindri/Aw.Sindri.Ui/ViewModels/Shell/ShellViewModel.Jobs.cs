@@ -29,6 +29,8 @@ internal sealed partial class ShellViewModel
         JobSheet = new JobSheetViewModel(_api);
         JobSheet.Wire(Health.Catalog, _clock);
         Health.Follow(Jobs.Refresh);
+        Health.Follow((url, token) => IsJobSheet && IsSheetOpen ? JobSheet.Refresh(url, token) : Task.CompletedTask);
+        Health.OnTick(TickJobs);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsJobs), StringComparison.Ordinal))
@@ -50,6 +52,19 @@ internal sealed partial class ShellViewModel
                 Changed(nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName));
             }
         };
+    }
+
+    private void TickJobs()
+    {
+        if (IsJobs)
+        {
+            Jobs.Age();
+        }
+
+        if (IsJobSheet && IsSheetOpen)
+        {
+            JobSheet.Age();
+        }
     }
 
     // The job part of opening the sheet (OnSheetOpened): the sheet names its job at once and reads it.

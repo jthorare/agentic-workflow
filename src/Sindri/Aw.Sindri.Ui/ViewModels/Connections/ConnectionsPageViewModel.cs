@@ -124,6 +124,15 @@ internal sealed class ConnectionsPageViewModel : ObservableObject, IDisposable
         return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
     }
 
+    /// <summary>Re-words every connection row's age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        foreach (var row in _rows.Values)
+        {
+            row.Age();
+        }
+    }
+
     /// <summary>The page was shown or hidden (the shell's page changed). Becoming the page shown reads at once.</summary>
     /// <param name="shown">True while the Connections page is the page.</param>
     internal void SetShown(bool shown)
@@ -132,11 +141,7 @@ internal sealed class ConnectionsPageViewModel : ObservableObject, IDisposable
         IsActive = shown;
         if (shown && !was && _url is { } url)
         {
-            foreach (var row in _rows.Values)
-            {
-                row.Age();
-            }
-
+            Age();
             _shown = new CancellationTokenSource();
             CatchUp = CatchUpRead(url, _shown.Token);
         }
