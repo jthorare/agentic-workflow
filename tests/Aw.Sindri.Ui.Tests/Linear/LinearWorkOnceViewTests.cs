@@ -45,7 +45,7 @@ public sealed class LinearWorkOnceViewTests : FrameHost
         shell.Linear.Move(1);
         await Until(window, () => Focused(window) is ("LinearSinceRowOpen", "ENG-57"), "J did not focus the card's row");
 
-        var second = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "LinearSinceRowOpen" && b.DataContext is LinearSinceRowViewModel { Key: "ENG-44" });
+        var second = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "LinearSinceRowOpen" && b.DataContext is LinearSinceRowViewModel row && string.Equals(row.Key, "ENG-44", StringComparison.Ordinal));
         Assert.True(second.Focus(NavigationMethod.Tab));
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -57,7 +57,8 @@ public sealed class LinearWorkOnceViewTests : FrameHost
     [Fact]
     public Task The_page_does_not_scroll_when_a_read_moves_the_focused_row() => OnUi(async () =>
     {
-        var (window, shell) = await Page(RouteAnswer.Api("linear-since", "empty"), height: 360);
+        // why: the window is never shorter than 600 (ShellWindow.MinHeight), so the list has to be long for the page to scroll
+        var (window, shell) = await Page(RouteAnswer.Api("linear-since", "empty"), height: 600, mine: Longer(12));
         var title = Listed(window, "ENG-31") ?? throw new InvalidOperationException("ENG-31 is not listed");
         Assert.True(title.Focus(NavigationMethod.Pointer));
         Settle(window);
@@ -134,6 +135,24 @@ public sealed class LinearWorkOnceViewTests : FrameHost
         return LinearFixture.Served(new JsonObject { ["marker"] = "lin_08de48c5e9b68800", ["count"] = keys.Length, ["items"] = items });
     }
 
+    // The served list of assigned issues with this many more rows, copies of its last one under their own keys.
+    private static RouteAnswer Longer(int more)
+    {
+        var answer = LinearFixture.Golden("mine");
+        var rows = answer["rows"]!.AsArray(); // why: a served list carries its rows
+        var last = rows[^1]!; // why: the golden lists rows
+        for (var n = 1; n <= more; n++)
+        {
+            var row = last.DeepClone();
+            row["key"] = $"ENG-{100 + n}";
+            row["record"] = $"linear:issue/00000000-0000-4000-8000-{n:x12}";
+            rows.Add(row);
+        }
+
+        answer["total"] = rows.Count;
+        return LinearFixture.Served(answer);
+    }
+
     private static Button? Listed(Window window, string key) =>
         window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "LinearRowTitle" && b.DataContext is LinearIssueRowViewModel row && row.Key == key);
 
@@ -142,9 +161,10 @@ public sealed class LinearWorkOnceViewTests : FrameHost
         ? (control.Name, (control.DataContext as LinearSinceRowViewModel)?.Key ?? (control.DataContext as LinearIssueRowViewModel)?.Key)
         : (null, null);
 
-    private async Task<(Window Window, ShellViewModel Shell)> Page(RouteAnswer since, double height = 900)
+    private async Task<(Window Window, ShellViewModel Shell)> Page(RouteAnswer since, double height = 900, RouteAnswer? mine = null)
     {
-        Server.LinearIssuesFor = static query => RouteAnswer.Api("linear-issues", query.Group == "teams" ? "teams-page2" : "mine");
+        var assigned = mine ?? RouteAnswer.Api("linear-issues", "mine");
+        Server.LinearIssuesFor = query => query.Group == "teams" ? RouteAnswer.Api("linear-issues", "teams-page2") : assigned;
         Server.LinearSinceAnswer = since;
         var (window, shell) = await Connected(width: 1400, height: height);
         shell.GoTo(PageId.Work);
