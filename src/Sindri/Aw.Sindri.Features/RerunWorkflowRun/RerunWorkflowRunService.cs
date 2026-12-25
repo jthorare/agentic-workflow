@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -188,7 +189,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
     // the owner's answer to the question a stopped step ended with; null from anyone else
     private static string? Answered(RerunWorkflowRunRequest request, JsonObject? input) =>
-        string.Equals(request.By, "owner", StringComparison.Ordinal) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
+        BoardAutoChain.IsPerson(request.By) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
             ? answer
             : null;
 
