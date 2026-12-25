@@ -378,6 +378,13 @@ public sealed class BoardViewTests
         Assert.True(status.IsEffectivelyVisible);
         Assert.True(chat.IsEffectivelyVisible);
         Assert.True(chatStart >= statusEnd, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal starts at {chatStart}, and its status line ends at {statusEnd}"));
+
+        // A title is often a whole first message: the panel shows 4 lines of it and says the rest in its tooltip, so the terminal keeps its room.
+        var title = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailCardTitle", StringComparison.Ordinal));
+        Assert.True(chat.Bounds.Height >= 200, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal is {chat.Bounds.Height} px high"));
+        Assert.Equal(4, title.MaxLines);
+        Assert.Equal(hub.SelectedCard!.DisplayTitle, ToolTip.GetTip(title));   // why: a card is selected above
+        Assert.Equal(hub.SelectedCard.DisplayTitle, AutomationProperties.GetName(title));
         return Task.CompletedTask;
     }, BoardSamples.Board(
         [
