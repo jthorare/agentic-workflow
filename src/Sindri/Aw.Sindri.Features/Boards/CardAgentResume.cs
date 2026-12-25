@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held)
+internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, TimeProvider clock)
 {
     private const string Agent = "claude-code";
 
@@ -84,9 +84,29 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
+        // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
+        using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var ofItem = listed.Value.Where(l => l.Item == last.Item).ToList();
+        if (ofItem.Exists(l => LaunchRules.InFlight(l, clock.GetUtcNow()) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null)
+        {
+            return SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it. Your message is kept (fix: write in that session, or take the message back)");
+        }
+
         var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id };
         var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
+        if (appended.IsError)
+        {
+            return appended.Error;
+        }
+
+        opening.Note(last.Item, launch);
+        return Unit.Value;
     }
 
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";

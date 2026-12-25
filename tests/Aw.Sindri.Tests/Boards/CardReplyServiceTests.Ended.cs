@@ -96,7 +96,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches(Ended(SessionEndReason.Exit));
         var detail = (await new OneCard().Get(_card, Token)).Value!;
         var card = detail with { Links = [.. detail.Links, detail.Links[0] with { Reference = "claude-code:11111111-1111-4111-8111-111111111111" }] };
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock);
 
         var found = await resume.Find(card, Token);
 
@@ -108,7 +108,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held));
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 
@@ -204,6 +204,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal([asked.Launch], w.Terminal.SentTo);
     }
 
+    // why: the card links the ended one only, so nothing but the item's launches says that another session is starting or working there
+    [Theory]
+    [InlineData(LaunchMode.Resume, LaunchState.Requested, EndedConversation)]
+    [InlineData(LaunchMode.Open, LaunchState.Started, "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c")]
+    public async Task A_wake_starts_no_agent_beside_one_that_starts_or_works_on_the_item(LaunchMode mode, LaunchState state, string session)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var other = Ended(SessionEndReason.Exit) with { Id = LaunchId.From("LCH-" + new string('c', 32)), Mode = mode, State = state, RequestedAt = w.Slice.Clock.GetUtcNow(), SessionId = SessionId.From(session), Ended = null, Sequence = 2 };
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Exit), other)).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
@@ -220,7 +238,7 @@ public sealed partial class CardReplyServiceTests
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
         var targets = new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files);
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock);
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), resume);
         return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
