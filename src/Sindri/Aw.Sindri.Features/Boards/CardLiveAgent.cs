@@ -80,18 +80,19 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
     // why: an agent that runs and takes no line keeps the message (SND-WAKE-001 always says 'kept'), so it goes in when the agent takes a line again
     private async ValueTask<Result<CardAgentTold>> NoTerminal(BoardCardDetail card, NewCardWake message, Error why, CancellationToken cancellationToken)
     {
-        var runs = await targets.HasAgent(card, cancellationToken).ConfigureAwait(false);
+        var runs = await targets.Agent(card, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;
         }
 
-        if (!runs.Value)
+        // why: a kept message names the agent the person saw; with none to name nothing is kept, so no agent that starts later gets it
+        if (runs.Value is not { } seen)
         {
             return SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing or starting the card's agent is not built yet; nothing was sent or started");
         }
 
-        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        var kept = await wakes.Add(message with { Launch = seen.Value }, cancellationToken).ConfigureAwait(false);
         return kept.IsError
             ? kept.Error
             : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: write in the agent's terminal, or take the message back)");
