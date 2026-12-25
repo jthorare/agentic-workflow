@@ -56,7 +56,7 @@ internal sealed partial class ProjectSheetViewModel
         };
         DrawFacts(card);
         Description = Plain(card.Description);
-        Notes = string.IsNullOrWhiteSpace(card.Notes) ? null : card.Notes;
+        Notes = Plain(card.Notes);
         Links = [.. card.Links.Select(Link)];
         Sources = ProjectSourceText.Chips(card.Branches, card.Items);
         Repos = [.. card.Repos.Select(Repo)];

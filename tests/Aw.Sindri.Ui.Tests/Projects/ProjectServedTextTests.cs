@@ -120,7 +120,17 @@ public sealed class ProjectServedTextTests
 
         await sheet.Save(Token);
 
-        Assert.Equal("Couldn't save. Links: too many · SND-PROJECT-004", sheet.SaveError);
+        Assert.Equal("Couldn't save. links: too many · SND-PROJECT-004", sheet.SaveError);
+    }
+
+    [Fact]
+    public async Task The_sheets_read_only_notes_are_drawn_plain()
+    {
+        _f.Serve(ProjectSheetFixture.Attached, c => c["notes"] = "ship\u202E Friday\u001B[31m\nthen rest");
+
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+
+        Assert.Equal("ship Friday\nthen rest", sheet.Notes);
     }
 
     private Task<ProjectCardViewModel> Row(Action<JsonNode> edit) => _f.Projects.FirstCard(edit, Token);
