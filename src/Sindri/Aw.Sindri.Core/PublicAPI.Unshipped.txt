@@ -10530,7 +10530,7 @@ override Aw.Sindri.Core.Forge.PullView.ToString() -> string!
 static Aw.Sindri.Core.Forge.PullView.operator !=(Aw.Sindri.Core.Forge.PullView? left, Aw.Sindri.Core.Forge.PullView? right) -> bool
 static Aw.Sindri.Core.Forge.PullView.operator ==(Aw.Sindri.Core.Forge.PullView? left, Aw.Sindri.Core.Forge.PullView? right) -> bool
 Aw.Sindri.Core.Forge.GitHubPlaces
-static Aw.Sindri.Core.Forge.GitHubPlaces.CloneOf(string! gitHubRepo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! paths, Aw.Sindri.Core.Forge.IRepoOrigins! origins) -> string?
+static Aw.Sindri.Core.Forge.GitHubPlaces.ClonesOf(string! gitHubRepo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! paths, Aw.Sindri.Core.Forge.IRepoOrigins! origins) -> System.Collections.Generic.IReadOnlySet<string!>!
 static Aw.Sindri.Core.Forge.GitHubPlaces.Match(System.Collections.Generic.IEnumerable<string!>! listed, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Forge.PullRepo?>! repos) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Aw.Sindri.Core.Forge.IRepoOrigins
 Aw.Sindri.Core.Forge.IRepoOrigins.Of(string! path) -> Aw.Sindri.Core.Forge.PullRepo?
@@ -31601,8 +31601,8 @@ static Aw.Sindri.Core.Sessions.RexWallMove.operator ==(Aw.Sindri.Core.Sessions.R
 Aw.Sindri.Core.Boards.BoardSessionScope
 static Aw.Sindri.Core.Boards.BoardSessionScope.IsDefaultRepoBoard(Aw.Sindri.Core.Boards.BoardRow! board) -> bool
 static Aw.Sindri.Core.Boards.BoardSessionScope.LinkedSessions(Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! links) -> System.Collections.Generic.IReadOnlySet<string!>!
-static Aw.Sindri.Core.Boards.BoardSessionScope.Matches(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlySet<string!>! linked, string? clone = null) -> bool
-static Aw.Sindri.Core.Boards.BoardSessionScope.MatchesRepo(string? repoName, string! boardRepo) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.Matches(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlySet<string!>! linked, System.Collections.Generic.IReadOnlySet<string!>? clones = null) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.MatchesRepo(string? repoName, string! boardRepo, System.Collections.Generic.IReadOnlySet<string!>? clones = null) -> bool
 Aw.Sindri.Core.Sessions.IRexWallRestore
 Aw.Sindri.Core.Sessions.IRexWallRestore.Restore(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallMove!>! moves, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexWallRestoreOutcome!>!>
 Aw.Sindri.Core.Sessions.RexWallRestoreFailure

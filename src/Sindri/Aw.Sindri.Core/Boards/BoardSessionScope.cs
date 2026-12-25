@@ -30,16 +30,17 @@ public static class BoardSessionScope
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>Whether <paramref name="session"/> is on <paramref name="board"/>, given the sessions <see cref="LinkedSessions"/> found. <c>clone</c> is the profile repo cloned from the board's repo, for one whose name differs.</summary>
-    public static bool Matches(ObservedSession session, BoardRow board, IReadOnlySet<string> linked, string? clone = null) =>
+    /// <summary>Whether <paramref name="session"/> is on <paramref name="board"/>, given the sessions <see cref="LinkedSessions"/> found. <paramref name="clones"/> are the profile repos cloned from the board's repo, whatever their folders are called.</summary>
+    public static bool Matches(ObservedSession session, BoardRow board, IReadOnlySet<string> linked, IReadOnlySet<string>? clones = null) =>
         linked.Contains(session.Ref.Id.Value)
-        || (IsDefaultRepoBoard(board) && (board.Repo is null || MatchesRepo(session.Repo?.Value, board.Repo) || (clone is not null && string.Equals(session.Repo?.Value, clone, StringComparison.OrdinalIgnoreCase))));
+        || (IsDefaultRepoBoard(board) && (board.Repo is null || MatchesRepo(session.Repo?.Value, board.Repo, clones)));
 
     /// <summary>Whether a session's repo name is the board's repo ('owner/name'); a bare name matches the 'name' part, and case never matters.</summary>
-    public static bool MatchesRepo(string? repoName, string boardRepo) =>
+    public static bool MatchesRepo(string? repoName, string boardRepo, IReadOnlySet<string>? clones = null) =>
         !string.IsNullOrWhiteSpace(repoName)
         && (string.Equals(repoName, boardRepo, StringComparison.OrdinalIgnoreCase)
-            || boardRepo.EndsWith("/" + repoName, StringComparison.OrdinalIgnoreCase));
+            || boardRepo.EndsWith("/" + repoName, StringComparison.OrdinalIgnoreCase)
+            || clones?.Contains(repoName) == true);
 
     /// <summary>A PR reference in its one canonical form (<c lang="text">owner/name#N</c>) when it parses, else as given.</summary>
     /// <param name="pr">The PR reference.</param>

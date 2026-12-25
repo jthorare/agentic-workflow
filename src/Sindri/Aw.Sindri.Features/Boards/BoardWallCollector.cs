@@ -31,10 +31,10 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return SindriErrors.InvalidInput.With($"'{boardId.Value}' is not a valid Rex wall session name");
         }
 
-        var repos = await RepoPaths(cancellationToken).ConfigureAwait(false);
-        var clone = board.Value.Repo is { } name && origins is not null ? GitHubPlaces.CloneOf(name, repos, origins) : null;
-        var cwd = RepoCwd(board.Value.Repo, clone, repos);
-        var panes = await PanesFor(board.Value, clone, cancellationToken).ConfigureAwait(false);
+        var repos = await BoardRepoClones.Repos(approvals, cancellationToken).ConfigureAwait(false);
+        var clones = BoardRepoClones.Of(board.Value.Repo, repos, origins);
+        var cwd = RepoCwd(board.Value.Repo, clones, BoardRepoClones.Paths(repos));
+        var panes = await PanesFor(board.Value, clones, cancellationToken).ConfigureAwait(false);
         if (panes.IsError)
         {
             return panes.Error;
@@ -45,7 +45,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return new RexWallSyncPlan(sessionName, cwd, rebuild, tmux, external);
     }
 
-    private async ValueTask<Result<List<RexWallPane>>> PanesFor(BoardRow board, string? clone, CancellationToken cancellationToken)
+    private async ValueTask<Result<List<RexWallPane>>> PanesFor(BoardRow board, IReadOnlySet<string>? clones, CancellationToken cancellationToken)
     {
         if (snapshot.Current is not { } current)
         {
@@ -67,14 +67,12 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         var linked = BoardSessionScope.LinkedSessions(board, cards.Value, links.Value);
         var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions
-            .Where(s => BoardSessionScope.Matches(s, board, linked, clone))
+            .Where(s => BoardSessionScope.Matches(s, board, linked, clones))
             .OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)
             .Select(s => ToPane(s, rexBySession))
             .ToList();
         return sessions;
     }
-
-    internal static bool MatchesRepo(string? repoName, string boardRepo) => BoardSessionScope.MatchesRepo(repoName, boardRepo);
 
     private static RexWallPane ToPane(ObservedSession session, Dictionary<string, string> rexBySession)
     {
@@ -109,19 +107,15 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return map;
     }
 
-    private async ValueTask<Dictionary<string, string>> RepoPaths(CancellationToken cancellationToken)
-    {
-        var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
-        var repos = approved.IsSuccess && approved.Value is { } loaded ? loaded.Profile.Repos ?? [] : [];
-        return repos.ToDictionary(static r => r.Name, static r => r.Path, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private string RepoCwd(string? repoName, string? clone, Dictionary<string, string> repos)
+    private string RepoCwd(string? repoName, IReadOnlySet<string>? clones, Dictionary<string, string> repos)
     {
         if (repoName is not null)
         {
-            var name = clone ?? repos.Keys.FirstOrDefault(r => MatchesRepo(r, repoName));
-            if (name is not null && repos.GetValueOrDefault(name) is { Length: > 0 } path)
+            // why: the checkout named like the board's repo first, else the first clone by name
+            var name = repos.Keys.OrderBy(r => BoardSessionScope.MatchesRepo(r, repoName) ? 0 : 1)
+                .ThenBy(static r => r, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault(r => BoardSessionScope.MatchesRepo(r, repoName, clones));
+            if (name is not null && repos[name] is { Length: > 0 } path)
             {
                 return path;
             }

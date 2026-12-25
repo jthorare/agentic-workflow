@@ -41,27 +41,13 @@ internal sealed class ListSessionsBoardScope(IViewReader views, IApprovedProfile
             return cards.IsError ? cards.Error : links.Error;
         }
 
-        var clone = await Clone(board.Value.Repo, cancellationToken).ConfigureAwait(false);
-        return new BoardScope(board.Value, BoardSessionScope.LinkedSessions(board.Value, cards.Value, links.Value), clone);
+        var repos = await BoardRepoClones.Repos(approvals, cancellationToken).ConfigureAwait(false);
+        return new BoardScope(board.Value, BoardSessionScope.LinkedSessions(board.Value, cards.Value, links.Value), BoardRepoClones.Of(board.Value.Repo, repos, origins));
     }
 
     /// <summary>A board and its linked sessions.</summary>
     /// <param name="Board">The board.</param>
     /// <param name="Linked">The ids of the sessions linked to an open card of it.</param>
-    /// <param name="ClonedAs">The profile repo cloned from the board's repo, when one matches.</param>
-    // why: the board names its repo 'owner/name', a session names the profile repo, which takes its folder's name (issue 6468)
-    private async ValueTask<string?> Clone(string? boardRepo, CancellationToken cancellationToken)
-    {
-        if (boardRepo is null || approvals is null || origins is null)
-        {
-            return null;
-        }
-
-        var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
-        return approved.IsSuccess && approved.Value is { } loaded
-            ? GitHubPlaces.CloneOf(boardRepo, (loaded.Profile.Repos ?? []).ToDictionary(static r => r.Name, static r => r.Path, StringComparer.OrdinalIgnoreCase), origins)
-            : null;
-    }
-
-    internal sealed record BoardScope(BoardRow Board, IReadOnlySet<string> Linked, string? ClonedAs);
+    /// <param name="Clones">The profile repos cloned from the board's repo.</param>
+    internal sealed record BoardScope(BoardRow Board, IReadOnlySet<string> Linked, IReadOnlySet<string>? Clones);
 }

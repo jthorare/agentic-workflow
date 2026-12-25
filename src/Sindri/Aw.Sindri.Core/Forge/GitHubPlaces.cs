@@ -6,17 +6,19 @@ namespace Aw.Sindri.Core.Forge;
 /// </summary>
 public static class GitHubPlaces
 {
-    /// <summary>The profile repo that is a GitHub 'owner/name' (issue 6468).</summary>
+    /// <summary>Every profile repo that is a clone of a GitHub 'owner/name' (issue 6468): a computer may hold more than one, and a session in any of them is that repo's.</summary>
     /// <param name="gitHubRepo">'owner/name'.</param>
     /// <param name="paths">Each profile repo's checkout, by name.</param>
     /// <param name="origins">Where each was cloned from.</param>
-    /// <returns>Its name, or null when no profile repo matches.</returns>
-    public static string? CloneOf(string gitHubRepo, IReadOnlyDictionary<string, string> paths, IRepoOrigins origins)
+    /// <returns>Their names; none when no checkout was cloned from it.</returns>
+    public static IReadOnlySet<string> ClonesOf(string gitHubRepo, IReadOnlyDictionary<string, string> paths, IRepoOrigins origins)
     {
         ArgumentNullException.ThrowIfNull(gitHubRepo);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(origins);
-        return Match([gitHubRepo], paths.ToDictionary(static p => p.Key, p => origins.Of(p.Value), StringComparer.OrdinalIgnoreCase)).GetValueOrDefault(gitHubRepo);
+        return paths.Where(p => origins.Of(p.Value) is { } origin && string.Equals($"{origin.Owner}/{origin.Name}", gitHubRepo, StringComparison.OrdinalIgnoreCase))
+            .Select(static p => p.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Places each listed repo.</summary>
@@ -29,7 +31,8 @@ public static class GitHubPlaces
         ArgumentNullException.ThrowIfNull(repos);
         var byOrigin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, origin) in repos)
+        // why: of several clones of one origin, a GitHub record lands in the one named like the GitHub repo, else in the first by name
+        foreach (var (name, origin) in repos.OrderBy(static r => r.Value is { } o && string.Equals(r.Key, o.Name, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(static r => r.Key, StringComparer.OrdinalIgnoreCase))
         {
             _ = byName.TryAdd(name, name);
             if (origin is not null)

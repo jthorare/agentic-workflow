@@ -86,13 +86,17 @@ public sealed class BoardSessionScopeTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_default_board_holds_the_sessions_of_the_clone_that_is_named_differently_gh6468()
+    public void A_default_board_holds_the_sessions_of_every_clone_and_a_record_lands_in_one_gh6468()
     {
-        var clone = GitHubPlaces.CloneOf("jthorare/web", new Dictionary<string, string>(StringComparer.Ordinal) { ["web-second"] = "/work/web-second" }, new ClonedFrom(new PullRepo("github.com", "jthorare", "web")));
+        var origin = new PullRepo("github.com", "jthorare", "web");
+        var paths = new Dictionary<string, string>(StringComparer.Ordinal) { ["web-third"] = "/work/web-third", ["web-second"] = "/work/web-second" };
+        var clones = GitHubPlaces.ClonesOf("jthorare/web", paths, new ClonedFrom(origin));
+        IReadOnlySet<string> linked = new HashSet<string>(StringComparer.Ordinal);
 
-        Assert.Equal("web-second", clone);
-        Assert.True(BoardSessionScope.Matches(Session("a", "web-second"), _default, new HashSet<string>(StringComparer.Ordinal), clone));
-        Assert.False(BoardSessionScope.Matches(Session("b", "other"), _default, new HashSet<string>(StringComparer.Ordinal), clone));
+        Assert.True(BoardSessionScope.Matches(Session("a", "web-second"), _default, linked, clones));
+        Assert.True(BoardSessionScope.Matches(Session("b", "web-third"), _default, linked, clones));
+        Assert.False(BoardSessionScope.Matches(Session("c", "other"), _default, linked, clones));
+        Assert.Equal("web-second", GitHubPlaces.Match(["jthorare/web"], paths.ToDictionary(static p => p.Key, _ => (PullRepo?)origin, StringComparer.Ordinal))["jthorare/web"]);
     }
 
     private sealed class ClonedFrom(PullRepo origin) : IRepoOrigins
