@@ -515,7 +515,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
 6301	work	3	S	-	context groups all records every 15 minutes	-
 6304	linux	3	S	-	build output holds native libraries of all platforms	-
-6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
+6306	linux	3	S	linux/fix-6306-yaml-guard	a small trait file keeps judge busy or crashes it	-
 6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
 6322	linux	2	S	-	an interrupted code index build reads as failed	-
 6323	linux	1	S	-	a step's time limit counts the build queue	-
