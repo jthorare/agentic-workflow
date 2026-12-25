@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="log">Says which link a card did not get.</param>
 internal sealed partial class CardAgentLinks(IBoardWritePort cards, Func<string, CancellationToken, ValueTask<string?>> repoOf, TimeProvider time, ILogger<CardAgentLinks> log) : ICardAgentLinks
 {
-    /// <summary>How often a write is tried while the views are behind.</summary>
+    /// <summary>How often a write is tried while the views are behind or rebuilding.</summary>
     internal const int Tries = 5;
 
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(200);
@@ -49,7 +49,7 @@ internal sealed partial class CardAgentLinks(IBoardWritePort cards, Func<string,
         }
     }
 
-    // why: right after a start the views can be behind for a moment; any other refusal (hands-off, removed) is final
+    // why: right after a start the views can be behind or rebuilding; any other refusal (hands-off, removed) is final
     private async ValueTask Write(BoardCardToLink link, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -60,7 +60,7 @@ internal sealed partial class CardAgentLinks(IBoardWritePort cards, Func<string,
                 return;
             }
 
-            if (attempt == Tries || !string.Equals(written.Error.Code, SindriErrors.ViewsBehind.Code, StringComparison.Ordinal))
+            if (attempt == Tries || !NotReady(written.Error.Code))
             {
                 Refused(log, link.Card.Value, link.Kind, written.Error.Code);
                 return;
@@ -69,6 +69,9 @@ internal sealed partial class CardAgentLinks(IBoardWritePort cards, Func<string,
             await Task.Delay(_pause * attempt, time, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static bool NotReady(string code) =>
+        string.Equals(code, SindriErrors.ViewsBehind.Code, StringComparison.Ordinal) || string.Equals(code, SindriErrors.ViewsRebuilding.Code, StringComparison.Ordinal);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The card {Card} did not get the {Kind} link of a workflow step ({Code})")]
     private static partial void Refused(ILogger logger, string card, BoardCardLinkKind kind, string code);

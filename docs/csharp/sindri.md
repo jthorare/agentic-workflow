@@ -1495,6 +1495,7 @@ A workflow step links its agent's session and branch on the run's card. Two kind
    agent that a person linked.
 
 To pick between two agents, link the one you want again. Sindri records the pick, also when the card holds that link already.
+An agent session that links a session the card holds already gets a success with `Changed: false`, and the replies don't move.
 
 A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
