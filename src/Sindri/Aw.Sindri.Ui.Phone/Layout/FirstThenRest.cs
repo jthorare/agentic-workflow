@@ -127,11 +127,13 @@ internal sealed class FirstThenRest : Panel
 
     private static void ToEnd(ScrollViewer? page)
     {
-        if (page is not null)
+        if (page is null)
         {
-            // why: a real number: an offset of infinity is kept, and applied when the page grows later
-            page.Offset = new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height));
+            return;
         }
+
+        // why: a real number: an offset of infinity is kept, and applied when the page grows later
+        page.Offset = new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height));
     }
 
     // why: a box that is typed in, or the opened phone, takes the scrolling away for a while, and the person was at the box or the list
