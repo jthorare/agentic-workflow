@@ -103,6 +103,8 @@ contains "no tmux, macOS, installs off: a skip line" "$out" "$skip_line"
 
 printf '#!%s\necho "brew $*" >>"%s"\nexit 1\n' "$WORK/nobin/bash" "$WORK/brew.calls" >"$WORK/nobin/brew"
 chmod +x "$WORK/nobin/brew"
+# Without the fake, sys-pkg.sh would find the real Homebrew, and this run has installs on.
+[ -x "$WORK/nobin/brew" ] || { echo "not ok - the fake brew is in place"; exit 1; }
 out="$(AW_NO_SYSTEM_INSTALL=0 AW_DEPS_OS=Darwin no_tmux)"; rc=$?
 rm "$WORK/nobin/brew"
 check "no tmux, macOS, brew fails: exit 0" "$rc" "0"
@@ -127,7 +129,8 @@ check "--restore is a usage error" "$rc" "1"
 
 # --- setup.sh: --with-tmux --dry-run prints the step and writes nothing; without the flag it never runs ---
 mkdir -p "$WORK/shome"
-run_setup() { HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" bash "$ROOT/setup.sh" --providers claude --dry-run "$@" 2>&1; }
+# --no-tldraw: on a Mac without that app its dry run asks the real brew for it.
+run_setup() { HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" bash "$ROOT/setup.sh" --providers claude --dry-run --no-tldraw "$@" 2>&1; }
 out="$(run_setup --with-tmux)"; rc=$?
 check "setup.sh --with-tmux --dry-run: exit 0" "$rc" "0"
 contains "setup.sh --with-tmux --dry-run: names the target" "$out" "[dry-run] would write $WORK/shome/.tmux.conf"

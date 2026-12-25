@@ -145,8 +145,8 @@ check "macOS --dry-run: names the lane's file, opens nothing" "$(test -e "$WORK/
 
 # ---- Linux ----
 launch "$WORK/fakes-lin-xdg"
-check "Linux: xdg-terminal-exec is used when both exist" "$RC:$(ls "$WORK"/*.calls 2> /dev/null | sed 's#.*/##' | sort -u | tr '\n' ' ')" "0:xdg-terminal-exec.calls "
 wait_calls xdg-terminal-exec 3
+check "Linux: xdg-terminal-exec is used when both exist" "$RC:$(ls "$WORK"/*.calls 2> /dev/null | sed 's#.*/##' | sort -u | tr '\n' ' ')" "0:xdg-terminal-exec.calls "
 check "Linux: xdg-terminal-exec gets the attach argv, once per lane" "$(grep -c '^tmux|-L|t1|new|-A|-s|t1-' "$WORK/xdg-terminal-exec.calls" 2> /dev/null)" "3"
 check "Linux: the api window's exact argv" "$(grep '^tmux|-L|t1|new|-A|-s|t1-api|$' "$WORK/xdg-terminal-exec.calls" 2> /dev/null)" "tmux|-L|t1|new|-A|-s|t1-api|"
 check "Linux: the window starts in the repo" "$(grep -A1 't1-api|$' "$WORK/xdg-terminal-exec.calls" 2> /dev/null | tail -1)" "$REPO"
