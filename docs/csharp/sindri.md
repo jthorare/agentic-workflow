@@ -1491,3 +1491,6 @@ launch linked to the card (tmux only, one line). Nothing is started or resumed. 
 A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
 `sindri board card show <card>` lists the delivered replies and where the next one would go.
+
+In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
+first press only accepts the new destination.

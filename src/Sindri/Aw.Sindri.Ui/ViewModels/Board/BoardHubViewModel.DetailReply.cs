@@ -30,7 +30,8 @@ internal sealed partial class BoardHubViewModel
             if (_replyCard is { } card && !string.Equals(ReplyDraft, value, StringComparison.Ordinal))
             {
                 _replyDrafts[card] = value;
-                Changed(nameof(ReplyDraft), nameof(CanSendReply));
+                AimReply(card);
+                Changed(nameof(ReplyDraft), nameof(CanSendReply), nameof(ReplyStatusText));
             }
         }
     }
@@ -43,7 +44,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>Where the reply goes, or why it cannot.</summary>
-    public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
+    public string ReplyStatusText => IsReplyForAnother ? AnotherText : ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
         null => "Checking destination…",
         { Route: var route, Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
@@ -64,7 +65,7 @@ internal sealed partial class BoardHubViewModel
         var card = IsStoredCard ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (_replyCard, _replyDetail, ReplyNote, _noteAbout) = (card, null, string.Empty, null);
+            (_replyCard, _replyDetail, _replySeen, ReplyNote, _noteAbout) = (card, null, null, string.Empty, null);
             ReplyChanged();
         }
 
@@ -86,6 +87,8 @@ internal sealed partial class BoardHubViewModel
         else
         {
             _replyDetail = read.Value;
+            _replySeen = ReplyDestination ?? _replySeen;
+            AimReply(card);
             DropStaleNote();
         }
 
@@ -95,7 +98,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Sends the draft once.</summary>
     internal async Task SendReply(CancellationToken cancellationToken)
     {
-        if (CanSendReply)
+        if (CanSendReply && !AcceptsAnother())
         {
             await Deliver(ReplyDraft, cancellationToken).ConfigureAwait(true);
         }
@@ -158,6 +161,7 @@ internal sealed partial class BoardHubViewModel
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
         {
             _replyDrafts[card] = string.Empty;
+            AimReply(card);
         }
 
         return (delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.", true);
