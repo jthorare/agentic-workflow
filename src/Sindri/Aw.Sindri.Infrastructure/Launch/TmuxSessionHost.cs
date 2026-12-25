@@ -17,8 +17,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// short (tmux caps one command near 16 KB); the server's global environment is never written ('set-environment -g' is
 /// never run), so one launch's secret can't leak into the next.
 /// </summary>
-internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvider? clock = null) : ISessionHost, ISessionPanes
+internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvider? clock = null, ISessionProcesses? processes = null, Action<string>? warn = null) : ISessionHost, ISessionPanes
 {
+    private readonly ISessionProcesses _processes = processes ?? new OsSessionProcesses();
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
     private static readonly (int Major, int Minor) _minimum = (3, 2);
 

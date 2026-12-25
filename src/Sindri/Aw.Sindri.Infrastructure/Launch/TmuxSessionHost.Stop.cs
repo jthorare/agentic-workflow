@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-// Ending a session: kill-session, where a session that is already gone counts as stopped and an unknown failure does not.
+// Ending a session and what it started: kill-session, where a session that is already gone counts as stopped and an unknown failure does not.
 internal sealed partial class TmuxSessionHost
 {
     private static readonly TimeSpan _stopRetryPause = TimeSpan.FromMilliseconds(100);
@@ -13,6 +13,25 @@ internal sealed partial class TmuxSessionHost
     public async ValueTask<Result<Unit>> Stop(HostRef host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
+        try
+        {
+            var tree = await Processes(host.Name, Target(host), cancellationToken).ConfigureAwait(false);
+            var killed = await KillSession(host, cancellationToken).ConfigureAwait(false);
+            if (killed.IsSuccess && tree is not null && !await tree.End().ConfigureAwait(false))
+            {
+                Warn($"processes of {host.Name} may still run after it was ended");
+            }
+
+            return killed;
+        }
+        catch (Win32Exception)
+        {
+            return Unit.Value;   // no tmux, so no session to end
+        }
+    }
+
+    private async ValueTask<Result<Unit>> KillSession(HostRef host, CancellationToken cancellationToken)
+    {
         try
         {
             var killed = await Run(["kill-session", "-t", Target(host)], cancellationToken, _callBudget).ConfigureAwait(false);
@@ -27,10 +46,6 @@ internal sealed partial class TmuxSessionHost
             return killed.ExitCode == 0 || IsGone(killed.Error)
                 ? Unit.Value
                 : KernelErrors.Unavailable.With($"tmux could not end {host.Name}: {Short(killed.Error)}");
-        }
-        catch (Win32Exception)
-        {
-            return Unit.Value;   // no tmux, so no session to end
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

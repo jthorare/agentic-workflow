@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -25,7 +26,7 @@ internal static partial class LauncherServiceCollectionExtensions
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
         return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
             .AddSingleton(TmuxHostOptions.ForHome(settings.Home, settings.StateDirectory))   // one socket name for the host, the panes and the locator (issue 5792)
-            .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>()))
+            .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>(), warn: SessionEndWarnings(sp.GetService<ILoggerFactory>())))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
             .AddSingleton<IStartChecks>(_ => new StartChecks(environment))
