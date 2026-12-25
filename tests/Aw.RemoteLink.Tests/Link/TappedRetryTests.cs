@@ -28,11 +28,17 @@ public sealed class TappedRetryTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
     }
 
+    // why: paired in an earlier run of the app, so this link was never up
     [Fact]
     public async Task A_return_dials_a_link_that_was_refused()
     {
         var f = new LinkFixture();
         await f.Known();
+        await using (var earlier = new ComputerLink(f.Rig.Typed, f.Rig.Ports, new LinkEnvironment(f.Rig.Observer, f.Clock, "joi-phone")))
+        {
+            Assert.Equal(LinkPhase.Connected, LinkFixture.Unwrap(await earlier.Connect(LinkFixture.Ct)).Phase);
+        }
+
         await using var link = f.Link;
         f.Transport.FailNextOpen(Refused);
         Assert.Equal(LinkFailure.ConnectionRefused, (await f.Connect()).Failure);
