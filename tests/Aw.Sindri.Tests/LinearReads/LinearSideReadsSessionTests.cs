@@ -46,6 +46,18 @@ public sealed class LinearSideReadsSessionTests
         Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
     }
 
+    [Fact]
+    public async Task A_sessions_connection_read_has_the_team_names_fenced()
+    {
+        await using var host = await Seeded();
+
+        var answer = await host.Http.Ask(Get("/sindri/linear/connection", ItemScenarios.Session("demo")));
+
+        Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
+        using var body = JsonDocument.Parse(answer.Body);
+        Assert.Equal(Fenced + "Engineering</untrusted>", body.RootElement.GetProperty("teams")[0].GetProperty("name").GetString());
+    }
+
     // why: what a Linear issue tick stores: the key's owner and one team's pickers
     private static async Task<GoldenHost> Seeded()
     {
