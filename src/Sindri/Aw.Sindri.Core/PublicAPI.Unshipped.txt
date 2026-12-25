@@ -20903,7 +20903,7 @@ static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Events.WorkflowQuestionPayload.operator ==(Aw.Sindri.Core.Events.WorkflowQuestionPayload? left, Aw.Sindri.Core.Events.WorkflowQuestionPayload? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.CheckAnswer(System.Collections.Generic.IReadOnlyList<string!>! choices, string? text, string? choice, bool freeText) -> string?
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.ChoicesOf(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.Resolve(System.Text.Json.Nodes.JsonObject! config, string? answer, string! answeredBy) -> Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome!
+static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.Resolve(System.Text.Json.Nodes.JsonObject! config, string? answer, string! answeredBy, string? note = null) -> Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome!
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerBlock.TimeoutOf(System.Text.Json.Nodes.JsonObject! config) -> System.TimeSpan?
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome.operator !=(Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome? left, Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome.operator ==(Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome? left, Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome? right) -> bool
@@ -33315,3 +33315,9 @@ Aw.Sindri.Core.Graph.RunOutcomes
 static Aw.Sindri.Core.Graph.RunOutcomes.Of(Aw.Sindri.Core.Graph.GraphSpec? spec, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.get -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.init -> void
+Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome.OutputJson() -> string!
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.get -> string?
+Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
+Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
+Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
+const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int

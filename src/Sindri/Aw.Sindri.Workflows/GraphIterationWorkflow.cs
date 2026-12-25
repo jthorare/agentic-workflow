@@ -289,9 +289,9 @@ internal sealed partial class GraphIterationWorkflow
 
         // why: an answer that arrived as the timer fired still wins; the update handler ran, so the map has it
         var resolved = _answers.TryGetValue(key, out var given)
-            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By)
+            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By, given.Note)
             : AskOwnerBlock.Resolve(config, answer: null, answeredBy: "timeout");
-        return outcome with { Output = resolved.Outputs.ToJsonString(), Taken = [resolved.Branch] };
+        return outcome with { Output = resolved.OutputJson(), Taken = [resolved.Branch] };
     }
 
     private NodeRun Row(GraphNode node, int item, NodeRunStatus status) => new(_run, node.Id, item, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null);
