@@ -3,6 +3,8 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -68,6 +70,12 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     }
 
     public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
+
+    public IResult Lookups(LinearLookupsResponse lookups) => Fenced(lookups, FencePlan.LinearLookups);
+
+    public IResult Connection(LinearConnectionView connection) => Fenced(connection, FencePlan.LinearConnection);
+
+    public IResult Since(LinearSinceResponse since) => Fenced(since, FencePlan.LinearSince);
 
     public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);
 
