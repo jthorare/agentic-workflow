@@ -31,16 +31,13 @@ internal sealed class CachingLabeler(ILabeler inner, ILabelCache cache, IScrubbe
         // One question per pass; a pick that is on but cannot go out (no key) is keyed apart, so the key arriving later misses once and Jev runs.
         var unavailable = choice is not null && options is { Pick: true } ? await choice.Unavailable(ChoiceKind.Labeling, cancellationToken).ConfigureAwait(false) : null;
         var keys = clusters.Select(c => Key(c, built.Value.Egress, options, unavailable)).ToList();
-        var known = await cache.Find([.. keys, .. keys.Select(Owed)], cancellationToken).ConfigureAwait(false);
-        var saved = known.IsError ? new Dictionary<string, string>(StringComparer.Ordinal) : known.Value;
-
-        var (hits, misses, missKeys) = Split(clusters, keys, saved);
+        var (hits, misses, missKeys) = Split(clusters, keys, await Saved(keys, cancellationToken).ConfigureAwait(false));
         if (misses.Count == 0)
         {
             return new LabelPass(hits);
         }
 
-        var asked = await inner.Label(misses, extraPatterns, maxTokens, options, cancellationToken).ConfigureAwait(false);
+        var asked = await inner.Label(await WithWaitingNames(misses, missKeys, built.Value.Egress, cancellationToken).ConfigureAwait(false), extraPatterns, maxTokens, options, cancellationToken).ConfigureAwait(false);
         if (asked.IsError)
         {
             // A model error with answers in hand is an incomplete pass, not a failed one.
@@ -52,6 +49,24 @@ internal sealed class CachingLabeler(ILabeler inner, ILabelCache cache, IScrubbe
 
         return asked.Value with { Labels = [.. hits, .. asked.Value.Labels] };
     }
+
+    // The waiting keys are looked up for the misses only.
+    private async ValueTask<List<FileCluster>> WithWaitingNames(List<FileCluster> misses, Dictionary<string, string> missKeys, IEgressScrubber egress, CancellationToken cancellationToken)
+    {
+        var waiting = await Saved([.. missKeys.Values.Select(Owed)], cancellationToken).ConfigureAwait(false);
+        return [.. misses.Select(c => waiting.TryGetValue(Owed(missKeys[c.Id.Value]), out var names) ? c with { Candidates = Names(names, egress) } : c)];
+    }
+
+    // A cache that can't be read is all misses.
+    private async ValueTask<IReadOnlyDictionary<string, string>> Saved(List<string> keys, CancellationToken cancellationToken)
+    {
+        var found = await cache.Find(keys, cancellationToken).ConfigureAwait(false);
+        return found.IsError ? new Dictionary<string, string>(StringComparer.Ordinal) : found.Value;
+    }
+
+    // Saved names go out to Jev again, so they pass the patterns in force now: the owner may have added one since they were saved.
+    private static List<string> Names(string saved, IEgressScrubber egress) =>
+        [.. saved.Split('\n').Select(n => LabelPrompt.Clean(egress.Scrub(n).Text)).Where(static n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     // The key of a cluster whose names still wait for the pick, apart from the finished label's key: that one always holds plain text.
     private static string Owed(string key) => key + "/pick";
@@ -81,7 +96,7 @@ internal sealed class CachingLabeler(ILabeler inner, ILabelCache cache, IScrubbe
             }
             else
             {
-                misses.Add(saved.TryGetValue(Owed(keys[i]), out var names) ? clusters[i] with { Candidates = names.Split('\n') } : clusters[i]);
+                misses.Add(clusters[i]);
                 missKeys[clusters[i].Id.Value] = keys[i];
             }
         }

@@ -51,11 +51,13 @@ internal sealed class ModelLabeler(IModelPort model, IScrubberFactory scrubbers,
         var generated = await generator.Generate([.. clusters.Where(static c => c.Candidates.Count == 0)], maxTokens, cancellationToken).ConfigureAwait(false);
         if (known.Count == 0)
         {
-            return (generated, false);
+            Result<Generated> fresh = generated is { IsError: false, Value.CapError: { } over } ? over : generated;
+            return (fresh, false);
         }
 
+        // With names in hand the pass goes on: a cap error stays as its note, beside the tokens spent.
         var step = generated.IsError ? new Generated([], Complete: false, Unavailable: null, Spent: 0) : generated.Value;
-        return (step with { Named = [.. step.Named, .. known] }, true);
+        return (step with { Named = [.. step.Named, .. known], Unavailable = step.CapError?.Message ?? step.Unavailable }, true);
     }
 
     // The pick runs on a whole generate step, on one the token cap stopped and for names an earlier pass left; otherwise after a failed call or with no model there is none.
