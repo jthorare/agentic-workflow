@@ -102,4 +102,17 @@ public sealed class ReviewFixViewTests : FrameHost
         Assert.False(window.Get<Border>("Page").IsEffectivelyEnabled);
         Assert.True(sheet.IsVisualAncestorOf(Named<TextBox>(window, "ReviewFixText")));
     });
+
+    [Fact]
+    public Task Removing_a_comment_puts_focus_back_on_its_line() => OnUi(async () =>
+    {
+        var (window, shell) = await OnPage(1440);
+        var line = Assert.IsType<ReviewDiffLineViewModel>(FirstLine(window).DataContext);
+        shell.ReviewPage.Comment(line);
+        await Until(window, () => Visible(window, "ReviewCommentBox"), "the comment box never showed");
+
+        Named<Button>(window, "ReviewCommentRemove").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        await Until(window, () => Focused(window) is Control { Name: "ReviewDiffLine", Tag: string key } && string.Equals(key, line.Key, StringComparison.Ordinal), "focus never went back to the line");
+    });
 }
