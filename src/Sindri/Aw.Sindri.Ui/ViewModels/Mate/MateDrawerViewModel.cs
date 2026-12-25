@@ -238,7 +238,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     // why: a retry takes a new socket and leaves the terminal as it is, so what it counts across retries goes on (#6394)
     private void Reconnect()
     {
-        if (IsOpen && _connector is not null && _apiUrl() is { } url)
+        if (IsOpen && IsRunning && _connector is not null && _apiUrl() is { } url)
         {
             StopStream();
             StartStream(url, _connector);
