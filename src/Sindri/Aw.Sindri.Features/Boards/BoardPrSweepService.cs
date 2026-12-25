@@ -64,14 +64,15 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     }
 
     // one line for the tick: the closes first, then what the other parts changed
-    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, (int Cards, int Runs) cleaned)
+    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, (int Cards, int Runs, int Trees) cleaned)
     {
         var cards = reopened == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{reopened} card(s) reopened by a merged revert");
         var cancelled = stopped.Cancelled == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Cancelled} run(s) of hands-off cards cancelled");
         var left = stopped.Left == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Left} run(s) of hands-off cards not cancelled yet");
         var finished = cleaned.Cards == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Cards} finished card(s) moved to Done or archived");
         var seen = cleaned.Runs == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Runs} failed run(s) of Done cards marked seen");
-        string[] more = [.. new[] { worktrees, cards, cancelled, left, finished, seen }.OfType<string>()];
+        var trees = cleaned.Trees == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Trees} worktree(s) of ended runs removed");
+        string[] more = [.. new[] { worktrees, cards, cancelled, left, finished, seen, trees }.OfType<string>()];
         return more.Length == 0 ? released : new ScheduledResult(Idle: false, (released.Idle ? "ok: " : released.Summary + ", ") + string.Join(", ", more));
     }
 
