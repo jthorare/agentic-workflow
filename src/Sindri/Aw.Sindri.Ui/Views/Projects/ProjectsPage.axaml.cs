@@ -111,8 +111,8 @@ internal sealed partial class ProjectsPage : UserControl
     }
 
     private static Border? RowFrameOf(Visual? source) =>
-        source?.FindAncestorOfType<TextBox>(includeSelf: true) is null
-            ? source?.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => string.Equals(b.Name, "ProjectRowFrame", StringComparison.Ordinal))
+        source is not null && source.FindAncestorOfType<TextBox>(includeSelf: true) is null
+            ? source.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => string.Equals(b.Name, "ProjectRowFrame", StringComparison.Ordinal))
             : null;
 
 #pragma warning disable IDE0072 // every other key is not the rows'

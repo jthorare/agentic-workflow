@@ -65,6 +65,7 @@ public sealed class RowKeysAdoptedTests : FrameHost
         }
 
         doc["rows"] = rows;
+        doc["total"] = count;
         return doc.ToJsonString();
     }
 
@@ -97,6 +98,7 @@ public sealed class RowKeysAdoptedTests : FrameHost
                 ["trigger"] = "By hand",
                 ["paused"] = false,
                 ["nextRunAt"] = null,
+                ["lastRun"] = null,
                 ["recent"] = new JsonArray(),
             });
         }
