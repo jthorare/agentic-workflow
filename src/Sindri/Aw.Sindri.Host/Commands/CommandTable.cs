@@ -101,6 +101,7 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
+            ["public", .. var rest] => await new PublicVerbs(services, output).Run(rest, ct).ConfigureAwait(false),
             ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await InProcess(args, services, output, session, ct).ConfigureAwait(false),
             ["stop"] or ["stop", "--agents"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),

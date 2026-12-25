@@ -139,6 +139,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IService<InitProfileRequest, InitProfileResponse>, InitProfileService>()
             .AddScoped<IService<SetProfileKeyRequest, SetProfileKeyResponse>, SetProfileKeyService>()
             .AddScoped<PushedScan>().AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
+            .AddScoped<IService<PublicCheck.CheckPublicTextRequest, PublicCheck.CheckPublicTextResponse>, PublicCheck.CheckPublicTextService>()   // 'sindri public check'
             .AddDoctor()
             .AddScoped<ServeRecords>().AddScoped<SessionsToEnd>().AddScoped<ServeWork>()
             .AddScoped<IService<RegisterMcpRequest, RegisterMcpResponse>, RegisterMcpService>()

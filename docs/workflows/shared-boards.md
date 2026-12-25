@@ -83,3 +83,34 @@ In a workflow file a setting stands as `@board.<setting>@`: `agent: "@board.agen
   take is `none`; `logins` also takes `[]`.
 - A `number` has a number as its default, an `agent` the name of an agent program or `none`, and a `choice` one of its
   `options`.
+
+## The public check
+
+This repo is public, so nothing reaches it before this check passed:
+
+```bash
+sindri public check <file or folder>... [--repo <clone>] [--public-only] [--json]
+```
+
+It prints file, line and rule, and never the text it found. Exit 0 is clean, 1 is hits, 2 is "could not check".
+2 is never a pass.
+
+| Rule | Refuses |
+|---|---|
+| 3 | links, mail addresses, ticket keys, ids, `@names`, absolute paths, host names and secrets |
+| 4 | a private name of this computer: from the profile, the Linear tables, the git remotes, the user and host |
+| 5 | in Markdown files: a word this repo does not use on main |
+
+The private names stay in memory and are never written anywhere. With a Linear source in the profile, an empty
+Linear table is exit 2: the check can't know the names. `--public-only` skips rule 4 on a computer that has no
+private names to protect, and says so in its last line.
+
+The names are read from one Sindri home, `AW_SINDRI_HOME` (default `$AW_STATE_DIR/sindri-app`), and the last line of
+the output says which. They are in the home of the person who works with them, not in a team's scratch home. A home
+with no names is exit 2.
+
+In a diff file (`.diff`, `.patch`) only added and removed lines count, not the context lines. 
+A finding on a removed line says `(removed line)`: the text is already public.
+
+`--repo` names a clone of this repo. The check reads what main publishes from it, as the remote of this repo has it. Text that main already publishes
+passes rule 3, except a secret.
