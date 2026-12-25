@@ -61,7 +61,7 @@ internal sealed partial class CommandPaletteViewModel
     {
         _all ??= Build();
         var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
-        var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
+        var matching = WithDynamic(_all).Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
         Sections = query.Length == 0 ? [.. matching, .. AgentSection(query)] : Found(matching, query);   // why: last, so the agents arriving moves no row
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));

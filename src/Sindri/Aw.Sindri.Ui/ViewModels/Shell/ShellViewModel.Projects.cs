@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -38,8 +39,18 @@ internal sealed partial class ShellViewModel
     /// <summary>True on Projects.</summary>
     public bool IsProjects => CurrentPage == PageId.Projects;
 
-    // The Projects page's own keys (1 to 4, O, B, J / K, Enter and the row keys) belong to the page and never to the sheet.
-    private bool ProjectsKeyPressed(string key, bool inSheet) => !inSheet && IsProjects && Projects.Press(key);
+    // The Projects page's own keys (1 to 4, O, B, J / K, Enter, row keys; C adds a project on Projects, #2964).
+    private bool ProjectsKeyPressed(string key, bool inSheet)
+    {
+        if (!IsProjects) { return false; }
+        if (string.Equals(key, "C", StringComparison.Ordinal))
+        {
+            if (!(IsSheetOpen && IsProjectAddSheet)) { Projects.RequestAdd(); }
+            return true;
+        }
+
+        return !inSheet && Projects.Press(key);
+    }
 
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
@@ -80,12 +91,67 @@ internal sealed partial class ShellViewModel
         if (remove) { ProjectSheet.RequestRemoveOnShow(); } else { ProjectSheet.RequestEditNotesOnShow(); }
     }
 
+    private (IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo) ProjectPaletteEntries()
+    {
+        Projects.EnsureLoaded();
+        var actions = new List<PaletteEntry>();
+        var target = IsProjectSheet && IsSheetOpen ? Projects.CardOf(ProjectSheet.Id) : IsProjects ? Projects.SelectedCard : null;
+        if (target is not null) { AddTargetProjectEntries(actions, target); }
+        IReadOnlyList<PaletteEntry> goTo = [.. Projects.NonHiddenProjects().Select(card => PaletteEntry.ForAction("project:open:" + card.Id, Labels.PaletteOpenProject(card.Name), string.Empty, () => Navigate(card.Link)))];
+        return (actions, goTo);
+    }
+
+    private void AddTargetProjectEntries(List<PaletteEntry> entries, ProjectCardViewModel card)
+    {
+        var hidden = IsTargetHidden(card);
+        if (ProjectCapabilities.IsOwned(card.Card.Origin, hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:state", Labels.PaletteProjectAction(Labels.ProjectSetState, card.Name), "S", () => RunPaletteRowAction(card, state: true)));
+            entries.Add(PaletteEntry.ForAction("project:remove", Labels.PaletteProjectAction(Labels.ProjectRemove, card.Name), "Delete", () => OpenProjectForAction(card.Link, remove: true)));
+        }
+
+        if (ProjectCapabilities.CanHide(card.Card.Origin, hidden) || ProjectCapabilities.CanUnhide(hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:hide", Labels.PaletteProjectAction(hidden ? Labels.ProjectUnhide : Labels.ProjectHide, card.Name), "H", () => RunPaletteRowAction(card, state: false)));
+        }
+
+        if (ProjectCapabilities.CanEditNotes(card.Card.Origin, hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:notes", Labels.PaletteProjectAction(Labels.ProjectNotesEdit, card.Name), "E", () => OpenProjectForAction(card.Link, remove: false)));
+        }
+
+        AddTargetProjectLink(entries, card);
+    }
+
+    private bool IsTargetHidden(ProjectCardViewModel card) =>
+        (IsProjectSheet && IsSheetOpen && string.Equals(ProjectSheet.Id, card.Id, StringComparison.Ordinal) && ProjectSheet.CanUnhide)
+        || Projects.IsHiddenCard(card.Id);
+
+    private void AddTargetProjectLink(List<PaletteEntry> entries, ProjectCardViewModel card)
+    {
+        if (card.Card.Links.FirstOrDefault(static l => ProjectSheetViewModel.MayOpen(l.Label, l.Url)) is { } link)
+        {
+            var verb = string.Equals(link.Label, "Linear", StringComparison.Ordinal) ? Labels.LinearOpenIn : Labels.PaletteOpenLink;
+            entries.Add(PaletteEntry.ForAction("project:link", Labels.PaletteProjectAction(verb, card.Name), "Shift+O", () => _ = Projects.OpenLink(card)));
+        }
+    }
+
+    private void RunPaletteRowAction(ProjectCardViewModel card, bool state)
+    {
+        GoTo(PageId.Projects);
+        if (IsSheetOpen) { CloseSheet(); }
+        _ = Projects.Select(card.Id);
+        _ = state ? Projects.OpenStatePicker(card) : Projects.OpenHideConfirm(card);
+    }
+
     private void OnProjectsLaid(object? sender, EventArgs e)
     {
         if (IsProjectSheet && SheetLink?.Subject is { } subject)
         {
             ProjectSheet.EditNotesWith(Projects.CardOf(Uri.UnescapeDataString(subject)));   // a sheet opened before the page read gets its row now
         }
+
+        if (Palette.IsOpen) { Palette.RefreshDynamic(); }
     }
 
     private void OnProjectSheetChanged(object? sender, PropertyChangedEventArgs e)

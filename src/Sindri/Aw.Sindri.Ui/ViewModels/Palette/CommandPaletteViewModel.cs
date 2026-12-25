@@ -19,6 +19,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     private readonly Action? _openTodo;
     private readonly Action<string> _remember;
     private IReadOnlyList<PaletteSection>? _all;
+    private (IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo) _dynamic = ([], []);
 
     /// <summary>The palette over the catalog.</summary>
     /// <param name="catalog">The catalog (read on connect).</param>
@@ -39,6 +40,9 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
 
     /// <summary>Opens the Add project sheet (the AttachProject entry, "Add project", runs it; issue 3717); null leaves that entry unrunnable.</summary>
     internal Action? AddProject { get; init; }
+
+    /// <summary>Builds dynamic Projects entries when the palette opens (#2964); null leaves them out.</summary>
+    internal Func<(IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo)>? ProjectEntries { get; init; }
 
     /// <summary>Shows Settings filtered to the words it is given (a Settings entry runs it); null leaves the Settings section out (#3362).</summary>
     internal Action<string>? OpenSetting { get; init; }
@@ -113,6 +117,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     {
         _all ??= Build();
         _agents = [];   // those of the last open may be gone
+        _dynamic = ProjectEntries?.Invoke() ?? ([], []);
         Query = string.Empty;
         IsOpen = true;
         _ = ReadAgents();   // the actions show at once; the agents follow
@@ -122,6 +127,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Close()
     {
         IsOpen = false;
+        _dynamic = ([], []);
         HandBack();   // a run still sending is then spoken by the shell's region, or by its own control when its view is on show
         Query = string.Empty;
     }
