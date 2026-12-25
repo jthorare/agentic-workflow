@@ -38,6 +38,14 @@ public static class SkillLaunchEnv
         };
     }
 
+    /// <summary>Where a skill's result may name files: the worktree, the run directory, AW_DIR and the bugfix state folder of the same repo, which the sandbox also binds read-write (PlanMounts).</summary>
+    /// <param name="workFolder">The launch's worktree, or the checkout when it has none.</param>
+    /// <param name="runDirectory">The launch's run directory.</param>
+    /// <param name="stateDirectory">The toolkit state directory (AW_STATE_DIR).</param>
+    /// <param name="repoSlug">The repo's slug.</param>
+    /// <returns>The folders.</returns>
+    public static IReadOnlyList<string> ResultFoldersOf(string workFolder, string runDirectory, string stateDirectory, string repoSlug) => [workFolder, runDirectory, stateDirectory, repoSlug];
+
     /// <summary>The three variables that need no repo slug (a launch with no sandbox plan carries these; AW_DIR then stays the skill's own default).</summary>
     /// <param name="skill">The skill's folder name.</param>
     /// <param name="launch">The launch id.</param>

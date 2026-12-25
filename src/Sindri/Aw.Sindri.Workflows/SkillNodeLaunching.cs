@@ -32,6 +32,9 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     /// <summary>Optional forge resolver for PR-scoped skill runs' head branch names.</summary>
     internal SkillPrResolver? PrResolver { get; init; }
 
+    /// <summary>Names the folders a result's path outputs may lie in; null on a box with no sandbox.</summary>
+    internal ISkillResultFolders? ResultFolders { get; init; }
+
     private SkillPrResolver Resolver => PrResolver ?? new SkillPrResolver(pulls: null, forgeRepos: null);
 
     /// <summary>Launches the node run's session, or answers the stand-in of a test run.</summary>
