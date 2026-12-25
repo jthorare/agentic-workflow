@@ -11,7 +11,11 @@ namespace Aw.Sindri.Features.Boards;
 /// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
 /// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
 /// </summary>
+<<<<<<< HEAD
 internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume) : ICardSeats
+=======
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files) : ICardSeats
+>>>>>>> origin/main
 {
     private const string None = "none";
     private const string Step = "step";
@@ -119,6 +123,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, "Write in the agent's terminal.")) with { Occupant = Step };
         }
 
+<<<<<<< HEAD
         var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
@@ -136,6 +141,9 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var refusal = NotBuilt("No agent of this card runs. Continuing a workflow step's agent or starting a new one is not built yet.", "Start the card's workflow.");
+=======
+        var refusal = NotBuilt("No agent of this card runs. Continuing or starting the card's agent is not built yet.", "Start the card's workflow.");
+>>>>>>> origin/main
         return stopped.Value is { } last
             ? Empty("ended", refusal) with { Resumable = true, Launch = last.Launch.Value }
             : Empty(None, refusal);

@@ -13,7 +13,11 @@ namespace Aw.Sindri.Features.Boards;
 /// Tells the agent that runs for a card (issue 6030): the message is kept in the card's queue first, and typed when the agent's turn has ended.
 /// A card whose agent cannot take a line is refused, and nothing is kept for it.
 /// </summary>
+<<<<<<< HEAD
 internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber, CardAgentResume resume) : ICardLiveAgent
+=======
+internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber) : ICardLiveAgent
+>>>>>>> origin/main
 {
     private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";
     private const string Asking = "The card's run waits for the owner's answer. Your message goes in after that.";
@@ -89,7 +93,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         // why: a kept message names the agent the person saw; with none to name nothing is kept, so no agent that starts later gets it
         if (runs.Value is not { } seen)
         {
+<<<<<<< HEAD
             return await Ended(card, message, cancellationToken).ConfigureAwait(false);
+=======
+            return SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing or starting the card's agent is not built yet; nothing was sent or started");
+>>>>>>> origin/main
         }
 
         var kept = await wakes.Add(message with { Launch = seen.Value }, cancellationToken).ConfigureAwait(false);
@@ -98,6 +106,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: write in the agent's terminal, or take the message back)");
     }
 
+<<<<<<< HEAD
     private async ValueTask<Result<CardAgentTold>> Ended(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
@@ -138,6 +147,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             : new CardAgentTold(kept.Value.Wake, next.Value.Launch.Value, Run: null, Node: null, CardWakeSentences.Waiting) { Resumed = !next.Value.Asked };
     }
 
+=======
+>>>>>>> origin/main
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch
     private async ValueTask<Result<CardAgentTold>> Answer(CardWake wake, (LaunchId? Seat, string Waits) at, CancellationToken cancellationToken)
     {
