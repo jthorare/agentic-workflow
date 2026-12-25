@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
-internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes? wakes = null)
+internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes)
 {
     internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {
@@ -17,9 +17,9 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         }
 
         var state = await State(detail, cancellationToken).ConfigureAwait(false);
-        if (state.IsError || wakes is null)
+        if (state.IsError)
         {
-            return state.IsError ? state.Error : (page.Value, state.Value);
+            return state.Error;
         }
 
         var open = await wakes.Open(detail.Card.Id, cancellationToken).ConfigureAwait(false);

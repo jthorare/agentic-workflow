@@ -260,8 +260,8 @@ public sealed class CardReplyServiceTests : IDisposable
 
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers);
             var wakes = new SqliteCardWakes(database);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes);
         }
 
