@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -9,7 +10,10 @@ internal sealed partial class BoardHubViewModel
     // the outcomes that say Sindri has the text
     private static readonly string[] _takenOutcomes = ["started", "resumed", "answered", "delivered", "queued"];
 
-    // a start whose arrival nobody knows, by card: the next press sends the same request, so Sindri starts no second agent
+    // the refusals after which Sindri holds nothing under the id, whether or not they say so: a used id and a start that is not built
+    private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099"];
+
+    // a start that Sindri may hold, by card: the next press sends the same request, so Sindri starts no second agent
     private readonly Dictionary<string, CardWakeBody> _unsureStarts = new(StringComparer.Ordinal);
 
     private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
@@ -49,11 +53,11 @@ internal sealed partial class BoardHubViewModel
             : new CardWakeBody(Guid.NewGuid().ToString("D"), card, text, "owner");
     }
 
-    // why: only the app's own errors (SND-UI-) leave it open whether Sindri took the request. A refusal of the wake call for a card
-    // with no way to a repository also says how to give it one.
+    // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
+    // refusal that says nothing was kept ends the id. A card with no way to a repository is also told how to get one.
     private Error StartRefused(BoardCardViewModel card, CardWakeBody body, Error error)
     {
-        Keep(body, error.Code.StartsWith("SND-UI-", StringComparison.Ordinal));
+        Keep(body, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
         var lacksRepo = string.IsNullOrEmpty(Repo) && card.PrimaryPr.Length == 0;
         return lacksRepo && error.Code.StartsWith("SND-WAKE-", StringComparison.Ordinal) && !Labels.IsStartNotBuilt(error)
             ? error with { Message = error.Message + " " + Labels.CardStartNeedsRepo(card.HasIssue) }
@@ -75,7 +79,14 @@ internal sealed partial class BoardHubViewModel
     private void Started(BoardCardViewModel card, CardWakeBody body, CardWakeResult woke)
     {
         var arrived = _takenOutcomes.Contains(woke.Outcome, StringComparer.Ordinal);
-        Keep(body, !arrived);
+        var cancelled = string.Equals(woke.Outcome, "cancelled", StringComparison.Ordinal);
+        Keep(body, !arrived && !cancelled);
+        if (cancelled)
+        {
+            // why: not StartResult, which would take the Start button away
+            card.SayStartCancelled();
+        }
+
         var more = string.Join(' ', new[] { BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
         card.StartResult = string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0));
         if (arrived && string.Equals(_replyDrafts.GetValueOrDefault(body.Card, string.Empty).Trim(), body.Text, StringComparison.Ordinal))

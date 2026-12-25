@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -11,6 +12,12 @@ internal static partial class Labels
     /// <summary>Sindri has no way yet to start the first agent of a card (SND-WAKE-099).</summary>
     internal const string CardStartNotBuilt = "Couldn't start an agent: Sindri can't start one from this button yet. Start the card's workflow instead.";
 
+    /// <summary>The request went out and no answer came back.</summary>
+    internal const string CardStartNoAnswer = "No answer came from Sindri. The agent may have started. Press Start again to ask with the same request.";
+
+    /// <summary>The message of this Start was taken back before it reached an agent.</summary>
+    internal const string CardStartCancelled = "That start was taken back. Press Start to ask again.";
+
     /// <summary>True for the refusal of a Sindri that can't start a card's first agent yet.</summary>
     /// <param name="error">The refusal.</param>
     /// <returns>Whether it is SND-WAKE-099.</returns>
@@ -19,7 +26,19 @@ internal static partial class Labels
     /// <summary>Why no agent started.</summary>
     /// <param name="error">The refusal.</param>
     /// <returns>The words.</returns>
-    internal static string CardStartFailed(Error error) => IsStartNotBuilt(error) ? CardStartNotBuilt : BoardActionFailed("start an agent", error);
+    internal static string CardStartFailed(Error error)
+    {
+        if (IsStartNotBuilt(error))
+        {
+            return CardStartNotBuilt;
+        }
+
+        return IsStartUnanswered(error) ? CardStartNoAnswer : BoardActionFailed("start an agent", error);
+    }
+
+    // SND-UI-001 is not one of them: with no Sindri running, nothing was sent
+    private static bool IsStartUnanswered(Error error) =>
+        string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
 
     /// <summary>What to do for a card that has no repository.</summary>
     /// <param name="hasIssue">Whether the card has an issue already, so the panel offers no box for one.</param>
