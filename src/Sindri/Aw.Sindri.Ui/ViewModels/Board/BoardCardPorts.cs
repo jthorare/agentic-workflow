@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="RemoveCard">Removes a card from its board; returns null on success, or an error.</param>
 /// <param name="Clock">Clock used to render live elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
 /// <param name="RerunStep">Runs a failed run again from a step: the run, the step to start at, and true to continue the step on its saved branch.</param>
+/// <param name="AnswerQuestion">Answers a run's question with a choice and an optional note; returns null on success, or the refusal.</param>
 internal sealed record BoardCardPorts(
     Func<string, CancellationToken, Task<Error?>> FocusRex,
     Func<Uri, CancellationToken, Task<bool>> OpenLink,
@@ -30,4 +31,5 @@ internal sealed record BoardCardPorts(
     Action<string>? OpenWorkflowRun = null,
     TimeProvider? Clock = null,
     Func<BoardCardViewModel, CancellationToken, Task<Error?>>? RemoveCard = null,
-    Func<string, string, bool, CancellationToken, Task<Result<WorkflowRerunStarted>>>? RerunStep = null);
+    Func<string, string, bool, CancellationToken, Task<Result<WorkflowRerunStarted>>>? RerunStep = null,
+    Func<CardOpenQuestion, string, string?, CancellationToken, Task<Error?>>? AnswerQuestion = null);

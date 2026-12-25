@@ -25,12 +25,20 @@ internal static class CardQuestionSamples
             ["slug"] = "card-plan",
             ["revision"] = 1,
             ["status"] = "waiting",
+            ["trigger"] = null,
+            ["outputs"] = null,
+            ["error"] = null,
+            ["itemId"] = null,
             ["startedAt"] = "2026-01-01T00:01:00Z",
+            ["endedAt"] = null,
             ["nodes"] = new JsonArray(new JsonObject
             {
                 ["node"] = "ask",
                 ["itemIndex"] = 0,
                 ["status"] = "waiting",
+                ["input"] = null,
+                ["output"] = null,
+                ["error"] = null,
                 ["truncated"] = false,
                 ["question"] = new JsonObject
                 {
