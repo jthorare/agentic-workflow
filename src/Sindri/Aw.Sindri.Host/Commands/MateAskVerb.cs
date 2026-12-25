@@ -12,7 +12,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="ensureRunning">Names why the control plane isn't running.</param>
-internal sealed class MateAskVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, both verbs ask for fenced text.</param>
+internal sealed class MateAskVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string AskUsage = "mate ask <card> <question> [--id <id>] [--json]";
     internal const string AnswerUsage = "mate answer <id> <answer> [--json]";
@@ -50,7 +51,7 @@ internal sealed class MateAskVerb(ControlPlaneClient client, Output output, Func
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<TBody, MateAskView>(route, body, ct).ConfigureAwait(false);
+        var sent = await client.Post<TBody, MateAskView>(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected ? route : route + "?fence=1", body, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(sent.Error).ConfigureAwait(false);

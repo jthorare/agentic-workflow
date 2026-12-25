@@ -12,7 +12,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
-internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal, for 'ask' and 'answer'; the default asks the console.</param>
+internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<bool>? stdoutIsTerminal = null)
 {
     private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateAskVerb.AskUsage + " | " + MateAskVerb.AnswerUsage + " | " + MateWatchVerb.Usage;
 
@@ -23,8 +24,8 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         {
             ["watch", .. var watch] => new MateWatchVerb(client, output, ensureRunning).Run(watch, ct),
             ["say", .. var say] => new MateSayVerb(client, output, ensureRunning).Run(say, ct),
-            ["ask", .. var ask] => new MateAskVerb(client, output, ensureRunning).Ask(ask, ct),
-            ["answer", .. var answered] => new MateAskVerb(client, output, ensureRunning).Answer(answered, ct),
+            ["ask", .. var ask] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Ask(ask, ct),
+            ["answer", .. var answered] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Answer(answered, ct),
             _ => StatusOrRestart(args, ct),
         };
     }

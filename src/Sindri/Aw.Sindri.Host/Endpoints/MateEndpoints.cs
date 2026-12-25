@@ -67,8 +67,11 @@ internal static class MateEndpoints
             var asked = await service.Handle(new AskMateRequest(body.Id, body.Card, body.Question, body.TimeoutSeconds), ct).ConfigureAwait(false);
             return !asked.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.MateAsk(asked.Value) : asked.ToHttpResult();
         });
-        _ = group.MapPost("/mate/asks/{id}/answer", static async (string id, AnswerMateAskBody body, IService<AnswerMateAskRequest, MateAskView> service, CancellationToken ct) =>
-            (await service.Handle(new AnswerMateAskRequest(id, body.Answer), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/mate/asks/{id}/answer", static async Task<IResult> (string id, AnswerMateAskBody body, string? fence, IService<AnswerMateAskRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var answered = await service.Handle(new AnswerMateAskRequest(id, body.Answer), ct).ConfigureAwait(false);
+            return !answered.IsError && (BoardEndpoints.Fenced(callers, fence) || callers.Current?.IsMate == true) ? fencing.MateAsk(answered.Value) : answered.ToHttpResult();
+        });
         return group;
     }
 
