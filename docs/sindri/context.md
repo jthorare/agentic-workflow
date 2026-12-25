@@ -372,6 +372,12 @@ overrides:                                  # human decisions that outlive rebui
   status, and applies again if the node comes back.
 - The file is all or nothing: `SND-CONTEXT-031` names each shape problem by key path (`edges[3].type: 'reads' doesn't
   go from a feature to a thing`), `SND-CONTEXT-032` each reference to a node the file doesn't define. Nothing is written.
+- `SND-CONTEXT-262` refuses a file where the scrubber would redact or block a field that no answer cleans: a key, an
+  attribute, an evidence record or span, or an override's machine text and proposal. Labels, decision quotes and wording
+  are not refused: they are stored as written and every answer cleans them. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
+  never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
+  such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
+  the secret out of the field. The map build is not covered yet (follow-up).
 
 ### Importing
 

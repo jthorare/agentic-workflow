@@ -1,0 +1,151 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Host.Commands.SessionWrap;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.SessionWrap;
+
+/// <summary>A wrap whose control plane stops answering ends its agent after the lease and writes down why, so no agent runs for long with nobody watching it.</summary>
+[Lane(TestLane.Integration)]
+public sealed class SessionWrapLeaseTests : IDisposable
+{
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(20);
+    private readonly TimerSteppingClock _clock = new(KnownInstants.Epoch);
+    private readonly FakeChildren _children = new();
+    private readonly StringWriter _errors = new();
+    private readonly TempHome _home = new();
+    private readonly GoneTerminal _gone = new();
+    private readonly FakeWrapCalls _calls;
+
+    public SessionWrapLeaseTests()
+    {
+        _calls = new FakeWrapCalls(_clock);
+    }
+
+    public void Dispose()
+    {
+        _errors.Dispose();
+        _gone.Dispose();
+        _home.Dispose();
+    }
+
+    private string EndFile => LaunchEndFile.PathFor(_home.Path, A.FirstLaunchId);
+
+    private Task<int> Start(TextWriter? errors = null, bool confined = false)
+    {
+        var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
+        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path, Confined: confined));
+        return command.Run(["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"], TestContext.Current.CancellationToken);
+    }
+
+    private Task Pass(TimeSpan span) => _clock.RunFor(span, TestContext.Current.CancellationToken);
+
+    private static Task<int> Ended(Task<int> run) => run.WaitAsync(_deadline, TimeProvider.System, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Wrap_ends_the_agent_after_the_lease()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(29));
+        Expect.True(!_children.Child!.Killed && !File.Exists(EndFile));
+        await Pass(TimeSpan.FromMinutes(1.5));
+
+        Expect.Equal(137, await Ended(run));
+        Expect.True(_children.Child.Killed);
+        Expect.Equal("unsupervised", await File.ReadAllTextAsync(EndFile, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_heartbeat_that_never_returns_is_not_an_answer()
+    {
+        _calls.HangOnBeat = true;
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.Equal(137, await Ended(run));
+        Expect.True(File.Exists(EndFile));
+    }
+
+    [Fact]
+    public async Task A_terminal_that_is_gone_does_not_keep_the_agent_alive()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start(_gone);
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.Equal(137, await Ended(run));
+        Expect.True(_children.Child!.Killed && File.Exists(EndFile));
+    }
+
+    [Fact]
+    public async Task A_refused_heartbeat_is_said_once()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(5));
+        _calls.Refuse = null;   // the exit report would retry on the fake clock, which nobody moves any more
+        _children.Child!.Exit(0);
+        _ = await Ended(run);
+
+        Expect.Equal(2, _errors.ToString().Split("heartbeat refused: ").Length);
+    }
+
+    // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works
+    [Fact]
+    public async Task A_refusal_from_a_control_plane_that_answers_is_contact()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the launch secret is not valid");
+        _calls.ServeUp = true;
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.True(!_children.Child!.Killed);
+        _calls.Refuse = null;
+        _children.Child.Exit(0);
+        Expect.Equal(0, await Ended(run));
+    }
+
+    // why: a sandboxed wrap holds a copy of the control record, so it never finds a restarted control plane
+    [Fact]
+    public async Task A_confined_session_has_no_lease()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start(confined: true);
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.True(!_children.Child!.Killed && _calls.Pings == 0);   // a ping against its stale record would only lose the control plane it has
+        _calls.Refuse = null;
+        _children.Child.Exit(0);
+        Expect.Equal(0, await Ended(run));
+    }
+
+    // why: serve counts such a beat (SND-LAUNCH-030 says only that the id pattern timed out), and wrap carries the id on every later one
+    [Fact]
+    public async Task A_refused_session_id_is_still_an_answer()
+    {
+        _calls.Refuse = SindriErrors.LaunchSessionIdTimedOut.With("the pattern timed out");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.True(!_children.Child!.Killed);
+        _calls.Refuse = null;
+        _children.Child.Exit(0);
+        Expect.Equal(0, await Ended(run));
+        Expect.True(!File.Exists(EndFile));
+    }
+
+    private sealed class GoneTerminal : StringWriter
+    {
+        public override Task WriteLineAsync(string? value) => Task.FromException(new IOException("the terminal is gone"));
+    }
+}

@@ -515,7 +515,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
 6301	work	3	S	-	context groups all records every 15 minutes	-
 6304	linux	3	S	-	build output holds native libraries of all platforms	-
-6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
+6306	linux	3	S	linux/fix-6306-yaml-guard	a small trait file keeps judge busy or crashes it	-
 6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
 6322	linux	2	S	-	an interrupted code index build reads as failed	-
 6323	linux	1	S	-	a step's time limit counts the build queue	-
@@ -542,3 +542,29 @@ issue	team	wave	size	in_flight	why	blocks_use
 6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
 6351	work	2	S	-	a card with a question offers Advance as main button	-
 6354	linux	2	S	-	worktree create can take over a running step's worktree	-
+6382	linux	2	S	-	a claude-code: session link never matches the running agent	-
+6383	linux	2	S	-	card reply hides why a hand-started agent cannot be reached	-
+6384	linux	3	S	-	card link accepts a session that does not exist	-
+6385	linux	2	M	-	a lost agent never comes back to live	-
+6386	linux	1	S	6030	contract change of seam 1 for work and mac	-
+6388	linux	3	S	-	the smoke run depends on how fast the computer is	-
+6358	linux	2	S	-	a stopped run shows as succeeded	-
+6359	linux	2	S	-	a card with no pull request shows PR and Merged as done	-
+6367	linux	3	S	-	a latency test fails under load, so its red says nothing	-
+6368	linux	2	M	-	two waiting items share one Needs you row	-
+6370	linux	2	S	-	revise takes no reason, so the next plan guesses	-
+6371	linux	3	S	-	answer tool states one rule as if every copy had it	-
+6373	linux	2	M	-	the plan after revise is asked of nobody	-
+6374	linux	2	M	-	a question of an ended step can neither be answered nor continued	-
+6379	linux	2	M	-	a session is not told when its run asks or ends	-
+6366	work	2	S	-	labels stopped at the token cap are never picked later	-
+6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
+6393	linux	2	S	-	a reply does not say which of two agents gets it	-
+6394	linux	4	S	#6408	terminal never says what it can't reach	-
+6397	linux	1	M	#6421	Run now sends no payload, so some workflows cannot start	-
+6399	linux	2	M	-	a new commit recompiles the whole solution	-
+6404	linux	1	S	#6411	two terminal card buttons do nothing	-
+6414	linux	1	S	#6415	Mate drawer terminal never reconnects	-
+6416	work	4	S	-	warning when the sandbox proxy closes early	-
+6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
+6418	linux	2	M	-	an idle serve uses 7% of a core	-
