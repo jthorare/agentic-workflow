@@ -137,6 +137,8 @@ public sealed class RowKeysAdoptedTests : FrameHost
         }
 
         doc["projects"] = projects;
+        doc["finished"] = new JsonArray();   // why: the golden's finished and hidden projects reuse ids these made-up projects take
+        doc["hidden"] = new JsonArray();
         return doc.ToJsonString();
     }
 
@@ -157,7 +159,7 @@ public sealed class RowKeysAdoptedTests : FrameHost
     {
         Server.LinearIssuesFor = q => string.Equals(q.Group, "teams", StringComparison.Ordinal)
             ? new RouteAnswer(HttpStatusCode.OK, LinearIssuesJson("teams", "WEB-", 2))
-            : new RouteAnswer(HttpStatusCode.OK, LinearIssuesJson("mine", "ENG-", 2));
+            : new RouteAnswer(HttpStatusCode.OK, LinearIssuesJson("mine", "SPL-", 2));   // why: an issue the card above lists is left out of the groups (#3094)
         Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, LinearSinceTwoGroupsJson());
         var (window, shell) = await Connected(width: 1280, height: 900);
         shell.GoTo(PageId.Work);

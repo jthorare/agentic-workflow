@@ -56,6 +56,8 @@ public sealed class ProjectsRowChildKeysTests : FrameHost
         }
 
         doc["projects"] = projects;
+        doc["finished"] = new JsonArray();   // why: the golden's finished and hidden projects reuse ids these made-up projects take
+        doc["hidden"] = new JsonArray();
         return doc.ToJsonString();
     }
 
