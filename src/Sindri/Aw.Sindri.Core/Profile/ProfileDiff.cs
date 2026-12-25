@@ -133,6 +133,11 @@ public static partial class ProfileDiff
                 yield return ($"repos.{repo.Name}.workflow.judge.parallel", parallel.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
 
+            if (repo.Workflow?.AgentRules is { } rules)
+            {
+                yield return ($"repos.{repo.Name}.workflow.agentRules", rules);
+            }
+
             foreach (var entry in IndexKeys($"repos.{repo.Name}.index", repo.Index))
             {
                 yield return entry;

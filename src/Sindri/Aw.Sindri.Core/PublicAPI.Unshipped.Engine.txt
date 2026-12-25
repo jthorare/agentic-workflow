@@ -186,3 +186,8 @@ Aw.Sindri.Core.Connections.GitHubHosts
 static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
+const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.get -> string?
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.init -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.get -> string?
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.init -> void
