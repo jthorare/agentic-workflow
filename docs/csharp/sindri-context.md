@@ -450,7 +450,7 @@ User-facing behaviour is in `docs/sindri/context.md` (S-4). This is where the co
 | Code | Kind (HTTP) | CLI exit | Meaning |
 |---|---|---|---|
 | `SND-CONTEXT-040` | Unavailable (503) | 75 | The heavy-job lock stayed busy, or its directory can't be used; the message names the holder (the backtest only; the map build takes no slot) |
-| `SND-CONTEXT-042` | Invalid (400) | 1 | The first pack of a labeling pass is over the token cap (or the host has no model for it) |
+| `SND-CONTEXT-042` | Invalid (400) | 1 | Labeling is off, or over a token cap: a labeling pass that named no cluster and has no remembered label, the concept names, or decision extraction (or the host has no model for it) |
 | `SND-CONTEXT-043` | Conflict (409) | 1 | No entry of the review file matches the latest draft |
 | `SND-CONTEXT-044` | NotFound (404) | 1 | A draft is needed and none exists (`draft` asked, or `map review` listing the queue) |
 | `SND-CONTEXT-045` | NotFound (404) | 1 | A repo outside the profile or the session's repo (one answer for both) |
