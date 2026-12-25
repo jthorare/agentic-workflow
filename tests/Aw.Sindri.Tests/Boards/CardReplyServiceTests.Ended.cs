@@ -230,7 +230,7 @@ public sealed partial class CardReplyServiceTests
 
     private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null) => new(
         new CardWakePorts(w.Wakes, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held), new OneCard(), real ?? w.Files, w.Terminal),
-        new CardReplyTargets(views, null!, null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(), w.Slice.Clock);
+        new CardReplyTargets(views, null!, null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(w.Slice.Clock), w.Slice.Clock);
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
     {
