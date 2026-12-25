@@ -33299,3 +33299,34 @@ Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStat
 Aw.Sindri.Core.Graph.Validation.CallLoops
 static Aw.Sindri.Core.Graph.Validation.CallLoops.Find(Aw.Sindri.Core.Graph.Ids.WorkflowSlug slug, Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Graph.IWorkflowStore! workflows, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!>!>
 static Aw.Sindri.Core.Graph.Validation.CallLoops.SameName(Aw.Sindri.Core.Graph.GraphSpec! spec) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.RunOutcomeBlock() -> void
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Runs.RunOutcome
+Aw.Sindri.Core.Graph.Runs.RunOutcome.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.RunOutcome!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Deconstruct(out string! Kind, out string! Text, out string! By) -> void
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Equals(Aw.Sindri.Core.Graph.Runs.RunOutcome? other) -> bool
+Aw.Sindri.Core.Graph.Runs.RunOutcome.RunOutcome(string! Kind, string! Text, string! By) -> void
+Aw.Sindri.Core.Graph.Runs.RunOutcome.By.get -> string!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.By.init -> void
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Kind.get -> string!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Kind.init -> void
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Text.get -> string!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.Text.init -> void
+override Aw.Sindri.Core.Graph.Runs.RunOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Runs.RunOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Runs.RunOutcome.ToString() -> string!
+static Aw.Sindri.Core.Graph.Runs.RunOutcome.operator !=(Aw.Sindri.Core.Graph.Runs.RunOutcome? left, Aw.Sindri.Core.Graph.Runs.RunOutcome? right) -> bool
+static Aw.Sindri.Core.Graph.Runs.RunOutcome.operator ==(Aw.Sindri.Core.Graph.Runs.RunOutcome? left, Aw.Sindri.Core.Graph.Runs.RunOutcome? right) -> bool
+Aw.Sindri.Core.Graph.RunOutcomes
+static Aw.Sindri.Core.Graph.RunOutcomes.Of(Aw.Sindri.Core.Graph.GraphSpec? spec, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.get -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.init -> void
