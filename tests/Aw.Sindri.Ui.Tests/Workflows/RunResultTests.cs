@@ -23,6 +23,18 @@ public sealed class RunResultTests
     }
 
     [Theory]
+    [InlineData("Draft pull request: " + Pr + "\nIt touches the same file as https://github.com/octo/repo/pull/7", "Pull request #48")]
+    [InlineData("See https://github.com/octo/repo/pull/7 first. Draft pull request: " + Pr, "Pull request #48")]
+    [InlineData("Compared with " + Pr + ", again " + Pr, "Pull request #48")]
+    [InlineData("Compared with " + Pr + " and https://github.com/octo/repo/pull/7", "")]
+    public async Task A_pull_request_the_answer_only_cites_is_not_linked_as_the_runs_own(string summary, string expected)
+    {
+        var run = await Opened(summary, null);
+
+        Assert.Equal(expected, run.PullRequestText);
+    }
+
+    [Theory]
     [InlineData("\n**Review result: no blocking findings.**\nChecked by me", "Review result: no blocking findings.")]
     [InlineData("## Verdict: two faults", "Verdict: two faults")]
     public async Task The_verdict_is_the_first_line_without_its_markdown(string summary, string expected)
