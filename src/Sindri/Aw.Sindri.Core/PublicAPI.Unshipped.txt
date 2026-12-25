@@ -33309,8 +33309,8 @@ override Aw.Sindri.Core.Graph.Runs.RunOutcome.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Runs.RunOutcome.ToString() -> string!
 static Aw.Sindri.Core.Graph.Runs.RunOutcome.operator !=(Aw.Sindri.Core.Graph.Runs.RunOutcome? left, Aw.Sindri.Core.Graph.Runs.RunOutcome? right) -> bool
 static Aw.Sindri.Core.Graph.Runs.RunOutcome.operator ==(Aw.Sindri.Core.Graph.Runs.RunOutcome? left, Aw.Sindri.Core.Graph.Runs.RunOutcome? right) -> bool
-Aw.Sindri.Core.Graph.Runs.RunOutcomes
-static Aw.Sindri.Core.Graph.Runs.RunOutcomes.Of(Aw.Sindri.Core.Graph.GraphSpec? spec, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
+Aw.Sindri.Core.Graph.RunOutcomes
+static Aw.Sindri.Core.Graph.RunOutcomes.Of(Aw.Sindri.Core.Graph.GraphSpec? spec, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>! rows) -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.get -> Aw.Sindri.Core.Graph.Runs.RunOutcome?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Outcome.init -> void
 Aw.Sindri.Core.Graph.Blocks.AskOwnerOutcome.OutputJson() -> string!

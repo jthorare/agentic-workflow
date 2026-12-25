@@ -1,4 +1,4 @@
-# `run_outcome`
+# Record how the run ended
 
 Says how the run ended, beside its status. A run that stopped on purpose or had nothing to do still succeeds, and this block is how a reader tells it from a run that did the work.
 

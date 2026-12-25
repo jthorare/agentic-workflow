@@ -27,7 +27,7 @@ Review the saved prompt, repository mapping and agent settings before activation
 
 ## What a run says about its end
 
-A `board-plan-build` run that succeeds records an [outcome](blocks/run_outcome.md). It is `done` after a build and its review. It is `stopped` after a stop, a revision request, an unanswered plan, or a build or review that reports it is blocked. It is `nothing` when the card needs no build. The status stays `succeeded`, so read the outcome to know whether anything was built.
+A `board-plan-build` run that succeeds records an [outcome](block-run_outcome.md). It is `done` after a build and its review. It is `stopped` after a stop, a revision request, an unanswered plan, or a build or review that reports it is blocked. It is `nothing` when the card needs no build. The status stays `succeeded`, so read the outcome to know whether anything was built.
 
 ## Give the workflow a card
 
