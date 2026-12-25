@@ -703,3 +703,11 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnu
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
 Aw.Sindri.Core.Reviews.IReviewSummaries.ReadMany(System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Reviews.ReviewPullRef!, string!>! heads, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Reviews.ReviewPullRef!, Aw.Sindri.Core.Reviews.ReviewSummary!>!>!>
+Aw.Sindri.Core.Projects.Truth.ProjectPrState.Conflict = 5 -> Aw.Sindri.Core.Projects.Truth.ProjectPrState
+Aw.Sindri.Core.Projects.Truth.ProjectPrState.ChangesRequested = 6 -> Aw.Sindri.Core.Projects.Truth.ProjectPrState
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.Conflict.get -> bool?
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.Conflict.init -> void
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.ChangesRequested.get -> bool?
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.ChangesRequested.init -> void
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.RedSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.RedSince.init -> void

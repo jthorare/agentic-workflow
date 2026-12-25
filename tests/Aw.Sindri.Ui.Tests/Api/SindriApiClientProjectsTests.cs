@@ -136,6 +136,19 @@ public sealed class SindriApiClientProjectsTests
         Assert.Equal((0, null), (truth.OpenPrs.Count, truth.Health));
     }
 
+    [Fact]
+    public async Task A_card_with_truth_reads_conflict_changes_requested_and_red_since_and_omits_them_from_older_servers()
+    {
+        var served = Mixed();
+        served["projects"]![0]!["truth"] = JsonNode.Parse(
+            """{"openPrs":[{"url":"https://github.com/acme/shop/pull/1","repo":"acme/shop","number":1,"title":"Fix","state":"conflict","decidedAt":"2026-01-01T08:00:00Z","waitingOn":null,"conflict":true,"changesRequested":false,"redSince":"2026-01-01T08:00:00Z"},{"url":"https://github.com/acme/shop/pull/2","repo":"acme/shop","number":2,"title":"Old","state":"ready","decidedAt":null,"waitingOn":null}],"openItems":0,"doneItems":0,"totalItems":0,"runningAgents":0,"health":null}""");
+
+        var prs = (await Read(served)).Projects[0].Truth!.OpenPrs;
+
+        Assert.Equal(("conflict", (bool?)true, (bool?)false, (DateTimeOffset?)new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero)), (prs[0].State, prs[0].Conflict, prs[0].ChangesRequested, prs[0].RedSince));
+        Assert.Equal(("ready", (bool?)null, (bool?)null, (DateTimeOffset?)null), (prs[1].State, prs[1].Conflict, prs[1].ChangesRequested, prs[1].RedSince));
+    }
+
     private static JsonNode Mixed() => JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!; // why: the golden is a JSON document
 
     private static async Task<ProjectList> Read(JsonNode served) => (await Client(new Canned(HttpStatusCode.OK, served.ToJsonString())).Projects(_api, all: true, Token)).Value;

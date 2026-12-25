@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Core.Projects.Truth;
 
-/// <summary>What an open PR of a project waits on, from Sindri's own PR records (project truth, issue 3718). Conflict and changes-requested come when Context stores them.</summary>
+/// <summary>What an open PR of a project waits on, from Sindri's own PR records (project truth, issues 3718 and 3720).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ProjectPrState>))]
 public enum ProjectPrState
 {
@@ -25,4 +25,12 @@ public enum ProjectPrState
     /// <summary>A review is requested, or commits landed after a review.</summary>
     [JsonStringEnumMemberName("waiting")]
     Waiting,
+
+    /// <summary>GitHub says this open PR has a merge conflict.</summary>
+    [JsonStringEnumMemberName("conflict")]
+    Conflict,
+
+    /// <summary>A reviewer's latest verdict requests changes.</summary>
+    [JsonStringEnumMemberName("changesRequested")]
+    ChangesRequested,
 }
