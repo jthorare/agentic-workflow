@@ -100,15 +100,17 @@
 
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-          <!-- One row at every width: the middle gives way first, and its text is trimmed -->
+          <!-- One row at every width: the middle's text is trimmed, and a narrow line drops the facts, then the name and the filter (FitTopLine) -->
           <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" IsVisible="{Binding NobodyWaits}">
-              <TextBlock x:Name="BoardNothingWaits" Classes="caption subtle" Text="{x:Static vm:Labels.BoardTopNobody}" VerticalAlignment="Center" />
-              <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnectOnLine}" Padding="0"
-                      VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
-            </StackPanel>
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" HorizontalAlignment="Left" IsVisible="{Binding NobodyWaits}">
+              <TextBlock x:Name="BoardNothingWaits" Classes="caption subtle" Text="{x:Static vm:Labels.BoardTopNobody}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <Button x:Name="BoardConnect" Grid.Column="1" Classes="accent-link" Click="OnConnect" IsVisible="{Binding ShowsConnectOnLine}" Padding="0"
+                      VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" ToolTip.Tip="{Binding ConnectText}">
+                <TextBlock Text="{Binding ConnectText}" TextTrimming="CharacterEllipsis" />
+              </Button>
+            </Grid>
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left" IsVisible="{Binding HasWaiting}">
               <Ellipse Classes="board-dot waiting" Classes.failed="{Binding IsUrgentFailed}" />
               <TextBlock x:Name="BoardUrgentText" Grid.Column="1" Classes="caption" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"

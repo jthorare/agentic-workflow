@@ -160,8 +160,7 @@ internal sealed partial class BoardCardViewModel
         : IsRunWaiting ? "Waiting for you"
         : _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
-        : IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)
-            ? "Waiting for you"
+        : IsSessionAloneAsking ? "Waiting for you"
         : string.Empty;
 
     private string BuildIdleOrPrStatusLine()
