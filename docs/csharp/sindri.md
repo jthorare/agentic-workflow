@@ -1490,7 +1490,8 @@ The box under a stored card's detail panel, `sindri board card reply <card> (--t
 `POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of one live launch (tmux only,
 one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
 
-A workflow step links its agent's session and branch on the run's card. Two kinds of message pick a launch differently:
+A workflow step links its agent's session and branch on the run's card. While the views rebuild, the step waits and links them afterwards.
+Two kinds of message pick a launch differently:
 
 1. A person's reply goes to the agent that a person linked last. Without one, it goes to the open run's agent, then to any other linked agent.
 2. A message that Sindri sends by itself (red checks) goes to the run's own agent while it is live. Only when no run's agent is live does it go to the
@@ -1502,3 +1503,6 @@ An agent session that links a session the card holds already gets a success with
 A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
 `sindri board card show <card>` lists the delivered replies and where the next one would go.
+
+In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
+first press only accepts the new destination.

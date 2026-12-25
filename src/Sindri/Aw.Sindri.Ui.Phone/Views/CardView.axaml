@@ -62,7 +62,23 @@
           <Button Grid.Column="1" Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
         </Grid>
         <TextBlock Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardWaitingLine">
+              <StackPanel Margin="0,0,0,6" Spacing="2">
+                <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TextBlock Classes="phone-caption" Text="{Binding Talk.Status}" IsVisible="{Binding Talk.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Spacing="4" IsVisible="{Binding Talk.Kept, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+          <TextBlock Classes="phone-caption" Text="Your earlier reply" />
+          <TextBlock Classes="phone-text" Text="{Binding Talk.Kept}" />
+          <Button Classes="phone small" Content="{Binding Talk.CopyLabel, FallbackValue=Copy it}" Click="OnCopy" />
+          <Button Classes="phone small" Content="Dismiss" Command="{Binding Talk.Dismiss}" />
+        </StackPanel>
         <Panel IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
           <Button Classes="phone small" Content="Release" Command="{Binding Talk.AskRelease}" IsVisible="{Binding !Talk.AsksRelease}" />
           <StackPanel Spacing="8" IsVisible="{Binding Talk.AsksRelease, FallbackValue=False}">

@@ -136,7 +136,6 @@ public sealed class StillAwayTests
     [Theory]
     [InlineData(true, LinkFailure.ConnectionRefused, "Reconnecting to studio-mac: refused the connection")]
     [InlineData(true, null, "Reconnecting to studio-mac: no answer yet")]
-    [InlineData(false, LinkFailure.Unreachable, "No network on this phone")]
     public void The_reason_is_the_last_try_s(bool network, LinkFailure? lastTry, string words) => Frame(network, async (home, clock) =>
     {
         home.Follow(LinkState.Reconnecting(3, detail: null, lastTry));
@@ -148,6 +147,22 @@ public sealed class StillAwayTests
         await Task.Yield();
 
         Assert.Equal((words, true), (home.Banner, home.OffersRetry));
+    });
+
+    // why: it is certain, and the person can act on it (issue 6310)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void No_network_is_said_at_once(bool checking) => Frame(network: false, async (home, clock) =>
+    {
+        home.Follow(checking ? LinkState.CheckingLink : LinkState.Reconnecting(1));
+        Assert.Equal(("No network on this phone", false), (home.Banner, home.OffersRetry));
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        await Task.Yield();
+        await Task.Yield();
+
+        Assert.Equal(("No network on this phone", true), (home.Banner, home.OffersRetry));
     });
 
     [Fact]
@@ -173,6 +188,27 @@ public sealed class StillAwayTests
         await _rig.Until(() => home.CanRetry, clock: true);
 
         Assert.Equal(("Lost the connection: asleep or off", "Retry", true), (home.Banner, home.RetryLabel, home.OffersRetry));
+    });
+
+    // why: at the unlock the computer's ssh server may not be up yet (issue 6310)
+    [Fact]
+    public void A_computer_that_is_back_after_the_unlock_takes_the_banner_away_without_a_tap() => Flow(async home =>
+    {
+        await _rig.App.Leave();
+        _rig.Clock.Advance(TimeSpan.FromMinutes(6));
+        await _rig.App.Return();
+        _rig.Machine.Reachable = false;
+        await _rig.On<LockViewModel>().Unlock.Run();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Reconnecting, clock: true);
+        var back = _rig.On<HomeViewModel>();
+        // The screen hears of the link's state after the link has it.
+        await _rig.Until(() => back.Banner == Plain);
+        Assert.False(back.CanRetry);
+
+        _rig.Machine.Reachable = true;
+
+        await _rig.Until(() => back.IsLive, clock: true);
+        Assert.Null(back.Banner);
     });
 
     private static Task Soon(Task work) => work.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

@@ -84,17 +84,23 @@ public sealed class SuspendTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
-        f.Rig.Gate.PauseAt(FakeStep.HttpCheck);
+        f.Http.IgnoresCancellation = true;   // the answer is on its way: giving the check up doesn't stop it
+        f.Rig.Gate.PauseAt(FakeStep.HttpCheck, skip: 1, once: true);
         await f.Clock.Step(LinkRules.ProbeEvery);
         await f.Rig.Gate.Reached(FakeStep.HttpCheck);
+        var again = f.Http.Hang(50001);
         _ = f.Link.Suspend();
         _ = f.Link.Resume();
+        await again.Asked;
         var checks = f.Http.CredentialsSeen.Count;
 
         f.Rig.Gate.Release(FakeStep.HttpCheck);
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Http.CredentialsSeen.Count == checks + 1);
+        await Task.Delay(50, LinkFixture.Ct);
+        Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
 
-        Assert.True(f.Http.CredentialsSeen.Count >= checks + 2, "the old answer and then one of a new probe");
+        again.Answers();
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);
         _ = await f.Link.Disconnect();
     }
 

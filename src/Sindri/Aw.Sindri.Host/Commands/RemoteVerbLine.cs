@@ -6,7 +6,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="Json">Whether --json was given.</param>
 internal sealed record RemoteVerbLine(string Verb, string? Device, bool Json)
 {
-    /// <summary>Gets a value indicating whether the verb changes something: only the owner runs it, and it may start the control plane.</summary>
+    /// <summary>Gets a value indicating whether the verb changes something: it may start the control plane.</summary>
     internal bool OwnerWrite => !string.Equals(Verb, "status", StringComparison.Ordinal);
 
     /// <summary>Parses the words after 'sindri'.</summary>

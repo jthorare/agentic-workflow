@@ -17,7 +17,7 @@ on:
         type: string
         default: ""
       filter:
-        description: "Test class names, space separated, * allowed. Empty: every test"
+        description: "Test class names, space separated; a * only first or last in a name (*LedgerTests). Empty: every test"
         type: string
         default: ""
 
@@ -125,7 +125,7 @@ jobs:
           FILTER: ${{ inputs.filter }}
         run: |
           if [ "$PLANNED" != success ]; then
-            echo "::error::the test projects could not be chosen"
+            echo "::error::the test projects could not be chosen, or the filter was refused: the step 'Choose and split the test projects' says which"
             exit 1
           fi
           read -r -a dirs <<< "$PROJECTS"

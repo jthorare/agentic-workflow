@@ -36,6 +36,9 @@ internal sealed class GraphNodeViewModel : ObservableObject
     /// <summary>Card line 2: the step's one settings line (<see cref="GraphCardLine.Settings"/>); empty until the graph sets it.</summary>
     public string Line { get; internal init; } = string.Empty;
 
+    /// <summary>The names an edge may leave by when there is more than one; empty otherwise (#5843).</summary>
+    public IReadOnlyList<string> Exits { get; internal init; } = [];
+
     /// <summary>The block type, such as "run_agent".</summary>
     public string Type { get; }
 
