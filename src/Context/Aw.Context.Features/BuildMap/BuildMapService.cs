@@ -192,8 +192,10 @@ internal sealed partial class BuildMapService(
 
     private static string[] LabelNote(Result<LabelPass> labels) =>
         labels is { IsError: false, Value.Unavailable: { } why } ? [$"labels: {ContextErrors.LabelingUnavailable.Code}: {why}"]
-        : labels is { IsError: false, Value.PickUnavailable: { } reason } ? [$"labels: jev unavailable ({reason})"]
-        : labels.IsError || !labels.Value.Complete ? ["labels"] : [];
+        : [.. labels.IsError || !labels.Value.Complete ? new[] { "labels" } : [], .. PickNote(labels)];
+
+    private static string[] PickNote(Result<LabelPass> labels) =>
+        labels is { IsError: false, Value.PickUnavailable: { } reason } ? [$"labels: jev unavailable ({reason})"] : [];
 
     // A denied path is never read, whatever a recognizer wants; a schema file (the globs that name where stores are declared) is read for the data-store pass.
     private static bool Readable(ContextRepo repo, (RecognizerSet Recognizers, IReadOnlyList<string> SchemaGlobs) wants, string path) =>
