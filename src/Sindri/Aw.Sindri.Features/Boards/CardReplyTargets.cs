@@ -202,18 +202,18 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
         var links = history.Where(CardSessionLinks.IsLink).OrderByDescending(static l => l.Sequence).ToList();
         var ofRun = run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal));
-        var chosen = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).Select(l => Linked(live, [l])).FirstOrDefault(static l => l is not null);
+        var chosen = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).Select(l => Linked(launches, [l])).FirstOrDefault(static l => l is not null);
         return automatic
-            ? ofRun ?? Linked(live, links.Where(static l => CardSessionLinks.ByService(l.Actor))) ?? chosen ?? Linked(live, links)
-            : chosen ?? ofRun ?? Linked(live, links);
+            ? ofRun ?? Linked(launches, links.Where(static l => CardSessionLinks.ByService(l.Actor))) ?? chosen ?? Linked(launches, links)
+            : chosen ?? ofRun ?? Linked(launches, links);
     }
 
-    // the newest live launch that one of these links names
-    private static LaunchRow? Linked(List<LaunchRow> live, IEnumerable<BoardCardHistoryRow> links)
+    // the newest live launch that one of these links names, or that continues the conversation of one it names
+    private static LaunchRow? Linked(IReadOnlyList<LaunchRow> launches, IEnumerable<BoardCardHistoryRow> links)
     {
         // why: IsLink keeps only the lines that name a target
         var sessions = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
-        return live.Find(l => CardSessionLinks.Names(l, sessions)) ?? CardSessionLinks.Follow(listed.Value, sessions).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        return CardSessionLinks.Follow(launches, sessions).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
