@@ -50,6 +50,9 @@ internal sealed partial class ProjectSheetViewModel
     /// <summary>The typed branches and items as chips (#4499, #4569): one chip per branch (owner/name:branch, a trailing * for a prefix) and per item (its title with its id as tooltip, or the bare id).</summary>
     public IReadOnlyList<ProjectSourceChip> Sources { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Why a cleared branch list got a branch back from a link on the last save (#4564); survives SSE refresh until edit, next save, or switching projects.</summary>
+    public string SourcesNote { get; private set => Set(ref field, value); } = string.Empty;
+
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The branches field's label.</summary>
     public string BranchesLabel => Labels.ProjectBranchesField;

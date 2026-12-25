@@ -130,6 +130,11 @@
           </ItemsControl>
         </StackPanel>
 
+        <Border x:Name="ProjectSourcesNote" IsVisible="{Binding SourcesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                AutomationProperties.Name="{Binding SourcesNote}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption subtle" Text="{Binding SourcesNote}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+
         <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
           <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
           <ItemsControl x:Name="ProjectReposList" ItemsSource="{Binding Repos}">

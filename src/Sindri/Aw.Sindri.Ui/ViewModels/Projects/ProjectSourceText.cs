@@ -57,24 +57,22 @@ internal static class ProjectSourceText
     /// <returns>The branches (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<ProjectBranchView> Branches(string text)
     {
-        var lines = Split(text);
-        if (lines.Length > Max)
-        {
-            return Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(lines.Length));
-        }
-
         var branches = new List<ProjectBranchView>();
-        foreach (var line in lines)
+        var seen = new HashSet<(string Repo, string Name, bool Prefix)>();
+        foreach (var line in Split(text))
         {
             if (One(line) is not { } branch)
             {
                 return Bad<ProjectBranchView>(Labels.ProjectBranchLineBad(line));
             }
 
-            branches.Add(branch);
+            if (seen.Add((branch.Repo.ToUpperInvariant(), branch.Name, branch.Prefix)))
+            {
+                branches.Add(branch);
+            }
         }
 
-        return new Reading<ProjectBranchView>(branches, Problem: null);
+        return branches.Count > Max ? Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(branches.Count)) : new Reading<ProjectBranchView>(branches, Problem: null);
     }
 
     /// <summary>Reads the items field.</summary>
@@ -82,10 +80,10 @@ internal static class ProjectSourceText
     /// <returns>The ids (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<string> Items(string text)
     {
-        var lines = Split(text);
-        return lines.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(lines.Length))
-            : lines.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
-            : new Reading<string>(lines, Problem: null);
+        string[] unique = [.. Split(text).Distinct(StringComparer.Ordinal)];
+        return unique.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(unique.Length))
+            : unique.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
+            : new Reading<string>(unique, Problem: null);
     }
 
     private static string[] Split(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
