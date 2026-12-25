@@ -136,7 +136,7 @@ public sealed class WorktreeNamesTests
         var first = WorktreeNames.Slug(new string('a', 120) + "-one", issue);
         var second = WorktreeNames.Slug(new string('a', 120) + "-two", issue);
 
-        Assert.NotEqual(first, second);
+        Assert.NotEqual(first, second, StringComparer.Ordinal);
         Assert.Equal(100, first.Length);
         Assert.Equal(first, WorktreeNames.Slug(new string('a', 120) + "-one", issue));
     }
