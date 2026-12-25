@@ -22,7 +22,7 @@ public sealed class CardWaitingReadTests
     public async Task The_read_right_after_the_answer_names_the_reply()
     {
         var files = new FakeLaunchFiles();
-        files.Reporting.Add(BoardWriteScenarios._launch);
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
         await using var host = await Start(files);
         var (human, body) = await Card(host);
 
@@ -37,7 +37,7 @@ public sealed class CardWaitingReadTests
     public async Task A_delivered_reply_is_in_the_history_with_its_id()
     {
         var files = new FakeLaunchFiles();
-        files.Reporting.Add(BoardWriteScenarios._launch);
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
         await using var host = await Start(files);
         var (human, body) = await Card(host);
         _ = await Post(host, human, body);
