@@ -39,7 +39,7 @@ internal sealed partial class PickList : UserControl
         };
         view.DataContextChanged += (_, _) =>
         {
-            panes()?.BringUp = () => BringUp(view, panes());
+            panes()?.BringUp = () => BringUp(view, panes(), closed: false);
             Fit(view, panes(), view.Bounds.Width, inFront);
         };
         view.AddHandler(
@@ -93,30 +93,56 @@ internal sealed partial class PickList : UserControl
         }
 
         panes.IsWide = width >= Wide;
-        BringUp(view, panes);
+        BringUp(view, panes, closed: !panes.IsWide);
     }
 
     // why: the item has its place only after the next layout
-    private static void BringUp(Control view, ListDetail? panes) => Dispatcher.UIThread.Post(
+    private static void BringUp(Control view, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
         () =>
         {
             if (panes is not null && Place(view, panes) is { } place)
             {
-                // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
-                // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
-                if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && page.Extent.Height > page.Viewport.Height)
-                {
-                    page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
-                }
-
-                place.BringIntoView();
+                Bring(view, place, closed);
             }
         },
         DispatcherPriority.Background);
 
+    private static void Bring(Control view, Control place, bool closed)
+    {
+        var page = view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault();
+
+        // why: a note the person has not closed comes before the card, unless they were past it. The list still goes to the card, for when
+        // the note is closed, and the page then goes back to its start.
+        var atNote = closed && AtNote(page);
+
+        // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
+        // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
+        if (!atNote && page is not null && IsLong(page))
+        {
+            page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
+        }
+
+        place.BringIntoView();
+        if (atNote)
+        {
+            page?.Offset = default;
+        }
+    }
+
+    // whether the page stands at its start with a note up
+    private static bool AtNote(PageScroll? page) => page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 };
+
+    private static bool IsLong(PageScroll page) => page.Extent.Height > page.Viewport.Height;
+
     // The card at the top of what a person scrolled to, or null while the picked one is still in view. A sliver too small to tap is not in view.
     private static string? InFront(Control view, ItemsControl stacked, ListDetail panes)
     {
+        // why: under a note at the top of a long page only a strip of the list shows, and the phone scrolls it on its own after a fold
+        if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && AtNote(page) && IsLong(page))
+        {
+            return null;
+        }
+
         var cards = stacked.GetRealizedContainers()
             .Where(static c => c.IsEffectivelyVisible)
             .SelectMany<Control, (string Id, double Height)>(c => IdOf(c.DataContext) is { } id ? [(id, InView(c, view))] : [])
@@ -134,11 +160,20 @@ internal sealed partial class PickList : UserControl
     private static bool IsTyping(Control view) =>
         TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() is TextBox box && view.IsVisualAncestorOf(box);
 
+    // why: what the list or the page cuts off is not in view, also where it would lie over a note above the list
     private static double InView(Control card, Control view)
     {
-        var top = card.TranslatePoint(default, view)?.Y ?? view.Bounds.Height;
-        return Math.Min(top + card.Bounds.Height, view.Bounds.Height) - Math.Max(top, 0);
+        var seen = Area(card, view).Intersect(new Rect(view.Bounds.Size));
+        foreach (var above in card.GetVisualAncestors().OfType<Control>().TakeWhile(a => a != view).Where(static a => a.ClipToBounds))
+        {
+            seen = seen.Intersect(Area(above, view));
+        }
+
+        return seen.Height;
     }
+
+    private static Rect Area(Control control, Control view) =>
+        control.TranslatePoint(default, view) is { } at ? new Rect(at, control.Bounds.Size) : default;
 
     // Where the picked item is: its row beside it, or its card between the others.
     private static Control? Place(Control view, ListDetail panes)

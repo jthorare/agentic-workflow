@@ -213,7 +213,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool ShowsStatusText => !HasServedStatus && HasStatusLine;
 
     // a finished card has no tone of its own: only the served status gives it one
-    private bool TonesStatus => _status is not null || !IsDoneColumn;
+    private bool TonesStatus => _status is not null || (!IsDoneColumn && !IsPrMerged);
 
     /// <summary>True when the status line draws in blue (agent working).</summary>
     public bool IsStatusActive => IsActive && TonesStatus;
@@ -225,10 +225,10 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool IsStatusFailed => IsFailed && TonesStatus;
 
     /// <summary>True when the status line draws in green (PR open and healthy).</summary>
-    public bool IsStatusOk => ToneIs("ok") ?? (!IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && HasPr);
+    public bool IsStatusOk => ToneIs("ok") ?? (!IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && !IsPrMerged && HasPr);
 
-    /// <summary>True when the status line draws in violet/muted (Done / Merged).</summary>
-    public bool IsStatusDone => _status is null && IsDoneColumn && HasPr;
+    /// <summary>True when the status line draws in violet (the PR merged and the server sent no status of its own).</summary>
+    public bool IsStatusDone => _status is null && IsPrMerged;
 
     /// <summary>The card's accessible name: its tags, title, PR and states in one sentence.</summary>
     public string Name { get; private set => Set(ref field, value); } = string.Empty;
@@ -287,7 +287,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         : IsWaiting ? "Waiting"
         : IsSessionOnly ? (IsActive ? "Running" : "Idle")
         : IsActive ? "Working"
-        : IsDoneColumn ? "Merged"
+        : IsPrMerged ? "Merged"
+        : IsDoneColumn ? "Done"
         : HasPr ? "PR open"
         : "Idle";
 }
