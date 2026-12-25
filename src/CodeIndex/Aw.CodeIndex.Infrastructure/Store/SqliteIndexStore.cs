@@ -26,9 +26,6 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs with the bytes read when a new build file was read ahead of its use.</summary>
     internal Action<long> BuildFileRead { get; set; } = static _ => { };
 
-    /// <summary>For tests: runs with the bytes read when a new build file was read ahead of its use.</summary>
-    internal Action<long> BuildFileRead { get; set; } = static _ => { };
-
     /// <summary>For tests: runs before a build checks the whole live file.</summary>
     internal Action Checking { get; set; } = static () => { };
 
@@ -213,6 +210,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 
     // The copy is the file system's own: where it can (APFS, Btrfs, XFS) it shares the blocks of the live file, so a batch of an embed run writes what
     // it changes and not the whole index (issue 6335). Elsewhere it is a plain copy. Either way the new file is private and as new as this build.
+    // It is read once from start to end: a file that shares blocks is not in the page cache, and SQLite would fetch it from disk page by page.
     private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
     {
         await IndexFiles.CreatePrivate(path).DisposeAsync().ConfigureAwait(false);
@@ -226,6 +224,17 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         BuildFileCopied(path);
         IndexFiles.MakePrivate(path);
         File.SetLastWriteTimeUtc(path, time.GetUtcNow().UtcDateTime);
+        BuildFileRead(await ReadAhead(path, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<long> ReadAhead(string path, CancellationToken cancellationToken)
+    {
+        var copy = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1 << 20, FileOptions.SequentialScan | FileOptions.Asynchronous);
+        await using (copy.ConfigureAwait(false))
+        {
+            await copy.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+            return copy.Position;
+        }
     }
 
     private sealed record LiveIndex(string Path, IndexHeader Header);
