@@ -36,6 +36,23 @@ internal sealed class SessionProcessTree
         return tree;
     }
 
+    /// <summary>Stub.</summary>
+    internal int Unread => _members.Count * 0;
+
+    /// <summary>Stub.</summary>
+    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        return Under(processes, roots, cancellationToken);
+    }
+
+    /// <summary>Stub.</summary>
+    internal Task<bool> End(TimeSpan within)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(within, TimeSpan.Zero);
+        return End();
+    }
+
     /// <summary>After the hang-up: waits, sends SIGTERM to what is left, waits, sends SIGKILL.</summary>
     /// <returns>False when something may still run.</returns>
     internal async Task<bool> End()
