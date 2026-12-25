@@ -279,7 +279,21 @@ public sealed class DraftPullPublisherTests
         Assert.Empty(_forge.Opened);
     }
 
-    private async Task<WorkflowRunId> Rerun(string id, string of, string fromNode, string? origin = null)
+    [Theory]
+    [InlineData("""{"kind":"manual","payload":{"kind":"rerun","of":"card-plan-build@9:15","fromNode":"publish"}}""")]
+    [InlineData("""{"kind":"manual","of":"card-plan-build@9:15","fromNode":"build","continue":{"origin":"card-plan-build@9:15"}}""")]
+    public async Task A_trigger_that_sindri_did_not_write_as_a_run_again_names_no_other_runs_branch(string trigger)
+    {
+        // Only Sindri writes the kind at the top of a trigger. A caller's payload that looks like a run again must not choose whose branch goes out.
+        var run = await Stored("card-plan-build@9:16", trigger);
+
+        var made = await Publisher().Publish(_ask with { Run = run }, Token);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, made.Error.Code);
+        Assert.Empty(_forge.Pushed);
+    }
+
+    private Task<WorkflowRunId> Rerun(string id, string of, string fromNode, string? origin = null)
     {
         var trigger = new JsonObject { ["kind"] = "rerun", ["of"] = of, ["fromNode"] = fromNode };
         if (origin is not null)
@@ -287,9 +301,14 @@ public sealed class DraftPullPublisherTests
             trigger["continue"] = new JsonObject { ["origin"] = origin, ["previous"] = "failed" };
         }
 
+        return Stored(id, trigger.ToJsonString());
+    }
+
+    private async Task<WorkflowRunId> Stored(string id, string trigger)
+    {
         var run = WorkflowRunId.From(id);
         var at = DateTimeOffset.UnixEpoch;
-        _ = (await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('0', 32)), 9, trigger.ToJsonString(), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, at, EndedAt: null), Token)).Value;
+        _ = (await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('0', 32)), 9, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, at, EndedAt: null), Token)).Value;
         return run;
     }
 
