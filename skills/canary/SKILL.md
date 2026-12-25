@@ -14,6 +14,26 @@ Watches prod error rate, latency, logs, and custom probes for a configurable win
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## Under Sindri (`AW_RESULT_SKILL=canary`)
+
+Only when the Result block's gate printed `AW_RESULT_SKILL=canary`. A person's run stays the same. The Step watches one release and reports a verdict. The workflow picks what runs next. These rules win over the steps below:
+
+- **Config (Steps 4 and 4a).** Read `.agentic-workflow/canary.json` in the worktree. When it is missing, read `$AW_DIR/canary.json`. Refuse a tracked file in both places, before you run anything from it. A tracked worktree file is a refusal, not a reason to try the second place:
+  ```bash
+  . "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+  if [ -e .agentic-workflow/canary.json ]; then d=.agentic-workflow; else d="$AW_DIR"; fi
+  if [ ! -e "$d/canary.json" ]; then echo "config: missing"
+  elif git -C "$d" ls-files --error-unmatch canary.json >/dev/null 2>&1; then echo "config: refused, $d/canary.json is tracked by git"
+  else echo "config: $d/canary.json"; fi
+  ```
+- **Release (Step 3).** The id must be one folder name, with no `/` and no `..`. An argument that reads `(the text in <file>)` means the value is in that file.
+- **Duration (Step 5).** Whole seconds, from 1 to 900. A larger value, from the argument or the config, becomes 900. Say so in `summary`.
+- **Loop (Step 7).** Run every iteration in this session, whatever the window. Start no background watcher: a turn that ends before the verdict looks like a stop without a result. Use one bounded shell call per iteration.
+- **Blocked probes (Step 8).** The sandbox reaches only the hosts that the repo's profile allows. A URL, log command or MCP probe that gave no value for the whole window is `unavailable`. It makes the run DEGRADED, unless another rule makes it UNHEALTHY. Name it in Triggers and in `summary`.
+- **No soak check (Step 10).** Ignore `--schedule`, `soak.after` and any `soak-pending.json`.
+- **No other skill (Step 10).** Never invoke `/syncDocs` or `/rootCause`, on any verdict. In `canary.md`, write `not run: the workflow picks the next step` under Recommended next. `--setup` is not available.
+- **Questions become `waiting`**, never AskUserQuestion. Ask when the config is missing or refused, when no release folder exists, or when the release or duration is not valid. Leave out `verdict` until there is one. After the answer, check again: an answer never allows a tracked config.
+
 ## Overview
 
 Reads `.agentic-workflow/canary.json` for monitoring URLs, MCP queries and probes. A background subagent runs the minute-by-minute checks for `duration` seconds (default 900 = 15 min). Computes a verdict: HEALTHY, DEGRADED, or UNHEALTHY. Writes a timeline to `releases/<release-id>/canary.md`. On HEALTHY, auto-chains `/syncDocs`. On DEGRADED, warns and stops. On UNHEALTHY, alerts and suggests `/rootCause` — does NOT auto-chain (human decides next step).
@@ -215,13 +235,23 @@ Write `.agentic-workflow/canary.json`. Exit without monitoring.
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
-`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/canary-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
+`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/canary-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=canary`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`canary`), `artifacts` (absolute paths: `$AW_DIR/releases/<release-id>/canary.md`), `summary` (one line),
 plus `verdict` (`HEALTHY | DEGRADED | UNHEALTHY`, the canary verdict); `release_id` (the release id).
+
+```aw-result
+{
+  "skill": "canary",
+  "verdict": "DEGRADED",
+  "release_id": "2026-10-09-a1b2c3d",
+  "artifacts": ["/home/u/.agentic-workflow/acme-api/releases/2026-10-09-a1b2c3d/canary.md"],
+  "summary": "DEGRADED after 900 s: p95 latency reached 2.4 times the baseline."
+}
+```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

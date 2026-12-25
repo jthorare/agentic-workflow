@@ -1,0 +1,19 @@
+schema: 1
+blocks:
+  - id: canary
+    sentence: Watches a release that just went out for up to 15 minutes and says healthy, degraded or unhealthy.
+    inputs:
+      release:  { type: text, label: "Release id (default the newest release folder)", required: false }
+      duration: { type: text, label: "Seconds to watch, 900 at most (default from canary.json, else 900)", required: false }
+    args:
+      - "{release}"
+      - { flag: --duration, input: duration }
+    outputs:
+      report:  { type: path, from: "artifacts[canary.md]" }
+      release: { type: text, from: release_id }
+    outcomes:
+      from: verdict
+      map: { HEALTHY: healthy, DEGRADED: degraded, UNHEALTHY: unhealthy }
+      success: healthy
+    pushes: false
+    maxDuration: 1h
