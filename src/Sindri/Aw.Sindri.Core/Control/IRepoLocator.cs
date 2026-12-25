@@ -23,4 +23,9 @@ public interface IRepoLocator
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The placement, or null outside git (or without git, or when git doesn't answer in time).</returns>
     public ValueTask<RepoPlacement?> Place(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken);
+
+    /// <summary><paramref name="path"/> with '~' expanded and links followed, the form <see cref="Locate"/> matches on.</summary>
+    /// <param name="path">A path as a profile or a process writes it.</param>
+    /// <returns>The resolved path, or <paramref name="path"/> as written when it can't be read.</returns>
+    public string Real(string path);
 }
