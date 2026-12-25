@@ -19,6 +19,16 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
     private const int MaxColumns = 20;
     private const int MaxColumnName = 40;
 
+    // why: the Linear and pull request sync find these columns by name (BoardLinearColumnMap, BoardPrOnlyCard); without one they put cards in the first column
+    private static readonly string[] _syncColumns = ["Backlog", "To Do", "In Progress", "Done", BoardPrOnlyCard.InReview, BoardPrOnlyCard.Drafts];
+
+    internal static Error? CheckSyncNames(BoardRow board, IReadOnlyList<string> after)
+    {
+        var synced = board.Repo is not null || board.ProjectKey is not null;
+        var lost = synced ? board.Columns.FirstOrDefault(c => _syncColumns.Contains(c, StringComparer.OrdinalIgnoreCase) && !after.Contains(c, StringComparer.OrdinalIgnoreCase)) : null;
+        return lost is null ? null : SindriErrors.InvalidInput.With($"Linear and pull request sync put cards in '{lost}' by its name, so a board with a repo or a Linear project keeps that column");
+    }
+
     public async ValueTask<Result<BoardSettingsResponse>> Handle(SetBoardLayoutRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -90,6 +100,7 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
 
     private async ValueTask<Error?> CheckEmptyRemoved(BoardRow board, IReadOnlyList<string> after, Dictionary<string, string>? renames, CancellationToken cancellationToken)
     {
+        if (CheckSyncNames(board, after) is { } named) { return named; }
         var cards = await bindings.Views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
         if (cards.IsError) { return cards.Error; }
         var kept = new HashSet<string>(after, StringComparer.OrdinalIgnoreCase);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
@@ -78,6 +79,17 @@ public sealed class BoardIconAndColumnsTests
         Assert.Equal("Building", updatedCard.Column);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("acme/app", "Doing", false)]
+    [InlineData("acme/app", "in progress", true)]
+    [InlineData(null, "Doing", true)]
+    public void A_board_that_syncs_keeps_the_column_names_sync_uses(string? repo, string renamed, bool allowed)
+    {
+        var board = new BoardRow(BoardId.From("brd_0123456789abcdef"), "Sync", ["To Do", "In Progress", "Done"], repo, KnownInstants.Epoch);
+
+        Assert.Equal(allowed, SetBoardLayoutService.CheckSyncNames(board, ["To Do", renamed, "Done"]) is null);
+    }
+
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task Http_sets_board_icon_and_updates_columns_preserving_workflows_and_attribution()
     {
@@ -104,6 +116,13 @@ public sealed class BoardIconAndColumnsTests
         var bindingsRead = await host.Http.Ask(Get($"/sindri/boards/{boardId}/bindings", JobHost.Human(host)));
         var savedBinding = JsonDocument.Parse(bindingsRead.Body).RootElement.GetProperty("bindings")[0];
         Assert.Equal((bindingId, "Building", "QA", "bug-to-pr"), (savedBinding.GetProperty("id").GetString(), savedBinding.GetProperty("column").GetString(), savedBinding.GetProperty("outcomeDestination").GetString(), savedBinding.GetProperty("workflow").GetString()));
+
+        var saveAgain = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"Building","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", Token);
+        Assert.Equal(bindingId, JsonDocument.Parse(saveAgain).RootElement.GetProperty("binding").GetProperty("id").GetString());
+
+        _ = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","In Progress","Building","QA","Done"]}""", Token);
+        var onNewColumn = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", Token);
+        Assert.NotEqual(bindingId, JsonDocument.Parse(onNewColumn).RootElement.GetProperty("binding").GetProperty("id").GetString());
 
         var boardRead = await host.Http.Ask(Get($"/sindri/boards/{boardId}", JobHost.Human(host)));
         Assert.Equal("Building", JsonDocument.Parse(boardRead.Body).RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("card").GetProperty("column").GetString());
