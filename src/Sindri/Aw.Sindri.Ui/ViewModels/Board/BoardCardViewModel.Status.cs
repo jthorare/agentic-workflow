@@ -93,6 +93,11 @@ internal sealed partial class BoardCardViewModel
     {
         get
         {
+            if (IsStarting)
+            {
+                return Labels.BoardStartingAgent;
+            }
+
             if (_status is not { } served)
             {
                 return string.Empty;
@@ -103,9 +108,9 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    // a failed run under a calm line, and the run of a card that is off the radar
+    // a failed run under a calm line (not while a Start is in flight), and the run of a card that is off the radar
     private bool LineLeavesTheRunOut =>
-        (IsRunChipFailed && ToneIs("failed") is false) || (HasActiveRun && _status is { } served && Says(served.Word, "Hands-off"));
+        (!IsStarting && IsRunChipFailed && ToneIs("failed") is false) || (HasActiveRun && _status is { } served && Says(served.Word, "Hands-off"));
 
     /// <summary>Raises the line when the clock changed its text.</summary>
     internal void RefreshLine()

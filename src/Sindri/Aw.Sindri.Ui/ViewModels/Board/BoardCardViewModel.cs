@@ -171,6 +171,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
             }
 
             Set(ref field, value);
+            Name = BuildName();
             RaiseComputed();
         }
     }
