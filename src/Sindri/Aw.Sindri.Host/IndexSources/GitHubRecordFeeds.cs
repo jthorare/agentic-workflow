@@ -1,4 +1,3 @@
-using Aw.Connectors.Core;
 using Aw.Connectors.Core.GitHub;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Sources;
