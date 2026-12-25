@@ -67,7 +67,7 @@ public sealed class CardMateTests : IDisposable
     [InlineData("delivered", "", "Your reply arrived.")]
     [InlineData("resumed", "", "Sindri woke the card's agent. It goes on with its conversation and has your text.")]
     [InlineData("answered", "", "Your text answered the agent's question.")]
-    [InlineData("started", ""","note":"The old conversation\\u001b[31m could not be opened." """, "Sindri started a new agent for this card. It has your text. The old conversation could not be opened.")]
+    [InlineData("started", ""","note":"The old conversation\u001b[31m could not be opened." """, "Sindri started a new agent for this card. It has your text. The old conversation could not be opened.")]
     [InlineData("resumed", ""","warning":"The disk is nearly full." """, "Sindri woke the card's agent. It goes on with its conversation and has your text. The disk is nearly full.")]
     public async Task Each_way_a_text_is_taken_has_its_words_and_empties_the_box(string outcome, string more, string words)
     {
@@ -136,7 +136,7 @@ public sealed class CardMateTests : IDisposable
     [Fact]
     public async Task A_message_of_the_computer_that_waits_shows_with_its_sender()
     {
-        var waits = ""","queued":1,"waiting":[{"requestId":"a","text":"Rebase\\u001b[31m on main first","source":"owner","at":"2026-01-01T00:00:00Z"}]""";
+        var waits = ""","queued":1,"waiting":[{"requestId":"a","text":"Rebase\u001b[31m on main first","source":"owner","at":"2026-01-01T00:00:00Z"}]""";
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat(more: waits)));
 
         await _talk.Read();

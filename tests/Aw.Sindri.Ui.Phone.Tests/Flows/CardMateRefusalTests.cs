@@ -86,7 +86,7 @@ public sealed class CardMateRefusalTests : IDisposable
     [InlineData("SND-WAKE-777", "made-up detail made-up fix")]
     public async Task A_seat_that_takes_no_text_says_why_and_shows_no_box(string code, string words)
     {
-        var refusal = $$""","refusal":{"code":"{{code}}","detail":"made-up\\u001b[31m detail","fix":"made-up fix"}""";
+        var refusal = $$""","refusal":{"code":"{{code}}","detail":"made-up\u001b[31m detail","fix":"made-up fix"}""";
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.Terminal, SeatJson.Seat("none", "working", "step", more: refusal)));
 
         await Type();
