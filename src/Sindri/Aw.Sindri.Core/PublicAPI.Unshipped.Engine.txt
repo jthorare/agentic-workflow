@@ -319,6 +319,7 @@ const Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedSuffix = ".waiting-noted" ->
 static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.ILaunchFiles.ToolRunningSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.WaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch) -> long?
 Aw.Sindri.Core.Launches.ILaunchFiles.MarkWaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch, long? sequence) -> void
 Aw.Sindri.Core.Launches.IWaitingSteps
