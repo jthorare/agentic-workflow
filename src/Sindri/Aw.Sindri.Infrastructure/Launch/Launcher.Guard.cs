@@ -7,13 +7,15 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed partial class Launcher
 {
     /// <summary>The pre-push guard and the trust mark, then the host-side prepare; the first refusal, else null.</summary>
-    private async ValueTask<Error?> GuardAndPrepare(LaunchRequest request, AgentEntry entry, (string WorkDir, bool Created) worktree, CancellationToken cancellationToken) =>
-        await Guard(request, entry, worktree.WorkDir, cancellationToken).ConfigureAwait(false) ?? await PrepareWorkspace(request, worktree.WorkDir, worktree.Created, cancellationToken).ConfigureAwait(false);
+    private async ValueTask<Error?> GuardAndPrepare(LaunchRequest request, AgentEntry entry, (string WorkDir, bool Created) worktree, bool sandboxEnabled, CancellationToken cancellationToken) =>
+        await Guard(request, entry, (worktree.WorkDir, sandboxEnabled), cancellationToken).ConfigureAwait(false) ?? await PrepareWorkspace(request, worktree.WorkDir, worktree.Created, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>A Step's worktree gets the pre-push guard (no push to the default branch, secret scan) and, for claude-code, its trust mark before anything else is written; an error when either fails.</summary>
-    private async ValueTask<Error?> Guard(LaunchRequest request, AgentEntry entry, string workDir, CancellationToken cancellationToken)
+    /// <summary>A Step's worktree, and that of a session opened with the sandbox off, gets the pre-push guard (no push to the default branch, secret scan); a claude-code Step's also its trust mark before anything else is written; an error when either fails.</summary>
+    private async ValueTask<Error?> Guard(LaunchRequest request, AgentEntry entry, (string WorkDir, bool Sandboxed) at, CancellationToken cancellationToken)
     {
-        if (!request.Attended && request.Step is not null && await PrePushGuard.Install(workDir, cancellationToken).ConfigureAwait(false) is { } unwritten)
+        var (workDir, sandboxed) = at;
+        var guarded = request.Attended ? !sandboxed && request.Worktree is not null : request.Step is not null;
+        if (guarded && await PrePushGuard.Install(workDir, cancellationToken).ConfigureAwait(false) is { } unwritten)
         {
             return unwritten;
         }

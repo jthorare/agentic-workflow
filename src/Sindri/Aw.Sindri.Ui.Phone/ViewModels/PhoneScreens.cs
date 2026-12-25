@@ -43,6 +43,9 @@ internal sealed partial class PhoneScreens
         RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
 #pragma warning restore CA2000
 
+    /// <summary>The phone has another network: the words that depend on it are said again, also when the link stays as it is.</summary>
+    internal void NetworkChanged() => _link.NetworkChanged();
+
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
 

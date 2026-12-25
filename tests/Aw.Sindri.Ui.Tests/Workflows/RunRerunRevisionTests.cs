@@ -76,6 +76,9 @@ public sealed class RunRerunRevisionTests
     {
         _f.Server.StartWorkflowRunAnswer = new RouteAnswer(HttpStatusCode.OK, "{\"run\":\"" + NewRun + "\",\"status\":\"started\",\"reason\":null}");
         _f.Server.WorkflowRunAnswers[NewRun] = RouteAnswer.Api("workflow-runs-run", "running");
+        var newest = Golden("workflows-slug", "found");
+        newest["revision"] = 2;   // the newer revision is read first, for what it takes (issue 6397)
+        _f.Server.WorkflowAtAnswers[(Slug, 2)] = new RouteAnswer(HttpStatusCode.OK, newest.ToJsonString());
         var page = await Failed("found-latest");
 
         await page.Run.Failure!.RunNewer(Token);

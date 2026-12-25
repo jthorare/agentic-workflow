@@ -45,6 +45,10 @@ public sealed record LaunchStarted(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Node { get; init; }
 
+    /// <summary>The folder a session the owner opened works in (a resume starts there); null for a Step's and for launches recorded before the field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
+
     /// <summary>Which item of a 'for_each' body the node run is, from 1; 0 outside a loop and for events recorded before this field, and then left out.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int LoopItem { get; init; }
