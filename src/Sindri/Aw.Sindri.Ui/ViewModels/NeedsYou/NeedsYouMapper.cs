@@ -2,7 +2,7 @@ using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 
-/// <summary>Maps the API's needs-you list, with the command catalog and the pending decisions, onto the rows and feed the view models take.</summary>
+/// <summary>Maps the API's needs-you list, with the command catalog, onto the rows and feed the view models take.</summary>
 internal static class NeedsYouMapper
 {
     private const string Decide = "Decide";
@@ -10,10 +10,9 @@ internal static class NeedsYouMapper
     /// <summary>The feed for a served list.</summary>
     /// <param name="list">GET /needs-you.</param>
     /// <param name="catalog">GET /commands: where each action's readiness comes from.</param>
-    /// <param name="decisions">The pending decisions, whose options become a decision row's Decide buttons; null keeps the one served action.</param>
     /// <param name="counts">Home's other totals.</param>
     /// <returns>The feed, rows in the API's order.</returns>
-    internal static NeedsYouFeed Map(NeedsYouList list, CommandList catalog, DecisionList? decisions, HomeCounts counts)
+    internal static NeedsYouFeed Map(NeedsYouList list, CommandList catalog, HomeCounts counts)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -21,7 +20,7 @@ internal static class NeedsYouMapper
         var read = catalog.Rows.Count > 0;
         var entries = list.Rows
             .Where(row => !NeedsYouKinds.Retired.Contains(row.Kind, StringComparer.Ordinal) && !string.Equals(row.Id, NeedsYouKinds.RetiredRecipesRowId, StringComparison.Ordinal))
-            .Select(row => Entry(row, readiness, decisions, read))
+            .Select(row => Entry(row, readiness, read))
             .ToLookup(static e => string.Equals(e.Kind, NeedsYouKinds.Note, StringComparison.Ordinal));
         return new NeedsYouFeed([.. entries[false]], list.Empty ?? string.Empty)
         {
@@ -32,10 +31,10 @@ internal static class NeedsYouMapper
         };
     }
 
-    private static NeedsYouEntry Entry(NeedsYouRowView row, Dictionary<string, string> readiness, DecisionList? decisions, bool read)
+    private static NeedsYouEntry Entry(NeedsYouRowView row, Dictionary<string, string> readiness, bool read)
     {
         var subject = row.Subject is { } s ? new NeedsYouSubject(s.Kind, s.Id) : null;
-        var pending = PendingDecision(subject?.DecisionId, decisions);
+        var pending = DecisionOf(row, subject);
         return new NeedsYouEntry(row.Id, UrgencyOf(row.Urgency))
         {
             Kind = row.Kind,
@@ -47,7 +46,7 @@ internal static class NeedsYouMapper
             Reason = row.Reason,
             Since = row.Since,
             PrimaryAction = Text(row.PrimaryAction),
-            Actions = [.. row.Actions.SelectMany(id => Actions(row, subject, id, readiness, decisions).Select(a => a with { CatalogRead = read }))],
+            Actions = [.. row.Actions.SelectMany(id => Actions(row, subject, id, readiness).Select(a => a with { CatalogRead = read }))],
             Subject = subject,
             ItemId = row.Item,
             Cli = row.Cli,
@@ -65,15 +64,15 @@ internal static class NeedsYouMapper
     // The id shown at rest: the decision's own on a decision row, else the row's item.
     private static string ShownOf(NeedsYouRowView row, NeedsYouSubject? subject) => subject?.DecisionId ?? row.Item ?? string.Empty;
 
-    // The pending decision a decision row stands for (its DecisionId), when the list has it.
-    private static DecisionView? PendingDecision(string? decisionId, DecisionList? decisions) =>
-        decisionId is null ? null : decisions?.Decisions.FirstOrDefault(d => string.Equals(d.Id, decisionId, StringComparison.Ordinal));
+    // The pending decision a decision row stands for, as served with the row.
+    private static NeedsYouDecisionView? DecisionOf(NeedsYouRowView row, NeedsYouSubject? subject) =>
+        subject?.DecisionId is null ? null : row.Decision;
 
-    // A Decide on a decision row is one button per option the pending list offers; every other action is one button with its own catalog command.
-    private static IEnumerable<NeedsYouAction> Actions(NeedsYouRowView row, NeedsYouSubject? subject, string id, Dictionary<string, string> readiness, DecisionList? decisions)
+    // A Decide on a decision row is one button per option its decision offers; every other action is one button with its own catalog command.
+    private static IEnumerable<NeedsYouAction> Actions(NeedsYouRowView row, NeedsYouSubject? subject, string id, Dictionary<string, string> readiness)
     {
         var (ready, catalogCli) = readiness.TryGetValue(id, out var listed) ? (ActionReadiness.Ready, listed) : (ActionReadiness.Pending, "");
-        var decision = string.Equals(id, Decide, StringComparison.Ordinal) ? PendingDecision(subject?.DecisionId, decisions) : null;
+        var decision = string.Equals(id, Decide, StringComparison.Ordinal) ? DecisionOf(row, subject) : null;
         if (decision is null)
         {
             var (cli, hint) = ActionCommand.For(catalogCli, string.Equals(id, row.PrimaryAction, StringComparison.Ordinal), row.Cli, subject, row.Item);

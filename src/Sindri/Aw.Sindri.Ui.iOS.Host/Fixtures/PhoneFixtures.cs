@@ -1,16 +1,11 @@
 using System.Net;
 using System.Text;
-using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
-using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Platform;
-using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
@@ -20,7 +15,7 @@ internal static class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -48,17 +43,8 @@ internal static class PhoneFixtures
         ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
-        ["6c-card"] = () => Opened(PhoneCardFixtures.Terminal),
-        ["6d-card-long"] = () => Opened(PhoneCardFixtures.Long, "card_3"),
-        ["6e-card-uncertain"] = () => Opened(PhoneCardFixtures.Uncertain, then: static talk => talk.AskRelease.Execute(parameter: null)),
-        ["6f-card-question"] = () => Opened(PhoneCardFixtures.Question),
-        ["6g-card-no-agent"] = () => Opened(PhoneCardFixtures.NoAgent, "card_2"),
-        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.SendRefused),
-        ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
-        ["6k-card-reply-waits"] = () => Opened(PhoneCardFixtures.Waiting),
-        ["6l-card-reply-waits-ready"] = () => Opened(PhoneCardFixtures.WaitingReady),
-        ["6m-card-reply-kept"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.Released),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
+        ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
@@ -170,7 +156,7 @@ internal static class PhoneFixtures
     // The tabs that would reach the computer draw made-up data instead.
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => CannedWall(context, sample.Older),
+        "Wall" => WallFixtures.Tab(context, sample.Older),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
@@ -190,43 +176,6 @@ internal static class PhoneFixtures
         }
 
         return home;
-    }
-
-    // The wall with made-up sessions: no socket is opened and no secret is read.
-    private static PhoneWallViewModel CannedWall(PhoneTabContext context, bool older) => new(
-        _ => Task.FromResult<Result<SessionList>>(new SessionList(
-            [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-        target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
-        context.Clock);
-
-    private static SessionRowView Session(string name, string state) => new(
-        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
-        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
-        new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
-
-    private sealed class CannedTerminals(bool older) : ITerminalConnector
-    {
-        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) => Task.FromResult<ITerminalLink?>(new CannedLink(older));
-    }
-
-    private sealed class CannedLink(bool older) : ITerminalLink
-    {
-        private const string Frame = """{"t":"frame","seq":1,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":40,"h":8,"inMode":0,"alt":0,"dead":0}""";
-
-        // The person swiped back to these; the computer has gone on since.
-        private const string Older = """{"t":"frame","seq":1,"rows":["$ git status","nothing to commit, working tree clean","$ dotnet build","  Build succeeded.","","$ dotnet test","  total: 41","  failed: 1"],"cursor":{"x":0,"y":7},"w":40,"h":8,"back":12,"hist":60,"inMode":0,"alt":0,"dead":0}""";
-
-        public int? CloseCode => null;
-
-        public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            yield return TerminalSocketMessages.Parse(older ? Older : Frame);
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-        }
-
-        public Task<bool> Send(string json, CancellationToken cancellationToken) => Task.FromResult(true);
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class NoToken : IHumanTokenSource
@@ -255,6 +204,7 @@ internal static class PhoneFixtures
             (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
+            (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
             (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Body(path),

@@ -30,4 +30,8 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     /// <summary>The board's merge permission (seam B); null, and left out, until W11 stores it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardMergeRule? Merge { get; init; }
+
+    /// <summary>The shared board it was set up from (seam C); null, and left out, until W3 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardSetup? Setup { get; init; }
 }

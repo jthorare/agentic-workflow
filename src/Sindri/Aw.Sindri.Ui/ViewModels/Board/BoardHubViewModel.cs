@@ -144,7 +144,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     public bool IsRadarOn { get; private set; }
 
     /// <summary>True when the filter is on and no card passes it.</summary>
-    public bool ShowsRadarEmpty => HasBoard && IsRadarOn && VisibleCards == 0;
+    public bool ShowsRadarEmpty => HasBoard && FiltersLeftBehind && VisibleCards == 0;
 
     /// <summary>How many cards the columns show under the filter.</summary>
     public int VisibleCards => Columns.Sum(static c => c.Cards.Count);

@@ -68,11 +68,15 @@ internal sealed partial class BoardHubViewModel
         _offered = reading ? null : composed.ReadPulls;
         ShowsConnect = _offered is not null || (!reading && !IsConnected());
         ConnectText = _offered is { } repo ? Labels.ReadPulls(BoardText.Clean(repo)) : Labels.BoardConnectGithub;
+        // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
+        _radarStale = _github is { Usable: true, LastCode: { } code } && !IsCap(code);
         SourceText = SourceLine(reading ? composed.Board.Repo : null);
         if (ShowsConnect)
         {
             SetRadar(on: false);
         }
+
+        Changed(nameof(ShowsRadarPill));
     }
 
     // why: a read that ran out of time goes on at the next sync, so GitHub answered; a repo added here needed a connection
@@ -94,7 +98,7 @@ internal sealed partial class BoardHubViewModel
             return _readPullsFailed is { } failed && string.Equals(failed.Repo, _offered, StringComparison.OrdinalIgnoreCase) ? failed.Text : string.Empty;
         }
 
-        return _github is { Usable: false } github && !IsCap(github.LastCode) ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
+        return _github is { } github && ((!github.Usable && !IsCap(github.LastCode)) || _radarStale) ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
     }
 
     // From the click until the source synced again or says why it can't: then what it serves is the state.

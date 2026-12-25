@@ -20,6 +20,41 @@ internal static class PhoneCardFixtures
     /// <summary>A reply waits although the agent takes the next one.</summary>
     internal const string WaitingReady = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"w1","note":"Your message is waiting and goes in when the agent takes it."}]}}""";
 
+    /// <summary>Replies from the computer and from a session wait, one of them longer than Sindri tells.</summary>
+    internal const string WaitingOthers = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"Waiting, no agent runs. You can take the message back.","text":"Run every test of the order export again and tell me which of them are still slow","from":"owner"},{"replyId":"w2","note":"Waiting, no agent runs. You can take the message back.","text":"Rebase on main first","from":"session:claude-code/a-very-long-session-name-that-does-not-stop"}]}}""";
+
+    /// <summary>No agent runs, but one can be resumed.</summary>
+    internal const string CanWait = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","canWait":true,"target":"t1"}}""";
+
+    /// <summary>Sindri took a reply back.</summary>
+    internal const string Cancelled = """{"requestId":"w1","outcome":"cancelled"}""";
+
+    /// <summary>Takes the first waiting reply back that can be.</summary>
+    /// <param name="talk">The talk of a card with waiting replies.</param>
+    internal static void TakeBackFirst(CardTalk talk) => talk.Waiting.First(static w => w.CanTakeBack).TakeBack.Execute(parameter: null);
+
+    /// <summary>Adds the card's pages to the screens.</summary>
+    /// <param name="opened">Opens a card with what Sindri says about its replies.</param>
+    /// <param name="all">The screens so far.</param>
+    /// <returns>The same screens.</returns>
+    internal static Dictionary<string, Func<object>> Screens(Func<string, string, Action<CardTalk>?, HomeViewModel> opened, Dictionary<string, Func<object>> all)
+    {
+        all["6c-card"] = () => opened(Terminal, "card_1", null);
+        all["6d-card-long"] = () => opened(Long, "card_3", null);
+        all["6e-card-uncertain"] = () => opened(Uncertain, "card_1", static talk => talk.AskRelease.Execute(parameter: null));
+        all["6f-card-question"] = () => opened(Question, "card_1", null);
+        all["6g-card-no-agent"] = () => opened(NoAgent, "card_2", null);
+        all["6h-card-refused"] = () => opened(Terminal, "card_1", SendRefused);
+        all["6j-card-longest-title"] = () => opened(Long, "card_4", null);
+        all["6k-card-reply-waits"] = () => opened(Waiting, "card_1", null);
+        all["6l-card-reply-waits-ready"] = () => opened(WaitingReady, "card_1", null);
+        all["6m-card-reply-kept"] = () => opened(Terminal, "card_1", Released);
+        all["6n-card-reply-others"] = () => opened(WaitingOthers, "card_1", null);
+        all["6o-card-reply-taken-back"] = () => opened(WaitingOthers, "card_1", TakeBackFirst);
+        all["6p-card-reply-can-wait"] = () => opened(CanWait, "card_1", null);
+        return all;
+    }
+
     /// <summary>A released reply stands below the box, which holds what was typed since.</summary>
     /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>
     internal static void Released(CardTalk talk)
