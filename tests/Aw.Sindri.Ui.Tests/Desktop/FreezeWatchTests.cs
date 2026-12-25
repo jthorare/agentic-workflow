@@ -19,7 +19,7 @@ public sealed class FreezeWatchTests
         Answer();
 
         Pass(watch, 4);   // asked once, answered never: the screen's thread is busy
-        Assert.Single(_screen);
+        _ = Assert.Single(_screen);
         Answer();
         Pass(watch, 1);
         Answer();
@@ -80,7 +80,7 @@ public sealed class FreezeWatchTests
         Assert.Empty(_screen);
         Pass(watch, 2);
 
-        Assert.Single(_screen);
+        _ = Assert.Single(_screen);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class FreezeWatchTests
         Pass(watch, 1);
 
         Assert.Empty(_written);
-        Assert.Single(_screen);
+        _ = Assert.Single(_screen);
     }
 
     // Past the app's start, with the window shown.
@@ -145,19 +145,21 @@ public sealed class FreezeWatchTests
 
             public bool Change(TimeSpan dueTime, TimeSpan period) => !_disposed;
 
-            public void Dispose()
+            public void Dispose() => End();
+
+            public ValueTask DisposeAsync()
+            {
+                End();
+                return ValueTask.CompletedTask;
+            }
+
+            private void End()
             {
                 if (!_disposed)
                 {
                     _disposed = true;
                     clock.Running--;
                 }
-            }
-
-            public ValueTask DisposeAsync()
-            {
-                Dispose();
-                return ValueTask.CompletedTask;
             }
         }
     }
