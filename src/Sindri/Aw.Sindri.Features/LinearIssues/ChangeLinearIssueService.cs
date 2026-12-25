@@ -247,15 +247,22 @@ internal sealed class ChangeLinearIssueService(
         Description = live.Description ?? string.Empty,
         State = StateOf(stored, live, team),
         Priority = live.Priority,
-        Assignee = AssigneeOf(live, team),
+        Assignee = AssigneeOf(stored, live, team),
         Project = ProjectOf(stored, live),
-        Cycle = live.CycleId is { } cycle && team?.Cycles.FirstOrDefault(c => c.Uuid == cycle.Value) is { } found ? new LinearCycleView(found.Uuid, found.Number, found.Name) : null,
+        Cycle = CycleOf(stored, live, team),
         Labels = [.. live.LabelIds.Select(id => LabelOf(stored, id.Value, team))],
         UpdatedAt = live.UpdatedAt,
     };
 
-    private static LinearPersonView? AssigneeOf(LinearIssueView live, LinearLookupsResponse? team) =>
-        live.AssigneeId is { } who ? new LinearPersonView(who.Value, team?.Members.FirstOrDefault(m => m.Uuid == who.Value)?.Name ?? who.Value) : null;
+    private static LinearPersonView? AssigneeOf(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) =>
+        live.AssigneeId is not { } who ? null
+            : stored.Assignee is { } known && known.Id == who.Value ? known
+            : new LinearPersonView(who.Value, team?.Members.FirstOrDefault(m => m.Uuid == who.Value)?.Name ?? who.Value);
+
+    private static LinearCycleView? CycleOf(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) =>
+        live.CycleId is not { } cycle ? null
+            : stored.Cycle is { } known && known.Id == cycle.Value ? known
+            : team?.Cycles.Where(c => c.Uuid == cycle.Value).Select(static c => new LinearCycleView(c.Uuid, c.Number, c.Name)).FirstOrDefault();
 
     private static LinearNamedView? ProjectOf(GetLinearIssueResponse stored, LinearIssueView live) =>
         live.ProjectId is not { } project ? null : stored.Project is { } known && known.Id == project.Value ? known : new LinearNamedView(project.Value, project.Value);
