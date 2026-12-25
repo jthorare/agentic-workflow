@@ -1,17 +1,16 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
-/// <summary>Where 'git worktree remove' runs, under the git settings that care, and what else it leaves alone (issue 6131).</summary>
+/// <summary>Where 'git worktree remove' runs, under the git settings that care, what it refuses and what else it leaves alone (issue 6131).</summary>
 [Lane(TestLane.Integration)]
 [Collection(ProcessEnvironment.Name)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class WorktreeRemoveRepoFolderTests
 {
-    private const string SystemConfig = "GIT_CONFIG_SYSTEM";
-    private const string OtherOwner = "GIT_TEST_ASSUME_DIFFERENT_OWNER";
     private const string Explicit = "[safe]\n\tbareRepository = explicit\n";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -56,7 +55,19 @@ public sealed class WorktreeRemoveRepoFolderTests
     }
 
     [Fact]
-    public async Task A_tree_of_a_separate_git_folder_is_removed_when_bare_repos_must_be_named()
+    public async Task A_tree_of_a_submodule_is_refused_and_stays()
+    {
+        using var host = await TempGitRepo.Create();
+        using var library = await TempGitRepo.Create();
+        var tree = Beside(host, "sub-tree");
+        await Git(host.Path, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library.Path, "sub");
+        await Git(Path.Combine(host.Path, "sub"), "worktree", "add", "-q", "--detach", tree);
+
+        await Refused(tree);
+    }
+
+    [Fact]
+    public async Task A_tree_of_a_separate_git_folder_is_refused_and_stays()
     {
         using var host = await TempGitRepo.Create();
         var (repo, tree, store) = (Beside(host, "apart"), Beside(host, "apart-tree"), Beside(host, "store"));
@@ -66,13 +77,26 @@ public sealed class WorktreeRemoveRepoFolderTests
         await Git(repo, "commit", "-q", "--allow-empty", "-m", "one");
         await Git(repo, "worktree", "add", "-q", "--detach", tree);
 
-        await Under(host, Explicit, otherOwner: false, () => Removed(tree));
+        await Refused(tree);
+    }
+
+    [Fact]
+    public async Task A_tree_of_a_bare_repo_with_no_checkout_above_it_is_refused_and_stays()
+    {
+        using var host = await TempGitRepo.Create();
+        var (bare, tree) = (Beside(host, "project.git"), Beside(host, "project-tree"));
+        await Git(host.Path, "clone", "-q", "--bare", host.Path, bare);
+        await Git(bare, "worktree", "add", "-q", "--detach", tree);
+
+        await Refused(tree);
     }
 
     private static string Beside(TempGitRepo repo, string name) => Path.GetFullPath(Path.Combine(repo.Path, "..", name));
 
-    private static Task Git(string directory, params string[] args) =>
-        TempGitRepo.GitIn(directory, ["-c", "user.email=test@example.invalid", "-c", "user.name=test", .. args]);
+    private static Task Git(string directory, params string[] args) => TempGitRepo.GitAs(directory, args);
+
+    private static Task Under(TempGitRepo repo, string config, bool otherOwner, Func<Task> act) =>
+        SystemGitConfig.Under(Path.Combine(repo.Path, ".."), config, act, otherOwner);
 
     private static async Task Removed(string tree)
     {
@@ -82,22 +106,12 @@ public sealed class WorktreeRemoveRepoFolderTests
         Assert.False(Directory.Exists(tree));
     }
 
-    // git reads these as the machine's own settings; the variables are put back afterwards
-    private static async Task Under(TempGitRepo repo, string config, bool otherOwner, Func<Task> act)
+    private static async Task Refused(string tree)
     {
-        var system = Beside(repo, "system.gitconfig");
-        await File.WriteAllTextAsync(system, config, Token);
-        var (systemBefore, ownerBefore) = (Environment.GetEnvironmentVariable(SystemConfig), Environment.GetEnvironmentVariable(OtherOwner));
-        Environment.SetEnvironmentVariable(SystemConfig, system);
-        Environment.SetEnvironmentVariable(OtherOwner, otherOwner ? "1" : null);
-        try
-        {
-            await act();
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(SystemConfig, systemBefore);
-            Environment.SetEnvironmentVariable(OtherOwner, ownerBefore);
-        }
+        var removed = await new GitWorktrees().Remove(tree, Token);
+
+        Assert.True(removed.IsError, "the tree was removed");
+        Assert.Equal(SindriErrors.WorktreeGitFailed.Code, removed.Error.Code);
+        Assert.True(Directory.Exists(tree), "the tree is gone");
     }
 }
