@@ -1,5 +1,4 @@
 using Aw.Context.Core.Extract;
-using Aw.Context.Core.Models;
 using Aw.Context.Infrastructure.Labeling;
 using Aw.Context.Infrastructure.Scrubbing;
 using Aw.Context.Testing.Engine;

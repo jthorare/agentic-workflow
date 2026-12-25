@@ -1,6 +1,5 @@
 using Aw.Context.Core;
 using Aw.Context.Core.Extract;
-using Aw.Context.Core.Models;
 using Aw.Context.Core.Trust;
 using Aw.Context.Infrastructure.Labeling;
 using Aw.Context.Infrastructure.Scrubbing;
