@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -61,24 +63,74 @@ public sealed partial class BoardTopLineViewTests
     }, width: 1000, LongAsking);
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Answer_for_a_card_the_filter_hides_opens_its_panel_and_leaves_its_column_as_it_was(bool collapsed)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task Answer_for_a_card_a_filter_hides_clears_the_filter_and_focuses_the_first_choice(bool collapsed, bool radar)
     {
         CardQuestionSamples.Serve(_server, choices: ["100 rows", "1000 rows"]);
         return OnBoard((window, hub) =>
         {
             var column = hub.Columns.Single(static c => c.All.Count > 0);
             column.IsCollapsed = collapsed;
-            hub.FilterQuery = "nothing matches this";
+            hub.FilterQuery = radar ? string.Empty : "nothing matches this";
+            hub.SetRadar(radar);
             Settle(window);
 
             Named<Button>(window, "BoardUrgentButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
 
-            Assert.Equal(("crd_1", collapsed), (hub.SelectedCard?.Id, column.IsCollapsed));
+            Assert.Null(hub.SelectedCard);
+            Assert.Equal((string.Empty, false, false), (hub.FilterQuery, hub.IsRadarOn, column.IsCollapsed));
+            Assert.Equal("100 rows", AutomationProperties.GetName(Assert.IsType<Button>(window.FocusManager?.GetFocusedElement())));
             return Task.CompletedTask;
         }, width: 1440, Choosing);
+    }
+
+    [Fact]
+    public Task Answer_for_a_hidden_card_without_choices_opens_its_panel_and_keeps_the_filter() => OnBoard((window, hub) =>
+    {
+        hub.FilterQuery = "nothing matches this";
+        Settle(window);
+
+        Named<Button>(window, "BoardUrgentButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal(("crd_a", "nothing matches this"), (hub.SelectedCard?.Id, hub.FilterQuery));
+        return Task.CompletedTask;
+    }, width: 1440, LongAsking);
+
+    // why: headless text is about twice as wide as the app's, so 170 px here holds the first words of a question in the app's font with room to spare
+    [Fact]
+    public Task With_a_panel_open_at_the_smallest_window_the_question_starts_on_the_line()
+    {
+        var asking = BoardTopLineSamples.Board(
+            BoardTopLineSamples.Asking("crd_a", LongTitle, 30, "Which limit should the export use when a caller asks for more?"),
+            BoardTopLineSamples.Waiting("crd_b", "Round fees", 5));
+        return OnBoard((window, hub) =>
+        {
+            hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_b", StringComparison.Ordinal)));
+            Settle(window);
+
+            var reason = Named<TextBlock>(window, "BoardUrgentReason");
+            Assert.True(reason.Bounds.Width >= 170, string.Create(CultureInfo.InvariantCulture, $"the question has {reason.Bounds.Width} px of {Named<Border>(window, "BoardStrip").Bounds.Width}"));
+            Assert.Contains("BoardMenuWorkflows", Assert.IsType<MenuFlyout>(Named<Button>(window, "BoardMenuButton").Flyout).Items.OfType<MenuItem>().Select(static i => i.Name), StringComparer.Ordinal);
+            return Task.CompletedTask;
+        }, width: 1000, asking, asking with { Board = asking.Board with { Id = "brd_other", Name = "Other" } });
+    }
+
+    [Fact]
+    public Task A_long_question_is_cut_on_a_wide_line_and_the_counts_and_the_filter_stay()
+    {
+        var question = "Which limit should the export use when a caller asks for more than one hundred rows at once, and what should the ones that ask today be told?";
+        return OnBoard((window, _) =>
+        {
+            Assert.True(Named<Border>(window, "BoardFacts").IsEffectivelyVisible, "the counts stay");
+            Assert.True(Named<TextBox>(window, "BoardFilterBox").IsEffectivelyVisible, "the filter stays");
+            Assert.True(Named<TextBlock>(window, "BoardUrgentReason").TextLayout.TextLines[0].HasCollapsed, "the question is cut");
+            Assert.Contains(question, ToolTip.GetTip(Named<Border>(window, "BoardUrgentText")) as string, StringComparison.Ordinal);
+            return Task.CompletedTask;
+        }, width: 1440, BoardTopLineSamples.Board(BoardTopLineSamples.Asking("crd_a", "Export totals", 30, question)));
     }
 
     private static void PressEnter(Window window)
