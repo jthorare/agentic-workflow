@@ -104,6 +104,7 @@ public sealed class LinearSessionEditRouteTests
         Assert.Contains(Fenced(flag == "--title" ? LinkedTitle : LinkedDescription), stderr, StringComparison.Ordinal);
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
 
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // why: no projector runs here, and the second edit reads after the first one's events
         var again = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken, "--over", Over(stderr));
 
         Assert.Equal((0, "edited ENG-12\n", string.Empty), again);
