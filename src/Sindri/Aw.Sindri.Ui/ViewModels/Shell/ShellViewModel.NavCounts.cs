@@ -21,13 +21,16 @@ internal sealed partial class ShellViewModel
     };
 
     private readonly Dictionary<PageId, string> _pageCounts = [];
+    private readonly HashSet<PageId> _staleCounts = [];
 
     private bool _homeRowsRead;
 
     // A page's own count changed (the queue's total, the live sessions, the reviews waiting).
-    private void ShowPageCount(PageId page, string count)
+    private void ShowPageCount(PageId page, string count, bool stale = false)
     {
         _pageCounts[page] = count;
+        _ = stale ? _staleCounts.Add(page) : _staleCounts.Remove(page);
+
         ShowNavCounts();
     }
 
@@ -45,6 +48,7 @@ internal sealed partial class ShellViewModel
             if (HomeSplitOf(entry.Page) is { } split)
             {
                 entry.Count = IsHomeRows && _homeRowsRead ? HomeCount(split) : _pageCounts.GetValueOrDefault(entry.Page, string.Empty);
+                entry.IsCountStale = _staleCounts.Contains(entry.Page) && entry.HasCount;
             }
         }
     }
