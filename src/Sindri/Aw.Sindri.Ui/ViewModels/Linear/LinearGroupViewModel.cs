@@ -17,13 +17,14 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     /// <summary>The rows the list draws: the loaded ones the since-you-looked card does not show.</summary>
     public ObservableCollection<LinearIssueRowViewModel> ShownRows { get; } = [];
 
+    /// <summary>True when the card shows a loaded row of the group, so the group draws fewer than it counts.</summary>
+    public bool HasAbove => Rows.Count > ShownRows.Count;
+
+    /// <summary>Where the rows the group doesn't draw are.</summary>
+    public string AboveText => IsAllAbove ? Labels.LinearAllAbove : HasAbove ? Labels.LinearSomeAbove(Rows.Count - ShownRows.Count) : string.Empty;
+
     /// <summary>True when the card shows every loaded row of the group: the group says where they are.</summary>
     public bool IsAllAbove => Rows.Count > 0 && ShownRows.Count == 0;
-
-#pragma warning disable CA1822, MA0041 // a fixed sentence is a property because the view binds it
-    /// <summary>"Listed above, under Since you last looked".</summary>
-    public string AllAboveText => Labels.LinearAllAbove;
-#pragma warning restore CA1822, MA0041
 
     private HashSet<string> _above = new(StringComparer.Ordinal);
 
@@ -71,5 +72,7 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     {
         Patch.To(ShownRows, [.. Rows.Where(r => !_above.Contains(r.Key))]);
         OnChanged(nameof(IsAllAbove));
+        OnChanged(nameof(HasAbove));
+        OnChanged(nameof(AboveText));
     }
 }

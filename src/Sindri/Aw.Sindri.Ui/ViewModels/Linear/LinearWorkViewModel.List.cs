@@ -134,12 +134,13 @@ internal sealed partial class LinearWorkViewModel
     private void Added(bool mine, LinearIssueList page)
     {
         var added = page.Rows.Select(Row).ToList();
-        (mine ? Mine : Teams).Append(added, page.Total);
+        var group = mine ? Mine : Teams;
+        group.Append(added, page.Total);
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
-        if (added.Count > 0)
+        if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
         {
-            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
         }
     }
 

@@ -14,6 +14,16 @@ internal sealed partial class LinearWorkViewModel
         Teams.Hide(above);
     }
 
+    // The card changed. A selected issue that neither the card nor the list draws now is selected no more; before the list's first answer nothing is known about it.
+    private void DrawAnew()
+    {
+        ListEachOnce();
+        if (_list is not null)
+        {
+            KeepSelection();
+        }
+    }
+
     private LinearSinceGroupViewModel NewStripGroup(string heading)
     {
         var group = new LinearSinceGroupViewModel(heading);

@@ -135,6 +135,8 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="UpdatePriority" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateProject" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateAvatar" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdatePr" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateRun" />
                                 <ColumnDefinition Width="*" />
                               </Grid.ColumnDefinitions>
                               <TextBlock Classes="caption subtle" Text="{Binding Key}" MaxWidth="112" Margin="0,0,16,0" VerticalAlignment="Center"
@@ -159,6 +161,11 @@
                               <Border x:Name="LinearSinceRowAvatar" Grid.Column="6" Classes="avatar" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasInitials}">
                                 <TextBlock Classes="caption" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                               </Border>
+                              <Border x:Name="LinearSinceRowPr" Grid.Column="7" Classes="badge" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPr}">
+                                <TextBlock Classes="caption" Text="{Binding PrText}" AutomationProperties.AccessibilityView="Raw" />
+                              </Border>
+                              <TextBlock x:Name="LinearSinceRowRun" Grid.Column="8" Margin="8,0,0,0" Classes="caption subtle" Text="{Binding RunState}" IsVisible="{Binding HasRunState}" VerticalAlignment="Center"
+                                         AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                           </Button>
                         </Border>
@@ -219,7 +226,7 @@
                 </Border>
                 <TextBlock Classes="caption quiet" Margin="24,0,24,8" Text="{Binding Empty}" IsVisible="{Binding Empty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            AutomationProperties.Name="{Binding Empty}" />
-                <TextBlock Classes="caption quiet" Margin="24,0,24,8" Text="{Binding AllAboveText}" IsVisible="{Binding IsAllAbove}" AutomationProperties.Name="{Binding AllAboveText}" />
+                <TextBlock Classes="caption quiet" Margin="24,0,24,8" Text="{Binding AboveText}" IsVisible="{Binding HasAbove}" AutomationProperties.Name="{Binding AboveText}" />
                 <ItemsControl ItemsSource="{Binding ShownRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="lvm:LinearIssueRowViewModel">

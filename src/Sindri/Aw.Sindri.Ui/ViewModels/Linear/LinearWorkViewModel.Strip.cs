@@ -121,7 +121,7 @@ internal sealed partial class LinearWorkViewModel
         }
 
         IsStripCollapsed = collapsed;
-        ListEachOnce();
+        DrawAnew();
         foreach (var name in new[] { nameof(IsStripCollapsed), nameof(IsStripExpanded), nameof(StripFoldGlyph), nameof(StripFoldTip) })
         {
             OnChanged(name);
@@ -223,7 +223,7 @@ internal sealed partial class LinearWorkViewModel
 
     private void Notify()
     {
-        ListEachOnce();
+        DrawAnew();
         foreach (var name in new[] { nameof(NewCount), nameof(HasNew), nameof(ShowsStrip), nameof(ShowsNothingNew), nameof(NothingNewWhen), nameof(StripName), nameof(MarkAllScope), nameof(StripFailed), nameof(StripReason), nameof(StripDetail), nameof(StripNeedsReconnect), nameof(StripFeedFailing), nameof(LinearTabText), nameof(LinearTabName) })
         {
             OnChanged(name);
