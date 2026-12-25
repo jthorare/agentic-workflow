@@ -51,7 +51,8 @@ public sealed class NoNetworkWordsTests
         await _rig.Until(() => string.Equals(home().Banner, "No network on this phone", StringComparison.Ordinal));
 
         Assert.False(home().CanRetry);
-        await _rig.Until(() => home().OffersRetry, clock: true);
+        // why: the closed link from before the unlock can still be drawn for a moment, and it offers a try too. This is the late offer, while the phone tries
+        await _rig.Until(() => home() is { OffersRetry: true, CanRetry: false }, clock: true);
         Assert.Equal("No network on this phone", home().Banner);
     });
 
