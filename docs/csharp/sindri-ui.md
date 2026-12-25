@@ -940,7 +940,7 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Done cards.** A card in Done draws nothing in red. A failed run that started before the card entered Done reads `○ Stopped <step>`. A failed run that Done itself started, such as a merge gate, reads `✕ Failed <step>`. The CI word stays, without the red. An open pull request still counts in **PRs left behind**. The [cleanup](sindri.md#cleanup-of-finished-cards) archives the card after a day without activity.
 
-**How a run ended.** A run that succeeded and says `stopped`, `nothing` or a word the app doesn't know is not drawn as done. The card's status line says which, with the run's sentence, and the panel shows the whole sentence. Skipped steps don't count, the card offers no next column, and Auto-move records `not-done` and leaves it.
+**How a run ended.** A run that succeeded and says `stopped`, `nothing` or a word the app doesn't know is not drawn as done. The card's status line says which, with the run's sentence, and the panel shows the whole sentence. Skipped steps don't count, the card offers no next column, and Auto-move records `not-done` and leaves it. The run page shows the same word as a neutral chip with the sentence under it, and the Workflows list shows it in the Last run cell.
 
 **Why Auto-move left a card.** When Auto-move could not move a card or stopped a chain, the card and its detail panel show the reason in amber (`AutoMoveNote`). The [reasons](sindri.md#auto-move) come from the server as one sentence. The note goes with the card's next move.
 
