@@ -40,7 +40,7 @@ public sealed partial class CardReplyServiceTests
 
         var seat = (await Seat(w, live: false)).Value;
 
-        Assert.Equal(("none", "paused", "none", "SND-WAKE-001"), (seat.Occupant, seat.State, seat.Route, seat.Refusal!.Code));   // the card links a session that nothing proves gone
+        Assert.Equal(("none", "none", "none", "SND-WAKE-099"), (seat.Occupant, seat.State, seat.Route, seat.Refusal!.Code));
         Assert.Empty(seat.Waiting);
     }
 

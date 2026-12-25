@@ -38,13 +38,14 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var links = CardSessionLinks.Of(card);
-        if (links.FirstOrDefault(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) is { } unknown)
+        var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        if (last is null)
         {
-            return new CardConversation(unknown, Gone: null);   // a session Sindri did not start: nothing proves it gone
+            return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
         }
 
-        var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
-        return Results.Success(last is null ? null : Proven(last));
+        // why: beside an ended one the card may link a session Sindri did not start, and nothing proves that one gone
+        return Results.Success(links.FirstOrDefault(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) is { } unknown ? new CardConversation(unknown, Gone: null) : Proven(last));
     }
 
     /// <summary>

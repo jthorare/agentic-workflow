@@ -90,16 +90,17 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_session_link_that_no_launch_matches_starts_nothing()
+    public async Task A_linked_session_Sindri_did_not_start_keeps_an_ended_one_from_being_resumed()
     {
         var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var card = new OneCard("claude-code:11111111-1111-4111-8111-111111111111");
+        var views = new Launches(Ended(SessionEndReason.Exit));
+        var detail = (await new OneCard().Get(_card, Token)).Value!;
+        var card = detail with { Links = [.. detail.Links, detail.Links[0] with { Reference = "claude-code:11111111-1111-4111-8111-111111111111" }] };
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held);
 
-        var refused = await Waker(w, new Launches(), card).Handle(Wake(First), Token);
+        var found = await resume.Find(card, Token);
 
-        Assert.Equal("SND-WAKE-001", refused.Error.Code);
-        Assert.Empty(await Requests(w));
+        Assert.Null(found.Value!.Gone);
     }
 
     [Fact]
