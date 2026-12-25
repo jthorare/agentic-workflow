@@ -31,11 +31,12 @@ public sealed class GetBoardsServiceTests
     private readonly FakeFleetStates _fleet = new();
     private readonly FakeLaunchFiles _launchFiles = new();
     private readonly FakeOpenPrIndex _pulls = new();
+    private readonly FakeBoardSubtaskReader _subtasks = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
-        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)), new CardStatuses(_pulls, _snapshot, _h.Slice.Clock), _launchFiles),
+        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)), new CardStatuses(_snapshot, _h.Slice.Clock), _launchFiles, subtasks: new CardSubtasks(_h.Views, _subtasks)),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
 
@@ -74,6 +75,18 @@ public sealed class GetBoardsServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_board_read_counts_a_parent_cards_subtasks()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Refunds", IssueKey: "ENG-1", PrimaryPr: null));
+        _ = _subtasks.With(new IssueSubtask("ENG-1", "ENG-2", "Refund button", "completed", "Done"));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal(1, Assert.Single(read.Value.Board!.Cards).Subtasks?.Total);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task With_an_id_it_composes_the_board_with_its_open_pr_as_a_pr_only_card()
     {
         await Board();
@@ -101,6 +114,22 @@ public sealed class GetBoardsServiceTests
 
         Assert.Equal([id], Assert.Single(open.Value.Board!.Cards).Decisions!);   // why: the board exists and its one card has a decision
         Assert.Null(Assert.Single(answered.Value.Board!.Cards).Decisions);   // why: as above
+    }
+
+    // why: the panel shows the first one, and a snoozed one the owner put off must not stand before an open one
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_open_decision_comes_before_a_snoozed_one()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var card = HomeRowId.From("card:crd-1");
+        var (later, now) = (HomeRowId.From("need:meta:default/a"), HomeRowId.From("need:meta:default/b"));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(later.Value) with { State = HomeState.Snoozed, Decision = new HomeDecision("meta:default/a", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(now.Value) with { Decision = new HomeDecision("meta:default/b", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([now, later], Assert.Single(read.Value.Board!.Cards).Decisions!);
     }
 
     [Fact, Trait("Lane", "unit")]

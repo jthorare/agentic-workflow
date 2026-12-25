@@ -195,6 +195,28 @@ else
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------
+echo "# a serve that runs from the retired build is seen in a narrow window too (issue 6655)"
+# ps cuts its lines at COLUMNS, also into a pipe. At 30 columns the serve's line lost the folder's name, step 1 did not refuse
+# and step 9 deleted the builds the serve runs from. The stand-in serve is a shell, so /proc's exe does not name the folder.
+D2b="$WORK/refuse-narrow"; seed "$D2b"; use "$D2b"
+bash -c 'sleep 60; :' "$D2b/state/bin/sindri-app/stampA/sindri serve" > /dev/null 2>&1 &
+serve=$!
+echo "{\"pid\": $serve}" > "$D2b/state/sindri-app/control.json"
+sleep 0.3
+before="$(snap "$D2b")"
+if [ "$(uname)" = Linux ]; then
+  check "the test's own ps is cut at COLUMNS, so the rows can fail" "$(COLUMNS=30 ps -o args= -p "$serve" | grep -c 'bin/sindri-app/')" 0
+else
+  echo "skip - ps on macOS does not cut its lines at COLUMNS"
+fi
+out="$(COLUMNS=30 run "$D2b" --pre-link)"; rc=$?
+kid="$(ps -o pid= --ppid "$serve" 2> /dev/null | tr -d ' ')"
+kill "$serve" 2> /dev/null; wait "$serve" 2> /dev/null; [ -z "$kid" ] || kill "$kid" 2> /dev/null
+check "a narrow window: the refusal exits 1" "$rc" 1
+has "a narrow window: it names the running control plane" "$out" "runs from $D2b/state/bin/sindri-app/"
+check "a narrow window: nothing changed" "$(snap "$D2b")" "$before"
+
+# ---------------------------------------------------------------------------------------------------------------------
 echo "# a log that cannot be written stops with nothing changed"
 D3="$WORK/nolog"; seed "$D3"; use "$D3"
 wipe "$D3/state/logs"; : > "$D3/state/logs"

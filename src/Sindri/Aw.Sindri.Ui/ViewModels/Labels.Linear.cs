@@ -82,8 +82,15 @@ internal static partial class Labels
             null => "Updating issues…",
         };
 
-    /// <summary>The line when the API cannot be reached.</summary>
-    internal const string LinearSindriDown = "Sindri isn't answering";
+    /// <summary>The banner while the feed fails; the rows stay.</summary>
+    /// <param name="lastSynced">When it last worked, as HH:mm; empty when it never did.</param>
+    /// <param name="code">The error code; empty when none was served.</param>
+    /// <returns>"Linear sync failing since 22:05 (SND-LINEAR-010)".</returns>
+    internal static string LinearFeedFailing(string lastSynced, string code)
+    {
+        var since = lastSynced.Length > 0 ? " since " + lastSynced : string.Empty;
+        return code.Length > 0 ? $"Linear sync failing{since} ({code})" : $"Linear sync failing{since}";
+    }
 
     /// <summary>The line when the running Sindri answers but is an older build than the app, so it has no Linear routes (#2247).</summary>
     internal const string LinearSindriOlder = "The running Sindri is older than this app and has no Linear yet. Restart it to use Linear: sindri stop && sindri";
