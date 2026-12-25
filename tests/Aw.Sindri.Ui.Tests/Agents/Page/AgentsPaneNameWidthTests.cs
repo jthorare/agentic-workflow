@@ -1,18 +1,17 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
-using Aw.Sindri.Ui.Views.Agents;
 using Aw.Sindri.Ui.ViewModels.Agents;
-using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Views.Agents;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
 
