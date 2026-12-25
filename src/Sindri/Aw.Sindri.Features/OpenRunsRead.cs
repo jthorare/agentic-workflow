@@ -22,9 +22,12 @@ namespace Aw.Sindri.Features;
 /// <param name="runs">The runs in flight.</param>
 /// <param name="jobs">The 'jobs' view.</param>
 /// <param name="rebuilds">The turn the costly builds take, which knows the jobs that only wait for it.</param>
-internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs, RebuildGate rebuilds) : IOpenRuns
+/// <param name="stops">Which sessions a stop of Sindri ends: one that it keeps (issue 6025) is not open, and one that it ends is named with the reason.</param>
+internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs, RebuildGate rebuilds, StopProcess.SessionsToEnd stops) : IOpenRuns
 {
     private static readonly JobKind[] _resumed = [JobKind.From("BuildCodeIndex"), JobKind.From("EmbedCodeIndex")];
+
+    private const string Unknown = "Sindri can't tell whether it runs in a sandbox";
 
     // why: its service starts it again after a restart (ContextConceptScanService), so while it only waits, stopping it costs nothing (issue 6321)
     private static readonly JobKind _scan = JobKind.From("ScanContextConcepts");
@@ -32,7 +35,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
     public async ValueTask<Result<IReadOnlyList<OpenRun>>> Read(CancellationToken cancellationToken)
     {
         var open = new List<OpenRun>();
-        open.AddRange(Sessions());
+        open.AddRange(Sessions(await stops.WhyEnded(cancellationToken).ConfigureAwait(false)));
         var flowing = await WorkflowRuns(cancellationToken).ConfigureAwait(false);
         if (flowing.IsError)
         {
@@ -50,10 +53,21 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
         return open;
     }
 
-    private IEnumerable<OpenRun> Sessions() =>
-        (snapshot.Current?.Sessions ?? []).Where(static s => s.LaunchId is not null).Select(static s =>
-            new OpenRun("session", s.Ref.ToString(), $"{(string.IsNullOrWhiteSpace(s.Title) ? s.Ref.Provider.Value : s.Title)} (an agent session)",
-                $"sindri://session/{Uri.EscapeDataString(s.Ref.Provider.Value)}/{Uri.EscapeDataString(s.Ref.Id.Value)}"));
+    // why (issue 6025): a stop keeps an agent session that runs outside a sandbox, so it does not hold a restart. One that a stop ends does, and says why.
+    private IEnumerable<OpenRun> Sessions(IReadOnlyDictionary<Core.Launch.LaunchId, string?> why)
+    {
+        foreach (var session in snapshot.Current?.Sessions ?? [])
+        {
+            if (session.LaunchId is not { } launch || (why.TryGetValue(launch, out var reason) && reason is null))
+            {
+                continue;
+            }
+
+            var title = string.IsNullOrWhiteSpace(session.Title) ? session.Ref.Provider.Value : session.Title;
+            yield return new OpenRun("session", session.Ref.ToString(), $"{title} (an agent session; it ends with a stop: {reason ?? Unknown})",
+                $"sindri://session/{Uri.EscapeDataString(session.Ref.Provider.Value)}/{Uri.EscapeDataString(session.Ref.Id.Value)}");
+        }
+    }
 
     private async ValueTask<Result<IReadOnlyList<OpenRun>>> WorkflowRuns(CancellationToken cancellationToken)
     {
