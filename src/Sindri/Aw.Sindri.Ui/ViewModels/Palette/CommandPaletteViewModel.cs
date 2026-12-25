@@ -112,6 +112,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
+        _agents = [];   // those of the last open may be gone
         Query = string.Empty;
         IsOpen = true;
         _ = ReadAgents();   // the actions show at once; the agents follow

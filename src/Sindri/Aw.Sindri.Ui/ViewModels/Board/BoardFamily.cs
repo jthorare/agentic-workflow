@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -19,8 +20,9 @@ internal sealed record BoardFamily(string Line, string Summary, IReadOnlyList<Bo
 
     /// <summary>What a served card says.</summary>
     /// <param name="card">The card.</param>
+    /// <param name="now">The time now: a read from another day shows its date.</param>
     /// <returns>Its line and its list.</returns>
-    public static BoardFamily Of(BoardCardView card)
+    public static BoardFamily Of(BoardCardView card, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(card);
         var parent = card.PartOf is { } key ? Labels.BoardPartOf(BoardText.Clean(key)) : string.Empty;
@@ -30,14 +32,18 @@ internal sealed record BoardFamily(string Line, string Summary, IReadOnlyList<Bo
         }
 
         var count = subtasks.Total > 0 ? Labels.BoardSubtasksDone(subtasks.Done, subtasks.Total) : string.Empty;
-        var summary = count.Length > 0 && subtasks.SyncedAt is { } at ? Labels.BoardSubtasksAsOf(count, StatusText.Clock(at)) : count;
+        var summary = count.Length > 0 && subtasks.SyncedAt is { } at ? Labels.BoardSubtasksAsOf(count, ReadTime(at, now)) : count;
         return new(string.Join(" · ", new[] { count, parent }.Where(static part => part.Length > 0)), summary, [.. subtasks.Children.Select(Row)]);
     }
 
+    private static string ReadTime(DateTimeOffset at, DateTimeOffset now) =>
+        at.ToLocalTime().Date == now.ToLocalTime().Date ? StatusText.Clock(at) : at.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+
     private static BoardSubtaskRow Row(BoardSubtaskView child)
     {
-        var canceled = string.Equals(child.StateType, "canceled", StringComparison.Ordinal);
-        var state = canceled ? Labels.BoardSubtaskNotCounted : BoardText.Clean(child.State);
+        var duplicate = string.Equals(child.StateType, "duplicate", StringComparison.Ordinal);
+        var canceled = duplicate || string.Equals(child.StateType, "canceled", StringComparison.Ordinal);
+        var state = canceled ? duplicate ? Labels.BoardSubtaskDuplicate : Labels.BoardSubtaskNotCounted : BoardText.Clean(child.State);
         var board = BoardText.Clean(child.Board);
         return new(
             BoardText.Clean(child.Title), board.Length == 0 ? state : Labels.BoardSubtaskOn(state, board),

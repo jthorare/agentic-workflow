@@ -1,12 +1,14 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Platform;
 
-namespace Aw.Sindri.Ui.Tests.Setup;
+namespace Aw.Sindri.Ui.Tests.Desktop;
 
-/// <summary>A starter that only counts the starts asked of it.</summary>
-internal sealed class SetupCountingStarter : ISindriStarter
+/// <summary>A starter that only counts the starts asked of it, and answers each with <see cref="Outcome"/>.</summary>
+internal sealed class CountingSindriStarter : ISindriStarter
 {
     public event EventHandler<SindriExitedEventArgs>? Exited { add { } remove { } }
+
+    public SindriStartOutcome Outcome { get; init; } = SindriStartOutcome.Started;
 
     public int Starts { get; private set; }
 
@@ -23,6 +25,6 @@ internal sealed class SetupCountingStarter : ISindriStarter
     public Result<SindriStartOutcome> Start()
     {
         Starts++;
-        return SindriStartOutcome.Started;
+        return Outcome;
     }
 }

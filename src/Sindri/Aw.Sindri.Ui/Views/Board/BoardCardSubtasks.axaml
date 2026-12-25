@@ -12,14 +12,14 @@
     </Style>
   </UserControl.Styles>
   <StackPanel Spacing="4">
-    <TextBlock Classes="caption subtle" Text="{Binding Family.Summary}" />
+    <TextBlock x:Name="SubtasksSummary" Classes="caption subtle" Text="{Binding Family.Summary}" ToolTip.Tip="{x:Static vm:Labels.BoardSubtasksStored}" />
     <ScrollViewer MaxHeight="180">
       <ItemsControl ItemsSource="{Binding Family.Rows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="board:BoardSubtaskRow">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
               <TextBlock Classes="board-card-status" Classes.ok="{Binding IsDone}" Classes.active="{Binding IsStarted}" Classes.canceled="{Binding IsCanceled}"
-                         Text="{Binding Title, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
+                         Text="{Binding Title, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
               <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Note}" />
             </Grid>
           </DataTemplate>

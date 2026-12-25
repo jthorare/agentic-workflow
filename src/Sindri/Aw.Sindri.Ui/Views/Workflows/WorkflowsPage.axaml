@@ -192,9 +192,9 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="wf:RunBarViewModel">
-                              <!-- A failed run is the tall bar, a cancelled one hollow, an empty slot a dash: colour is never the only cue. The tooltip sits on the bar it describes. -->
+                              <!-- A failed run is the tall bar, a cancelled one hollow, one that did not do the work lower, an empty slot a dash: colour is never the only cue. The tooltip sits on the bar it describes. -->
                               <Border Name="RunBar" Classes="bar" Classes.ok="{Binding IsOk}" Classes.failed="{Binding IsTall}" Classes.hollow="{Binding IsHollow}" Classes.ended="{Binding IsEnded}" Classes.empty="{Binding IsEmpty}"
-                                      Width="6" Height="{Binding BarHeight}" VerticalAlignment="Bottom" CornerRadius="1" ToolTip.Tip="{Binding TipText}" ToolTip.Placement="Top" />
+                                      Width="6" Height="{Binding BarHeight}" VerticalAlignment="Bottom" CornerRadius="1" ToolTip.Tip="{Binding TipText}" ToolTip.Placement="Top" AutomationProperties.Name="{Binding TipText}" />
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

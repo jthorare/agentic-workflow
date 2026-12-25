@@ -79,6 +79,12 @@ internal sealed partial class ShellViewModel
             return "";
         }
 
+        // why: the sheet's one form takes this row's decision, which would reset the note typed for the one it shows
+        if (!Decision.Shows(row.Id) && IsDecisionSheet && KeepsTypedSheet())
+        {
+            return Labels.SheetHoldsText;
+        }
+
         Decision.Show(row);
         if (note is not null)
         {

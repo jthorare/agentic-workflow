@@ -11,7 +11,6 @@ internal sealed partial class BoardHubViewModel
     {
         foreach (var card in _cards.Values)
         {
-            card.RaiseQuestion();
             if (card.HasWaitingQuestion && !string.Equals(card.QuestionReadFor, card.DrawnAs, StringComparison.Ordinal))
             {
                 _ = LoadQuestionAsync(url, card);

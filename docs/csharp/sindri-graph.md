@@ -315,7 +315,7 @@ The list row, the run list and the run read carry the fields below on top of the
 | `paused` | bool | True when the workflow was on once and is off now (`workflow.was_activated` set by an activate, kept by a pause). A workflow never turned on is off, not paused | Always present. A workflow that was off before migration 0023 reads `false` |
 | `nextRunAt` | timestamp or null | The soonest tick of the active schedule, the same value as `GET /sindri/workflows/{slug}` | Null when the workflow is off, archived, run by hand or by an event, or its schedule has no tick |
 | `lastRun` | object or null | The newest run of any status: `run` (the run id), `status`, `at` (when the store recorded the run) | Null when the workflow never ran |
-| `recent` | array | The newest 10 runs of any status, newest first: `run`, `status`, `startedAt`, `seconds` (null while the run has not ended) | `[]` when the workflow never ran |
+| `recent` | array | The newest 10 runs of any status, newest first: `run`, `status`, `startedAt`, `seconds` (null while the run has not ended), and `outcome` on a succeeded run that did not do the work: `stopped`, `nothing` or `other` (absent when it did the work or says nothing). `lastRun` holds the same `outcome` | `[]` when the workflow never ran |
 
 ```json
 {
@@ -352,6 +352,7 @@ The list row, the run list and the run read carry the fields below on top of the
 | `trigger` | string | What started the run (`RunWords.TriggerWord`): `manual` (the app or HTTP), `cli` (`sindri wf run`, stored as `by: "human:cli"`), `agent` (a stored `manual` trigger by `session:<id>`) or `schedule`. Any other stored kind (`workflow_call`, `connection_event`) comes back as stored | `unknown` when the stored trigger has no `kind` |
 | `seconds` | number or null | `endedAt` minus `startedAt`, in seconds | Null while the run has not ended |
 | `result` | string or null | One line for the table (`RunWords.Result`): the first line of `error` for a failed or cancelled run, the outputs as compact JSON for a succeeded run, cut at 120 characters with a trailing `…` | Null for a queued, running or waiting run, a failed run with no error, or a succeeded run with no outputs |
+| `outcome` | string | `stopped`, `nothing` or `other`: the run succeeded and its `run_outcome` step says the work was not done. Only the word, never the run's sentence | Absent when the run did the work, says nothing or did not succeed |
 
 ```json
 {

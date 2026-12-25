@@ -132,6 +132,7 @@ public sealed class WorkflowListRowTests
 
         var drawn = page.Rows[0].Strip[^1];
         Assert.Equal(("ended", false, false, "Run 1 · stopped · 22m ago"), (drawn.Kind, drawn.IsOk, drawn.IsTall, drawn.TitleLine));
+        Assert.Equal(5, drawn.BarHeight);   // its own height: a succeeded bar is 8, so colour is not the only cue
     }
 
     private static JsonObject Bar(string run, string status, TimeSpan ago, double seconds) =>

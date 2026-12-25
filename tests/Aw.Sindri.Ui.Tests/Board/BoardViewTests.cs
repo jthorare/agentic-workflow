@@ -87,6 +87,19 @@ public sealed class BoardViewTests
     }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
 
     [Fact]
+    public Task The_strip_button_reads_the_boards_repo() => OnBoard((window, _) =>
+    {
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "BoardConnect", StringComparison.Ordinal));
+
+        Assert.Equal((true, "Read pull requests of acme/app"), (button.IsEffectivelyVisible, AutomationProperties.GetName(button)));
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal(["acme/app"], _server.ReadPullsRepos, StringComparer.Ordinal);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
+
+    [Fact]
     public Task A_card_takes_keyboard_focus_and_draws_the_focus_ring_over_its_state_border() => OnBoard((window, _) =>
     {
         var card = Card(window, "acme/app#44");   // failing CI: the card has a red border at rest

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -133,6 +134,69 @@ public sealed class BoardCardReplyAimTests
         hub.ReplyDraft = "no";
 
         Assert.Equal(ToTerminal, hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task The_refusal_of_a_pressed_choice_shows_over_the_warning_about_the_box()
+    {
+        var hub = await Typed("agent-1");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"], FreeText: true));
+        await hub.LoadReplies(Token);
+        _server.ReplyError = new Error("SND-INPUT-001", ErrorKind.Invalid, "The run no longer takes this answer.");
+
+        await hub.ChooseReply(hub.ReplyChoices[0], Token);
+
+        Assert.Equal("The run no longer takes this answer.", hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        _ = Assert.Single(_server.SentReplies);   // the typed text still waits for its second press
+        Assert.Equal("Not sent yet. Another question waits on this card now. Press Send again to answer it with your text.", hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task The_ask_for_a_second_press_does_not_hide_why_the_replies_did_not_load()
+    {
+        var hub = await Typed("agent-1", "crd_other");
+        await Read(hub, "ready", "agent-2");
+        await hub.SendReply(Token);
+        hub.SelectCard(hub.Columns[0].Cards[1]);
+        _server.CardRepliesError = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer");
+
+        hub.SelectCard(hub.Columns[0].Cards[0]);
+
+        Assert.False(hub.CanSendReply);
+        Assert.Equal("Couldn't load replies: Sindri did not answer", hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task The_note_of_a_delivered_choice_does_not_hide_an_agent_that_took_over_later()
+    {
+        var hub = await Typed("agent-1");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"], FreeText: true));
+        await hub.LoadReplies(Token);
+        await hub.ChooseReply(hub.ReplyChoices[0], Token);
+        Assert.Equal("Reply delivered.", hub.ReplyStatusText);
+
+        await Read(hub, "ready", "agent-2");
+
+        Assert.Equal(Another, hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task A_good_read_takes_the_load_failure_away_and_the_ask_shows_again()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        await hub.SendReply(Token);
+        _server.CardRepliesError = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer");
+        await hub.LoadReplies(Token);
+        Assert.Equal("Couldn't load replies: Sindri did not answer", hub.ReplyStatusText);
+
+        _server.CardRepliesError = null;
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(TapAgain, hub.ReplyStatusText);
     }
 
     private async Task<BoardHubViewModel> Typed(string target, params string[] others)

@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -21,9 +23,9 @@ namespace Aw.Sindri.Ui.Tests.Board;
 public sealed class BoardTopLineViewTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
-    private static readonly string[] _topLineParts = ["BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardMenuButton"];
+    private static readonly string[] _topLineParts = ["BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardSettingsButton", "BoardMenuButton"];
 
-    private static readonly string[] _narrowParts = ["BoardUrgentButton", "BoardMoreButton", "BoardMenuButton"];
+    private static readonly string[] _narrowParts = ["BoardUrgentButton", "BoardMoreButton", "BoardSettingsButton", "BoardMenuButton"];
 
     private readonly FakeSindriApi _server = new();
 
@@ -151,6 +153,39 @@ public sealed class BoardTopLineViewTests
         Settle(window);
 
         Assert.Equal(("crd_a", "crd_b"), (hub.FirstWaiting?.Id, hub.SelectedCard?.Id));
+    }, width: 1400, BoardTopLineSamples.Three);
+
+    [Fact]
+    public Task A_press_released_off_the_button_is_forgotten() => OnBoard(async (window, hub) =>
+    {
+        var button = Named<Button>(window, "BoardUrgentButton");
+        var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseMove(new Point(1, 1), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(new Point(1, 1), MouseButton.Left);
+
+        _server.SeedBoards(BoardTopLineSamples.Board(BoardTopLineSamples.Waiting("crd_a", "Export totals", 30), BoardTopLineSamples.Quiet("crd_b", "Round fees")));
+        await hub.Refresh(_url, Token);
+        Settle(window);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // a press with no pointer and no key, as a screen reader sends it
+
+        Assert.Equal(("crd_a", "crd_a"), (hub.FirstWaiting?.Id, hub.SelectedCard?.Id));
+    }, width: 1400, BoardTopLineSamples.Three);
+
+    [Fact]
+    public Task The_Settings_button_opens_and_closes_the_board_settings() => OnBoard((window, hub) =>
+    {
+        var button = Named<Button>(window, "BoardSettingsButton");
+        Assert.Equal(("Settings", "Board workflows and settings"), (button.Content as string, AutomationProperties.GetName(button)));
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var opened = hub.IsSettingsOpen;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((true, false), (opened, hub.IsSettingsOpen));
+        return Task.CompletedTask;
     }, width: 1400, BoardTopLineSamples.Three);
 
     [Fact]

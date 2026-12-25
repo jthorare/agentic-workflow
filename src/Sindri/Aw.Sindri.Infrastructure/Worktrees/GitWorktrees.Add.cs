@@ -15,10 +15,17 @@ internal sealed partial class GitWorktrees
         string[] add = branchExists
             ? ["worktree", "add", "--quiet", request.Path, request.Branch]
             : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
+        if (await UnfinishedMark.Set(request.RepoRoot, request.Path, cancellationToken).ConfigureAwait(false) is { } unmarked)
+        {
+            return unmarked;
+        }
+
         request.Adding?.Invoke();
         try
         {
-            return await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long; it ends with the caller's cancellation
+            var run = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long; it ends with the caller's cancellation
+            await UnfinishedMark.Clear(request.RepoRoot, request.Path).ConfigureAwait(false);   // git ended by itself
+            return run;
         }
         catch (OperationCanceledException)
         {

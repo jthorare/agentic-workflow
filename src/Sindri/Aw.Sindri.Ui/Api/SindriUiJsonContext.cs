@@ -193,6 +193,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewList))]
 [JsonSerializable(typeof(Reviews.ReviewLoginSave))]
 [JsonSerializable(typeof(Reviews.ReviewLoginSaved))]
+[JsonSerializable(typeof(Reviews.ReadPullsSend))]
+[JsonSerializable(typeof(Reviews.ReadPullsSaved))]
 [JsonSerializable(typeof(Reviews.LibraryView))]
 [JsonSerializable(typeof(Reviews.LibraryRootAdd))]
 [JsonSerializable(typeof(Reviews.LibraryAwSwitch))]

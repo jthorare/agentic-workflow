@@ -15,7 +15,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
         _latestRun = card.LatestRun;
-        (_status, Family) = (card.Status, BoardFamily.Of(card));
+        (_status, Family) = (card.Status, BoardFamily.Of(card, RunClockNow));
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
@@ -119,9 +119,9 @@ internal sealed partial class BoardCardViewModel
         {
             Stages = stages;
         }
-
         Name = BuildName();
         RaiseComputed();
+        RaiseQuestion();   // why: here and not on every board read, so a card that didn't change raises nothing (issue 5997)
         RefreshRunProgress();
         RefreshQuickAction();
     }

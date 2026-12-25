@@ -62,7 +62,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
         new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
-        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
+        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].raw"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
@@ -220,6 +220,12 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
         new("board.cards[].latestRun.outcome.text"),
     ]);
+
+    /// <summary>GET /sindri/sessions for a fenced caller: the session titles, as GET /sindri/boards has them.</summary>
+    internal static FencePlan Sessions { get; } = new("sindri:session", [new("sessions[].title"), new("recentlyEnded[].session.title")]);
+
+    /// <summary>GET /sindri/sessions/{provider}/{id} for a fenced caller: the session's title.</summary>
+    internal static FencePlan Session { get; } = new("sindri:session", [new("session.title")]);
 
     /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);

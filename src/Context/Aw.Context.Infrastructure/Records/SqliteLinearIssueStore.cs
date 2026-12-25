@@ -83,7 +83,9 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
     {
         ArgumentNullException.ThrowIfNull(identifiers);
         ArgumentNullException.ThrowIfNull(audience);
-        var statement = new SqlStatement(LinearSql.Subtasks, c => Audience(c, audience).Bind("@identifiers", SqliteLexicalLeg.JsonArray(identifiers)));
+        // why: a card keeps its key as typed ('pay-120'), Linear stores 'PAY-120'
+        string[] stored = [.. identifiers.Select(static i => i.ToUpperInvariant())];
+        var statement = new SqlStatement(LinearSql.Subtasks, c => Audience(c, audience).Bind("@identifiers", SqliteLexicalLeg.JsonArray(stored)));
         return await Read(statement, SubtaskMapper, cancellationToken).ConfigureAwait(false);
     }
 

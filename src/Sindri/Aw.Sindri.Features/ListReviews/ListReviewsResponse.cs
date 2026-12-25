@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
@@ -27,4 +28,9 @@ public sealed record ListReviewsResponse(
     int WaitingCount,
     IReadOnlyList<ReviewListGroup> Groups,
     ReviewEmpty? Empty,
-    ReviewConnect? Connect);
+    ReviewConnect? Connect)
+{
+    /// <summary>The boards' repos ("owner/name") to offer reading while GitHub is connected and no GitHub repo is read; left out otherwise. POST /sindri/reviews/repos reads one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Unread { get; init; }
+}

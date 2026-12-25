@@ -569,4 +569,23 @@ issue	team	wave	size	in_flight	why	blocks_use
 6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
 6418	linux	2	M	-	an idle serve uses 7% of a core	-
 6434	work	3	S	-	sindri status never says when a service last ran	-
-6437	linux	1	S	-	a node row does not say a step waits for a build slot	-
+6441	linux	1	S	-	Reviews and board read no pull request; folder name	yes
+6443	linux	2	M	-	workflow run list and page do not name the card	-
+6444	linux	2	M	-	workflow plan reads as escaped JSON	-
+6445	work	2	S	-	search finds no card by number; Mac key on Linux	-
+6446	work	3	S	-	Agents names a Sindri agent by launch id	-
+6468	work	1	S	-	Wall shows no agent; folder name differs from repo	yes
+6470	linux	2	S	-	Context question shows no busy state for 14 s	-
+6437	linux	1	S	-	node row does not say a step waits for a build slot	-
+6425	linux	2	S	-	resume of an opened item starts in another folder	-
+6432	linux	2	S	-	doctor pre-push fix line leaves out the secret scan	-
+6434	work	3	S	-	status never says when a service last ran	-
+6435	mac	2	S	-	phone Wall terminals vanish while the computer is away	-
+6438	linux	2	S	-	open terminal stops retrying when its row has no pane	-
+6440	mac	3	S	-	phone tab bar cuts off Needs You at larger text	-
+6474	mac	3	S	-	phone network test can fail on a slow machine	-
+6482	work	2	S	-	index-decisions rewrites every queued record after its token cap	-
+6487	mac	2	S	-	aw-meta on macOS: worktree sweep misses a running gate	-
+6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
+6527	linux	1	S	-	Jump to it fails without Rex, and its words name only Rex	-
+6500	linux	2	S	-	test host can answer 503 right after it starts	-

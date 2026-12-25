@@ -37,4 +37,20 @@ internal static class RunStatus
         "failed" => "error",
         _ => "neutral",
     };
+
+    /// <summary>The chip of a run: its status, or, for a run that succeeded and did not do the work, how it ended, never drawn as a success.</summary>
+    /// <param name="status">The served status.</param>
+    /// <param name="outcome">How the run says it ended, or null.</param>
+    /// <returns>The tone, the word, the glyph, the StateChipView tone word and whether the run ended without doing the work.</returns>
+    internal static (Api.ChipTone Tone, string Word, string Glyph, string ToneWord, bool Ended) Chip(string status, string? outcome)
+    {
+        if (Api.Boards.RunOutcomeView.EndedWord(status, outcome) is { } ended)
+        {
+            var (endedGlyph, endedWord) = Labels.WfRunEnded(ended);
+            return (Api.ChipTone.Neutral, endedWord, endedGlyph, "neutral", true);
+        }
+
+        var (glyph, word) = Labels.WfChip(status);
+        return (Tone(status), word, glyph, ToneWord(status), false);
+    }
 }

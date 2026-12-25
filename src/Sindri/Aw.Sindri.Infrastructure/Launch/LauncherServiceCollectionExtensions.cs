@@ -35,6 +35,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
             .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>()), sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))   // issue 5895
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
+            .AddSingleton<ILaunchTerminal>(static sp => new TmuxLaunchTerminal(sp.GetRequiredService<TmuxSessionHost>()))   // issue 6168
             .AddSingleton<NoSessionHost>()
             .AddSingleton(sp => T3Options(sp, environment))
             .AddSingleton(static sp => new T3Credentials(sp.GetRequiredService<T3Options>(), sp.GetRequiredService<TimeProvider>()))
@@ -119,6 +120,7 @@ internal static partial class LauncherServiceCollectionExtensions
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             Sandbox = sp.GetService<ISandboxLaunch>(),   // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
             SandboxModeFor = SandboxModeFor(sp),
+            MemoryWait = new MemoryHold(FreeMemory.Read, LeastFreeMemory(sp), sp.GetRequiredService<TimeProvider>()).Ask,
             IsLive = LaunchIsLive(sp),
             EndLive = LaunchEndLive(sp),
             Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,

@@ -9,7 +9,7 @@ internal sealed class RunRowViewModel : ObservableObject
     internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock)
     {
         (Id, Status) = (row.Id, row.Status);
-        (Tone, ChipWord, ChipGlyph, ChipToneWord) = Chip(row);
+        (Tone, ChipWord, ChipGlyph, ChipToneWord, var undone) = RunStatus.Chip(row.Status, row.Outcome);
         TriggerText = Labels.WfTriggerWord(row.Trigger);
         RevisionText = Labels.WfRunRevision(row.Revision);
         var live = RunStatus.IsLive(row.Status);
@@ -25,22 +25,8 @@ internal sealed class RunRowViewModel : ObservableObject
         RevisionShort = string.Create(culture, $"r{row.Revision}");
         var seconds = row.Seconds ?? (row.EndedAt is { } ended && !live ? (ended - row.StartedAt).TotalSeconds : (double?)null);
         DurationText = seconds is { } s and >= 0 ? Labels.WfDuration(s) : string.Empty;
-        ResultText = ResultOf(row, ChipWord);
+        ResultText = undone ? Labels.WfRunEndedResult(ChipWord, row.Result) : ResultOf(row, ChipWord);
         Name = Labels.WfRunRowName(Id, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
-    }
-
-    // why: a run that succeeded and did not do the work is not drawn as a success
-    private static (ChipTone Tone, string Word, string Glyph, string ToneWord) Chip(WorkflowRunRowView row)
-    {
-        var undone = string.Equals(row.Status, "succeeded", StringComparison.Ordinal) ? row.Outcome : null;
-        if (undone is null)
-        {
-            var (glyph, word) = Labels.WfChip(row.Status);
-            return (RunStatus.Tone(row.Status), word, glyph, RunStatus.ToneWord(row.Status));
-        }
-
-        var (endedGlyph, endedWord) = Labels.WfRunEnded(undone);
-        return (ChipTone.Neutral, endedWord, endedGlyph, "neutral");
     }
 
     // A failed row with Sindri's sentence reads it in the Result cell, never "node 'check' failed: SND-..." (#3304); a Starting placeholder has no result yet: the column says what it is.

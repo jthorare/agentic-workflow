@@ -70,7 +70,8 @@ internal sealed partial class ShellViewModel
     // A sheet waiting on another page is shown again first, so the question can be seen.
     private bool AskBeforeLeavingFor(DeepLink link, bool rowSheet)
     {
-        if (!WouldDropIssueEdits(link)
+        if (!IsIssueSheet || !_sheetOpened || !IssueSheet.HasUnsaved
+            || (link.Kind == DeepLinkKind.Issue && string.Equals(link.Subject, IssueSheet.Key, StringComparison.Ordinal))
             || (PageOnly(link.Kind) is not null && link.Kind != DeepLinkKind.ProjectAdd))
         {
             return false;
@@ -82,31 +83,6 @@ internal sealed partial class ShellViewModel
         }
 
         return IssueSheet.Leaving(then: () => Navigate(link, rowSheet));
-    }
-
-    private bool WouldDropIssueEdits(DeepLink link) =>
-        IsIssueSheet && _sheetOpened && IssueSheet.HasUnsaved
-        && !(link.Kind == DeepLinkKind.Issue && string.Equals(link.Subject, IssueSheet.Key, StringComparison.Ordinal));
-
-    // The check every way of opening a sheet passes (OpenSheet): the issue is shown again and asked about, and Discard goes on where the click was.
-    private bool AsksBeforeReplacing(DeepLink link, Action goOn)
-    {
-        if (!WouldDropIssueEdits(link))
-        {
-            return false;
-        }
-
-        var from = CurrentPage;
-        if (!IsSheetOpen)
-        {
-            GoTo(_sheetPage);
-        }
-
-        return IssueSheet.Leaving(then: () =>
-        {
-            GoTo(from);
-            goOn();
-        });
     }
 
     // The issue part of opening the sheet (OnSheetOpened): the sheet names its issue at once and reads it.

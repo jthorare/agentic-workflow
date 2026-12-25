@@ -31,11 +31,12 @@ public sealed class GetBoardsServiceTests
     private readonly FakeFleetStates _fleet = new();
     private readonly FakeLaunchFiles _launchFiles = new();
     private readonly FakeOpenPrIndex _pulls = new();
+    private readonly FakeBoardSubtaskReader _subtasks = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
-        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot), new CardStatuses(_snapshot, _h.Slice.Clock), _launchFiles),
+        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot), new CardStatuses(_snapshot, _h.Slice.Clock), _launchFiles, subtasks: new CardSubtasks(_h.Views, _subtasks)),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
 
@@ -58,6 +59,31 @@ public sealed class GetBoardsServiceTests
         Assert.True(read.IsSuccess);
         Assert.Equal("Work", Assert.Single(read.Value.Boards).Name);
         Assert.Null(read.Value.Board);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("acme/app", true)]
+    [InlineData("acme/other", false)]
+    public async Task The_board_offers_to_read_its_repo_when_nothing_reads_it(string unread, bool offered)
+    {
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(BoardId.From("brd-2"), "App", ["Backlog"], "Acme/app"));
+        _ = _facts.With(new ReviewFactsSnapshot([], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])) { Unread = [unread] });
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-2"), Token);
+
+        Assert.Equal(offered ? "Acme/app" : null, read.Value.Board!.ReadPulls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_board_read_counts_a_parent_cards_subtasks()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Refunds", IssueKey: "ENG-1", PrimaryPr: null));
+        _ = _subtasks.With(new IssueSubtask("ENG-1", "ENG-2", "Refund button", "completed", "Done"));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal(1, Assert.Single(read.Value.Board!.Cards).Subtasks?.Total);
     }
 
     [Fact, Trait("Lane", "unit")]

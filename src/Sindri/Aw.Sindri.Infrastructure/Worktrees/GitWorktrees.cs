@@ -17,6 +17,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<GitWorktrees>? log = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
+    private const int MaxSaid = 2000;
 
     private readonly ConcurrentDictionary<string, string> _repos = new(StringComparer.Ordinal);   // path -> repo of the worktrees made here, to prune after the directory is gone
 
@@ -240,7 +241,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
 
         if (!Directory.Exists(found.Path))
         {
-            return SindriErrors.WorktreeGitFailed.With($"{request.Path} is listed as a worktree but its directory is gone and can't be pruned (is it locked?)");
+            return SindriErrors.WorktreeGitFailed.With(HalfMadeWorktree.Gone(request.RepoRoot, request.Path, "git did not prune it"));
         }
 
         if (HalfMadeWorktree.Why(found.Path) is { } halfMade)
@@ -274,7 +275,17 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
             : null;
     }
 
-    internal static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // why: a failing hook or git-lfs can print without end, and the text goes into the ledger; the reason is at its end
+    internal static string Reason(GitRun run)
+    {
+        var said = run.Error.Trim();
+        if (said.Length == 0)
+        {
+            return "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return said.Length <= MaxSaid ? said : "..." + said[^MaxSaid..];
+    }
 
     internal static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
 }

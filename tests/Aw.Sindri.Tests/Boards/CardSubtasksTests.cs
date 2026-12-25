@@ -1,9 +1,9 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
@@ -16,14 +16,14 @@ public sealed class CardSubtasksTests
     private static readonly BoardId _site = BoardId.From("brd-2");
 
     private readonly ViewsHarness _h = new();
-    private readonly FakeLinearIssueFacts _linear = new();
+    private readonly FakeBoardSubtaskReader _linear = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact, Trait("Lane", "unit")]
     public async Task Parent_counts_its_children_without_the_canceled()
     {
-        _ = _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "started"), Child("ENG-4", "canceled"));
+        _ = _linear.With(Child("ENG-2", "completed"), Child("ENG-3", "started"), Child("ENG-4", "canceled"));
 
         var card = Assert.Single(await Joined("ENG-1"));
 
@@ -35,7 +35,7 @@ public sealed class CardSubtasksTests
     [Fact, Trait("Lane", "unit")]
     public async Task Child_on_another_board_counts()
     {
-        _ = _linear.WithSubtasks(Child("ENG-2", "completed"));
+        _ = _linear.With(Child("ENG-2", "completed"));
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_site, "Website", ["Todo", "Done"], Repo: null));
         await Add("crd-9", _site, "ENG-2");
 
@@ -48,7 +48,7 @@ public sealed class CardSubtasksTests
     [Fact, Trait("Lane", "unit")]
     public async Task Parent_outside_this_board_shows_its_key()
     {
-        _ = _linear.WithSubtasks(Child("ENG-2", "started"));
+        _ = _linear.With(Child("ENG-2", "started"));
 
         var card = Assert.Single(await Joined("ENG-2"));
 
@@ -59,7 +59,7 @@ public sealed class CardSubtasksTests
     [Fact, Trait("Lane", "unit")]
     public async Task All_done_does_not_move_the_parent()
     {
-        _ = _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "completed"));
+        _ = _linear.With(Child("ENG-2", "completed"), Child("ENG-3", "completed"));
 
         var card = Assert.Single(await Joined("ENG-1"));
 
@@ -67,10 +67,32 @@ public sealed class CardSubtasksTests
         Assert.Equal((2, 2, "Todo"), (subtasks.Done, subtasks.Total, card.Card.Column));
     }
 
-    private static LinearSubtaskFacts Child(string key, string state) => new("ENG-1", key, "Part " + key, state, State: null);
+    private static IssueSubtask Child(string key, string state) => new("ENG-1", key, "Part " + key, state, State: null);
 
     private Task Add(string card, BoardId board, string issue) =>
         _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From(card), board, "Todo", "Card " + issue, IssueKey: issue, PrimaryPr: null));
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_duplicate_is_listed_last_and_not_counted()
+    {
+        _ = _linear.With(Child("ENG-2", "duplicate"), Child("ENG-3", "completed"));
+
+        var card = Assert.Single(await Joined("ENG-1"));
+
+        var subtasks = Assert.IsType<BoardSubtasks>(card.Subtasks);
+        Assert.Equal((1, 1), (subtasks.Done, subtasks.Total));
+        Assert.Equal(["ENG-3", "ENG-2"], subtasks.Children.Select(static c => c.IssueKey), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_store_that_cant_be_read_leaves_the_board_as_it_was()
+    {
+        _ = _linear.With(Child("ENG-2", "completed")).Failing(new Error("SND-CONTEXT-004", ErrorKind.Unavailable, "the store can't be read"));
+
+        var card = Assert.Single(await Joined("ENG-1"));
+
+        Assert.Null(card.Subtasks);
+    }
 
     // a board with one card, for the issue, as the views hold it
     private async Task<IReadOnlyList<BoardCardView>> Joined(string issue)

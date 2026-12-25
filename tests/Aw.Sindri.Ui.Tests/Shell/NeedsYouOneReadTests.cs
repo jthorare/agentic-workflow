@@ -25,13 +25,14 @@ public sealed class NeedsYouOneReadTests
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
         _ = shell.Run(Token);
-        await ShellWait.Until(shell, () => shell.State == ShellState.Normal && shell.Queue.Total > 0 && _server.NeedsYouCalls > 0 && shell.Attention.Badge > 0, Token);
+        await ShellWait.Until(shell, () => shell.State == ShellState.Normal && shell.Queue.Total > 0 && _server.NeedsYouCalls > 0 && shell.Attention.Badge > 0 && shell.Health.ViewReads > 0, Token);
         return shell;
     }
 
     private async Task Refresh(ShellViewModel shell, long sequence)
     {
         var reads = shell.Health.ViewReads;
+        _clock.Advance(HealthViewModel.RefreshEvery);   // a second round of reads waits this long after the one before (§9.2)
         _server.Push(A.Event(sequence, "service.ran"));
         await ShellWait.Until(shell, () => shell.Health.ViewReads > reads, Token);
     }
@@ -95,6 +96,8 @@ public sealed class NeedsYouOneReadTests
 
         Assert.Contains(nameof(shell.Inbox.FooterRight), page, StringComparer.Ordinal);
         Assert.Equal("waiting 3m", shell.Inbox.FooterRight);
+        Assert.Contains(nameof(shell.Inbox.FooterName), page, StringComparer.Ordinal);
+        Assert.EndsWith("waiting 3m", shell.Inbox.FooterName, StringComparison.Ordinal);
         Assert.Contains(nameof(row.Details), raised, StringComparer.Ordinal);
         Assert.Contains(row.Details, static d => string.Equals(d.Value, "3m", StringComparison.Ordinal));
         Assert.NotEmpty(shell.Attention.Tray.Rows);

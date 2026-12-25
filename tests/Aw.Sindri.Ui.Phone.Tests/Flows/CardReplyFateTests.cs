@@ -105,6 +105,35 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Fact]
+    public async Task The_ask_for_a_second_tap_goes_when_the_agent_it_names_is_gone()
+    {
+        await Type("Yes, delete it");
+        Works("t2");
+        await _talk.Read();
+        await _talk.Send.Run();
+        Assert.Equal(CardLabels.TapAgain, _talk.Note);
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running."}""");
+
+        await _talk.Read();
+
+        Assert.Null(_talk.Note);
+    }
+
+    [Fact]
+    public async Task The_ask_for_a_second_tap_goes_when_the_box_is_emptied()
+    {
+        await Type("Yes, delete it");
+        Works("t2");
+        await _talk.Read();
+        await _talk.Send.Run();
+
+        _talk.Draft = string.Empty;
+        _talk.Draft = "Stop";
+
+        Assert.Null(_talk.Note);
+    }
+
+    [Fact]
     public async Task A_new_text_is_typed_for_the_agent_that_works_now()
     {
         await Type("Ship it");

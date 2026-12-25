@@ -1,5 +1,6 @@
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Palette;
@@ -19,6 +20,9 @@ internal sealed partial class CommandPaletteViewModel
 
     /// <summary>The cards the board holds now; null leaves the Cards section out.</summary>
     internal Func<IReadOnlyList<BoardCardViewModel>>? Cards { get; init; }
+
+    /// <summary>The board's repository ('owner/name'), whose issues its 'GH-' cards are; null before a board was read.</summary>
+    internal Func<string?>? BoardRepo { get; init; }
 
     /// <summary>Shows a card on its board; a card's entry runs it.</summary>
     internal Action<BoardCardViewModel>? OpenCard { get; init; }
@@ -44,11 +48,11 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         _agents = rows;
-        var held = FollowsSelection ? Selected?.Id : null;
+        var (held, follows) = (Selected?.Id, FollowsSelection);
         Filter();
         if (Entries.FirstOrDefault(e => string.Equals(e.Id, held, StringComparison.Ordinal)) is { } same)
         {
-            (FollowsSelection, Selected) = (true, same);   // a selection the user moved stays on its row
+            (FollowsSelection, Selected) = (follows, same);   // Enter runs what was highlighted before the read landed
             Announce();
         }
     }
@@ -58,7 +62,7 @@ internal sealed partial class CommandPaletteViewModel
         _all ??= Build();
         var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
         var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
-        Sections = query.Length == 0 ? [.. AgentSection(query), .. matching] : Found(matching, query);
+        Sections = query.Length == 0 ? [.. matching, .. AgentSection(query)] : Found(matching, query);   // why: last, so the agents arriving moves no row
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));
         FollowsSelection = false;
@@ -107,8 +111,18 @@ internal sealed partial class CommandPaletteViewModel
             return [];
         }
 
-        // ranked before the cut: a number typed whole leads, and is never one of the cards left out
-        PaletteEntry[] found = [.. Cards().Where(card => Finds(card, query)).Select(static card => PaletteEntry.ForCard(card)).OrderBy(e => e.Rank(query)).Take(FoundPerKind)];
+        var repo = BoardRepo?.Invoke();
+
+        // ordered before the cut: a number typed whole, then a number holding it, then the title's words
+        PaletteEntry[] found =
+        [
+            .. Cards().Where(card => Finds(card, query, repo))
+                .Select(card => (Entry: PaletteEntry.ForCard(card), ByWords: !Numbered(card, query)))
+                .OrderBy(static match => match.ByWords)
+                .ThenBy(match => match.Entry.Rank(query))
+                .Take(FoundPerKind)
+                .Select(static match => match.Entry),
+        ];
         return found.Length == 0 ? [] : [new PaletteSection(Labels.PaletteCards, found)];
     }
 
@@ -116,23 +130,20 @@ internal sealed partial class CommandPaletteViewModel
     private IEnumerable<PaletteSection> AgentSection(string query)
     {
         var found = _agents
-            .Where(row => query.Length == 0 ? AtWork(row) > 0 : query.Length >= FewestLetters && (Holds(PaletteEntry.ForAgent(row).Label, query) || Holds(row.Repo, query)))
-            .OrderByDescending(AtWork)
+            .Where(row => query.Length == 0 ? SessionPresentation.StateRank(row.State) <= 1 : query.Length >= FewestLetters && (Holds(PaletteEntry.ForAgent(row).Label, query) || Holds(row.Repo, query)))
+            .OrderBy(static row => SessionPresentation.StateRank(row.State))
             .Take(FoundPerKind)
             .Select(static row => PaletteEntry.ForAgent(row));
         PaletteEntry[] entries = [.. found];
         return entries.Length == 0 ? [] : [new PaletteSection(Labels.PaletteAgents, entries)];
     }
 
-    private static int AtWork(SessionRowView row) =>
-        string.Equals(row.State, "asking", StringComparison.Ordinal) ? 2 : string.Equals(row.State, "running", StringComparison.Ordinal) ? 1 : 0;
-
     private static bool Holds(string? text, string query) =>
         text is not null && string.Concat(text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Contains(query, StringComparison.OrdinalIgnoreCase);
 
-    // A pasted link finds by the link alone; anything else by number or key, or by words of the title.
-    private static bool Finds(BoardCardViewModel card, string query) =>
-        query.Contains('/', StringComparison.Ordinal) ? Linked(card, query)
+    // A pasted web address finds by the link alone; anything else by number or key, or by words of the title.
+    private static bool Finds(BoardCardViewModel card, string query, string? repo) =>
+        query.StartsWith("https://", StringComparison.Ordinal) || query.StartsWith("http://", StringComparison.Ordinal) ? Linked(card, query, repo)
         : (query.Any(char.IsAsciiDigit) && Numbered(card, query)) || (query.Length >= FewestLetters && Holds(card.DisplayTitle, query));
 
     private static bool Numbered(BoardCardViewModel card, string query) =>
@@ -140,17 +151,25 @@ internal sealed partial class CommandPaletteViewModel
         || card.DisplayIssueTag.Contains(query, StringComparison.OrdinalIgnoreCase)
         || card.PrNumberText.Contains(query, StringComparison.OrdinalIgnoreCase);
 
-    // The card's pull request (or a page under it), a GitHub issue by its number, or a tracker issue by its key.
-    private static bool Linked(BoardCardViewModel card, string query)
+    // The card's pull request (or a page under it), an issue of the board's repository by its number, or a tracker issue by its key.
+    private static bool Linked(BoardCardViewModel card, string query, string? repo)
     {
         var path = query.Split('?', '#')[0].TrimEnd('/') + "/";
-        if (card.Link is { } link && path.StartsWith(link.AbsoluteUri.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase))
+        if (Under(path, card.Link))
         {
             return true;
         }
 
-        return card.HasIssue
-            && (path.Contains("/issue/" + card.IssueKey + "/", StringComparison.OrdinalIgnoreCase)
-                || (card.DisplayIssueTag.StartsWith('#') && path.Contains("/issues/" + card.DisplayIssueTag[1..] + "/", StringComparison.Ordinal)));
+        if (!card.HasIssue)
+        {
+            return false;
+        }
+
+        return card.DisplayIssueTag.StartsWith('#')
+            ? Under(path, BoardText.GitHubLink(repo + card.DisplayIssueTag, "issues"))
+            : path.Contains("/issue/" + card.IssueKey + "/", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool Under(string path, Uri? page) =>
+        page is not null && path.StartsWith(page.AbsoluteUri.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
 }

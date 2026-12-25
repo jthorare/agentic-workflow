@@ -176,7 +176,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     }
 
     /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
-    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !ShowsPr && !IsStarting;
+    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && (!ShowsPr || IsPrClosed) && !IsStarting;
 
     /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
     private bool TmuxBacked { get; set; }

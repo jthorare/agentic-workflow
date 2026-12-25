@@ -20,6 +20,9 @@ internal static partial class Labels
     /// <summary>After the title: its pull request is left behind.</summary>
     internal const string BoardTopLeftBehind = " is left behind";
 
+    /// <summary>The button that opens the board's settings.</summary>
+    public const string BoardTopSettings = "Settings";
+
     /// <summary>The name of the menu button.</summary>
     public const string BoardTopMenuName = "More board actions";
 

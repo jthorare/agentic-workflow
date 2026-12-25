@@ -7,6 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The answer box under the Card Detail Panel, for a card or a question with no live terminal (<see cref="BoardHubViewModel"/>, continued). A send is never retried by the app.</summary>
 internal sealed partial class BoardHubViewModel
 {
+    private const string LoadFailed = "Couldn't load replies: ";
+
     private readonly Dictionary<string, string> _replyDrafts = new(StringComparer.Ordinal);
     private CardReplyDetailView? _replyDetail;
     private string? _replyCard;
@@ -31,6 +33,7 @@ internal sealed partial class BoardHubViewModel
             {
                 _replyDrafts[card] = value;
                 AimOf(card).Types(HasDraft(card));
+                _choice = default;
                 Changed(nameof(ReplyDraft), nameof(CanSendReply), nameof(ReplyStatusText));
             }
         }
@@ -65,7 +68,7 @@ internal sealed partial class BoardHubViewModel
         var card = IsStoredCard ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (_replyCard, _replyDetail, ReplyNote, _noteAbout) = (card, null, string.Empty, null);
+            (_replyCard, _replyDetail, ReplyNote, _noteAbout, _choice) = (card, null, string.Empty, null, default);
             ReplyChanged();
         }
 
@@ -82,11 +85,12 @@ internal sealed partial class BoardHubViewModel
 
         if (read.IsError)
         {
-            (ReplyNote, _noteAbout) = ("Couldn't load replies: " + BoardText.Clean(read.Error.Message), (null, SelectedCard?.LatestRunId));
+            (ReplyNote, _noteAbout) = (LoadFailed + BoardText.Clean(read.Error.Message), (null, SelectedCard?.LatestRunId));
         }
         else
         {
             _replyDetail = read.Value;
+            DropLoadFailure();
             AimOf(card).Shows(ReplyDestination, HasDraft(card));
             DropStaleNote();
         }
@@ -99,12 +103,12 @@ internal sealed partial class BoardHubViewModel
     {
         if (CanSendReply && !AcceptsAnother())
         {
-            await Deliver(ReplyDraft, cancellationToken).ConfigureAwait(true);
+            await Deliver(ReplyDraft, chosen: false, cancellationToken).ConfigureAwait(true);
         }
     }
 
     // one send of a typed reply or a chosen answer
-    private async Task Deliver(string text, CancellationToken cancellationToken)
+    private async Task Deliver(string text, bool chosen, CancellationToken cancellationToken)
     {
         if (_url is not { } api || _replyCard is not { } card || _replyDetail is not { Card: { } version, Reply.Target: { } target })
         {
@@ -113,6 +117,7 @@ internal sealed partial class BoardHubViewModel
 
         var run = SelectedCard?.LatestRunId;
         AimOf(card).Sends();
+        _choice = (chosen, target);
         (_replySending, ReplyNote, _noteAbout) = (true, "Sending…", null);
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
@@ -122,10 +127,20 @@ internal sealed partial class BoardHubViewModel
         if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
             (ReplyNote, _noteAbout) = (note, arrived ? (target, run) : null);
+            _choice = (chosen, ReplyDestination);
             DropStaleNote();   // the next question may be open already
         }
 
         ReplyChanged();
+    }
+
+    // why: the note about a failed load is not true after a good one, and it would hide the ask for a second press
+    private void DropLoadFailure()
+    {
+        if (ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal))
+        {
+            (ReplyNote, _noteAbout) = (string.Empty, null);
+        }
     }
 
     // why: a note about an answer that arrived ends with its question (issue 5916). A send that failed or may not have arrived has no
@@ -175,7 +190,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        _replySending = true;
+        (_replySending, _choice) = (true, default);
         ReplyChanged();
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;

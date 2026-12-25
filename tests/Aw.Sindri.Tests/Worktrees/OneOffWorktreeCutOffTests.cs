@@ -139,6 +139,7 @@ public sealed class OneOffWorktreeCutOffTests
 
         Assert.True(made.IsError);
         Assert.Contains("not finished in 5 s", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("git-lfs", made.Error.Message, StringComparison.Ordinal);
         Assert.Contains("start it again", made.Error.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(rig.TreeOf("fix-login")), "the half-made tree is still there");
         Assert.Empty(await rig.Repo.Git("branch", "--list", "fix-login*"));
@@ -154,6 +155,22 @@ public sealed class OneOffWorktreeCutOffTests
         var made = await sut.Make(rig.Repo.Path, "fix-login", Token);
 
         Assert.True(made.IsSuccess, Why(made));
+    }
+
+    [Fact]
+    public async Task A_stopped_start_whose_tree_has_to_stay_still_says_why_it_was_stopped()
+    {
+        using var rig = await CutOffRig.WithSlowHook("echo mine > saved.txt; sleep 60");
+
+        var made = await Sut(rig).Make(rig.Repo.Path, "fix-login", Token);
+
+        Assert.True(made.IsError);
+        Assert.Contains("no file was written for 3 s", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("could not all be removed", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("worktree unlock", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("worktree remove", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("start it again", made.Error.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(rig.TreeOf("fix-login"), "saved.txt")), "the file is gone");
     }
 
     [Fact]

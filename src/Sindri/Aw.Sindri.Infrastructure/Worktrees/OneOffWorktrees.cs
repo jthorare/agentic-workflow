@@ -39,13 +39,23 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
         try
         {
             stopped = await StopWhenQuiet(making, written, limit).ConfigureAwait(false);
-            return await making.ConfigureAwait(false);
+            var made = await making.ConfigureAwait(false);
+            if (made.IsError && stopped.Length > 0)
+            {
+                return SindriErrors.WorktreeGitFailed.With($"{stopped}; {made.Error.Message}{Clearing(written.Value)} (fix: clear that, then start it again)");   // the tree had to stay
+            }
+
+            return made;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return SindriErrors.WorktreeGitFailed.With($"{stopped}, so it was stopped and nothing was left behind (fix: start it again)");
         }
     }
+
+    // why: a one-off start never comes to this path again (it takes the next name), so the steps of the later refusal have to be said now
+    private static string Clearing(Watched? watched) =>
+        watched is not null && HalfMadeWorktree.Why(watched.Folders[0]) is { } why ? $". {why}" : string.Empty;
 
     /// <summary>
     /// Waits for the make, and cancels it once the folders git writes in hold as many bytes as a <see cref="_quiet"/> ago, or the <see cref="_ceiling"/> has passed. One walk of them per <see cref="_quiet"/>. Both count from the 'worktree add' on, also while the tree's
@@ -63,13 +73,13 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
             }
 
             var watched = written.Value;
-            long? now = watched is null ? null : watched.Folders.Sum(static f => WorktreeSizeCache.Walk(f, CancellationToken.None) ?? 0) + (Directory.Exists(watched.Folders[0]) ? 1 : 0);   // 0: not there, or files went away under the walk; 1: the tree's new folder counts as written
+            var now = Written(watched);
             var over = watched is not null && Stopwatch.GetElapsedTime(watched.Since) >= _ceiling;
             if (over || (now is not null && now == before))
             {
                 await limit.CancelAsync().ConfigureAwait(false);
                 return over
-                    ? string.Create(CultureInfo.InvariantCulture, $"the checkout was not finished in {_ceiling.TotalSeconds} s")
+                    ? string.Create(CultureInfo.InvariantCulture, $"the checkout was not finished in {_ceiling.TotalSeconds} s (what git-lfs downloaded is kept, so the next start has less to do)")
                     : string.Create(CultureInfo.InvariantCulture, $"no file was written for {_quiet.TotalSeconds} s");
             }
 
@@ -78,6 +88,11 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
 
         return string.Empty;
     }
+
+    /// <summary>The bytes in the folders a running add writes in; null before it began.</summary>
+    private static long? Written(Watched? watched) => watched is null
+        ? null
+        : watched.Folders.Sum(static f => WorktreeSizeCache.Walk(f, CancellationToken.None) ?? 0) + (Directory.Exists(watched.Folders[0]) ? 1 : 0);   // 0: not there, or files went away under the walk; 1: the tree's new folder counts as written
 
     private async Task<Result<OneOffWorktree>> MakeOne(string repoPath, string name, StrongBox<Watched?> written, CancellationToken cancellationToken)
     {

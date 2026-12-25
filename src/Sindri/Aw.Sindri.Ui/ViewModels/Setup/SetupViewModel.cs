@@ -67,15 +67,6 @@ internal sealed partial class SetupViewModel : ObservableObject
     /// <summary>The launcher command with Copy, for when Sindri isn't running.</summary>
     public ControlViewModel Launcher { get; }
 
-    /// <summary>The shell's start of Sindri, for the button the checklist shows when nothing answers; null when the app can't start it.</summary>
-    public ObservableObject? Starter { get; internal set; }
-
-    /// <summary>True when the checklist can start Sindri itself (a button).</summary>
-    public bool CanStart => Starter is not null;
-
-    /// <summary>True when the person has to start it: the command shows instead.</summary>
-    public bool ShowsStartCommand => !CanStart;
-
     /// <summary>The lead over the checklist: "Set up Sindri", or "Sindri is set up"; empty until the first list.</summary>
     public string Lead { get; private set => Set(ref field, value); } = string.Empty;
 

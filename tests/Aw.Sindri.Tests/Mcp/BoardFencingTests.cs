@@ -25,7 +25,7 @@ public sealed class BoardFencingTests
         var pr = new BoardPrStatus("a/b#7", Attack, Attack, Url: null, Draft: false, default, Ci: null, Conflict: null, at, Radar: null);
         var sessionCard = new BoardSessionOnlyCard("sess:claude-code/s1", "In Progress", Attack, "FRN-8943", "claude-code", Core.Sessions.SessionState.Running, ["claude-code/s1"], ["block:01a285c6-dc87-7b00-937d-435834b3d14d"], TmuxBacked: false, Worktree: Attack);
         var status = new CardStatus(CardStatusWord.NeedsYou, CardStatusTone.Waiting, Attack, at, NeedsYou: true, Stage: Attack);
-        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
+        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status, PartOf = Attack, Subtasks = BoardSubtasks.Of([new BoardSubtask(Attack, Attack, "started", Attack, Attack)], syncedAt: null) }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
         {
             SessionOnly = [sessionCard with { Status = status }],
         };
@@ -45,6 +45,13 @@ public sealed class BoardFencingTests
         AssertFenced(shownCard.GetProperty("source").GetProperty("workspace").GetString());
         Assert.Equal("crd-other", shownCard.GetProperty("conflicts")[0].GetProperty("heldBy").GetString());
         Assert.Equal("linear", shownCard.GetProperty("source").GetProperty("kind").GetString());
+        AssertFenced(shown.GetProperty("cards")[0].GetProperty("partOf").GetString());
+        var child = shown.GetProperty("cards")[0].GetProperty("subtasks").GetProperty("children")[0];
+        foreach (var field in new[] { "issueKey", "title", "state", "board" })
+        {
+            AssertFenced(child.GetProperty(field).GetString());
+        }
+
         var only = shown.GetProperty("prOnly")[0].GetProperty("pr");
         AssertFenced(only.GetProperty("title").GetString());
         AssertFenced(only.GetProperty("author").GetString());

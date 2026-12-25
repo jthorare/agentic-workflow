@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// Clears away what a 'git worktree add' that was ended part-way made: the tree, which git keeps locked as 'initializing' until its files are written, and the branch it created. It forces the remove
 /// of a locked tree on the add's branch (or, for a detached add, at its commit) only: nobody can have been told about it. A tree whose files are all written (its post-checkout hook still ran) goes only when it has no change, no operation under way, no file that git does not know and no ignored file outside build folders (<see cref="IgnoredFiles"/>).
-/// One that stays for such a reason is locked with it, so that <see cref="HalfMadeWorktree"/> refuses it.
+/// One that stays for such a reason is locked with it, so that <see cref="HalfMadeWorktree"/> refuses it; its <see cref="UnfinishedMark"/> goes only then, or when nothing is left.
 /// </summary>
 internal static class CutOffCheckout
 {
@@ -40,7 +40,13 @@ internal static class CutOffCheckout
         var path = GitWorktrees.Normal(added.Path);
         if (GitWorktrees.Parse(listed.Output).FirstOrDefault(w => GitWorktrees.Normal(w.Path) == path) is not { } tree)
         {
-            return Directory.Exists(added.Path) ? Left(added, "the folder is there, but git does not list it as a worktree") : null;
+            if (Directory.Exists(added.Path))
+            {
+                return Left(added, "the folder is there, but git does not list it as a worktree");
+            }
+
+            await UnfinishedMark.Clear(added.Repo, added.Path).ConfigureAwait(false);
+            return null;
         }
 
         if (!IsOfTheAdd(tree, added))
@@ -51,16 +57,24 @@ internal static class CutOffCheckout
         var halfWritten = tree.Locked == Initializing;
         if (await RemoveTree(added, halfWritten).ConfigureAwait(false) is not { } reason)
         {
+            await UnfinishedMark.Clear(added.Repo, added.Path).ConfigureAwait(false);
             return null;
         }
 
-        if (!halfWritten)
+        return Left(added, halfWritten ? reason : await Keep(added, reason).ConfigureAwait(false));
+    }
+
+    /// <summary>Locks the tree that stays with its reason; a half-written one has git's own lock. Returns what to report.</summary>
+    private static async Task<string> Keep(Added added, string reason)
+    {
+        var locked = await GitProcess.Run(added.Repo, ["worktree", "lock", "--reason", HalfMadeWorktree.Kept + reason, added.Path], CancellationToken.None).ConfigureAwait(false);
+        if (locked.Exit != 0)
         {
-            // why: without a mark the next start of the same path takes the tree as finished; a half-written one has git's own lock
-            _ = await GitProcess.Run(added.Repo, ["worktree", "lock", "--reason", HalfMadeWorktree.Kept + reason, added.Path], CancellationToken.None).ConfigureAwait(false);
+            return $"{reason}; git would not lock it ({GitWorktrees.Reason(locked)}), so Sindri's own note refuses it until it is removed";
         }
 
-        return Left(added, reason);
+        await UnfinishedMark.Clear(added.Repo, added.Path).ConfigureAwait(false);
+        return reason;
     }
 
     /// <summary>Removes the tree, or says why it stays.</summary>

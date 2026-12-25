@@ -116,6 +116,18 @@ public sealed class BoardCardStagesTests
     }
 
     [Theory]
+    [InlineData(false, "In Review", true)]
+    [InlineData(false, "Done", false)]
+    [InlineData(true, "In Review", false)]
+    [InlineData(null, "In Review", false)]
+    public void A_card_offers_start_again_only_after_its_pull_request_closed_without_a_merge(bool? merged, string column, bool start)
+    {
+        var card = new BoardCardViewModel(Linked(column) with { PrMerged = merged }, Ports);
+
+        Assert.Equal(start, card.ShowStart);
+    }
+
+    [Theory]
     [InlineData("Done")]
     [InlineData("In Review")]
     public void The_cards_name_says_why_the_merge_has_no_answer(string column)

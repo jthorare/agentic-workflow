@@ -102,7 +102,7 @@ internal sealed partial class GraphAgentLoop
             Workflow.CancellationToken.ThrowIfCancellationRequested();
             if (started.Started.Launched.Waiting)
             {
-                await events.Record(NodeAgentStates.WaitingForSlot, NodeAgentStates.SlotWait).ConfigureAwait(true);
+                await events.Record(NodeAgentStates.WaitingForSlot, started.Started.Launched.WaitText ?? NodeAgentStates.SlotWait).ConfigureAwait(true);
             }
         }
         while (started.Started.Launched.Waiting);

@@ -25,9 +25,6 @@
         <!-- The status the server made: the same line as the card's -->
         <boardViews:BoardCardLine x:Name="DetailCardLine" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasServedStatus}" />
 
-        <!-- The subtasks of its issue -->
-        <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding Family.HasRows}" />
-
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -172,6 +169,9 @@
       <ScrollViewer x:Name="DetailPropertiesSection" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->
+          <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" IsVisible="{Binding Family.HasRows}" />
+
           <!-- Properties Card: Status, Priority, Due, Labels -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="8">

@@ -119,18 +119,28 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <param name="issue">The listed issue.</param>
     internal void Apply(LinearIssueRow? issue)
     {
-        StateChip = UntrustedText.Line(_movedChip ?? issue?.State.Name ?? string.Empty);
-        PriorityChip = PriorityOf(issue);
-        Project = UntrustedText.Line(issue?.Project?.Name ?? string.Empty);
-        Initials = InitialsOf(issue);
-        IsUrgent = issue is { Priority: 1 };
-        PrText = issue?.Pr is { } pr ? Labels.LinearPrChip(pr.Number, pr.Review) : string.Empty;
-        RunState = UntrustedText.Line(issue?.Link?.ItemState ?? string.Empty);
+        ApplyChips(issue);
+        ApplyWork(issue);
         Name = NameOf(TimeText);
         foreach (var name in _issueBound)
         {
             OnChanged(name);
         }
+    }
+
+    private void ApplyChips(LinearIssueRow? issue)
+    {
+        StateChip = UntrustedText.Line(_movedChip ?? issue?.State.Name ?? string.Empty);
+        PriorityChip = PriorityOf(issue);
+        Project = UntrustedText.Line(issue?.Project?.Name ?? string.Empty);
+        Initials = InitialsOf(issue);
+        IsUrgent = issue is { Priority: 1 };
+    }
+
+    private void ApplyWork(LinearIssueRow? issue)
+    {
+        PrText = issue?.Pr is { } pr ? Labels.LinearPrChip(pr.Number, pr.Review) : string.Empty;
+        RunState = UntrustedText.Line(issue?.Link?.ItemState ?? string.Empty);
     }
 
     private string NameOf(string ago) => string.Join(", ", new[] { Key, Title, _said, ago, PrText, RunState }.Where(static part => part.Length > 0));

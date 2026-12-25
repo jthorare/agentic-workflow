@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
-/// <summary>One slot of a list row's strip of the last 10 runs: its outcome, its shape (a failed run is tall, a cancelled one hollow, so colour is never the only cue) and the two tooltip lines.</summary>
+/// <summary>One slot of a list row's strip of the last 10 runs: its outcome, its shape (a failed run is tall, a cancelled one hollow, one that did not do the work shorter, so colour is never the only cue) and the two tooltip lines.</summary>
 internal sealed class RunBarViewModel
 {
     private RunBarViewModel(string kind, string titleLine, string detailLine)
@@ -18,7 +18,7 @@ internal sealed class RunBarViewModel
     internal static RunBarViewModel Of(Api.Workflows.WorkflowRecentRunView run, TimeProvider clock)
     {
         var status = run.Status.ToLowerInvariant();
-        var undone = string.Equals(status, "succeeded", StringComparison.Ordinal) ? run.Outcome : null;
+        var undone = Api.Boards.RunOutcomeView.EndedWord(status, run.Outcome);
         var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : undone is null ? status : "ended";
         var said = undone is null ? status : Labels.WfRunEnded(undone).Word.ToLowerInvariant();
         var number = run.Run[(run.Run.LastIndexOf(':') + 1)..];
@@ -42,7 +42,7 @@ internal sealed class RunBarViewModel
     /// <summary>True for a cancelled run: a hollow bar.</summary>
     public bool IsHollow => string.Equals(Kind, "cancelled", StringComparison.Ordinal);
 
-    /// <summary>True for a run that succeeded without doing the work: a short bar in a quiet colour.</summary>
+    /// <summary>True for a run that succeeded without doing the work: a shorter bar than a succeeded one, in a quiet colour.</summary>
     public bool IsEnded => string.Equals(Kind, "ended", StringComparison.Ordinal);
 
     /// <summary>True for an empty slot.</summary>
@@ -51,8 +51,14 @@ internal sealed class RunBarViewModel
     /// <summary>True for a bar drawn in the success colour (succeeded, or still running).</summary>
     public bool IsOk => string.Equals(Kind, "succeeded", StringComparison.Ordinal) || string.Equals(Kind, "running", StringComparison.Ordinal);
 
-    /// <summary>The bar's height: tall for a failed run, short for the others, a dash for an empty slot.</summary>
-    public double BarHeight => IsTall ? 16 : IsEmpty ? 2 : 8;
+    /// <summary>The bar's height: tall for a failed run, a dash for an empty slot, lower for a run that did not do the work, short for the others.</summary>
+    public double BarHeight => Kind switch
+    {
+        "failed" => 16,
+        "empty" => 2,
+        "ended" => 5,
+        _ => 8,
+    };
 
     /// <summary>The tooltip: the two lines joined, or null for an empty slot (no tooltip).</summary>
     public string? TipText => IsEmpty ? null : TitleLine + "\n" + DetailLine;

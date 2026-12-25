@@ -36,6 +36,16 @@ public sealed class LinearSubtaskStoreTests : IDisposable
         Assert.Empty(unseen);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_key_typed_in_lower_case_finds_the_stored_issue()
+    {
+        await Seed();
+
+        var found = (await new SqliteLinearIssueStore(_world.Database).Subtasks(["eng-1"], Audience("linear:team-a"), Ct)).Value;
+
+        Assert.Equal(["ENG-2", "ENG-3"], found.Select(static s => s.Identifier), StringComparer.Ordinal);
+    }
+
     private static RecordAudience Audience(string key) => new(new HashSet<AudienceKey> { AudienceKey.From(key) }, new HashSet<RecordKey>());
 
     private async Task Seed()

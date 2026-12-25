@@ -99,12 +99,13 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Opens the sheet on a deep link's subject, keeping the link's kind (an item and a workflow with one subject are two sheets).</summary>
     /// <param name="link">The link, with a subject.</param>
-    /// <param name="opened">What else to do once the sheet is open; it runs later when a question comes first, and not at all when the answer keeps the old sheet.</param>
-    internal void OpenSheet(DeepLink link, Action? opened = null)
+    /// <returns>False when the sheet there holds typed text and stays.</returns>
+    internal bool OpenSheet(DeepLink link)
     {
-        if (AsksBeforeReplacing(link, goOn: () => OpenSheet(link, opened)))
+        var itsOwn = link.Subject is not null && link == SheetLink;   // the same subject again replaces nothing
+        if (!itsOwn && KeepsTypedSheet())
         {
-            return;
+            return false;
         }
 
         SheetLink = link;
@@ -112,7 +113,7 @@ internal sealed partial class ShellViewModel
         ForgetRowSheetUnless(link);
         OnSheetOpened(link);
         Changed(nameof(IsItemSheet), nameof(IsNeedsYouSheet), nameof(IsDecisionSheet), nameof(SheetLink), nameof(SheetSubject), nameof(SheetTitle), nameof(SheetTitleIsMono), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText), nameof(IsSheetOpen), nameof(HasEdgeTab), nameof(IsSheetShown), nameof(IsEdgeTabShown), nameof(IsSheetPlaceholderShown));
-        opened?.Invoke();
+        return true;
     }
 
     /// <summary>Closes the sheet (Esc); its subject stays on the edge tab.</summary>

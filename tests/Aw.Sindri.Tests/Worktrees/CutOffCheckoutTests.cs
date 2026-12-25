@@ -168,7 +168,8 @@ public sealed class CutOffCheckoutTests
 
     private static async Task Ignored(CutOffRig rig, string rule, string file)
     {
-        await File.AppendAllTextAsync(Path.Combine(rig.Repo.Path, ".git", "info", "exclude"), rule + "\n", Token);
+        var info = Directory.CreateDirectory(Path.Combine(rig.Repo.Path, ".git", "info"));   // why: the test repo is made without git's templates, so it has no 'info' folder
+        await File.AppendAllTextAsync(Path.Combine(info.FullName, "exclude"), rule + "\n", Token);
         _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, "mine", Token);
     }

@@ -1,14 +1,13 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Puts on each card of a board the subtasks of its issue, or the issue it is a subtask of. Read at the time of the board read and never stored: no card moves.</summary>
 /// <param name="views">The cards and boards, to say which other board holds a subtask.</param>
 /// <param name="issues">The stored Linear issues.</param>
-internal sealed class CardSubtasks(IViewReader views, ILinearIssueFacts issues)
+internal sealed class CardSubtasks(IViewReader views, IBoardSubtaskReader issues)
 {
     /// <summary>The board with its cards' subtasks. The count is an extra: when Linear's store can't be read, the board comes as it was.</summary>
     /// <param name="board">The composed board.</param>
@@ -22,17 +21,17 @@ internal sealed class CardSubtasks(IViewReader views, ILinearIssueFacts issues)
             return board;
         }
 
-        var read = await issues.Subtasks(keys, cancellationToken).ConfigureAwait(false);
-        if (read.IsError || read.Value.Count == 0)
+        var read = await issues.Read(keys, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value.Subtasks.Count == 0)
         {
             return board;
         }
 
         var family = new Family(
-            read.Value.ToLookup(static s => s.Parent, StringComparer.OrdinalIgnoreCase),
-            read.Value.ToLookup(static s => s.IssueKey, static s => s.Parent, StringComparer.OrdinalIgnoreCase),
+            read.Value.Subtasks.ToLookup(static s => s.Parent, StringComparer.OrdinalIgnoreCase),
+            read.Value.Subtasks.ToLookup(static s => s.IssueKey, static s => s.Parent, StringComparer.OrdinalIgnoreCase),
             await Elsewhere(board.Board.Id, cancellationToken).ConfigureAwait(false),
-            await SyncedAt(cancellationToken).ConfigureAwait(false));
+            read.Value.ReadAt);
         return board with { Cards = [.. board.Cards.Select(c => With(c, family))] };
     }
 
@@ -49,12 +48,6 @@ internal sealed class CardSubtasks(IViewReader views, ILinearIssueFacts issues)
             PartOf = family.Parents[key].FirstOrDefault(),
             Subtasks = children.Length == 0 ? null : BoardSubtasks.Of(children, family.SyncedAt),
         };
-    }
-
-    private async ValueTask<DateTimeOffset?> SyncedAt(CancellationToken cancellationToken)
-    {
-        var source = await issues.Source(cancellationToken).ConfigureAwait(false);
-        return source.IsError ? null : source.Value.Feed.LastSyncedAt;
     }
 
     // why: the name of another board is shown only for an issue that has no card here; a board that can't be read leaves the names out
@@ -81,5 +74,5 @@ internal sealed class CardSubtasks(IViewReader views, ILinearIssueFacts issues)
         return found;
     }
 
-    private sealed record Family(ILookup<string, LinearSubtaskFacts> Children, ILookup<string, string> Parents, Dictionary<string, string> Elsewhere, DateTimeOffset? SyncedAt);
+    private sealed record Family(ILookup<string, IssueSubtask> Children, ILookup<string, string> Parents, Dictionary<string, string> Elsewhere, DateTimeOffset? SyncedAt);
 }

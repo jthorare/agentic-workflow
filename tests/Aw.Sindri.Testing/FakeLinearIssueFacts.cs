@@ -17,7 +17,6 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
     private IReadOnlyList<string>? _visibleTeams;
     private IReadOnlyList<LinearIssueDetailFacts> _details = [];
     private Error? _failing;
-    private IReadOnlyList<LinearSubtaskFacts> _subtasks = [];
     private int _pageSize = int.MaxValue;
 
     /// <summary>Every issue read, in order.</summary>
@@ -40,20 +39,6 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         _issues = issues;
         return this;
     }
-
-    /// <summary>Stores <paramref name="subtasks"/> for the sub-issue read.</summary>
-    /// <param name="subtasks">The issues that have a parent.</param>
-    /// <returns>The same instance.</returns>
-    public FakeLinearIssueFacts WithSubtasks(params LinearSubtaskFacts[] subtasks)
-    {
-        _subtasks = subtasks;
-        return this;
-    }
-
-    /// <inheritdoc/>
-    public ValueTask<Result<IReadOnlyList<LinearSubtaskFacts>>> Subtasks(IReadOnlyList<string> keys, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Results.Success<IReadOnlyList<LinearSubtaskFacts>>(
-            [.. _subtasks.Where(s => keys.Contains(s.Parent, StringComparer.OrdinalIgnoreCase) || keys.Contains(s.IssueKey, StringComparer.OrdinalIgnoreCase))]));
 
     /// <summary>Stores <paramref name="details"/> for the by-key read.</summary>
     /// <param name="details">The stored issues with their descriptions and comments.</param>

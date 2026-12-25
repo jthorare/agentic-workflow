@@ -7,6 +7,12 @@ internal static partial class Labels
     /// <summary>The note of a canceled subtask.</summary>
     internal const string BoardSubtaskNotCounted = "Canceled, not counted";
 
+    /// <summary>The note of a subtask marked as a duplicate.</summary>
+    internal const string BoardSubtaskDuplicate = "Duplicate, not counted";
+
+    /// <summary>The tip on the count in the panel.</summary>
+    public const string BoardSubtasksStored = "Counts the subtasks Sindri has stored. Older ones can be missing.";
+
     /// <summary>The foot of the panel's subtask list.</summary>
     public const string BoardSubtasksStay = "When all are done, the card says so. You move it yourself.";
 
@@ -18,7 +24,7 @@ internal static partial class Labels
 
     /// <summary>The count with the time it was read.</summary>
     /// <param name="count">The count.</param>
-    /// <param name="time">The time, HH:mm.</param>
+    /// <param name="time">The time, HH:mm, with its date when it is not today.</param>
     /// <returns>"3 of 5 done · as of 10:01".</returns>
     internal static string BoardSubtasksAsOf(string count, string time) => $"{count} · as of {time}";
 

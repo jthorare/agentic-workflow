@@ -101,7 +101,7 @@ public sealed class LinearWorkOnceTests
     }
 
     [Fact]
-    public async Task Show_more_focuses_the_first_new_row_the_list_draws_and_none_when_the_card_has_them_all()
+    public async Task Show_more_focuses_the_first_new_row_and_on_a_last_page_the_card_row_that_has_them_all()
     {
         _f.Server.LinearIssuesFor = query => query.Group == "teams" ? LinearFixture.Nothing("teams")
             : query.After switch
@@ -112,13 +112,14 @@ public sealed class LinearWorkOnceTests
             };
         Card("ENG-77", "ENG-79");
         var work = await _f.Shown(Token);
-        var asked = new List<string>();
-        work.FocusRequested += (_, e) => asked.Add(e.ItemId);
+        var asked = new List<(string, bool)>();
+        work.FocusRequested += (_, e) => asked.Add((e.ItemId, e.KeepPlace));
 
         await work.ShowMore();
         await work.ShowMore();
 
-        Assert.Equal(["ENG-78"], asked, StringComparer.Ordinal);
+        Assert.Equal([("ENG-78", false), ("ENG-79", true)], asked);
+        Assert.Equal("PR #2071 waiting on you", work.StripRows.Single(static r => r.Key == "ENG-77").PrText);
     }
 
     [Theory]
@@ -162,6 +163,26 @@ public sealed class LinearWorkOnceTests
         group.Toggle();
 
         Assert.Equal(["ENG-6"], Listed(work), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Show_fewer_drops_a_selection_the_folded_group_no_longer_draws()
+    {
+        Card("ENG-1", "ENG-2", "ENG-3", "ENG-4", "ENG-5", "ENG-99");
+        var work = await _f.Shown(Token);
+        var group = Assert.Single(work.StripGroups);
+        group.Toggle();
+        for (var i = 0; i < 6; i++)
+        {
+            work.Move(1);
+        }
+
+        Assert.Equal("ENG-99", work.SelectedKey);
+
+        group.Toggle();
+
+        Assert.Null(work.SelectedKey);
+        Assert.False(work.OpenSelected());
     }
 
     [Fact]
