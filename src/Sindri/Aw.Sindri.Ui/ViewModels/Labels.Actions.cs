@@ -217,6 +217,13 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
+        ["ImportMission"] = "Import mission",
+        ["ApproveMission"] = "Approve mission",
+        ["SetMissionMerge"] = "Set who merges",
+        ["PauseMission"] = "Pause mission",
+        ["ResumeMission"] = "Resume mission",
+        ["CancelMission"] = "Cancel mission",
+        ["RetryMissionStage"] = "Retry mission stage",
     }.Concat(WakeActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>

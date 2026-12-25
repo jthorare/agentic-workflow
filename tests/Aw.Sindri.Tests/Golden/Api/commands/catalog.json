@@ -3136,7 +3136,7 @@
       "terminal": false,
       "method": "PUT",
       "route": "/sindri/missions/{id}/merge",
-      "cli": "sindri mission merge <id> (--stage <stage> | --wave <n>) (--on-its-own | --needs-me) --version <n>",
+      "cli": "sindri mission merge <id> [--stage <stage>] [--wave <n>] [--on-its-own] [--needs-me] --version <n>",
       "ui": "pending:W26",
       "destructive": false,
       "readsViews": false,
