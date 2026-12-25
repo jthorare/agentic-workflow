@@ -98,6 +98,35 @@ public sealed class LauncherAttendedSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sandboxed_resume_of_a_session_from_the_checkout_is_refused_and_not_started_elsewhere()
+    {
+        var (request, _) = await Open();
+
+        var result = await Make(_sandbox).Launch(request with { Mode = LaunchMode.Resume, Resume = Core.Ids.SessionId.From("0b6f5f1e-0000-4000-8000-000000000000") }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.LaunchNoSession.Code, Assert.IsType<FailedLaunch>(result).Error.Code);
+        Assert.Empty(_host.Started);
+    }
+
+    [Fact]
+    public async Task A_sandboxed_resume_is_given_the_earlier_opens_folder_and_its_branches()
+    {
+        var (request, repo) = await Open();
+        const string earlier = "LCH-0000000000000000000000000000000e";
+        var folder = Path.Combine(repo.Path, ".claude", "worktrees", "sindri-open-" + earlier);
+        _ = await repo.Git("worktree", "add", "-q", "-b", $"sindri/open/{earlier}/work", folder);
+        var resume = request with { Mode = LaunchMode.Resume, Resume = Core.Ids.SessionId.From("0b6f5f1e-0000-4000-8000-000000000000"), Worktree = folder };
+
+        _ = Assert.IsType<StartedLaunch>(await Make(_sandbox).Launch(resume, TestContext.Current.CancellationToken));
+
+        // the plan is keyed by this path (its transcripts folder among them), and the session may write the refs its branch is under
+        var prepared = Assert.Single(_sandbox.Prepared).Request;
+        Assert.Equal(folder, prepared.Worktree);
+        Assert.Equal(folder, _host.Started[0].WorkDir);
+        Assert.Equal("sindri/open/" + earlier, AttendedOpen.RunNamespace(prepared));
+    }
+
+    [Fact]
     public async Task Without_a_sandbox_registered_an_attended_open_runs_in_the_checkout_as_before()
     {
         var (request, repo) = await Open();
