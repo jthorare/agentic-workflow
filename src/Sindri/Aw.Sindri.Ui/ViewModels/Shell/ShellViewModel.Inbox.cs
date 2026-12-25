@@ -84,6 +84,7 @@ internal sealed partial class ShellViewModel
                 _ = inbox.OpenPrLink(uri);
             }
         };
+        inbox.RunRequested += (_, e) => OpenNeedsYouRow(e.RowId);
         inbox.ItemRequested += (_, e) =>
         {
             if (NeedsYou.Row(e.RowId)?.ItemLink is { } link)
