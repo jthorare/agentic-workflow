@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
@@ -15,7 +16,23 @@ internal sealed class ReviewHeadReads(TimeProvider clock)
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
 
     private readonly Channel<ReviewHeadAsk> _wanted = Channel.CreateBounded<ReviewHeadAsk>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+    private readonly ConcurrentDictionary<string, bool> _refusedRepos = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _next = DateTimeOffset.MinValue;   // only the one reader reads and writes it
+
+    /// <summary>Whether the last background forge read was refused for <paramref name="repo"/> (SND-FORGE-005).</summary>
+    /// <param name="repo">owner/name.</param>
+    /// <returns>True when the repo was refused and has not answered since.</returns>
+    internal bool IsRefused(string repo) => _refusedRepos.ContainsKey(repo);
+
+    /// <summary>Records that the forge refused <paramref name="repo"/> (SND-FORGE-005).</summary>
+    /// <param name="repo">owner/name.</param>
+    /// <returns>True when <paramref name="repo"/> was not already marked refused.</returns>
+    internal bool MarkRefused(string repo) => _refusedRepos.TryAdd(repo, value: true);
+
+    /// <summary>Clears any refusal recorded for <paramref name="repo"/> after a forge read succeeds.</summary>
+    /// <param name="repo">owner/name.</param>
+    /// <returns>True when <paramref name="repo"/> had been marked refused.</returns>
+    internal bool ClearRefused(string repo) => _refusedRepos.TryRemove(repo, out _);
 
     /// <summary>Asks for the PRs' CI. It returns at once.</summary>
     /// <param name="pulls">The PRs; none asks nothing.</param>

@@ -140,8 +140,9 @@ internal static partial class Labels
     internal static string ReviewsCommentsName(int count) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "comment" : "comments")}");
 
-    /// <summary>A row's tooltip: the two facts it has no column for.</summary>
-    internal static string ReviewsDetailTip(string required, string doc) => $"Required checks: {required} · {doc}";
+    /// <summary>A row's tooltip: the two facts it has no column for, plus why its summary wasn't read when named.</summary>
+    internal static string ReviewsDetailTip(string required, string doc, string? notReadReason = null) =>
+        string.IsNullOrWhiteSpace(notReadReason) ? $"Required checks: {required} · {doc}" : $"{notReadReason} · Required checks: {required} · {doc}";
 
     /// <summary>The library errors sheet's title.</summary>
     internal const string LibrarySheetTitle = "Library errors";

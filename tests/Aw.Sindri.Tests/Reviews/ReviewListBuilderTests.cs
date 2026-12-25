@@ -208,6 +208,38 @@ public sealed class ReviewListBuilderTests
     }
 
     [Fact]
+    public void An_unread_row_carries_the_reason_its_repo_was_not_read_and_a_read_row_does_not()
+    {
+        var parts = ReviewListBuilder.Build(
+            Login,
+            [Pull("acme/locked", number: 1, requested: [Login]), Pull("acme/locked", number: 2, requested: [Login]), Pull("acme/api", number: 3, requested: [Login])],
+            p => p.Number == 2 ? new ReviewSummary(Head, ReviewCi.Pass, RequiredOpen: 0, Day) : null,
+            static _ => null,
+            static repo => string.Equals(repo, "acme/locked", StringComparison.Ordinal) ? ReviewListBuilder.RefusedReason("github:work", repo) : null);
+
+        var rows = parts.Groups[0].Sections.SelectMany(static s => s.Rows).ToDictionary(static r => r.Number);
+        Assert.Equal((ReviewCi.NotRead, ReviewRequiredState.NotRead, "GitHub refused github:work for acme/locked"), (rows[1].Ci, rows[1].RequiredState, rows[1].NotReadReason));
+        Assert.Null(rows[2].NotReadReason);
+        Assert.Null(rows[3].NotReadReason);
+    }
+
+    [Fact]
+    public void A_row_without_a_head_carries_no_reason_because_nothing_would_clear_it()
+    {
+        var parts = ReviewListBuilder.Build(Login, [Pull("acme/locked", requested: [Login], head: null)], static _ => null, static _ => null, static _ => "GitHub refused acme/locked");
+
+        Assert.Null(Assert.Single(parts.Groups[0].Sections[0].Rows).NotReadReason);
+    }
+
+    [Fact]
+    public void Refused_reason_names_the_connection_when_known_and_omits_it_when_absent()
+    {
+        Assert.Equal("GitHub refused github:work for acme/locked", ReviewListBuilder.RefusedReason("github:work", "acme/locked"));
+        Assert.Equal("GitHub refused acme/locked", ReviewListBuilder.RefusedReason(connection: null, "acme/locked"));
+        Assert.Equal("GitHub refused acme/locked", ReviewListBuilder.RefusedReason("  ", "acme/locked"));
+    }
+
+    [Fact]
     public void The_library_line_has_four_states()
     {
         Assert.Equal("Library: reading…", ReviewLibrary.From(new ReviewLibraryFacts(Reading: true, 0, 0, [])).Text);

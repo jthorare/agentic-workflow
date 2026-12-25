@@ -229,4 +229,33 @@ public sealed class ReviewsPageTests
 
         Assert.Equal("Review requests show here once Sindri reads requested reviewers.", page.Notice);
     }
+
+    [Fact]
+    public async Task A_refused_repo_reason_shows_once_above_the_list_and_in_the_rows_tooltip()
+    {
+        var reason = "GitHub refused github:work for acme/web";
+        var list = Golden("some");
+        list["groups"]![0]!["sections"]![1]!["rows"]![0]!["notReadReason"] = reason;
+        list["groups"]![1]!["sections"]![1]!["rows"]![0]!["notReadReason"] = reason;
+        _f.Serve(list);
+
+        var page = await _f.Shown(Token);
+
+        Assert.True(page.HasNotReadReasons);
+        Assert.Equal([reason], page.NotReadReasons, StringComparer.Ordinal);
+        Assert.StartsWith(reason, page.Groups[0].Sections[1].Rows[0].DetailTip, StringComparison.Ordinal);
+        Assert.DoesNotContain("GitHub refused", page.Groups[0].Sections[0].Rows[0].DetailTip, StringComparison.Ordinal);
+        Assert.Contains(reason, page.Groups[0].Sections[1].Rows[0].AutomationName, StringComparison.Ordinal);   // J/K and a screen reader say it too
+
+        await page.HideRepo(page.Groups[0].Sections[1].Rows[0].Repo);
+        Assert.False(page.HasNotReadReasons);
+        await page.UnhideRepo(page.Groups[0].Sections[1].Rows[0].Repo);
+        Assert.Equal([reason], page.NotReadReasons, StringComparer.Ordinal);
+
+        _f.Serve("some");
+        await page.Refresh(Url, Token);
+
+        Assert.False(page.HasNotReadReasons);
+        Assert.Empty(page.NotReadReasons);
+    }
 }

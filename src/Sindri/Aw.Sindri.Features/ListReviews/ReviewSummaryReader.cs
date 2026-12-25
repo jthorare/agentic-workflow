@@ -30,19 +30,20 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The summary by repo and number; a PR with none is left out.</returns>
     internal Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, CancellationToken cancellationToken) =>
-        Read(pulls, review, static () => { }, cancellationToken);
+        Read(pulls, review, static () => { }, reads: null, cancellationToken);
 
     /// <summary>Reads or builds the summary of each PR, and says which writes changed something.</summary>
     /// <param name="pulls">The PRs the list shows.</param>
     /// <param name="review">The approved profile's review block, or null.</param>
-    /// <param name="changed">Called after each stored summary that differs from the one before it, from any thread.</param>
+    /// <param name="changed">Called after each stored summary or repo refusal state that differs from before, from any thread.</param>
+    /// <param name="reads">Records refused repos (SND-FORGE-005) and clears them once a forge read succeeds, or null.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The summary by repo and number; a PR with none is left out.</returns>
-    internal async Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, Action changed, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyDictionary<(string Repo, int Number), ReviewSummary>> Read(IReadOnlyList<ReviewPull> pulls, PrReviewSettings? review, Action changed, ReviewHeadReads? reads, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pulls);
         ConcurrentDictionary<(string Repo, int Number), ReviewSummary> found = new();
-        var pass = new Pass(review, changed);
+        var pass = new Pass(review, changed, reads);
         await Parallel.ForEachAsync(pulls, new ParallelOptions { MaxDegreeOfParallelism = MaxHeadsAtOnce, CancellationToken = cancellationToken }, async (pull, ct) =>
         {
             if (ReviewPullRef.TryParse(pull.Repo, pull.Number) is not { } reference)
@@ -86,13 +87,11 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         }
 
         // why: the stored record's head can lag the forge's; the summary is saved under the forge's head, so look there before reading the files
-        if (!string.Equals(view.Value.HeadSha, head, StringComparison.OrdinalIgnoreCase))
+        (stored, var current) = await AtForgeHead(reference, head, view.Value.HeadSha, stored, cancellationToken).ConfigureAwait(false);
+        if (current is not null)
         {
-            stored = await Stored(reference, view.Value.HeadSha, cancellationToken).ConfigureAwait(false);
-            if (Settled(stored) is { } current)
-            {
-                return current;
-            }
+            pass.Succeeded(pull.Repo);
+            return current;
         }
 
         var files = await forge.Files(link, cancellationToken).ConfigureAwait(false);
@@ -107,16 +106,25 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         return summary;
     }
 
+    private async ValueTask<(ReviewSummary? Stored, ReviewSummary? Hit)> AtForgeHead(ReviewPullRef reference, string head, string forgeHead, ReviewSummary? stored, CancellationToken cancellationToken)
+    {
+        if (string.Equals(forgeHead, head, StringComparison.OrdinalIgnoreCase))
+        {
+            return (stored, null);
+        }
+
+        var moved = await Stored(reference, forgeHead, cancellationToken).ConfigureAwait(false);
+        return (moved, Settled(moved));
+    }
+
     private async ValueTask Save(ReviewPullRef reference, ReviewSummary summary, ReviewSummary? stored, Pass pass, CancellationToken cancellationToken)
     {
         var written = await cache.Write(reference, summary, cancellationToken).ConfigureAwait(false);
-        if (written.IsSuccess && stored != summary with { At = stored?.At ?? summary.At })   // the time alone changes at each read of running CI
-        {
-            pass.Changed();
-        }
+        var differs = written.IsSuccess && stored != summary with { At = stored?.At ?? summary.At };   // the time alone changes at each read of running CI
+        pass.Succeeded($"{reference.Owner}/{reference.Repo}", differs);
     }
 
-    // why: until the list can show a refused repo (#3100), the log is the only place a token without pull request access is visible
+    // why: logs once per refused repo per pass; ReviewHeadReads carries the refusal to the list (#3132)
     private ReviewSummary? Failed(Pass pass, Error error, string repo)
     {
         if (pass.Failed(error, repo))
@@ -177,7 +185,7 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
     };
 
     // why: one forge failure stops every later head read of the same call, whichever worker saw it
-    private sealed class Pass(PrReviewSettings? review, Action changed)
+    private sealed class Pass(PrReviewSettings? review, Action changed, ReviewHeadReads? reads)
     {
         private readonly ConcurrentDictionary<string, bool> _refusedRepos = new(StringComparer.OrdinalIgnoreCase);
         private int _stopped;
@@ -188,6 +196,15 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
 
         internal bool MayRead(string repo) => Volatile.Read(ref _stopped) == 0 && !_refusedRepos.ContainsKey(repo);
 
+        // why: one change per PR, whether it is the stored summary, the repo that answers again, or both
+        internal void Succeeded(string repo, bool stored = false)
+        {
+            if (reads?.ClearRefused(repo) == true || stored)
+            {
+                Changed();
+            }
+        }
+
         // why: a missing PR is only that PR's problem; a repo the forge turns away is only that repo's; a bad credential, a rate limit or an unreachable forge would hit every later PR too
         // returns true only for the first refusal of a repo in this pass
         internal bool Failed(Error error, string repo)
@@ -195,6 +212,11 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
             // SSO (SND-FORGE-006) is the repo's organization turning the token away: the same reach as a repo refusal
             if (error.Code == SindriErrors.ForgeRepoRefused.Code || error.Code == SindriErrors.ForgeSsoRequired.Code)
             {
+                if (reads?.MarkRefused(repo) == true)
+                {
+                    Changed();
+                }
+
                 return _refusedRepos.TryAdd(repo, value: true);
             }
 

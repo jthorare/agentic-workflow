@@ -21,6 +21,7 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="Decision">"approved" or "changes" from the reviewers' verdicts; null when none gave one.</param>
 /// <param name="HeadSha">The PR's head commit; null from a Sindri that predates it or when the record has none.</param>
 /// <param name="RequiredState">"counted", "noneNamed" (the project names no checks) or "notRead" (no summary yet).</param>
+/// <param name="NotReadReason">Why the row's summary was not read (for example, GitHub refused the repo); null when none.</param>
 internal sealed record ReviewRowView(
     string Repo,
     int Number,
@@ -41,4 +42,5 @@ internal sealed record ReviewRowView(
     IReadOnlyList<string>? Labels = null,
     int? CommentCount = null,
     string? Decision = null,
-    string? HeadSha = null);
+    string? HeadSha = null,
+    string? NotReadReason = null);

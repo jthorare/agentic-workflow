@@ -15983,7 +15983,7 @@ Aw.Sindri.Core.Reviews.ReviewRow.Ci.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.ClaimsDoc.get -> bool
 Aw.Sindri.Core.Reviews.ReviewRow.ClaimsDoc.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewRow!
-Aw.Sindri.Core.Reviews.ReviewRow.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Draft, out System.DateTimeOffset OpenedAt, out System.DateTimeOffset LastActivity, out Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, out string? WaitingText, out int? NewCommits, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out string! RequiredState, out string? RequiredText, out bool ClaimsDoc, out string! Href, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out int? CommentCount, out string? Decision, out string? HeadSha) -> void
+Aw.Sindri.Core.Reviews.ReviewRow.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Draft, out System.DateTimeOffset OpenedAt, out System.DateTimeOffset LastActivity, out Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, out string? WaitingText, out int? NewCommits, out Aw.Sindri.Core.Reviews.ReviewCi Ci, out int? RequiredOpen, out string! RequiredState, out string? RequiredText, out bool ClaimsDoc, out string! Href, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out int? CommentCount, out string? Decision, out string? HeadSha, out string? NotReadReason) -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewRow.Draft.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Equals(Aw.Sindri.Core.Reviews.ReviewRow? other) -> bool
@@ -16013,7 +16013,7 @@ Aw.Sindri.Core.Reviews.ReviewRow.RequiredState.get -> string!
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredState.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredText.get -> string?
 Aw.Sindri.Core.Reviews.ReviewRow.RequiredText.init -> void
-Aw.Sindri.Core.Reviews.ReviewRow.ReviewRow(string! Repo, int Number, string! Title, string! Author, bool Draft, System.DateTimeOffset OpenedAt, System.DateTimeOffset LastActivity, Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, string? WaitingText, int? NewCommits, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, string! RequiredState, string? RequiredText, bool ClaimsDoc, string! Href, System.Collections.Generic.IReadOnlyList<string!>! Labels, int? CommentCount, string? Decision, string? HeadSha = null) -> void
+Aw.Sindri.Core.Reviews.ReviewRow.ReviewRow(string! Repo, int Number, string! Title, string! Author, bool Draft, System.DateTimeOffset OpenedAt, System.DateTimeOffset LastActivity, Aw.Sindri.Core.Reviews.ReviewWaitingKind? Waiting, string? WaitingText, int? NewCommits, Aw.Sindri.Core.Reviews.ReviewCi Ci, int? RequiredOpen, string! RequiredState, string? RequiredText, bool ClaimsDoc, string! Href, System.Collections.Generic.IReadOnlyList<string!>! Labels, int? CommentCount, string? Decision, string? HeadSha = null, string? NotReadReason = null) -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Title.get -> string!
 Aw.Sindri.Core.Reviews.ReviewRow.Title.init -> void
 Aw.Sindri.Core.Reviews.ReviewRow.Waiting.get -> Aw.Sindri.Core.Reviews.ReviewWaitingKind?
@@ -16145,7 +16145,7 @@ static Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.operator !=(Aw.Sindri.Core.Rev
 static Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.operator ==(Aw.Sindri.Core.Reviews.ReviewFactsSnapshot? left, Aw.Sindri.Core.Reviews.ReviewFactsSnapshot? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewLibrary.operator !=(Aw.Sindri.Core.Reviews.ReviewLibrary? left, Aw.Sindri.Core.Reviews.ReviewLibrary? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewLibrary.operator ==(Aw.Sindri.Core.Reviews.ReviewLibrary? left, Aw.Sindri.Core.Reviews.ReviewLibrary? right) -> bool
-static Aw.Sindri.Core.Reviews.ReviewListBuilder.Build(string! login, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>! pulls, System.Func<Aw.Sindri.Core.Reviews.ReviewPull!, Aw.Sindri.Core.Reviews.ReviewSummary?>! summaryOf, System.Func<string!, Aw.Sindri.Core.Reviews.ReviewProjectName?>! projectOf) -> Aw.Sindri.Core.Reviews.ReviewListParts!
+static Aw.Sindri.Core.Reviews.ReviewListBuilder.Build(string! login, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>! pulls, System.Func<Aw.Sindri.Core.Reviews.ReviewPull!, Aw.Sindri.Core.Reviews.ReviewSummary?>! summaryOf, System.Func<string!, Aw.Sindri.Core.Reviews.ReviewProjectName?>! projectOf, System.Func<string!, string?>? notReadReasonOf = null) -> Aw.Sindri.Core.Reviews.ReviewListParts!
 static Aw.Sindri.Core.Reviews.ReviewListBuilder.Classify(string! login, Aw.Sindri.Core.Reviews.ReviewPull! pull) -> Aw.Sindri.Core.Reviews.ReviewWait?
 static Aw.Sindri.Core.Reviews.ReviewListParts.operator !=(Aw.Sindri.Core.Reviews.ReviewListParts? left, Aw.Sindri.Core.Reviews.ReviewListParts? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewListParts.operator ==(Aw.Sindri.Core.Reviews.ReviewListParts? left, Aw.Sindri.Core.Reviews.ReviewListParts? right) -> bool

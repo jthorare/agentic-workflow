@@ -23,9 +23,9 @@ public sealed class ListReviewsServiceTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ListReviewsService Service()
+    private ListReviewsService Service(ReviewHeadReads? heads = null)
     {
-        var summaries = new StoredReviewSummaries(new NoSummaries(), new ReviewHeadReads(_v.Slice.Clock));
+        var summaries = new StoredReviewSummaries(new NoSummaries(), heads ?? new ReviewHeadReads(_v.Slice.Clock));
         return new ListReviewsService(_v.Slice.Profiles, _facts, new FakeReviewProjects(), summaries, new ReviewAccountReader(_account, _forge), _v.Progress, _v.Slice.Clock);
     }
 
@@ -64,6 +64,23 @@ public sealed class ListReviewsServiceTests
         var result = await Service().Handle(new ListReviewsRequest(), Token);
 
         Assert.Equal(offered ? ["acme/app"] : null, result.Value.Unread);
+    }
+
+    [Fact]
+    public async Task A_refused_repo_sets_the_not_read_reason_on_its_unread_rows_and_not_on_other_repos()
+    {
+        var heads = new ReviewHeadReads(_v.Slice.Clock);
+        _ = heads.MarkRefused("acme/locked");
+        _ = _facts.With(new ReviewFactsSnapshot(
+            [ReviewPulls.Pull(repo: "acme/locked", number: 1, author: "joi-example"), ReviewPulls.Pull(repo: "acme/api", number: 2, author: "joi-example")],
+            Github: null,
+            new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
+
+        var result = await Service(heads).Handle(new ListReviewsRequest(), Token);
+
+        var rows = result.Value.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows).ToDictionary(static r => r.Repo, StringComparer.Ordinal);
+        Assert.Equal((ReviewRequiredState.NotRead, "GitHub refused github:work for acme/locked"), (rows["acme/locked"].RequiredState, rows["acme/locked"].NotReadReason));
+        Assert.Equal((ReviewRequiredState.NotRead, null), (rows["acme/api"].RequiredState, rows["acme/api"].NotReadReason));
     }
 
     private sealed class NoSummaries : IReviewSummaries

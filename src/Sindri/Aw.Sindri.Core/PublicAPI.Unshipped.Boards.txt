@@ -703,3 +703,6 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnu
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Reviews.ReviewRow.NotReadReason.get -> string?
+Aw.Sindri.Core.Reviews.ReviewRow.NotReadReason.init -> void
+static Aw.Sindri.Core.Reviews.ReviewListBuilder.RefusedReason(string? connection, string! repo) -> string!

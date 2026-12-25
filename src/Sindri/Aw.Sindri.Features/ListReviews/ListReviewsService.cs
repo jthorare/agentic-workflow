@@ -54,7 +54,7 @@ internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFact
         }
 
         return who.Value.Login is { } login && !string.IsNullOrWhiteSpace(login)
-            ? await Rows(login, profile?.Review, snapshot, header, cancellationToken).ConfigureAwait(false)
+            ? await Rows(login, profile?.Review, snapshot, header with { Connection = who.Value.Connection }, cancellationToken).ConfigureAwait(false)
             : await LoginPrompt(header, who.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -69,7 +69,12 @@ internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFact
         var shown = snapshot.Pulls.Where(p => ReviewListBuilder.Classify(login, p) is not null || string.Equals(p.Author, login, StringComparison.OrdinalIgnoreCase)).ToList();
         var summary = await summaries.Read(shown, review, cancellationToken).ConfigureAwait(false);
         var names = await projects.Names(cancellationToken).ConfigureAwait(false);
-        var parts = ReviewListBuilder.Build(login, snapshot.Pulls, p => summary.GetValueOrDefault((p.Repo, p.Number)), repo => ProjectOf(review, names.IsError ? null : names.Value, repo));
+        var parts = ReviewListBuilder.Build(
+            login,
+            snapshot.Pulls,
+            p => summary.GetValueOrDefault((p.Repo, p.Number)),
+            repo => ProjectOf(review, names.IsError ? null : names.Value, repo),
+            repo => summaries.IsRefused(repo) ? ReviewListBuilder.RefusedReason(header.Connection, repo) : null);
         return new ListReviewsResponse(status.Current.AsOf, login, LoginPrompt: null, parts.Notice, header.Freshness, header.Stale, header.Library, parts.WaitingCount, parts.Groups, parts.Empty, Connect: null)
         {
             Unread = snapshot.Github is null && snapshot.Unread.Count > 0 ? snapshot.Unread : null,
@@ -83,7 +88,7 @@ internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFact
         return entry is not null && names is not null && names.TryGetValue(entry.Project, out var name) ? new ReviewProjectName(entry.Project, name) : null;
     }
 
-    private sealed record Header(IReadOnlyList<ProjectFreshnessRow> Freshness, ReviewStale? Stale, ReviewLibrary Library)
+    private sealed record Header(IReadOnlyList<ProjectFreshnessRow> Freshness, ReviewStale? Stale, ReviewLibrary Library, string? Connection = null)
     {
         internal static Header Of(ReviewFactsSnapshot snapshot, DateTimeOffset now) =>
             new(snapshot.Github is { } github ? [ReviewFreshness.Row(github, now)] : [], snapshot.Github is { } source ? ReviewFreshness.Stale(source) : null, ReviewLibrary.From(snapshot.Library));

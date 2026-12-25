@@ -34,7 +34,7 @@ internal sealed partial class ReviewHeadHost(ReviewHeadReads asked, ReviewSummar
         var changed = 0;
         try
         {
-            _ = await reader.Read(ask.Pulls, ask.Review, () => Interlocked.Increment(ref changed), stoppingToken).ConfigureAwait(false);
+            _ = await reader.Read(ask.Pulls, ask.Review, () => Interlocked.Increment(ref changed), asked, stoppingToken).ConfigureAwait(false);
         }
         finally
         {

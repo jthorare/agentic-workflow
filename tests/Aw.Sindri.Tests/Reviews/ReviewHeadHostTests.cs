@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
@@ -92,6 +93,33 @@ public sealed class ReviewHeadHostTests
         await new ReviewCiSignal(_h.Held, _h.Store, _h.Events, _h.Clock).Changed(1, Token);
 
         Assert.Empty(Signals);
+    }
+
+    [Fact]
+    public async Task A_refused_repo_is_one_change_when_refused_and_one_when_it_answers()
+    {
+        var forge = new FakePullRequests(["github.com"]);
+        forge.GetFailuresByRepo["acme/locked"] = SindriErrors.ForgeRepoRefused.With("AW-FORGE-009: Resource not accessible");
+        var locked = ReviewPulls.Pull(repo: "acme/locked", number: 1, url: "https://github.com/acme/locked/pull/1");
+        var asked = new ReviewHeadReads(_h.Clock);
+        var reader = new ReviewSummaryReader(new KeptSummaries(), forge, _h.Clock, new ListLogger<ReviewSummaryReader>());
+
+        Assert.Equal(1, await Changes());
+        Assert.True(asked.IsRefused("acme/locked"));
+        Assert.Equal(0, await Changes());
+
+        _ = forge.GetFailuresByRepo.Remove("acme/locked");
+        forge.Add(new PullRepo("github.com", "acme", "locked"), "feat/x", ReviewPulls.Head).Checks = Checks(PullChecksState.Passing, "success");
+
+        Assert.Equal(1, await Changes());   // the stored summary and the repo answering again are one change
+        Assert.False(asked.IsRefused("acme/locked"));
+
+        async Task<int> Changes()
+        {
+            var changes = 0;
+            _ = await reader.Read([locked], review: null, () => Interlocked.Increment(ref changes), asked, Token);
+            return changes;
+        }
     }
 
     [Fact]

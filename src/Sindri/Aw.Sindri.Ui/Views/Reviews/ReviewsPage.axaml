@@ -44,6 +44,16 @@
       <Button x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
     </Grid>
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
+    <ItemsControl x:Name="ReviewsNotReadReasons" ItemsSource="{Binding NotReadReasons}" IsVisible="{Binding HasNotReadReasons}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.XS}" Margin="0,0,0,4">
+            <icons:StateIcon Glyph="Warning" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <Grid x:Name="ReviewsStale" ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />

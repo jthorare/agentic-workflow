@@ -237,6 +237,7 @@ internal sealed partial class ReviewsPageViewModel
         // the heading that was moved keeps its controls, so keyboard focus stays on it
         Patch.To(Repos, shown, stays is not null && _repos.TryGetValue(FoldKey(stays), out var held) ? held : null);
         Patch.To(HiddenRepos, [.. _hidden.Order(StringComparer.OrdinalIgnoreCase)]);
+        NotReadReasons = [.. rows.Where(r => IsShown(r.Repo)).Select(static r => r.NotReadReason).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         BoardEmptyText = Groups.Count > 0 && rows.Count == 0 ? (SelectedBoard == ReviewBoard.NeedsMyReview ? Labels.ReviewsBoardNeedsEmpty : Labels.ReviewsBoardMineEmpty) : string.Empty;
         OnChanged(nameof(ShowBoardEmpty));
         OnChanged(nameof(ShowQueue));

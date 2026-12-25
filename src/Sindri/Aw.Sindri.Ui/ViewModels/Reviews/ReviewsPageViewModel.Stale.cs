@@ -8,6 +8,25 @@ internal sealed partial class ReviewsPageViewModel
     /// <summary>The stale line's error code, for its tooltip; null for none.</summary>
     public string? StaleDetail { get; private set => Set(ref field, value); }
 
+    /// <summary>Each distinct reason a row of the queue shown has no CI or required checks, once above the list.</summary>
+    public IReadOnlyList<string> NotReadReasons
+    {
+        get;
+        private set
+        {
+            if (field.SequenceEqual(value, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(HasNotReadReasons));
+        }
+    } = [];
+
+    /// <summary>True when at least one unread row names why its summary wasn't read.</summary>
+    public bool HasNotReadReasons => NotReadReasons.Count > 0;
+
     // An empty cache only proves there are no PRs after a successful GitHub read.
     private void ShowReadState(ReviewList list, int groupCount)
     {

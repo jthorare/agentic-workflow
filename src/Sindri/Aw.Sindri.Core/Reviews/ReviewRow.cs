@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Core.Reviews;
 
 /// <summary>One PR on the Reviews list (PR review page spec §6.1).</summary>
@@ -21,6 +23,7 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="CommentCount">The PR's comments and review comments together; null when unknown.</param>
 /// <param name="Decision">One of <see cref="ReviewDecision"/>: "approved" or "changes" from the reviewers' latest verdicts; null when no reviewer gave one.</param>
 /// <param name="HeadSha">The PR's head commit, so the app can flag a PR whose head moved since the viewer opened it (#5525 R2); null when the record has none.</param>
+/// <param name="NotReadReason">Why the row's summary was not read (for example, GitHub refused the repo); omitted on the wire when null.</param>
 public sealed record ReviewRow(
     string Repo,
     int Number,
@@ -41,4 +44,5 @@ public sealed record ReviewRow(
     IReadOnlyList<string> Labels,
     int? CommentCount,
     string? Decision,
-    string? HeadSha = null);
+    string? HeadSha = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NotReadReason = null);

@@ -99,6 +99,9 @@ internal sealed class ReviewRowViewModel : ObservableObject
     /// <summary>The row's screen-reader name: title, ref, waiting, author, age, CI, required and doc in one line.</summary>
     public string AutomationName { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Why the row's CI and required checks were not read; null when nothing says why.</summary>
+    internal string? NotReadReason { get; private set; }
+
     /// <summary>The PR's head commit as last served; null when the record has none.</summary>
     internal string? HeadSha { get; private set; }
 
@@ -157,10 +160,11 @@ internal sealed class ReviewRowViewModel : ObservableObject
         WaitingChip = row.WaitingText;
         IsDraft = row.Draft;
         ShowReview(row);
-        DetailTip = Labels.ReviewsDetailTip(Required, Doc);
+        NotReadReason = row.NotReadReason;
+        DetailTip = Labels.ReviewsDetailTip(Required, Doc, NotReadReason);
         AutomationName = string.Join(
             ", ",
-            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc, IsUpdated ? Labels.ReviewsUpdatedName : null }.Where(p => p is not null));
+            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", NotReadReason, HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc, IsUpdated ? Labels.ReviewsUpdatedName : null }.Where(p => p is not null));
     }
 
     private string? LabelsName() => HasLabels ? Labels.ReviewsLabelsName(LabelNames) : null;

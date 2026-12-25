@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -71,10 +73,10 @@ public sealed class ReviewsPageViewTests : FrameHost
     [Fact]
     public Task No_repo_read_draws_the_reason_and_a_button_that_reads_the_repo() => OnUi(async () =>
     {
-        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
-        list["freshness"] = new System.Text.Json.Nodes.JsonArray();
-        list["unread"] = new System.Text.Json.Nodes.JsonArray("acme/app");
-        Server.ReviewsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+        var list = JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
+        list["freshness"] = new JsonArray();
+        list["unread"] = new JsonArray("acme/app");
+        Server.ReviewsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
         var (window, _) = await OnReviews();
 
         Assert.True(Visible(window, "ReviewsEmpty"));
@@ -88,11 +90,11 @@ public sealed class ReviewsPageViewTests : FrameHost
     public Task At_900_px_a_refused_repo_is_said_in_full_inside_the_empty_page() => OnUi(async () =>
     {
         const string Fix = "Context is written in flow style or holds a single value, not a block map (fix: write context.sources.github as a block, or add the repo to it by hand)";
-        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
-        list["freshness"] = new System.Text.Json.Nodes.JsonArray();
-        list["unread"] = new System.Text.Json.Nodes.JsonArray("acme/app");
-        Server.ReviewsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
-        Server.ReadPullsAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.BadRequest, "SND-PROFILE-001", Fix);
+        var list = JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
+        list["freshness"] = new JsonArray();
+        list["unread"] = new JsonArray("acme/app");
+        Server.ReviewsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+        Server.ReadPullsAnswer = RouteAnswer.Problem(HttpStatusCode.BadRequest, "SND-PROFILE-001", Fix);
         var (window, _) = await OnReviews();
         window.Width = 900;
 
@@ -311,5 +313,21 @@ public sealed class ReviewsPageViewTests : FrameHost
         Settle(window);
 
         Assert.Equal("acme/web acme/api", string.Join(' ', shell.Reviews.Repos.Select(r => r.Repo)));
+    });
+
+    [Fact]
+    public Task A_refused_repo_reason_draws_once_above_the_queue() => OnUi(async () =>
+    {
+        var reason = "GitHub refused github:work for acme/web";
+        var list = JsonNode.Parse(GoldenFiles.Api("reviews", "some"))!;
+        list["groups"]![0]!["sections"]![1]!["rows"]![0]!["notReadReason"] = reason;
+        list["groups"]![1]!["sections"]![1]!["rows"]![0]!["notReadReason"] = reason;
+        Server.ReviewsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+
+        var (window, _) = await OnReviews();
+
+        Assert.True(Visible(window, "ReviewsNotReadReasons"));
+        var lines = Named<ItemsControl>(window, "ReviewsNotReadReasons").GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text);
+        Assert.Equal([reason], lines, StringComparer.Ordinal);
     });
 }

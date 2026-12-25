@@ -44,6 +44,11 @@ internal sealed class StoredReviewSummaries(IReviewSummaries cache, ReviewHeadRe
         return found;
     }
 
+    /// <summary>Whether the last background forge read was refused for <paramref name="repo"/> (SND-FORGE-005).</summary>
+    /// <param name="repo">owner/name.</param>
+    /// <returns>True when the repo was refused and has not answered since.</returns>
+    internal bool IsRefused(string repo) => behind.IsRefused(repo);
+
     // why: an older head's CI under the new head's row would say green or red for a commit nobody has checked
     private async ValueTask<ReviewSummary?> OfHead(ReviewPull pull, ReviewPullRef reference, CancellationToken cancellationToken)
     {
