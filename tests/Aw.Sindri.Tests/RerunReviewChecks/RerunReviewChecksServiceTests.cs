@@ -18,15 +18,16 @@ public sealed class RerunReviewChecksServiceTests : IDisposable
     private static readonly string _head = new('a', 40);
     private readonly SliceHarness _h = new();
     private readonly FakePullRequests _forge = new(["github.com"]) { RerunCount = 1 };
-    private readonly RerunGate _gate = new(TimeProvider.System);
+    private readonly RerunGate _gate;
     private readonly RerunReviewChecksService _service;
 
     public RerunReviewChecksServiceTests()
     {
+        _gate = new RerunGate(_h.Clock);
         _ = _forge.Add(new PullRepo("github.com", "acme", "api"), 1, "feat/retry", _head);
         var record = new ReviewPull("acme/api", 1, "Add retry budget", "sam-dev", Draft: false, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([record], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        _service = new RerunReviewChecksService(_h.Callers, new Repos(), facts, _forge, _gate);
+        _service = new RerunReviewChecksService(_h.Callers, new FakeReviewRepos(), facts, _forge, _gate);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -45,8 +46,46 @@ public sealed class RerunReviewChecksServiceTests : IDisposable
         var first = await Press();
         var second = await Press();
 
-        Assert.Equal(("rerun", "rerun"), (first.Value.Outcome, second.Value.Outcome));
+        Assert.Equal(("rerun", "recent"), (first.Value.Outcome, second.Value.Outcome));
         _ = Assert.Single(_forge.Reruns);
+    }
+
+    [Fact]
+    public async Task A_press_after_a_minute_asks_again()
+    {
+        _ = await Press();
+        _h.Clock.Advance(TimeSpan.FromSeconds(61));
+
+        var second = await Press();
+
+        Assert.Equal("rerun", second.Value.Outcome);
+        Assert.Equal(2, _forge.Reruns.Count);
+    }
+
+    [Theory]
+    [InlineData(3, 0, false, "nothing")]
+    [InlineData(3, 0, true, "running")]
+    public async Task A_press_GitHub_took_nothing_of_is_asked_again(int asked, int accepted, bool stillRunning, string outcome)
+    {
+        _forge.RerunAnswer = new PullRerun(asked, accepted, "made-up refusal", stillRunning);
+
+        var first = await Press();
+        var second = await Press();
+
+        Assert.Equal((outcome, outcome), (first.Value.Outcome, second.Value.Outcome));
+        Assert.Equal(2, _forge.Reruns.Count);
+    }
+
+    [Theory]
+    [InlineData(false, "partial")]
+    [InlineData(true, "partial-running")]
+    public async Task A_run_GitHub_took_part_of_says_how_much_and_why(bool stillRunning, string outcome)
+    {
+        _forge.RerunAnswer = new PullRerun(3, 1, "made-up refusal", stillRunning);
+
+        var answer = await Press();
+
+        Assert.Equal((outcome, 3, 1, "made-up refusal"), (answer.Value.Outcome, answer.Value.Asked, answer.Value.Accepted, answer.Value.Reason));
     }
 
     [Fact]
@@ -65,12 +104,5 @@ public sealed class RerunReviewChecksServiceTests : IDisposable
 
         Assert.True(answer.IsError);
         Assert.Empty(_forge.Reruns);
-    }
-
-    private sealed class Repos : IReviewRepos
-    {
-        private static readonly string[] _synced = ["acme/api"];
-
-        public ValueTask<Result<IReadOnlyList<string>>> Synced(CancellationToken cancellationToken) => ValueTask.FromResult<Result<IReadOnlyList<string>>>(_synced);
     }
 }

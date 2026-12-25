@@ -190,10 +190,27 @@ public sealed class GitHubForgeReviewTests
 
         var rerun = await Build(http).RerunChecks(_pull, Head, Ct);
 
-        Assert.Equal(2, rerun.Value);
+        Assert.Equal((3, 2, "not yours", false), (rerun.Value.Asked, rerun.Value.Accepted, rerun.Value.Refusal, rerun.Value.StillRunning));
         Assert.Equal(
             ["/repos/acme/widgets/actions/runs/111/rerun-failed-jobs", "/repos/acme/widgets/check-runs/9/rerequest"],
             http.Sent.Where(static sent => sent.Method == HttpMethod.Post).Select(static sent => sent.PathAndQuery));
+    }
+
+    [Fact]
+    public async Task RerunChecks_says_when_the_refused_run_has_not_ended()
+    {
+        const string runs = """
+            {"check_runs":[
+            {"id":1,"name":"lint","status":"completed","conclusion":"failure","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/widgets/actions/runs/111/job/1"},
+            {"id":2,"name":"unit","status":"in_progress","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/widgets/actions/runs/111/job/2"}]}
+            """;
+        var http = new StubHandler()
+            .On(HttpMethod.Get, "/repos/acme/widgets/commits/abc123/check-runs", HttpStatusCode.OK, runs)
+            .On(HttpMethod.Post, "/repos/acme/widgets/actions/runs/111/rerun-failed-jobs", HttpStatusCode.Forbidden, """{"message":"already running"}""");
+
+        var rerun = await Build(http).RerunChecks(_pull, Head, Ct);
+
+        Assert.Equal((1, 0, true), (rerun.Value.Asked, rerun.Value.Accepted, rerun.Value.StillRunning));
     }
 
     [Fact]

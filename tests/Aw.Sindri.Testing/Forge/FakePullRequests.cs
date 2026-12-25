@@ -194,15 +194,18 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
+    public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
     {
         Calls.Add("RerunChecks");
         Reruns.Add((link, sha));
-        return Done(Locate(link).Map(_ => RerunCount));
+        return Done(Locate(link).Map(_ => RerunAnswer ?? new PullRerun(RerunCount, RerunCount, Refusal: null, StillRunning: false)));
     }
 
     /// <summary>How many checks <see cref="RerunChecks"/> says it asked to run again.</summary>
     public int RerunCount { get; set; }
+
+    /// <summary>What <see cref="RerunChecks"/> answers instead of <see cref="RerunCount"/> accepted checks.</summary>
+    public PullRerun? RerunAnswer { get; set; }
 
     /// <summary>Plays the reviewer: adds an inline thread to the pull request at a link.</summary>
     /// <param name="link">The pull request's link.</param>

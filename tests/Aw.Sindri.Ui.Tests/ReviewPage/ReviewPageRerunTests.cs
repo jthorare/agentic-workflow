@@ -51,4 +51,34 @@ public sealed class ReviewPageRerunTests
 
         Assert.StartsWith("The pull request has new commits.", page.RerunText, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("""{"outcome":"partial","asked":3,"accepted":1,"reason":"made-up refusal"}""", "GitHub is running 1 of 3 failed checks again. It refused the rest: made-up refusal")]
+    [InlineData("""{"outcome":"partial-running","asked":3,"accepted":1}""", "GitHub is running 1 of 3 failed checks again. The rest are in a workflow that is still running. Try again when it ends.")]
+    [InlineData("""{"outcome":"running","asked":1}""", "The workflow is still running. Try again when it ends.")]
+    [InlineData("""{"outcome":"recent"}""", "GitHub was asked to run them less than a minute ago. Nothing was asked now.")]
+    [InlineData("""{"outcome":"nothing","asked":1,"reason":"made-up refusal"}""", "GitHub didn't run any check again: made-up refusal")]
+    public async Task The_page_says_what_GitHub_took(string answer, string words)
+    {
+        _f.Server.ReviewRerunAnswer = new RouteAnswer(HttpStatusCode.OK, answer);
+        var page = await _f.Opened(Token);
+
+        await page.RerunChecks(Token);
+
+        Assert.Equal(words, page.RerunText);
+    }
+
+    [Fact]
+    public async Task A_run_again_on_its_way_shows_and_takes_no_second_press()
+    {
+        var page = await _f.Opened(Token);
+        _f.Server.ReviewRerunGate = new TaskCompletionSource();
+
+        var first = page.RerunChecks(Token);
+
+        Assert.Equal((false, "Asking GitHub…"), (page.Draft.IsRerunIdle, page.RerunText));
+        _f.Server.ReviewRerunGate.SetResult();
+        await first;
+        Assert.True(page.Draft.IsRerunIdle);
+    }
 }

@@ -30,7 +30,7 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)
         => Call(pulls => pulls.Push(push, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
+    public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
         => Call(pulls => pulls.RerunChecks(link, sha, cancellationToken), cancellationToken);
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken)

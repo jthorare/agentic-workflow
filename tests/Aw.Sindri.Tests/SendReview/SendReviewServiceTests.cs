@@ -33,7 +33,7 @@ public sealed class SendReviewServiceTests : IDisposable
         _pull.Files = [new PullFile("src/Sync.cs", PreviousPath: null, PullFileStatus.Modified, 3, 0, "@@ -40,0 +41,3 @@\n+a\n+b\n+c")];
         var record = new ReviewPull("acme/api", 1, "Add retry budget", "sam-dev", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([record], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        _service = new SendReviewService(_h.Callers, new Repos(), facts, _forge, new Mask(), _gate);
+        _service = new SendReviewService(_h.Callers, new FakeReviewRepos(), facts, _forge, new Mask(), _gate);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -168,12 +168,5 @@ public sealed class SendReviewServiceTests : IDisposable
     private sealed class Mask : ITextScrubber
     {
         public string Scrub(string text) => text.Replace(MadeUpToken, "[redacted]", StringComparison.Ordinal);
-    }
-
-    private sealed class Repos : IReviewRepos
-    {
-        private static readonly string[] _synced = ["acme/api"];
-
-        public ValueTask<Result<IReadOnlyList<string>>> Synced(CancellationToken cancellationToken) => ValueTask.FromResult<Result<IReadOnlyList<string>>>(_synced);
     }
 }

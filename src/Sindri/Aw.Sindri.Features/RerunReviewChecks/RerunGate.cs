@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Features.RerunReviewChecks;
 
@@ -10,18 +11,18 @@ internal sealed class RerunGate(TimeProvider clock) : IDisposable
     private readonly SemaphoreSlim _one = new(1, 1);
 
     /// <summary>Asks the forge once a minute for one commit of one PR; a repeat answers as if it asked.</summary>
-    internal async ValueTask<Result<int>> Once(string key, Func<ValueTask<Result<int>>> ask, CancellationToken cancellationToken)
+    internal async ValueTask<Result<PullRerun>> Once(string key, Func<ValueTask<Result<PullRerun>>> ask, CancellationToken cancellationToken)
     {
         await _one.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_asked.TryGetValue(key, out var at) && clock.GetUtcNow() - at < _again)
             {
-                return 1;
+                return new PullRerun(1, 1, Refusal: null, StillRunning: false);
             }
 
             var ran = await ask().ConfigureAwait(false);
-            if (!ran.IsError && ran.Value > 0)
+            if (!ran.IsError && ran.Value.Accepted > 0)
             {
                 _asked[key] = clock.GetUtcNow();
             }

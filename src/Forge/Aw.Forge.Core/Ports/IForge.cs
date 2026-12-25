@@ -111,7 +111,7 @@ public interface IForge
     /// <param name="sha">The commit.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>How many checks were re-run.</returns>
-    public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken);
+    public ValueTask<Result<CheckRerun>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken);
 
     /// <summary>The login the credential acts as, as the forge reports it (GitHub: GET /user, read once and kept).</summary>
     /// <param name="cancellationToken">Cancellation.</param>

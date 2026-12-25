@@ -40,6 +40,6 @@ internal sealed class RerunReviewChecksService(ICallerContextAccessor callers, I
         }
 
         var ran = await gate.Once(link.Value + " " + request.Head, () => pulls.RerunChecks(link.Value, request.Head, cancellationToken), cancellationToken).ConfigureAwait(false);
-        return ran.IsError ? ran.Error : new RerunReviewChecksResponse(ran.Value > 0 ? "rerun" : "nothing");
+        return ran.IsError ? ran.Error : new RerunReviewChecksResponse(ran.Value.Accepted > 0 ? "rerun" : "nothing");
     }
 }

@@ -219,7 +219,7 @@ public sealed class WorkflowPushApprovalTests
 
         public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => throw new NotSupportedException();
 

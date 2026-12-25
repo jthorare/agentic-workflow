@@ -230,19 +230,23 @@ internal sealed partial class FakeSindriApi
 
     private readonly List<ReviewRerunSend> _reruns = [];
 
+    /// <summary>Holds a run-again until it is completed.</summary>
+    public TaskCompletionSource? ReviewRerunGate { get; set; }
+
     /// <summary>POST .../rerun's answer: a ReviewRerun body; rerun by default.</summary>
     public RouteAnswer ReviewRerunAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"outcome":"rerun"}""");
 
     /// <summary>The run-again calls, in order.</summary>
     public IReadOnlyList<ReviewRerunSend> ReviewReruns { get { lock (_gate) { return [.. _reruns]; } } }
 
-    public Task<Result<ReviewRerun>> RerunReviewChecks(Uri api, string repo, int number, ReviewRerunSend send, CancellationToken cancellationToken)
+    public async Task<Result<ReviewRerun>> RerunReviewChecks(Uri api, string repo, int number, ReviewRerunSend send, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _reruns.Add(send);
         }
 
-        return Task.FromResult(Answer<ReviewRerun>(api, ReviewRoutes.Rerun(repo, number), ReviewRerunAnswer));
+        await WaitFor(ReviewRerunGate, cancellationToken).ConfigureAwait(false);
+        return Answer<ReviewRerun>(api, ReviewRoutes.Rerun(repo, number), ReviewRerunAnswer);
     }
 }

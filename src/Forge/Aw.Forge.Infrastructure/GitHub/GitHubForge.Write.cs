@@ -136,7 +136,7 @@ internal sealed partial class GitHubForge
         };
     }
 
-    public async ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
+    public async ValueTask<Result<CheckRerun>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
         if (_api.Guard(pull.Host) is { } refused)
         {
@@ -162,7 +162,7 @@ internal sealed partial class GitHubForge
             rerun += reply.Value.Ok ? ask.Count() : 0;
         }
 
-        return rerun;
+        return new CheckRerun(rerun, rerun, Refusal: null, StillRunning: false);
     }
 
     // why: GitHub gives check writes to GitHub Apps only and the login here is often a person's, so an Actions check runs again through its workflow run

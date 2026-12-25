@@ -185,9 +185,9 @@ static Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksRequest.operator !=
 static Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksRequest.operator ==(Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksRequest? left, Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksRequest? right) -> bool
 Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse
 Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.<Clone>$() -> Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse!
-Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Deconstruct(out string! Outcome) -> void
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Deconstruct(out string! Outcome, out int Asked, out int Accepted, out string? Reason) -> void
 Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Equals(Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse? other) -> bool
-Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.RerunReviewChecksResponse(string! Outcome) -> void
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.RerunReviewChecksResponse(string! Outcome, int Asked = 0, int Accepted = 0, string? Reason = null) -> void
 Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Outcome.get -> string!
 Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Outcome.init -> void
 override Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Equals(object? obj) -> bool
@@ -195,3 +195,9 @@ override Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.GetHashC
 override Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.ToString() -> string!
 static Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.operator !=(Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse? left, Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse? right) -> bool
 static Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.operator ==(Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse? left, Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse? right) -> bool
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Asked.get -> int
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Asked.init -> void
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Accepted.get -> int
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Accepted.init -> void
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Reason.get -> string?
+Aw.Sindri.Features.RerunReviewChecks.RerunReviewChecksResponse.Reason.init -> void

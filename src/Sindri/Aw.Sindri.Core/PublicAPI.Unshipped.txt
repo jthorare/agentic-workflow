@@ -10622,7 +10622,7 @@ Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, Sy
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Push(Aw.Sindri.Core.Forge.PullPush! push, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullPushOutcome>!>
-Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullRerun!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Update(string! link, string? title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.SindriErrors.NoForge -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeRefused -> Aw.Kernel.ErrorDefinition!
@@ -33338,3 +33338,21 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Forge.PullRerun
+Aw.Sindri.Core.Forge.PullRerun.<Clone>$() -> Aw.Sindri.Core.Forge.PullRerun!
+Aw.Sindri.Core.Forge.PullRerun.PullRerun(int Asked, int Accepted, string? Refusal, bool StillRunning) -> void
+Aw.Sindri.Core.Forge.PullRerun.Deconstruct(out int Asked, out int Accepted, out string? Refusal, out bool StillRunning) -> void
+Aw.Sindri.Core.Forge.PullRerun.Equals(Aw.Sindri.Core.Forge.PullRerun? other) -> bool
+Aw.Sindri.Core.Forge.PullRerun.Asked.get -> int
+Aw.Sindri.Core.Forge.PullRerun.Asked.init -> void
+Aw.Sindri.Core.Forge.PullRerun.Accepted.get -> int
+Aw.Sindri.Core.Forge.PullRerun.Accepted.init -> void
+Aw.Sindri.Core.Forge.PullRerun.Refusal.get -> string?
+Aw.Sindri.Core.Forge.PullRerun.Refusal.init -> void
+Aw.Sindri.Core.Forge.PullRerun.StillRunning.get -> bool
+Aw.Sindri.Core.Forge.PullRerun.StillRunning.init -> void
+override Aw.Sindri.Core.Forge.PullRerun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.PullRerun.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.PullRerun.ToString() -> string!
+static Aw.Sindri.Core.Forge.PullRerun.operator !=(Aw.Sindri.Core.Forge.PullRerun? left, Aw.Sindri.Core.Forge.PullRerun? right) -> bool
+static Aw.Sindri.Core.Forge.PullRerun.operator ==(Aw.Sindri.Core.Forge.PullRerun? left, Aw.Sindri.Core.Forge.PullRerun? right) -> bool

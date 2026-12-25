@@ -68,6 +68,9 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
         }
     }
 
+    /// <summary>True when "Run failed checks again" can be pressed.</summary>
+    public bool IsRerunIdle { get; internal set => Set(ref field, value); } = true;
+
     /// <summary>True when the send buttons can be pressed.</summary>
     public bool IsIdle => IsBound && !IsSending;
 

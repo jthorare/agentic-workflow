@@ -45,12 +45,12 @@ internal partial class WorldForge
     public ValueTask<Result<MergeOutcome>> Merge(MergeRequest request, CancellationToken cancellationToken) =>
         Done(Guard(request.Pull.Host) ?? Write(request.Pull, (_, p) => MergePull(p, request)));
 
-    public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CheckRerun>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Write(pull, (_, p) =>
         {
             if (!string.Equals(p.ChecksSha, sha, StringComparison.Ordinal))
             {
-                return Results.Success(0);
+                return Results.Success(new CheckRerun(0, 0, Refusal: null, StillRunning: false));
             }
 
             var rerun = p.Failing.Count;
@@ -62,7 +62,7 @@ internal partial class WorldForge
                 p.Reruns += rerun;
             }
 
-            return Results.Success(rerun);
+            return Results.Success(new CheckRerun(rerun, rerun, Refusal: null, StillRunning: false));
         }));
 
     private ForgeRef Open(WorldState state, OpenPullRequest request)

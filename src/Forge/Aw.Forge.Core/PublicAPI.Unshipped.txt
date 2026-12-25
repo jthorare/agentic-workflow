@@ -31,7 +31,7 @@ Aw.Forge.Core.Ports.IForge.Parse(string? link) -> Aw.Kernel.Result<Aw.Forge.Core
 Aw.Forge.Core.Ports.IForge.Push(Aw.Forge.Core.Pulls.PushRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PushOutcome>!>
 Aw.Forge.Core.Ports.IForge.React(Aw.Forge.Core.Pulls.ReactionRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.Delivery>!>
 Aw.Forge.Core.Ports.IForge.Reply(Aw.Forge.Core.Pulls.ReplyRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.Delivery>!>
-Aw.Forge.Core.Ports.IForge.RerunChecks(Aw.Forge.Core.Refs.ForgeRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Forge.Core.Ports.IForge.RerunChecks(Aw.Forge.Core.Refs.ForgeRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.CheckRerun!>!>
 Aw.Forge.Core.Ports.IForge.Retarget(Aw.Forge.Core.Refs.ForgeRef! pull, string! newBase, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Forge.Core.Ports.IForgeSeed
 Aw.Forge.Core.Ports.IForgeSeed.AdvanceHead(Aw.Forge.Core.Refs.ForgeRef! pull, string! sha) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
@@ -952,3 +952,21 @@ override Aw.Forge.Core.Pulls.SeedObservationRequest.GetHashCode() -> int
 override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
+Aw.Forge.Core.Pulls.CheckRerun
+Aw.Forge.Core.Pulls.CheckRerun.<Clone>$() -> Aw.Forge.Core.Pulls.CheckRerun!
+Aw.Forge.Core.Pulls.CheckRerun.CheckRerun(int Asked, int Accepted, string? Refusal, bool StillRunning) -> void
+Aw.Forge.Core.Pulls.CheckRerun.Deconstruct(out int Asked, out int Accepted, out string? Refusal, out bool StillRunning) -> void
+Aw.Forge.Core.Pulls.CheckRerun.Equals(Aw.Forge.Core.Pulls.CheckRerun? other) -> bool
+Aw.Forge.Core.Pulls.CheckRerun.Asked.get -> int
+Aw.Forge.Core.Pulls.CheckRerun.Asked.init -> void
+Aw.Forge.Core.Pulls.CheckRerun.Accepted.get -> int
+Aw.Forge.Core.Pulls.CheckRerun.Accepted.init -> void
+Aw.Forge.Core.Pulls.CheckRerun.Refusal.get -> string?
+Aw.Forge.Core.Pulls.CheckRerun.Refusal.init -> void
+Aw.Forge.Core.Pulls.CheckRerun.StillRunning.get -> bool
+Aw.Forge.Core.Pulls.CheckRerun.StillRunning.init -> void
+override Aw.Forge.Core.Pulls.CheckRerun.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.CheckRerun.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.CheckRerun.ToString() -> string!
+static Aw.Forge.Core.Pulls.CheckRerun.operator !=(Aw.Forge.Core.Pulls.CheckRerun? left, Aw.Forge.Core.Pulls.CheckRerun? right) -> bool
+static Aw.Forge.Core.Pulls.CheckRerun.operator ==(Aw.Forge.Core.Pulls.CheckRerun? left, Aw.Forge.Core.Pulls.CheckRerun? right) -> bool
