@@ -702,3 +702,136 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+Aw.Sindri.Core.Ids.CanvasId
+Aw.Sindri.Core.Ids.CanvasId.CanvasId() -> void
+Aw.Sindri.Core.Ids.CanvasId.Equals(Aw.Sindri.Core.Ids.CanvasId other) -> bool
+Aw.Sindri.Core.Ids.CanvasId.Equals(Aw.Sindri.Core.Ids.CanvasId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.CanvasId>! comparer) -> bool
+Aw.Sindri.Core.Ids.CanvasId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.CanvasId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.CanvasId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.CanvasId.Value.get -> string!
+override Aw.Sindri.Core.Ids.CanvasId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.CanvasId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.CanvasId.ToString() -> string!
+static Aw.Sindri.Core.Ids.CanvasId.From(string! value) -> Aw.Sindri.Core.Ids.CanvasId
+static Aw.Sindri.Core.Ids.CanvasId.New(Aw.Kernel.Ids.IIdGenerator! ids) -> Aw.Sindri.Core.Ids.CanvasId
+static Aw.Sindri.Core.Ids.CanvasId.operator !=(Aw.Sindri.Core.Ids.CanvasId left, Aw.Sindri.Core.Ids.CanvasId right) -> bool
+static Aw.Sindri.Core.Ids.CanvasId.operator ==(Aw.Sindri.Core.Ids.CanvasId left, Aw.Sindri.Core.Ids.CanvasId right) -> bool
+static Aw.Sindri.Core.Ids.CanvasId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.CanvasId
+static Aw.Sindri.Core.Ids.CanvasId.TryFrom(string? value, out Aw.Sindri.Core.Ids.CanvasId vo) -> bool
+static Aw.Sindri.Core.Ids.CanvasId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.CanvasId result) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.CanvasInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.CanvasNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.CanvasNotYourCard -> Aw.Kernel.ErrorDefinition!
+const Aw.Sindri.Core.Events.EventTypes.CanvasPublished = "canvas.published" -> string!
+const Aw.Sindri.Core.Events.EventTypes.CanvasRemoved = "canvas.removed" -> string!
+Aw.Sindri.Core.Events.CanvasPublished
+Aw.Sindri.Core.Events.CanvasPublished.<Clone>$() -> Aw.Sindri.Core.Events.CanvasPublished!
+Aw.Sindri.Core.Events.CanvasPublished.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.CanvasPublished.Board.init -> void
+Aw.Sindri.Core.Events.CanvasPublished.Canvas.get -> Aw.Sindri.Core.Ids.CanvasId
+Aw.Sindri.Core.Events.CanvasPublished.Canvas.init -> void
+Aw.Sindri.Core.Events.CanvasPublished.CanvasPublished(Aw.Sindri.Core.Ids.CanvasId Canvas, Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Ids.BoardCardId? Card, int Version, string! ContentHash) -> void
+Aw.Sindri.Core.Events.CanvasPublished.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Events.CanvasPublished.Card.init -> void
+Aw.Sindri.Core.Events.CanvasPublished.ContentHash.get -> string!
+Aw.Sindri.Core.Events.CanvasPublished.ContentHash.init -> void
+Aw.Sindri.Core.Events.CanvasPublished.Deconstruct(out Aw.Sindri.Core.Ids.CanvasId Canvas, out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Ids.BoardCardId? Card, out int Version, out string! ContentHash) -> void
+Aw.Sindri.Core.Events.CanvasPublished.Equals(Aw.Sindri.Core.Events.CanvasPublished? other) -> bool
+Aw.Sindri.Core.Events.CanvasPublished.Version.get -> int
+Aw.Sindri.Core.Events.CanvasPublished.Version.init -> void
+override Aw.Sindri.Core.Events.CanvasPublished.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.CanvasPublished.GetHashCode() -> int
+override Aw.Sindri.Core.Events.CanvasPublished.ToString() -> string!
+static Aw.Sindri.Core.Events.CanvasPublished.operator !=(Aw.Sindri.Core.Events.CanvasPublished? left, Aw.Sindri.Core.Events.CanvasPublished? right) -> bool
+static Aw.Sindri.Core.Events.CanvasPublished.operator ==(Aw.Sindri.Core.Events.CanvasPublished? left, Aw.Sindri.Core.Events.CanvasPublished? right) -> bool
+Aw.Sindri.Core.Events.CanvasRemoved
+Aw.Sindri.Core.Events.CanvasRemoved.<Clone>$() -> Aw.Sindri.Core.Events.CanvasRemoved!
+Aw.Sindri.Core.Events.CanvasRemoved.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.CanvasRemoved.Board.init -> void
+Aw.Sindri.Core.Events.CanvasRemoved.Canvas.get -> Aw.Sindri.Core.Ids.CanvasId
+Aw.Sindri.Core.Events.CanvasRemoved.Canvas.init -> void
+Aw.Sindri.Core.Events.CanvasRemoved.CanvasRemoved(Aw.Sindri.Core.Ids.CanvasId Canvas, Aw.Sindri.Core.Ids.BoardId Board, Aw.Sindri.Core.Ids.BoardCardId? Card) -> void
+Aw.Sindri.Core.Events.CanvasRemoved.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Events.CanvasRemoved.Card.init -> void
+Aw.Sindri.Core.Events.CanvasRemoved.Deconstruct(out Aw.Sindri.Core.Ids.CanvasId Canvas, out Aw.Sindri.Core.Ids.BoardId Board, out Aw.Sindri.Core.Ids.BoardCardId? Card) -> void
+Aw.Sindri.Core.Events.CanvasRemoved.Equals(Aw.Sindri.Core.Events.CanvasRemoved? other) -> bool
+override Aw.Sindri.Core.Events.CanvasRemoved.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.CanvasRemoved.GetHashCode() -> int
+override Aw.Sindri.Core.Events.CanvasRemoved.ToString() -> string!
+static Aw.Sindri.Core.Events.CanvasRemoved.operator !=(Aw.Sindri.Core.Events.CanvasRemoved? left, Aw.Sindri.Core.Events.CanvasRemoved? right) -> bool
+static Aw.Sindri.Core.Events.CanvasRemoved.operator ==(Aw.Sindri.Core.Events.CanvasRemoved? left, Aw.Sindri.Core.Events.CanvasRemoved? right) -> bool
+Aw.Sindri.Core.Canvases.CanvasBlock
+Aw.Sindri.Core.Canvases.CanvasBlock.<Clone>$() -> Aw.Sindri.Core.Canvases.CanvasBlock!
+Aw.Sindri.Core.Canvases.CanvasBlock.Address.get -> string?
+Aw.Sindri.Core.Canvases.CanvasBlock.Address.init -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.CanvasBlock(string! Kind) -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Canvases.CanvasBlock.Columns.init -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Deconstruct(out string! Kind) -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Equals(Aw.Sindri.Core.Canvases.CanvasBlock? other) -> bool
+Aw.Sindri.Core.Canvases.CanvasBlock.Format.get -> string?
+Aw.Sindri.Core.Canvases.CanvasBlock.Format.init -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Kind.get -> string!
+Aw.Sindri.Core.Canvases.CanvasBlock.Kind.init -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Rows.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>?
+Aw.Sindri.Core.Canvases.CanvasBlock.Rows.init -> void
+Aw.Sindri.Core.Canvases.CanvasBlock.Text.get -> string?
+Aw.Sindri.Core.Canvases.CanvasBlock.Text.init -> void
+override Aw.Sindri.Core.Canvases.CanvasBlock.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Canvases.CanvasBlock.GetHashCode() -> int
+override Aw.Sindri.Core.Canvases.CanvasBlock.ToString() -> string!
+static Aw.Sindri.Core.Canvases.CanvasBlock.operator !=(Aw.Sindri.Core.Canvases.CanvasBlock? left, Aw.Sindri.Core.Canvases.CanvasBlock? right) -> bool
+static Aw.Sindri.Core.Canvases.CanvasBlock.operator ==(Aw.Sindri.Core.Canvases.CanvasBlock? left, Aw.Sindri.Core.Canvases.CanvasBlock? right) -> bool
+Aw.Sindri.Core.Canvases.CanvasPage
+Aw.Sindri.Core.Canvases.CanvasPage.<Clone>$() -> Aw.Sindri.Core.Canvases.CanvasPage!
+Aw.Sindri.Core.Canvases.CanvasPage.Author.get -> string!
+Aw.Sindri.Core.Canvases.CanvasPage.Author.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Blocks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Canvases.CanvasBlock!>!
+Aw.Sindri.Core.Canvases.CanvasPage.Blocks.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Canvases.CanvasPage.Board.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.CanvasPage(Aw.Sindri.Core.Ids.CanvasId Id, Aw.Sindri.Core.Ids.BoardId Board, string! Title, int Version, string! ContentHash) -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Canvases.CanvasPage.Card.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.ContentHash.get -> string!
+Aw.Sindri.Core.Canvases.CanvasPage.ContentHash.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Deconstruct(out Aw.Sindri.Core.Ids.CanvasId Id, out Aw.Sindri.Core.Ids.BoardId Board, out string! Title, out int Version, out string! ContentHash) -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Equals(Aw.Sindri.Core.Canvases.CanvasPage? other) -> bool
+Aw.Sindri.Core.Canvases.CanvasPage.ExternalLink.get -> string?
+Aw.Sindri.Core.Canvases.CanvasPage.ExternalLink.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Id.get -> Aw.Sindri.Core.Ids.CanvasId
+Aw.Sindri.Core.Canvases.CanvasPage.Id.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Marked.get -> bool
+Aw.Sindri.Core.Canvases.CanvasPage.Marked.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Removed.get -> bool
+Aw.Sindri.Core.Canvases.CanvasPage.Removed.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Summary.get -> string!
+Aw.Sindri.Core.Canvases.CanvasPage.Summary.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Title.get -> string!
+Aw.Sindri.Core.Canvases.CanvasPage.Title.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.UpdatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Canvases.CanvasPage.UpdatedAt.init -> void
+Aw.Sindri.Core.Canvases.CanvasPage.Version.get -> int
+Aw.Sindri.Core.Canvases.CanvasPage.Version.init -> void
+override Aw.Sindri.Core.Canvases.CanvasPage.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Canvases.CanvasPage.GetHashCode() -> int
+override Aw.Sindri.Core.Canvases.CanvasPage.ToString() -> string!
+static Aw.Sindri.Core.Canvases.CanvasPage.operator !=(Aw.Sindri.Core.Canvases.CanvasPage? left, Aw.Sindri.Core.Canvases.CanvasPage? right) -> bool
+static Aw.Sindri.Core.Canvases.CanvasPage.operator ==(Aw.Sindri.Core.Canvases.CanvasPage? left, Aw.Sindri.Core.Canvases.CanvasPage? right) -> bool
+Aw.Sindri.Core.Canvases.CanvasRules
+const Aw.Sindri.Core.Canvases.CanvasRules.MaxBlocks = 40 -> int
+const Aw.Sindri.Core.Canvases.CanvasRules.MaxBytes = 1048576 -> int
+static Aw.Sindri.Core.Canvases.CanvasRules.BlockKinds.get -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.Sindri.Core.Canvases.CanvasRules.CanWrite(Aw.Sindri.Core.Commands.CallerContext? caller, Aw.Sindri.Core.Ids.BoardCardId? card, bool ownsCard) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+static Aw.Sindri.Core.Canvases.CanvasRules.IsContentHash(string! hash) -> bool
+static Aw.Sindri.Core.Canvases.CanvasRules.IsSafeLink(string! address) -> bool
+static Aw.Sindri.Core.Canvases.CanvasRules.IsSafePicture(string! source) -> bool
+static Aw.Sindri.Core.Canvases.CanvasRules.NeedsFence(Aw.Sindri.Core.Commands.CallerContext? caller) -> bool
+static Aw.Sindri.Core.Canvases.CanvasRules.Prepare(Aw.Sindri.Core.Canvases.CanvasPage! draft, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!
+Aw.Sindri.Core.Canvases.ICanvasStore
+Aw.Sindri.Core.Canvases.ICanvasStore.Get(Aw.Sindri.Core.Ids.CanvasId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage?>!>
+Aw.Sindri.Core.Canvases.ICanvasStore.List(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Ids.BoardCardId? card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Canvases.CanvasPage!>!>!>
+Aw.Sindri.Core.Canvases.ICanvasStore.Mark(Aw.Sindri.Core.Ids.CanvasId id, bool marked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
+Aw.Sindri.Core.Canvases.ICanvasStore.Remove(Aw.Sindri.Core.Ids.CanvasId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
+Aw.Sindri.Core.Canvases.ICanvasStore.Save(Aw.Sindri.Core.Canvases.CanvasPage! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
