@@ -169,8 +169,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         return saved.Outcome switch
         {
             EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, saved.Unconfirmed ? "sent" : "delivered"),
-            EventTypes.BoardCardReplyRejected => SindriErrors.InvalidInput.With($"{saved.Code}: this reply was refused; send it again with a new id"),
-            EventTypes.BoardCardReplyReconciled => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            EventTypes.BoardCardReplyRejected => SindriErrors.ReplyNeedsNewId.With($"{saved.Code}: this reply was refused; send it again with a new id"),
+            EventTypes.BoardCardReplyReconciled => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
         };
     }

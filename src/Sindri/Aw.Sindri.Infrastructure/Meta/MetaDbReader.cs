@@ -126,7 +126,7 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             Question,
             cancellationToken).ConfigureAwait(false);
         var answered = await Rows(
-            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
+            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY answered_at DESC, number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
             Question,
             cancellationToken).ConfigureAwait(false);
         var mail = await Rows(

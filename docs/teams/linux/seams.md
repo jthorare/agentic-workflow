@@ -61,7 +61,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
-The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
+The phone may make these calls. It can take a waiting message back (`cancel`) when it holds the whole text. It has no button for `now`, `interrupt` or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
