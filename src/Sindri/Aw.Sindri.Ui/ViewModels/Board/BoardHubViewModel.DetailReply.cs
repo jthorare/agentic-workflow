@@ -185,7 +185,7 @@ internal sealed partial class BoardHubViewModel
     {
         "delivered" => ("Reply delivered.", true),
         "sent" => ("Reply sent. Check the agent's conversation to see that it arrived.", true),
-        "queued" => ("Your message waits until the agent ends its turn. You can take it back.", true),
+        "queued" => (WaitsNote, true),
         "cancelled" => ("That message was taken back.", false),
         _ => ("Reply may not have been submitted. Check the agent's terminal.", false),
     };
@@ -216,6 +216,19 @@ internal sealed partial class BoardHubViewModel
         }
 
         (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
+    }
+
+    private const string WaitsNote = "Your message waits until the agent ends its turn. You can take it back.";
+
+    // why: a delivery changes nothing the board is drawn from, so a board read that finds it unchanged reads no replies (#6030)
+    private async Task ReadWaiting(CancellationToken cancellationToken)
+    {
+        await LoadReplies(cancellationToken).ConfigureAwait(true);
+        if (!HasWaitingReplies && string.Equals(ReplyNote, WaitsNote, StringComparison.Ordinal))
+        {
+            (ReplyNote, _noteAbout) = (string.Empty, null);
+            ReplyChanged();
+        }
     }
 
     /// <summary>Takes back a reply that still waits.</summary>
