@@ -116,11 +116,7 @@ internal sealed partial class LinearWorkViewModel
         var page = await _api.LinearIssues(url, Query(mine ? "mine" : "teams", cursor), token).ConfigureAwait(true);
         if (read != _reads)
         {
-            if (again && IsActive && IsLinear)
-            {
-                await ShowMore(pressedOn, again: false).ConfigureAwait(true);
-            }
-
+            await (again ? OnceMore(pressedOn) : Task.CompletedTask).ConfigureAwait(true);
             return;
         }
 
@@ -132,6 +128,9 @@ internal sealed partial class LinearWorkViewModel
 
         Added(mine, page.Value);
     }
+
+    // Nothing to do once the page was left: nobody looks at the list then.
+    private Task OnceMore(LinearIssueQuery pressedOn) => IsActive && IsLinear ? ShowMore(pressedOn, again: false) : Task.CompletedTask;
 
     // The group whose next page "Show more" loads: Assigned to you first, then Your teams; null when neither has one.
     private (bool Mine, string Cursor)? NextPage() =>
