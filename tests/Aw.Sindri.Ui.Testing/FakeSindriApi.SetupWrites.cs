@@ -16,6 +16,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>POST /sindri/setup/repos' answer: the started job by default.</summary>
     public RouteAnswer AddRepoAnswer { get; set; } = RouteAnswer.SpecShaped("setup-repos", "started");
 
+    /// <summary>Optional per-request answer for POST /sindri/setup/repos; overrides <see cref="AddRepoAnswer"/> when set.</summary>
+    public Func<AddRepoRequest, RouteAnswer>? AddRepoAnswerFor { get; set; }
+
     /// <summary>POST /sindri/setup/mcp's answer.</summary>
     public RouteAnswer RegisterMcpAnswer { get; set; } = RouteAnswer.SpecShaped("setup-mcp", "started");
 
@@ -37,7 +40,7 @@ internal sealed partial class FakeSindriApi
 
         Keep(_addedRepos, request);
         await WaitFor(WriteGate, cancellationToken).ConfigureAwait(false);
-        return Answer<JobStarted>(api, SetupRoutes.Repos, AddRepoAnswer);
+        return Answer<JobStarted>(api, SetupRoutes.Repos, AddRepoAnswerFor?.Invoke(request) ?? AddRepoAnswer);
     }
 
     public Task<Result<JobStarted>> RegisterMcp(Uri api, RegisterMcpRequest request, CancellationToken cancellationToken)

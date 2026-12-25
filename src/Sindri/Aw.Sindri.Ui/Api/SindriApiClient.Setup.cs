@@ -18,4 +18,8 @@ internal sealed partial class SindriApiClient
     public Task<Result<JobStarted>> RegisterMcp(Uri api, RegisterMcpRequest request, CancellationToken cancellationToken) =>
         Call<JobStarted>(api, HttpMethod.Post, SetupRoutes.Mcp, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
 
+    /// <inheritdoc />
+    public IAsyncEnumerable<Result<RepoScanLineView>> ScanRepos(Uri api, string? root, int? depth, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("ScanRepos is not built yet");
+
 }

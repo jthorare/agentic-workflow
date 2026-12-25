@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.ViewModels.Setup;
 
 /// <summary>The repo step's form (setup spec §2.4, §5): a folder to type or Browse for, and the button that adds it. It shows only while the catalog lets the app add a repo; until then the step is the command to copy.</summary>
-internal sealed class SetupRepoFormViewModel : ObservableObject
+internal sealed partial class SetupRepoFormViewModel : ObservableObject
 {
     private static readonly string[] _all = [nameof(IsAvailable), nameof(CanBrowse), nameof(CanAdd), nameof(AddText), nameof(IsSending), nameof(ErrorText), nameof(HasError)];
 
