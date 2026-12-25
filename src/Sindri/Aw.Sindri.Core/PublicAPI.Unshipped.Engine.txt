@@ -232,6 +232,7 @@ Aw.Sindri.Core.Connections.GitHubHosts
 static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
 const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
+const Aw.Sindri.Core.Setup.RepoHookState.PrePushScan = "sindri scrub --pushed" -> string!
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePushScans.get -> bool
