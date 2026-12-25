@@ -30,6 +30,9 @@ internal static class TurnHookCommands
     private const string MarkBackground = "case \"$(cat 2>/dev/null)\" in *'\"background_tasks\":[{'*|*'\"background_tasks\": [{'*) touch " + Background + "; [ -e " + Since + " ] || touch " + Since
         + " ;; *) rm -f " + Background + " " + Since + " ;; esac; ";
 
+    /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type.</summary>
+    internal static string Resumed => Run(MakeDirectory + "touch " + Ended);
+
     /// <summary>The turn ended: mark it, and no tool is running. Background work still running is marked first, so the idle sweep never sees the one without the other.</summary>
     internal static string Stop => Run(MakeDirectory + MarkBackground + "touch " + Ended + "; rm -f " + Tool);
 

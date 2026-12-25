@@ -20,6 +20,11 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, I
     public IdleInputs Read(LaunchId launch, DateTimeOffset now) =>
         new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), Sent(launch), files.BackgroundRunning(launch));
 
+    /// <summary>Whether the launch's session is a person's own, which the sweep leaves alone.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True for a person's session.</returns>
+    public bool PersonsSession(LaunchId launch) => files.PersonsSession(launch);
+
     /// <summary>Whether the launch's session waits on an armed timer of its own.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

@@ -172,7 +172,7 @@ public sealed partial class CardReplyServiceTests
         var delivery = Delivery(w, views, files);
         Assert.True((await delivery.Pass(Token)).IsSuccess);
         Assert.True(files.ReportsTurnEnds(asked.Launch));
-        Assert.True(((ILaunchFiles)files).PersonsSession(asked.Launch));
+        Assert.True(files.PersonsSession(asked.Launch));
         Assert.Empty(w.Terminal.SentTo);
 
         // what the resumed agent's hooks do when the session is ready

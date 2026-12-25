@@ -16,6 +16,19 @@ internal sealed partial class Launcher
         _ => Results.Success<string?>(value: null),
     };
 
+    // why: a person's resumed session must report its turns, or a waiting message is typed in the middle of one (issue 6682)
+    private string[] PersonsHooks(LaunchRequest request, AgentEntry entry)
+    {
+        if (request is not { Attended: true, Mode: LaunchMode.Resume } || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
+        {
+            return [];
+        }
+
+        var path = StepPolicyFile.WritePersons(parts.Options.PolicyDirectory, request.Launch);
+        StepPolicyFile.NotePersons(parts.Options.PolicyDirectory, request.Launch);
+        return ["--settings", path];
+    }
+
     // why: the settings file holds the turn hooks, and the note outlives it, so an ended session still counts as one that reports its turns
     private string Hooked(LaunchId launch, StepPolicy policy)
     {

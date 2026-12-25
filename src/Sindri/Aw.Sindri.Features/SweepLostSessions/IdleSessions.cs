@@ -28,7 +28,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
     {
         var ended = 0;
         var now = clock.GetUtcNow();
-        foreach (var launch in liveness.Active())
+        foreach (var launch in liveness.Active().Where(l => !reads.PersonsSession(l)))
         {
             var inputs = reads.Read(launch, now);
             var action = IdleRules.Decide(inputs, LaunchRules.StalledAfter);

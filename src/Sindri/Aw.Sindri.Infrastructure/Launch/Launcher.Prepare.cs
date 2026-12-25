@@ -175,7 +175,7 @@ internal sealed partial class Launcher
             return built.Error;
         }
 
-        IReadOnlyList<string> argv = [.. built.Value, .. mcpArguments];
+        IReadOnlyList<string> argv = [.. built.Value, .. mcpArguments, .. PersonsHooks(request, entry)];
         return (argv, session, seed);
     }
 

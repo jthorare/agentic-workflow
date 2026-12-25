@@ -205,7 +205,16 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
 
         if (request.Policy is not { } policy)
         {
-            return Done(PolicyFiles.None);
+            if (!StepPolicyFile.Persons(inputs.PolicyDirectory(), plan.Launch))
+            {
+                return Done(PolicyFiles.None);
+            }
+
+            // why: a person's resumed session has only the turn hooks, moved to where the sandbox can read them
+            var hooks = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
+            var moved = StepPolicyFile.WritePersons(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch);
+            StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);
+            return Done(new PolicyFiles([], hooks, moved));
         }
 
         var form = inputs.PolicyFormOf(request.Target);
