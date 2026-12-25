@@ -306,8 +306,11 @@ Aw.Sindri.Core.Scheduling.IndexBuildTries
 static Aw.Sindri.Core.Scheduling.IndexBuildTries.Of(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Jobs.JobRow!>! jobs) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Jobs.JobRow!>!
 static Aw.Sindri.Core.Scheduling.IndexBuildTries.RestartInterrupted(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Jobs.JobRow!>! jobs) -> bool
 const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
+const Aw.Sindri.Core.Setup.RepoHookState.PrePushScan = "sindri scrub --pushed" -> string!
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePushScans.get -> bool
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePushScans.init -> void
 Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
