@@ -720,3 +720,7 @@ static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator ==(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core.Projects.ProjectAttachedRow? project, Aw.Sindri.Core.Projects.ProjectEdit! edit) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow.Code.get -> string?
+Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow.Code.init -> void
+Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow.Reconnect.get -> bool
+Aw.Sindri.Core.Projects.Cards.ProjectFreshnessRow.Reconnect.init -> void
