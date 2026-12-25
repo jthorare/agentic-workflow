@@ -224,7 +224,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         IsTmuxBacked = !string.IsNullOrWhiteSpace(row.Host.Pane);
         RexBlock = row.Host.RexBlock;
         var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
-        CanStream = IsTmuxBacked || hasRex;
+        // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
+        CanStream = IsTmuxBacked || hasRex || string.Equals(row.Host.Kind, "tmux", StringComparison.Ordinal);
         SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
