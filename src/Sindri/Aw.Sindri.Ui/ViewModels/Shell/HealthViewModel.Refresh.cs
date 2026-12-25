@@ -5,9 +5,9 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>Refresh beside a stale pill (<see cref="HealthViewModel"/>, continued; §4.1 Stale and "sending").</summary>
 internal sealed partial class HealthViewModel
 {
-    /// <summary>The API's base URL while connected, else null (commands and the sheet read it at the click).</summary>
+    /// <summary>The API's last known base URL, else null (commands and the sheet read it at the click): while Sindri is down a call fails and says so.</summary>
     /// <returns>The URL, or null.</returns>
-    internal Uri? ApiUrl() => IsNotRunning ? null : _url;   // nothing calls a Sindri that isn't there: a page opened then reads on reconnect
+    internal Uri? ApiUrl() => _url;
 
     private TaskCompletionSource _look = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

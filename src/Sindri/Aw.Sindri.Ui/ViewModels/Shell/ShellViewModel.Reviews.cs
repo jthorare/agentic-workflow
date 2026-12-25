@@ -36,10 +36,26 @@ internal sealed partial class ShellViewModel
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
+        (_linkedReview, _linkedReviewConnection) = ((repo, number), State == ShellState.NotRunning ? null : Health.ConnectionEpoch);
         if (Health.ApiUrl() is { } url)
         {
             _ = ReviewPage.Open(url, repo, number, CancellationToken.None);
         }
+    }
+
+    // The linked pull request and the connection it was asked on (null: asked while Sindri was down), so it is read again once Sindri is back.
+    private (string Repo, int Number) _linkedReview;
+    private int? _linkedReviewConnection;
+
+    private Task ReadLinkedReview(Uri url, CancellationToken cancellationToken)
+    {
+        if (!ReviewPageOpen || _linkedReviewConnection == Health.ConnectionEpoch)
+        {
+            return Task.CompletedTask;
+        }
+
+        _linkedReviewConnection = Health.ConnectionEpoch;
+        return ReviewPage.Open(url, _linkedReview.Repo, _linkedReview.Number, cancellationToken);
     }
 
     /// <summary>Closes the review page; the Reviews list shows again.</summary>
@@ -138,7 +154,11 @@ internal sealed partial class ShellViewModel
     private Uri? _reviewsUrl;
     private int _reviewsConnection = -1;
 
-    private void FollowReviews() => Health.Follow(RefreshReviews);
+    private void FollowReviews()
+    {
+        Health.Follow(RefreshReviews);
+        Health.Follow(ReadLinkedReview);
+    }
 
     private async Task RefreshReviews(Uri url, CancellationToken cancellationToken)
     {

@@ -5,9 +5,17 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 /// <summary>Following the stored map (<see cref="ContextPageViewModel"/>, continued): newer versions are read again.</summary>
 internal sealed partial class ContextPageViewModel
 {
-    /// <summary>Sindri went away: a read that failed around then is no answer, so the next follow reads again.</summary>
-    internal void ConnectionLost()
+    private int _connection;
+
+    // A read that failed on an earlier connection is no answer, so it is read again. Called only when no read is running: one in flight may still fail.
+    private void ForgetAnEarlierFailure()
     {
+        if (Ports.Connection?.Invoke() is not { } connection || connection == _connection)
+        {
+            return;
+        }
+
+        _connection = connection;
         if (Whole.IsFailed)
         {
             Whole.Quiet();
@@ -23,6 +31,7 @@ internal sealed partial class ContextPageViewModel
             return Task.CompletedTask;
         }
 
+        ForgetAnEarlierFailure();
         if (Concepts.HasConcepts && OpenedConceptId is null)
         {
             return ReadConceptsIfNewer(cancellationToken);   // the cards are the page: a newer map version may have none, or other ones

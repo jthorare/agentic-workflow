@@ -190,6 +190,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     private void ProgramExited(SindriExitedEventArgs e)
     {
         SindriStartLog.ProgramExited(_log, e.Launch, e.ExitCode, _attempt, Stage);
+        LookNow?.Invoke();   // 'sindri --headless' ends once it knows: with Sindri up, a failure shows for one look at most
         if (Stage != StartStage.Starting || e.Launch != _launch)
         {
             return;
@@ -197,8 +198,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
 
         if (e.ExitCode == 0)
         {
-            LookNow?.Invoke();   // 'sindri --headless' ends with 0 once serve answers: no failure, the 30 s still run
-            return;
+            return;   // ends with 0 once serve answers: no failure, the 30 s still run
         }
 
         Ended(_attempt, e.ExitCode);
