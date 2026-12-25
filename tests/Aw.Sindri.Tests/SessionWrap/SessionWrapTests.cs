@@ -252,7 +252,7 @@ public sealed class SessionWrapTests : IDisposable
     }
 
     [Fact]
-    public async Task A_heartbeat_that_throws_is_reported_and_retried_and_the_exit_report_still_goes_out()
+    public async Task A_heartbeat_that_throws_is_retried_off_the_terminal_and_the_exit_report_still_goes_out()
     {
         _calls.ThrowOnBeat = new UnauthorizedAccessException("the control file is unreadable");
         var run = Command().Run(Args, TestContext.Current.CancellationToken);
@@ -263,7 +263,7 @@ public sealed class SessionWrapTests : IDisposable
 
         Expect.Equal((3, 1), (code, _calls.Exits.Count));
         Assert.True(_calls.Beats.Count >= 2);   // the next beat went out after the failed one
-        Assert.Contains("heartbeat failed: the control file is unreadable", _errors.ToString(), StringComparison.Ordinal);
+        Expect.Equal(string.Empty, _errors.ToString());
     }
 
     [Fact]
