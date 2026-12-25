@@ -92,6 +92,11 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             return Fail(SindriErrors.GraphContinueRefused.With(busy));
         }
 
+        return await PrepareAndDispatch(request, entry, host, sandboxEnabled, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<LaunchResult> PrepareAndDispatch(LaunchRequest request, AgentEntry entry, ISessionHost host, bool sandboxEnabled, CancellationToken cancellationToken)
+    {
         try
         {
             var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
