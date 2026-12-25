@@ -5,7 +5,6 @@ internal sealed partial class BoardCardViewModel
 {
     private CardOpenQuestion? _question;
     private CardOpenQuestion? _answered;
-    private string _answerNote = string.Empty;
 
     /// <summary>One button per choice of the open question.</summary>
     public IReadOnlyList<CardReplyChoice> AnswerChoices { get; private set; } = [];
@@ -16,13 +15,13 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The note that goes with the answer.</summary>
     public string AnswerNote
     {
-        get => _answerNote;
+        get;
         set
         {
-            _answerNote = value;
+            field = value;
             OnChanged(nameof(AnswerNote));
         }
-    }
+    } = string.Empty;
 
     /// <summary>Why the last answer was refused, or empty.</summary>
     public string AnswerErrorText { get; private set; } = string.Empty;

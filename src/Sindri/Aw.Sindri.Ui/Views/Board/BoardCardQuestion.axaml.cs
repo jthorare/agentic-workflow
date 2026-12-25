@@ -6,6 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
 
+#pragma warning disable MA0182 // why: only the card's template in BoardView.axaml makes it, and the rule doesn't read templates
 /// <summary>The choices of the question a card's run asks, as buttons on the card.</summary>
 internal sealed partial class BoardCardQuestion : UserControl
 {
@@ -35,3 +36,4 @@ internal sealed partial class BoardCardQuestion : UserControl
     }
 #pragma warning restore MA0155
 }
+#pragma warning restore MA0182
