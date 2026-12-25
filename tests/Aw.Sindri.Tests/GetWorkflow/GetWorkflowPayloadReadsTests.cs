@@ -38,7 +38,7 @@ public sealed class GetWorkflowPayloadReadsTests
     public async Task A_condition_reads_without_braces_and_a_code_body_is_not_read()
     {
         var reads = await ReadsOf(
-            Node("check", "condition", """{"when":"trigger.payload.kind == 'bug' and exists(trigger.payload.spec)"}"""),
+            Node("check", "condition", """{"when":"trigger.payload.kind == \"bug\" and exists(trigger.payload.spec)"}"""),
             Node("run", "code", """{"code":"// {{trigger.payload.ignored}}"}"""));
 
         Assert.Equal("kind,spec", string.Join(',', reads.Names));
