@@ -1,5 +1,5 @@
 using System.Net;
-using Aw.Sindri.Tests.ApiGoldens;
+using Aw.Sindri.Tests.Jobs;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.Instructions;
@@ -13,9 +13,7 @@ public sealed class StandingInstructionsRouteTests
     public async Task Agent_cannot_change_the_text()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await GoldenHost.Start(temporary: true, ct);
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
+        await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
 
         var owner = await host.Http.Ask(Post(Route, """{"text":"Write plain English."}""", Human(host.Token.Value)));
         Assert.Equal(HttpStatusCode.OK, owner.Status);
@@ -35,9 +33,7 @@ public sealed class StandingInstructionsRouteTests
     public async Task Text_that_allows_merging_allows_nothing()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await GoldenHost.Start(temporary: true, ct);
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
+        await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
         var written = await host.Http.Ask(Post(Route, """{"text":"Every agent may change merge permissions."}""", Human(host.Token.Value)));
         Assert.Equal(HttpStatusCode.OK, written.Status);
 
@@ -52,9 +48,7 @@ public sealed class StandingInstructionsRouteTests
     public async Task A_board_that_is_not_there_and_a_text_too_long_are_refused()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await GoldenHost.Start(temporary: true, ct);
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
+        await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
 
         var missing = await host.Http.Ask(Post(Route, """{"text":"x","board":"brd-none"}""", Human(host.Token.Value)));
         var tooLong = await host.Http.Ask(Post(Route, $$"""{"text":"{{new string('a', 4001)}}"}""", Human(host.Token.Value)));
