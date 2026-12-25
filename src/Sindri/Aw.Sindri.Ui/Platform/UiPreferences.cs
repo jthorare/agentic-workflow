@@ -177,7 +177,8 @@ internal sealed record UiPreferences(
         FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
-        (ReviewsChat ?? new ReviewChatPrefs()).Clamp());
+        (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
+        TourDone);
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -252,6 +253,7 @@ internal sealed record UiPreferences(
         && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
+        && TourDone == other.TourDone
         && SameReviews(other);
 
     private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);

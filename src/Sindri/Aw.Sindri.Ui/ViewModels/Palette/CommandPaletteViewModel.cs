@@ -197,6 +197,11 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
             actions = actions.Append(PaletteEntry.NewTodo("N"));
         }
 
+        if (StartTour is not null)
+        {
+            actions = actions.Append(PaletteEntry.StartTour());
+        }
+
         var sindri = _sindri.Select(_catalog.For).OfType<ControlViewModel>().Select(c => PaletteEntry.For(c, Runs(c), NotRun(c), OpensForm(c)))
             .Append(PaletteEntry.For(PageId.System, "G ."));
         List<PaletteSection> sections = [new(Labels.PaletteActions, [.. actions]), new(Labels.PaletteGoTo, [.. GoTo()])];

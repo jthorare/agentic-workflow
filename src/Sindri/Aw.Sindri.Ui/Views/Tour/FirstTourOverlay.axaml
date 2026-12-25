@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tour="using:Aw.Sindri.Ui.ViewModels.Tour"
+             x:Class="Aw.Sindri.Ui.Views.Tour.FirstTourOverlay"
+             x:DataType="tour:FirstTourViewModel">
+  <!-- Five-step first-run tour overlay (#6111): Surface3 modal card over the 60% scrim; Tab cycles inside, Esc skips, arrows and 1-5 step. -->
+  <UserControl.Styles>
+    <Style Selector="Border.scrim"><Setter Property="Background" Value="{DynamicResource Brush.Overlay}" /><Setter Property="Opacity" Value="0.6" /></Style>
+    <Style Selector="Border.tour-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />
+      <Setter Property="Padding" Value="{StaticResource Space.LG.Thickness}" />
+      <Setter Property="BoxShadow" Value="{StaticResource Shadow.Float}" />
+    </Style>
+    <Style Selector="Border.tour-shortcut">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="Button.tour-dot">
+      <Setter Property="Width" Value="8" /><Setter Property="Height" Value="8" /><Setter Property="MinWidth" Value="8" /><Setter Property="MinHeight" Value="8" /><Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" /><Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" /><Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.tour-dot.visited"><Setter Property="Background" Value="{DynamicResource Brush.InkSubtle}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="Button.tour-dot.current"><Setter Property="Width" Value="24" /><Setter Property="Background" Value="{DynamicResource Brush.Primary}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Button.tour-dot:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Brush.PrimaryHover}" /></Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <Border x:Name="TourScrim" Classes="scrim" PointerPressed="OnScrim" />
+    <Border x:Name="TourCard" Classes="tour-card focus-region" Width="520" MaxWidth="520" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Focusable="True" KeyboardNavigation.TabNavigation="Cycle" AutomationProperties.Name="{Binding DialogName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Window">
+      <StackPanel Spacing="{StaticResource Space.MD}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="TourStepCounter" Classes="eyebrow" Text="{Binding StepCounter}" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepCounter}" />
+          <Button x:Name="TourSkipButton" Grid.Column="1" Classes="link" Click="OnSkip" Content="{Binding SkipLabel}" AutomationProperties.Name="{Binding SkipLabel}" />
+        </Grid>
+        <ItemsControl x:Name="TourDots" ItemsSource="{Binding Dots}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XSM}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="tour:TourStepDot">
+              <Button Classes="tour-dot" Classes.current="{Binding IsCurrent}" Classes.visited="{Binding IsVisited}" Click="OnDotClick" AutomationProperties.Name="{Binding Name}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="{StaticResource Space.XS}">
+          <TextBlock x:Name="TourStepTitle" Classes="detail-title" Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Title}" />
+          <TextBlock x:Name="TourStepBody" Classes="body muted" Text="{Binding Current.Body}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Current.Body}" />
+        </StackPanel>
+        <Border x:Name="TourShortcutStrip" Classes="tour-shortcut" IsVisible="{Binding HasShortcut}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+            <Border Classes="kbd" VerticalAlignment="Center"><TextBlock x:Name="TourShortcutKey" Classes="kbd" Text="{Binding Current.Shortcut}" /></Border>
+            <TextBlock x:Name="TourShortcutNote" Classes="caption subtle" Text="{Binding Current.ShortcutNote}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.SM}">
+          <Button x:Name="TourBackButton" Classes="plain" Click="OnBack" IsVisible="{Binding CanGoBack}" Content="{Binding BackLabel}" AutomationProperties.Name="{Binding BackLabel}" />
+          <TextBlock x:Name="TourHint" Grid.Column="1" Classes="caption subtle" Text="{Binding KeyboardHint}" VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button x:Name="TourNextButton" Grid.Column="2" Classes="main" Click="OnNext" Content="{Binding PrimaryLabel}" AutomationProperties.Name="{Binding PrimaryLabel}" />
+        </Grid>
+        <TextBlock x:Name="TourLive" Classes="live-region" Classes.live="{Binding IsAnnouncing}" Text="{Binding Announcement}" Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" />
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

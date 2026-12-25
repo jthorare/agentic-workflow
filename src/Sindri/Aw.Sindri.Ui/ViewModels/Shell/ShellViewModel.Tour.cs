@@ -8,10 +8,24 @@ internal sealed partial class ShellViewModel
     /// <summary>The five-step first-run tour overlay.</summary>
     public FirstTourViewModel Tour { get; }
 
-    /// <summary>Opens or replays the first-run tour from step 1.</summary>
-    internal void OpenTour() => Tour.Open();
+    internal void OpenTour()
+    {
+        Tour.Open();
+        Palette.Close();
+        Shortcuts.Close();
+        QuickAdd.Close();
+    }
 
-    /// <summary>Opens the first-run tour once for a new user when connected and no other layer is open.</summary>
-    /// <returns>True when the tour opened.</returns>
-    internal bool OfferFirstTour() => Tour.OpenIfFirstRun();
+    internal bool OfferFirstTour() => State == ShellState.Normal && !IsSheetOpen && !IsTourBlockedByLayer() && Tour.OpenIfFirstRun();
+
+    private bool IsTourBlockedByLayer() =>
+        Palette.IsOpen || Shortcuts.IsOpen || Create.IsOpen || NewIssue.IsOpen || QuickAdd.IsOpen || NewAgent.IsOpen || Mate.IsOpen;
+
+    private void RememberTourDone()
+    {
+        if (!_preferences.TourDone)
+        {
+            Remember(static p => p with { TourDone = true });
+        }
+    }
 }
