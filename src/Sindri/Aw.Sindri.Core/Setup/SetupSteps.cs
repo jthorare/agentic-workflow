@@ -103,7 +103,7 @@ public static class SetupSteps
     }
 
     /// <summary>
-    /// The accounts step (id `sources`, step 2 of first-run spec §3.1): done when every github, slack or linear source the profile names has its token and at least one is named; skipped when the owner skipped it and nothing is connected;
+    /// The accounts step (id `sources`, step 2 of first-run spec §3.1): done when every github, slack or linear source the profile names or the Connections page connects has its token and there is at least one; skipped when the owner skipped it and nothing is connected;
     /// otherwise the human's, with `sindri index connect`.
     /// </summary>
     /// <param name="fact">Where the sources stand.</param>
@@ -114,7 +114,7 @@ public static class SetupSteps
         var missing = fact.Items.Lines.Where(static i => i.State != SetupState.Done).Select(static i => SourceName(i.Repo)).ToList();
         if (fact.Items.Lines.Count > 0 && missing.Count == 0)
         {
-            return new SetupStep(SetupStepId.Sources, SourcesTitle, SetupState.Done, "Every source your profile names is connected.", string.Join(", ", fact.Items.Lines.Select(static i => SourceName(i.Repo))) + ".", Error: null, Action: null, Progress: null) { Items = fact.Items.Lines };
+            return new SetupStep(SetupStepId.Sources, SourcesTitle, SetupState.Done, "Your accounts are connected.", string.Join(", ", fact.Items.Lines.Select(static i => SourceName(i.Repo))) + ".", Error: null, Action: null, Progress: null) { Items = fact.Items.Lines };
         }
 
         if (fact.Skipped)

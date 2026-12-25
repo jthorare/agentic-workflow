@@ -36,6 +36,10 @@ internal sealed partial class ShellViewModel
             {
                 Linear.SetShown(IsWork && Board.IsList);
                 OnChanged(nameof(IsFixedPage));   // every page change raises IsWork
+                if (!IsWork)
+                {
+                    NewIssue.Close();   // the dialog is Work's; its draft is offered again
+                }
             }
         };
         Linear.PropertyChanged += (_, e) =>

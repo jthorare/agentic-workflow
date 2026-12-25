@@ -24,6 +24,7 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(CurrentPage), StringComparison.Ordinal))
             {
                 Changed(nameof(IsEdgeTabShown));
+                OnSheetPageChanged();
             }
         };
         Item.PropertyChanged += (_, e) =>
