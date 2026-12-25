@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
