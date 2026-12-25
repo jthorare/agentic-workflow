@@ -9,7 +9,8 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 /// <summary>
 /// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
-/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees.
+/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees. While the link is being made
+/// again the panes keep their last picture over closed terminals.
 /// </summary>
 internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
@@ -32,6 +33,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private string _pilled = string.Empty;
     private int _columns = 1;
     private bool _shown;
+    private bool _keep;   // the next Hide leaves the pictures
+    private bool _kept;   // the panes are pictures: their terminals are closed
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
@@ -74,6 +77,16 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
     }
 
+    /// <inheritdoc />
+    public void Keep(bool picture)
+    {
+        _keep = picture;
+        if (!picture && _kept)
+        {
+            Close();
+        }
+    }
+
     /// <summary>The screen's width changed: the phone was opened, closed or turned.</summary>
     /// <param name="width">The tab's width in points.</param>
     internal void SetWidth(double width)
@@ -91,6 +104,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <summary>The tab came on screen.</summary>
     internal void Show()
     {
+        Keep(picture: false);
         _shown = true;
         if (_reading is null)
         {
@@ -101,13 +115,36 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>The tab left the screen: the terminals close.</summary>
+    /// <summary>The tab left the screen or lost its link: the terminals close. The panes go too, unless they are to be kept as pictures.</summary>
     internal void Hide()
     {
         _shown = false;
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;
+        if (!_keep)
+        {
+            Close();
+            return;
+        }
+
+        foreach (var (_, terminal) in _terminals)
+        {
+            terminal.Dispose();
+        }
+
+        _kept = true;
+        Sync();
+    }
+
+    private void Close()
+    {
+        if (_kept)
+        {
+            _kept = false;
+            _terminals.Clear();   // they were closed when the pictures were kept
+            Panes.Clear();
+        }
 
         // nobody sees an ended session's last screen any more, and Show must not open a terminal for it
         _ = _sessions.RemoveAll(static s => string.Equals(s.State, Ended, StringComparison.Ordinal));
@@ -119,7 +156,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>Reads the sessions again. A failed read keeps what shows.</summary>
+    /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the list is in.</returns>
     internal async Task Refresh(CancellationToken cancellationToken)
@@ -127,7 +164,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         var read = await _list(cancellationToken).ConfigureAwait(true);
         if (read.IsError)
         {
-            Message = "Couldn't read the sessions: " + read.Error.Message;
+            // why: a read that ran when the link went fails too, and its line would push the pictures down
+            Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
             return;
         }
 
@@ -192,7 +230,11 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
     }
 
-    public void Dispose() => Hide();
+    public void Dispose()
+    {
+        Keep(picture: false);
+        Hide();
+    }
 
     // why: a session starting or asking writes no ledger event, so the list is read on a clock while somebody looks
     private async Task Watch(CancellationToken stop)
