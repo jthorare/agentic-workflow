@@ -50,7 +50,20 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
             return stored.Error;
         }
 
-        return await Page(new ReviewPageAsk(pull, login, review ?? new PrReviewSettings(), stored.Value, stored.Value.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Owner}/{pull.Repo}/pull/{pull.Number}")), cancellationToken).ConfigureAwait(false);
+        var ask = new ReviewPageAsk(pull, login, review ?? new PrReviewSettings(), stored.Value, stored.Value.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Owner}/{pull.Repo}/pull/{pull.Number}"));
+        return await Answer(ask, request.Cached, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the cached page answers only after every refusal in Handle, and before the first forge call (#6004)
+    private async ValueTask<Result<ReviewPageModel>> Answer(ReviewPageAsk ask, bool cached, CancellationToken cancellationToken)
+    {
+        var shown = cached ? await cache.Shown(ask.Pull, cancellationToken).ConfigureAwait(false) : null;
+        if (shown is not null)
+        {
+            return shown;
+        }
+
+        return await Page(ask, cancellationToken).ConfigureAwait(false);
     }
 
     // why: 'review.login' is the owner's override; without it the GitHub connection's login stands in
