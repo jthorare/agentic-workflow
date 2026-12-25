@@ -12,6 +12,13 @@ internal partial interface ISindriApi
     /// <returns>The worktrees, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<WorktreeList>> ListWorktrees(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>One repo's worktrees, read from git now: what the page reads before it asks to remove one (issue 6005).</summary>
+    /// <param name="api">The API's base URL.</param>
+    /// <param name="repo">The repo.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The list, or the refusal.</returns>
+    public Task<Result<WorktreeList>> ReadWorktrees(Uri api, string repo, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/worktrees/sweep: lists (dry run) or removes the tracked worktrees that are clean and merged. Never forced.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="apply">True removes; false only lists what would go.</param>
