@@ -225,6 +225,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
+        new("board.projectGroups.groups[].name"),
     ]);
 
     /// <summary>GET /sindri/sessions for a fenced caller: the session titles, as GET /sindri/boards has them.</summary>

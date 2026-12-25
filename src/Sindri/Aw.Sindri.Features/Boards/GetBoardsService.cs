@@ -74,9 +74,14 @@ internal sealed class GetBoardsService(
             return read.Error;
         }
 
-        return read.Value is null
-            ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
-            : list with { Board = FirstFinished(read.Value, Math.Clamp(request.Finished ?? FinishedShown, 0, FinishedMost)) };
+        if (read.Value is null)
+        {
+            return SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)");
+        }
+
+        // why: grouped before the finished cards are cut to the first few, so each project's done count holds them all
+        var grouped = composer.ProjectGroups is { } groups ? await groups.Join(read.Value, cancellationToken).ConfigureAwait(false) : read.Value;
+        return list with { Board = FirstFinished(grouped, Math.Clamp(request.Finished ?? FinishedShown, 0, FinishedMost)) };
     }
 
     // why: no notes; the fold doesn't draw them, a restore doesn't need them, and every board read would carry them

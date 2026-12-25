@@ -137,6 +137,26 @@ public sealed class BoardProjectGrouperTests
         Assert.NotNull(old.ProjectGroups.StaleReason);
     }
 
+    [Fact]
+    public void Finished_cards_count_as_done_in_their_project_and_a_reopened_one_counts_as_open_again()
+    {
+        var open = Card("crd-1", "In Progress", "Retry payments", "ENG-1");
+        var archived = Card("crd-2", "Done", "Ship receipts", "ENG-2", primaryPr: "acme/app#7").Card;
+        var cardProjects = new Dictionary<BoardCardId, string> { [open.Card.Id] = ProjectA, [archived.Id] = ProjectB };
+        var facts = new Dictionary<string, LinearProjectFact>(StringComparer.Ordinal) { [ProjectB] = ProjectFact(ProjectB, "Billing", openIssues: 0) };
+        var composed = new ComposedBoard(_board, [open], [], LeftBehind: 0, Github: null) { Finished = [archived], FinishedCount = 1 };
+
+        var grouped = BoardProjectGrouper.Apply(composed, cardProjects, facts, _fresh, _now);
+        var reopened = BoardProjectGrouper.Apply(
+            composed with { Cards = [open, Card("crd-2", "In Progress", "Ship receipts", "ENG-2")], Finished = [] }, cardProjects, facts, _fresh, _now);
+
+        var done = Assert.Single(grouped.ProjectGroups!.Groups, static g => string.Equals(g.Key, ProjectB, StringComparison.Ordinal));
+        Assert.Equal((0, 1, 1), (done.OpenCards, done.DoneCards, done.MergedPrs));
+        Assert.Empty(done.Cards);
+        var again = Assert.Single(reopened.ProjectGroups!.Groups, static g => string.Equals(g.Key, ProjectB, StringComparison.Ordinal));
+        Assert.Equal((1, 0, 0), (again.OpenCards, again.DoneCards, again.MergedPrs));
+    }
+
     private static void AssertCountsReconcile(ComposedBoard composed)
     {
         var groups = composed.ProjectGroups!.Groups;

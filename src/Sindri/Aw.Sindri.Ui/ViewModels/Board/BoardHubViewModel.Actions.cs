@@ -174,6 +174,11 @@ internal sealed partial class BoardHubViewModel
         }
 
         _ = Finished.FilterAsync(FilterQuery, CancellationToken.None);
+
+        foreach (var group in ProjectGroups)
+        {
+            group.Filter(FiltersLeftBehind, FilterQuery);
+        }
     }
 
     private void RecomputeStripMetrics()

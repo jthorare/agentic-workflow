@@ -20,6 +20,15 @@ internal static class BoardSignature
         Source(text, board.Github);
         Cards(text, board);
         Others(text, board);
+        if (board.ProjectGroups is { } pg)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"pg\t{pg.Stale}\t{pg.StaleReason}\n");
+            foreach (var g in pg.Groups ?? [])
+            {
+                _ = text.Append(CultureInfo.InvariantCulture, $"g\t{g.Key}\t{g.Name}\t{g.Url}\t{g.OpenCards}\t{g.DoneCards}\t{g.MergedPrs}\t{g.BlockedDecisions}\t{g.ProofGaps}\t{g.OutstandingRequirements}\t{Joined(g.Cards)}\t{Joined(g.PrOnly)}\t{Joined(g.SessionOnly)}\n");
+            }
+        }
+
         return text.ToString();
     }
 

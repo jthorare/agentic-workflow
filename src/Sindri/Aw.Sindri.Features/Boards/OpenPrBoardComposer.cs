@@ -27,6 +27,8 @@ internal sealed class OpenPrBoardComposer(
     {
     }
 
+    internal BoardProjectGroupsReader? ProjectGroups => sources.ProjectGroups;
+
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>

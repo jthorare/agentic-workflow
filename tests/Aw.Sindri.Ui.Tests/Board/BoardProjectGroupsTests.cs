@@ -1,8 +1,8 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
@@ -81,21 +81,8 @@ public sealed class BoardProjectGroupsTests
         Assert.False(reloaded.ProjectGroups[0].IsCollapsed);
         Assert.True(reloaded.ProjectGroups[1].IsCollapsed);
 
-        // Move crd_1 to KeyB and reopen it from Done -> In Progress; KeyB stays collapsed
         var movedCard = BoardSamples.Card("crd_1", "In Progress", "Checkout API", BoardSamples.Pr(10, "Checkout API"), issue: "ENG-1");
-        var movedBoard = new ComposedBoardView(
-            BoardSamples.Row,
-            [movedCard, BoardSamples.Card("crd_2", "In Progress", "Checkout UI", issue: "ENG-2")],
-            [BoardSamples.PrOnly(BoardSamples.Pr(42, "Unlinked PR"))],
-            LeftBehind: 0,
-            BoardSamples.Github,
-            ProjectGroups: new BoardProjectGroupingView(
-                [
-                    new BoardProjectGroupView(KeyB, "Checkout", ["crd_1", "crd_2"], [], OpenCards: 2, DoneCards: 0, MergedPrs: 0, BlockedDecisions: 1, ProofGaps: 0, OutstandingRequirements: 3),
-                    new BoardProjectGroupView(Key: null, Name: null, [], ["acme/app#42"], OpenCards: 1, DoneCards: 0, MergedPrs: 0, BlockedDecisions: 0),
-                ],
-                Stale: false));
-        _server.SeedBoards(movedBoard);
+        _server.SeedBoards(new ComposedBoardView(BoardSamples.Row, [movedCard, BoardSamples.Card("crd_2", "In Progress", "Checkout UI", issue: "ENG-2")], [BoardSamples.PrOnly(BoardSamples.Pr(42, "Unlinked PR"))], LeftBehind: 0, BoardSamples.Github, ProjectGroups: new BoardProjectGroupingView([new BoardProjectGroupView(KeyB, "Checkout", ["crd_1", "crd_2"], [], OpenCards: 2, DoneCards: 0, MergedPrs: 0, BlockedDecisions: 1, ProofGaps: 0, OutstandingRequirements: 3), new BoardProjectGroupView(Key: null, Name: null, [], ["acme/app#42"], OpenCards: 1, DoneCards: 0, MergedPrs: 0, BlockedDecisions: 0)], Stale: false)));
         await reloaded.Refresh(_url, Token);
 
         Assert.Equal(2, reloaded.ProjectGroups.Count);

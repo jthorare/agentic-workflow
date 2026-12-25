@@ -154,6 +154,8 @@
                   <MenuItem x:Name="BoardMenuConnect" Header="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" />
                   <MenuItem x:Name="BoardMenuRadar" Header="{Binding LeftBehindText}" ToggleType="CheckBox" IsChecked="{Binding IsRadarOn, Mode=OneWay}"
                             Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" AutomationProperties.Name="{Binding LeftBehindName}" />
+                  <MenuItem x:Name="BoardMenuByProject" Header="{Binding GroupByProjectText}" ToggleType="CheckBox" IsChecked="{Binding IsGroupedByProject, Mode=OneWay}"
+                            Click="OnToggleGroupByProject" AutomationProperties.Name="{Binding GroupByProjectName}" />
                   <MenuItem x:Name="BoardMenuWorkflows" Header="{Binding WorkflowsButtonText}" ToggleType="CheckBox" IsChecked="{Binding IsSettingsOpen, Mode=OneWay}"
                             Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />
                   <MenuItem x:Name="BoardMenuMakeRexWall" Header="{Binding MakeRexWallText}" Click="OnMakeRexWall" IsEnabled="{Binding CanMakeRexWall}"
@@ -198,6 +200,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </WrapPanel>
+        <Panel IsVisible="{Binding ShowsProjectGroups}"><StackPanel x:Name="BoardProjectStale" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsProjectDataStale}"><icons:StateIcon Glyph="Stale" VerticalAlignment="Center" /><TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding ProjectDataStaleText}" TextWrapping="Wrap" VerticalAlignment="Center" /></StackPanel></Panel>
         <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
@@ -249,7 +252,7 @@
       </StackPanel>
 
       <!-- 5 Color-Accented Columns -->
-      <ScrollViewer x:Name="BoardScroll" Grid.Row="2" IsVisible="{Binding HasBoard}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="BoardScroll" Grid.Row="2" IsVisible="{Binding ShowsFlatColumns}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <ItemsControl x:Name="BoardColumns" ItemsSource="{Binding Columns}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -527,6 +530,22 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
+
+      <ScrollViewer x:Name="BoardProjectGroupsScroll" Grid.Row="2" IsVisible="{Binding ShowsProjectGroups}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="8" Margin="0,0,0,10">
+        <ItemsControl x:Name="BoardProjectGroups" ItemsSource="{Binding ProjectGroups}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="board:BoardProjectGroupViewModel">
+          <Border Classes="panel" Padding="10,8" Margin="0,0,0,8"><StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <Button Classes="board-side-item board-project-head" Click="OnToggleProjectGroup" AutomationProperties.Name="{Binding AccessibleName}"><WrapPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Classes="body-strong" Text="{Binding FoldGlyph}" Margin="0,0,6,0" VerticalAlignment="Center" /><TextBlock Classes="body-strong" Text="{Binding DisplayName}" Margin="0,0,10,0" VerticalAlignment="Center" /><ItemsControl ItemsSource="{Binding Chips}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate x:DataType="board:BoardChip"><Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}" Margin="0,0,6,0"><TextBlock Text="{Binding Text}" /></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></WrapPanel></Button>
+              <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenProjectLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Center" AutomationProperties.Name="{Binding OpenLinkText}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding IsExpanded}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="board:BoardCardViewModel">
+              <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}" Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Focusable="True" PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"><Border Classes="status-chip" VerticalAlignment="Center"><TextBlock Text="{Binding Column}" /></Border><StackPanel Grid.Column="1" Spacing="2"><TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle}" /><Run Text=" " /><Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" /></TextBlock><TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}" Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}" Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" /></StackPanel><Button Grid.Column="2" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Center" AutomationProperties.Name="{Binding OpenLinkText}" /></Grid>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel></Border>
+        </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      </StackPanel></ScrollViewer>
 
       <!-- Inline >_ Peek EmbeddedTerminalPane Preview -->
       <Border x:Name="BoardPeekOverlay" Grid.Row="3" Classes="board-peek-pane" IsVisible="{Binding HasPeek}"

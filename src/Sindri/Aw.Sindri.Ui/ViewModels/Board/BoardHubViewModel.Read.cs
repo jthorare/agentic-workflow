@@ -121,6 +121,8 @@ internal sealed partial class BoardHubViewModel
         ClearSettings();
         _cards.Clear();
         ClearRemoved();
+        ProjectGroups.Clear();
+        (IsProjectDataStale, ProjectDataStaleText) = (false, string.Empty);
         Columns.Clear();
         AvailableColumns.Clear();
         Buckets.Clear();
@@ -131,7 +133,8 @@ internal sealed partial class BoardHubViewModel
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
             nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale), nameof(ShowsRadarPill),
-            nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
+            nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill),
+            nameof(ShowsFlatColumns), nameof(ShowsProjectGroups));
     }
 
     /// <summary>True when the "PRs left behind" pill shows: GitHub is connected and its last sync didn't fail.</summary>
@@ -172,6 +175,7 @@ internal sealed partial class BoardHubViewModel
         cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowFinished(composed);
+        ShowProjectGroups(composed, cards);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
@@ -179,7 +183,7 @@ internal sealed partial class BoardHubViewModel
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale), nameof(ShowsFlatColumns), nameof(ShowsProjectGroups));
         RefreshLinkPr();
     }
 

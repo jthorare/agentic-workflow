@@ -45,31 +45,12 @@ public sealed class BoardProjectGroupsReaderTests
     public async Task GetBoardsService_groups_cards_from_stored_context_data_without_calling_linear_and_handles_moved_issue_unlinked_pr_and_reopened_sibling()
     {
         await SeedBoard();
-        List<LinearIssueRow> storedIssues =
-        [
-            Issue(IssueUuid1, "ENG-1", "Checkout API", ProjectUuidA),
-            Issue(IssueUuid2, "ENG-2", "Checkout UI", ProjectUuidB),
-        ];
+        List<LinearIssueRow> storedIssues = [Issue(IssueUuid1, "ENG-1", "Checkout API", ProjectUuidA), Issue(IssueUuid2, "ENG-2", "Checkout UI", ProjectUuidB)];
         var engine = FakeContextEngine.WithLinearIssues((_, _) => Results.Success(new LinearIssuePage([.. storedIssues], Next: null)), workspace: "acme");
-        _ = _projects.With(new ProjectFactsSnapshot(
-            Owner: null,
-            [],
-            [ProjectFact(ProjectKeyA, "Checkout", openIssues: 4), ProjectFact(ProjectKeyB, "Checkout", openIssues: 2)],
-            ["ENG"],
-            FirstReadDone: true));
-        _ = _projects.WithFreshness(new ProjectSourceFreshness("linear-projects", Usable: true, _h.Slice.Clock.GetUtcNow(), LastCode: null));
-
-        var card1 = BoardCardId.From("crd-1");
-        var card2 = BoardCardId.From("crd-2");
-        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card1, _board, "Done", "Checkout API", "ENG-1", "acme/app#10", BoardCardIds.Linear(IssueUuid1, "acme")));
-        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card2, _board, "In Progress", "Checkout UI", "ENG-2", PrimaryPr: null, BoardCardIds.Linear(IssueUuid2, "acme")));
-        var decisionId = HomeRowId.From("need:meta:default/q1");
-        var decision = new HomeDecision("meta:default/q1", "Approve schema", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Approve", Card: HomeRowId.From("card:crd-2"));
-        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(decisionId.Value) with { Decision = decision }, []));
+        await SeedTwoProjectCards();
 
         var service = Service(engine);
         var first = (await service.Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!;
-
         Assert.NotNull(first.ProjectGroups);
         Assert.False(first.ProjectGroups.Stale);
         string?[] firstKeys = [ProjectKeyA, ProjectKeyB, null];
@@ -79,17 +60,27 @@ public sealed class BoardProjectGroupsReaderTests
         string[] expectedPr = ["acme/app#7"];
         Assert.Equal(expectedPr, first.ProjectGroups.Groups[2].PrOnly, StringComparer.Ordinal);
 
-        // Issue 1 moves to Project B and sibling card 1 is reopened
         storedIssues[0] = Issue(IssueUuid1, "ENG-1", "Checkout API", ProjectUuidB);
-        await _h.Fold(EventTypes.BoardCardReopened, new BoardCardReopened(card1, "In Progress", "Revert", "acme/app#12", Version: 2));
+        await _h.Fold(EventTypes.BoardCardReopened, new BoardCardReopened(BoardCardId.From("crd-1"), "In Progress", "Revert", "acme/app#12", Version: 2));
 
         var second = (await service.Handle(new GetBoardsRequest("brd-1"), Token)).Value.Board!;
         string?[] secondKeys = [ProjectKeyB, null];
-        BoardCardId[] expectedCards = [card1, card2];
+        BoardCardId[] expectedCards = [BoardCardId.From("crd-1"), BoardCardId.From("crd-2")];
         Assert.Equal(secondKeys, [.. second.ProjectGroups!.Groups.Select(static g => g.Key)], StringComparer.Ordinal);
         var groupB = second.ProjectGroups.Groups[0];
         Assert.Equal(expectedCards, groupB.Cards);
         Assert.Equal((2, 0, 0, 1), (groupB.OpenCards, groupB.DoneCards, groupB.MergedPrs, groupB.BlockedDecisions));
+    }
+
+    private async Task SeedTwoProjectCards()
+    {
+        _ = _projects.With(new ProjectFactsSnapshot(Owner: null, [], [ProjectFact(ProjectKeyA, "Checkout", openIssues: 4), ProjectFact(ProjectKeyB, "Checkout", openIssues: 2)], ["ENG"], FirstReadDone: true));
+        _ = _projects.WithFreshness(new ProjectSourceFreshness("linear-projects", Usable: true, _h.Slice.Clock.GetUtcNow(), LastCode: null));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Done", "Checkout API", "ENG-1", "acme/app#10", BoardCardIds.Linear(IssueUuid1, "acme")));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-2"), _board, "In Progress", "Checkout UI", "ENG-2", PrimaryPr: null, BoardCardIds.Linear(IssueUuid2, "acme")));
+        var decisionId = HomeRowId.From("need:meta:default/q1");
+        var decision = new HomeDecision("meta:default/q1", "Approve schema", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Approve", Card: HomeRowId.From("card:crd-2"));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(decisionId.Value) with { Decision = decision }, []));
     }
 
     [Fact]

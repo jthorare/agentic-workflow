@@ -23,6 +23,7 @@ internal sealed partial class BoardHubViewModel
         IsEnabled = stored.BoardHubEnabled;
         IsWallEnabled = stored.WallViewEnabled;
         _layout = ResolveLayout(stored.WorkLayout);
+        RestoreProjectGroups(stored.BoardGroups);
         Changed(_layoutProperties);
     }
 
