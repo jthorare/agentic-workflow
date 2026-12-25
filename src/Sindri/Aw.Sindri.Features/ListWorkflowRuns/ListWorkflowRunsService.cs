@@ -2,11 +2,13 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.RunReads;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.ListWorkflowRuns;
 
@@ -17,7 +19,8 @@ namespace Aw.Sindri.Features.ListWorkflowRuns;
 /// <param name="workflows">The workflows.</param>
 /// <param name="runs">The runs.</param>
 /// <param name="asks">Which running runs wait on an answer; null reads none as waiting.</param>
-internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflowRunStore runs, QuestionAsks? asks = null) : IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse>
+/// <param name="views">Names the card a run is about; null names it from the trigger alone.</param>
+internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflowRunStore runs, QuestionAsks? asks = null, IViewReader? views = null) : IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse>
 {
     /// <summary>How many runs a page holds when the call names no limit, and the most it holds when the limit is larger.</summary>
     internal const int Newest = 50;
@@ -76,7 +79,20 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
             return undone.Error;
         }
 
-        return rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Outcome = undone.Value.GetValueOrDefault(r.Id) }).ToList();
+        var subjects = await Subjects(rows, cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Outcome = undone.Value.GetValueOrDefault(r.Id), Subject = subjects[r.Id] }).ToList();
+    }
+
+    // The card each run of the page is about (issue 6443).
+    private async ValueTask<Dictionary<WorkflowRunId, string?>> Subjects(List<WorkflowRun> page, CancellationToken cancellationToken)
+    {
+        var subjects = new Dictionary<WorkflowRunId, string?>();
+        foreach (var run in page)
+        {
+            subjects[run.Id] = await RunSubject.Read(views, run.Trigger, cancellationToken).ConfigureAwait(false);
+        }
+
+        return subjects;
     }
 
     // why: the row says why in the §6.1 words, naming the step by its title (#3304); one revision read per revision a failed run on this page walked, never one per run

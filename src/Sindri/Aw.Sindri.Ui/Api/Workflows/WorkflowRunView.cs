@@ -16,6 +16,7 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Nodes">The node runs, in the order served.</param>
 /// <param name="TriggerKind">What started it in one word, the runs list's word (manual, cli, agent, schedule, ...); null from an older Sindri (#3683).</param>
 /// <param name="Tokens">What the run used against its token budget (#3805); null from a Sindri that doesn't serve it.</param>
+/// <param name="Subject">The key and title of the card the run is about, or null (#6443).</param>
 internal sealed record WorkflowRunView(
     string Id,
     string Slug,
@@ -29,7 +30,8 @@ internal sealed record WorkflowRunView(
     DateTimeOffset? EndedAt,
     IReadOnlyList<NodeRunView> Nodes,
     string? TriggerKind = null,
-    WorkflowRunTokens? Tokens = null)
+    WorkflowRunTokens? Tokens = null,
+    string? Subject = null)
 {
     /// <summary>How the run says it ended, or null when it doesn't say or the Sindri is older than the field.</summary>
     public RunOutcomeView? Outcome { get; init; }

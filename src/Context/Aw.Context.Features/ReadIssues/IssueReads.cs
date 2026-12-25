@@ -13,9 +13,12 @@ namespace Aw.Context.Features.ReadIssues;
 /// (a session sees only its own repo's audiences, and is refused where <see cref="ScopeRules.Resolve"/> refuses it; a human sees every repo of the profile), and the side tables take it from the issue's record. A session reads the pickers and the strip too (#6145). The workspace's URL key is the owner's.
 /// </summary>
 /// <param name="issues">The stored issues, comments and changes.</param>
+/// <param name="identities">Who the Linear key belongs to.</param>
+/// <param name="records">The stored records, for the titles of the issues' projects.</param>
 /// <param name="lookups">The pickers' lists; a host that wired none has none to read.</param>
-internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? lookups = null)
+internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore identities, IRecordStore records, ILinearLookupStore? lookups = null)
 {
+
     public async ValueTask<Result<LinearIssuePage>> List(LinearIssueFilter filter, LinearIssueCursor? after, ContextScope scope, CancellationToken cancellationToken)
     {
         var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
@@ -93,6 +96,44 @@ internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? l
         }
 
         return lookups is null ? Results.Success<string?>(value: null) : await lookups.WorkspaceUrlKey(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async ValueTask<Result<UserRef?>> Viewer(CancellationToken cancellationToken)
+    {
+        var identity = await identities.Read(LinearSourceIds.Identity, cancellationToken).ConfigureAwait(false);
+        return identity.Map(static i => i is { } known ? new UserRef(LinearSourceIds.UserId(known.UserRef), known.Name) : (UserRef?)null);
+    }
+
+    // why: the rule of the projects read (live, not withheld, its own audience allowed), so a title is never shown that the Projects page would hide
+    public async ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken)
+    {
+        var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
+        if (audience.IsError)
+        {
+            return audience.Error;
+        }
+
+        Dictionary<ExternalId, string> titles = [];
+        foreach (var id in projects.Distinct())
+        {
+            if (LinearRecordKeys.Project(id) is not { } key)
+            {
+                continue;
+            }
+
+            var read = await records.Get(key, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
+            }
+
+            if (read.Value is { Kind: RecordKind.Project, RemovedAt: null, Blocked: false } project && audience.Value.Allows(project.Audience, key))
+            {
+                titles[id] = project.Title;
+            }
+        }
+
+        return titles;
     }
 
     private static Error? OwnerOnly(ContextScope scope, string what) =>

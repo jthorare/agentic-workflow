@@ -24,4 +24,7 @@ internal sealed record WorkflowRunSummary(WorkflowRunId Id, int Revision, string
     /// <summary>'stopped', 'nothing' or 'other' for a succeeded run that says the work was not done, else absent. Never the run's own sentence.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Outcome { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Subject { get; init; }
 }

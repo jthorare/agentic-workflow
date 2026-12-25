@@ -88,8 +88,6 @@ internal sealed partial class PhoneMateView : UserControl
 
     private void Measured()
     {
-        // why: the grid's row asks the head how tall it wants to be, and only a limit makes it scroll there
-        Head.MaxHeight = Bounds.Height > 0 ? Bounds.Height : double.PositiveInfinity;
         if (Bounds.Width > 0 && DataContext is MateTab tab)
         {
             tab.IsWide = Bounds.Width >= Wide;
