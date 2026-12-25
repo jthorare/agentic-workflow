@@ -30,7 +30,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(LaunchRepoSettings), ["Default"]),
         (typeof(AgentSettings), ["SoftLimit", "Targets"]),
         (typeof(AgentLimits), ["DailyBudget", "StepArgvHash"]),
-        (typeof(WorkflowSettings), ["DeskTimeout", "EventHold", "Effects", "DispatchDelay", "Judge", "Agent", "Forge", "Route", "Packs", "Line", "Plan", "Prove", "Build", "Ship", "Design", "Review", "Steps", "Docs", "Pr", "Scoping", "Poll", "Http", "CallDepth", "Editor", "ForEach", "Budget"]),
+        (typeof(WorkflowSettings), ["DeskTimeout", "EventHold", "Effects", "DispatchDelay", "Judge", "Agent", "Forge", "Route", "Packs", "Line", "Plan", "Prove", "Build", "Ship", "Design", "Review", "Steps", "Docs", "Pr", "Scoping", "Poll", "Http", "CallDepth", "Editor", "ForEach", "Budget", "WaitingNoticeMinutes"]),
         (typeof(PollSettings), ["IntervalSeconds", "CatchUpPages", "ObserveBoardPrs"]),
         (typeof(HttpSettings), ["Hosts"]),
         (typeof(RunBudgetSettings), ["Tokens"]),
