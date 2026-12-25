@@ -115,6 +115,8 @@ internal sealed class RecordingEngine(IContextEngine inner, List<(ContextCaller 
 
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) => inner.IssueComments(key, scope, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) => inner.IssueSubtasks(identifiers, scope, cancellationToken);
+
     public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) => inner.LinearViewer(cancellationToken);
 
     public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) => inner.ProjectTitles(projects, scope, cancellationToken);
