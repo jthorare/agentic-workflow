@@ -117,17 +117,16 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
     /// <param name="zone">The owner's time zone for formatting historical last-read times across DST; null falls back to <paramref name="now"/>'s offset.</param>
-    /// <param name="minion">Every page of the minion queue's read, in order, or null when there is none: those rows show only under the Minion tab.</param>
+    /// <param name="minion">The minion queue's read, or null when there is none: those rows show only under the Minion tab.</param>
     /// <param name="truncated">True when the owner's read stopped at the page cap with another cursor still open.</param>
-    /// <param name="minionTruncated">The same for the minion queue's read.</param>
-    /// <param name="keepMinion">True when the minion queue could not be read: its rows from the last read stay.</param>
-    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null, bool truncated = false, bool minionTruncated = false, bool keepMinion = false)
+    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, HomeMinionRead? minion = null, bool truncated = false)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        var kept = _open.Where(r => keepMinion && r.IsMinion).ToList();
-        _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now)), .. kept];
+        minion ??= HomeMinionRead.None;
+        var kept = _open.Where(r => minion.Failed && r.IsMinion).ToList();
+        _open = [.. pages.Concat(minion.Pages).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now)), .. kept];
         _ownerCut = truncated;
-        _minionCut = keepMinion ? _minionCut : minionTruncated;
+        _minionCut = minion.Failed ? _minionCut : minion.Truncated;
         MarkLoaded();
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))

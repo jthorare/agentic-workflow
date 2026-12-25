@@ -102,7 +102,8 @@ internal sealed partial class ShellViewModel
         }
 
         // A failed minion read never holds the owner's rows back: they show, the minion rows of the last read stay, and the refresh line says why.
-        HomeRows.Show(owner.Pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minion.Pages, owner.Truncated, minion.Truncated, keepMinion: minion.Error is not null);
+        var minionRead = new HomeMinionRead(minion.Pages, minion.Truncated, Failed: minion.Error is not null);
+        HomeRows.Show(owner.Pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minionRead, owner.Truncated);
         if (minion.Error is not null)
         {
             HomeRows.ReadFailed(minion.Error.Message);

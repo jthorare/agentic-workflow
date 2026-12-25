@@ -30,7 +30,7 @@ public sealed class HomeMinionTabTests
         var (owner, minion) = Split();
         var home = new HomeRowsViewModel();
 
-        home.Show([owner], _now, zone: null, minion: [minion]);
+        home.Show([owner], _now, zone: null, minion: new([minion]));
 
         Assert.Equal(
             [(HomeSplit.All, 5), (HomeSplit.Reviews, 3), (HomeSplit.Messages, 1), (HomeSplit.Work, 0), (HomeSplit.Agents, 1), (HomeSplit.Minion, 1)],
@@ -60,7 +60,7 @@ public sealed class HomeMinionTabTests
     {
         var (owner, minion) = Split();
         var home = new HomeRowsViewModel();
-        home.Show([owner], _now, zone: null, minion: [minion]);
+        home.Show([owner], _now, zone: null, minion: new([minion]));
         home.Select(HomeSplit.Minion);
 
         home.Show([owner], _now);

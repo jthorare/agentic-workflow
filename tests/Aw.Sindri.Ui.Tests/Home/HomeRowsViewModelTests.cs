@@ -189,7 +189,7 @@ public sealed class HomeRowsViewModelTests
     {
         var home = new HomeRowsViewModel();
         var minion = HomePages.Of(HomePages.Row("lane:a") with { Channel = "minion" });
-        home.Show([HomePages.Of(HomePages.Row("gh:a"), HomePages.Row("gh:b"))], HomePages.Now, minion: [minion], minionTruncated: true);
+        home.Show([HomePages.Of(HomePages.Row("gh:a"), HomePages.Row("gh:b"))], HomePages.Now, minion: new([minion], Truncated: true));
 
         Assert.Null(home.TruncatedLine);
         home.Select(HomeSplit.Minion);
