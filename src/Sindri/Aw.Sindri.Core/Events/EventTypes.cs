@@ -200,6 +200,12 @@ public static partial class EventTypes
     /// <summary>A launched session ended, by exit or lost heartbeat (API P10a).</summary>
     public const string SessionEnded = "session.ended";
 
+    /// <summary>A lost launch's agent sends heartbeats again, or stopped again (issue 6385).</summary>
+    public const string LaunchReturned = "launch.returned";
+
+    /// <summary>A person brought a lost launch back to live (issue 6385).</summary>
+    public const string LaunchRevived = "launch.revived";
+
     /// <summary>A usage sample of a launched session (not public; API P10a, SCR E-28).</summary>
     public const string SessionUsage = "session.usage";
 

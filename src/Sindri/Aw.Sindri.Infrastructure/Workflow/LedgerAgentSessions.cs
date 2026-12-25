@@ -35,18 +35,21 @@ internal sealed class LedgerAgentSessions(ILaunchViews views, ILedgerReader ledg
         }
 
         var payload = events.Payload<SessionEnded>(ended);
-        return payload.IsError ? payload.Error : payload.Value.Reason switch
+        return payload.IsError ? payload.Error : State(payload.Value) with { Terminal = payload.Value.Terminal };
+    }
+
+    private static AgentSessionState State(SessionEnded ended) =>
+        ended.Reason switch
         {
-            SessionEndReason.Exit => new AgentSessionState(AgentSessionEnd.Exit, payload.Value.ExitCode),
-            SessionEndReason.Lost => new AgentSessionState(AgentSessionEnd.Lost, payload.Value.ExitCode),
+            SessionEndReason.Exit => new AgentSessionState(AgentSessionEnd.Exit, ended.ExitCode),
+            SessionEndReason.Lost => new AgentSessionState(AgentSessionEnd.Lost, ended.ExitCode),
             SessionEndReason.Interrupted => new AgentSessionState(AgentSessionEnd.Interrupted),
             SessionEndReason.Idle => new AgentSessionState(AgentSessionEnd.Idle, ExitCode: null, IdleDetail),
-            SessionEndReason.Limit when payload.Value is { Kind: { } kind, Limit: { } limit, Peak: { } peak } =>
+            SessionEndReason.Limit when ended is { Kind: { } kind, Limit: { } limit, Peak: { } peak } =>
                 new AgentSessionState(AgentSessionEnd.Limit, ExitCode: null, Of(kind, limit, peak).Detail, Refused: false, Of(kind, limit, peak)),
             SessionEndReason.Limit => throw new InvalidOperationException("the ledger holds session.ended reason Limit without its kind, limit and peak"),
-            _ => throw new InvalidOperationException($"the ledger holds session.ended reason {payload.Value.Reason}, which this build does not know"),
+            _ => throw new InvalidOperationException($"the ledger holds session.ended reason {ended.Reason}, which this build does not know"),
         };
-    }
 
     private static AgentSessionLimit Of(LimitKind kind, long limit, long peak) =>
         new(kind switch { LimitKind.Memory => AgentLimitKind.Memory, LimitKind.Wall => AgentLimitKind.Wall, _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a limit this build knows") }, limit, peak);
