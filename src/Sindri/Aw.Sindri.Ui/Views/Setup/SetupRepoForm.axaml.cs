@@ -12,7 +12,10 @@ internal sealed partial class SetupRepoForm : UserControl
 {
     private SetupRepoFormViewModel? _form;
 
-    public SetupRepoForm() => InitializeComponent();
+    public SetupRepoForm()
+    {
+        InitializeComponent();
+    }
 
     /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)

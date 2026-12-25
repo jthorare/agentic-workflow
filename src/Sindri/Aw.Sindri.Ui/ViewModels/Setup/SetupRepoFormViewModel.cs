@@ -16,7 +16,6 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     private readonly Func<bool> _ready;
     private readonly Action<string> _started;
     private readonly ProfileWriteFlow _writes;
-    private string? _sendingText;
     private bool _done;
 
     internal SetupRepoFormViewModel(Func<Uri?> url, ISindriApi api, IFolderPicker folders, Func<bool> ready, Action<string> started, TimeProvider clock)
@@ -24,6 +23,9 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
         (_url, _api, _folders, _ready, _started) = (url, api, folders, ready, started);
         _writes = new ProfileWriteFlow(api, url, clock);
     }
+
+    /// <summary>The button's words while a repo is being added; null while nothing is sent.</summary>
+    private string? SendingText { get; set; }
 
     /// <summary>Raised when focus should move into the form.</summary>
     internal event EventHandler<SetupFocusEventArgs>? FocusRequested;
@@ -78,7 +80,7 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     public bool HasError => ErrorText.Length > 0;
 
     /// <summary>The Add button's words: ticked repo count, or another repo once one is added.</summary>
-    public string AddText => _sendingText ?? (TickedCount > 0 ? Labels.SetupAddCount(TickedCount + (TypedBesideTicked ? 1 : 0)) : Labels.SetupActionLabel("AddRepo", _done));
+    public string AddText => SendingText ?? (TickedCount > 0 ? Labels.SetupAddCount(TickedCount + (TypedBesideTicked ? 1 : 0)) : Labels.SetupActionLabel("AddRepo", _done));
 
     /// <summary>Opens the folder chooser and puts the chosen folder in the field; no choice leaves what was typed.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
