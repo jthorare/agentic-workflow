@@ -2670,7 +2670,8 @@
           ],
           "outputs": {
             "answer": "string",
-            "answeredBy": "string"
+            "answeredBy": "string",
+            "note": "string"
           },
           "branches": [
             "answered",
