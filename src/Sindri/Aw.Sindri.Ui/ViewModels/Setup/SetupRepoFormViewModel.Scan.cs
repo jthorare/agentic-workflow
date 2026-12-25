@@ -151,11 +151,13 @@ internal sealed partial class SetupRepoFormViewModel
             Sending(on: false);
             Notify(_scanAll);
             if (unfinished is not null) { _started(unfinished); }
-            else if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
+            else if (added > 0) { _started(AddedNote(added, failed)); }
         }
     }
 
     private void FinishScan(string status, string error, bool knownFailed, bool scanning = false) { (IsScanning, ScanStatusText, ScanErrorText, HasKnownFailed) = (scanning, status, error, knownFailed); Notify(_scanAll); }
     private void OnRowTickChanged() => Notify(nameof(TickedCount), nameof(SelectionText), nameof(HasSelectionText), nameof(CanAdd), nameof(AddText));
+    private static string AddedNote(int added, int failed) =>
+        failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added);
     private static void CancelQuietly(CancellationTokenSource source) { try { source.Cancel(); } catch (ObjectDisposedException) { } }
 }
