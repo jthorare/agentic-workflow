@@ -36,6 +36,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-LOOP-003"] = ("{T} runs an agent inside a loop.", "Move the agent step out of the loop."),
         ["GRAPH-REPO-001"] = ("{T} names a repository that does not exist.", "Choose a repository that exists, or add it first."),
         ["GRAPH-REPO-002"] = ("Sindri could not check yet that the repository {T} uses exists.", "Check by hand that the repository exists."),
+        ["GRAPH-RERUN-001"] = ("{T} cannot start the plan again from the step it names.", "Choose a step that runs before the question and is not inside a loop."),
         ["GRAPH-NAME-001"] = ("{T} names a connection or memory that does not exist.", "Choose one that exists, or add it first."),
         ["GRAPH-NAME-002"] = ("Sindri could not check yet that a connection or memory {T} uses exists.", "Check by hand that it exists."),
         ["GRAPH-REF-001"] = ("{T} reads data from a step that does not run before it.", "Connect that step before this one, or read from an earlier step."),
@@ -56,7 +57,7 @@ internal static class WorkflowFindingWords
     // The codes whose own words cannot say what is wrong: a compiler error with its line, a cron, a condition, a value, a setting, a repository or connection name. Their server message stays reachable under Details.
     private static readonly HashSet<string> _withDetails = new(StringComparer.Ordinal)
     {
-        "GRAPH-CODE-001", "GRAPH-CRON-001", "GRAPH-COND-001", "GRAPH-REF-002", "GRAPH-CONFIG-001", "GRAPH-REPO-001", "GRAPH-REPO-002", "GRAPH-NAME-001", "GRAPH-NAME-002",
+        "GRAPH-CODE-001", "GRAPH-CRON-001", "GRAPH-COND-001", "GRAPH-REF-002", "GRAPH-CONFIG-001", "GRAPH-REPO-001", "GRAPH-REPO-002", "GRAPH-RERUN-001", "GRAPH-NAME-001", "GRAPH-NAME-002",
     };
 
     /// <summary>True when the server's message carries what the product words cannot, so the view keeps it under Details.</summary>
