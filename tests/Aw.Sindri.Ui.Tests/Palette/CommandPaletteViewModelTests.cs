@@ -201,7 +201,7 @@ public sealed partial class CommandPaletteViewModelTests
     {
         _server.RebuildGate = new TaskCompletionSource();
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -232,7 +232,7 @@ public sealed partial class CommandPaletteViewModelTests
     {
         _server.RebuildGate = new TaskCompletionSource();
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -258,7 +258,7 @@ public sealed partial class CommandPaletteViewModelTests
     {
         _server.RebuildGate = new TaskCompletionSource();
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -289,7 +289,7 @@ public sealed partial class CommandPaletteViewModelTests
     {
         _server.RebuildGate = new TaskCompletionSource();
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -363,7 +363,7 @@ public sealed partial class CommandPaletteViewModelTests
         }
 
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -387,7 +387,7 @@ public sealed partial class CommandPaletteViewModelTests
     {
         _server.RebuildGate = new TaskCompletionSource();
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -452,7 +452,7 @@ public sealed partial class CommandPaletteViewModelTests
             () => _palette.Move(1),
             () =>
             {
-                for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+                for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
                 {
                     _palette.Move(1);
                 }
@@ -498,7 +498,7 @@ public sealed partial class CommandPaletteViewModelTests
     public async Task The_accepted_outcome_settling_to_idle_is_not_announced()
     {
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
@@ -533,7 +533,7 @@ public sealed partial class CommandPaletteViewModelTests
         }
 
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
