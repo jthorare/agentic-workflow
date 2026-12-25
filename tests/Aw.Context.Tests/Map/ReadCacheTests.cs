@@ -82,7 +82,7 @@ public sealed class ReadCacheTests : IDisposable
         var draft = (await _world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
 
         Assert.True(opened.IsSuccess);
-        Assert.Single(current.Overrides);
+        _ = Assert.Single(current.Overrides);
         Assert.Same(current.Overrides, draft.Overrides);
     }
 
