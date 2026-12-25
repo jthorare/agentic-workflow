@@ -41,7 +41,6 @@ internal static class ButtonProbe
         button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         button.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         var window = new Window { Content = button, Width = 400, Height = 200 };
-        window.Closed += (_, _) => _open.Remove(window);
         _open.Add(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -57,6 +56,7 @@ internal static class ButtonProbe
             window.Close();
         }
 
+        _open.Clear();
         Dispatcher.UIThread.RunJobs();
     }
 

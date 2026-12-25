@@ -58,6 +58,22 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.background-work'.</returns>
     public static string BackgroundWorkName(LaunchId launch) => launch.Value + BackgroundWorkSuffix;
 
+    /// <summary>The end of the name of the file the Stop hook writes once, at the first turn end that leaves background work: its time is how long the session has waited (issue 6245). A tool call or a turn end with none deletes it; a prompt does not.</summary>
+    public const string BackgroundSinceSuffix = ".background-since";
+
+    /// <summary>The file that says since when <paramref name="launch"/>'s session has waited for its background work.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.background-since'.</returns>
+    public static string BackgroundSinceName(LaunchId launch) => launch.Value + BackgroundSinceSuffix;
+
+    /// <summary>The end of the name of the file that holds the ledger sequence of the launch's waiting line on Needs you, so it can be cleared (issue 6245).</summary>
+    public const string WaitingNotedSuffix = ".waiting-noted";
+
+    /// <summary>The file that holds that sequence for <paramref name="launch"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.waiting-noted'.</returns>
+    public static string WaitingNotedName(LaunchId launch) => launch.Value + WaitingNotedSuffix;
+
     /// <summary>The end of the name of the file the idle sweep touches when it reminded a session that waits for background work to report; its own file, so the API-error re-prompt stays due.</summary>
     public const string RemindedSuffix = ".reminded";
 
