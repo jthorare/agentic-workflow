@@ -210,6 +210,7 @@ public sealed partial class LargestTextScrollTests
             Settle();
         }
 
+        Assert.Same(box, window.FocusManager.GetFocusedElement());
         Assert.Equal(at, At(window, words));
         await CopiesTheWord(window, words);
         Assert.Same(box, window.FocusManager.GetFocusedElement());
