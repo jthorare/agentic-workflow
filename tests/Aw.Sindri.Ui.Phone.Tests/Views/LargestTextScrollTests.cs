@@ -11,6 +11,7 @@ using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -19,7 +20,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 /// with the note or the question first and complete.
 /// </summary>
 [Trait("Lane", "integration")]
-public sealed class LargestTextScrollTests
+public sealed partial class LargestTextScrollTests
 {
     private const double Largest = 53d / 17;
     private const double Edge = 0.5;
@@ -133,15 +134,17 @@ public sealed class LargestTextScrollTests
     });
 
     [Theory]
-    [InlineData("6b-boards-refused")]
-    [InlineData("7c-needs-you-not-sent")]
-    public Task Closing_the_phone_brings_up_the_card_picked_far_down(string fixture) => OnUi(Largest, () =>
+    [InlineData("6b-boards-refused", Largest)]
+    [InlineData("7c-needs-you-not-sent", Largest)]
+    [InlineData("6b-boards-refused", 1)]
+    [InlineData("7c-needs-you-not-sent", 1)]
+    public Task Closing_the_phone_brings_up_the_card_picked_far_down(string fixture, double text) => OnUi(text, () =>
     {
         var (window, view) = Open(fixture, open: true);
-        var last = view.GetVisualDescendants().OfType<Button>().Last(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
-        var title = ((ListRow)last.DataContext!).Title;
-        last.Command!.Execute(last.CommandParameter);
+        // why: with a note up, the closed phone opens at the note
+        Note(view).Close.Execute(parameter: null);
         Settle();
+        var title = PickLast(view);
 
         Resize(window, open: false);
 
@@ -150,6 +153,86 @@ public sealed class LargestTextScrollTests
         Assert.True(seen.Height >= Math.Min(Reach, card.Bounds.Height), $"'{title}' shows {seen}");
         window.Close();
     });
+
+    [Theory]
+    [InlineData("6b-boards-refused", "This card changed", false)]
+    [InlineData("6b-boards-refused", "This card changed", true)]
+    [InlineData("7c-needs-you-not-sent", "The list moved", false)]
+    [InlineData("7c-needs-you-not-sent", "The list moved", true)]
+    public Task With_a_note_up_the_closed_phone_opens_at_the_note(string fixture, string first, bool picks) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: picks);
+        if (picks)
+        {
+            _ = PickLast(view);
+        }
+        else
+        {
+            Resize(window, open: true);
+        }
+
+        Resize(window, open: false);
+        FrameFile.Save(window, $"phone-fold-{fixture}{(picks ? "-picked" : string.Empty)}");
+
+        var page = view.GetVisualDescendants().OfType<PageScroll>().First(static s => s.IsEffectivelyVisible);
+        var words = First(view, first);
+        var seen = Seen(words, window);
+        Assert.True(page.Offset.Y <= Edge && seen.Height >= Reach, string.Create(CultureInfo.InvariantCulture, $"the page is at {page.Offset.Y} of {page.Extent.Height - page.Viewport.Height}, the note shows {seen}"));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("6b-boards-refused")]
+    [InlineData("7c-needs-you-not-sent")]
+    public Task One_who_was_at_the_list_before_opening_the_phone_comes_back_to_it(string fixture) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var page = Page(List(view, fixture));
+        page.ScrollToEnd();
+        Settle();
+
+        Resize(window, open: true);
+        Resize(window, open: false);
+
+        Assert.True(page.Offset.Y >= page.Extent.Height - page.Viewport.Height - 1, string.Create(CultureInfo.InvariantCulture, $"the page is at {page.Offset.Y}"));
+        Assert.True(Seen(List(view, fixture), window).Height >= 2 * Reach, $"the list shows {Seen(List(view, fixture), window)}");
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(Largest)]
+    public Task A_box_typed_in_stays_in_sight_after_a_fold_with_a_note_up(double text) => OnUi(text, () =>
+    {
+        var (window, view) = Open("6c-card", open: false);
+        Note(view).Text = "This card changed since the board was read. Look at it again, then move it.";
+        Settle();
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
+        box.BringIntoView();
+        Settle();
+        Assert.True(box.Focus(), "the box did not take the focus");
+        Settle();
+
+        Resize(window, open: true);
+        Resize(window, open: false);
+
+        var seen = Seen(box, window);
+        Assert.True(box.IsFocused && seen.Height >= Math.Min(Reach, box.Bounds.Height), $"the box shows {seen} of {Area(box, window)}, focused {box.IsFocused}");
+        window.Close();
+    });
+
+    private static TapNote Note(PhoneView view) =>
+        (TapNote)view.GetVisualDescendants().OfType<TapNoteView>().Single(static n => n.DataContext is TapNote && n.IsEffectivelyVisible).DataContext!;
+
+    // the last row of the open phone's list, and its title
+    private static string PickLast(PhoneView view)
+    {
+        var last = view.GetVisualDescendants().OfType<Button>().Last(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
+        var title = ((ListRow)last.DataContext!).Title;
+        last.Command!.Execute(last.CommandParameter);
+        Settle();
+        return title;
+    }
 
     [Theory]
     [InlineData(false)]
