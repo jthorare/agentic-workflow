@@ -33336,3 +33336,6 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Boards.RunSubject
+static Aw.Sindri.Core.Boards.RunSubject.CardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+static Aw.Sindri.Core.Boards.RunSubject.Of(string? trigger, Aw.Sindri.Core.Boards.BoardCardRow? card) -> string?
