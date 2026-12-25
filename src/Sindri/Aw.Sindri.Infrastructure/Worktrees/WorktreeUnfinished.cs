@@ -72,10 +72,20 @@ internal static class WorktreeUnfinished
     /// <param name="path">The worktree's folder.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>A line break and the sentence, or empty when no operation is under way.</returns>
-    internal static async ValueTask<string> Line(string path, CancellationToken cancellationToken) =>
-        await Why(path, cancellationToken).ConfigureAwait(false) is { } why && string.Equals(why.Code, SindriErrors.WorktreeInUse.Code, StringComparison.Ordinal)
-            ? "\n" + why.Message
-            : string.Empty;
+    internal static async ValueTask<string> Line(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // why not Why: it also reads the whole index for hidden changes, and only an operation under way is told here
+            return await UnderWay(path, cancellationToken).ConfigureAwait(false) is { } why && string.Equals(why.Code, SindriErrors.WorktreeInUse.Code, StringComparison.Ordinal)
+                ? "\n" + why.Message
+                : string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;   // boundary: the refusal it is added to stands without it
+        }
+    }
 
     private static async ValueTask<Error?> UnderWay(string path, CancellationToken cancellationToken)
     {

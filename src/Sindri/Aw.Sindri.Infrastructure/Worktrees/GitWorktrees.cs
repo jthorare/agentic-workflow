@@ -124,7 +124,8 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
         }
 
         // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound, and the removes of sindri give it no token at all (WorktreeRemovals.UntilStop): a stop leaves git running to its end. The -c is there because git's own clean check obeys the config, which can hide untracked files and let it delete them.
-        var removed = await GitProcess.RunKeepingSystemConfig(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, Timeout.InfiniteTimeSpan).ConfigureAwait(false);
+        var (folder, named) = Home(repository);
+        var removed = await GitProcess.RunKeepingSystemConfig(folder, [.. named, "-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -132,11 +133,37 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
                 : SindriErrors.WorktreeGitFailed.With($"git worktree remove {path} failed: {Reason(removed)}");
         }
 
+        // why no prune: git has dropped this tree's registration, and a prune would also drop that of any other tree whose folder is away just now
         _ = _repos.TryRemove(Normal(path), out _);
-        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], CancellationToken.None).ConfigureAwait(false);   // why: the tree is gone, so the remove is finished for a caller that left too
-        return pruned.Exit == 0
-            ? Results.Ok()
-            : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repository}: {Reason(pruned)}");
+        return Results.Ok();
+    }
+
+    // why: git runs in the folder above the common one, as before issue 6131, when that folder is this repo's: 'safe.directory' trusts the checkout, not its '.git'.
+    // A submodule or a separate git folder has no such folder, so the common folder is named, which 'safe.bareRepository=explicit' also takes.
+    private static (string Folder, string[] Named) Home(string common)
+    {
+        var above = Path.GetDirectoryName(common);
+        return above is not null && (string.Equals(Path.GetFileName(common), ".git", StringComparison.Ordinal) || PointsAt(above, common))
+            ? (above, [])
+            : (common, ["--git-dir=" + common]);
+    }
+
+    // whether the '.git' file of a folder names this common folder; one that can't be read names none
+    private static bool PointsAt(string folder, string common)
+    {
+        const string Prefix = "gitdir:";
+        var file = Path.Combine(folder, ".git");
+        try
+        {
+            return File.Exists(file)
+                && File.ReadAllText(file).Trim() is var text
+                && text.StartsWith(Prefix, StringComparison.Ordinal)
+                && string.Equals(Normal(Path.GetFullPath(text[Prefix.Length..].Trim(), folder)), Normal(common), StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;   // boundary: the common folder is then named, and git says what it can't do
+        }
     }
 
     /// <summary>
@@ -203,7 +230,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
         return new Planned(conflict is null ? null : Results.Failure<WorktreeCheckout>(conflict), branchExists);
     }
 
-    /// <summary>The common git folder a worktree belongs to (the remove runs there: a submodule or a separate git folder has no checkout above it), or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
+    /// <summary>The common git folder a worktree belongs to (<see cref="Home"/> says where the remove of it runs), or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
     private static async Task<(string Repository, Error? Problem)> Inspect(string path, CancellationToken cancellationToken)
     {
         var common = await GitProcess.RunKeepingSystemConfig(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
