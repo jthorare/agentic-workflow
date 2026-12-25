@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -122,6 +123,55 @@ public sealed class AgentCountsTests
         Assert.Equal(("", ""), (tab.Count, shell.Agents.NavCount));
         Assert.Equal((false, false), (tab.IsCountStale, shell.Agents.IsNavCountStale));
         Assert.Null(tab.CountTip);
+    }, Token);
+
+    [Fact]
+    public Task Tab_count_is_marked_stale_while_down_with_Home_as_rows_and_no_status_sessions_4001() => UiThread.Run(async () =>
+    {
+        var store = new InMemoryPreferencesStore();
+        await new Preferences(store).Update(p => p with { HomeLayout = UiPreferences.HomeRows });
+        _records.Write(A.Record());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(store), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await ShellWait.Until(shell, () => shell.State == ShellState.Normal && shell.HomeRows.Groups.Count > 0, Token);
+        var tab = Tab(shell);
+        Assert.Equal(("2", false), (tab.Count, tab.IsCountStale));
+
+        _records.Remove();
+        await AdvanceUntil(() => shell.State == ShellState.NotRunning);
+
+        Assert.Equal(("2", true), (tab.Count, tab.IsCountStale));
+        Assert.Equal(Labels.StaleCount("2"), tab.CountAccessibleName);
+        Assert.Equal(Labels.StaleCountTip, tab.CountTip);
+    }, Token);
+
+    [Fact]
+    public Task Tab_count_turns_stale_on_Normal_to_Stale_and_stays_stale_on_NotRunning_to_Unreadable_4001() => UiThread.Run(async () =>
+    {
+        _server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 3, Asking: 1, Problems: 0) };
+        var shell = await Running();
+        await ShellWait.Until(shell, () => string.Equals(TabCount(shell), "3", StringComparison.Ordinal), Token);
+        var tab = Tab(shell);
+
+        _server.FailPing = true;
+        _clock.Advance(ShellViewModel.StaleAfter);
+        await AdvanceUntil(() => shell.State == ShellState.Stale);
+        Assert.Equal(("3", true, true), (tab.Count, tab.IsCountStale, shell.Agents.IsNavCountStale));
+
+        _records.Remove();
+        await AdvanceUntil(() => shell.State == ShellState.NotRunning);
+        Assert.Equal(("3", true, true), (tab.Count, tab.IsCountStale, shell.Agents.IsNavCountStale));
+
+        _server.FailPing = false;
+        _server.UnreadableStatus = true;
+        _records.Write(A.Record());
+        await AdvanceUntil(() => shell.State == ShellState.Unreadable);
+        Assert.Equal(("3", true, true), (tab.Count, tab.IsCountStale, shell.Agents.IsNavCountStale));
+
+        _server.UnreadableStatus = false;
+        await AdvanceUntil(() => shell.State == ShellState.Normal);
+        Assert.Equal(("3", false, false), (tab.Count, tab.IsCountStale, shell.Agents.IsNavCountStale));
     }, Token);
 
     [Fact]

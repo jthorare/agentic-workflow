@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -154,16 +158,48 @@ public sealed class SessionSheetTests : FrameHost
         Assert.Equal(shell.AgentSheet.AttachText, ToolTip.GetTip(InSheet<Button>(window, "SessionAttachCopy")));
     });
 
-    [Fact]
-    public Task The_attach_command_caps_wrapping_at_two_lines_with_ellipsis_4001() => OnUi(async () =>
+    private static double UnconstrainedHeight(TextBlock text)
     {
-        var (window, shell) = await Opened(Claude, details: false);
+        var probe = new TextBlock
+        {
+            Text = text.Text,
+            FontFamily = text.FontFamily,
+            FontSize = text.FontSize,
+            FontStyle = text.FontStyle,
+            FontWeight = text.FontWeight,
+            LineHeight = text.LineHeight,
+            LetterSpacing = text.LetterSpacing,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        probe.Measure(new Size(text.Bounds.Width, double.PositiveInfinity));
+        return probe.DesiredSize.Height;
+    }
 
+    [Fact]
+    public Task A_long_attach_command_caps_at_two_lines_at_the_sheets_smallest_width_4001() => OnUi(async () =>
+    {
+        Server.SessionOneBody = (provider, id) =>
+        {
+            var body = JsonNode.Parse(SessionAnswers.One(provider, id).Body)!; // why: the golden is a JSON document
+            body["session"]!["host"]!["socket"] = "/tmp/sindri-worktrees/acme-app/feature-long-branch-name-0123456789/agents/tmux-1000/sindri-session.sock"; // why: the claude-tmux golden has a tmux host
+            body["session"]!["host"]!["session"] = "sindri-acme-app-feature-0123456789abcdef";
+            return new RouteAnswer(HttpStatusCode.OK, body.ToJsonString());
+        };
+        var (window, shell) = await Opened(Claude, width: 1280, details: false);
+        shell.ResizeSheet(420);
+        Settle(window);
+
+        Assert.InRange(Named<Border>(window, "Sheet").Bounds.Width, 419, 421);
         var box = InSheet<Border>(window, "SessionAttachText");
         var text = box.GetVisualDescendants().OfType<TextBlock>().Single();
-        Assert.Equal(2, text.MaxLines);
-        Assert.Equal(TextTrimming.CharacterEllipsis, text.TextTrimming);
+        var lineHeight = double.IsNaN(text.LineHeight) ? 18d : text.LineHeight;
+        var unconstrained = UnconstrainedHeight(text);
+
+        Assert.True(unconstrained >= (3 * lineHeight) - 1, string.Create(CultureInfo.InvariantCulture, $"unconstrained height was {unconstrained} px at width {text.Bounds.Width}"));
+        Assert.True(text.Bounds.Height <= (2 * lineHeight) + 1, string.Create(CultureInfo.InvariantCulture, $"capped height was {text.Bounds.Height} px at width {text.Bounds.Width}"));
+        Assert.Equal((2, TextTrimming.CharacterEllipsis), (text.MaxLines, text.TextTrimming));
         Assert.Equal(shell.AgentSheet.AttachText, ToolTip.GetTip(box));
+        Assert.Equal(shell.AgentSheet.AttachText, Heard.Wrapper(box));
     });
 
     [Fact]
