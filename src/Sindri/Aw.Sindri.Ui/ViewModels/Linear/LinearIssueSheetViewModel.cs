@@ -11,13 +11,17 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 /// <param name="api">The API.</param>
 /// <param name="launcher">Opens a link in the system's browser.</param>
 /// <param name="clock">The clock.</param>
-internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILauncher launcher, TimeProvider clock) : ObservableObject
+/// <param name="apiUrl">Optional live control-plane address; falls back to the last URL passed to Open or Refresh.</param>
+internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILauncher launcher, TimeProvider clock, Func<Uri?>? apiUrl = null) : ObservableObject
 {
     private readonly TimeProvider _clock = clock;
+    private readonly Func<Uri?>? _apiUrl = apiUrl;
     private Uri? _url;
     private int _generation;
+    private int _retryGeneration;
     private (string Repo, int Number)? _pr;
     private Uri? _linearAddress;
+    private bool _canRetryRead;
     private IReadOnlyList<Api.Linear.LinearComment> _comments = [];
 
     /// <summary>The issue's PR chip asked for its review page.</summary>
@@ -36,6 +40,8 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
             OnChanged(nameof(IsLoading));
             OnChanged(nameof(IsShown));
             OnChanged(nameof(IsProblem));
+            OnChanged(nameof(CanRetryRead));
+            OnChanged(nameof(CanRetryNote));
         }
     }
 
@@ -57,7 +63,15 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     public string ProblemText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Under the fields: the last refresh failed and the issue is the last read's.</summary>
-    public string Note { get; private set => Set(ref field, value); } = string.Empty;
+    public string Note
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanRetryNote));
+        }
+    } = string.Empty;
 
     /// <summary>"No longer served" note when Linear no longer serves the issue; empty otherwise.</summary>
     public string RemovedNote { get; private set => Set(ref field, value); } = string.Empty;
@@ -134,6 +148,15 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     /// <summary>True when the sheet offers Open in Linear: a key Sindri has not synced, and the 404 named its Linear address.</summary>
     public bool CanOpenInLinear => Phase == FramePhase.NotFound && _linearAddress is not null;
 
+    /// <summary>True when the sheet's failed read can be tried again: every failed read except a not-synced 404 or an older Sindri.</summary>
+    public bool CanRetryRead => IsProblem && _canRetryRead;
+
+    /// <summary>True when a failing refresh's note offers Retry (every failed refresh except an older Sindri).</summary>
+    public bool CanRetryNote => IsShown && Note.Length > 0 && _canRetryRead;
+
+    /// <summary>True while a read started by <see cref="RetryRead"/> is in flight.</summary>
+    public bool IsRetryingRead { get; private set => Set(ref field, value); }
+
     /// <summary>The heading over the description.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string DescriptionHeading => Labels.LinearIssueDescription;
@@ -194,6 +217,16 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
         _url = url;
         return Key.Length == 0 ? Task.CompletedTask : Read(cancellationToken);
     }
+
+    /// <summary>Tries reading the issue again after a failed read.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the read has been drawn.</returns>
+    internal Task RetryRead(CancellationToken cancellationToken) =>
+        !_canRetryRead || IsRetryingRead || CurrentUrl() is null || Key.Length == 0
+            ? Task.CompletedTask
+            : RunRetryRead(cancellationToken);
+
+    private Uri? CurrentUrl() => _apiUrl?.Invoke() ?? _url;
 
     /// <summary>The PR chip: asks for the PR's review page.</summary>
     internal void OpenPr()
