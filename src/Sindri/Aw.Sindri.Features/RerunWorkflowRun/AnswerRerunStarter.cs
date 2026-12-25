@@ -145,7 +145,7 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
 
         // why: the command comes first, because the row cuts a long body
         var command = $"sindri wf rerun {due.Source.Id.Value} --from {due.From} --input '{{\"plan\":\"<the earlier plan>\",\"reason\":\"<your note, stored on step {due.Question.Value}>\"}}'";
-        var posted = await notify.Post(due.Source.Id, due.Question, $"The answer was '{due.Answer}', but the new run did not start", $"Run: {command} Refused: {error.Code} {error.Message}", cancellationToken).ConfigureAwait(false);
+        var posted = await notify.Post(new NotifySource(due.Source.Id, due.Question, Item: null), $"The answer was '{due.Answer}', but the new run did not start", $"Run: {command} Refused: {error.Code} {error.Message}", cancellationToken).ConfigureAwait(false);
         return posted.IsError ? posted.Error : false;
     }
 }
