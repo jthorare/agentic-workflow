@@ -71,7 +71,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
 
-        var refused = await DeafWaker(w, live: false).Handle(Wake(First), Token);
+        var refused = await DeafWaker(w, running: false).Handle(Wake(First), Token);
 
         Assert.Equal(("SND-WAKE-099", false), (refused.Error.Code, Kept(refused.Error)));
         Assert.Null((await w.Wakes.Find(First, Token)).Value);
@@ -117,13 +117,13 @@ public sealed partial class CardReplyServiceTests
     private static bool? Kept(Error refusal) =>
         refusal.Extensions?.Where(static m => string.Equals(m.Key, "kept", StringComparison.Ordinal)).Select(static m => (bool?)(m.Value.ValueKind == JsonValueKind.True)).FirstOrDefault();
 
-    private static WakeCardAgentService DeafWaker(World w, bool live = true)
+    private static WakeCardAgentService DeafWaker(World w, bool running = true)
     {
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
 
         // why: a card whose agent runs in a terminal never reaches the run store, the ledger or the event factory
-        var targets = new CardReplyTargets(new OneLaunch(live), null!, null!, null!, new NoInput(), w.Files);
+        var targets = new CardReplyTargets(new OneLaunch(running), null!, null!, null!, new NoInput(), w.Files);
         var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber());
         return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
