@@ -76,7 +76,8 @@
         <StackPanel Spacing="4" IsVisible="{Binding Talk.Kept, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
           <TextBlock Classes="phone-caption" Text="Your earlier reply" />
           <TextBlock Classes="phone-text" Text="{Binding Talk.Kept}" />
-          <Button Classes="phone small" Content="Copy it" Click="OnCopy" />
+          <Button Classes="phone small" Content="{Binding Talk.CopyLabel, FallbackValue=Copy it}" Click="OnCopy" />
+          <Button Classes="phone small" Content="Dismiss" Command="{Binding Talk.Dismiss}" />
         </StackPanel>
         <Panel IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
           <Button Classes="phone small" Content="Release" Command="{Binding Talk.AskRelease}" IsVisible="{Binding !Talk.AsksRelease}" />

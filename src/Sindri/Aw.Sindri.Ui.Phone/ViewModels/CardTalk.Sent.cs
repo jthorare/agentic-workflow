@@ -31,6 +31,7 @@ internal sealed partial class CardTalk
             case "cancelled":
                 _try.Settle(id);
                 _ = _queued.Remove(id);
+                Forget(id);
                 GiveBack(text);
                 Note = CardLabels.TakenBack;
                 break;
@@ -76,12 +77,30 @@ internal sealed partial class CardTalk
 
     private void Hold(CardReplyDetailView read)
     {
-        _held = read.Reply?.Waiting ?? [];
-        var replies = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
-        string[] open = [.. _held.Select(static w => w.ReplyId), .. read.Reply?.PendingReplyId is { } pending ? [pending] : (string[])[]];
-        _ = _answered.RemoveAll(a => replies.Contains(a.Entry.ReplyId) || open.Contains(a.Entry.ReplyId, StringComparer.Ordinal));
+        var place = new CardReplyPlace(read.Reply);
+        var waiting = read.Reply?.Waiting ?? [];
+        var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
+        string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
+        LetGo(arrived, open);
+        Rows(waiting, arrived, place);
+        _unsure = place.CanRelease ? place.Pending : null;
+        Remember(open, arrived);
+        Draw();
+    }
 
-        // A send whose answer got lost is named here first.
+    // why: Sindri couldn't tell what became of it, and now names it nowhere, so it was released: here with the answer lost, or on another device
+    private void LetGo(HashSet<string> arrived, string[] open)
+    {
+        if (_unsure is { } unsure && !arrived.Contains(unsure) && !open.Contains(unsure, StringComparer.Ordinal))
+        {
+            Freed(unsure);
+            Forget(unsure);
+        }
+    }
+
+    // A send whose answer got lost is named among the open ones first.
+    private void Remember(string[] open, HashSet<string> arrived)
+    {
         foreach (var id in open)
         {
             if (_try.Text(id) is { } text)
@@ -90,12 +109,46 @@ internal sealed partial class CardTalk
             }
         }
 
-        foreach (var id in replies)
+        foreach (var id in arrived)
         {
             _ = _queued.Remove(id);
         }
+    }
 
-        Draw();
+    // why: a delivered reply leaves the waiting list before the history names it, so its row stays a moment. Without it the person may type it again.
+    private void Rows(IReadOnlyList<CardReplyWaitingView> waiting, HashSet<string> arrived, CardReplyPlace place)
+    {
+        var pending = place.Pending ?? string.Empty;
+        var sending = place.IsBusy ? pending : string.Empty;
+        var listed = waiting.Select(static w => w.ReplyId).ToHashSet(StringComparer.Ordinal);
+        CardReplyWaitingView[] onItsWay = [.. _held.Concat(_answered.Select(static a => a.Entry)).Where(w => Is(w.ReplyId, sending) && !listed.Contains(w.ReplyId))];
+        var until = _clock.GetUtcNow() + _unnamed;
+        var left = _held.Where(w => !listed.Contains(w.ReplyId) && !arrived.Contains(w.ReplyId) && !Is(w.ReplyId, pending));
+        _ = _answered.RemoveAll(a => arrived.Contains(a.Entry.ReplyId) || listed.Contains(a.Entry.ReplyId) || Is(a.Entry.ReplyId, pending));
+        _answered.AddRange([.. left.Select(w => (w, until))]);
+        _held = [.. waiting, .. onItsWay];
+    }
+
+    private void Forget(string id)
+    {
+        _held = [.. _held.Where(w => !Is(w.ReplyId, id))];
+        _ = _answered.RemoveAll(a => Is(a.Entry.ReplyId, id));
+    }
+
+    // Sindri takes a released text only under a new id.
+    private void Freed(string id)
+    {
+        var text = _queued.Remove(id, out var queued) ? queued : _try.Text(id);
+        _try.Settle(id);
+        if (text is not null)
+        {
+            GiveBack(text);
+        }
+
+        if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))
+        {
+            Note = CardLabels.Released;
+        }
     }
 
     // why: a row that stays is not drawn again, so VoiceOver reads each sentence once
@@ -121,20 +174,7 @@ internal sealed partial class CardTalk
     {
         Note = note;
         Draft = Is(Draft, text) ? string.Empty : Draft;
-        Kept = Is(Kept, text) ? null : Kept;
-    }
-
-    // Into the empty box, or beside what is typed there.
-    private void GiveBack(string text)
-    {
-        if (Draft.Length == 0)
-        {
-            Draft = text;
-        }
-        else if (!Is(Draft, text))
-        {
-            Kept = text;
-        }
+        Unkeep(text);
     }
 
     private async Task Free()
@@ -152,16 +192,9 @@ internal sealed partial class CardTalk
         }
         else
         {
-            var text = _queued.Remove(reply, out var queued) ? queued : _try.Text(reply);
-
-            // Sindri takes a released text only under a new id.
-            _try.Settle(reply);
-            if (text is not null)
-            {
-                GiveBack(text);
-            }
-
-            Note = CardLabels.Released;
+            Freed(reply);
+            Forget(reply);
+            (_unsure, Note) = (null, CardLabels.Released);
         }
 
         await Read().ConfigureAwait(true);

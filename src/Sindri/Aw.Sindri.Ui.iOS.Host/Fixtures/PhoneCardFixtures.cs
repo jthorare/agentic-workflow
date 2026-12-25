@@ -20,6 +20,14 @@ internal static class PhoneCardFixtures
     /// <summary>A reply waits although the agent takes the next one.</summary>
     internal const string WaitingReady = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"w1","note":"Your message is waiting and goes in when the agent takes it."}]}}""";
 
+    /// <summary>A released reply stands below the box, which holds what was typed since.</summary>
+    /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>
+    internal static void Released(CardTalk talk)
+    {
+        talk.Draft = "And tell me when it is done";
+        talk.Keep("Run every test of the order export again and tell me which of them are still slow");
+    }
+
     /// <summary>The run asks a question.</summary>
     internal const string Question = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"question","target":"q1","question":"The migration drops a column that two reports still read. Go on?","choices":["Go on","Stop"]}}""";
 

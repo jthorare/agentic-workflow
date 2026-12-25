@@ -29,6 +29,7 @@ internal sealed partial class CardTalk : ObservableObject
     private string? _typedFor;
     private string? _seen;
     private string? _askedRelease;
+    private string? _unsure;
     private string _said = string.Empty;
     private int _generation;
     private bool _whole;
@@ -45,6 +46,7 @@ internal sealed partial class CardTalk : ObservableObject
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
+        Dismiss = new PhoneCommand(Drop);
         ShowAll = new PhoneCommand(() =>
         {
             _whole = true;
@@ -86,9 +88,6 @@ internal sealed partial class CardTalk : ObservableObject
 
     /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
     public IReadOnlyList<CardWaitingLine> Waiting => _waiting;
-
-    /// <summary>Gets a released reply's text while the box holds another one, or null.</summary>
-    public string? Kept { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether the box shows. It never goes while it holds text.</summary>
     public bool ShowsBox { get; private set => Set(ref field, value); }
