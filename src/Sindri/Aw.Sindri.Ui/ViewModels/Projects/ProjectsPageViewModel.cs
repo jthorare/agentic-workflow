@@ -237,7 +237,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good answer stays under the line
-        (Error, ErrorDetail) = (Labels.ProjectsFailed(error), $"{error.Code}: {error.Message}");
+        (Error, ErrorDetail) = (Labels.ProjectsFailed(error), $"{error.Code}: {UntrustedText.Block(error.Message)}");
     }
 
     private void Show(ProjectList list)
