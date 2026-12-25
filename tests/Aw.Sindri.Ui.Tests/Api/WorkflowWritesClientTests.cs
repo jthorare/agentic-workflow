@@ -47,7 +47,7 @@ public sealed class WorkflowWritesClientTests
     {
         var canned = new Canned("""{"run":"morning-check@2:1","status":"started","reason":null}""");
 
-        var started = await Client(canned).StartWorkflowRevisionRun(_api, "morning-check", 2, Token);
+        var started = await Client(canned).StartWorkflowRevisionRun(_api, "morning-check", 2, payloadJson: null, Token);
 
         var sent = Assert.Single(canned.Seen);
         Assert.Equal(("POST", "/sindri/workflows/morning-check/runs", "{\"payload\":null,\"revision\":2}"), (sent.Method, sent.Path, sent.Body));

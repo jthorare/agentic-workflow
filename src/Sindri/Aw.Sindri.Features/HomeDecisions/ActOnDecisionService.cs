@@ -160,7 +160,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         return Did(request, now.Ask, string.Equals(request.Action, AskEffects.Choose, StringComparison.Ordinal) ? request.Choice : null, delivered.Value, until: null);
     }
 
-    // A lane's question: only the owner's own words answer it ('accept' has nothing recommended to accept), and aw-meta takes them through its own command.
+    // A lane's question: only words answer it ('accept' has nothing recommended to accept), and aw-meta takes them through its own command.
     private async ValueTask<Result<ActOnDecisionResponse>> AnswerLane(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, MetaQuestionRef lane, CancellationToken cancellationToken)
     {
         if (string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal))

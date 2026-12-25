@@ -68,8 +68,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets what a screen reader calls that button: the closed phone's short word says too little by itself.</summary>
     public string BackName => IsWide ? BackLabel : "Back to the chat";
 
-    /// <summary>Gets a value indicating whether the message box shows. Without a chat it stays for text that was typed, and while somebody is in it.</summary>
-    public bool ShowsBox => !Chat.HasNoChat || Chat.Draft.Length > 0 || IsTyping;
+    /// <summary>
+    /// Gets a value indicating whether the message box shows. Without a chat it stays for text that was typed, and while somebody is in it.
+    /// It makes way while Start or Restart asks "are you sure": the two answers need the room.
+    /// </summary>
+    public bool ShowsBox => !Mate.IsAsking && (!Chat.HasNoChat || Chat.Draft.Length > 0 || IsTyping);
 
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
