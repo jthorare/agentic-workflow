@@ -118,33 +118,6 @@ public static partial class ProfileDiff
         }
     }
 
-    private static IEnumerable<(string Key, string Value)> Repos(IReadOnlyList<RepoEntry>? repos)
-    {
-        foreach (var repo in repos ?? [])
-        {
-            yield return ($"repos.{repo.Name}", repo.Path);
-            if (repo.Workflow?.Judge?.Providers is { } providers)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.providers", string.Join(", ", providers));
-            }
-
-            if (repo.Workflow?.Judge?.Parallel is { } parallel)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.parallel", parallel.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            if (repo.Workflow?.AgentRules is { } rules)
-            {
-                yield return ($"repos.{repo.Name}.workflow.agentRules", rules);
-            }
-
-            foreach (var entry in IndexKeys($"repos.{repo.Name}.index", repo.Index))
-            {
-                yield return entry;
-            }
-        }
-    }
-
     /// <summary>The 'workflow:' keys the profile sets (S1-D11): an absent key has no path, so adding one shows as a change.</summary>
     private static IEnumerable<(string Key, string Value)> Workflow(WorkflowSettings? workflow)
     {
