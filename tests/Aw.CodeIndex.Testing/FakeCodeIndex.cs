@@ -16,6 +16,7 @@ public sealed class FakeCodeIndex : ICodeIndex
     private readonly Dictionary<RepoName, Repo> _repos = [];
     private readonly List<CodeIndexScope> _scopes = [];
     private readonly List<RepoName> _embeds = [];
+    private readonly List<RepoName> _swept = [];
     private readonly List<(RepoName Repo, CommitSha Commit)> _builds = [];
     private readonly HashSet<RepoName> _buildable = [];
     private readonly HashSet<RepoName> _stampFailing = [];
@@ -23,6 +24,9 @@ public sealed class FakeCodeIndex : ICodeIndex
 
     /// <summary>The scopes the calls came with, in order (a test asserts a session's scope held only its repo).</summary>
     public IReadOnlyList<CodeIndexScope> Scopes => _scopes;
+
+    /// <summary>The repos whose old files a sweep was asked for, in order.</summary>
+    public IReadOnlyList<RepoName> Swept => _swept;
 
     /// <summary>The builds asked for, in order: the repo and the commit (a test counts them and reads which commit a build indexed).</summary>
     public IReadOnlyList<(RepoName Repo, CommitSha Commit)> Builds => _builds;
@@ -150,6 +154,14 @@ public sealed class FakeCodeIndex : ICodeIndex
         return Ok(new StatusAnswer([.. scope.Repos.Select(r => StatusOf(r.Name))]));
     }
 
+    public ValueTask<Result<Unit>> SweepFiles(CodeIndexScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        _swept.AddRange(scope.Repos.Select(static r => r.Name));
+        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<RecordedHead>>> Heads(CodeIndexScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);

@@ -48,14 +48,13 @@ public sealed class BusyButtonTests
         Assert.False(spinner.IsVisible);
         Assert.False(spinner.Spins);
         Assert.Equal(x, Words(button).TranslatePoint(default, button)!.Value.X);
-        window.Close();
         return true;
     });
 
     [Fact]
     public async Task A_screen_reader_hears_busy_in_the_name() => await OnUi(() =>
     {
-        var (window, button) = Show(new BusyButton { Content = "Send" }, "main");
+        var (_, button) = Show(new BusyButton { Content = "Send" }, "main");
         Assert.Equal("Send", Name(button));
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(button));
         var peer = ControlAutomationPeer.CreatePeerForElement(button);
@@ -74,7 +73,6 @@ public sealed class BusyButtonTests
         Assert.Equal("Send", Name(button));
 
         Assert.Equal(["Send, busy", "Send"], changes);
-        window.Close();
         return true;
     });
 
@@ -97,7 +95,6 @@ public sealed class BusyButtonTests
         button.IsBusy = false;
         PressEveryWay(window, button);
         Assert.Equal(6, runs);
-        window.Close();
         return true;
     });
 
@@ -124,7 +121,14 @@ public sealed class BusyButtonTests
         button.IsBusy = false;
         window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control);
         Assert.Equal(3, runs);
-        window.Close();
+
+        // Removed while busy, it stays removed.
+        button.IsBusy = true;
+        button.HotKey = null;
+        button.IsBusy = false;
+        Assert.Null(button.HotKey);
+        window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Control);
+        Assert.Equal(3, runs);
         return true;
     });
 

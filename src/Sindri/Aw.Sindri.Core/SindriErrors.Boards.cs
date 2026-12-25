@@ -40,5 +40,8 @@ public static partial class SindriErrors
     /// <summary>SND-BOARD-010: no board column binding has that id (issue 5248).</summary>
     public static readonly ErrorDefinition BoardBindingNotFound = new("SND-BOARD-010", ErrorKind.NotFound, "No such board binding");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound, BoardDefinitionInvalid];
+    /// <summary>SND-BOARD-012: the route or the part of the boards behind it is a contract and not built yet; nothing was done.</summary>
+    public static readonly ErrorDefinition BoardsNotBuilt = new("SND-BOARD-012", ErrorKind.Unavailable, "That part of the boards is not built yet");
+
+    private static ErrorDefinition[] EveryBoards() => [BoardsNotBuilt, .. EveryMerge(), BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound, BoardDefinitionInvalid];
 }

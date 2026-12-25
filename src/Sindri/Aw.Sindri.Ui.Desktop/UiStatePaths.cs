@@ -16,6 +16,9 @@ internal sealed record UiStatePaths(string Directory, string Preferences, string
     /// <summary>The claim holder's process id (a later launch names it when the holder doesn't answer).</summary>
     internal string InstancePid => Path.Combine(Directory, "instance.pid");
 
+    /// <summary>The freezes the app noticed (<see cref="FreezeLog"/>).</summary>
+    internal string Freezes => Path.Combine(Directory, "freezes.log");
+
     /// <summary>The longest socket path used as is: sun_path holds 104 bytes on macOS and 108 on Linux, with room to spare.</summary>
     internal const int MaxSocketPath = 100;
 

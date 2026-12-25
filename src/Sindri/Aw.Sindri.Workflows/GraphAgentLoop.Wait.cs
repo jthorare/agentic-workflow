@@ -56,6 +56,7 @@ internal sealed partial class GraphAgentLoop
     private async Task<AgentNodeEnding> Attend(AgentWait wait, AgentNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events)
     {
         await Announce(wait).ConfigureAwait(true);
+        wait.Since ??= new DateTimeOffset(Workflow.UtcNow);
         events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + wait.Left);
         await events.Record(NodeAgentStates.Working).ConfigureAwait(true);
         using var stop = new CancellationTokenSource();
@@ -91,7 +92,12 @@ internal sealed partial class GraphAgentLoop
             var held = wait.TakenOver;
             if (!held && remaining <= TimeSpan.Zero)
             {
-                return TimedOut(timeout);
+                remaining = await ForSlotWait(wait, timeout, session).ConfigureAwait(true);
+                wait.Left = remaining;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    return TimedOut(timeout, wait.SlotWait);
+                }
             }
 
             await Sync(session, wait, held).ConfigureAwait(true);   // why: a permission prompt shows only in the fleet state file, so while the clock runs one long call watches it (#3151)
@@ -111,7 +117,8 @@ internal sealed partial class GraphAgentLoop
 
             if (!met)
             {
-                return TimedOut(timeout);
+                remaining = TimeSpan.Zero;   // the top of the loop ends the node, or gives a wait for a build slot back
+                continue;
             }
 
             await PromptDue(wait).ConfigureAwait(true);

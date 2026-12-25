@@ -71,6 +71,7 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
         AssertFenced(leaves, "spec.name", Fence);
         AssertFenced(leaves, "spec.resources.sandbox", Fence);
         AssertFenced(leaves, "spec.resources.database", Fence);
+        AssertFenced(leaves, "payloadReads.names[0]", Fence);
         AssertEverywhereFenced(leaves);
 
         // #3756: the tool carries the next run time unfenced, a date and no text; this workflow runs by hand, so it has none
@@ -183,7 +184,7 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
             Nodes:
             [
                 new GraphNode(NodeId.From("start"), "manual", Title: null, []),
-                new GraphNode(NodeId.From("agent"), "run_agent", Attack, new System.Text.Json.Nodes.JsonObject { ["prompt"] = Attack }),
+                new GraphNode(NodeId.From("agent"), "run_agent", Attack, new System.Text.Json.Nodes.JsonObject { ["prompt"] = Attack + " {{trigger.payload." + Attack + "}}" }),
             ],
             Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("agent"))]);
 
