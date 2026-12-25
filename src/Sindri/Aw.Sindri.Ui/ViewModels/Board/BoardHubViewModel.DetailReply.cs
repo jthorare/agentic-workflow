@@ -42,6 +42,22 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when there is history to show.</summary>
     public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
+    /// <summary>The replies that wait for the card's agent, in the order they go in.</summary>
+    public IReadOnlyList<CardReplyWaitingRow> WaitingReplies => [.. (_replyDetail?.Reply?.Waiting ?? []).Select(static w => new CardReplyWaitingRow(w.ReplyId,
+        SentBy(w.From) + ": " + BoardText.Clean(w.Text), BoardText.Clean(w.Note)))];
+
+    /// <summary>True when a reply waits.</summary>
+    public bool HasWaitingReplies => _replyDetail?.Reply?.Waiting is { Count: > 0 };
+
+    private static string SentBy(string from) => from switch
+    {
+        "owner" => "You",
+        "phone" => "You, from your phone",
+        _ => BoardText.Clean(from),
+    };
+
+    private bool CanReach => _replyDetail?.Reply is { } reply && (reply.CanWait || string.Equals(reply.Availability, "ready", StringComparison.Ordinal));
+
     /// <summary>Where the reply goes, or why it cannot.</summary>
     public string ReplyStatusText => ReplyNote.Length > 0 ? ReplyNote : _replyDetail?.Reply switch
     {
@@ -49,11 +65,12 @@ internal sealed partial class BoardHubViewModel
         { Route: var route, Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) && string.Equals(route, "question", StringComparison.Ordinal) => "Answers the run's question.",
         { Availability: var availability } when string.Equals(availability, "ready", StringComparison.Ordinal) => "Goes to the live agent terminal (one line).",
         { Availability: "busy" } => "Another reply is sending.",
+        { CanWait: true } => "The agent isn't running. Your message waits until it runs again.",
         var state => BoardText.Clean(state.Reason ?? "No destination."),
     };
 
     /// <summary>True when Send may run.</summary>
-    public bool CanSendReply => !_replySending && string.Equals(_replyDetail?.Reply?.Availability, "ready", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(ReplyDraft);
+    public bool CanSendReply => !_replySending && CanReach && !string.IsNullOrWhiteSpace(ReplyDraft);
 
     /// <summary>True when an uncertain send waits for someone to check the conversation.</summary>
     public bool CanReleaseReply => !_replySending && string.Equals(_replyDetail?.Reply?.Availability, "uncertain", StringComparison.Ordinal) && _replyDetail?.Reply?.PendingReplyId is not null;
@@ -112,7 +129,7 @@ internal sealed partial class BoardHubViewModel
         var run = SelectedCard?.LatestRunId;
         (_replySending, ReplyNote, _noteAbout) = (true, "Sending…", null);
         ReplyChanged();
-        var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
+        var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target, ["queued"]), cancellationToken).ConfigureAwait(true);
         _replySending = false;
         var (note, arrived) = Settle(sent, card, text);
         await LoadReplies(cancellationToken).ConfigureAwait(true);
@@ -149,10 +166,10 @@ internal sealed partial class BoardHubViewModel
             return (BoardText.Clean(sent.Error.Message), false);
         }
 
-        var delivered = string.Equals(sent.Value.Outcome, "delivered", StringComparison.Ordinal);
-        if (!delivered && !string.Equals(sent.Value.Outcome, "sent", StringComparison.Ordinal))
+        var (note, kept) = OutcomeNote(sent.Value.Outcome);
+        if (!kept)
         {
-            return ("Reply may not have been submitted. Check the agent's terminal.", false);
+            return (note, false);
         }
 
         if (string.Equals(_replyDrafts.GetValueOrDefault(card), text, StringComparison.Ordinal))
@@ -160,8 +177,18 @@ internal sealed partial class BoardHubViewModel
             _replyDrafts[card] = string.Empty;
         }
 
-        return (delivered ? "Reply delivered." : "Reply sent. Check the agent's conversation to see that it arrived.", true);
+        return (note, true);
     }
+
+    // the sentence for one outcome, and whether the reply is out of the person's hands, so that the box is emptied
+    private static (string Note, bool Kept) OutcomeNote(string outcome) => outcome switch
+    {
+        "delivered" => ("Reply delivered.", true),
+        "sent" => ("Reply sent. Check the agent's conversation to see that it arrived.", true),
+        "queued" => ("Your message waits until the agent ends its turn. You can take it back.", true),
+        "cancelled" => ("That message was taken back.", false),
+        _ => ("Reply may not have been submitted. Check the agent's terminal.", false),
+    };
 
     /// <summary>Frees an uncertain send after the person checked the conversation. Nothing is sent.</summary>
     internal async Task ReleaseReply(CancellationToken cancellationToken)
@@ -191,6 +218,20 @@ internal sealed partial class BoardHubViewModel
         (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
     }
 
-    private void ReplyChanged() => Changed(nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
+    /// <summary>Takes back a reply that still waits.</summary>
+    internal async Task TakeBackReply(CardReplyWaitingRow row, CancellationToken cancellationToken)
+    {
+        if (_url is not { } api || _replyCard is null)
+        {
+            return;
+        }
+
+        var taken = await _api.CancelCardWake(api, new CardWakeCancelBody(row.ReplyId), cancellationToken).ConfigureAwait(true);
+        await LoadReplies(cancellationToken).ConfigureAwait(true);
+        (ReplyNote, _noteAbout) = (taken.IsError ? BoardText.Clean(taken.Error.Message) : "That message was taken back.", null);
+        ReplyChanged();
+    }
+
+    private void ReplyChanged() => Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
         nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
 }

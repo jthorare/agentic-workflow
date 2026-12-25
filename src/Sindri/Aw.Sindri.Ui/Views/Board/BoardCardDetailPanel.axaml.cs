@@ -36,6 +36,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
+    private void OnTakeBackReply(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CardReplyWaitingRow row })
+        {
+            _ = Hub?.TakeBackReply(row, CancellationToken.None);
+        }
+    }
+
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

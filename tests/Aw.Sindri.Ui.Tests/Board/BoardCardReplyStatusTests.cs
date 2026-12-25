@@ -65,6 +65,39 @@ public sealed class BoardCardReplyStatusTests
         Assert.Equal(Delivered, hub.ReplyStatusText);
     }
 
+    [Fact]
+    public async Task A_queued_reply_is_said_to_wait_and_the_box_is_emptied()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.ReplyOutcome = "queued";
+        hub.ReplyDraft = "later";
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("Your message waits until the agent ends its turn. You can take it back.", hub.ReplyStatusText);
+        Assert.Empty(hub.ReplyDraft);
+        Assert.Equal(["queued"], _server.SentReplies[^1].Accepts);
+    }
+
+    [Fact]
+    public async Task The_waiting_replies_show_in_their_order_and_one_is_taken_back()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", CanWait: true, Target: "tok-w",
+                Waiting: [new CardReplyWaitingView("id-1", "Waiting.", "first", "owner"), new CardReplyWaitingView("id-2", "Waiting.", "second", "phone")]),
+        };
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(["You: first", "You, from your phone: second"], hub.WaitingReplies.Select(static r => r.Line));
+
+        await hub.TakeBackReply(hub.WaitingReplies[1], Token);
+
+        Assert.Equal(["id-2"], _server.TakenBack);
+        Assert.Equal("That message was taken back.", hub.ReplyStatusText);
+    }
+
     private async Task<BoardHubViewModel> Answered(string outcome, string run)
     {
         _server.ReplyOutcome = outcome;
