@@ -27,7 +27,8 @@
         "href": "sindri://linear/ENG-12"
       }
     ],
-    "postsFixThreads": false
+    "postsFixThreads": false,
+    "body": ""
   },
   "settings": {
     "name": "sindri",

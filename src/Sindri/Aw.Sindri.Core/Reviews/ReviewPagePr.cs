@@ -12,6 +12,7 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="Base">The base branch.</param>
 /// <param name="Url">The PR on the forge.</param>
 /// <param name="Issues">The Linear issues the PR's record links to.</param>
+/// <param name="Body">The PR's own text (forge text); empty when it has none.</param>
 /// <param name="PostsFixThreads">True when the PR's author is review.login or the forge credential's own login: the PR where a fix thread can be posted as the owner or as Sindri.</param>
 public sealed record ReviewPagePr(
     string Repo,
@@ -25,4 +26,5 @@ public sealed record ReviewPagePr(
     string Base,
     string Url,
     IReadOnlyList<ReviewPageIssue> Issues,
-    bool PostsFixThreads);
+    bool PostsFixThreads,
+    string Body = "");

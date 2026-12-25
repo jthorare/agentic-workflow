@@ -51,6 +51,15 @@ internal partial interface ISindriApi
     /// <returns>How the script ended (a non-zero exit is part of the answer), the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<ReviewActionRan>> RunReviewAction(Uri api, string repo, int number, ReviewActionSend send, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/review (issue 3099): one GitHub review with its verdict, text and line comments.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The review.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it ended (sent, already-sent, moved or line-refused), the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<ReviewSent>> SendReview(Uri api, string repo, int number, ReviewSend send, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/reviews/settings?project= (review page spec §7, Ph9): one project's review settings, as written and as resolved.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="project">The project's id.</param>

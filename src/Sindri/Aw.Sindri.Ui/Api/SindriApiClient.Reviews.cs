@@ -32,6 +32,10 @@ internal sealed partial class SindriApiClient
         Call<ReviewFixSent>(api, HttpMethod.Post, ReviewRoutes.Fix(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
 
     /// <inheritdoc />
+    public Task<Result<ReviewSent>> SendReview(Uri api, string repo, int number, ReviewSend send, CancellationToken cancellationToken) =>
+        Call<ReviewSent>(api, HttpMethod.Post, ReviewRoutes.Send(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+
+    /// <inheritdoc />
     public Task<Result<ReviewSettingsRead>> GetReviewSettings(Uri api, string project, CancellationToken cancellationToken) =>
         Get<ReviewSettingsRead>(api, ReviewRoutes.SettingsOf(project), cancellationToken);
 

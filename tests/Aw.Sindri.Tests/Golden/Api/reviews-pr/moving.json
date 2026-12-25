@@ -27,7 +27,8 @@
         "href": "sindri://linear/ENG-12"
       }
     ],
-    "postsFixThreads": false
+    "postsFixThreads": false,
+    "body": "Covers: sindri-pr-review#Ph5, sindri-pr-review#REQ-E3\n\nproof: ran it on the fixture\n\n## Evidence\nSee the comment below."
   },
   "settings": {
     "name": "sindri",

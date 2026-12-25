@@ -201,4 +201,30 @@ internal sealed partial class FakeSindriApi
 
         return Answer<ReviewFixSent>(api, ReviewRoutes.Fix(repo, number), ReviewFixAnswer);
     }
+
+    private readonly List<ReviewSend> _reviewSends = [];
+
+    /// <summary>POST .../review's answer: a ReviewSent body; sent by default.</summary>
+    public RouteAnswer ReviewSendAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"outcome":"sent"}""");
+
+    /// <summary>When set, the review send waits for it.</summary>
+    public TaskCompletionSource? ReviewSendGate { get; set; }
+
+    /// <summary>The reviews the page asked to send, in order.</summary>
+    public IReadOnlyList<ReviewSend> ReviewSends { get { lock (_gate) { return [.. _reviewSends]; } } }
+
+    public async Task<Result<ReviewSent>> SendReview(Uri api, string repo, int number, ReviewSend send, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _reviewSends.Add(send);
+        }
+
+        if (ReviewSendGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer<ReviewSent>(api, ReviewRoutes.Send(repo, number), ReviewSendAnswer);
+    }
 }

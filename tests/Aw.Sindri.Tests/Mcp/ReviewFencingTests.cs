@@ -29,6 +29,16 @@ public sealed class ReviewFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_session_reads_the_pull_requests_text_fenced()
+    {
+        using var document = JsonDocument.Parse($$$"""{"pr":{"title":"t","body":"{{{Attack}}}"}}""");
+
+        var fenced = McpFencing.Apply(document.RootElement, FencePlan.ReviewPage);
+
+        Assert.StartsWith("""<untrusted source="sindri:review">""", fenced.GetProperty("pr").GetProperty("body").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_library_that_reads_has_no_unreadable_member_so_the_human_form_is_unchanged()
     {
         var library = Core.Reviews.ReviewLibrary.From(new Core.Reviews.ReviewLibraryFacts(Reading: false, 41, WithErrors: 3, []));

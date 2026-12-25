@@ -17083,7 +17083,9 @@ Aw.Sindri.Core.Reviews.ReviewPagePr.Author.get -> string!
 Aw.Sindri.Core.Reviews.ReviewPagePr.Author.init -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.Base.get -> string!
 Aw.Sindri.Core.Reviews.ReviewPagePr.Base.init -> void
-Aw.Sindri.Core.Reviews.ReviewPagePr.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Yours, out bool Draft, out string! State, out Aw.Sindri.Core.Reviews.ReviewPageHead! Head, out string! Base, out string! Url, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageIssue!>! Issues, out bool PostsFixThreads) -> void
+Aw.Sindri.Core.Reviews.ReviewPagePr.Body.get -> string!
+Aw.Sindri.Core.Reviews.ReviewPagePr.Body.init -> void
+Aw.Sindri.Core.Reviews.ReviewPagePr.Deconstruct(out string! Repo, out int Number, out string! Title, out string! Author, out bool Yours, out bool Draft, out string! State, out Aw.Sindri.Core.Reviews.ReviewPageHead! Head, out string! Base, out string! Url, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageIssue!>! Issues, out bool PostsFixThreads, out string! Body) -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewPagePr.Draft.init -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.Equals(Aw.Sindri.Core.Reviews.ReviewPagePr? other) -> bool
@@ -17097,7 +17099,7 @@ Aw.Sindri.Core.Reviews.ReviewPagePr.PostsFixThreads.get -> bool
 Aw.Sindri.Core.Reviews.ReviewPagePr.PostsFixThreads.init -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.Repo.get -> string!
 Aw.Sindri.Core.Reviews.ReviewPagePr.Repo.init -> void
-Aw.Sindri.Core.Reviews.ReviewPagePr.ReviewPagePr(string! Repo, int Number, string! Title, string! Author, bool Yours, bool Draft, string! State, Aw.Sindri.Core.Reviews.ReviewPageHead! Head, string! Base, string! Url, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageIssue!>! Issues, bool PostsFixThreads) -> void
+Aw.Sindri.Core.Reviews.ReviewPagePr.ReviewPagePr(string! Repo, int Number, string! Title, string! Author, bool Yours, bool Draft, string! State, Aw.Sindri.Core.Reviews.ReviewPageHead! Head, string! Base, string! Url, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPageIssue!>! Issues, bool PostsFixThreads, string! Body = "") -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.State.get -> string!
 Aw.Sindri.Core.Reviews.ReviewPagePr.State.init -> void
 Aw.Sindri.Core.Reviews.ReviewPagePr.Title.get -> string!
