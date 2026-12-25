@@ -60,6 +60,9 @@ internal sealed class WorktreeRig : IDisposable
 
     internal GitWorktreeInspector Inspector { get; } = new();
 
+    /// <summary>The reasons of the last cleanup of ended runs, as the list reads them.</summary>
+    internal EndedRunKept Kept { get; } = new();
+
     /// <summary>The inspector the list reads through when a test puts one in front of <see cref="Inspector"/> (issue 5497: a git that never answers); null for the real one.</summary>
     internal IWorktreeInspector? ListInspector { get; set; }
 
@@ -172,7 +175,7 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals, Kept), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);

@@ -56,4 +56,9 @@ public interface ILaunchWorktrees
     /// <param name="cancellationToken">Cancels the profile read.</param>
     /// <returns>The root, an absolute normalized path outside the repo; SND-WT-001 when it would sit inside the repo.</returns>
     public ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken);
+
+    /// <summary>The profile's wait before the worktree of a failed or stopped run goes (issue 6199).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The wait.</returns>
+    public ValueTask<TimeSpan> KeepAfterRun(CancellationToken cancellationToken) => ValueTask.FromResult(Profile.WorktreeSettings.DefaultKeepAfterRun);
 }
