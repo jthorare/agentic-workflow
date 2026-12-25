@@ -51,6 +51,9 @@ public sealed class TempGitRepo : IDisposable
         Assert.True(exit == 0, $"git {string.Join(' ', args)}: {error}");
     }
 
+    /// <summary><see cref="GitIn"/> with a test author, for a command that commits.</summary>
+    public static Task GitAs(string directory, params string[] args) => GitIn(directory, ["-c", "user.email=test@example.invalid", "-c", "user.name=test", .. args]);
+
     /// <summary>Runs git in <paramref name="directory"/>, asserts it exits 0 and returns its trimmed output.</summary>
     public static async Task<string> GitOut(string directory, params string[] args)
     {

@@ -54,11 +54,12 @@ internal sealed class MacHostReader(string stateDirectory, ICommandRunner runner
         return ps.IsError ? ps.Error : Parsed(() => MacFormat.Processes(ps.Value));
     }
 
-    /// <summary>The working directory and open files of every process this user can inspect ("lsof -F pcnR": pid, parent, command, names).</summary>
+    /// <summary>The working directory and open files of every process this user can inspect ("lsof -F pcnRt": pid, parent, command, names and their types).</summary>
+    /// <param name="keepLine">Which lines of the listing to keep.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>lsof's field output, or AW-META-010.</returns>
-    internal ValueTask<Result<string>> Lsof(CancellationToken cancellationToken) =>
-        MacTools.Output(runner, [paths.Lsof, "-w", "-n", "-F", "pcnR"], cancellationToken, exit1WithOutputIsUsable: true);
+    internal ValueTask<Result<string>> Lsof(Func<string, bool> keepLine, CancellationToken cancellationToken) =>
+        MacTools.Output(runner, [paths.Lsof, "-w", "-n", "-F", "pcnRt"], cancellationToken, exit1WithOutputIsUsable: true, keepLine);
 
     /// <summary>How long every live process has run, from one ps ("ps -axo pid=,etime=").</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
