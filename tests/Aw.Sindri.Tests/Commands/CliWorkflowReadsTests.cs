@@ -81,7 +81,7 @@ public sealed class CliWorkflowReadsTests : IDisposable
             Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, []), new GraphNode(NodeId.From("agent"), "run_agent", "Check the repos", [])],
             Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("agent"))]);
         var shown = new GetWorkflowResponse(WorkflowId.From("WF-00000000000000000000000000000001"), _slug, "Morning check", Revision: 1, ActiveRevision: 1, LatestRevision: 2, ArchivedAt: null,
-            "owner", "session:s1", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, []);
+            "owner", "session:s1", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, [], new PayloadReads([], Whole: false));
         var api = new Api(HttpStatusCode.OK, Body(shown));
 
         var code = await Verbs(_up, api).Show(["morning-check"], Token);
@@ -98,7 +98,7 @@ public sealed class CliWorkflowReadsTests : IDisposable
         var spec = new GraphSpec(1, "Morning check", Description: null, Concurrency: null, Resources: null,
             Nodes: [new GraphNode(NodeId.From("start"), "schedule", Title: null, new JsonObject { ["cron"] = "0 7 * * *", ["timezone"] = "UTC" })], Edges: []);
         var shown = new GetWorkflowResponse(WorkflowId.From("WF-00000000000000000000000000000001"), _slug, "Morning check", Revision: 1, ActiveRevision: 1, LatestRevision: 1, ArchivedAt: null,
-            "owner", "owner", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, [], NextRunAt: new DateTimeOffset(2026, 11, 9, 7, 0, 0, TimeSpan.Zero));
+            "owner", "owner", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, [], new PayloadReads([], Whole: false), NextRunAt: new DateTimeOffset(2026, 11, 9, 7, 0, 0, TimeSpan.Zero));
 
         var code = await Verbs(_up, new Api(HttpStatusCode.OK, Body(shown))).Show(["morning-check"], Token);
 
@@ -165,7 +165,7 @@ public sealed class CliWorkflowReadsTests : IDisposable
     {
         var spec = new GraphSpec(1, "Morning check", Description: null, Concurrency: null, Resources: null, Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
         return new GetWorkflowResponse(WorkflowId.From("WF-00000000000000000000000000000001"), _slug, "Morning check", Revision: 2, ActiveRevision: 1, LatestRevision: 2, ArchivedAt: null,
-            "owner", "session:s1", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, []);
+            "owner", "session:s1", _at, "abc123", JsonNode.Parse(GraphJson.Write(spec))!, [], new PayloadReads([], Whole: false));
     }
 
     [Fact, Trait("Lane", "unit")]
