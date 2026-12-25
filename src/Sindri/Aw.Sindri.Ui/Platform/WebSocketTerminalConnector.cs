@@ -99,6 +99,8 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
 
         public int? CloseCode { get; private set; }
 
+        public string? CloseReason { get; private set; }
+
         public async IAsyncEnumerable<TerminalServerMessage> Read([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var buffer = new byte[16 * 1024];
@@ -109,6 +111,7 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     CloseCode = (int?)result.CloseStatus ?? 1005;
+                    CloseReason = result.CloseStatusDescription;
                     yield break;
                 }
 
