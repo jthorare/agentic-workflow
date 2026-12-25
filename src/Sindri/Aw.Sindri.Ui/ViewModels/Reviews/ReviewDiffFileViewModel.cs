@@ -7,6 +7,7 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
 {
     private readonly string? _patch;
     private readonly ReviewDiffFileView _file;
+    private List<ReviewDiffHunkViewModel>? _hunks;
 
     internal ReviewDiffFileViewModel(ReviewDiffFileView file)
     {
@@ -16,14 +17,13 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
         var deleted = string.Equals(file.Omitted, "deleted", StringComparison.Ordinal);
         (IsContentsHidden, HasShow) = (deleted, deleted);
         HasOpenOnGitHub = file.Omitted is { } omitted && !string.Equals(omitted, "deleted", StringComparison.Ordinal);
-        Hunks = IsContentsHidden || HasOpenOnGitHub || _patch is null ? [] : ReviewPatch.Hunks(_patch, Path);
         // why: a deleted file shows no rows until Show, so it costs the budget nothing
         DiffLines = IsContentsHidden ? 0 : LinesOf(_patch);
         (FoldName, ViewedName) = (Labels.ReviewFoldFileName(file.Path, folded: false), Labels.ReviewViewedFileName(file.Path));
     }
 
     /// <summary>True once the file's patch was read into hunks.</summary>
-    internal bool IsParsed => !IsContentsHidden && !HasOpenOnGitHub && _patch is not null;
+    internal bool IsParsed => _hunks is not null;
 
     /// <summary>The stamp of the file's diff: a Viewed mark made on another stamp no longer holds (#5525 R2).</summary>
     internal string Fingerprint => field ??= ReviewFileFingerprint.Of(_file);
@@ -156,14 +156,17 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
     /// <summary>The file on GitHub.</summary>
     public string Url { get; }
 
-    /// <summary>The hunks shown: none while the contents are hidden or the patch is left out.</summary>
-    public IReadOnlyList<ReviewDiffHunkViewModel> Hunks { get; private set => Set(ref field, value); }
+    /// <summary>
+    /// The hunks shown: none while the contents are hidden or the patch is left out. The patch is read here the first time, so a file costs a parse only when its lines
+    /// are shown (#3802): ask <see cref="IsFolded"/> first where a folded file must stay unread.
+    /// </summary>
+    public IReadOnlyList<ReviewDiffHunkViewModel> Hunks => IsContentsHidden || HasOpenOnGitHub || _patch is null ? [] : (_hunks ??= ReviewPatch.Hunks(_patch, Path));
 
     /// <summary>Show on a deleted file: reveals its hunks.</summary>
     internal void Show()
     {
         IsContentsHidden = false;
         HasShow = false;
-        Hunks = _patch is null ? [] : ReviewPatch.Hunks(_patch, Path);
+        OnChanged(nameof(Hunks));
     }
 }
