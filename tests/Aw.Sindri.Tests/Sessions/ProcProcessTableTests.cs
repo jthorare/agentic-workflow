@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
 

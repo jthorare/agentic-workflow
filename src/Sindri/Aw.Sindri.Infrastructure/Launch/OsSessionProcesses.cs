@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Infrastructure.Locks;
-using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -31,7 +31,7 @@ internal sealed class OsSessionProcesses : ISessionProcesses
 
     public string? CommandLine(int pid, CancellationToken cancellationToken)
     {
-        var line = OperatingSystem.IsLinux() ? ProcCommandLine(pid) : _tools.Run(MacProcessTable.Ps, ["-ww", "-o", "command=", "-p", Text(pid)], cancellationToken);
+        var line = OperatingSystem.IsLinux() ? ProcCommandLine(pid) : _tools.Run(PsOutput.Tool, ["-ww", "-o", "command=", "-p", Text(pid)], cancellationToken);
         return string.IsNullOrWhiteSpace(line) ? null : line.Trim();
     }
 
@@ -40,7 +40,7 @@ internal sealed class OsSessionProcesses : ISessionProcesses
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
     private List<SessionProcess>? PsTable(string[] arguments, CancellationToken cancellationToken) =>
-        _tools.Run(MacProcessTable.Ps, arguments, cancellationToken) is { } output
+        _tools.Run(PsOutput.Tool, arguments, cancellationToken) is { } output
             ? [.. PsOutput.Parse(output, _ownUid).Select(static row => new SessionProcess(row.Pid, row.ParentPid, row.StartTicks))]
             : null;
 
