@@ -385,16 +385,13 @@ check "--rebuild of the running build exits 0" "$rc" "0"
 has "tells the owner to stop sindri" "$out" "run sindri stop, then re-run"
 check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
 check "the running build is untouched" "$(cat "$B/$S5/build-info")" "$before"
-# --- open agent runs under a running serve (#1000): no terminal stops the publish, AW_SINDRI_STOP_OK=1 goes on ---
+# --- open agent runs under a running serve (issue 6025): the publish lists them, says they keep running, and goes on ---
 bump open-runs; : > "$FAKE_LOG"
 out="$(FAKE_OPEN_RUNS=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
-check "open agent runs with no terminal stop the publish" "$rc" "1"
+check "open agent runs with no terminal do not stop the publish" "$rc" "0"
 has "lists the open run" "$out" "claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
-has "names the override" "$out" "AW_SINDRI_STOP_OK=1"
-check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
-out="$(FAKE_OPEN_RUNS=1 AW_SINDRI_STOP_OK=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
-check "AW_SINDRI_STOP_OK=1 publishes anyway" "$rc" "0"
-has "and says so" "$out" "AW_SINDRI_STOP_OK=1: going on"
+has "says that the agents keep running" "$out" "agents keep running when Sindri stops"
+check "and publishes the nine binaries" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
 : > "$FAKE_LOG"
 kill "$serve_pid" 2> /dev/null; serve_pid=""
 sleep 0.3

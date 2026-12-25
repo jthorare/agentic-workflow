@@ -27,8 +27,8 @@
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
 # alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
 # files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
-# A publish while a control plane runs first checks for open agent runs (scripts/lib/sindri-open-runs.sh, #1000): it lists
-# them and asks go/wait/stop on a terminal, and stops without one unless AW_SINDRI_STOP_OK=1.
+# A publish while a control plane runs first lists the open agent runs (scripts/lib/sindri-open-runs.sh): they keep running,
+# so it does not ask and does not stop.
 # One publish at a time per state dir (a lock dir holding the owner's pid, made in one rename; a dead owner's lock, and
 # a pidless one older than 60 s, is taken over).
 # A killed publish leaves tree.*, sdk-tree.*, verify.* and .stage.* (its EXIT trap never ran). The next publish
@@ -238,6 +238,9 @@ serve_uses() { # $1 = a stamp: does the running control plane execute from it?
   pid="$(serve_pid)"
   [ -n "$pid" ] || return 1
   names_build "$(serve_cmd "$pid")" "$1"
+}
+in_use() { # $1 = a stamp: does the running control plane, or a live session wrap, execute from it?
+  serve_uses "$1" || wrap_uses "$1"
 }
 in_use() { # $1 = a stamp: does the running control plane, or a live session wrap, execute from it?
   serve_uses "$1" || wrap_uses "$1"
@@ -506,8 +509,8 @@ publish() {
     return 0
   fi
 
-  # Open agent runs (#1000): a publish under a running plane can stop it mid-Step. Checked with the running build's own
-  # sindri (the build its command line names, else the current one).
+  # Open agent runs: listed, never asked about (issue 6025: they keep running when the plane stops). Read with the running
+  # build's own sindri (the build its command line names, else the current one).
   local pid guard_bin="" d
   pid="$(serve_pid)"
   if [ -n "$pid" ]; then
@@ -517,7 +520,7 @@ publish() {
     if [ -z "$guard_bin" ] && [ -x "$base/current/sindri" ]; then guard_bin="$base/current/sindri"; fi
     # shellcheck source=lib/sindri-open-runs.sh
     source "$here/lib/sindri-open-runs.sh"
-    if [ -n "$guard_bin" ] && ! sindri_open_runs_guard "$guard_bin"; then exit 1; fi
+    if [ -n "$guard_bin" ]; then sindri_open_runs_guard "$guard_bin"; fi
   fi
 
   take_lock

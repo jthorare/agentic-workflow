@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for scripts/lib/sindri-open-runs.sh (#1000 ask 4) against a stub `sindri` that prints a fixture and exits as a fixture
-# file says: plane down (SND-API-001) is silent, unreadable output warns and goes on, no open runs is silent, open runs with no
-# terminal stop (naming AW_SINDRI_STOP_OK), AW_SINDRI_STOP_OK=1 goes on, and rows with launch null or {} don't count. The
-# terminal cases (go, wait, anything else) run under `script` when it is available, else print a SKIP line.
+# file says: plane down (SND-API-001) is silent, unreadable output warns and goes on, no open runs is silent, open runs are
+# listed with the line that they keep running (issue 6025: it never asks and never stops), and rows with launch null or {}
+# don't count.
 # Run: bash scripts/tests/sindri-open-runs.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ has() { # $1 = name, $2 = text, $3 = needle
 }
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/sindri-open-runs.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
-unset TMUX AW_SINDRI_STOP_OK AW_SINDRI_OPEN_RUNS_POLL
+unset TMUX
 for v in $(compgen -v | grep '^AW_META_LANE' || true); do unset "$v"; done
 
 # The stub: prints $WORK/out (or, when $WORK/seq exists, out.<n> for its n-th call, else out.last) and exits with $WORK/rc.
@@ -69,34 +69,10 @@ check "launch null and {} don't count: silent" "$err$stdout" ""
 
 printf '%s\n' "$RUNS" > "$WORK/out"
 run_guard
-check "open runs, no terminal: rc 1" "$rc" 1
-has "open runs: head line" "$err" "1 agent run(s) are open in Sindri; publishing now can stop the control plane mid-Step (#1000):"
+check "open runs: rc 0, the publish goes on" "$rc" 0
+has "open runs: head line" "$err" "1 agent run(s) are open in Sindri; agents keep running when Sindri stops, and the next start watches them again:"
 has "open runs: lists the ref and instance" "$err" "  claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
-has "open runs, no terminal: names AW_SINDRI_STOP_OK" "$err" "AW_SINDRI_STOP_OK=1"
-has "open runs, no terminal: says stopping" "$err" "not a terminal: stopping."
-
-AW_SINDRI_STOP_OK=1 run_guard
-check "AW_SINDRI_STOP_OK=1: rc 0" "$rc" 0
-has "AW_SINDRI_STOP_OK=1: says going on" "$err" "AW_SINDRI_STOP_OK=1: going on"
-
-# The terminal cases: stdin and stderr are a pty under `script`; the answer is typed after a second.
-tty_guard() { # $1 = the answer typed; prints the guard's output, ending in RC=<rc>
-  script -qec "bash -c 'source \"$DIR/lib/sindri-open-runs.sh\"; r=0; sindri_open_runs_guard \"$STUB\" || r=\$?; echo RC=\$r'" /dev/null \
-    < <(sleep 1; printf '%s\n' "$1"; sleep 2) 2>&1 | tr -d '\r'
-}
-if command -v script >/dev/null 2>&1 && script -qec true /dev/null </dev/null >/dev/null 2>&1; then
-  printf '%s\n' "$RUNS" > "$WORK/out"
-  o="$(tty_guard go)"
-  has "tty: go goes on" "$o" "RC=0"
-  o="$(tty_guard no)"
-  has "tty: anything else stops" "$o" "stopped; nothing was changed"
-  has "tty: anything else returns 1" "$o" "RC=1"
-  # wait: the first read (the guard's own) reports runs, the second (the poll) none.
-  printf '%s\n' "$RUNS" > "$WORK/out.1"; printf '%s\n' "$NONE" > "$WORK/out.last"; echo 0 > "$WORK/seq"
-  o="$(AW_SINDRI_OPEN_RUNS_POLL=0 tty_guard wait)"
-  has "tty: wait returns once none are open" "$o" "RC=0"
-else
-  echo "SKIP - tty cases (go, wait, stop): no usable script(1)"
-fi
+has "open runs: names what does end" "$err" "a sandboxed session ends with the stop; 'sindri stop --agents' ends all of them"
+check "open runs: nothing on stdout" "$stdout" ""
 
 exit "$fail"
