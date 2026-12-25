@@ -90,7 +90,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
 | `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
 | `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). For `pr-event` only failed checks (`ci_failed:`) are refused; a comment or a conflict still reaches the agent. `mate` and `workflow` are refused. A message of the owner starts the count again. |
-| `SND-WAKE-012` | 403 | The caller is not the owner or the paired phone, and wants one of these: `when` as `now` or `interrupt`, another `provider`, `model` or `effort`, a message taken back, or `source` as `owner` or `phone`. |
+| `SND-WAKE-012` | 403 | The caller is not the owner or the paired phone, and wants one of these: `when` as `now` or `interrupt`, another `provider`, `model` or `effort`, a message taken back, an uncertain message released, or `source` as `owner` or `phone`. |
 | `SND-WAKE-013` | 409 | The message to take back is being sent, delivered already, or `uncertain`. |
 | `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
@@ -215,7 +215,11 @@ A block declares its `effect` in its manifest:
 
 Default for a block without the field: `once`. A shell command (`command_gate`) is `once`, unless the node sets `effect: read`. Merge, push, open a PR, comment and Linear writes are `checked`. A model call is `read` with a cost: it counts against the run's budget again.
 
-The field comes first, on a node only. The words per block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
+A step may only be stricter than its block, never weaker: `read`, `keyed`, `checked`, `once`, from least to most strict. The validator refuses a weaker word (`GRAPH-NODE-007`). The one exception is `command_gate`, whose step may say any of the four. A block that declares nothing is `once`, so until the engine PR gives it its word a step can only write `once` there. Declared so far: `prompt` is `read`, `notify` is `keyed`, `meta_gate_run` and `linear_move_state` are `checked`.
+
+The edit operations set it too: `add_node` takes `effect`, `set_effect` changes it, and one batch that removes a node with an `effect` and adds the same id without one is refused. So is a `replace_node` that names no `effect` for a node that has one.
+
+The field and these rules come first. The word of every other block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
 
 L3's engine PR gives every block in the code and every step that needs it in a shipped template its `effect`. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
 
@@ -228,7 +232,7 @@ How many steps would still ask, if they are cut in the middle? Counted by readin
 | The field exists and nobody fills it in | 50 |
 | After L3 | 2: `terraform apply` in `infra-gated-apply-v1`, and "save the document" in `linear-triage-to-spec-v1` |
 
-The 7 board templates have none of the two. The other 57 steps are triggers, questions, conditions, loops and agent steps, which seam 4 covers. `terraform plan` is a command that sets `effect: read`. `notify` is `keyed`, with the run and node as its key. Not counted: the owner's own board workflows, because they are not in the repo yet. `work` counts them when it brings them in.
+The 7 board templates have none of the two. The other 57 steps are triggers, questions, conditions, loops and agent steps, which seam 4 covers. `terraform plan` is a command that sets `effect: read`. `notify` is `keyed`, with the run, the node and, inside a `for_each`, the item as its key. Not counted: the owner's own board workflows, because they are not in the repo yet. `work` counts them when it brings them in.
 
 ## 6. A good version of main
 

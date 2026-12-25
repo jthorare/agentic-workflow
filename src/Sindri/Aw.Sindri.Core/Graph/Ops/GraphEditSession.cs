@@ -9,6 +9,7 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
 {
     private const string DefaultOutput = "out";
 
+    private readonly Dictionary<string, string> _removedEffects = new(StringComparer.Ordinal);
     private readonly List<GraphNode> _nodes = [.. spec.Nodes.Select(static n => n with { Config = (JsonObject)n.Config.DeepClone() })];
     private readonly List<GraphEdge> _edges = [.. spec.Edges];
     private string _name = spec.Name;
@@ -22,14 +23,20 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
     // why: returns the reason an op can't apply, or null once it is applied; the caller adds the op's number.
     public string? Apply(GraphOp op) => op switch
     {
+        ConnectOp connect => Connect(connect),
+        DisconnectOp disconnect => Disconnect(disconnect),
+        SetMetaOp meta => Meta(meta),
+        _ => ApplyToNode(op),
+    };
+
+    private string? ApplyToNode(GraphOp op) => op switch
+    {
         AddNodeOp add => Add(add),
         SetConfigOp set => SetConfig(set),
         RemoveNodeOp remove => Remove(remove.Node.Value),
-        ConnectOp connect => Connect(connect),
-        DisconnectOp disconnect => Disconnect(disconnect),
         RenameOp rename => Rename(rename),
-        SetMetaOp meta => Meta(meta),
         ReplaceNodeOp replace => Replace(replace),
+        SetEffectOp effect => SetEffect(effect),
         _ => "that is not a known op",
     };
 
@@ -51,9 +58,17 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
         }
 
         var old = _nodes[index];
-        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config) };
+        if (replace.Effect is null && old.Effect is { } lost)
+        {
+            return EffectNotNamed(old.Id.Value, lost, "replace_node");
+        }
+
+        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config), Effect = replace.Effect };
         return null;
     }
+
+    private static string EffectNotNamed(string node, string lost, string op) =>
+        $"'{node}' has effect '{lost}', so {op} must say 'effect': write '{lost}' again, or write the new block's own word ('once' unless the block declares another)";
 
     private static JsonObject CloneConfig(JsonObject? config)
     {
@@ -80,7 +95,24 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
             return $"node '{add.Id.Value}' already exists";
         }
 
-        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure));
+        if (add.Effect is null && _removedEffects.TryGetValue(add.Id.Value, out var lost))
+        {
+            return EffectNotNamed(add.Id.Value, lost, "add_node");
+        }
+
+        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure, add.Effect));
+        return null;
+    }
+
+    private string? SetEffect(SetEffectOp set)
+    {
+        var index = IndexOf(set.Node.Value);
+        if (index < 0)
+        {
+            return $"there is no node '{set.Node.Value}'";
+        }
+
+        _nodes[index] = _nodes[index] with { Effect = set.Effect };
         return null;
     }
 
@@ -169,6 +201,11 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
         if (index < 0)
         {
             return $"there is no node '{id}'";
+        }
+
+        if (_nodes[index].Effect is { } effect)
+        {
+            _removedEffects[id] = effect;
         }
 
         _nodes.RemoveAt(index);

@@ -204,7 +204,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-SETUP-008` | The scan root is missing, unreadable or outside the home folder. | `sindri setup scan --root DIR` |
-| `SND-SETUP-009` | Restart refused: agent sessions, workflow runs or jobs are open. | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
+| `SND-SETUP-009` | Restart refused: workflow runs or jobs are open, or agent sessions that a stop of Sindri ends (in a sandbox, or with `launch.keepOnStop: false`). | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
 | `SND-SETUP-010` | `sindri setup --apply` named no repo and none here is one you worked on in GitHub lately. | `sindri setup --apply --repo <path>` |
 | `SND-SETUP-011` | The installed Sindri has no `build-info`, so it isn't finished installing. | `scripts/install-cs.sh --link` |
 | `SND-SETUP-012` | Sindri didn't answer 30 seconds after a start or restart. | `sindri serve` |

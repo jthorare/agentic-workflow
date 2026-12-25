@@ -70,6 +70,13 @@ public sealed class TerminalHistoryTests
     private static Button? Latest(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<Button>()
         .SingleOrDefault(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Latest lines", StringComparison.Ordinal));
 
+    // why: the button is in the tree one layout pass before it has a size, and a size read then is 0 x 0
+    private static async Task<Button> LaidOutLatest(PhoneTerminal terminal)
+    {
+        await Until(() => Latest(terminal) is { Bounds: { Width: > 0, Height: > 0 } });
+        return Latest(terminal)!;
+    }
+
     // One finger, held still before it lifts so that nothing glides on.
     private static void Swipe(Window window, Point from, double right, double down)
     {
@@ -238,8 +245,7 @@ public sealed class TerminalHistoryTests
         Assert.Null(Latest(terminal));
 
         link.Say(Screen(60, back: 12, hist: 100));
-        await Until(() => Latest(terminal) is not null);
-        var button = Latest(terminal)!;
+        var button = await LaidOutLatest(terminal);
         Assert.Equal("Latest", button.Content);
         Assert.True(button.Bounds is { Width: >= 44, Height: >= 44 }, "Latest is smaller than a finger");
 
@@ -403,8 +409,7 @@ public sealed class TerminalHistoryTests
             using var terminal = Open();
             var window = Show(terminal, width, height);
             link.Say(Screen(40, back: 12, hist: 100));
-            await Until(() => Latest(terminal) is not null);
-            var button = Latest(terminal)!;
+            var button = await LaidOutLatest(terminal);
             var corner = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
             Assert.True(corner.X <= width && corner.Y <= height, "Latest hangs off the phone");
             FrameFile.Save(window, "phone-terminal-older-" + name);

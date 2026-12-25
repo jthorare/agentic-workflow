@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Note">Sindri's sentence about it.</param>
 /// <param name="Text">Its start as Sindri tells it, else the first line of what was typed here, or null when neither is known.</param>
 /// <param name="From">Who sent it, or null when this phone did.</param>
-/// <param name="CanTakeBack">Whether the whole text is safe: a taken back reply must never be lost.</param>
+/// <param name="CanTakeBack">Whether this phone offers to take it back: only a reply of the owner or the phone (docs/teams/linux/seams.md).</param>
 /// <param name="TakeBack">What takes it back.</param>
 internal sealed record CardWaitingLine(string Id, string Note, string? Text, string? From, bool CanTakeBack, PhoneCommand TakeBack)
 {

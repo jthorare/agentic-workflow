@@ -225,7 +225,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     internal Uri? Failed(Error error, Uri api) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
             ? NotRunning(Labels.NothingAnswered, api.Authority)
-            : Unreadable(error);
+            : Unreadable(error, api);
 
     /// <summary>Not running, and why.</summary>
     /// <param name="reason">The reason in words.</param>

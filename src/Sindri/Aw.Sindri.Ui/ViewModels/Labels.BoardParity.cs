@@ -258,15 +258,6 @@ internal static partial class Labels
     /// <summary>Inline Peek header close button.</summary>
     internal const string BoardPeekClose = "Close";
 
-    /// <summary>Stats strip running count: "Running 2".</summary>
-    internal static string BoardRunning(int count) => string.Create(CultureInfo.InvariantCulture, $"Running {count}");
-
-    /// <summary>Stats strip needs-you count: "Needs you: 1".</summary>
-    internal static string BoardNeedsYou(int count) => string.Create(CultureInfo.InvariantCulture, $"Needs you: {count}");
-
-    /// <summary>Stats strip open count: "10 open".</summary>
-    internal static string BoardOpenCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} open");
-
     /// <summary>Stats strip PR count: "6 PRs open · 1 failing" or "2 PRs open".</summary>
     internal static string BoardPrSummary(int open, int failing) =>
         failing > 0

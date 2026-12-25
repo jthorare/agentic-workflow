@@ -108,6 +108,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.CardReplyBody))]
 [JsonSerializable(typeof(Boards.CardReplyReleaseBody))]
 [JsonSerializable(typeof(Boards.CardWakeCancelBody))]
+[JsonSerializable(typeof(Boards.CardWakeBody))]
+[JsonSerializable(typeof(Boards.CardWakeResult))]
 [JsonSerializable(typeof(Boards.CardWakeCancelResult))]
 [JsonSerializable(typeof(Boards.CardReplyResult))]
 [JsonSerializable(typeof(Boards.BoardCardWorkflowPayload))]

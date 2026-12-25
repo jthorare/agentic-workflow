@@ -70,14 +70,23 @@ public sealed class ClosedFoldTests
     }
 
     [Fact]
-    public async Task A_closed_item_with_no_step_shows_how_it_ended_as_its_stage()
+    public async Task A_closed_item_with_no_step_leaves_stage_blank()
     {
         var queue = Queue();
 
         await queue.ToggleClosed(_api, Token);
 
-        Assert.Equal(["Done", "Cancelled", "Done"], queue.ClosedRows.Select(r => r.Stage), StringComparer.Ordinal);
-        Assert.All(queue.ClosedRows, r => Assert.False(r.StageIsRaw));
+        Assert.All(queue.ClosedRows, r => Assert.Equal((string.Empty, false), (r.Stage, r.StageIsRaw)));
+    }
+
+    [Fact]
+    public async Task Closed_rows_say_when_they_closed_in_their_age()
+    {
+        var queue = Queue();
+
+        await queue.ToggleClosed(_api, Token);
+
+        Assert.Equal(["closed 1h ago", "closed 3h ago", "closed 5h ago"], queue.ClosedRows.Select(r => r.Age), StringComparer.Ordinal);
     }
 
     [Fact]

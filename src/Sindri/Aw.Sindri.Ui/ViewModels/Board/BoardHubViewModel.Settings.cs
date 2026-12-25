@@ -28,7 +28,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             Set(ref field, value);
-            Changed(nameof(BindingCircles), nameof(HasBindingCircles));
+            Changed(nameof(BindingCircles), nameof(HasBindingCircles), nameof(FactsDetail));
         }
     }
 
