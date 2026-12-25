@@ -68,6 +68,10 @@ internal sealed partial class SindriApiClient
     public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken) =>
         Post<LinearTriageOnCallResult>(api, LinearRoutes.TriageOnCall, AwJson.Serialize(new LinearTriageOnCallBody(enabled), Json), cancellationToken);
 
+    /// <inheritdoc />
+    public Task<Result<LinearMilestoneData>> LinearMilestone(Uri api, string milestone, CancellationToken cancellationToken) =>
+        Get<LinearMilestoneData>(api, LinearRoutes.Milestone(milestone), cancellationToken);
+
     private Task<Result<T>> Post<T>(Uri api, string path, byte[] content, CancellationToken cancellationToken) =>
         Call<T>(api, HttpMethod.Post, path, cancellationToken, new CallOptions(Content: content));
 }

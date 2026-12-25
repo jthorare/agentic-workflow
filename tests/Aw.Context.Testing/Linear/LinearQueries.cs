@@ -17,6 +17,7 @@ internal sealed class LinearQueries(LinearStore store)
         "comment" => Comment(field),
         "project" => One(field, "Project", Project),
         "projectUpdate" => One(field, "ProjectUpdate", ProjectUpdate),
+        "projectMilestone" => One(field, "ProjectMilestone", ProjectMilestone),
         "issues" => (Select(field, Issues(field), newestFirst: true), null),
         "comments" => (Select(field, store.Comments.Select(c => (JsonNode)LinearRender.Comment(store, c)), newestFirst: true), null),
         _ => (Select(field, Rows(field.Name), newestFirst: false), null),
@@ -86,6 +87,8 @@ internal sealed class LinearQueries(LinearStore store)
     private JsonObject? Project(string id) => store.FindProject(id) is { } project ? LinearRender.Project(store, project) : null;
 
     private JsonObject? ProjectUpdate(string id) => store.ProjectUpdates.Find(u => u.Id == id) is { } update ? LinearRender.ProjectUpdate(store, update) : null;
+
+    private JsonObject? ProjectMilestone(string id) => store.Milestones.Find(m => string.Equals(m.Id, id, StringComparison.Ordinal)) is { } milestone ? LinearRender.ProjectMilestone(store, milestone) : null;
 
     private static (JsonNode? Value, string? Error) One(GraphQlField field, string type, Func<string, JsonObject?> find)
     {

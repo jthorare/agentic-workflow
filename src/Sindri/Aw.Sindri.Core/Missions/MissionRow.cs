@@ -32,4 +32,8 @@ public sealed record MissionRow(MissionId Id, string Repo, string Goal, MissionS
     /// <summary>Set while the base branch is red.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MissionRedMain? RedMain { get; init; }
+
+    /// <summary>The Linear milestone this mission shows as (issue 6110); null when not tied.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MissionMilestone? Milestone { get; init; }
 }

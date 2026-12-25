@@ -98,4 +98,7 @@ internal interface ILinearIssueFencing
     /// <param name="conflict">The conflict.</param>
     /// <returns>The differing fields with a name's and a description's Linear value fenced (the opened one is a hash), and the project with the name and description it has fenced.</returns>
     public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict);
+
+    /// <summary>A live Linear project milestone as a session reads it (issue 6110).</summary>
+    public IResult Milestone(LinearMilestoneResponse milestone);
 }

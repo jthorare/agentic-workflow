@@ -702,6 +702,56 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+Aw.Sindri.Core.Missions.MissionMilestone
+Aw.Sindri.Core.Missions.MissionMilestone.<Clone>$() -> Aw.Sindri.Core.Missions.MissionMilestone!
+Aw.Sindri.Core.Missions.MissionMilestone.Deconstruct(out string! Key, out string! Name, out string! Project, out string? Url, out string? TargetDate) -> void
+Aw.Sindri.Core.Missions.MissionMilestone.Equals(Aw.Sindri.Core.Missions.MissionMilestone? other) -> bool
+Aw.Sindri.Core.Missions.MissionMilestone.Key.get -> string!
+Aw.Sindri.Core.Missions.MissionMilestone.Key.init -> void
+Aw.Sindri.Core.Missions.MissionMilestone.MissionMilestone(string! Key, string! Name, string! Project, string? Url = null, string? TargetDate = null) -> void
+Aw.Sindri.Core.Missions.MissionMilestone.Name.get -> string!
+Aw.Sindri.Core.Missions.MissionMilestone.Name.init -> void
+Aw.Sindri.Core.Missions.MissionMilestone.Project.get -> string!
+Aw.Sindri.Core.Missions.MissionMilestone.Project.init -> void
+Aw.Sindri.Core.Missions.MissionMilestone.TargetDate.get -> string?
+Aw.Sindri.Core.Missions.MissionMilestone.TargetDate.init -> void
+Aw.Sindri.Core.Missions.MissionMilestone.Url.get -> string?
+Aw.Sindri.Core.Missions.MissionMilestone.Url.init -> void
+Aw.Sindri.Core.Missions.MissionMilestoneRules
+Aw.Sindri.Core.Missions.MissionRow.Milestone.get -> Aw.Sindri.Core.Missions.MissionMilestone?
+Aw.Sindri.Core.Missions.MissionRow.Milestone.init -> void
+Aw.Sindri.Core.Missions.MissionStageIssue
+Aw.Sindri.Core.Missions.MissionStageIssue.<Clone>$() -> Aw.Sindri.Core.Missions.MissionStageIssue!
+Aw.Sindri.Core.Missions.MissionStageIssue.Deconstruct(out string! Key, out string! Title, out string! State, out string? StateType, out bool Drifted) -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.Drifted.get -> bool
+Aw.Sindri.Core.Missions.MissionStageIssue.Drifted.init -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.Equals(Aw.Sindri.Core.Missions.MissionStageIssue? other) -> bool
+Aw.Sindri.Core.Missions.MissionStageIssue.Key.get -> string!
+Aw.Sindri.Core.Missions.MissionStageIssue.Key.init -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.MissionStageIssue(string! Key, string! Title, string! State, string? StateType = null, bool Drifted = false) -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.State.get -> string!
+Aw.Sindri.Core.Missions.MissionStageIssue.State.init -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.StateType.get -> string?
+Aw.Sindri.Core.Missions.MissionStageIssue.StateType.init -> void
+Aw.Sindri.Core.Missions.MissionStageIssue.Title.get -> string!
+Aw.Sindri.Core.Missions.MissionStageIssue.Title.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Issue.get -> Aw.Sindri.Core.Missions.MissionStageIssue?
+Aw.Sindri.Core.Missions.MissionStageRow.Issue.init -> void
+const Aw.Sindri.Core.Missions.MissionMilestoneRules.KeyPrefix = "linear:milestone/" -> string!
+override Aw.Sindri.Core.Missions.MissionMilestone.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Missions.MissionMilestone.GetHashCode() -> int
+override Aw.Sindri.Core.Missions.MissionMilestone.ToString() -> string!
+override Aw.Sindri.Core.Missions.MissionStageIssue.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Missions.MissionStageIssue.GetHashCode() -> int
+override Aw.Sindri.Core.Missions.MissionStageIssue.ToString() -> string!
+static Aw.Sindri.Core.Missions.MissionMilestone.operator !=(Aw.Sindri.Core.Missions.MissionMilestone? left, Aw.Sindri.Core.Missions.MissionMilestone? right) -> bool
+static Aw.Sindri.Core.Missions.MissionMilestone.operator ==(Aw.Sindri.Core.Missions.MissionMilestone? left, Aw.Sindri.Core.Missions.MissionMilestone? right) -> bool
+static Aw.Sindri.Core.Missions.MissionMilestoneRules.IsStateDrifted(Aw.Sindri.Core.Missions.MissionStageState stageState, string? linearStateType) -> bool
+static Aw.Sindri.Core.Missions.MissionMilestoneRules.MatchStages(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.MissionStageRow!>! stages, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.MissionStageIssue!>! issues) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.MissionStageRow!>!
+static Aw.Sindri.Core.Missions.MissionMilestoneRules.MatchesStage(Aw.Sindri.Core.Ids.StageId stage, string! stageTitle, string! issueTitle) -> bool
+static Aw.Sindri.Core.Missions.MissionMilestoneRules.TryParseKey(string? value, out string! rawKey) -> bool
+static Aw.Sindri.Core.Missions.MissionStageIssue.operator !=(Aw.Sindri.Core.Missions.MissionStageIssue? left, Aw.Sindri.Core.Missions.MissionStageIssue? right) -> bool
+static Aw.Sindri.Core.Missions.MissionStageIssue.operator ==(Aw.Sindri.Core.Missions.MissionStageIssue? left, Aw.Sindri.Core.Missions.MissionStageIssue? right) -> bool
 Aw.Sindri.Core.Projects.ProjectAccepted.BranchesFromLinks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
 Aw.Sindri.Core.Projects.ProjectAccepted.BranchesFromLinks.init -> void
 Aw.Sindri.Core.Projects.ProjectBranchFromLink

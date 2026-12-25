@@ -94,6 +94,30 @@ public sealed class FakeLinearSeed
         return this;
     }
 
+    /// <summary>Adds a project scoped to specific teams.</summary>
+    /// <param name="name">The project name.</param>
+    /// <param name="teamKeys">The team keys.</param>
+    /// <returns>This seed.</returns>
+    public FakeLinearSeed ProjectForTeams(string name, params string[] teamKeys)
+    {
+        var id = Store.NewId();
+        Store.Save(new FakeLinearProject(id, name, Description: string.Empty, Lead: null, StartDate: null, TargetDate: null, teamKeys, LinearStore.SeededProjectAt));
+        return this;
+    }
+
+    /// <summary>Adds a project milestone with optional linked issue identifiers.</summary>
+    /// <param name="projectName">The owning project's name.</param>
+    /// <param name="name">The milestone's name.</param>
+    /// <param name="targetDate">The target date ('yyyy-MM-dd'), or null.</param>
+    /// <param name="issueKeys">The identifiers ('ENG-1') of issues in this milestone.</param>
+    /// <returns>This seed.</returns>
+    public FakeLinearSeed ProjectMilestone(string projectName, string name, string? targetDate = null, IReadOnlyList<string>? issueKeys = null)
+    {
+        var project = LinearStore.FindRow(Store.Projects, projectName) ?? throw new ArgumentException($"Seed the project '{projectName}' before its milestones.", nameof(projectName));
+        Store.Milestones.Add(new FakeLinearMilestone(Store.NewId(), project.Id, name, targetDate, issueKeys ?? []));
+        return this;
+    }
+
     /// <summary>Adds an issue to a seeded team (created now, by the fake's clock).</summary>
     /// <param name="teamKey">The team key.</param>
     /// <param name="title">The title.</param>

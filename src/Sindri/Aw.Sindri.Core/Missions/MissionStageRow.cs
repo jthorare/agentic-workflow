@@ -29,4 +29,8 @@ public sealed record MissionStageRow(StageId Stage, string Title, int Wave, IRea
     /// <summary>Why it is held or failed, or null. It may hold text from outside.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Why { get; init; }
+
+    /// <summary>The Linear issue in the mission's milestone for this stage (issue 6110); null when unlinked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MissionStageIssue? Issue { get; init; }
 }

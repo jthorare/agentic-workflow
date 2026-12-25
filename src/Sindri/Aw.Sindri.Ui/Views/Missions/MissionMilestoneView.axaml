@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:mvm="using:Aw.Sindri.Ui.ViewModels.Missions" xmlns:vm="using:Aw.Sindri.Ui.ViewModels" x:Class="Aw.Sindri.Ui.Views.Missions.MissionMilestoneView" x:DataType="mvm:MissionMilestoneViewModel">
+  <Border x:Name="MilestoneRoot" Classes="card" Padding="{StaticResource Space.SM.Thickness}" AutomationProperties.Name="{x:Static vm:Labels.MilestoneHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+    <StackPanel Spacing="{StaticResource Space.XS}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.XS}">
+        <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.MilestoneHeading}" VerticalAlignment="Center" />
+        <Button x:Name="MilestoneOpenLinear" Grid.Column="1" Classes="accent-link" Padding="0" Content="{x:Static vm:Labels.MilestoneOpenLinear}" IsVisible="{Binding CanOpenInLinear}" Click="OnOpenLinear" AutomationProperties.Name="{x:Static vm:Labels.MilestoneOpenLinear}" />
+      </Grid>
+      <TextBlock x:Name="MilestoneLoading" Classes="caption subtle" Text="{x:Static vm:Labels.MilestoneLoading}" IsVisible="{Binding IsLoading}" />
+      <TextBlock x:Name="MilestoneEmpty" Classes="body muted" Text="{x:Static vm:Labels.MilestoneEmpty}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" />
+      <TextBlock x:Name="MilestoneStale" Classes="caption subtle" Text="{Binding FailedText}" IsVisible="{Binding IsStale}" TextWrapping="Wrap" />
+      <StackPanel x:Name="MilestoneFailed" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsFailed}">
+        <TextBlock x:Name="MilestoneFailedText" Classes="body" Foreground="{DynamicResource Brush.Error}" Text="{Binding FailedText}" TextWrapping="Wrap" />
+        <Button x:Name="MilestoneRetry" Content="{x:Static vm:Labels.MilestoneRetry}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static vm:Labels.MilestoneRetry}" />
+      </StackPanel>
+      <StackPanel x:Name="MilestoneBody" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsShown}">
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock x:Name="MilestoneName" Classes="body-strong" Text="{Binding Name}" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <TextBlock x:Name="MilestoneMeta" Classes="caption subtle" Text="{Binding MetaText}" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <Border Classes="status-chip neutral" VerticalAlignment="Center"><TextBlock x:Name="MilestoneLinkedCount" Text="{Binding LinkedCountText}" /></Border>
+        </WrapPanel>
+        <ItemsControl x:Name="MilestoneStages" ItemsSource="{Binding Stages}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="mvm:MissionMilestoneStageItem">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.XS}" Margin="0,2" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+              <TextBlock Classes="caption mono subtle" Text="{Binding Stage}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="caption mono subtle" Text="{Binding IssueKey}" IsVisible="{Binding HasIssue}" VerticalAlignment="Center" />
+              <Border Grid.Column="3" Classes="status-chip" Classes.waiting="{Binding IsDrifted}" Classes.neutral="{Binding !IsDrifted}" VerticalAlignment="Center"><TextBlock Text="{Binding StatusWord}" /></Border>
+            </Grid>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <SelectableTextBlock x:Name="MilestoneLinkFailed" Classes="caption" Text="{Binding LinkLaunch.FailedText}" IsVisible="{Binding LinkLaunch.Failed}" TextWrapping="Wrap" />
+    </StackPanel>
+  </Border>
+</UserControl>

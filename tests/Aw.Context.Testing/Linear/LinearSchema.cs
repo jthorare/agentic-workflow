@@ -6,7 +6,7 @@ namespace Aw.Context.Testing.Linear;
 internal static class LinearSchema
 {
     public static readonly IReadOnlyList<string> Queries =
-        ["issues", "issue", "comment", "comments", "viewer", "organization", "teams", "users", "issueLabels", "workflowStates", "cycles", "projects", "project", "documents", "projectUpdates", "projectUpdate"];
+        ["issues", "issue", "comment", "comments", "viewer", "organization", "teams", "users", "issueLabels", "workflowStates", "cycles", "projects", "project", "documents", "projectUpdates", "projectUpdate", "projectMilestone"];
 
     public static readonly IReadOnlyList<string> Mutations =
         ["issueCreate", "issueUpdate", "commentCreate", "commentUpdate", "attachmentLinkURL", "issueArchive", "issueLabelCreate", "projectCreate", "projectUpdate", "projectUpdateCreate"];

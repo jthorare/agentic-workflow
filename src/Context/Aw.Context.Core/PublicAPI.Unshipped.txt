@@ -13009,3 +13009,47 @@ override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
 override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+Aw.Context.Core.Linear.ILinearMilestoneReads
+Aw.Context.Core.Linear.ILinearMilestoneReads.Milestone(Aw.Context.Core.Linear.LinearSettings! settings, Aw.Context.Core.Sources.ExternalId milestoneId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearMilestoneView?>!>
+Aw.Context.Core.Linear.LinearMilestoneIssue
+Aw.Context.Core.Linear.LinearMilestoneIssue.<Clone>$() -> Aw.Context.Core.Linear.LinearMilestoneIssue!
+Aw.Context.Core.Linear.LinearMilestoneIssue.Deconstruct(out Aw.Context.Core.Linear.LinearIssueKey! Key, out string! Title, out string! StateName, out string? StateType) -> void
+Aw.Context.Core.Linear.LinearMilestoneIssue.Equals(Aw.Context.Core.Linear.LinearMilestoneIssue? other) -> bool
+Aw.Context.Core.Linear.LinearMilestoneIssue.Key.get -> Aw.Context.Core.Linear.LinearIssueKey!
+Aw.Context.Core.Linear.LinearMilestoneIssue.Key.init -> void
+Aw.Context.Core.Linear.LinearMilestoneIssue.LinearMilestoneIssue(Aw.Context.Core.Linear.LinearIssueKey! Key, string! Title, string! StateName, string? StateType = null) -> void
+Aw.Context.Core.Linear.LinearMilestoneIssue.StateName.get -> string!
+Aw.Context.Core.Linear.LinearMilestoneIssue.StateName.init -> void
+Aw.Context.Core.Linear.LinearMilestoneIssue.StateType.get -> string?
+Aw.Context.Core.Linear.LinearMilestoneIssue.StateType.init -> void
+Aw.Context.Core.Linear.LinearMilestoneIssue.Title.get -> string!
+Aw.Context.Core.Linear.LinearMilestoneIssue.Title.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView
+Aw.Context.Core.Linear.LinearMilestoneView.<Clone>$() -> Aw.Context.Core.Linear.LinearMilestoneView!
+Aw.Context.Core.Linear.LinearMilestoneView.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string! ProjectName, out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearMilestoneIssue!>! Issues, out string? TargetDate) -> void
+Aw.Context.Core.Linear.LinearMilestoneView.Equals(Aw.Context.Core.Linear.LinearMilestoneView? other) -> bool
+Aw.Context.Core.Linear.LinearMilestoneView.HasMoreIssues.get -> bool
+Aw.Context.Core.Linear.LinearMilestoneView.HasMoreIssues.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearMilestoneView.Id.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.Issues.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearMilestoneIssue!>!
+Aw.Context.Core.Linear.LinearMilestoneView.Issues.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.LinearMilestoneView(Aw.Context.Core.Sources.ExternalId Id, string! Name, string! ProjectName, System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearMilestoneIssue!>! Issues, string? TargetDate = null) -> void
+Aw.Context.Core.Linear.LinearMilestoneView.Name.get -> string!
+Aw.Context.Core.Linear.LinearMilestoneView.Name.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.ProjectName.get -> string!
+Aw.Context.Core.Linear.LinearMilestoneView.ProjectName.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.ProjectUrl.get -> string?
+Aw.Context.Core.Linear.LinearMilestoneView.ProjectUrl.init -> void
+Aw.Context.Core.Linear.LinearMilestoneView.TargetDate.get -> string?
+Aw.Context.Core.Linear.LinearMilestoneView.TargetDate.init -> void
+override Aw.Context.Core.Linear.LinearMilestoneIssue.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearMilestoneIssue.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearMilestoneIssue.ToString() -> string!
+override Aw.Context.Core.Linear.LinearMilestoneView.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearMilestoneView.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearMilestoneView.ToString() -> string!
+static Aw.Context.Core.Linear.LinearMilestoneIssue.operator !=(Aw.Context.Core.Linear.LinearMilestoneIssue? left, Aw.Context.Core.Linear.LinearMilestoneIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearMilestoneIssue.operator ==(Aw.Context.Core.Linear.LinearMilestoneIssue? left, Aw.Context.Core.Linear.LinearMilestoneIssue? right) -> bool
+static Aw.Context.Core.Linear.LinearMilestoneView.operator !=(Aw.Context.Core.Linear.LinearMilestoneView? left, Aw.Context.Core.Linear.LinearMilestoneView? right) -> bool
+static Aw.Context.Core.Linear.LinearMilestoneView.operator ==(Aw.Context.Core.Linear.LinearMilestoneView? left, Aw.Context.Core.Linear.LinearMilestoneView? right) -> bool

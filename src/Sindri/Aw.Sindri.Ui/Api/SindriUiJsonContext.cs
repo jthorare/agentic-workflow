@@ -239,6 +239,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Linear.LinearTriageActResult))]
 [JsonSerializable(typeof(Linear.LinearTriageOnCallBody))]
 [JsonSerializable(typeof(Linear.LinearTriageOnCallResult))]
+[JsonSerializable(typeof(Linear.LinearMilestoneData))]
 [JsonSerializable(typeof(ProfileRead))]
 [JsonSerializable(typeof(Setup.SetupView))]
 [JsonSerializable(typeof(Context.PinConceptsBody))]

@@ -114,6 +114,7 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `proposedRevision` | may be absent; set while `replanning` |
 | `cap` | may be absent. The mission's own limit on stages that run at once, set at import; null means no limit. |
 | `redMain` | may be absent; `pull` and `check` while the base is red |
+| `milestone` | may be absent; read-only Linear milestone (`key`, `name`, `project`, optional `url` and `targetDate`) |
 
 | Stage field | Meaning |
 |---|---|
@@ -121,6 +122,9 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `state` | `waiting`, `running`, `pr-open`, `proven`, `merged`, `held`, `failed` |
 | `merge`, `suggested` | `me` or `auto` |
 | `mergeSetBy`, `card`, `pull`, `why` | may be absent |
+| `issue` | may be absent; read-only Linear milestone issue for this stage (`key`, `title`, `state`, optional `stateType` and `drifted`) |
+
+`GET /sindri/linear/milestones/{milestone}` reads one Linear project milestone and its issues live with the read key (fenced for an agent session); it never writes to Linear.
 
 Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's: an agent session, the Mate included, gets `SND-MISSION-013`. Missions are closed to a paired phone; opening reads, pause and cancel is a later change with `linux`.
 

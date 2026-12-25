@@ -30,6 +30,8 @@ internal sealed class LinearStore
 
     public List<FakeLinearProjectUpdate> ProjectUpdates { get; } = [];
 
+    public List<FakeLinearMilestone> Milestones { get; } = [];
+
     public List<FakeLinearIssue> Issues { get; } = [];
 
     public List<FakeLinearComment> Comments { get; } = [];

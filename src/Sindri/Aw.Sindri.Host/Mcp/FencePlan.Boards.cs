@@ -12,4 +12,7 @@ internal sealed partial record FencePlan
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
         new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
     ]);
+
+    /// <summary>GET /sindri/linear/milestones/{milestone} for a fenced caller (issue 6110).</summary>
+    internal static FencePlan LinearMilestone { get; } = new("sindri:linear", [new("milestone.name"), new("milestone.project"), new("issues[].title"), new("issues[].state")]);
 }

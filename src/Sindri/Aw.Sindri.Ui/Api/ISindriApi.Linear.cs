@@ -116,4 +116,7 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The updated on-call state, or the API refusal.</returns>
     public Task<Result<LinearTriageOnCallResult>> SetLinearTriageOnCall(Uri api, bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/linear/milestones/{milestone} (#6110): read-only live view of a Linear project milestone.</summary>
+    public Task<Result<LinearMilestoneData>> LinearMilestone(Uri api, string milestone, CancellationToken cancellationToken);
 }

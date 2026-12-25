@@ -18,6 +18,7 @@ internal static class LinearServiceCollectionExtensions
         return services
             .AddScoped<IValidator<ListLinearIssuesRequest>, AcceptAllValidator<ListLinearIssuesRequest>>().AddQuery<ListLinearIssuesRequest, ListLinearIssuesResponse, ListLinearIssuesService>()
             .AddScoped<IValidator<GetLinearIssueRequest>, AcceptAllValidator<GetLinearIssueRequest>>().AddQuery<GetLinearIssueRequest, GetLinearIssueResponse, GetLinearIssueService>()
+            .AddScoped<IValidator<GetLinearMilestoneRequest>, AcceptAllValidator<GetLinearMilestoneRequest>>().AddQuery<GetLinearMilestoneRequest, LinearMilestoneResponse, GetLinearMilestoneService>()
             .AddScoped<LinearScopes>()
             .AddScoped<ILinearWriteGate, ContextLinearWriteGate>()
             .AddScoped<ILinearIssueFacts, ContextLinearIssueFacts>()

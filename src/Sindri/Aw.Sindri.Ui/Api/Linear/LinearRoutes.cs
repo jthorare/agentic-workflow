@@ -26,6 +26,9 @@ internal static class LinearRoutes
     /// <summary>GET: one issue by key (such as ENG-12).</summary>
     internal static string Issue(string key) => Issues + "/" + Uri.EscapeDataString(key);
 
+    /// <summary>GET: one project milestone by Linear id (issue 6110).</summary>
+    internal static string Milestone(string id) => "/sindri/linear/milestones/" + Uri.EscapeDataString(id);
+
     /// <summary>GET: the lookups of the team with key <paramref name="team"/>.</summary>
     internal static string Lookups(string team) => "/sindri/linear/lookups/" + Uri.EscapeDataString(team);
 

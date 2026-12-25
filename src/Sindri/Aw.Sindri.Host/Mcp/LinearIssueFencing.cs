@@ -42,6 +42,8 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     public IResult Project(LinearProjectWriteView project) => Fenced(project, FencePlan.LinearProject);
 
+    public IResult Milestone(LinearMilestoneResponse milestone) => Fenced(milestone, FencePlan.LinearMilestone);
+
     public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body)
     {
         ArgumentNullException.ThrowIfNull(body);

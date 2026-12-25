@@ -153,6 +153,16 @@ internal static class LinearRender
         ["project"] = s.FindProject(u.ProjectId) is { } project ? Project(s, project) : null,
     };
 
+    /// <summary>A project milestone with its owning project and linked issues (issue 6110).</summary>
+    public static JsonObject ProjectMilestone(LinearStore s, FakeLinearMilestone m) => new()
+    {
+        ["id"] = m.Id,
+        ["name"] = m.Name,
+        ["targetDate"] = m.TargetDate,
+        ["project"] = s.FindProject(m.ProjectId) is { } project ? Project(s, project) : null,
+        ["issues"] = FirstPage([.. m.IssueKeys.Select(s.FindIssue).OfType<FakeLinearIssue>().Select(i => (JsonNode)Issue(s, i, withChildren: false))]),
+    };
+
     private static JsonObject Seeded(LinearStore s, LinearRow p) => new()
     {
         ["id"] = p.Id,
@@ -183,6 +193,13 @@ internal static class LinearRender
         }
 
         return node;
+    }
+
+    private static JsonObject FirstPage(IReadOnlyList<JsonNode> all)
+    {
+        var page = Nodes(all.Take(50));
+        page["pageInfo"] = new JsonObject { ["hasNextPage"] = all.Count > 50, ["endCursor"] = null };
+        return page;
     }
 
     public static JsonObject Nodes(IEnumerable<JsonNode> nodes) => new() { ["nodes"] = new JsonArray([.. nodes]) };

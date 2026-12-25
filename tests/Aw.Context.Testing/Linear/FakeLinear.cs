@@ -113,6 +113,12 @@ public sealed class FakeLinear : IAsyncDisposable
     /// <returns>Its id.</returns>
     public string ProjectId(string name) => Id(r => r.Projects, p => p.Name == name, name);
 
+    /// <summary>The id of a seeded project milestone.</summary>
+    /// <param name="name">The milestone name.</param>
+    /// <returns>Its id.</returns>
+    public string ProjectMilestoneId(string name) =>
+        Locked(() => _store.Milestones.Find(m => string.Equals(m.Name, name, StringComparison.Ordinal))?.Id ?? throw new InvalidOperationException($"The fake Linear has no seeded milestone '{name}'."));
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 

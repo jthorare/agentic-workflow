@@ -1,0 +1,7 @@
+query LiveProjectMilestone($id: String!) {
+  projectMilestone(id: $id) {
+    id name targetDate
+    project { id name url updatedAt teams { nodes { key } } }
+    issues(first: 50) { pageInfo { hasNextPage } nodes { id identifier title team { id key } state { name type } } }
+  }
+}

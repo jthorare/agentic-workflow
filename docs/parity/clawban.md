@@ -103,7 +103,7 @@ A tool's name is written without the `clawban_` in front.
 | 78 | Standing instructions, for all and per board | Clawban: `rust/crates/clawban-engine/src/crew/prompts.rs` at `aba9edb` | planned W23 |  |
 | 79 | Missions: plan, approve, build, closing checks | Rules and tables are on main. Clawban: `rust/crates/clawban-domain/src/mission/dispatch.rs` at `aba9edb` | partial, planned L48, planned W26, planned W28, planned W29 | `src/Sindri/Aw.Sindri.Core/Missions/WaveRules.cs` |
 | 80 | The board of a mission and its chat | Clawban: `rust/apps/mac/src/screens/missions` at `aba9edb` | planned W27, planned L49 |  |
-| 81 | A mission as a Linear milestone | Clawban: `docs/missions.md` at `aba9edb` | missing #6110 |  |
+| 81 | A mission as a Linear milestone | Read-only milestone read, stage-matching rules and display are on main; writing or linking milestones in Linear is not built yet. Clawban: `docs/missions.md` at `aba9edb` | partial, missing #6110 | `src/Sindri/Aw.Sindri.Core/Missions/MissionMilestoneRules.cs` |
 | 82 | Linear boards, both ways | A project sync, moves back to Linear, and an editor for issues. Clawban: `rust/crates/clawban-engine/src/sync` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Features/Boards/BoardLinearProjectSync.cs:23` |
 | 83 | Boards offered for my Linear projects | Clawban: `rust/crates/clawban-engine/src/sync/suggest.rs` at `aba9edb` | planned W25 |  |
 | 84 | What is due today | Clawban: `rust/crates/clawban-engine/src/sync/due_today.rs` at `aba9edb` | planned W25 |  |

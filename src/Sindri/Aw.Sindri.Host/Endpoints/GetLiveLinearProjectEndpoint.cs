@@ -17,6 +17,11 @@ internal static class GetLiveLinearProjectEndpoint
             var live = await service.Handle(new GetLiveLinearProjectRequest(project), ct).ConfigureAwait(false);
             return !live.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? fencing.Project(live.Value) : live.ToHttpResult();
         });
+        _ = group.MapGet("/linear/milestones/{milestone}", static async Task<IResult> (string milestone, string? fence, IService<GetLinearMilestoneRequest, LinearMilestoneResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetLinearMilestoneRequest(milestone), ct).ConfigureAwait(false);
+            return !read.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? fencing.Milestone(read.Value) : read.ToHttpResult();
+        });
         return group;
     }
 }

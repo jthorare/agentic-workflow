@@ -261,6 +261,25 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<LinearDisconnected>(api, LinearRoutes.ConnectionWrite, LinearDisconnectWriteAnswer));
     }
 
+    private int _linearMilestoneCalls;
+
+    /// <summary>GET /sindri/linear/milestones/{milestone}'s answer (issue 6110).</summary>
+    public RouteAnswer LinearMilestoneAnswer { get; set; } = new(System.Net.HttpStatusCode.NotFound, """{"title":"SND-LINEAR-005","detail":"No such milestone"}""");
+
+    /// <summary>When set, a milestone read waits for it.</summary>
+    public TaskCompletionSource? LinearMilestoneGate { get; set; }
+
+    /// <summary>How many times a Linear milestone was read.</summary>
+    public int LinearMilestoneCalls => Volatile.Read(ref _linearMilestoneCalls);
+
+    public async Task<Result<LinearMilestoneData>> LinearMilestone(Uri api, string milestone, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _linearMilestoneCalls);
+        var answer = LinearMilestoneAnswer;
+        await WaitFor(LinearMilestoneGate, cancellationToken).ConfigureAwait(false);
+        return Answer<LinearMilestoneData>(api, LinearRoutes.Milestone(milestone), answer);
+    }
+
     private void Enqueue(Queue<RouteAnswer> queue, RouteAnswer[] answers)
     {
         lock (_gate)
