@@ -25,7 +25,7 @@ internal sealed record PayloadReads(IReadOnlyList<string> Names, bool Whole)
 
     // why: the same text the graph validator reads references from: a code body is a program, and a condition names its references without braces
     private static IEnumerable<string> References(GraphNode node) =>
-        node.Config.SelectMany(field =>
+        node.Config.SelectMany(IEnumerable<string> (field) =>
         {
             if (Is(node, "code") && string.Equals(field.Key, "code", StringComparison.Ordinal))
             {
@@ -33,7 +33,7 @@ internal sealed record PayloadReads(IReadOnlyList<string> Names, bool Whole)
             }
 
             var condition = Is(node, "condition") && string.Equals(field.Key, "when", StringComparison.Ordinal);
-            return Strings(field.Value).SelectMany(condition ? Condition : Template.References);
+            return Strings(field.Value).SelectMany(text => condition ? Condition(text) : Template.References(text));
         });
 
     private static bool Is(GraphNode node, string type) => string.Equals(node.Type, type, StringComparison.Ordinal);
