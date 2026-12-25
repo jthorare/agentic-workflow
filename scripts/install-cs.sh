@@ -205,20 +205,31 @@ serve_pid() { # the live serve pid, or nothing
   case "$pid" in ''|*[!0-9]*) return 0 ;; esac
   if kill -0 "$pid" 2> /dev/null; then echo "$pid"; fi
 }
+# Every ps here has -ww: without it ps cuts each line at COLUMNS (Linux, also into a pipe) or at the window's width or 79
+# columns (macOS), a long build path loses its end, and a build in use reads as free.
 serve_cmd() { # $1 = pid: its executable (Linux, " (deleted)" stripped) and its command line, one per line
   local exe=""
   if [ -d /proc/self ]; then exe="$(readlink "/proc/$1/exe" 2> /dev/null || true)"; exe="${exe% (deleted)}"; fi
-  printf '%s\n%s\n' "$exe" "$(ps -o args= -p "$1" 2> /dev/null || true)"
+  printf '%s\n%s\n' "$exe" "$(ps -ww -o args= -p "$1" 2> /dev/null || true)"
+}
+# names_build <text> <stamp>: the text names a file of that build, by the path as written or by its physical one (the
+# wrapper starts Sindri by `pwd -P`, so behind a linked state folder only that one shows).
+base_real="$(cd "$base" 2> /dev/null && pwd -P || true)"
+names_build() {
+  case "$1" in *"$base/$2/"*) return 0 ;; esac
+  [ -n "$base_real" ] || return 1
+  case "$1" in *"$base_real/$2/"*) return 0 ;; *) return 1 ;; esac
 }
 wrap_uses() { # $1 = a stamp: does a live `sindri session wrap` run from it (issue 6025)? The wrap still loads files of its
   # build, also after a newer build became current. Reads the process list only. In doubt the build is in use: when the
   # process list can't be read, every build counts as used, so nothing is pruned or rebuilt.
   local pid args list
-  list="$("${AW_INSTALL_CS_PS:-ps}" -A -o pid=,args= 2> /dev/null)" || return 0
+  list="$("${AW_INSTALL_CS_PS:-ps}" -ww -A -o pid=,args= 2> /dev/null)" || return 0
   [ -n "$list" ] || return 0
   while read -r pid args; do
     case "$args" in *" session wrap "*) ;; *) continue ;; esac
-    case "$(serve_cmd "$pid")" in *"$base/$1/"*) return 0 ;; esac
+    # the list's own line first: a second ps that fails must not make the build free
+    if names_build "$args" "$1" || names_build "$(serve_cmd "$pid")" "$1"; then return 0; fi
   done <<< "$list"
   return 1
 }
@@ -226,7 +237,7 @@ serve_uses() { # $1 = a stamp: does the running control plane execute from it?
   local pid
   pid="$(serve_pid)"
   [ -n "$pid" ] || return 1
-  case "$(serve_cmd "$pid")" in *"$base/$1/"*) return 0 ;; *) return 1 ;; esac
+  names_build "$(serve_cmd "$pid")" "$1"
 }
 in_use() { # $1 = a stamp: does the running control plane, or a live session wrap, execute from it?
   serve_uses "$1" || wrap_uses "$1"
