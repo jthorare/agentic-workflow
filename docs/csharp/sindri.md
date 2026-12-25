@@ -1490,7 +1490,8 @@ The box under a stored card's detail panel, `sindri board card reply <card> (--t
 `POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of one live launch (tmux only,
 one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
 
-A workflow step links its agent's session and branch on the run's card. Two kinds of message pick a launch differently:
+A workflow step links its agent's session and branch on the run's card. While the views rebuild, the step waits and links them afterwards.
+Two kinds of message pick a launch differently:
 
 1. A person's reply goes to the agent that a person linked last. Without one, it goes to the open run's agent, then to any other linked agent.
 2. A message that Sindri sends by itself (red checks) goes to the run's own agent while it is live. Only when no run's agent is live does it go to the
