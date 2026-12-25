@@ -46,19 +46,13 @@ internal sealed partial class RunDetailViewModel
         return next;
     }
 
-    // The block type of each node of the revision the page read; a run of another revision may name a node by another type, so only the read revision's types are used.
+    // The block type of each node, from the same revision as the titles.
     private static Dictionary<string, string> NodeTypes(WorkflowView? shape)
     {
         var types = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (shape?.Spec is { ValueKind: JsonValueKind.Object } spec && spec.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
+        foreach (var (id, node) in SpecNodes(shape))
         {
-            foreach (var node in nodes.EnumerateArray())
-            {
-                if (node.TryGetProperty("id", out var id) && node.TryGetProperty("type", out var type) && id.GetString() is { } key && type.GetString() is { } kind)
-                {
-                    types[key] = kind;
-                }
-            }
+            types[id] = Word(node, "type");
         }
 
         return types;

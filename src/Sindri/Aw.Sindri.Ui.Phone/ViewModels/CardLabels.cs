@@ -26,6 +26,18 @@ internal static class CardLabels
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 
+    internal const string TakenId = "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.";
+
+    internal const string Held = "Your reply waits for the agent.";
+
+    internal const string TakenBack = "Taken back. Tap Send again.";
+
+    internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
+
+    internal const string Copy = "Copy it";
+
+    internal const string Copied = "Copied";
+
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
@@ -52,6 +64,11 @@ internal static class CardLabels
         { Availability: "uncertain" } => Uncertain,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
+
+    /// <summary>The sentence of a waiting reply.</summary>
+    /// <param name="note">Sindri's words, cleaned.</param>
+    /// <returns>Them, or our own when it sent none.</returns>
+    internal static string Waits(string note) => note.Length == 0 ? Held : note;
 
     /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
     /// <param name="why">Sindri's words.</param>
