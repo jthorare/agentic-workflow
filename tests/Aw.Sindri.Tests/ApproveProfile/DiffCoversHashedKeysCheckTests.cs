@@ -67,7 +67,6 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("workflow.poll.observeBoardPrs", _approved with { Workflow = new WorkflowSettings(Poll: new PollSettings(ObserveBoardPrs: true)) }),
             ("workflow.http.hosts", _approved with { Workflow = new WorkflowSettings { Http = new HttpSettings(["api.example.com"]) } }),
             ("workflow.callDepth", _approved with { Workflow = new WorkflowSettings { CallDepth = 2 } }),
-            ("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } }),
             ("workflow.editor", _approved with { Workflow = new WorkflowSettings { Editor = "steps" } }),
             ("workflow.budget.tokens", _approved with { Workflow = new WorkflowSettings { Budget = new RunBudgetSettings(200000) } }),
             ("workflow.forEach.maxItems", _approved with { Workflow = new WorkflowSettings(ForEach: new ForEachSettings(MaxItems: 50)) }),
@@ -77,6 +76,10 @@ public sealed class DiffCoversHashedKeysCheckTests
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
     }
+
+    [Fact]
+    public void The_waiting_notice_minutes_show_in_the_diff() =>
+        AssertDiffSees("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } });
 
     [Fact]
     public void Every_boards_prSync_key_shows_in_the_diff()
