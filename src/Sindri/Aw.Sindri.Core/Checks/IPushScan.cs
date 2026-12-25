@@ -1,9 +1,9 @@
 using Aw.Kernel;
 
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Sindri.Core.Checks;
 
 /// <summary>The secret scan of one push that Sindri makes itself (issue 6266): the same scan 'sindri scrub --pushed' runs from a Step's pre-push hook, called in process because Sindri's own push runs no git hook.</summary>
-internal interface IPushScan
+public interface IPushScan
 {
     /// <summary>Scans the commits a push of <paramref name="sha"/> would send.</summary>
     /// <param name="checkout">A folder of the repository.</param>

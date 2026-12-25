@@ -201,7 +201,7 @@ One node run pushes an agent step's branch and opens the card's draft pull reque
 1. It makes the local branch name from the run and the step (`NodeRunAddress.WorkBranch`) and reads its commit through `IBranchTips` in each checkout of the profile. Exactly one checkout must hold it.
 2. It refuses when `sandbox.repos.<repo>.allowPush` is not `true`.
 3. It looks for the card's pull request with `IPullRequests.Find`, by the head `sindri/<card id>` and the marker `sindri-card:<card id>`.
-4. Before a push it runs `IPushScan` (`PushedScan`, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process.
+4. Before a push it runs `IPushScan` (Core; `PushedScan` in Features, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process.
 5. It pushes with `IPullRequests.PushBranch` and a lease, then opens the draft with `IPullRequests.Open`. The title and the body pass `ITextScrubber` first.
 
 A test run goes through `GraphFence.DraftPull` and publishes nothing. `RunSkillStartGuard` lets only a person or an agent session start a workflow with this block. The block's effect is `checked` ([seam 5](../teams/linux/seams.md)): nothing acts on the word until the engine part of that seam is on main.
