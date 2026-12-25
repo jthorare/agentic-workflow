@@ -5,7 +5,9 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Testing.Skills;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
 
@@ -37,6 +39,18 @@ public sealed class RepoAgentRulesTests
         var request = RunAgentLaunches.RequestFor(_address, _target with { RepoRules = rules }, _config, "Do the work.", []);
 
         Assert.Equal("Do the work.", request.Task!.Brief);
+    }
+
+    [Fact]
+    public void A_skill_step_gets_its_arguments_unchanged_by_the_rules()
+    {
+        var launch = new SkillLaunch(SkillFixtures.Review.Name, SkillTarget.ClaudeCode, SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" });
+
+        var without = RunSkillLaunches.RequestFor(_address, _target, _config, launch, pushApproved: false);
+        var with = RunSkillLaunches.RequestFor(_address, _target with { RepoRules = Rules }, _config, launch, pushApproved: false);
+
+        Assert.Equal("/review 42", with.Step!.Brief);
+        Assert.Equal(without.Task!.Brief, with.Task!.Brief);
     }
 
     [Fact]
