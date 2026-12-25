@@ -4818,6 +4818,7 @@ Aw.Context.Core.Symbols.SymbolSite.StartLine.get -> int
 Aw.Context.Core.Symbols.SymbolSite.StartLine.init -> void
 Aw.Context.Core.Symbols.SymbolSite.SymbolSite(string! Ref, string! Name, string! Kind, string! Path, int StartLine, int EndLine, string? Signature, bool Exported) -> void
 Aw.Context.Core.Trust.IEgressScrubber
+Aw.Context.Core.Trust.IEgressScrubber.IsSecretName(string! name) -> bool
 Aw.Context.Core.Trust.IEgressScrubber.Scrub(string! value) -> Aw.Context.Core.Trust.ScrubbedField!
 Aw.Context.Core.Trust.IIngestFilter
 Aw.Context.Core.Trust.IIngestFilter.Clean(string! raw, bool singleLine) -> Aw.Context.Core.Trust.ScrubbedField!
