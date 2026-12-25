@@ -60,12 +60,16 @@ internal static class WfReadText
         return text.ToString();
     }
 
-    internal static string Runs(ListWorkflowRunsResponse answer)
+    /// <summary>The runs, a line each, or a sentence when there are none.</summary>
+    /// <param name="answer">The route's answer.</param>
+    /// <param name="filter">The filter flags as typed ('--status failed'), or empty when none was set.</param>
+    /// <returns>The text to print.</returns>
+    internal static string Runs(ListWorkflowRunsResponse answer, string filter)
     {
         ArgumentNullException.ThrowIfNull(answer);
         if (answer.Runs.Count == 0)
         {
-            return $"No runs of {answer.Slug.Value} yet.\n";
+            return filter.Length == 0 ? $"No runs of {answer.Slug.Value} yet.\n" : $"No runs of {answer.Slug.Value} match {filter}.\n";
         }
 
         var text = new StringBuilder();
@@ -94,7 +98,7 @@ internal static class WfReadText
 
         foreach (var node in answer.Nodes)
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
+            _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
             if (node.Raw is { } raw && raw.Contains(AgentTerminalText.Heading, StringComparison.Ordinal))
             {
                 _ = text.Append("  | ").Append(raw.Replace("\n", "\n  | ", StringComparison.Ordinal)).Append('\n');
@@ -148,6 +152,26 @@ internal static class WfReadText
     private static IEnumerable<JsonObject> Items(JsonNode spec, string list) => spec[list] is JsonArray items ? items.OfType<JsonObject>() : [];
 
     private static string Word(JsonObject item, string name) => item[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
+
+    private static string Progress(NodeRunView node)
+    {
+        var ran = node.RunningSeconds is { } seconds ? "  for " + Span(TimeSpan.FromSeconds(seconds)) : string.Empty;
+        return node.Activity is not { } activity
+            ? ran
+            : $"{ran}  ({activity.Doing}{(activity.Since is { } since ? " since " + Time(since) : string.Empty)}{(activity.Worktree is { } worktree ? ", in " + worktree : string.Empty)})";
+    }
+
+    private static string Span(TimeSpan span)
+    {
+        if (span.TotalMinutes < 1)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds}s");
+        }
+
+        return span.TotalHours < 1
+            ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes}m")
+            : string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours}h {span.Minutes}m");
+    }
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
 }
