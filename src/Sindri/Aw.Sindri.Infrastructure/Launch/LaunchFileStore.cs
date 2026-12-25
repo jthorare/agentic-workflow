@@ -40,7 +40,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     }
 
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
-    public bool ReportsTurnEnds(LaunchId launch) => File.Exists(StepPolicyFile.PathFor(options.PolicyDirectory, launch));
+    public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
 
     public DateTimeOffset? TurnEndedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnEndedName(launch));
 
@@ -206,6 +206,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.SecretsDirectory, "*.secret");
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
+        AddNamed(found, options.PolicyDirectory, "LCH-*.turn-hooks");
         return [.. found];
     }
 

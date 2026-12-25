@@ -214,6 +214,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             var from = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
             var to = StepPolicyFile.Write(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch, policy, SandboxPolicyOverlay.From(plan));
             StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);   // the launcher's copy has no plan in it and the sandbox can't read it
+            StepPolicyFile.NoteHooks(inputs.PolicyDirectory(), plan.Launch);
             return Done(new PolicyFiles([], from, to));
         }
 
