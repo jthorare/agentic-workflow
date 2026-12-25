@@ -164,6 +164,7 @@ internal sealed partial class BoardHubViewModel
         SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
         ShowAssignment(composed);
         var (cards, prOnly) = CardsOf(composed);
+        NameTwins(cards);
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
         ShowSource(composed);

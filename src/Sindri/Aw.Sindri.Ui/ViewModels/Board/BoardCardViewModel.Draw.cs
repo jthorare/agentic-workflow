@@ -9,7 +9,7 @@ internal sealed partial class BoardCardViewModel
     /// <param name="card">The card as served.</param>
     internal void Update(BoardCardView card)
     {
-        Version = card.Card.Version;
+        (Version, OfIssue) = (card.Card.Version, card.OfIssue);
         DrawDetails(card.Card);
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);

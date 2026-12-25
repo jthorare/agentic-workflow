@@ -915,6 +915,10 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 
 `--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
 
+### One card per issue
+
+A card made by hand from an issue key (the add box, `sindri session bind --issue`) exists before Sindri knows the issue's Linear id. A project sync uses that card and records the Linear id on it, so a later change of the key doesn't make a second card. The card keeps its id, notes and links, and takes the issue's title. Its old title stays in the history. It keeps its column until the issue is finished, then it moves to Done. A hands-off or archived card gets the id and no other change. A card that only shows the key, such as a review of the issue, is its own work: the issue gets its own card. When two cards on a board both stand for one issue, nothing is joined, and each card names the other.
+
 ### Adding an issue from the add box
 
 A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
