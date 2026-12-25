@@ -155,6 +155,10 @@ internal sealed partial class NeedsYouPage : UserControl
 
     private void OnPr(object? sender, RoutedEventArgs e) => _page?.OpenPr();
 
+    private void OnCopyPrLink(object? sender, RoutedEventArgs e) => _ = _page?.CopyPrLink(CancellationToken.None);
+
+    private void OnBannerRetry(object? sender, RoutedEventArgs e) => _page?.Retry();
+
     private void OnApprove(object? sender, RoutedEventArgs e) => _ = _page?.Bar.PressApprove();
 
     private void OnSendBack(object? sender, RoutedEventArgs e) => _ = _page?.Bar.PressSendBack();

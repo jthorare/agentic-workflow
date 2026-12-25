@@ -10,9 +10,9 @@ namespace Aw.Forge.Infrastructure.GitHub;
 
 /// <summary>
 /// The HTTP side of the GitHub adapter: the API base per host, the bearer token (re-asked once on a 401), pagination and
-/// the mapping of transport failures, 401, rate limits and 5xx to port errors. Everything else is the caller's to read.
+/// the mapping of transport failures, 401, rate limits (by header, or a 403 whose message names a secondary rate limit), the SSO refusal (a 403 with X-GitHub-SSO) and 5xx to port errors. Everything else is the caller's to read.
 /// </summary>
-internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, ForgeHosts hosts)
+internal sealed partial class GitHubApi(HttpClient http, ICredentialSource credentials, ForgeHosts hosts)
 {
     private int _sent;
 
@@ -195,63 +195,25 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
 
         if (IsRateLimited(response, status))
         {
-            return strict
-                ? new GitHubReply(status, default, Next: null, RetryAfter: RetryDelay(response)) { Throttled = true }
-                : ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
+            return RateLimit(response, strict);
         }
 
-        string text;
-        if (raw)
+        if (IsSsoRefusal(response, strict))
         {
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            if (response.Content.Headers.ContentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) != true)
-            {
-                return new GitHubReply(status, default, NextPage(response).Next, bytes);
-            }
-
-            text = System.Text.Encoding.UTF8.GetString(bytes);
+            return ForgeErrors.SsoRequired.With("the organization needs this token authorized for SSO (fix: authorize the token for the organization in GitHub's token settings)");
         }
-        else
+
+        var bytes = raw ? await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false) : null;
+        if (bytes is not null && !IsJson(response))
         {
-            text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return new GitHubReply(status, default, NextPage(response).Next, bytes);
         }
 
-        var (next, badNext) = NextPage(response);
-        var parsed = ParseBody(text);
-        return new GitHubReply(status, parsed, next, BadNext: badNext, Malformed: text.Length > 0 && parsed.ValueKind == JsonValueKind.Undefined);
+        var text = bytes is null
+            ? await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)
+            : System.Text.Encoding.UTF8.GetString(bytes);
+        return Answer(response, text, strict);
     }
-
-    // why: Retry-After is seconds or an HTTP date; X-RateLimit-Reset is epoch seconds. Both are read against the reply's own Date, never this machine's clock.
-    private static TimeSpan? RetryDelay(HttpResponseMessage response)
-    {
-        if (response.Headers.RetryAfter is { } after)
-        {
-            if (after.Delta is { } delta)
-            {
-                return delta;
-            }
-
-            if (after.Date is { } when && response.Headers.Date is { } now)
-            {
-                return when > now ? when - now : TimeSpan.Zero;
-            }
-        }
-
-        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var reset)
-            && long.TryParse(reset.FirstOrDefault(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var epoch)
-            && response.Headers.Date is { } date)
-        {
-            var at = DateTimeOffset.FromUnixTimeSeconds(epoch);
-            return at > date ? at - date : TimeSpan.Zero;
-        }
-
-        return null;
-    }
-
-    // why: GitHub's secondary rate limit is a 403 with Retry-After and no X-RateLimit-Remaining: 0; read as a refusal it would skip the repo instead of stopping the pass
-    private static bool IsRateLimited(HttpResponseMessage response, int status) =>
-        status == 429 || (status == 403 && (response.Headers.RetryAfter is not null
-            || (response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0")));
 
     private static JsonElement ParseBody(string text)
     {

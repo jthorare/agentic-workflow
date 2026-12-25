@@ -49,6 +49,14 @@ public sealed class QueueFilterTests
     }
 
     [Fact]
+    public async Task The_first_segment_says_open_so_its_count_matches_only_open_items()
+    {
+        var queue = await Queue();
+
+        Assert.Equal("Open 3", queue.AllSegment);
+    }
+
+    [Fact]
     public async Task The_running_segment_shows_only_the_running_group()
     {
         var queue = await Queue();

@@ -101,7 +101,7 @@
                   <TextBlock x:Name="NeedsYouEmpty" Classes="caption subtle" Text="{Binding NeedsYou.EmptyLine}" Margin="24,0,8,0" TextAlignment="Left"
                              VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding NeedsYou.EmptyLine}" />
                 </Panel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <!-- B2: "N marked seen · Undo" for 5 min after Mark all seen; the Undo button is a plain tab stop, and its words are spoken once by NeedsYouSeenLive. -->
                   <StackPanel x:Name="NeedsYouUndo" Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsYou.Seen.UndoOffered}" VerticalAlignment="Center">
                     <TextBlock x:Name="NeedsYouUndoText" Classes="caption subtle" Text="{Binding NeedsYou.Seen.UndoText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
@@ -129,7 +129,7 @@
                     AutomationProperties.Name="{Binding NeedsYou.HeldText}">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.HeldText}" />
             </Button>
-            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}">
+            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}" ctl:RowKeys.Enabled="True">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="nyvm:NeedsYouRowViewModel">
                   <StackPanel>

@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -14,6 +15,7 @@ public sealed partial class CardReplyServiceTests
 
         var released = await w.Release(First);
         var again = await w.Release(First);
+        var repeated = await w.Reply(First);
         w.EndTurn();
         Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
 
@@ -21,6 +23,8 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("released", "released"), (released.Value.Outcome, again.Value.Outcome));
         Assert.Equal(CardWakeState.Released, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
+        Assert.Equal(SindriErrors.ReplyNeedsNewId.Code, repeated.Error.Code);
+        Assert.EndsWith("send it again with a new id.", repeated.Error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
