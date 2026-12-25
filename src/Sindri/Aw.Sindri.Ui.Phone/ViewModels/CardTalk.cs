@@ -233,9 +233,7 @@ internal sealed partial class CardTalk : ObservableObject
 
         if (IsForAnother)
         {
-            // why: the text was typed for the agent before this one, so one tap only takes the new one
-            (_typedFor, Note) = (target, WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen);
-            Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
+            AskAgain(target);
             return;
         }
 
@@ -261,6 +259,14 @@ internal sealed partial class CardTalk : ObservableObject
         {
             IsSending = false;
         }
+    }
+
+    // why: the text was not typed for this agent, so one tap only takes it
+    private void AskAgain(string target)
+    {
+        (var why, _typedFor) = (WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen, target);
+        Note = why;
+        Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
     }
 
     /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>
