@@ -27,6 +27,13 @@ internal sealed partial class ShellViewModel
     private void InitSetupFixes()
     {
         Setup.Starter = Start.CanStart ? Start : null;
+        Health.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(HealthViewModel.IsNotRunning), StringComparison.Ordinal))
+            {
+                Setup.SindriDown(Health.IsNotRunning);
+            }
+        };
         Setup.ActionRequested += (_, _) => GoTo(PageId.Connections);   // only an OpensInApp action gets here
     }
 
