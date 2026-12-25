@@ -436,6 +436,42 @@ public sealed class CardReplyWaitingTests : IDisposable
         Assert.Equal("and tell me", _talk.Kept);
     }
 
+    // why: Sindri can say "uncertain" for a reply whose sending just ended, and the history comes a moment later
+    [Theory]
+    [InlineData("delivered")]
+    [InlineData("sent")]
+    public async Task A_delivered_answer_ends_the_doubt_of_an_uncertain_read(string outcome)
+    {
+        await Type("go on");
+        Answers(outcome);
+        var held = _sindri.Hold(Reply);
+        var sending = _talk.Send.Run();
+        Says(Uncertain(IdOf(0)));
+        await _talk.Read();
+
+        Says(Ready);
+        held.SetResult();
+        await sending;
+
+        Assert.Equal((string.Empty, null), (_talk.Draft, _talk.Kept));
+        Assert.NotEqual(CardLabels.Released, _talk.Note, StringComparer.Ordinal);
+    }
+
+    // why: Sindri names one pending reply, an ordinary one before a queued one
+    [Fact]
+    public async Task Another_pending_reply_hides_the_uncertain_one_and_does_not_release_it()
+    {
+        await Turns_uncertain("go on", typed: string.Empty);
+        Says(Busy("another"));
+        await _talk.Read();
+        Assert.Empty(_talk.Draft);
+
+        Says(Ready);
+        await _talk.Read();
+
+        Assert.Equal(("go on", CardLabels.Released), (_talk.Draft, _talk.Note));
+    }
+
     // A reply that waited and then turned uncertain, while the box holds what was typed since.
     private async Task Turns_uncertain(string text, string typed)
     {
