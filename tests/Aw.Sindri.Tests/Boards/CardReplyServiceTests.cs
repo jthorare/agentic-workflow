@@ -230,10 +230,12 @@ public sealed class CardReplyServiceTests : IDisposable
         _ = await w.Wakes.Add(new NewCardWake(_card, First, fingerprint, Line, "phone"), Token);
 
         var again = await w.Reply(First, Line, ["queued"]);
+        var older = await w.Reply(First, Line);
         var other = await w.Reply(First, "something else", ["queued"]);
 
         Assert.Equal("queued", again.Value.Outcome);
         Assert.NotNull(again.Value.Note);
+        Assert.Equal("queued", older.Value.Outcome);
         Assert.Equal("SND-WAKE-005", other.Error.Code);
         Assert.Empty(w.Terminal.Sent);
     }
