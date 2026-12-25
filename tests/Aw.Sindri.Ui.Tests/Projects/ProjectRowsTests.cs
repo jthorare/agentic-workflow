@@ -194,4 +194,16 @@ public sealed class ProjectRowsTests
         Assert.Equal(("you", true), (ProjectRows.BlockedOn(truth), ProjectRows.WaitsOnYou(truth)));
         Assert.False(ProjectRows.WaitsOnYou(Truth("atRisk", blockedOnYou: false, Pr("waiting", waitingOn: "sam", waitsOnYou: false))));
     }
+
+    [Fact]
+    public void The_PR_glyphs_put_conflict_and_changes_requested_in_priority_order_with_spoken_names()
+    {
+        var glyphs = ProjectRows.Glyphs(Truth("offTrack", blockedOnYou: null, Pr("draft"), Pr("ready"), Pr("changesRequested"), Pr("conflict"), Pr("ciRed"), Pr("conflict"), Pr("waiting"), Pr("unknown")));
+
+        Assert.Equal(["conflict 2", "ciRed 1", "changesRequested 1", "waiting 1", "unknown 1", "ready 1", "draft 1"], glyphs.Select(g => g.State + " " + g.CountText), StringComparer.Ordinal);
+        Assert.Equal(["2 conflicts", "1 CI red", "1 changes requested", "1 waiting on review", "1 CI not checked", "1 ready", "1 draft"], glyphs.Select(g => g.Name), StringComparer.Ordinal);
+        Assert.True(glyphs[0].IsConflict);
+        Assert.True(glyphs[2].IsChangesRequested);
+        Assert.Equal("1 conflict", Assert.Single(ProjectRows.Glyphs(Truth("atRisk", blockedOnYou: null, Pr("conflict")))).Name);
+    }
 }

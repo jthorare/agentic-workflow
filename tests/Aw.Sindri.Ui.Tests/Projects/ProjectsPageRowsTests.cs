@@ -246,4 +246,20 @@ public sealed class ProjectsPageRowsTests
         Assert.Equal(["1 CI red", "1 draft"], row.Prs.Select(p => p.Name), StringComparer.Ordinal);
         Assert.StartsWith("Checkout rewrite, served atRisk, 1 CI red, 1 draft, 5/12, you", row.RowName, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_row_with_conflict_and_changes_requested_prs_includes_them_in_pr_details_and_spoken_name()
+    {
+        var truth = Truth("offTrack", blockedOnYou: false);
+        truth["health"] = new JsonObject { ["level"] = "offTrack", ["reason"] = "Off track: 2 of 2 PRs blocked: 1 with conflicts, 1 changes requested", ["blocked"] = 2 };
+        truth["openPrs"] = new JsonArray(
+            new JsonObject { ["url"] = "https://github.com/acme/api/pull/1", ["repo"] = "acme/api", ["number"] = 1, ["title"] = "One", ["state"] = "conflict", ["decidedAt"] = null, ["waitingOn"] = null, ["conflict"] = true },
+            new JsonObject { ["url"] = "https://github.com/acme/api/pull/2", ["repo"] = "acme/api", ["number"] = 2, ["title"] = "Two", ["state"] = "changesRequested", ["decidedAt"] = null, ["waitingOn"] = null, ["changesRequested"] = true });
+        _ = Mixed(truth, kitchen: null, mobile: null);
+
+        var row = Row(await _f.Shown(Token, ProjectGrouping.None), "Checkout rewrite");
+
+        Assert.Equal(("2", "2 blocked", "1 conflict, 1 changes requested"), (row.OpenPrText, row.BlockedPrText, row.PrDetails));
+        Assert.Contains("1 conflict, 1 changes requested", row.RowName, StringComparison.Ordinal);
+    }
 }
