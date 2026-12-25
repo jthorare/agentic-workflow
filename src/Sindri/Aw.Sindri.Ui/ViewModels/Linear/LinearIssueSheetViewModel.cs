@@ -18,6 +18,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     private int _generation;
     private (string Repo, int Number)? _pr;
     private Uri? _linearAddress;
+    private bool _canRetryRead;
     private IReadOnlyList<Api.Linear.LinearComment> _comments = [];
 
     /// <summary>The issue's PR chip asked for its review page.</summary>
@@ -36,6 +37,8 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
             OnChanged(nameof(IsLoading));
             OnChanged(nameof(IsShown));
             OnChanged(nameof(IsProblem));
+            OnChanged(nameof(CanRetryRead));
+            OnChanged(nameof(CanRetryNote));
         }
     }
 
@@ -57,7 +60,15 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     public string ProblemText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Under the fields: the last refresh failed and the issue is the last read's.</summary>
-    public string Note { get; private set => Set(ref field, value); } = string.Empty;
+    public string Note
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanRetryNote));
+        }
+    } = string.Empty;
 
     /// <summary>"No longer served" note when Linear no longer serves the issue; empty otherwise.</summary>
     public string RemovedNote { get; private set => Set(ref field, value); } = string.Empty;
@@ -135,10 +146,10 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     public bool CanOpenInLinear => Phase == FramePhase.NotFound && _linearAddress is not null;
 
     /// <summary>True when the sheet's failed read can be tried again: every failed read except a not-synced 404 or an older Sindri.</summary>
-    public bool CanRetryRead => Phase == FramePhase.Empty && Key.Length > 0;
+    public bool CanRetryRead => IsProblem && _canRetryRead;
 
     /// <summary>True when a failing refresh's note offers Retry (every failed refresh except an older Sindri).</summary>
-    public bool CanRetryNote => Phase == FramePhase.Empty && Note.Length > 0;
+    public bool CanRetryNote => IsShown && Note.Length > 0 && _canRetryRead;
 
     /// <summary>The heading over the description.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -204,8 +215,21 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     /// <summary>Tries reading the issue again after a failed read.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the read has been drawn.</returns>
-    internal Task RetryRead(CancellationToken cancellationToken) =>
-        cancellationToken.IsCancellationRequested ? Task.FromCanceled(cancellationToken) : throw new NotSupportedException(Key);
+    internal Task RetryRead(CancellationToken cancellationToken)
+    {
+        if (!_canRetryRead || _url is null || Key.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!IsShown)
+        {
+            Clear();
+            Phase = FramePhase.Loading;
+        }
+
+        return Read(cancellationToken);
+    }
 
     /// <summary>The PR chip: asks for the PR's review page.</summary>
     internal void OpenPr()

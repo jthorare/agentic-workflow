@@ -19,12 +19,15 @@
         <TextBlock Classes="body" Text="{Binding ProblemText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
       <Button x:Name="IssueOpenInLinear" Content="{Binding OpenInLinearText}" IsVisible="{Binding CanOpenInLinear}" HorizontalAlignment="Left" Click="OnOpenInLinear" AutomationProperties.Name="{Binding OpenInLinearText}" />
+      <Button x:Name="IssueReadRetry" Content="{Binding RetryText}" IsVisible="{Binding CanRetryRead}" HorizontalAlignment="Left" Click="OnRetryRead" AutomationProperties.Name="{Binding RetryText}" AutomationProperties.HelpText="{Binding ProblemText}" />
     </StackPanel>
 
-    <Border x:Name="IssueNote" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-            AutomationProperties.Name="{Binding Note}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-      <TextBlock Classes="body muted" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-    </Border>
+    <StackPanel x:Name="IssueNoteBar" Spacing="8" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <Border x:Name="IssueNote" AutomationProperties.Name="{Binding Note}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock Classes="body muted" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <Button x:Name="IssueNoteRetry" Content="{Binding RetryText}" IsVisible="{Binding CanRetryNote}" HorizontalAlignment="Left" Click="OnRetryRead" AutomationProperties.Name="{Binding RetryText}" AutomationProperties.HelpText="{Binding Note}" />
+    </StackPanel>
 
     <StackPanel x:Name="IssueBody" Spacing="{StaticResource Space.MD}" IsVisible="{Binding IsShown}">
       <Border x:Name="IssueWriteBanner" Classes="card" IsVisible="{Binding HasWriteBanner}">

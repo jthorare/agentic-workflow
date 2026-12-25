@@ -94,6 +94,8 @@ internal sealed partial class LinearIssueSheetView : UserControl
 
     private void OnOpenInLinear(object? sender, RoutedEventArgs e) => _ = Sheet?.OpenInLinear(CancellationToken.None);
 
+    private void OnRetryRead(object? sender, RoutedEventArgs e) => _ = Sheet?.RetryRead(CancellationToken.None);
+
     private void OnOpenPr(object? sender, RoutedEventArgs e) => Sheet?.OpenPr();
 
     private void OnSave(object? sender, RoutedEventArgs e) => _ = Sheet?.Save(CancellationToken.None);
