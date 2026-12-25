@@ -116,7 +116,7 @@ public sealed class WorktreesRemoveTests
     public async Task A_worktree_with_changes_stays_and_shows_the_SND_WT_004_banner()
     {
         var page = await Shown();
-        _server.RemoveWorktreeError = new Error("SND-WT-004", ErrorKind.Conflict, "/wt/one has changes and was left as it is:\n M notes.txt");
+        _server.RemoveWorktreeError = new Error("SND-WT-004", ErrorKind.Conflict, "/wt/one has changes and was left as it is:\n M notes.txt\n?? draft.txt");
         var row = page.Rows[0];
         row.AskRemove();
 
@@ -124,7 +124,7 @@ public sealed class WorktreesRemoveTests
 
         Assert.Equal((true, "SND-WT-004", 4, false), (page.HasError, page.ErrorCode, page.Rows.Count, row.IsConfirming));
         Assert.Equal(
-            "Left as it is: the worktree has uncommitted, untracked or unpushed work. Commit or push it, then try again. /wt/one has changes and was left as it is:\n M notes.txt · SND-WT-004",
+            "Left as it is: the worktree has uncommitted, untracked or unpushed work. Commit or push it, then try again. /wt/one has changes and was left as it is:\n M notes.txt\n?? draft.txt · SND-WT-004",
             page.ErrorText);
         Assert.Equal((page.ErrorText, true, string.Empty), (page.Announcement, page.IsAnnouncing, page.NoteText));
         Assert.Same(row, page.FocusTarget);   // the row is still there: focus stays on it
