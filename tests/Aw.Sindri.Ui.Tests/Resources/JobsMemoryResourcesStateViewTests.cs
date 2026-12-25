@@ -151,7 +151,7 @@ public sealed class JobsMemoryResourcesStateViewTests : FrameHost
             Click(window, "ResourcesPurgeRetry");
             Settle(window);
             Assert.True(Visible(window, "ResourcePurgeConfirm"));
-            Assert.Single(page.Rows);
+            _ = Assert.Single(page.Rows);
 
             Click(window, "ResourcePurgeConfirm");
             await Until(window, () => page.Rows.Count == 0);
