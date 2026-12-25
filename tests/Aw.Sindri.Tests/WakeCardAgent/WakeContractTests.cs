@@ -20,12 +20,10 @@ public sealed class WakeContractTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Stubs_refuse_with_not_built_and_never_answer_as_if_they_worked()
+    public async Task The_seat_read_refuses_with_not_built_and_never_answers_as_if_it_worked()
     {
-        var wake = await new WakeCardAgentService().Handle(new WakeCardAgentRequest("11111111-1111-4111-8111-111111111111", "owner", "go on", "crd-1"), Token);
         var seat = await new GetCardAgentService().Handle(new GetCardAgentRequest("crd-1"), Token);
 
-        Assert.Equal(SindriErrors.WakeNotBuilt.Code, wake.Error.Code);
         Assert.Equal(SindriErrors.WakeNotBuilt.Code, seat.Error.Code);
     }
 
