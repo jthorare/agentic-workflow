@@ -113,6 +113,7 @@ public sealed class LaunchRevivalTests
 
         Assert.Contains(shown.Agent!.Value.Value, row.Title, StringComparison.Ordinal);
         Assert.Contains(shown.Until!.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), row.Reason, StringComparison.Ordinal);
+        Assert.Equal(NeedsYouKind.AgentBack, row.Kind);   // the app drops 'park' rows
         Assert.Equal(ActionId.From("ReviveSession"), row.PrimaryAction);
         Assert.False(Returned()[^1].Running);
     }

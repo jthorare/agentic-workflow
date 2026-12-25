@@ -28,7 +28,7 @@ public static partial class NeedsYouRows
         var until = back.Until is { } last ? "by " + last.ToString("HH:mm", CultureInfo.InvariantCulture) : "within 30 minutes of its loss";
         return new NeedsYouRow(
             id,
-            NeedsYouKind.Park,
+            NeedsYouKind.AgentBack,
             "agent · back",
             new NeedsYouSubject(SubjectKind.Item, SubjectId.From(back.Item.Value)),
             back.Item,
