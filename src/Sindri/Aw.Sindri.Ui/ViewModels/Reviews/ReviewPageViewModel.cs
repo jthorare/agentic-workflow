@@ -220,6 +220,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Strip.Clear();
         Panels.Clear();
         ClearGuide();
+        Hold(held: true);
         (StateHeading, StateText) = error.Code switch
         {
             "SND-REVIEW-404" => (Labels.ReviewNotFoundHeading, error.Message),
@@ -278,17 +279,13 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         _settings = page.Settings?.Name ?? string.Empty;
         SettingsText = page.Settings is { } settings ? Labels.ReviewSettings(settings.Name) : string.Empty;
         (OfflineText, MovingText) = (page.Offline?.Text, page.Moving?.Text);
-        var current = page.Offline is null;   // an old page may show another head than GitHub would take the review for (#6004)
-        _behind = false;
-        var sendable = current && !pr.Yours;
-        (ApproveEnabled, RequestChangesEnabled) = (sendable, sendable);
+        AllowSending(page);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
         ReviewUrl = pr.Url + "/files";
-        FixTarget = current ? FixTargetOf(page) : null;
         ShowPanels(page);
         ShowGuide(page.Guide);
         BindSide(pr);
-        Diff.Show(page.Diff, viewed);
+        ShowDiff(page, viewed);
         if (page.Offline is null)
         {
             Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));
