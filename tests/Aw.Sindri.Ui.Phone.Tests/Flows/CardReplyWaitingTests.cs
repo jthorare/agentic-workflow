@@ -110,6 +110,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Send.Run();
         Assert.Equal(("go on", CardLabels.NoAnswer), (_talk.Draft, _talk.Note));
         Queues();
+        Says(Waits(IdOf(0)));
 
         await _talk.Send.Run();
 
@@ -138,6 +139,7 @@ public sealed class CardReplyWaitingTests : IDisposable
     {
         Queues();
         await Type("go on");
+        Says(Waits(id: null));
         var held = _sindri.Hold(Reply);
 
         var sending = _talk.Send.Run();
@@ -156,7 +158,7 @@ public sealed class CardReplyWaitingTests : IDisposable
 
         await _talk.Read();
 
-        Assert.Equal(["First[31m line", "Second"], _talk.Waiting);
+        Assert.Equal(["First line", "Second"], _talk.Waiting);
         Assert.Equal((false, string.Empty, false), (_talk.ShowsBox, _talk.Status, _talk.IsBlank));
         var drawn = _talk.Waiting;
         await _talk.Read();
