@@ -125,6 +125,17 @@ public sealed class WorktreeInspectorTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_process_scan_is_asked_about_every_listed_worktree_by_name_and_by_resolved_path()
+    {
+        Script();
+        _world.WorktreeFiles.Link("/work", "/private/work");
+
+        _ = await _world.Inspector.Inspect(Team(), WorktreeScope.All, fetch: true, onlyPath: null, CancellationToken.None);
+
+        Assert.Equal([Gate, "/private/work", "/work"], [.. _world.Locations.Asked.Order(StringComparer.Ordinal)]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task The_main_worktree_and_the_shared_checkout_are_never_removable()
     {
         Script();

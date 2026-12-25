@@ -9,7 +9,7 @@ namespace Aw.Meta.Infrastructure.Files;
 /// <param name="selfPid">The scanning process's id.</param>
 internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : IProcessLocations
 {
-    public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         var output = await reader.Lsof(cancellationToken).ConfigureAwait(false);
         if (output.IsError)

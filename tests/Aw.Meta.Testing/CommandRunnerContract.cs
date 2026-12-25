@@ -61,6 +61,22 @@ public abstract class CommandRunnerContract
         Expect.That(result.IsSuccess && result.Value.Stdout == text[^10..], "stdout is the last 10 characters");
     }
 
+    /// <summary>KeepStdoutLine drops lines before the tail is counted, and an unterminated last line stays unterminated.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Only_the_asked_stdout_lines_are_kept_and_the_tail_counts_those()
+    {
+        var text = "keep-1\n" + string.Concat(Enumerable.Repeat("drop\n", 50)) + "keep-2\nkeep-3";
+
+        var result = await Create().Run(new CommandRequest(Prints(text), TimeSpan.FromSeconds(20))
+        {
+            TailCharacters = 20,
+            KeepStdoutLine = line => line.StartsWith("keep", StringComparison.Ordinal),
+        }, _none);
+
+        Expect.That(result.IsSuccess && result.Value.Stdout == "keep-1\nkeep-2\nkeep-3" && !result.Value.StdoutCut, "the three kept lines, whole");
+    }
+
     /// <summary>A command past its timeout is killed and flagged.</summary>
     /// <returns>A task.</returns>
     [Fact]

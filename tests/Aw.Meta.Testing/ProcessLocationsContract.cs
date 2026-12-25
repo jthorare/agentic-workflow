@@ -29,7 +29,7 @@ public abstract class ProcessLocationsContract
         var directory = NewDirectory();
         var pid = StartProcessIn(directory);
 
-        var scan = await Create().Locations(_none);
+        var scan = await Create().Locations([directory], _none);
 
         Expect.That(scan.IsSuccess, "the scan runs");
         var listed = scan.Value.FirstOrDefault(p => p.Pid == pid);
@@ -46,7 +46,7 @@ public abstract class ProcessLocationsContract
         var idle = NewDirectory();
         _ = StartProcessIn(busy);
 
-        var scan = await Create().Locations(_none);
+        var scan = await Create().Locations([busy, idle], _none);
 
         Expect.That(scan.IsSuccess, "the scan runs");
         Expect.That(!scan.Value.Any(p => p.Paths.Any(path => path == idle || path.StartsWith(idle + "/", StringComparison.Ordinal))), "no process holds the idle directory");

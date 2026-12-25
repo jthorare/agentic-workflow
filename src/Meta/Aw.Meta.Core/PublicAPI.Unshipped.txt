@@ -1058,7 +1058,7 @@ Aw.Meta.Core.Ports.IOwnerStore.Answers(System.Threading.CancellationToken cancel
 Aw.Meta.Core.Ports.IOwnerStore.Ask(string! askedBy, string! text, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Meta.Core.Ports.IOwnerStore.List(bool includeAnswered, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Owner.OwnerQuestion!>!>!>
 Aw.Meta.Core.Ports.IProcessLocations
-Aw.Meta.Core.Ports.IProcessLocations.Locations(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.ProcessLocation!>!>!>
+Aw.Meta.Core.Ports.IProcessLocations.Locations(System.Collections.Generic.IReadOnlyList<string!>! directories, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Ports.ProcessLocation!>!>!>
 Aw.Meta.Core.Ports.IProcessTable
 Aw.Meta.Core.Ports.IProcessTable.Snapshot(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Health.HostSnapshot!>!>
 Aw.Meta.Core.Ports.IProcessTable.Terminate(int pid, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
@@ -3563,3 +3563,7 @@ Aw.Meta.Core.Github.RequiredCheck.Link.get -> string!
 Aw.Meta.Core.Github.RequiredCheck.Link.init -> void
 Aw.Meta.Core.Merge.MergeFacts.LiveBase.get -> string?
 Aw.Meta.Core.Merge.MergeFacts.LiveBase.init -> void
+Aw.Meta.Core.Commands.CommandRequest.KeepStdoutLine.get -> System.Func<string!, bool>?
+Aw.Meta.Core.Commands.CommandRequest.KeepStdoutLine.init -> void
+Aw.Meta.Core.Commands.CommandResult.StdoutCut.get -> bool
+Aw.Meta.Core.Commands.CommandResult.StdoutCut.init -> void

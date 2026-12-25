@@ -12,6 +12,9 @@ public sealed class InMemoryProcessLocations : IProcessLocations
     /// <summary>When set, every scan fails with this error (a scan that can't run).</summary>
     public Error? Failure { get; set; }
 
+    /// <summary>The directories the last scan asked about.</summary>
+    public IReadOnlyList<string> Asked { get; private set; } = [];
+
     /// <summary>Starts a process whose working directory is <paramref name="directory"/>.</summary>
     /// <param name="directory">The working directory.</param>
     /// <param name="command">The command line.</param>
@@ -29,6 +32,9 @@ public sealed class InMemoryProcessLocations : IProcessLocations
     public void Add(ProcessLocation process) => _processes.Add(process);
 
     /// <inheritdoc />
-    public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(CancellationToken cancellationToken) =>
-        Failure is { } error ? Done.Failed<IReadOnlyList<ProcessLocation>>(error) : Done.Of<IReadOnlyList<ProcessLocation>>([.. _processes]);
+    public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
+    {
+        Asked = directories;
+        return Failure is { } error ? Done.Failed<IReadOnlyList<ProcessLocation>>(error) : Done.Of<IReadOnlyList<ProcessLocation>>([.. _processes]);
+    }
 }

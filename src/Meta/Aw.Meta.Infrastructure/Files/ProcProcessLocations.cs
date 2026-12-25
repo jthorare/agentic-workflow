@@ -13,7 +13,7 @@ internal sealed class ProcProcessLocations : IProcessLocations
 {
     private const string Proc = "/proc";
 
-    public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(CancellationToken cancellationToken)
+    public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         try
         {

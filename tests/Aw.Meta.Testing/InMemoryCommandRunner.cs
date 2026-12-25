@@ -97,7 +97,8 @@ public sealed class InMemoryCommandRunner : ICommandRunner
         var argv = request.Argv;
         if (_script.Append(_moveDefault).FirstOrDefault(rule => rule.Match(request)) is { Result: { } answer })
         {
-            return await answer(request).WaitAsync(cancellationToken);
+            var answered = await answer(request).WaitAsync(cancellationToken);
+            return answered with { Stdout = Kept(answered.Stdout, request.KeepStdoutLine) };
         }
 
         if (argv.Count < 2 || argv[0] != Marker || argv[1] == "missing")
@@ -117,7 +118,25 @@ public sealed class InMemoryCommandRunner : ICommandRunner
             await File.AppendAllTextAsync(log, text, cancellationToken);
         }
 
-        return new CommandResult(argv[1] == "exits" ? int.Parse(argv[2], CultureInfo.InvariantCulture) : 0, Tail(text, request.TailCharacters), string.Empty, TimedOut: false);
+        return new CommandResult(argv[1] == "exits" ? int.Parse(argv[2], CultureInfo.InvariantCulture) : 0, Tail(Kept(text, request.KeepStdoutLine), request.TailCharacters), string.Empty, TimedOut: false);
+    }
+
+    private static string Kept(string text, Func<string, bool>? keep)
+    {
+        if (keep is null)
+        {
+            return text;
+        }
+
+        // every piece but the last ended in a newline; the last is what followed the last newline, kept without one
+        var lines = text.Split('\n');
+        var kept = lines[..^1].Where(keep).Select(line => line + "\n").ToList();
+        if (lines[^1].Length > 0 && keep(lines[^1]))
+        {
+            kept.Add(lines[^1]);
+        }
+
+        return string.Concat(kept);
     }
 
     private static string Tail(string text, int characters) => text.Length > characters ? text[^characters..] : text;

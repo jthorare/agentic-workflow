@@ -10,6 +10,16 @@ public sealed class SystemCommandRunnerTests : IDisposable
 {
     private readonly TempDirectory _dir = new();
 
+    [Fact]
+    public async Task Output_still_open_when_the_runner_stops_reading_is_marked_as_cut()
+    {
+        var runner = new SystemCommandRunner(TimeSpan.FromMilliseconds(100));
+
+        var result = await runner.Run(new CommandRequest(["sh", "-c", "printf head; sleep 3 &"], TimeSpan.FromSeconds(20)), CancellationToken.None);
+
+        Assert.True(result.Value.StdoutCut);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task The_working_directory_and_environment_are_honored()
     {
