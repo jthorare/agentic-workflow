@@ -125,7 +125,7 @@ public sealed class CardReplyWaitingTests : IDisposable
 
         await _talk.Read();
 
-        Assert.Equal(["Run the tests", "And tell me", null], _talk.Waiting.Select(static w => w.Text));
+        Assert.Equal(["Run the tests", "And tell me", null], _talk.Waiting.Select(static w => w.Text), StringComparer.Ordinal);
     }
 
     // why: VoiceOver reads a row again when it is drawn again
@@ -322,7 +322,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         Assert.NotEqual(IdOf(1), IdOf(2), StringComparer.Ordinal);
     }
 
-    private IEnumerable<string> Notes => _talk.Waiting.Select(static w => w.Note);
+    private IReadOnlyList<string> Notes => [.. _talk.Waiting.Select(static w => w.Note)];
 
     private static string Uncertain(string id) => $$"""{"availability":"uncertain","pendingReplyId":"{{id}}","reason":"x"}""";
 
