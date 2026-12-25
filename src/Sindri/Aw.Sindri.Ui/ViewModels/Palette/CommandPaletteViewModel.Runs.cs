@@ -151,7 +151,7 @@ internal sealed partial class CommandPaletteViewModel
     }
 
     // The entries the palette runs itself, with no send: each closes it. They have no page, so the page case can't take them.
-    private bool RunsHere(PaletteEntry entry) => RunsTodoOrStop(entry) || RunsOpener(entry);
+    private bool RunsHere(PaletteEntry entry) => RunsTodoOrStop(entry) || RunsOpener(entry) || RunsCard(entry);
 
     private bool RunsTodoOrStop(PaletteEntry entry)
     {
