@@ -32,10 +32,7 @@ internal sealed partial class ReviewsPageViewModel
     public string ReconnectText => Labels.ReviewsReconnect;
 
     /// <summary>True when the prompt offers Retry: GitHub didn't answer.</summary>
-    public bool ShowRetry => Why.Reason == "unreachable";
-
-    /// <summary>The Retry button's words.</summary>
-    public string RetryText => Labels.ReviewsRetry;
+    public bool ShowRetry => string.Equals(Why.Reason, "unreachable", StringComparison.Ordinal);
 
     /// <summary>True when the prompt shows the typed login box: not when only signing in again or retrying can fix it.</summary>
     public bool ShowLoginField => Why.Reason is not ("signIn" or "unreachable");
@@ -59,7 +56,15 @@ internal sealed partial class ReviewsPageViewModel
 
     private void ShowLoginReason(ReviewLoginPromptView? prompt)
     {
+        var (previousConnection, _) = Why;
         _prompt = prompt;
+        var (connection, reason) = Why;
+        if (!string.Equals(reason, "unreachable", StringComparison.Ordinal)
+            || !string.Equals(previousConnection, connection, StringComparison.Ordinal))
+        {
+            LoginRetryNote = string.Empty;
+        }
+
         foreach (var name in (string[])[nameof(LoginReasonLine), nameof(ShowReconnect), nameof(ShowRetry), nameof(ShowLoginField), nameof(LoginFieldLabel)])
         {
             OnChanged(name);

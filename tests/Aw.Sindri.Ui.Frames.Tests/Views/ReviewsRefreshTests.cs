@@ -7,6 +7,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Reviews;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Tests.Views;
@@ -89,5 +90,32 @@ public sealed class ReviewsRefreshTests : FrameHost
 
         Assert.True(Visible(window, "ReviewsRetry"));
         Assert.DoesNotContain(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task An_unreachable_login_prompt_shows_Retry_busy_and_then_when_it_tried() => OnUi(async () =>
+    {
+        var (window, page) = await Show(ReviewsRefreshFixture.UnreachableLogin(), 1000);
+        var button = Named<BusyButton>(window, "ReviewsRetryButton");
+        Assert.False(button.IsBusy);
+        Assert.False(Visible(window, "ReviewsRetryNote"));
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Server.ReviewsGate = gate;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => page.IsRetrying, "Retry never entered its busy state");
+
+        Assert.True(button.IsBusy);
+        Assert.True(button.IsEnabled);   // a disabled button would drop the keyboard focus
+        Assert.Equal("Retry", button.Content);
+
+        Server.ReviewsGate = null;
+        gate.SetResult();
+        await Until(window, () => !page.IsRetrying, "Retry never finished");
+
+        var expected = "Still no answer, tried at " + Clock.GetLocalNow().ToString("HH:mm", CultureInfo.InvariantCulture);
+        Assert.False(button.IsBusy);
+        Assert.True(Visible(window, "ReviewsRetryNote"));
+        Assert.Equal(expected, Named<TextBlock>(window, "ReviewsRetryNote").Text);
     });
 }

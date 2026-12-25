@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rvm="using:Aw.Sindri.Ui.ViewModels.Reviews"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewsPage"
              x:DataType="rvm:ReviewsPageViewModel">
   <!-- The Reviews list (review page spec §6.1, §6.3, mockups list-main, list-state-*): the title with the sub line and the library header, the served notice
@@ -41,13 +42,13 @@
 
     <Grid x:Name="ReviewsErrorRow" ColumnDefinitions="*,Auto" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <TextBlock x:Name="ReviewsError" Classes="caption subtle" Text="{Binding Error}" ToolTip.Tip="{Binding ErrorDetail}" TextWrapping="Wrap" VerticalAlignment="Center" />
-      <Button x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
+      <controls:BusyButton x:Name="ReviewsRetry" Grid.Column="1" Click="OnRetry" Content="Retry" IsBusy="{Binding IsRetrying}" AutomationProperties.Name="Retry" />
     </Grid>
     <TextBlock x:Name="ReviewsNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Notice}" />
     <Grid x:Name="ReviewsStale" ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="{StaticResource Space.XS}" IsVisible="{Binding StaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding StaleText}" ToolTip.Tip="{Binding StaleDetail}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding StaleText}" />
-      <Button Grid.Column="2" x:Name="ReviewsStaleRetry" Click="OnRetry" Content="{Binding RetryText}" AutomationProperties.Name="{Binding RetryText}" />
+      <controls:BusyButton Grid.Column="2" x:Name="ReviewsStaleRetry" Click="OnRetry" Content="Retry" IsBusy="{Binding IsRetrying}" AutomationProperties.Name="Retry" />
     </Grid>
 
     <StackPanel x:Name="ReviewsLoading" Spacing="8" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">
@@ -61,7 +62,9 @@
         <TextBlock x:Name="ReviewsLoginPageLine" Classes="caption subtle" Text="{Binding LoginPageLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LoginPageLine}" />
         <TextBlock x:Name="ReviewsLoginReason" Classes="body-strong" Text="{Binding LoginReasonLine}" TextWrapping="Wrap" AutomationProperties.Name="{Binding LoginReasonLine}" />
         <Button x:Name="ReviewsReconnectButton" Classes="command-control primary" HorizontalAlignment="Left" Content="{Binding ReconnectText}" IsVisible="{Binding ShowReconnect}" Click="OnReconnect" AutomationProperties.Name="{Binding ReconnectText}" />
-        <Button x:Name="ReviewsRetryButton" Classes="command-control primary" HorizontalAlignment="Left" Content="{Binding RetryText}" IsVisible="{Binding ShowRetry}" Click="OnRetry" AutomationProperties.Name="{Binding RetryText}" />
+        <controls:BusyButton x:Name="ReviewsRetryButton" Classes="command-control primary" HorizontalAlignment="Left" Content="Retry" IsBusy="{Binding IsRetrying}" IsVisible="{Binding ShowRetry}" Click="OnRetry" AutomationProperties.Name="Retry" />
+        <TextBlock x:Name="ReviewsRetryNote" Classes="caption subtle" Text="{Binding LoginRetryNote}" TextWrapping="Wrap"
+                   IsVisible="{Binding LoginRetryNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding LoginRetryNote}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock x:Name="ReviewsLoginFieldLabel" Classes="caption" Text="{Binding LoginFieldLabel}" IsVisible="{Binding ShowLoginField}" AutomationProperties.Name="{Binding LoginFieldLabel}" />
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding ShowLoginField}">
           <TextBox x:Name="ReviewsLoginField" Width="260" Text="{Binding LoginField, Mode=TwoWay}" PlaceholderText="{Binding LoginPlaceholder}" KeyDown="OnLoginKey" AutomationProperties.Name="{Binding LoginFieldName}" />

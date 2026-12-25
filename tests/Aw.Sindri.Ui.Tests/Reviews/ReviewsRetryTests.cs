@@ -13,13 +13,13 @@ public sealed class ReviewsRetryTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_failed_read_says_so_without_the_code_and_offers_Try_again()
+    public async Task A_failed_read_says_so_without_the_code_and_leaves_it_to_Retry()
     {
         _f.Server.ReviewsAnswer = RouteAnswer.Problem(HttpStatusCode.BadGateway, "SND-REVIEW-502", "github returned 502");
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal(("Retry", "Couldn't read your PRs just now. Github returned 502"), (page.RetryText, page.Error));
+        Assert.Equal("Couldn't read your PRs just now. Github returned 502", page.Error);
         Assert.DoesNotContain("SND-REVIEW-502", page.Error, StringComparison.Ordinal);
     }
 
