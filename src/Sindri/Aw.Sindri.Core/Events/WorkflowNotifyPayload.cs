@@ -11,4 +11,13 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="By">Who posted it, as the envelope's actor reads.</param>
 /// <param name="Quiet">True when the owner opted this note in to quiet when it was posted (issue 5255): it raises no row and stays in the ledger and on its run. Left out when false, so earlier events keep their shape.</param>
 public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, string Title, string? Body, string By,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Quiet = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Quiet = false)
+{
+    /// <summary>True when Sindri wrote this because an agent step waits for its own background command (issue 6245), not a 'notify' node. Its row has its own id and leaves when the wait does. Left out when false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Waiting { get; init; }
+
+    /// <summary>The 'for_each' item the waiting agent works on, counted from 1; 0, and left out, outside a loop or when the launch does not name one (issue 6368).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Item { get; init; }
+}

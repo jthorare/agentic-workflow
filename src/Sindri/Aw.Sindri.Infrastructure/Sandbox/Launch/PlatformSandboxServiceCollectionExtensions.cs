@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

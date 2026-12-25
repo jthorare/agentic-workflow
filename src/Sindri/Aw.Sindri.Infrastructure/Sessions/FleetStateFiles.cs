@@ -71,9 +71,9 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
         var deleted = 0;
         foreach (var provider in providers.Where(p => Directory.Exists(Path.Combine(root, p.Value)) && Safe(Path.Combine(root, p.Value))))
         {
-            var dead = Valid(provider).Where(v => !live.Contains(new SessionRef(provider, v.State.Session))).OrderBy(static v => v.State.At).ToList();
-            var all = Valid(provider).Count;
-            var overCap = Math.Max(0, all - MaxPerProvider);
+            var all = Valid(provider);
+            var dead = all.Where(v => !live.Contains(new SessionRef(provider, v.State.Session))).OrderBy(static v => v.State.At).ToList();
+            var overCap = Math.Max(0, all.Count - MaxPerProvider);
             deleted += dead.Where((v, index) => now - v.State.At > Retention || index < overCap).Count(static v => Delete(v.Path));
         }
 

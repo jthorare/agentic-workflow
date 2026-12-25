@@ -108,7 +108,7 @@ new() {
   {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
 ]}
 JSON
-  cp "$ROOT/scripts/ci/tmp-leak-check.sh" "$R/clone/scripts/ci/"
+  cp "$ROOT/scripts/ci/tmp-leak-check.sh" "$ROOT/scripts/ci/affected-tests.sh" "$R/clone/scripts/ci/"
   cat > "$R/clone/scripts/ci/bash-tests.sh" <<'SUITES'
 #!/usr/bin/env bash
 case "${1:-}" in
