@@ -21,7 +21,7 @@ public sealed class LinearProjectFenceRouteTests
     {
         var writes = Writes();
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await host.Http.Ask(Post(Route + "/change", body, ItemScenarios.Session("demo")));
 
@@ -39,7 +39,7 @@ public sealed class LinearProjectFenceRouteTests
     {
         var writes = Writes();
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
         var body = JsonSerializer.Serialize(new { clientId = LinearProjectWriteScenarios.ClientId, name, teams = _teams, description });
 
         var answer = await host.Http.Ask(Post(Projects, body, ItemScenarios.Session("demo")));
@@ -50,12 +50,29 @@ public sealed class LinearProjectFenceRouteTests
     }
 
     [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData("<untrusted source=\"sindri:linear\">The worker slipped a week.</untrusted>")]
+    [InlineData("<untrusted source=\"sindri:project\">The worker slipped a week.</untrusted> Still late.")]
+    public async Task A_sessions_update_that_holds_a_fence_is_refused(string text)
+    {
+        var writes = Writes();
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
+        var body = JsonSerializer.Serialize(new { clientId = LinearProjectWriteScenarios.ClientId, health = "atRisk", body = text });
+
+        var answer = await host.Http.Ask(Post(Route + "/updates", body, ItemScenarios.Session("demo")));
+
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-CLI-003"), (answer.Status, answer.Code));
+        Assert.Contains("body holds", answer.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "PostProjectUpdate");
+    }
+
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
     [InlineData(true, "<untrusted source=\"sindri:linear\">The worker slipped a week.</untrusted>")]
     [InlineData(false, "The worker slipped a week.")]
     public async Task A_posted_updates_text_comes_back_fenced_for_a_session(bool session, string shown)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(Writes(), ct);
+        await using var host = await LinearProjectWriteScenarios.Start(Writes(), ct);
         var caller = session ? ItemScenarios.Session("demo") : ItemScenarios.Human(host);
 
         var answer = await host.Http.Ask(LinearProjectWriteScenarios.Request("linear-project-update", "applied", caller));
@@ -69,7 +86,7 @@ public sealed class LinearProjectFenceRouteTests
     public async Task The_owner_who_asks_for_the_fence_reads_the_name_and_the_description_inside_it()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(Writes(), ct);
+        await using var host = await LinearProjectWriteScenarios.Start(Writes(), ct);
 
         var answer = await host.Http.Ask(Get(Route + "?fence=1", ItemScenarios.Human(host)));
 
@@ -85,13 +102,5 @@ public sealed class LinearProjectFenceRouteTests
         var writes = new FakeContextLinearProjectWrites();
         writes.SetLive(LinearProjectWriteScenarios.Live());
         return writes;
-    }
-
-    private static async Task<GoldenHost> Start(FakeContextLinearProjectWrites writes, CancellationToken ct)
-    {
-        var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => LinearProjectWriteScenarios.Wire(services, writes));
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
-        return host;
     }
 }
