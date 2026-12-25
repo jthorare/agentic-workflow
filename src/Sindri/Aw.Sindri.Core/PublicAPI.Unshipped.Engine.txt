@@ -356,7 +356,6 @@ Aw.Sindri.Core.Boards.ICardWakeHistory.Record(Aw.Sindri.Core.Boards.CardWake! wa
 Aw.Sindri.Core.Boards.ICardWakeDelivery
 Aw.Sindri.Core.Boards.ICardWakeDelivery.Start(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Boards.ICardWakeDelivery.Pass(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Launches.ILaunchFiles.PersonsSession(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.ReportsTurnEnds(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launch.LaunchFolders
 static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch, string? recorded, bool sandboxed) -> string!

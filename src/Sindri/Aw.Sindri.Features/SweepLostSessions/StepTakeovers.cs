@@ -32,6 +32,12 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
             return true;
         }
 
+        // why: a resume outside a Step is a person's own session, ended and nudged by nobody (issue 6682). The launch row says so, also after a restart
+        if (row.Value is { Mode: LaunchMode.Resume, Step: { Instance: null, Run: null } })
+        {
+            return true;
+        }
+
         if (row.Value?.Step.Instance is not { } address)
         {
             return false;

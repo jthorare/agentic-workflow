@@ -25,7 +25,7 @@ internal sealed partial class Launcher
         }
 
         var path = StepPolicyFile.WritePersons(parts.Options.PolicyDirectory, request.Launch);
-        StepPolicyFile.NotePersons(parts.Options.PolicyDirectory, request.Launch);
+        StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, request.Launch);
         return ["--settings", path];
     }
 

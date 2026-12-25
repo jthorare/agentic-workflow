@@ -39,8 +39,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
     public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
 
-    public bool PersonsSession(LaunchId launch) => StepPolicyFile.Persons(options.PolicyDirectory, launch);
-
     public DateTimeOffset? TurnEndedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnEndedName(launch));
 
     public DateTimeOffset? TurnFailedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnFailedName(launch));

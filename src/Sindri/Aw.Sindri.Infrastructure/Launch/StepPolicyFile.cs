@@ -10,8 +10,6 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// </summary>
 internal static class StepPolicyFile
 {
-    private const string PersonsNote = "person";
-
     private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(LauncherJsonContext.Default, indented: true);
 
     /// <summary>The file's text for <paramref name="policy"/>.</summary>
@@ -113,7 +111,7 @@ internal static class StepPolicyFile
         File.Create(HooksNoteFor(directory, launch)).Dispose();
     }
 
-    /// <summary>Writes the settings file of a person's resumed session: the turn hooks alone, no permission rule, and a note that says whose session it is.</summary>
+    /// <summary>Writes the settings file of a person's resumed session: the turn hooks alone and no permission rule.</summary>
     internal static string WritePersons(string directory, LaunchId launch)
     {
         OwnerOnly.EnsureDirectory(directory);
@@ -123,15 +121,6 @@ internal static class StepPolicyFile
         return path;
     }
 
-    internal static void NotePersons(string directory, LaunchId launch)
-    {
-        _ = Directory.CreateDirectory(directory);
-        File.WriteAllText(HooksNoteFor(directory, launch), PersonsNote);
-    }
-
-    /// <summary>True for a person's resumed session that reports its turns.</summary>
-    internal static bool Persons(string directory, LaunchId launch) =>
-        File.Exists(HooksNoteFor(directory, launch)) && string.Equals(File.ReadAllText(HooksNoteFor(directory, launch)), PersonsNote, StringComparison.Ordinal);
 
     /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
     internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));

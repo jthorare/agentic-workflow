@@ -38,7 +38,6 @@ public sealed class LauncherResumeHooksTests : IDisposable
         Assert.Equal("resume", hooks.GetProperty("SessionStart")[0].GetProperty("matcher").GetString());
         Assert.True(hooks.TryGetProperty("Stop", out _));
         Assert.True(files.ReportsTurnEnds(A.FirstLaunchId));
-        Assert.True(files.PersonsSession(A.FirstLaunchId));
     }
 
     [Fact]
