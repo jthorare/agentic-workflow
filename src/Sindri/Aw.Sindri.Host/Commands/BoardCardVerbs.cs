@@ -118,7 +118,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var written = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n", 0).ConfigureAwait(false);
+            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n{(written.Warning is { } warning ? $"warning: {warning}\n" : string.Empty)}", 0).ConfigureAwait(false);
     }
 
     // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish

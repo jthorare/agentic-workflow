@@ -51,14 +51,14 @@ public sealed class EmbedCodeIndexTests
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task An_embed_run_sweeps_old_unreferenced_index_copies_and_keeps_young_ones_issue_3128()
+    public async Task An_embed_run_leaves_only_the_live_copy_and_a_newer_young_one_issue_3128_gh6149()
     {
         using var git = A.GitRepo().WithFile("src/Alpha.cs", Class("Alpha", "")).Build();
         using var index = new RealIndex();
         var repo = git.AsRepo("shop");
         _ = await Build(index, repo, git.Head);
         var old = Path.Combine(index.IndexDirectory, "shop.01JC0000000000000000000000.db");
-        var young = Path.Combine(index.IndexDirectory, "shop.01JC0000000000000000000001.db");
+        var young = Path.Combine(index.IndexDirectory, "shop.7ZZZZZZZZZZZZZZZZZZZZZZZZZ.db");
         await File.WriteAllTextAsync(old, "x", Token);
         await File.WriteAllTextAsync(young, "x", Token);
         File.SetLastWriteTimeUtc(old, RealTime.NowDateTime.ToUniversalTime().AddHours(-1));
@@ -66,7 +66,8 @@ public sealed class EmbedCodeIndexTests
         _ = await EmbedToOk(index, repo);
 
         Assert.False(File.Exists(old), "an old copy that no pointer names is swept after an embed run");
-        Assert.True(File.Exists(young), "a copy younger than 10 minutes may still be open in a reader");
+        Assert.True(File.Exists(young), "a young copy newer than the live one may be a build that is being made");
+        Assert.Equal(2, Directory.GetFiles(index.IndexDirectory, "shop.*.db").Length);
     }
 
     [Fact, Trait("Lane", "integration")]

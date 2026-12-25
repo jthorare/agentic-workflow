@@ -80,9 +80,9 @@ printf '#!/bin/sh\necho "$*" >> "$GH/systemd"\n' > "$WORK/bin/systemctl"
 printf '#!/bin/sh\necho "$*" >> "$GH/run"\n' > "$WORK/bin/systemd-run"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\ncat "$GH/linger" 2> /dev/null || echo yes\n' > "$WORK/bin/loginctl"
-# $GH/disk-full: the two places look full to the script's own question; $GH/no-shm-room: /dev/shm has too little for a run
+# The free disk is a fixed 20 GB, so a nearly full computer does not fail these tests. $GH/disk-full: the two places look full to the script's own question; $GH/no-shm-room: /dev/shm has too little for a run
 # shellcheck disable=SC2016
-printf '#!/bin/sh\nif [ "$1" = -Pm ]; then\n  if [ $# = 3 ] && [ -f "$GH/disk-full" ]; then printf "h\\nx 9 9 10 99%% /\\n"; exit 0; fi\n  if [ $# = 2 ] && [ -f "$GH/no-shm-room" ]; then printf "h\\nx 9 9 10 99%% /dev/shm\\n"; exit 0; fi\nfi\nexec %s "$@"\n' "$(command -v df)" > "$WORK/bin/df"
+printf '#!/bin/sh\nif [ "$1" = -Pk ]; then printf "h\\nx 1 1 20971520 1%%%% /\\n"; exit 0; fi\nif [ "$1" = -Pm ]; then\n  if [ $# = 3 ] && [ -f "$GH/disk-full" ]; then printf "h\\nx 9 9 10 99%% /\\n"; exit 0; fi\n  if [ $# = 2 ] && [ -f "$GH/no-shm-room" ]; then printf "h\\nx 9 9 10 99%% /dev/shm\\n"; exit 0; fi\nfi\nexec %s "$@"\n' "$(command -v df)" > "$WORK/bin/df"
 chmod +x "$WORK"/bin/*
 export PATH="$WORK/bin:$PATH"
 
@@ -108,7 +108,7 @@ new() {
   {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
 ]}
 JSON
-  cp "$ROOT/scripts/ci/tmp-leak-check.sh" "$R/clone/scripts/ci/"
+  cp "$ROOT/scripts/ci/tmp-leak-check.sh" "$ROOT/scripts/ci/affected-tests.sh" "$R/clone/scripts/ci/"
   cat > "$R/clone/scripts/ci/bash-tests.sh" <<'SUITES'
 #!/usr/bin/env bash
 case "${1:-}" in

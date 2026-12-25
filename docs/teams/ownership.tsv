@@ -488,6 +488,106 @@ issue	team	wave	size	in_flight	why	blocks_use
 6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
 6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
 6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
+6249	linux	1	S	-	the watcher never calls a main good: mods suite	-
+6254	linux	1	S	#6264	code style check holds the slot for big builds	yes
+6255	work	3	S	-	two removes skip the unfinished-work check	-
+6259	work	1	S	#6274	the hook denies harmless commands on macOS	yes
+6260	work	4	S	-	dead typed-confirmation code and words	-
+6261	linux	1	S	-	a live terminal reads as ended	yes
+6438	linux	1	S	-	an open terminal stops retrying and says Sindri can't be reached	yes
+6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
+6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
+6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
+6272	linux	1	S	-	work waits on the effect field for its workflow files	-
+6275	work	2	S	-	linux waits for work to take the issueBody change	-
 6268	linux	1	S	-	heavy's time limit can leave a child running	-
 6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
 6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
+6282	work	2	S	-	a timed-out agent start leaves its worktree and branch	-
+6283	linux	3	S	-	mcp register --help ends in an error	-
+6284	work	3	S	-	the Linear list reads sign-ins and records twice	-
+6286	work	1	S	-	a hand-linked pull request is not on the card	yes
+6287	work	1	S	-	board and Reviews read no pull request	yes
+6288	linux	2	S	-	sindri doctor takes 25 s	-
+6289	work	2	S	-	a cancelled run leaves its builds running	-
+6293	linux	2	S	-	run-show does not say what a running node does	-
+6294	linux	1	S	-	a workflow run is not linked on its card	yes
+6295	linux	3	S	-	an MCP test fails on a busy computer	-
+6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
+6301	work	3	S	-	context groups all records every 15 minutes	-
+6304	linux	3	S	-	build output holds native libraries of all platforms	-
+6306	linux	3	S	linux/fix-6306-yaml-guard	a small trait file keeps judge busy or crashes it	-
+6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
+6322	linux	2	S	-	an interrupted code index build reads as failed	-
+6323	linux	1	S	-	a step's time limit counts the build queue	-
+6324	linux	2	S	-	the board-plan-build starter omits the repo's build rules	-
+6325	linux	3	S	-	new-slice.md names the closed JSON file for Sindri	-
+6308	work	2	S	-	"Show more" in Linear work does nothing after a re-read	-
+6309	mac	3	S	-	phone at largest text cuts the Mate's message box	-
+6310	mac	2	S	-	phone stays on "refused the connection" after the computer returns	-
+6315	linux	2	S	-	whole-map scale test fails on a busy computer	-
+6316	work	2	S	-	the app can't link a pull request to a card	-
+6326	linux	3	M	-	scaffold e2e.sh takes over 2 hours under load	-
+6327	work	2	S	-	board card details refuses notes, priority, due and labels	-
+6332	linux	2	S	-	slow MCP server refused with a protocol version error	-
+6334	linux	2	S	-	review step passed a change that could hide a red CI	-
+6335	work	2	M	-	each embedding batch copies the whole index file	-
+6339	mac	2	S	-	the app switcher shows the phone page despite the lock	-
+6340	work	2	S	-	Advance to Done draws an unmerged card as Merged	-
+6341	linux	2	S	-	connection test fails on a slow MCP server's probe	-
+6342	linux	2	M	-	a new agent starts even when memory is low	-
+6343	linux	2	S	-	item with sandbox off works in the main checkout	-
+6344	linux	3	S	-	missing bubblewrap gets the wrong advice	-
+6345	linux	3	S	-	doctor misses a pre-push hook without Sindri's check	-
+6346	linux	2	S	-	a run on a card with a PR silently does nothing	-
+6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
+6351	work	2	S	-	a card with a question offers Advance as main button	-
+6354	linux	2	S	-	worktree create can take over a running step's worktree	-
+6382	linux	2	S	-	a claude-code: session link never matches the running agent	-
+6383	linux	2	S	-	card reply hides why a hand-started agent cannot be reached	-
+6384	linux	3	S	-	card link accepts a session that does not exist	-
+6385	linux	2	M	-	a lost agent never comes back to live	-
+6386	linux	1	S	6030	contract change of seam 1 for work and mac	-
+6388	linux	3	S	-	the smoke run depends on how fast the computer is	-
+6358	linux	2	S	-	a stopped run shows as succeeded	-
+6359	linux	2	S	-	a card with no pull request shows PR and Merged as done	-
+6367	linux	3	S	-	a latency test fails under load, so its red says nothing	-
+6368	linux	2	M	-	two waiting items share one Needs you row	-
+6370	linux	2	S	-	revise takes no reason, so the next plan guesses	-
+6371	linux	3	S	-	answer tool states one rule as if every copy had it	-
+6373	linux	2	M	-	the plan after revise is asked of nobody	-
+6374	linux	2	M	-	a question of an ended step can neither be answered nor continued	-
+6379	linux	2	M	-	a session is not told when its run asks or ends	-
+6366	work	2	S	-	labels stopped at the token cap are never picked later	-
+6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
+6393	linux	2	S	-	a reply does not say which of two agents gets it	-
+6425	linux	2	M	-	resume of an opened item starts in another folder than the open	-
+6394	linux	4	S	#6408	terminal never says what it can't reach	-
+6397	linux	1	M	#6421	Run now sends no payload, so some workflows cannot start	-
+6399	linux	2	M	-	a new commit recompiles the whole solution	-
+6404	linux	1	S	#6411	two terminal card buttons do nothing	-
+6414	linux	1	S	#6415	Mate drawer terminal never reconnects	-
+6416	work	4	S	-	warning when the sandbox proxy closes early	-
+6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
+6418	linux	2	M	-	an idle serve uses 7% of a core	-
+6434	work	3	S	-	sindri status never says when a service last ran	-
+6441	linux	1	S	-	Reviews and board read no pull request; folder name	yes
+6443	linux	2	M	-	workflow run list and page do not name the card	-
+6444	linux	2	M	-	workflow plan reads as escaped JSON	-
+6445	work	2	S	-	search finds no card by number; Mac key on Linux	-
+6446	work	3	S	-	Agents names a Sindri agent by launch id	-
+6468	work	1	S	-	Wall shows no agent; folder name differs from repo	yes
+6470	linux	2	S	-	Context question shows no busy state for 14 s	-
+6437	linux	1	S	-	node row does not say a step waits for a build slot	-
+6425	linux	2	S	-	resume of an opened item starts in another folder	-
+6432	linux	2	S	-	doctor pre-push fix line leaves out the secret scan	-
+6434	work	3	S	-	status never says when a service last ran	-
+6435	mac	2	S	-	phone Wall terminals vanish while the computer is away	-
+6438	linux	2	S	-	open terminal stops retrying when its row has no pane	-
+6440	mac	3	S	-	phone tab bar cuts off Needs You at larger text	-
+6474	mac	3	S	-	phone network test can fail on a slow machine	-
+6482	work	2	S	-	index-decisions rewrites every queued record after its token cap	-
+6487	mac	2	S	-	aw-meta on macOS: worktree sweep misses a running gate	-
+6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
+6527	linux	1	S	-	Jump to it fails without Rex, and its words name only Rex	-
+6500	linux	2	S	-	test host can answer 503 right after it starts	-

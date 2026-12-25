@@ -37,7 +37,7 @@ public sealed class OpenPrBoardRexBlocksTests
         new(AgentId.From("claude-code"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };
 
     private async Task<ComposedBoard> Compose() =>
-        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot).Compose(_board, Token)).Value!;
+        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)).Compose(_board, Token)).Value!;
 
     // the collector's pass: these sessions run, as claude-code like State()
     private void Running(params string[] sessions) => _snapshot.Publish(new SessionSnapshot(

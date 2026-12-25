@@ -22,6 +22,8 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
         return sent.IsError ? sent.Error : Unit.Value;
     }
 
+    public ValueTask<bool> ServeAnswers(CancellationToken cancellationToken) => new(client.Answers(cancellationToken));
+
     public async ValueTask<Result<Unit>> Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
         var sent = await client.PostProven<SessionExitBody, SessionExitResponse>($"/sindri/sessions/{launch.Value}/exit", new SessionExitBody(ended.ExitCode, ended.Session, ended.Limit), proof.Value, cancellationToken).ConfigureAwait(false);

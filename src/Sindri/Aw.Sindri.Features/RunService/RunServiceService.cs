@@ -58,7 +58,7 @@ internal sealed class RunServiceService(IEnumerable<IScheduledService> scheduled
         }
 
         job.Progress.Report($"run {name.Value} (manual)");
-        var run = new ScheduledRun(grant, clock.GetUtcNow());
+        var run = new ScheduledRun(grant, clock.GetUtcNow()) { Manual = true };
         var outcome = await Outcome(service, run, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();   // a cancelled run writes no 'service.ran'
         if (await cancellation.CancelRecorded(job.Job, cancellationToken).ConfigureAwait(false))
