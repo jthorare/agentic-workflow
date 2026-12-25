@@ -17,6 +17,8 @@ public sealed class BoardCardLinkPrTests
     // the server's own sentence (BoardCards.Links.cs)
     private const string Held = "pr:acme/api#42 is linked to the card crd_9, which is other work. Nothing was merged: the conflict is on the card crd_1 (sindri board card show crd_1).";
 
+    private const string Changed = "acme/api#42 was not linked, because the card had changed. Check the card and link again.";
+
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
     private readonly FakeSindriApi _server = new();
@@ -228,6 +230,86 @@ public sealed class BoardCardLinkPrTests
 
         Assert.Equal((string.Empty, true), (hub.PrNote, hub.ShowLinkPr));
     }
+
+    [Fact]
+    public async Task The_link_carries_the_version_of_the_card_the_panel_shows()
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1"))));
+        hub.PrDraft = "42";
+
+        await hub.LinkPr(Token);
+
+        Assert.Equal(7, Assert.Single(_server.LinkedCards).Version);
+    }
+
+    [Fact]
+    public async Task A_card_that_changed_meanwhile_is_read_again_and_the_panel_says_so()
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1"))));
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved on");
+        _server.SeedBoards(Board("acme/api", At(8, Plain("crd_1"))));
+        hub.PrDraft = "42";
+
+        await hub.LinkPr(Token);
+        Assert.Equal(("42", Changed, true), (hub.PrDraft, hub.PrNote, hub.IsPrRefused));
+
+        await hub.LinkPr(Token);
+        Assert.Equal([7, 8], _server.LinkedCards.Select(static l => l.Version ?? 0));
+    }
+
+    [Fact]
+    public async Task When_the_newer_card_has_a_pull_request_the_card_says_that_yours_was_not_linked()
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1"))));
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved on");
+        _server.SeedBoards(Board("acme/api", At(8, Linked("crd_1", "acme/api#41"))));   // somebody else linked #41
+        hub.PrDraft = "42";
+
+        await hub.LinkPr(Token);
+
+        Assert.Equal((false, Changed), (hub.ShowLinkPr, hub.SelectedCard?.NoteText));
+    }
+
+    [Fact]
+    public async Task While_the_link_is_sent_the_row_is_off()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1"), Plain("crd_2")));
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        Assert.Equal((true, false), (hub.IsSendingPr, hub.CanLinkPr));
+        Open(hub, "crd_2");
+        Assert.False(hub.IsSendingPr);   // the other card's row is free
+        Open(hub, "crd_1");
+        Assert.True(hub.IsSendingPr);
+        answer.SetResult();
+        await sent;
+
+        Assert.False(hub.IsSendingPr);
+    }
+
+    [Fact]
+    public async Task A_refusal_for_a_card_that_was_left_is_told_on_that_card()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1"), Plain("crd_2")));
+        var left = hub.SelectedCard;
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        _server.BoardWriteError = new Error("SND-CARD-001", ErrorKind.Conflict, Held);
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        Open(hub, "crd_2");
+        answer.SetResult();
+        await sent;
+
+        Assert.StartsWith("Couldn't link acme/api#42.", left?.NoteText, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, hub.SelectedCard?.NoteText);
+    }
+
+    private static BoardCardView At(long version, BoardCardView card) => card with { Card = card.Card with { Version = version } };
 
     private static void Open(BoardHubViewModel hub, string card) =>
         hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(c => string.Equals(c.Id, card, StringComparison.Ordinal)));

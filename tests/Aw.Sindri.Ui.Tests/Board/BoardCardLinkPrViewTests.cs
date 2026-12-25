@@ -56,6 +56,21 @@ public sealed class BoardCardLinkPrViewTests
     });
 
     [Fact]
+    public Task While_the_link_is_sent_the_text_cannot_change_and_the_button_is_off() => OnPanel(async (window, hub) =>
+    {
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        Type(window, "#42");
+        Press(window, PhysicalKey.Enter);
+
+        var (box, button) = (Named<TextBox>(window, "DetailPrBox"), Named<Button>(window, "DetailPrLink"));
+        Assert.Equal((true, false), (box.IsReadOnly, button.IsEffectivelyEnabled));
+        answer.SetResult();
+        await Until(window, () => !hub.IsSendingPr);
+        Assert.False(box.IsReadOnly);
+    });
+
+    [Fact]
     public Task The_focus_goes_to_Open_when_a_newer_read_draws_the_link_later() => OnPanel(async (window, hub) =>
     {
         var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

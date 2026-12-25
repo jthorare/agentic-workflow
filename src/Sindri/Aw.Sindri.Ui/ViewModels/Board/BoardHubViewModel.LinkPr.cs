@@ -38,6 +38,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True for a stored card with no pull request yet.</summary>
     public bool ShowLinkPr => IsStoredCard && SelectedCard is { ShowsPr: false };
 
+    /// <summary>True while the selected card's link is on its way.</summary>
+    public bool IsSendingPr { get; }
+
     /// <summary>True when there is something to link.</summary>
     public bool CanLinkPr => !string.IsNullOrWhiteSpace(PrDraft);
 
