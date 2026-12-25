@@ -687,7 +687,12 @@ internal sealed partial class FakeSindriApi
 
     public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken)
     {
-        var call = body.SetIcon ? $"board-icon {board}|{body.Icon ?? ""}" : $"board-columns {board}|{string.Join(',', body.Columns ?? [])}";
+        var call = body switch
+        {
+            { Name: { } name } => $"board-name {board}|{name}",
+            { SetIcon: true } => $"board-icon {board}|{body.Icon ?? ""}",
+            _ => $"board-columns {board}|{string.Join(',', body.Columns ?? [])}",
+        };
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -720,6 +725,7 @@ internal sealed partial class FakeSindriApi
     private ComposedBoardView WithLayout(ComposedBoardView composed, string board, SetBoardLayoutBody body)
     {
         var row = composed.Board;
+        row = row with { Name = body.Name ?? row.Name };
         if (body.SetIcon)
         {
             row = row with { Icon = string.IsNullOrWhiteSpace(body.Icon) ? null : body.Icon.Trim() };

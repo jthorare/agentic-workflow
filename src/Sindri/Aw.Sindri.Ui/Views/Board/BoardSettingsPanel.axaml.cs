@@ -26,6 +26,8 @@ internal sealed partial class BoardSettingsPanel : UserControl
 
     private void OnFollowAssignments(object? sender, RoutedEventArgs e) => _ = Hub?.FollowAssignments(CancellationToken.None);
     private void OnPickIcon(object? sender, RoutedEventArgs e) { if (sender is StyledElement { DataContext: string icon }) { _ = Hub?.SetIconAsync(icon, CancellationToken.None); } }
+    private void OnSaveName(object? sender, RoutedEventArgs e) => _ = Hub?.SaveNameAsync(CancellationToken.None);
+    private void OnNameKeyDown(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter && Hub is { CanSaveLayout: true } hub) { e.Handled = true; _ = hub.SaveNameAsync(CancellationToken.None); } }
     private void OnSaveIcon(object? sender, RoutedEventArgs e) { if (Hub is { } hub) { _ = hub.SetIconAsync(hub.DraftIcon, CancellationToken.None); } }
     private void OnClearIcon(object? sender, RoutedEventArgs e) => _ = Hub?.SetIconAsync(icon: null, CancellationToken.None);
     private void OnIconKeyDown(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter && Hub is { CanSaveLayout: true } hub) { e.Handled = true; _ = hub.SetIconAsync(hub.DraftIcon, CancellationToken.None); } }

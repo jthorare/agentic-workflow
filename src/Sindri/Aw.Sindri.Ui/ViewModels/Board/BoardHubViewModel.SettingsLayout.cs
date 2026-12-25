@@ -9,7 +9,8 @@ internal sealed partial class BoardHubViewModel
     private static readonly IReadOnlyList<string> _iconChoices = ["📋", "🚀", "🐛", "⚡", "🎯", "🔧", "📦", "✨"];
     private bool _savingLayout;
     private bool _pendingAddCard;
-    private string _draftedIcon = string.Empty;                  // the stored icon and columns the drafts were filled from
+    private string _draftedName = string.Empty;                  // the stored name, icon and columns the drafts were filled from
+    private string _draftedIcon = string.Empty;
     private IReadOnlyList<string> _draftedColumns = [];
 
     public string BoardIcon { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(BoardDisplayName)); } } } = string.Empty;
@@ -36,7 +37,13 @@ internal sealed partial class BoardHubViewModel
             new SetBoardLayoutBody(Columns: [.. EditableColumns.Select(static c => BoardText.Clean(c.Name))], Renames: BuildRenames()),
             "update columns", static _ => Labels.BoardSettingsColumnsSaved, reloadBindings: true, cancellationToken);
 
-    internal Task SaveNameAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    internal Task SaveNameAsync(CancellationToken cancellationToken)
+    {
+        var name = BoardText.Clean(DraftName);
+        return name.Length == 0 ? Task.CompletedTask : RunLayoutWriteAsync(
+            new SetBoardLayoutBody(Name: name), "rename the board",
+            updated => { DraftName = _draftedName = BoardText.Clean(updated.Name); return Labels.BoardSettingsNameSaved; }, reloadBindings: false, cancellationToken);
+    }
 
     internal void AddDraftColumn()
     {
@@ -77,13 +84,13 @@ internal sealed partial class BoardHubViewModel
     }
 
     private void ApplyPendingMenuAddCard() { if (!_pendingAddCard || Columns.Count == 0) { return; } _pendingAddCard = false; (Columns.FirstOrDefault(static c => c.IsTodo) ?? Columns[0]).BeginAddCard(); }
-    private void SyncSettingsLayout() { (DraftIcon, NewColumnName) = (BoardIcon, string.Empty); (_draftedIcon, _draftedColumns) = (BoardIcon, [.. _boardColumns]); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
-    private void ClearSettingsLayout() { (BoardIcon, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty); (_draftedIcon, _draftedColumns) = (string.Empty, []); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
-    // a re-read fills the fields again only when the board's icon or columns changed and nobody has typed in them
+    private void SyncSettingsLayout() { (DraftName, DraftIcon, NewColumnName) = (BoardName, BoardIcon, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (BoardName, BoardIcon, [.. _boardColumns]); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
+    private void ClearSettingsLayout() { (BoardIcon, DraftName, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (string.Empty, string.Empty, []); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
+    // a re-read fills the fields again only when the board's name, icon or columns changed and nobody has typed in them
     private void FollowSettingsLayout()
     {
-        var stored = !string.Equals(BoardIcon, _draftedIcon, StringComparison.Ordinal) || !_boardColumns.SequenceEqual(_draftedColumns, StringComparer.Ordinal);
-        var untouched = string.Equals(DraftIcon, _draftedIcon, StringComparison.Ordinal) && NewColumnName.Length == 0
+        var stored = !string.Equals(BoardName, _draftedName, StringComparison.Ordinal) || !string.Equals(BoardIcon, _draftedIcon, StringComparison.Ordinal) || !_boardColumns.SequenceEqual(_draftedColumns, StringComparer.Ordinal);
+        var untouched = string.Equals(DraftName, _draftedName, StringComparison.Ordinal) && string.Equals(DraftIcon, _draftedIcon, StringComparison.Ordinal) && NewColumnName.Length == 0
             && EditableColumns.Select(static c => c.Name).SequenceEqual(_draftedColumns, StringComparer.Ordinal)
             && EditableColumns.Select(static c => c.OriginalName).SequenceEqual(_draftedColumns, StringComparer.Ordinal);
         if (stored && untouched) { SyncSettingsLayout(); }

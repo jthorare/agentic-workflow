@@ -20,8 +20,13 @@
                   AutomationProperties.Name="{Binding SettingsCloseName}" />
         </Grid>
 
-        <!-- Board Icon & Columns (issue 6105) -->
+        <!-- Board Name, Icon & Columns (issue 6105) -->
         <Border Classes="board-detail-section"><StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsNameTitle}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBox x:Name="SettingsNameBox" Text="{Binding DraftName, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.BoardSettingsNamePrompt}" KeyDown="OnNameKeyDown" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsNamePrompt}" />
+            <Button x:Name="SettingsSaveNameButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsNameSave}" Click="OnSaveName" IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsNameSave}" />
+          </Grid>
           <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsIconTitle}" />
           <ItemsControl x:Name="SettingsIconChoices" ItemsSource="{Binding IconChoices}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

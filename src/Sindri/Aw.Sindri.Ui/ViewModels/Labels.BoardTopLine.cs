@@ -38,6 +38,10 @@ internal static partial class Labels
     /// <summary>"2 running · 9 open".</summary>
     internal static string BoardTopFacts(int running, int open) => string.Create(CultureInfo.InvariantCulture, $"{running} running · {open} open");
 
+    public const string BoardSettingsNameTitle = "BOARD NAME";
+    public const string BoardSettingsNamePrompt = "Board name";
+    public const string BoardSettingsNameSave = "Rename";
+    internal const string BoardSettingsNameSaved = "Board renamed.";
     public const string BoardSettingsIconTitle = "BOARD ICON";
     public const string BoardSettingsIconPrompt = "Emoji or symbol";
     public const string BoardSettingsIconSave = "Set icon";
