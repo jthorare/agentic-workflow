@@ -1,13 +1,16 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sessions;
 
 /// <summary>The /proc adapter over the fixture tree (collector spec §4.1 steps 1, 2, 5, 6).</summary>
 public sealed class ProcProcessTableTests
 {
-    private static ProcProcessTable Fixture(int uid = SessionFixtures.OwnUid) => new(SessionFixtures.Proc, uid);
+    private static ProcProcessTable Fixture(int uid = SessionFixtures.OwnUid) => new(SessionFixtures.Proc, uid, new FakeTimeProvider(KnownInstants.Epoch));
 
     private static IReadOnlyList<ProcessEntry> Table(int uid = SessionFixtures.OwnUid) => Fixture(uid).Read(TestContext.Current.CancellationToken).Value;
 
@@ -75,7 +78,7 @@ public sealed class ProcProcessTableTests
     [Fact, Trait("Lane", "integration")]
     public void A_missing_root_is_an_unsupported_platform()
     {
-        var read = new ProcProcessTable("/nonexistent-fixture-root/proc", SessionFixtures.OwnUid).Read(TestContext.Current.CancellationToken);
+        var read = new ProcProcessTable("/nonexistent-fixture-root/proc", SessionFixtures.OwnUid, new FakeTimeProvider(KnownInstants.Epoch)).Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(("SND-SESSION-002", "unsupported-platform"), (read.Error.Code, read.Error.Message));
     }

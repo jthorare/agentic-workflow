@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Health;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
@@ -55,6 +56,15 @@ internal sealed class HealthServiceRows(IViewReader views, IEnumerable<BuiltInSe
     {
         var rows = await views.List<ServiceRow>(ViewNames.Services, cancellationToken).ConfigureAwait(false);
         return rows.IsSuccess ? ApprovedServices.Of(rows.Value, approved, builtIns) : null;
+    }
+
+    /// <summary>When each service last ran, from the view the services list reads, so both answers agree (#6434).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time per service, null for one that never ran; empty when the view can't be read.</returns>
+    public async ValueTask<IReadOnlyDictionary<ServiceName, DateTimeOffset?>> LastRuns(CancellationToken cancellationToken)
+    {
+        var rows = await views.List<ServiceRow>(ViewNames.Services, cancellationToken).ConfigureAwait(false);
+        return rows.IsSuccess ? rows.Value.ToDictionary(static r => r.Name, static r => r.LastRun?.RanAt) : [];
     }
 
     /// <summary>The code index's problems for the approved profile's repos.</summary>

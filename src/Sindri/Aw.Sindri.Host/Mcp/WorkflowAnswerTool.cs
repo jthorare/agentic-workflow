@@ -24,8 +24,8 @@ internal static class WorkflowAnswerTool
     internal static Tool Tool { get; } = new()
     {
         Name = Name,
-        Description = "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. "
-            + "The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is answered by a person or an agent session; a service is refused with SND-TRIAGE-001. The exception is the plan question of the Board pipeline: only a person may answer 'build' or 'revise', and a session's such answer fails the run. A session may answer 'stop'. The workflow takes it only while that node waits, and a choice must be one the node offers.",
+        Description = "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. An optional note (up to 16000 characters) is kept with the answer. "
+            + "The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is answered by a person or an agent session; a service is refused with SND-TRIAGE-001. A workflow can add its own rule in a step after the question. The built-in Board pipeline does: there only a person may answer 'build' or 'revise' on the plan, and a session's such answer fails the run. A saved copy follows its own steps. A session may answer 'stop'. The workflow takes it only while that node waits, and a choice must be one the node offers.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["run"] = ContextTools.Property("string", "The run id, e.g. nightly@3:12"),
@@ -33,6 +33,7 @@ internal static class WorkflowAnswerTool
             ["text"] = ContextTools.Property("string", "A free-text answer (when the node offers no choices)"),
             ["choice"] = ContextTools.Property("string", "One of the node's choices"),
             ["item"] = ContextTools.Property("integer", "For an ask_owner node inside a for_each loop: the item's position in the loop, counted from 1", minimum: 1),
+            ["note"] = ContextTools.Property("string", "Words to keep beside the text or choice; later steps read {{<node>.note}}. Not an answer by itself"),
         }, required: ["run", "node"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
@@ -44,13 +45,14 @@ internal static class WorkflowAnswerTool
     /// <returns>The tool result.</returns>
     internal static async ValueTask<CallToolResult> Call(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(Name, arguments, "run", "node", "text", "choice", "item");
+        var refused = McpArguments.Only(Name, arguments, "run", "node", "text", "choice", "item", "note");
         var run = McpArguments.RequiredString(Name, arguments, "run", "nightly@3:12");
         var node = McpArguments.RequiredString(Name, arguments, "node", "ask");
         var text = McpArguments.OptionalString(Name, arguments, "text");
         var choice = McpArguments.OptionalString(Name, arguments, "choice");
+        var note = McpArguments.OptionalString(Name, arguments, "note");
         var item = McpArguments.OptionalLong(Name, arguments, "item", min: 1, max: int.MaxValue);
-        if (McpArguments.FirstError(refused, McpArguments.Failed(run), McpArguments.Failed(node), McpArguments.Failed(text), McpArguments.Failed(choice), McpArguments.Failed(item)) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(run), McpArguments.Failed(node), McpArguments.Failed(text), McpArguments.Failed(choice), McpArguments.Failed(item), McpArguments.Failed(note)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
@@ -63,7 +65,7 @@ internal static class WorkflowAnswerTool
 
         var by = services.GetRequiredService<ICallerContextAccessor>().Current?.Actor ?? "service:host";
         var answer = await services.GetRequiredService<IService<AnswerQuestionRequest, AnswerQuestionResponse>>()
-            .Handle(new AnswerQuestionRequest(ids.Value.Run, ids.Value.Node, text.Value, choice.Value, by, item.Value is { } at ? (int)at : null), ct).ConfigureAwait(false);
+            .Handle(new AnswerQuestionRequest(ids.Value.Run, ids.Value.Node, text.Value, choice.Value, by, item.Value is { } at ? (int)at : null) { Note = note.Value }, ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static a => $"answered {a.Run.Value}/{a.Node.Value} as {a.AnsweredBy}");
     }
 

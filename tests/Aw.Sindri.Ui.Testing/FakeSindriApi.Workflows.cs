@@ -118,6 +118,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>How many times the includeArchived list was read.</summary>
     public int AllWorkflowsCalls => Volatile.Read(ref _allWorkflowsCalls);
 
+    /// <summary>The list Home's Running panel reads; its own answer, so it moves no count or gate of the Workflows page's read.</summary>
+    public RouteAnswer RunningRunsAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"workflows":[]}""");
+
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(Answer<WorkflowList>(api, WorkflowRoutes.List(), RunningRunsAnswer));
+
     public Task<Result<WorkflowList>> WorkflowsIncludingArchived(Uri api, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _allWorkflowsCalls);
