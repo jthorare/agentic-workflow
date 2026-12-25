@@ -116,4 +116,7 @@ internal static partial class Labels
 
     /// <summary>The line under the save button when the write was refused.</summary>
     internal static string ProjectWriteFailed(Kernel.Error error) => "Couldn't save. " + InstanceRefused(error);
+
+    /// <summary>Why an emptied branch list still shows a branch that a link named (#4564).</summary>
+    internal static string ProjectBranchFromLink(string branch, string url) => $"{branch} comes from the link {url}";
 }
