@@ -59,9 +59,17 @@ internal static class HomeEndpoints
         _ = group.MapPost("/home/rows/{id}/act", static async Task<IResult> (string id, ActOnDecisionBody? body, IService<ActOnDecisionRequest, ActOnDecisionResponse> service, CancellationToken ct) =>
         {
             var rowId = RowId(id);
-            return rowId.IsError
-                ? rowId.ToHttpResult()
-                : (await service.Handle(new ActOnDecisionRequest(rowId.Value, body?.Action, body?.Expect, body?.Choice, body?.Text, body?.Until), ct).ConfigureAwait(false)).ToHttpResult();
+            if (rowId.IsError)
+            {
+                return rowId.ToHttpResult();
+            }
+
+            if (!string.IsNullOrWhiteSpace(body?.Note))
+            {
+                return ((Result<ActOnDecisionResponse>)SindriErrors.InvalidInput.With("a decision takes no 'note'; nothing was sent (fix: answer the run's question with 'sindri answer <run>/<node> --note')")).ToHttpResult();
+            }
+
+            return (await service.Handle(new ActOnDecisionRequest(rowId.Value, body?.Action, body?.Expect, body?.Choice, body?.Text, body?.Until), ct).ConfigureAwait(false)).ToHttpResult();
         });
         return group;
     }

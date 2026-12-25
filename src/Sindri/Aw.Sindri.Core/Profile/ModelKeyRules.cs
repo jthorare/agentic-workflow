@@ -16,7 +16,7 @@ public static partial class ModelKeyRules
     /// <param name="agent">The 'workflow.agent' block, or null.</param>
     /// <returns>SND-PROFILE-002 naming the key path, or null.</returns>
     public static Error? Shape(WorkflowAgentSettings? agent) =>
-        agent is null ? null : PickShape(agent.Pick) ?? SwitchShape(agent.SwitchOnLimit) ?? ModelsShape(agent.Models) ?? PinShape(agent.Pin) ?? CapShape(agent.Cap);
+        agent is null ? null : PickShape(agent.Pick) ?? SwitchShape(agent.SwitchOnLimit) ?? ModelsShape(agent.Models) ?? PinShape(agent.Pin) ?? CapShape(agent.Cap) ?? MemoryShape(agent.MinFreeMemory);
 
     /// <summary>The checks that need the box: agent ids against the catalog and pin states against the recipes, plus 'default' being in 'list'.</summary>
     /// <param name="agent">The 'workflow.agent' block, or null.</param>
@@ -69,6 +69,9 @@ public static partial class ModelKeyRules
 
     private static Error? PickShape(string? pick) =>
         pick is null || string.Equals(pick, WorkflowAgentSettings.On, StringComparison.Ordinal) || string.Equals(pick, WorkflowAgentSettings.Off, StringComparison.Ordinal) ? null : Invalid("workflow.agent.pick", $"'{pick}' is not on or off");
+
+    private static Error? MemoryShape(string? value) =>
+        value is null || string.Equals(value, "0", StringComparison.Ordinal) || SandboxRules.Size.IsMatch(value) ? null : Invalid("workflow.agent.minFreeMemory", $"'{value}' is not a size such as 2GiB, or 0");
 
     private static Error? SwitchShape(string? value) =>
         value is null || string.Equals(value, WorkflowAgentSettings.On, StringComparison.Ordinal) || string.Equals(value, WorkflowAgentSettings.Off, StringComparison.Ordinal) ? null : Invalid("workflow.agent.switchOnLimit", $"'{value}' is not on or off");

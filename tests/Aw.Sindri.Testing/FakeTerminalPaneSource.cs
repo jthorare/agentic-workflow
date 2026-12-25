@@ -67,6 +67,9 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
     /// <summary>What the streams say in <see cref="IOpenTerminalPane.StartedBySindri"/>.</summary>
     public bool StartedBySindri { get; set; }
 
+    /// <summary>What the streams say in <see cref="IOpenTerminalPane.Resizable"/>.</summary>
+    public bool Resizable { get; set; }
+
     /// <summary>What the streams were sent, in order: 'key:Enter', 'text:hi', 'paste:…', 'size:120x36', 'scroll:5' (the offset after the clamp), 'attention:Visible'.</summary>
     public IList<string> Sent { get; } = [];
 
@@ -138,6 +141,8 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
         public bool ReadOnly => _owner.ReadOnly;
 
         public bool StartedBySindri => _owner.StartedBySindri;
+
+        public bool Resizable => _owner.Resizable;
 
         public void Attend(PaneAttention attention) => _owner.Sent.Add("attention:" + attention.ToString());
 

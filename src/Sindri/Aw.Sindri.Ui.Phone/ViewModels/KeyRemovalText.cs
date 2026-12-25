@@ -47,7 +47,9 @@ internal static class KeyRemovalText
         { Failure: LinkFailure.Unreachable } => "It didn't answer. Wake it, check that the phone can reach its network, then try again.",
         { Failure: LinkFailure.ConnectionRefused } => "It refused the connection. Turn on Remote Login on a Mac, or start sshd on Linux, then try again.",
         { Failure: LinkFailure.KeyRejected } => "It doesn't take this phone's key any more, so the phone can't sign in to look for the line.",
-        { Detail: { Length: > 0 } detail } => $"{char.ToUpperInvariant(detail[0])}{detail[1..].TrimEnd('.')}. Try again.",
+        { KeyUnusable: true } => "This phone couldn't use its key, so it didn't sign in. Unlock the phone and try again.",
+        { Detail: { Length: > 0 } detail } when !FailureText.NamesAddress(detail, computer.Host) => $"{char.ToUpperInvariant(detail[0])}{detail[1..].TrimEnd('.')}. Try again.",
+        { Detail.Length: > 0 } => "It didn't say that the key is gone. Try again.",
         _ => "The computer gave no reason. Try again.",
     };
 }
