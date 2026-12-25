@@ -40,6 +40,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     {
         (_api, _apiUrl, _connector) = (api, apiUrl, connector);
         Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, apiUrl)) };
+        Terminal.SocketRequested += (_, _) => Reconnect();
     }
 
     /// <summary>Draws a live terminal frame into the pane, wired by the view.</summary>
@@ -231,8 +232,23 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
         }
 
         Terminal.Open(new TerminalTarget { Key = Provider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = string.IsNullOrWhiteSpace(_rexBlock) ? "tmux" : "rex", CanAttach = true }, TerminalOpenIntent.Type);
+        StartStream(url, _connector);
+    }
+
+    // why: a retry takes a new socket and leaves the terminal as it is, so what it counts across retries goes on (#6394)
+    private void Reconnect()
+    {
+        if (IsOpen && _connector is not null && _apiUrl() is { } url)
+        {
+            StopStream();
+            StartStream(url, _connector);
+        }
+    }
+
+    private void StartStream(Uri url, ITerminalConnector connector)
+    {
         var ends = Fresh(ref _stream);
-        var session = new TerminalSession(_connector, Terminal, grid => DrawFrame?.Invoke(grid));
+        var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
         _session = session;
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
         _ = TerminalSocketOps.Pump(session, new TerminalOpen(url, Provider, SessionId, cols, rows), ends);
