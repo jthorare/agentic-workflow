@@ -1,5 +1,4 @@
 using Aw.CodeIndex.Infrastructure.Store;
-using Aw.CodeIndex.Testing;
 
 namespace Aw.CodeIndex.Tests.Store;
 
