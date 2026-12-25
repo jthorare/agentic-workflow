@@ -15,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// </summary>
 internal static class PrePushGuard
 {
-    private const string Marker = "# aw-sindri pre-push guard (LN-LCH1)";
+    private const string Marker = Core.Setup.RepoHookState.PrePushMarker;
     private const int MaxTransientRetries = 5;
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(15);
 
