@@ -34,7 +34,7 @@ internal sealed partial class CardTalk
                 _try.Settle(id);
                 _ = _queued.Remove(id);
                 Forget(id);
-                GiveBack(text);
+                GiveBack(text, id);
                 Note = CardLabels.TakenBack;
                 break;
             case "uncertain":
@@ -80,10 +80,12 @@ internal sealed partial class CardTalk
     private void Hold(CardReplyDetailView read)
     {
         var place = new CardReplyPlace(read.Reply);
-        var waiting = read.Reply?.Waiting ?? [];
+        // why: a read that was asked before a take back can still list it, and a taken back reply never waits again
+        CardReplyWaitingView[] waiting = [.. (read.Reply?.Waiting ?? []).Where(w => !_back.Contains(w.ReplyId))];
         var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
         string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
         LetGo(arrived, open, place);
+        FollowGoing(arrived, open, place);
         Rows(waiting, arrived, place);
         Remember(open, arrived);
         Draw();
@@ -94,8 +96,7 @@ internal sealed partial class CardTalk
     {
         if (_unsure is { } unsure && !arrived.Contains(unsure) && !open.Contains(unsure, StringComparer.Ordinal))
         {
-            // Sindri names one pending reply, so another one can hide this one.
-            if (place.Pending is not null)
+            if (MayHide(place))
             {
                 return;
             }
@@ -106,6 +107,9 @@ internal sealed partial class CardTalk
 
         _unsure = place.CanRelease ? place.Pending : null;
     }
+
+    // why: Sindri names one pending reply, so another one can hide the reply that is asked about
+    private static bool MayHide(CardReplyPlace place) => place.Pending is not null;
 
     private void NoDoubt(string id) => _unsure = Is(_unsure, id) ? null : _unsure;
 
@@ -153,7 +157,7 @@ internal sealed partial class CardTalk
         _try.Settle(id);
         if (text is not null)
         {
-            GiveBack(text);
+            GiveBack(text, id);
         }
 
         if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))
@@ -166,19 +170,14 @@ internal sealed partial class CardTalk
     private void Draw()
     {
         var now = _clock.GetUtcNow();
-        _ = _answered.RemoveAll(a => a.Until <= now);
+        _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. _held.Concat(_answered.Select(static a => a.Entry)).Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}");
+        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}");
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));
         }
     }
-
-    private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), _queued.TryGetValue(waiting.ReplyId, out var text) ? FirstLine(text) : null);
-
-    private static string FirstLine(string text) => BoardText.Clean(text.Trim().Split('\n')[0]);
 
     // What was typed since is another reply, and stays.
     private void Arrived(string text, string? note)
