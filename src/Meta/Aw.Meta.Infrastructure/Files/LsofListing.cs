@@ -13,8 +13,8 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
 {
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    // In one Unicode form: macOS keeps an accented letter as it was created, and git writes it composed.
-    private readonly string[] _asked = [.. directories.Select(d => d.Normalize(NormalizationForm.FormC))];
+    // What lsof writes on a numbered descriptor that holds no file: the terminal is gone, or the file closed while lsof read it.
+    private static readonly string[] _noFile = ["(revoked)", "vnode: FD unavailable", "pipe: FD unavailable"];
     private readonly List<string> _missing = [];
     private string _descriptor = string.Empty;
     private string _type = string.Empty;
@@ -70,7 +70,7 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
         {
             case 'p':
                 _missing.Clear();
-                _missing.AddRange(_asked);
+                _missing.AddRange(directories);
                 (_descriptor, _type) = (string.Empty, string.Empty);
                 return true;
             case 'R' or 'c':
@@ -92,13 +92,7 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
     {
         if (!name.StartsWith('/'))
         {
-            // sockets, pipes and queues have names that are no paths; a file's that isn't one is lsof saying it could not read it
-            var file = _descriptor is "cwd" or "rtd" or "txt" or "twd" || _type is "" or "REG" or "DIR";
-            if (name.Length > 0 && (file || name.Contains("info error", StringComparison.Ordinal)))
-            {
-                Refusal ??= "lsof gave a name that is not a path for a file it lists";
-            }
-
+            Judge(name);
             return false;
         }
 
@@ -108,8 +102,22 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
             return false;
         }
 
-        var composed = path.Normalize(NormalizationForm.FormC);
-        return _missing.RemoveAll(directory => Within(directory, composed)) > 0;
+        return _missing.RemoveAll(directory => Within(directory, path)) > 0;
+    }
+
+    // Sockets, pipes and queues have names that are no paths; a file's that isn't one is lsof saying it could not read it.
+    private void Judge(string name)
+    {
+        var fixedDescriptor = _descriptor is "cwd" or "rtd" or "txt" or "twd";
+        if (name.Length == 0 || (!fixedDescriptor && _noFile.Contains(name, StringComparer.Ordinal)))
+        {
+            return;
+        }
+
+        if (fixedDescriptor || _type is "" or "REG" or "DIR" || name.Contains("info error", StringComparison.Ordinal))
+        {
+            Refusal ??= "lsof gave a name that is not a path for a file it lists";
+        }
     }
 
     private static bool Within(string directory, string path) =>

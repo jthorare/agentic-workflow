@@ -1,10 +1,7 @@
-using System.Globalization;
 using Aw.Kernel;
-using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Ports;
-using Aw.Meta.Core.Watch;
 
 namespace Aw.Meta.Core.Worktrees;
 
@@ -12,7 +9,7 @@ namespace Aw.Meta.Core.Worktrees;
 public sealed partial class WorktreeInspector
 {
     // The repo, its pull requests, each tree's places and who is in them; the first of these that can't be read ends the inspection.
-    private async ValueTask<Result<(IReadOnlyList<WorktreeEntry> Entries, List<PrBranch> Pulls, Dictionary<string, Result<List<string>>> Places, IReadOnlyList<ProcessLocation> Scan)>> World(TeamConfig team, bool fetch, CancellationToken cancellationToken)
+    private async ValueTask<Result<(IReadOnlyList<WorktreeEntry> Entries, List<PrBranch> Pulls, Dictionary<string, Result<List<string>>> Places, IReadOnlyList<ProcessLocation> Scan)>> World(TeamConfig team, bool fetch, string? onlyPath, CancellationToken cancellationToken)
     {
         var directory = team.Repo;
         var fetched = fetch ? await repo.Fetch(directory, pr: null).ConfigureAwait(false) : Results.Ok();
@@ -26,7 +23,8 @@ public sealed partial class WorktreeInspector
 
         var entries = PorcelainWorktrees.Parse(listed.Value);
         var places = new Dictionary<string, Result<List<string>>>(StringComparer.Ordinal);
-        foreach (var entry in entries)
+        // only the trees that will be reported: the check before a removal asks about one
+        foreach (var entry in entries.Where(e => onlyPath is null || Same(e.Path, onlyPath)))
         {
             places[entry.Path] = await PlacesOf(entry).ConfigureAwait(false);
         }
@@ -42,9 +40,15 @@ public sealed partial class WorktreeInspector
     private async ValueTask<Result<List<string>>> PlacesOf(WorktreeEntry entry)
     {
         var toplevel = entry.Prunable ? Results.Success(entry.Path) : await repo.Git(entry.Path, "rev-parse", "--show-toplevel").ConfigureAwait(false);
-        return toplevel.IsError
-            ? toplevel.Error
-            : new[] { entry.Path, files.Resolve(entry.Path), toplevel.Value }.Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal).ToList();
+        if (toplevel.IsError)
+        {
+            return toplevel.Error;
+        }
+
+        var places = new[] { entry.Path, files.Resolve(entry.Path), toplevel.Value }.Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal).ToList();
+        return places.TrueForAll(processes.CanTell)
+            ? places
+            : MetaErrors.HostUnreadable.With("unavailable on macOS: a process can't be matched to a path with a letter outside ASCII or a control character");
     }
 
     // A process holding a file in the tree, leaving out the OS file browser (#4515).

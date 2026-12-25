@@ -13,6 +13,9 @@ internal sealed class ProcProcessLocations : IProcessLocations
 {
     private const string Proc = "/proc";
 
+    // /proc gives the path's own bytes
+    public bool CanTell(string directory) => true;
+
     public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         try

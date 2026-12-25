@@ -10,4 +10,9 @@ public interface IProcessLocations
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The processes, or AW-META-010.</returns>
     public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken);
+
+    /// <summary>Whether this scanner can match what it lists to a directory. When it can't, finding nobody there means nothing, so the caller keeps the tree.</summary>
+    /// <param name="directory">The directory: a normalized absolute path.</param>
+    /// <returns>True when a process inside it would be seen.</returns>
+    public bool CanTell(string directory);
 }

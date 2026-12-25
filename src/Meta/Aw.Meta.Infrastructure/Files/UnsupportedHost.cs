@@ -19,6 +19,9 @@ internal sealed class UnsupportedHost(string os) : IProcessTable, IHostResources
 
     public ValueTask<Result<bool>> IsRunning(int pid, DateTimeOffset recordedAt, CancellationToken cancellationToken) => Unavailable<bool>();
 
+    // no tree is ever judged here: Locations fails first
+    public bool CanTell(string directory) => false;
+
     public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ProcessLocation>>();
 
     public async ValueTask<IReadOnlyList<Result<bool>>> Running(IReadOnlyList<ProcessClaim> claims, CancellationToken cancellationToken)

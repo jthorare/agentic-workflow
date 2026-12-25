@@ -9,14 +9,17 @@ namespace Aw.Meta.Infrastructure.Files;
 /// <param name="selfPid">The scanning process's id.</param>
 internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : IProcessLocations
 {
+    // lsof prints control characters as ^A and the like, which a name holding those two characters prints too (\b \f \n \r \t have
+    // escapes of their own). Outside ASCII a disk can keep a letter and its accent apart where git writes one, and aw-meta runs with
+    // invariant globalization (Directory.Build.targets), where Normalize changes nothing.
+    public bool CanTell(string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        return directory.All(c => char.IsAscii(c) && (c >= ' ' || c is '\b' or '\f' or '\n' or '\r' or '\t'));
+    }
+
     public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
-        // lsof prints these as ^A and the like, which a name holding those two characters prints too
-        if (directories.Any(d => d.Any(c => char.IsControl(c) && c < ' ' && c is not ('\b' or '\f' or '\n' or '\r' or '\t'))))
-        {
-            return MetaErrors.HostUnreadable.With("unavailable on macOS: a worktree path holds a control character that lsof can't print unambiguously");
-        }
-
         var listing = new LsofListing(directories);
         var output = await reader.Lsof(listing.Keep, cancellationToken).ConfigureAwait(false);
         if (output.IsError)

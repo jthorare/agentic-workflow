@@ -38,7 +38,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     {
         ArgumentNullException.ThrowIfNull(team);
         ArgumentNullException.ThrowIfNull(scope);
-        var world = await World(team, fetch, cancellationToken).ConfigureAwait(false);
+        var world = await World(team, fetch, onlyPath, cancellationToken).ConfigureAwait(false);
         if (world.IsError)
         {
             return world.Error;
@@ -160,7 +160,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         }
 
         var ahead = await AheadOfPrHead(inspection.Team.Repo, entry, gatePr is null ? pull : null).ConfigureAwait(false);
-        var composed = await WithLockAge(inspection, entry, Compose(inspection, entry, gatePr, pull, git.Value with { Places = places.Value, Changed = changed.Value, Ahead = ahead })).ConfigureAwait(false);
+        var composed = await WithLockAge(inspection, entry, Compose(inspection, entry, gatePr, pull, git.Value with { Changed = changed.Value, Ahead = ahead })).ConfigureAwait(false);
         return await WithBugfix(inspection, entry, composed).ConfigureAwait(false);
     }
 
@@ -224,7 +224,8 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
 
     private static WorktreeFacts Compose(Inspection inspection, WorktreeEntry entry, int? gatePr, PrBranch? pull, GitFacts git)
     {
-        var places = git.Places;
+        // the list the scan was asked about (PlacesOf); Facts has checked that there is one
+        var places = inspection.Places[entry.Path].Value;
         return new WorktreeFacts
         {
             Path = entry.Path,
@@ -258,11 +259,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         };
     }
 
-    private sealed record GitFacts(int NotInMain, int Unpushed, string Status, string Committer, bool Changed = false, int? Ahead = 0)
-    {
-        // Filled from PlacesOf, the list the process scan was asked about.
-        internal List<string> Places { get; init; } = [];
-    }
+    private sealed record GitFacts(int NotInMain, int Unpushed, string Status, string Committer, bool Changed = false, int? Ahead = 0);
 
     private static string HeadOf(PrBranch? pull) => pull?.Head ?? string.Empty;
 
