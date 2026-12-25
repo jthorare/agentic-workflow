@@ -20,16 +20,20 @@ public sealed class BusyButton : Button
     /// <summary>The key written after the words, such as "Enter".</summary>
     public static readonly AttachedProperty<string?> KeyHintProperty = AvaloniaProperty.RegisterAttached<BusyButton, Button, string?>("KeyHint");
 
+    // The accelerator key the key hint wrote, so that a caller's own is left alone.
+    private static readonly AttachedProperty<string?> _hintKeyProperty = AvaloniaProperty.RegisterAttached<BusyButton, Button, string?>("HintKey");
+
     // The help text the key hint wrote, so that a caller's own help text is left alone.
     private static readonly AttachedProperty<string?> _hintHelpProperty = AvaloniaProperty.RegisterAttached<BusyButton, Button, string?>("HintHelp");
 
-    // The hot key, held back while the work runs.
-    private KeyGesture? _heldHotKey;
 
     static BusyButton()
     {
         _ = IsBusyProperty.Changed.AddClassHandler<BusyButton>((button, _) => button.ShowBusy());
-        _ = HotKeyProperty.Changed.AddClassHandler<BusyButton>((button, _) => button.HoldHotKey());
+
+        // A hot key with a Command runs it without a press (Avalonia's HotKeyManager), so OnClick can't stop it: a busy
+        // button has no hot key. What the caller sets meanwhile, null too, is what comes back.
+        HotKeyProperty.OverrideMetadata<BusyButton>(new StyledPropertyMetadata<KeyGesture?>(coerce: (o, gesture) => ((BusyButton)o).IsBusy ? null : gesture));
         _ = KeyHintProperty.Changed.AddClassHandler<Button>((button, _) => Describe(button));
         _ = ToolTip.TipProperty.Changed.AddClassHandler<Button>((button, _) => Describe(button));
     }
@@ -77,15 +81,30 @@ public sealed class BusyButton : Button
     private static void Describe(Button button)
     {
         var key = GetKeyHint(button);
-        var written = button.GetValue(_hintHelpProperty);
-        if (string.IsNullOrEmpty(key) && written is null)
+        if (string.IsNullOrEmpty(key) && button.GetValue(_hintKeyProperty) is null && button.GetValue(_hintHelpProperty) is null)
         {
             return;
         }
 
-        AutomationProperties.SetAcceleratorKey(button, key ?? string.Empty);
-        var current = AutomationProperties.GetHelpText(button);
-        if (!string.IsNullOrEmpty(current) && !string.Equals(current, written, StringComparison.Ordinal))
+        DescribeKey(button, key);
+        DescribeHelp(button, key);
+    }
+
+    private static void DescribeKey(Button button, string? key)
+    {
+        if (IsCallers(AutomationProperties.GetAcceleratorKey(button), button.GetValue(_hintKeyProperty)))
+        {
+            return;
+        }
+
+        var written = string.IsNullOrEmpty(key) ? null : key;
+        AutomationProperties.SetAcceleratorKey(button, written ?? string.Empty);
+        _ = button.SetValue(_hintKeyProperty, written);
+    }
+
+    private static void DescribeHelp(Button button, string? key)
+    {
+        if (IsCallers(AutomationProperties.GetHelpText(button), button.GetValue(_hintHelpProperty)))
         {
             return;
         }
@@ -100,32 +119,18 @@ public sealed class BusyButton : Button
         _ = button.SetValue(_hintHelpProperty, help);
     }
 
+    // Text that is there and that the hint did not write is the caller's.
+    private static bool IsCallers(string? current, string? written) =>
+        !string.IsNullOrEmpty(current) && !string.Equals(current, written, StringComparison.Ordinal);
+
     private void ShowBusy()
     {
         PseudoClasses.Set(":busy", IsBusy);
-        if (IsBusy)
-        {
-            HoldHotKey();
-        }
-        else if (_heldHotKey is { } held)
-        {
-            _heldHotKey = null;
-            SetCurrentValue(HotKeyProperty, held);
-        }
+        CoerceValue(HotKeyProperty);
 
         if (ControlAutomationPeer.FromElement(this) is BusyButtonAutomationPeer peer)
         {
             peer.RaiseBusyChanged();
-        }
-    }
-
-    // A hot key with a Command runs the command without a press (Avalonia's HotKeyManager), so OnClick can't stop it.
-    private void HoldHotKey()
-    {
-        if (IsBusy && HotKey is { } hotKey)
-        {
-            _heldHotKey = hotKey;
-            SetCurrentValue(HotKeyProperty, value: null);
         }
     }
 }
