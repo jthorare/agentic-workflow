@@ -150,6 +150,18 @@ public sealed class RunAgentLaunchTests
         Assert.Equal("/review 42", skillArgs[^1]);
     }
 
+    [Fact]
+    public void A_run_agent_node_may_not_ask_at_its_terminal_and_a_run_skill_session_still_may()
+    {
+        var agent = RunAgentLaunches.RequestFor(_address, _target, Config(), "brief", []);
+        var skillConfig = new RunAgentConfig("web", [], Agent: null, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromHours(2), [], Wall: null);
+        var launch = new Core.Skills.SkillLaunch("review", Infrastructure.Workflows.SkillLaunches.TargetOf(AgentId.From("claude-code")), Testing.Skills.SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" });
+        var skill = RunSkillLaunches.RequestFor(_address, _target, skillConfig, launch, pushApproved: false);
+
+        Assert.Equal(["AskUserQuestion"], agent.Step!.Policy!.DeniedTools);   // nobody sits at a node's terminal: a question there hangs the run (issue 6647)
+        Assert.Null(skill.Step!.Policy!.DeniedTools);   // a skill session's turn end is shown in Needs you, and its owner answers
+    }
+
     private static AgentEntry ConfigEntry() =>
         Launch.Config.LauncherText.Entry(Launch.Config.LauncherText.Strict("""{ "schema": 1 }"""), "antigravity");
 

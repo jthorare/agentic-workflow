@@ -252,7 +252,7 @@ internal static class BoardRunFormatting
 
     private static void AppendProgressTooltip(List<string> parts, BoardCardRunSummaryView run)
     {
-        if (run.TotalSteps is > 0)
+        if (run.TotalSteps is > 0 && run.Outcome?.Undone(run.Status) != true)   // why: the served count takes skipped steps as done
         {
             var done = Math.Clamp(run.CompletedSteps ?? 0, 0, run.TotalSteps.Value);
             parts.Add(string.Create(CultureInfo.InvariantCulture, $"Progress: {done}/{run.TotalSteps.Value}"));

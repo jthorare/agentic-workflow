@@ -42,7 +42,7 @@ internal static class CardDecisions
             .ToLookup(static r => r.Decision?.Card?.Value, StringComparer.Ordinal);
         return board with
         {
-            Cards = [.. board.Cards.Select(c => With(c, [.. open["card:" + c.Card.Id.Value].OrderBy(static r => r.Id.Value, StringComparer.Ordinal)]))],
+            Cards = [.. board.Cards.Select(c => With(c, [.. open["card:" + c.Card.Id.Value].OrderBy(static r => r.State != HomeState.Open).ThenBy(static r => r.Id.Value, StringComparer.Ordinal)]))],
         };
     }
 

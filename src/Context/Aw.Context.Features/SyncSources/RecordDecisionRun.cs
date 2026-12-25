@@ -20,7 +20,8 @@ namespace Aw.Context.Features.SyncSources;
 /// (not removed, not blocked) that is not done yet is written as an intent row with the same key (so the overlay can cite it), linked by <see cref="RulesLinker"/> against the
 /// map from its stored, already scrubbed chunks, and read by <see cref="DecisionPass"/>. Done means this version of the record is stored in the intent layer and not waiting for
 /// extraction, whatever the map version: one model call per record version, so a replay and a map rebuild ask the model about nothing for unchanged records. Once the pass has stopped (the token
-/// cap, the model down), a record already queued at this version is left alone too: the next run, with its own cap, reads and links it when it gets to it. Their intent links stay as last
+/// cap, the model down), a record already queued at this version with its links is left alone too: the next run, with its own cap, reads it when it gets to it. A queued record with no links yet is
+/// linked all the same: that asks no model, and without links the map never shows the record. Their intent links stay as last
 /// computed (the map build links owned records to code and features itself, RecordPass) and are refreshed when the record changes. The intent source cursor is left alone (the page's cursor is null).
 /// </summary>
 internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map, (ContextSettings Settings, Scrubbers Scrubbers) context, (IRecordStore Records, IIntentStore Intents, IModelPort Model, TimeProvider Clock) ports, IReadOnlyList<PinAliases> pins, ILogger? logger = null)
@@ -63,7 +64,7 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
     private string? Outcome(string? tick, string? walk) =>
         walk == ContextErrors.SyncCapped.Code ? Decisions.Failure ?? walk : walk ?? Decisions.Failure ?? tick ?? (Decisions.HeldBack ? ContextErrors.LabelingUnavailable.Code : null);
 
-    /// <summary>The versions the intent layer already holds, split into done ones (skipped) and ones waiting for extraction (skipped once the pass has stopped). The map version does not matter.</summary>
+    /// <summary>The versions the intent layer already holds, split into done ones (skipped) and linked ones waiting for extraction (skipped once the pass has stopped). The map version does not matter.</summary>
     private async ValueTask<Result<(Dictionary<string, string> Done, Dictionary<string, string> Waiting)>> Done(IntentLayer layer, CancellationToken cancellationToken)
     {
         var queued = context.Settings.Labeling.Enabled ? await ports.Intents.Queued(source, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<RecordKey>>([]);
@@ -73,8 +74,9 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         }
 
         var waiting = queued.Value.Select(k => k.Value).ToHashSet(StringComparer.Ordinal);
+        var linked = layer.Links.Select(l => l.Record.Value).ToHashSet(StringComparer.Ordinal);
         var held = layer.Records.Where(r => r.Source == source).ToLookup(r => waiting.Contains(r.Key.Value));
-        return Results.Success((Versions(held[false]), Versions(held[true])));
+        return Results.Success((Versions(held[false]), Versions(held[true].Where(r => linked.Contains(r.Key.Value)))));
     }
 
     private static Dictionary<string, string> Versions(IEnumerable<IntentRecord> records) =>

@@ -17,7 +17,7 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>One per answer the question takes; empty when it takes any text.</summary>
     public IReadOnlyList<CardReplyChoice> ReplyChoices => HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
-        ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, reply.Recommended, StringComparison.Ordinal), !_replySending))]
+        ? CardReplyChoice.Of(choices, reply.Recommended, !_replySending)
         : [];
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
