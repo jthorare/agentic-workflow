@@ -72,7 +72,7 @@
     },
     {
       "type": "board.card.linked",
-      "keyShape": "board.card.linked:<card>:<kind>:<refHash>",
+      "keyShape": "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]",
       "invalidates": [
         "boards"
       ]

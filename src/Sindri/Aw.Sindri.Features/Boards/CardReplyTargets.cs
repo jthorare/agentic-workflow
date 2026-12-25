@@ -15,15 +15,15 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of the run's live launch,
-/// else the terminal of a live launch linked to the card. Never a new session.
+/// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of a live launch
+/// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
 internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
 
-    internal async ValueTask<Result<CardReplyTarget>> Resolve(BoardCardDetail detail, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardReplyTarget>> Resolve(BoardCardDetail detail, bool automatic, CancellationToken cancellationToken)
     {
         if (detail.Card.HandsOff || detail.Card.Archived)
         {
@@ -51,7 +51,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             }
         }
 
-        return await Terminal(detail, run, cancellationToken).ConfigureAwait(false);
+        return await Terminal(detail, run, automatic, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
@@ -63,7 +63,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var launch = await Launch(detail, LiveRun(listed.Value, detail.Card.Id), cancellationToken).ConfigureAwait(false);
+        var launch = await Launch(detail, LiveRun(listed.Value, detail.Card.Id), automatic: false, cancellationToken).ConfigureAwait(false);
         return launch.IsError ? launch.Error : launch.Value is not null;
     }
 
@@ -122,7 +122,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         };
     }
 
-    private async ValueTask<Result<LaunchRow?>> Launch(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
+    private async ValueTask<Result<LaunchRow?>> Launch(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -130,30 +130,38 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        return Pick(listed.Value, run?.Id.Value, detail.Links);
+        return Pick(listed.Value, run?.Id.Value, detail.History, automatic);
     }
 
-    /// <summary>The live launch a card's reply goes to, or null: a person's own linked agent first, then the open run's, then any linked one. An ended launch never gets one.</summary>
+    /// <summary>
+    /// The live launch a card's message goes to, or null; an ended one never gets it. A person's reply goes to the agent a person linked last, then to the open run's.
+    /// An automatic message (red CI, a review) goes to a run's own agent first, and to a person's linked one only when no run's agent is live.
+    /// </summary>
     /// <param name="launches">Every launch.</param>
     /// <param name="run">The card's open run, or null.</param>
-    /// <param name="links">The card's links.</param>
-    internal static LaunchRow? Pick(IReadOnlyList<LaunchRow> launches, string? run, IReadOnlyList<BoardCardLinkView> links)
+    /// <param name="history">The card's history; who wrote a session link says whose it is.</param>
+    /// <param name="automatic">Whether Sindri sends this by itself.</param>
+    internal static LaunchRow? Pick(IReadOnlyList<LaunchRow> launches, string? run, IReadOnlyList<BoardCardHistoryRow> history, bool automatic)
     {
         var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
-        var linked = links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase)).ToList();
-        // why: a run links its own agent's session, which must not take the replies from an agent a person linked (issue 6393)
-        var own = Sessions(linked.Where(static l => l.From?.StartsWith(CardAgentLinks.FromRun, StringComparison.Ordinal) != true));
-        return live.Find(l => CardSessionLinks.Names(l, own))
-            ?? (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal)))
-            ?? live.Find(l => CardSessionLinks.Names(l, Sessions(linked)));
+        var links = history.Where(CardSessionLinks.IsLink).OrderByDescending(static l => l.Sequence).ToList();
+        var ofRun = run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal));
+        var chosen = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).Select(l => Linked(live, [l])).FirstOrDefault(static l => l is not null);
+        return automatic
+            ? ofRun ?? Linked(live, links.Where(static l => CardSessionLinks.ByService(l.Actor))) ?? chosen ?? Linked(live, links)
+            : chosen ?? ofRun ?? Linked(live, links);
     }
 
-    private static HashSet<string> Sessions(IEnumerable<BoardCardLinkView> links) =>
-        links.Select(static l => CardSessionLinks.Id(l.Reference)).ToHashSet(StringComparer.Ordinal);
-
-    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
+    // the newest live launch that one of these links names
+    private static LaunchRow? Linked(List<LaunchRow> live, IEnumerable<BoardCardHistoryRow> links)
     {
-        var found = await Launch(detail, run, cancellationToken).ConfigureAwait(false);
+        var sessions = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
+        return live.Find(l => CardSessionLinks.Names(l, sessions));
+    }
+
+    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
+    {
+        var found = await Launch(detail, run, automatic, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
