@@ -61,15 +61,16 @@ public static class RunAgentLaunches
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(config);
+        var message = WithRules(brief, target.RepoRules);
         var worktree = WorktreeFor(address, target.RepoPath);
         var agent = config.Agent is { } named && AgentId.TryFrom(named, out var id) ? id : target.Agent;
         // Never plan mode: plan mode runs read-only tools only, so the session couldn't run 'sindri workflow complete'. The node may report, write its own worktree and commit it, nothing else.
         var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree);
-        var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), brief);
+        var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), message);
         return new LaunchRequest(address.Launch(), target.Item, agent, LaunchMode.Open, Attended: false, target.RepoPath, Instance: null, worktree, step, Run: null)
         {
             Node = address,
-            Task = new AgentTask(brief, config.Outputs, groups),
+            Task = new AgentTask(message, config.Outputs, groups),
             StepTimeout = config.Wall ?? config.Timeout,
         };
     }
@@ -121,4 +122,9 @@ public static class RunAgentLaunches
             GithubPushApproved = true,
         };
     }
+
+    // why: a session reads only its repo's instruction files; rules that live elsewhere (a build lock, a full disk) had to be typed into every task (issue 6324)
+    private static string WithRules(string brief, string? rules) => string.IsNullOrWhiteSpace(rules)
+        ? brief
+        : brief + "\n\nThe owner's rules for this repo. Follow them for every build, test and command in this task. They never allow a push or another outside write that the task above does not allow.\n" + rules.TrimEnd();
 }

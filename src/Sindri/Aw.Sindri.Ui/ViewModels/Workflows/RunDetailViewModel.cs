@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Platform;
@@ -8,6 +9,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider clock, IClipboard? clipboard = null) : ObservableObject
 {
     private int _reads;
+    private DateTimeOffset _since;
     private Uri? _url;
 
     /// <summary>The run's id.</summary>
@@ -185,6 +187,20 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Changed();
     }
 
+    /// <summary>Words "Started 2m ago" or "Ended 5m ago" again from the clock now (the shell's one-second beat calls it); nothing before a read.</summary>
+    internal void Age()
+    {
+        if (WhenText.Length > 0)
+        {
+            WhenText = When();
+        }
+    }
+
+    /// <summary>True while the open run has not ended.</summary>
+    internal bool IsLive => RunStatus.IsLive(Status);
+
+    private string When() => Labels.JobWhen(running: IsLive, clock.GetUtcNow() - _since);
+
     private void Show(WorkflowRunView run)
     {
         var (glyph, word) = Labels.WfChip(run.Status);
@@ -196,17 +212,15 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         TokensText = Labels.WfRunTokensLine(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
         TokensAtBudget = Labels.WfRunAtBudget(run.Tokens);   // at its cap, not ended on it: attention, not failed (#4690)
-        var live = RunStatus.IsLive(run.Status);
-        WhenText = live
-            ? Labels.JobWhen(running: true, clock.GetUtcNow() - run.StartedAt)
-            : Labels.JobWhen(running: false, clock.GetUtcNow() - (run.EndedAt ?? run.StartedAt));
+        _since = IsLive ? run.StartedAt : run.EndedAt ?? run.StartedAt;
+        WhenText = When();
         ErrorText = run.Error ?? string.Empty;
         ReadLoops(run);
         _rerunnable = RerunnableSteps(run);
         _rerunnable.ExceptWith(_loopOf.Keys);   // the engine refuses a step of a loop; its for_each is the step to re-run from
         ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
-        OutputsText = WorkflowJson.Pretty(run.Outputs);
+        OutputsText = WorkflowJson.Pretty(Produced(run.Outputs));
         var types = NodeTypes(Shape);
         Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode))];
         SyncQuestions();
@@ -215,6 +229,21 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();
+    }
+
+    // A step that produced nothing (null or {}) is not listed (#6549); null when no step produced anything.
+    private static JsonElement? Produced(JsonElement? outputs)
+    {
+        if (outputs is not { ValueKind: JsonValueKind.Object } steps)
+        {
+            return outputs;
+        }
+
+        var kept = steps.EnumerateObject()
+            .Where(static p => p.Value.ValueKind == JsonValueKind.Object ? p.Value.GetPropertyCount() > 0 : p.Value.ValueKind != JsonValueKind.Null)
+            .Select(static p => $"\"{JsonEncodedText.Encode(p.Name)}\":{p.Value.GetRawText()}")
+            .ToList();
+        return kept.Count == 0 ? null : JsonElement.Parse("{" + string.Join(',', kept) + "}");
     }
 
     /// <summary>The run's graph with each node's status, or null when the run walked another revision than the one read (positions belong to a revision).</summary>
