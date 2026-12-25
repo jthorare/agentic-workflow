@@ -241,12 +241,14 @@ t_pipe0=$SECONDS
 # Simulate a caller with stderr piped (`3>&2 > log 2>&1` inside `2>&1 | cat`):
 # a background grandchild with stdout/stderr redirected to /dev/null must NOT keep fd 3 open
 # and block the pipe, and writes to >&3 inside the job must NOT reach the pipe.
+# The grandchild leaves the job's process group (perl, as heavy.sh does without setsid): what stays in the group is ended
+# by heavy before it gives the slot back (#6280), and that would close a leaked fd 3 too.
 pipe_out="$(
   {
     AW_STATE_DIR="$H_STATE" AW_HEAVY_SLOTS=1 AW_HEAVY_STATUS_FD=3 \
       bash "$HEAVY" --light bash -c '
         echo LEAKED_FD3 >&3 2>/dev/null || true
-        (sleep 4 >/dev/null 2>&1 </dev/null & echo $! > "$1")
+        (perl -e "setpgrp(0, 0); exec @ARGV" sleep 4 >/dev/null 2>&1 </dev/null & echo $! > "$1")
         echo job-done
       ' _ "$GRANDCHILD_PID_FILE" 3>&2 > "$FD3_LEAK_LOG" 2>&1 < /dev/null
   } 2>&1 | cat

@@ -532,8 +532,9 @@ for ps_start in "" 1; do
 done
 reset
 
-# --- the reason file (heavy-reason.*) is gone on every way out (#3699) ---
-# A private TMPDIR, so only this wrapper's files count. Passing, failing and watchdog-killed jobs, then INT and TERM.
+# --- no reason file (heavy-reason.*) on any way out (#3699), and since #6280 none while the job runs either: the watchdog
+# says why it fired through its exit code. A private TMPDIR, so only this wrapper's files count. Passing, failing and
+# watchdog-killed jobs, then INT and TERM.
 RTMP="$WORK/rtmp"; mkdir -p "$RTMP"
 left() { find "$RTMP" -name 'heavy-reason.*' | wc -l | tr -d ' '; }
 reset; TMPDIR="$RTMP" H --light echo hi > /dev/null 2>&1
@@ -548,7 +549,7 @@ for sig in INT TERM; do
   TMPDIR="$RTMP" perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' bash "$HEAVY" --expensive bash "$WORK/job.sh" "$WORK/job.pid" > /dev/null 2>&1 &
   hp=$!; bgpids+=("$hp")
   wait_file "$WORK/job.pid" || echo "  (job did not start)"
-  check "reason file: one exists while the job runs ($sig)" "$(left)" "1"
+  check "reason file: none exists while the job runs ($sig)" "$(left)" "0"
   kill -"$sig" "$hp"; wait "$hp" 2> /dev/null
   check "reason file: none left after $sig" "$(left)" "0"
   find "$RTMP" -name 'heavy-reason.*' -delete
