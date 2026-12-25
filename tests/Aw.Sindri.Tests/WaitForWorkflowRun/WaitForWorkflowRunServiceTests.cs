@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
@@ -23,12 +25,14 @@ public sealed class WaitForWorkflowRunServiceTests
     private readonly SliceHarness _slice = new();
     private readonly InMemoryWorkflowRunStore _runs = new(TimeProvider.System);
     private readonly LedgerSignal _signal = new(TimeProvider.System);
+    private LeaseGrant? _grant;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private WaitForWorkflowRunService Service() => new(
-        new GetWorkflowRunService(_runs, new InMemoryWorkflowStore(TimeProvider.System), new FakeLaunchFiles(), new FakeAgentNodeControl(), asks: new QuestionAsks(new ViewsHarness().Views, _slice.Store, _slice.Events)),
-        _runs, _slice.Store, _signal, TimeProvider.System);
+    private GetWorkflowRunService Reads() =>
+        new(_runs, new InMemoryWorkflowStore(TimeProvider.System), new FakeLaunchFiles(), new FakeAgentNodeControl(), asks: new QuestionAsks(new ViewsHarness().Views, _slice.Store, _slice.Events));
+
+    private WaitForWorkflowRunService Service(IService<GetWorkflowRunRequest, GetWorkflowRunResponse>? reads = null) => new(reads ?? Reads(), _runs, _slice.Store, _signal, TimeProvider.System);
 
     private async Task Start()
     {
@@ -45,7 +49,7 @@ public sealed class WaitForWorkflowRunServiceTests
     private async Task Ask(WorkflowRunId? of = null)
     {
         var run = of ?? _run;
-        var grant = await _slice.HoldLease();
+        var grant = _grant ??= await _slice.HoldLease();
         var asked = new WorkflowQuestionPayload(run, _ask, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow");
         _ = (await _slice.Store.Append(_slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, run, _ask)), grant, Token)).Value;
     }
@@ -81,6 +85,23 @@ public sealed class WaitForWorkflowRunServiceTests
         Assert.Equal(("question", false, _run), (answer.Reason, answer.TimedOut, answer.Run));
         var question = Assert.Single(answer.Questions);
         Assert.Equal((grandchild, _ask, "Ship?"), (question.Run, question.Node, question.Question));
+    }
+
+    [Fact]
+    public async Task A_question_asked_while_the_runs_are_being_read_is_not_skipped()
+    {
+        var child = WorkflowRunId.From("check@1:1");
+        await Start();
+        await StartCalled(child, _run);
+        var reads = new AfterFirstRead(Reads(), async () =>
+        {
+            await Ask();
+            await Ask(child);
+        });
+
+        var answer = (await Service(reads).Handle(new WaitForWorkflowRunRequest(_run, TimeoutSeconds: 30), Token)).Value;
+
+        Assert.Equal([_run, child], answer.Questions.Select(static q => q.Run));
     }
 
     [Fact]
@@ -141,5 +162,23 @@ public sealed class WaitForWorkflowRunServiceTests
         var result = await Service().Handle(new WaitForWorkflowRunRequest(_run, timeout, after), Token);
 
         Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+    }
+
+    // runs 'then' once, between the first read's answer and what the wait does with it
+    private sealed class AfterFirstRead(GetWorkflowRunService reads, Func<Task> then) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
+    {
+        private Func<Task>? _then = then;
+
+        public async ValueTask<Result<GetWorkflowRunResponse>> Handle(GetWorkflowRunRequest request, CancellationToken cancellationToken)
+        {
+            var answer = await reads.Handle(request, cancellationToken);
+            if (_then is { } next)
+            {
+                _then = null;
+                await next();
+            }
+
+            return answer;
+        }
     }
 }
