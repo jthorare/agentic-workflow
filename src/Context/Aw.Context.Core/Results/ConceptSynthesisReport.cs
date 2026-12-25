@@ -1,6 +1,6 @@
 namespace Aw.Context.Core.Results;
 
-/// <summary>What one concept synthesis run did over the whole record store (#1597).</summary>
+/// <summary>What one concept synthesis run did over the whole record store (#1597). When nothing changed since the last run that finished, nothing is grouped and the counts are that run's, which still hold.</summary>
 /// <param name="Groups">Groups the grouper found.</param>
 /// <param name="Unchanged">Groups whose membership matched a labeled concept: no model call.</param>
 /// <param name="Labeled">Groups the model named this run.</param>
@@ -10,7 +10,7 @@ namespace Aw.Context.Core.Results;
 /// <param name="MultiSource">Stored concepts that cite records from two or more sources.</param>
 /// <param name="Covered">Records that sit in a labeled group.</param>
 /// <param name="Embedded">Live records that have a vector.</param>
-/// <param name="Cosines">The nearest-neighbour cosines in buckets, lowest first, to choose the threshold by eye.</param>
+/// <param name="Cosines">The nearest-neighbour cosines in buckets, lowest first, to choose the threshold by eye; none when nothing was grouped.</param>
 /// <param name="Tokens">Model tokens this run spent.</param>
 /// <param name="Code">The error code the run ended with, or null.</param>
 public sealed record ConceptSynthesisReport(
