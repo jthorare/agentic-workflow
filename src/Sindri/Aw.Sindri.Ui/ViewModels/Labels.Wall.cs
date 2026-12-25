@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): the Work page's Live Wall with no pane (issue 6531).</summary>
@@ -8,4 +10,15 @@ internal static partial class Labels
 
     /// <summary>The advice with no agent session running.</summary>
     internal const string WallEmptyText = "Start Claude Code, Antigravity, Codex, or a tmux session to see live panes here.";
+
+    /// <summary>The advice when sessions run and the picked board holds none of them.</summary>
+    internal const string WallElsewhereText = "A repo board with no Linear project shows the sessions in its repo. Other boards show the sessions linked to an open card. "
+        + "Pick another board, or ask the agent to run sindri session bind with the issue or PR of a card on this one.";
+
+    /// <summary>The heading when sessions run and the picked board holds none of them.</summary>
+    /// <param name="running">The live sessions, at least one.</param>
+    /// <returns>The heading.</returns>
+    internal static string WallElsewhereTitle(int running) => running == 1
+        ? "1 agent session is running, but not on this board"
+        : string.Create(CultureInfo.InvariantCulture, $"{running} agent sessions are running, but none on this board");
 }

@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Wall;
 internal sealed partial class LiveWallViewModel
 {
     /// <summary>
-    /// Refreshes the Wall's live panes from `/sindri/agents`:
+    /// Refreshes the Wall's live panes from `/sindri/agents`. <paramref name="running"/> is every live session, on this board or not.
     /// - Existing panes keep their pinned slot numbers in place (never reordering live while typing).
     /// - On initial load (`!_initialSorted`), `Waiting first` places `asking` sessions at slots 1..K.
     /// - Opens live WebSockets for up to <see cref="MaxLiveStreams"/> (12) panes while Wall is shown.
@@ -14,7 +14,9 @@ internal sealed partial class LiveWallViewModel
     internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl, int running = 0)
     {
         ArgumentNullException.ThrowIfNull(sessions);
-        _ = running;
+        (EmptyTitle, EmptyText) = running > 0
+            ? (Labels.WallElsewhereTitle(running), Labels.WallElsewhereText)
+            : (Labels.WallEmptyTitle, Labels.WallEmptyText);
         _apiUrl = apiUrl;
         var byRef = sessions.ToDictionary(static s => s.Ref, StringComparer.Ordinal);
         RemoveEnded(byRef);
