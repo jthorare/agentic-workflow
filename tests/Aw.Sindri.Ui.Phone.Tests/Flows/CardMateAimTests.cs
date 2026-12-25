@@ -68,16 +68,21 @@ public sealed class CardMateAimTests : IDisposable
         Assert.Equal((_sindri.Sent[0], string.Empty), (_sindri.Sent[1], _talk.Draft));
     }
 
-    // why: Sindri looks a known id up before it compares the target, so "stale_target" on the same request proves that the first try never arrived
-    [Fact]
-    public async Task A_lost_reply_whose_agent_is_gone_is_settled_and_then_asks_before_it_goes_to_the_cards_agent()
+    // why: Sindri looks a known id up before any of these answers, so each of them on the same request proves that the first try never arrived.
+    // The first is what main answers when the live agent has ended; the others come from the write of the reply.
+    [Theory]
+    [InlineData("No agent of this card is running.", "No agent of this card is running.")]
+    [InlineData("stale_target", "Nothing was sent, because another agent or question took over on this card. Check your text and send it again.")]
+    [InlineData("stale_card", "Nothing was sent, because the card changed in the meantime. Send it again.")]
+    [InlineData("target_busy", "Nothing was sent, because another reply is on its way to the agent. Send yours after it.")]
+    public async Task A_lost_reply_that_Sindri_never_took_is_settled_and_then_asks_before_it_goes_to_the_cards_agent(string detail, string words)
     {
         await LoseReply();
-        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", detail), HttpStatusCode.BadRequest);
         _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
 
         await Send();
-        Assert.Equal((Typed, "Nothing was sent, because another agent or question took over on this card. Check your text and send it again."), (_talk.Draft, _talk.Note));
+        Assert.Equal((Typed, words), (_talk.Draft, _talk.Note));
         await Send();
         Assert.Equal((Typed, CardLabels.TapAgain), (_talk.Draft, _talk.Note));
         await Send();
@@ -85,6 +90,36 @@ public sealed class CardMateAimTests : IDisposable
         Assert.Equal((string[])[SeatJson.Reply, SeatJson.Reply, SeatJson.Wake], Posts(), StringComparer.Ordinal);
         Assert.DoesNotContain(ReplyId(), _sindri.Sent[2], StringComparison.Ordinal);
         Assert.Empty(_talk.Draft);
+    }
+
+    // why: the same id is being saved right now, so its fate is open
+    [Fact]
+    public async Task A_lost_reply_that_Sindri_is_saving_right_now_keeps_its_id()
+    {
+        await LoseReply();
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", "reply_conflict: this reply id was used for another reply; nothing was sent"), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
+
+        await Send();
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Reply, SeatJson.Reply, SeatJson.Reply], Posts(), StringComparer.Ordinal);
+        Assert.Equal((Typed, _sindri.Sent[0], _sindri.Sent[0]), (_talk.Draft, _sindri.Sent[1], _sindri.Sent[2]));
+    }
+
+    // Any other code says nothing about the id: a refused sign-in, Sindri not ready, a card it can't find.
+    [Fact]
+    public async Task A_lost_reply_refused_under_another_code_keeps_its_id()
+    {
+        await LoseReply();
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-API-010"), HttpStatusCode.ServiceUnavailable);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
+
+        await Send();
+        await Send();
+
+        Assert.Equal((Typed, _sindri.Sent[0], _sindri.Sent[0]), (_talk.Draft, _sindri.Sent[1], _sindri.Sent[2]));
+        Assert.DoesNotContain(SeatJson.Wake, _sindri.Calls, StringComparer.Ordinal);
     }
 
     [Fact]
