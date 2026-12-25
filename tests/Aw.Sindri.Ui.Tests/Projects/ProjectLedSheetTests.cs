@@ -52,7 +52,7 @@ public sealed class ProjectLedSheetTests
 
         var sheet = await _f.Opened(ProjectSheetFixture.Led, Token);
 
-        Assert.Equal(["acme/api:feat/login", ItemA], sheet.Sources);
+        Assert.Equal(["acme/api:feat/login", ItemA], sheet.Sources.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal(Labels.OpenIn("Linear"), sheet.Links[0].Text);
         Assert.Equal((null, true, false), (sheet.OriginChip, sheet.CanHide, sheet.CanRemove));
     }
