@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Skills;
@@ -19,9 +20,34 @@ internal sealed partial class BoardRunOutcomes
             return noCode.Error;
         }
 
-        return noCode.Value
-            ? new Outcome(BoardAutoMoveReasons.DoneWithoutCode)
+        if (noCode.Value)
+        {
+            return new Outcome(BoardAutoMoveReasons.DoneWithoutCode);
+        }
+
+        var said = await Said(run, cancellationToken).ConfigureAwait(false);
+        if (said.IsError)
+        {
+            return said.Error;
+        }
+
+        return said.Value is { } outcome && !outcome.SaysDone()
+            ? new Outcome(BoardAutoMoveReasons.NotDone)
             : await Move(run, started, cancellationToken).ConfigureAwait(false);
+    }
+
+    // how the run says it ended, read as the run page reads it; null for a run that doesn't say
+    private async ValueTask<Result<RunOutcome?>> Said(WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var found = await runs.Get(run, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var revision = await workflows.GetRevision(found.Value.WorkflowId, found.Value.Revision, cancellationToken).ConfigureAwait(false);
+        var nodes = await runs.NodeRuns(run, cancellationToken).ConfigureAwait(false);
+        return nodes.IsError ? nodes.Error : Results.Success<RunOutcome?>(RunOutcomes.Of(revision.IsError ? null : revision.Value.Spec, nodes.Value));
     }
 
     // why: a called workflow's 'done' published nothing either, so its caller's card must not move as if code shipped

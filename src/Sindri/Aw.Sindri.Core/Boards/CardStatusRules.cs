@@ -62,24 +62,42 @@ public static class CardStatusRules
     }
 
     // rows 8 to 11: nothing runs and nothing waits
-    private static CardStatus Resting(CardFacts facts)
+    private static CardStatus Resting(CardFacts facts) => facts.Finished ? Finished(facts) : AfterLastRun(facts.Run);
+
+    private static CardStatus Finished(CardFacts facts) => facts switch
     {
-        if (facts.Finished)
+        { Shipped: true } => New(CardStatusWord.Shipped, CardStatusTone.Ok, "Shipped", since: null),
+        { Merged: true } => New(CardStatusWord.Merged, CardStatusTone.Quiet, "Merged · not shipped yet", since: null),
+        _ => New(CardStatusWord.Done, CardStatusTone.Quiet, "Done", since: null),
+    };
+
+    private static CardStatus AfterLastRun(BoardCardRunSummary? run)
+    {
+        if (run is null)
         {
-            return facts switch
-            {
-                { Shipped: true } => New(CardStatusWord.Shipped, CardStatusTone.Ok, "Shipped", since: null),
-                { Merged: true } => New(CardStatusWord.Merged, CardStatusTone.Quiet, "Merged · not shipped yet", since: null),
-                _ => New(CardStatusWord.Done, CardStatusTone.Quiet, "Done", since: null),
-            };
+            return New(CardStatusWord.Idle, CardStatusTone.Quiet, "Idle", since: null);
         }
 
-        if (facts.Run is { } failed && Is(failed, WorkflowRunStatus.Failed))
+        if (Is(run, WorkflowRunStatus.Failed))
         {
-            return New(CardStatusWord.Stopped, CardStatusTone.Failed, $"Stopped · {failed.CurrentStepTitle ?? failed.Workflow} failed", failed.EndedAt);
+            return New(CardStatusWord.Stopped, CardStatusTone.Failed, $"Stopped · {run.CurrentStepTitle ?? run.Workflow} failed", run.EndedAt);
         }
 
-        return New(CardStatusWord.Idle, CardStatusTone.Quiet, facts.Run is { } last ? $"Idle · last: {LastStep(last)}, {Ended(last)}" : "Idle", facts.Run?.EndedAt);
+        return Is(run, WorkflowRunStatus.Succeeded) && run.Outcome is { } said && !said.SaysDone()
+            ? NotDone(said, run.EndedAt)
+            : New(CardStatusWord.Idle, CardStatusTone.Quiet, $"Idle · last: {LastStep(run)}, {Ended(run)}", run.EndedAt);
+    }
+
+    // why: the run succeeded as a run, so the card is neither red nor done; it says what the run said
+    private static CardStatus NotDone(RunOutcome said, DateTimeOffset? ended)
+    {
+        if (string.Equals(said.Kind, "stopped", StringComparison.Ordinal))
+        {
+            return New(CardStatusWord.Stopped, CardStatusTone.Quiet, $"Stopped · {said.Text}", ended);
+        }
+
+        var lead = string.Equals(said.Kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended";
+        return New(CardStatusWord.Idle, CardStatusTone.Quiet, $"{lead} · {said.Text}", ended);
     }
 
     // why: the step says more on the card than the question, which the panel shows in full; with no step, the question is the line

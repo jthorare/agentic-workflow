@@ -41,6 +41,9 @@ internal sealed record BoardCardRunSummaryView(
     BoardCardLockWaitView? LockWait = null,
     bool BeforeDone = false)
 {
+    /// <summary>How the run says it ended, or null when it doesn't say or the Sindri is older than the field.</summary>
+    public RunOutcomeView? Outcome { get; init; }
+
     /// <summary>The current step's recovery, or null when there is none or the Sindri is older than the field.</summary>
     public StepRecoveryView? Recovery { get; init; }
 }

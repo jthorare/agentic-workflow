@@ -213,4 +213,15 @@ internal static partial class Labels
         "CURSOR" => "Cursor",
         _ => provider.Trim(),
     };
+
+    /// <summary>The chip of a run that succeeded and says the work was not done.</summary>
+    internal static string BoardRunEnded(string kind, string workflow)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return $"■ Stopped {workflow}";
+        }
+
+        return string.Equals(kind, "nothing", StringComparison.Ordinal) ? $"○ Nothing to do · {workflow}" : $"○ Ended {workflow}";
+    }
 }

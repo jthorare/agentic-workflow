@@ -54,6 +54,25 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(BoardAutoMoveReasons.DoneWithoutCode, shown.AutoMove?.Reason);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("stopped", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("nothing", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("later", "In Progress", BoardAutoMoveReasons.NotDone)]
+    [InlineData("done", "In Review", BoardAutoMoveReasons.Moved)]
+    public async Task Only_a_run_that_says_done_or_nothing_at_all_moves_the_card(string kind, string column, string reason)
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await rig.Runs.RecordNodeRun(new NodeRun(run, NodeId.From("ended"), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+
+        _ = await rig.Outcomes.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.Equal(column, (await rig.Harness.Detail(card.Id)).Card.Column);
+        Assert.Equal(reason, (await Decision(rig, run))?.Reason);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_run_that_ended_before_a_restart_moves_its_card_once_in_the_pass_after_it()
     {
