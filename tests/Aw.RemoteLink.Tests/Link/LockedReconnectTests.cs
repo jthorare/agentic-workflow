@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
 
 namespace Aw.RemoteLink.Tests.Link;
@@ -65,9 +66,32 @@ public sealed class LockedReconnectTests
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting, times: 3);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
+        Assert.True(f.Link.State.KeyUnusable);
         f.Rig.Secrets.Refuses = false;
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    // why: the dial that follows can take long, and the phone's key is no longer what stands in its way
+    [Fact]
+    public async Task A_key_that_reads_again_is_no_longer_blamed_while_the_dial_runs()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Rig.Secrets.Refuses = true;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 2);
+        Assert.True(f.Link.State.KeyUnusable);
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+        var dialling = f.Rig.Gate.Reached(FakeStep.Open);
+        f.Rig.Secrets.Refuses = false;
+
+        await f.Until(() => dialling.IsCompleted);
+        await dialling;
+
+        Assert.Equal((LinkPhase.Reconnecting, false), (f.Link.State.Phase, f.Link.State.KeyUnusable));
+        f.Rig.Gate.Release(FakeStep.Open);
         _ = await f.Link.Disconnect();
     }
 
@@ -88,6 +112,8 @@ public sealed class LockedReconnectTests
         await f.UntilPhase(LinkPhase.Failed);
 
         Assert.Equal(LinkFailure.ConnectionLost, f.Link.State.Failure);
+        Assert.Null(f.Link.State.LastTry);   // the phone's own trouble, not a kind of failure to reach the computer
+        Assert.True(f.Link.State.KeyUnusable);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(30), f.Rig.Observer.Times[^1] - dropped);
 
