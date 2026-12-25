@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Text;
@@ -21,7 +22,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="pulls">Pushes, finds and opens, with the credential the forge port holds.</param>
 /// <param name="scan">The secret scan of the outgoing commits.</param>
 /// <param name="scrubber">Redacts the title and the body before they leave.</param>
-internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips tips, IForgeRepos forgeRepos, IPullRequests pulls, IPushScan scan, ITextScrubber scrubber) : IDraftPullPort
+/// <param name="runs">Reads which run a run was started again from.</param>
+internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips tips, IForgeRepos forgeRepos, IPullRequests pulls, IPushScan scan, ITextScrubber scrubber, IWorkflowRunStore runs) : IDraftPullPort
 {
     private sealed record Outgoing(string Checkout, PullRepo Repo, string Remote, string Sha);
 
@@ -33,6 +35,7 @@ internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips 
     public async ValueTask<Result<DraftPullMade>> Publish(DraftPullAsk ask, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ask);
+        _ = runs;
         var source = await Source(ask, cancellationToken).ConfigureAwait(false);
         if (source.IsError)
         {

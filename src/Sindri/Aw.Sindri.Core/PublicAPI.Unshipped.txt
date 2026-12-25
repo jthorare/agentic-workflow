@@ -8558,7 +8558,8 @@ Aw.Sindri.Core.Checks.CheckRun.TimedOut.init -> void
 Aw.Sindri.Core.Checks.IBranchChanges
 Aw.Sindri.Core.Checks.IBranchChanges.Between(string! worktree, string! baseSha, string! head, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Checks.BranchChanges!>!>
 Aw.Sindri.Core.Checks.IOutgoingCommits
-Aw.Sindri.Core.Checks.IOutgoingCommits.NotOnRemote(string! repo, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Checks.OutgoingCommit!>!>!>
+Aw.Sindri.Core.Checks.IOutgoingCommits.NotOnRemote(string! repo, string! sha, string? remoteSha, string? remote, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Checks.OutgoingCommit!>!>!>
+Aw.Sindri.Core.Checks.IOutgoingCommits.Message(string! repo, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>>
 Aw.Sindri.Core.Checks.OutgoingCommit
 Aw.Sindri.Core.Checks.OutgoingCommit.<Clone>$() -> Aw.Sindri.Core.Checks.OutgoingCommit!
 Aw.Sindri.Core.Checks.OutgoingCommit.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<string!>! Parents) -> void

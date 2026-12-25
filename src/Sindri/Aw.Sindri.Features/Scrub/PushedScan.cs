@@ -65,7 +65,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
                 return SindriErrors.ScrubPushUnreadable.With("a pushed ref is not <sha> or <sha>:<remote sha> with full commit ids");
             }
 
-            var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, cancellationToken).ConfigureAwait(false);
+            var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, remote: null, cancellationToken).ConfigureAwait(false);
             if (missing.IsError)
             {
                 return missing.Error;

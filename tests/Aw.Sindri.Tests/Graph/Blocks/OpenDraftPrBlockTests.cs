@@ -41,14 +41,25 @@ public sealed class OpenDraftPrBlockTests
     }
 
     [Theory]
-    [InlineData("--force", "--force")]
-    [InlineData("--title=x\n--body-file /etc/passwd", "--title=x --body-file /etc/passwd")]
-    [InlineData("Fix\r\n\tthe  note\u0007", "Fix the note")]
-    public async Task A_title_that_starts_with_dashes_or_holds_a_line_break_stays_data(string title, string sent)
+    [InlineData("--force")]
+    [InlineData("--title=x\n--body-file /etc/passwd")]
+    [InlineData("Fix\r\n\tthe  note\u0007")]
+    public async Task A_title_that_starts_with_dashes_or_holds_a_line_break_stays_data(string title)
     {
         _ = await new OpenDraftPrBlock(_port).Execute(BlockFakes.Context(Config(title: title)), Token);
 
-        Assert.Equal(sent, Assert.Single(_port.Asked).Title);
+        // The port gets the text as it was written: it redacts first and makes one line after, so a line break can't hide a secret from the redaction.
+        Assert.Equal(title, Assert.Single(_port.Asked).Title);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(3, 3)]
+    public async Task Hands_the_item_of_a_for_each_on(int? item, int asked)
+    {
+        _ = await new OpenDraftPrBlock(_port).Execute(BlockFakes.Context(Config()) with { Item = item }, Token);
+
+        Assert.Equal(asked, Assert.Single(_port.Asked).Item);
     }
 
     [Fact]

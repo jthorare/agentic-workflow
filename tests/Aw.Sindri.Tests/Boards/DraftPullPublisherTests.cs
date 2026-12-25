@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -5,10 +6,12 @@ using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing.Forge;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -31,6 +34,7 @@ public sealed class DraftPullPublisherTests
     private readonly FakePullRequests _forge = new(["github.com"]);
     private readonly Tips _tips = new();
     private readonly Scan _scan = new();
+    private readonly InMemoryWorkflowRunStore _runs = new(TimeProvider.System);
     private bool _allowPush = true;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -43,7 +47,7 @@ public sealed class DraftPullPublisherTests
     private DraftPullPublisher Publisher() => new(
         new Approved(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", Checkout), new RepoEntry("web", "/co/web")],
             Sandbox: new SandboxSettings(Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["api"] = new(AllowPush: _allowPush) }))),
-        _tips, new Origins(), _forge, _scan, new ReplacingScrubber("hunter2", "[redacted]"));
+        _tips, new Origins(), _forge, _scan, new ReplacingScrubber("hunter2", "[redacted]"), _runs);
 
     [Fact]
     public async Task Pushes_the_steps_own_branch_to_the_cards_branch_and_opens_one_draft()
@@ -194,6 +198,101 @@ public sealed class DraftPullPublisherTests
         Assert.DoesNotContain("hun", title, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Fix\r\n\tthe  note\u0007", "Fix the note")]
+    [InlineData("--title=x\n--body-file /etc/passwd", "--title=x --body-file /etc/passwd")]
+    [InlineData("Fix hunter2\nnow", "Fix [redacted] now")]
+    public async Task A_title_is_redacted_first_and_made_one_line_after(string title, string sent)
+    {
+        _ = await Publisher().Publish(_ask with { Title = title }, Token);
+
+        Assert.Equal(sent, Assert.Single(_forge.Opened).Title);
+    }
+
+    [Fact]
+    public async Task A_run_again_from_the_publishing_step_finds_the_branch_of_the_run_that_made_the_commit()
+    {
+        _ = await Rerun("card-plan-build@9:16", of: "card-plan-build@9:15", fromNode: "publish");
+        var third = await Rerun("card-plan-build@9:17", of: "card-plan-build@9:16", fromNode: "publish");
+
+        var made = await Publisher().Publish(_ask with { Run = third }, Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
+        Assert.Equal(_tip, Assert.Single(_forge.Pushed).Sha);
+    }
+
+    [Fact]
+    public async Task A_continued_run_of_the_agent_step_finds_the_branch_that_the_step_carried_on()
+    {
+        // 9:15 made the branch; 9:16 continued the step on it and failed; 9:17 continues it again. No run after 9:15 has a branch of its own.
+        var run = await Rerun("card-plan-build@9:17", of: "card-plan-build@9:16", fromNode: "build", origin: "card-plan-build@9:15");
+
+        var made = await Publisher().Publish(_ask with { Run = run }, Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
+        Assert.Equal(_tip, Assert.Single(_forge.Pushed).Sha);
+    }
+
+    [Fact]
+    public async Task A_run_again_from_the_agent_step_sends_the_new_runs_own_branch()
+    {
+        var run = await Rerun("card-plan-build@9:16", of: "card-plan-build@9:15", fromNode: "build");
+        _tips.Branches[(Checkout, "wf/card-plan-build/9-16-build/work")] = _older;
+
+        _ = await Publisher().Publish(_ask with { Run = run }, Token);
+
+        Assert.Equal(_older, Assert.Single(_forge.Pushed).Sha);
+    }
+
+    [Fact]
+    public async Task Inside_a_for_each_the_branch_of_the_same_item_goes_out()
+    {
+        _tips.Branches.Clear();
+        _tips.Branches[(Checkout, "wf/card-plan-build/9-15-build-2/work")] = _older;
+
+        var made = await Publisher().Publish(_ask with { Item = 2 }, Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
+        Assert.Equal(_older, Assert.Single(_forge.Pushed).Sha);
+    }
+
+    [Fact]
+    public async Task Inside_a_for_each_a_step_from_before_the_loop_is_still_found()
+    {
+        var made = await Publisher().Publish(_ask with { Item = 2 }, Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
+        Assert.Equal(_tip, Assert.Single(_forge.Pushed).Sha);
+    }
+
+    [Fact]
+    public async Task A_step_without_a_commit_is_refused_before_the_push()
+    {
+        _ = _tips.OnOrigin.Add((_tip, "main"));
+
+        var made = await Publisher().Publish(_ask, Token);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, made.Error.Code);
+        Assert.Contains("made no commit", made.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_forge.Pushed);
+        Assert.Empty(_scan.Asked);
+        Assert.Empty(_forge.Opened);
+    }
+
+    private async Task<WorkflowRunId> Rerun(string id, string of, string fromNode, string? origin = null)
+    {
+        var trigger = new JsonObject { ["kind"] = "rerun", ["of"] = of, ["fromNode"] = fromNode };
+        if (origin is not null)
+        {
+            trigger["continue"] = new JsonObject { ["origin"] = origin, ["previous"] = "failed" };
+        }
+
+        var run = WorkflowRunId.From(id);
+        var at = DateTimeOffset.UnixEpoch;
+        _ = (await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('0', 32)), 9, trigger.ToJsonString(), WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, at, EndedAt: null), Token)).Value;
+        return run;
+    }
+
     private sealed class Approved(SindriProfile profile) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
@@ -213,7 +312,11 @@ public sealed class DraftPullPublisherTests
 
         public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken) => ValueTask.FromResult(Branches.GetValueOrDefault((checkout, branch)));
 
+        public HashSet<(string Sha, string Branch)> OnOrigin { get; } = [];
+
         public ValueTask<bool> Contains(string checkout, string tip, string ancestor, CancellationToken cancellationToken) => ValueTask.FromResult(Ancestors.Contains((tip, ancestor)));
+
+        public ValueTask<bool> OnRemoteBranch(string checkout, string sha, string branch, CancellationToken cancellationToken) => ValueTask.FromResult(OnOrigin.Contains((sha, branch)));
     }
 
     private sealed class Scan : IPushScan

@@ -357,6 +357,8 @@ Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Title.init -> void
 Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Body.get -> string!
 Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Body.init -> void
+Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Item.get -> int
+Aw.Sindri.Core.Graph.Blocks.DraftPullAsk.Item.init -> void
 Aw.Sindri.Core.Graph.Blocks.DraftPullMade
 Aw.Sindri.Core.Graph.Blocks.DraftPullMade.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.DraftPullMade!
 Aw.Sindri.Core.Graph.Blocks.DraftPullMade.DraftPullMade(string! Link, int Number, string! Branch, string! Sha, string! Outcome) -> void
@@ -402,6 +404,7 @@ static Aw.Sindri.Core.Graph.Blocks.GraphFence.DraftPull(Aw.Sindri.Core.Graph.Blo
 Aw.Sindri.Core.Forge.IBranchTips
 Aw.Sindri.Core.Forge.IBranchTips.Tip(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Forge.IBranchTips.Contains(string! checkout, string! tip, string! ancestor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Forge.IBranchTips.OnRemoteBranch(string! checkout, string! sha, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Checks.IPushScan
 Aw.Sindri.Core.Checks.IPushScan.Outgoing(string! checkout, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static Aw.Sindri.Core.Graph.Blocks.OpenDraftPrBlock.Cut(string! title) -> string!

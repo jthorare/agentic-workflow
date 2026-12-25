@@ -9,4 +9,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Card">The card the pull request is for; the remote branch and the marker are made from its id.</param>
 /// <param name="Title">The pull request's title. Untrusted text: a model or an issue wrote it.</param>
 /// <param name="Body">The pull request's body. Untrusted text.</param>
-public sealed record DraftPullAsk(WorkflowRunId Run, NodeId From, BoardCardId Card, string Title, string Body);
+public sealed record DraftPullAsk(WorkflowRunId Run, NodeId From, BoardCardId Card, string Title, string Body)
+{
+    /// <summary>The item of a 'for_each' the node runs for, counted from 1; 0 for a node that runs once. The step's branch carries the same number when the step is in the same loop.</summary>
+    public int Item { get; init; }
+}

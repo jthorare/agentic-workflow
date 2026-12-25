@@ -17,4 +17,12 @@ public interface IBranchTips
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>True when it does; false when it doesn't, when the checkout lacks one of them, or when git can't say.</returns>
     public ValueTask<bool> Contains(string checkout, string tip, string ancestor, CancellationToken cancellationToken);
+
+    /// <summary>Whether a branch of the checkout's remote 'origin', as the checkout last saw it, already holds a commit. A step that made no commit ends on such a commit.</summary>
+    /// <param name="checkout">The checkout's folder.</param>
+    /// <param name="sha">The commit.</param>
+    /// <param name="branch">The remote's branch name, without 'refs/remotes/origin/'.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when it does; false when it doesn't, when the checkout doesn't know that branch, or when git can't say.</returns>
+    public ValueTask<bool> OnRemoteBranch(string checkout, string sha, string branch, CancellationToken cancellationToken);
 }

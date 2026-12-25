@@ -30,5 +30,19 @@ internal sealed class GitBranchTips(IToolRunner runner) : IBranchTips
         return ValueTask.FromResult(run.Outcome == ToolOutcome.Exited && run.ExitCode == 0);
     }
 
+    public ValueTask<bool> OnRemoteBranch(string checkout, string sha, string branch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(checkout);
+        ArgumentNullException.ThrowIfNull(branch);
+        if (!IsSha(sha) || branch.Length == 0)
+        {
+            return ValueTask.FromResult(false);
+        }
+
+        // why the full ref name: a branch name from the forge is data, and behind 'refs/remotes/origin/' git can't read it as an option
+        var run = runner.Run("git", ["-C", checkout, "merge-base", "--is-ancestor", sha, "refs/remotes/origin/" + branch], _timeout, options: null, cancellationToken);
+        return ValueTask.FromResult(run.Outcome == ToolOutcome.Exited && run.ExitCode == 0);
+    }
+
     private static bool IsSha(string? value) => value is { Length: 40 or 64 } && value.All(char.IsAsciiHexDigit);
 }

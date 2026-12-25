@@ -5,7 +5,7 @@ using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Forge;
 
-/// <summary>The git reads of 'open_draft_pr' (issue 6266) in a temporary repository: a branch's commit, and whether a commit contains another.</summary>
+/// <summary>The git reads of 'open_draft_pr' (issue 6266) in a temporary repository: a branch's commit, whether a commit contains another, and whether origin's branch already holds one.</summary>
 [Lane(TestLane.Integration)]
 public sealed class GitBranchTipsTests
 {
@@ -37,5 +37,21 @@ public sealed class GitBranchTipsTests
         Assert.False(await tips.Contains(repo.Path, older, newer, Token));
         Assert.False(await tips.Contains(repo.Path, newer, new string('c', 40), Token));
         Assert.False(await tips.Contains(repo.Path, newer, "--all", Token));
+    }
+
+    [Fact]
+    public async Task Says_whether_a_branch_of_origin_already_holds_a_commit()
+    {
+        using var repo = await TempGitRepo.Create(commits: 2);
+        var newer = await repo.Git("rev-parse", "HEAD");
+        var older = await repo.Git("rev-parse", "HEAD~1");
+        _ = await repo.Git("update-ref", "refs/remotes/origin/main", older);
+        var tips = new GitBranchTips(new ProcessToolRunner());
+
+        Assert.True(await tips.OnRemoteBranch(repo.Path, older, "main", Token));
+        Assert.False(await tips.OnRemoteBranch(repo.Path, newer, "main", Token));
+        Assert.False(await tips.OnRemoteBranch(repo.Path, older, "trunk", Token));
+        Assert.False(await tips.OnRemoteBranch(repo.Path, older, "--all", Token));
+        Assert.False(await tips.OnRemoteBranch(repo.Path, "HEAD", "main", Token));
     }
 }
