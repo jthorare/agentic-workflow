@@ -35,8 +35,8 @@ public sealed class GraphRunLatencyTests : IDisposable
     private const int Runs = 10;
 
     // what one manual -> notify run costs, whatever the load: the least over the runs, so one retried task doesn't count
-    private const int WorkflowTasks = -1;
-    private const int Activities = -1;
+    private const int WorkflowTasks = 3;
+    private const int Activities = 2;
 
     // why: above one runnable task per processor a run waits for its turn, and its time says how busy the computer is, not how slow the code is
     private const double BusyLoadPerCore = 1.0;

@@ -47,28 +47,39 @@ internal sealed class GraphRunStepTimes
         _at[e.EventId] = now;
         _first ??= now;
         _last = now;
-        switch (e.EventType)
+        AddWorkflowTask(e, now);
+        AddActivity(e, now);
+    }
+
+    private void AddWorkflowTask(HistoryEvent e, DateTimeOffset now)
+    {
+        if (e.EventType == EventType.WorkflowTaskScheduled)
         {
-            case EventType.WorkflowTaskScheduled:
-                WorkflowTasks++;
-                break;
-            case EventType.WorkflowTaskStarted:
-                TaskWait += Since(e.WorkflowTaskStartedEventAttributes?.ScheduledEventId, now);
-                break;
-            case EventType.WorkflowTaskCompleted:
-                TaskRun += Since(e.WorkflowTaskCompletedEventAttributes?.StartedEventId, now);
-                break;
-            case EventType.ActivityTaskScheduled:
-                Activities++;
-                break;
-            case EventType.ActivityTaskStarted:
-                ActivityWait += Since(e.ActivityTaskStartedEventAttributes?.ScheduledEventId, now);
-                break;
-            case EventType.ActivityTaskCompleted:
-                ActivityRun += Since(e.ActivityTaskCompletedEventAttributes?.StartedEventId, now);
-                break;
-            default:
-                break;
+            WorkflowTasks++;
+        }
+        else if (e.EventType == EventType.WorkflowTaskStarted)
+        {
+            TaskWait += Since(e.WorkflowTaskStartedEventAttributes?.ScheduledEventId, now);
+        }
+        else if (e.EventType == EventType.WorkflowTaskCompleted)
+        {
+            TaskRun += Since(e.WorkflowTaskCompletedEventAttributes?.StartedEventId, now);
+        }
+    }
+
+    private void AddActivity(HistoryEvent e, DateTimeOffset now)
+    {
+        if (e.EventType == EventType.ActivityTaskScheduled)
+        {
+            Activities++;
+        }
+        else if (e.EventType == EventType.ActivityTaskStarted)
+        {
+            ActivityWait += Since(e.ActivityTaskStartedEventAttributes?.ScheduledEventId, now);
+        }
+        else if (e.EventType == EventType.ActivityTaskCompleted)
+        {
+            ActivityRun += Since(e.ActivityTaskCompletedEventAttributes?.StartedEventId, now);
         }
     }
 
