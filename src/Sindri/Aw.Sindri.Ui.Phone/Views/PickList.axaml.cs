@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -99,9 +100,16 @@ internal sealed partial class PickList : UserControl
     private static void BringUp(Control view, ListDetail? panes) => Dispatcher.UIThread.Post(
         () =>
         {
-            if (panes is not null)
+            if (panes is not null && Place(view, panes) is { } place)
             {
-                Place(view, panes)?.BringIntoView();
+                // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
+                // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
+                if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && page.Extent.Height > page.Viewport.Height)
+                {
+                    page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
+                }
+
+                place.BringIntoView();
             }
         },
         DispatcherPriority.Background);
