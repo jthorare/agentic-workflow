@@ -28,11 +28,13 @@ public static class NeedsYouRowIds
     /// <returns>The id.</returns>
     public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-notify:{run.Value}:{node.Value}");
 
-    /// <summary>The row id of an agent node's waiting line (issue 6245): apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
+    /// <summary>The row id of an agent node's waiting line (issue 6245), one per item inside a loop: apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
     /// <param name="run">The run.</param>
     /// <param name="node">The node.</param>
+    /// <param name="item">The 'for_each' item the agent works on, counted from 1; 0 outside a loop, whose id has no item part.</param>
     /// <returns>The id.</returns>
-    public static NeedsYouRowId WorkflowWaiting(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-waiting:{run.Value}:{node.Value}");
+    public static NeedsYouRowId WorkflowWaiting(WorkflowRunId run, NodeId node, int item = 0) =>
+        NeedsYouRowId.From($"workflow-waiting:{run.Value}:{node.Value}" + (item > 0 ? ":" + item.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty));
 
     /// <summary>The row id of a failed run: one row per run.</summary>
     /// <param name="run">The run.</param>

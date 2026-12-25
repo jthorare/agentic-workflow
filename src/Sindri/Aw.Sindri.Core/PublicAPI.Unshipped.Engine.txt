@@ -214,7 +214,7 @@ Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.get -> int
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.init -> void
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
-static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int item = 0) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
 Aw.Sindri.Core.Launch.ISlotWaits
 Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
