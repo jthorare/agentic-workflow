@@ -185,13 +185,14 @@ public sealed class ProjectSheetCountsTests
         shell.Navigate(new DeepLink(DeepLinkKind.Project, Subject(Led)));
         await Until(() => shell.ProjectSheet.IsShown, Token);
         shell.ProjectSheet.BeginEdit();
+        var saved = shell.ProjectSheet.EditNotes;
         shell.ProjectSheet.EditNotes = "half a sentence";
 
         await shell.ProjectSheet.OpenIssues(Token);
 
         Assert.Equal((true, "half a sentence"), (shell.IsSheetOpen, shell.ProjectSheet.EditNotes));
         Assert.DoesNotContain(server.LinearQueries, q => string.Equals(q.Project, LedUuid, StringComparison.Ordinal));   // why: the Todo panel's 'From elsewhere' reads Linear on its own, at any time
-        shell.ProjectSheet.EditNotes = string.Empty;
+        shell.ProjectSheet.EditNotes = saved;   // why: the card has notes, so an emptied box still counts as typed
 
         await shell.ProjectSheet.OpenIssues(Token);
         await Until(() => server.LinearQueries.Any(q => string.Equals(q.Project, LedUuid, StringComparison.Ordinal)), Token);
