@@ -24,6 +24,8 @@ public sealed partial class LargestTextScrollTests
     // what the closed page shows of the list under the note
     private const double Strip = 100;
 
+    private const double Shorter = 150;
+
     [Theory]
     [InlineData(1.94)]
     [InlineData(2.35)]
@@ -35,17 +37,45 @@ public sealed partial class LargestTextScrollTests
         Assert.Equal("Title of DEC-3", Chosen(view));
     });
 
-    [Fact]
-    public Task A_scroll_of_the_list_by_hand_under_a_note_still_counts() => OnFoldedList(2.35, (window, view) =>
+    // why: the phone's own scroll after a fold, which picks the card in the strip, is not met headless (seen in the simulator). This is the rule
+    // it breaks. A scroll by hand can't be told from that one, so here it keeps the pick too.
+    [Theory]
+    [InlineData(1.94)]
+    [InlineData(2.35)]
+    [InlineData(Largest)]
+    public Task Under_a_note_at_the_top_of_a_long_page_a_scroll_of_the_list_picks_no_other_card(double text) => OnFoldedList(text, (window, view) =>
     {
-        var list = view.GetVisualDescendants().OfType<ItemsControl>().Single(static i => string.Equals(i.Name, "Stacked", StringComparison.Ordinal))
-            .GetVisualAncestors().OfType<ScrollViewer>().First();
-        Turn(window, Seen(list, window).Center, 1, () => list.Offset.Y <= Edge);
+        ScrollListToItsStart(window, view);
+
+        Resize(window, open: true);
+
+        Assert.Equal("Title of DEC-3", Chosen(view));
+    });
+
+    [Fact]
+    public Task A_scroll_of_the_list_by_hand_past_the_note_still_counts() => OnFoldedList(2.35, (window, view) =>
+    {
+        var page = view.GetVisualDescendants().OfType<PageScroll>().Single();
+        Turn(window, new Point(window.Width / 2, window.Height / 2), -1, () => page.Offset.Y >= page.Extent.Height - page.Viewport.Height - Edge);
+        // why: low enough that the list at its start no longer shows the picked card
+        window.Height -= Shorter;
+        Settle();
+        ScrollListToItsStart(window, view);
 
         Resize(window, open: true);
 
         Assert.Equal("Title of DEC-1", Chosen(view));
     });
+
+    private static ScrollViewer ListOf(Control view) =>
+        view.GetVisualDescendants().OfType<ItemsControl>().Single(static i => string.Equals(i.Name, "Stacked", StringComparison.Ordinal))
+            .GetVisualAncestors().OfType<ScrollViewer>().First();
+
+    private static void ScrollListToItsStart(Window window, NeedsYouView view)
+    {
+        var list = ListOf(view);
+        Turn(window, Seen(list, window).Center, 1, () => list.Offset.Y <= Edge);
+    }
 
     private static string Chosen(Control view) =>
         ((ListRow)view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is ListRow { IsOn: true }).DataContext!).Title;
