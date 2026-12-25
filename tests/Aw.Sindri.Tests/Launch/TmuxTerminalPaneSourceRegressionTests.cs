@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -213,6 +214,32 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("")]    // tmux answers with no number
+    [InlineData("?")]   // and fails: the script exits with the file's length
+    public async Task Nothing_is_sent_while_tmux_does_not_say_which_server_answers(string answer)
+    {
+        var logPath = Path.Combine(_scratch, "unclear.log");
+        var pane = await OpenFakePane(logPath);
+        Assert.True((await pane.Resize(new HostSize(100, 30), Token)).IsSuccess);
+        await File.WriteAllTextAsync(logPath + ".unclear", answer, Token);
+        await File.WriteAllTextAsync(logPath, string.Empty, Token);
+
+        Result<Unit>[] sent =
+        [
+            await pane.SendKey("Enter", Token),
+            await pane.SendText("a", Token),
+            await pane.Paste("b", Token),
+            await pane.Resize(new HostSize(90, 20), Token),
+        ];
+        await pane.DisposeAsync();   // puts the size back
+
+        Assert.All(sent, static result => Assert.Equal(SindriErrors.AgentPaneUnknown.Code, result.Match(static _ => string.Empty, static error => error.Code)));
+        var lines = await File.ReadAllLinesAsync(logPath, Token);
+        Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal) || line.Contains("-buffer -", StringComparison.Ordinal)
+            || line.Contains("resize-window", StringComparison.Ordinal) || line.Contains("set-option", StringComparison.Ordinal));
+    }
+
     private async ValueTask<IOpenTerminalPane> OpenFakePane(string logPath, string factsLine = "0 0 80 24 0 0 0 0 0 2000 12345")
     {
         var fakeTmux = CreateFakeTmux(logPath, factsLine);
@@ -255,6 +282,11 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "    ;;",
             "  *window_width*)",
             $"    if [ -f '{logPath}.size' ]; then echo \"$(cat '{logPath}.size') 12345\"; else echo '200 50 12345'; fi",
+            "    exit 0",
+            "    ;;",
+            "  *\" %1 #{pid} \"*)",   // which server answers
+            $"    if [ -f '{logPath}.unclear' ]; then cat '{logPath}.unclear'; exit $(wc -c < '{logPath}.unclear'); fi",
+            "    echo 12345",
             "    exit 0",
             "    ;;",
             "  *\" display-message \"*)",
