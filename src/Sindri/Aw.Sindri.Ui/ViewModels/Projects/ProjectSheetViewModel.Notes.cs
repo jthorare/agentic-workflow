@@ -62,7 +62,8 @@ internal sealed partial class ProjectSheetViewModel : ITypedSheet
         OnChanged(nameof(HasNotesPlace));
     }
 
-    bool ITypedSheet.HoldsTypedText => (IsEditing && !string.Equals(Form(), _openedForm, StringComparison.Ordinal))
+    bool ITypedSheet.HoldsTypedText => ReviewSettings.HasChanges
+        || (IsEditing && !string.Equals(Form(), _openedForm, StringComparison.Ordinal))
         || (NotesCard is { IsEditing: true } card && !string.Equals(card.Draft, card.NotesText, StringComparison.Ordinal));
 
     private string Form() => string.Join('\0', EditName, EditTarget, EditLinks, EditNotes, EditBranches, EditItems);

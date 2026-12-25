@@ -275,5 +275,6 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject, ITyped
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 
-    bool ITypedSheet.HoldsTypedText => IsOpen && Outcome is ReviewFixOutcome.None or ReviewFixOutcome.Failed && !string.Equals(Text, _prefill, StringComparison.Ordinal);
+    // why: a sheet that starts over while its send runs would drop the answer and arm Send again
+    bool ITypedSheet.HoldsTypedText => IsOpen && (IsSending || (Outcome is ReviewFixOutcome.None or ReviewFixOutcome.Failed && !string.Equals(Text, _prefill, StringComparison.Ordinal)));
 }

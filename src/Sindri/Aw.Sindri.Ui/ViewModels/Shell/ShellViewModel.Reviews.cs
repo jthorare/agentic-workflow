@@ -77,7 +77,8 @@ internal sealed partial class ShellViewModel
     {
         ReviewPage.FixRequested += (_, e) =>
         {
-            if (OpenSheet(DeepLink.FixTaskSheet) && Health.ApiUrl() is { } url)
+            // why: every finding shares one link, so OpenSheet takes a second ask for the same sheet and would not ask
+            if (!KeepsTypedSheet() && OpenSheet(DeepLink.FixTaskSheet) && Health.ApiUrl() is { } url)
             {
                 ReviewFix.Open(url, e);
             }

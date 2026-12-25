@@ -75,7 +75,7 @@ internal sealed partial class ShellViewModel
         if (link.Kind == DeepLinkKind.ProjectAdd)
         {
             GoTo(PageId.Projects);
-            OpenSheet(link);
+            _ = OpenSheet(link);
             return true;
         }
 
