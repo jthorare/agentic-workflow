@@ -24,8 +24,21 @@ public sealed record LinearProjectChange(
     public bool Overwrites(LinearProjectView now)
     {
         ArgumentNullException.ThrowIfNull(now);
-        return false;
+        return Seen is { } seen
+            && (Moved(Name, seen.Name, now.Name)
+                || MovedText(Description, seen.Description, now.Description)
+                || Moved(LeadId, seen.LeadId, now.LeadId)
+                || Moved(StartDate, seen.StartDate, now.StartDate)
+                || Moved(TargetDate, seen.TargetDate, now.TargetDate));
     }
+
+    // a field somebody else brought to the very value this change sends loses nothing
+    private static bool Moved<T>(LinearFieldChange<T> field, T seen, T now) =>
+        field.IsSet && !EqualityComparer<T>.Default.Equals(seen, now) && !EqualityComparer<T>.Default.Equals(field.Value, now);
+
+    // why: Linear answers a cleared description as ""
+    private static bool MovedText(LinearFieldChange<string?> field, string? seen, string? now) =>
+        field.IsSet && !string.Equals(seen ?? "", now ?? "", StringComparison.Ordinal) && !string.Equals(field.Value ?? "", now ?? "", StringComparison.Ordinal);
 
     /// <summary>True when no field is set: there is nothing to send.</summary>
     public bool IsEmpty => !(Name.IsSet || Description.IsSet || LeadId.IsSet || StartDate.IsSet || TargetDate.IsSet);

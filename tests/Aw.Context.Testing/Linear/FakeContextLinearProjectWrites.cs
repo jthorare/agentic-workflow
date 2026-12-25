@@ -177,6 +177,11 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
                 return ValueTask.FromResult<Result<LinearProjectWriteOutcome>>(Missing(id));
             }
 
+            if (call.Change?.Overwrites(project) == true)
+            {
+                return ValueTask.FromResult<Result<LinearProjectWriteOutcome>>(new LinearProjectWriteConflict(project));
+            }
+
             _calls.Add(call);
             return ValueTask.FromResult(_scripts.Count > 0 ? _scripts.Dequeue() : unscripted(project));
         }
