@@ -31,14 +31,13 @@ public sealed class BoardCardWakerTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        _ = rig.OnForge();
-        await rig.Agent(await rig.StageRun(card, "wait_ci"), "wait_ci");
+        await rig.Agent(await rig.StageRun(card, "build"), "build");
         await rig.PersonsAgent(card);
 
         _ = await rig.Red();
 
         var runs = await rig.Destination(card, automatic: true);
-        Assert.NotEqual(await rig.Destination(card, automatic: false), runs);
+        Assert.NotEqual(await rig.Destination(card, automatic: false), runs, StringComparer.Ordinal);
         Assert.Equal(runs, Assert.Single(rig.Replies.Sent).ExpectedTarget);
     }
 

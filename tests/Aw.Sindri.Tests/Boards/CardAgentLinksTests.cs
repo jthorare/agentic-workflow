@@ -27,7 +27,7 @@ public sealed class CardAgentLinksTests
     private static readonly AgentId _agent = AgentId.From("claude-code");
 
     private readonly Port _cards = new();
-    private readonly Log _log = new();
+    private readonly Lines _log = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -75,7 +75,7 @@ public sealed class CardAgentLinksTests
 
         await linking;
         Assert.Equal(2, _cards.Links.Count);
-        Assert.Empty(_log.Lines);
+        Assert.Empty(_log.Said);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class CardAgentLinksTests
         await Links(repo: null).Link(Run(Named, WorkflowRunMode.Live), Start(), Token);
 
         _ = Assert.Single(_cards.Links);
-        Assert.Contains(SindriErrors.CardHandsOff.Code, Assert.Single(_log.Lines), StringComparison.Ordinal);
+        Assert.Contains(SindriErrors.CardHandsOff.Code, Assert.Single(_log.Said), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class CardAgentLinksTests
 
         await links.Link(Run(Named, WorkflowRunMode.Live), Start(), Token);
 
-        _ = Assert.Single(_log.Lines);
+        _ = Assert.Single(_log.Said);
     }
 
     [Theory]
@@ -172,16 +172,16 @@ public sealed class CardAgentLinksTests
         }
     }
 
-    private sealed class Log : ILogger<CardAgentLinks>
+    private sealed class Lines : ILogger<CardAgentLinks>
     {
-        public List<string> Lines { get; } = [];
+        public List<string> Said { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Lines.Add(formatter(state, exception));
+        public void Log<TState>(LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Said.Add(formatter(state, exception));
     }
 }

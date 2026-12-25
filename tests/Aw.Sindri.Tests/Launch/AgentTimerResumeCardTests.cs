@@ -3,6 +3,7 @@ using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -12,7 +13,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
@@ -123,7 +123,7 @@ public sealed class AgentTimerResumeCardTests : IDisposable
         public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(launch == first
             ? new LaunchRow(
                 first, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started,
-                KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: Aw.Sindri.Core.Ids.SessionId.From("ses-1"), ReportedSessionId: null,
+                KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: SessionId.From("ses-1"), ReportedSessionId: null,
                 TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
                 new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep(), Sequence: 1)
             : null));

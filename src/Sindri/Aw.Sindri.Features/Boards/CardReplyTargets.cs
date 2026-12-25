@@ -155,6 +155,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
     // the newest live launch that one of these links names
     private static LaunchRow? Linked(List<LaunchRow> live, IEnumerable<BoardCardHistoryRow> links)
     {
+        // why: IsLink keeps only the lines that name a target
         var sessions = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
         return live.Find(l => CardSessionLinks.Names(l, sessions));
     }

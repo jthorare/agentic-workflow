@@ -244,7 +244,7 @@ public sealed class CardReplyServiceTests : IDisposable
         var w = await World.Start(_home.Path);
         var card = new OneCard("claude-code:" + LaunchSessionName.For(_launch));
 
-        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, Token);
+        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, automatic: false, Token);
 
         Assert.True(resolved.IsSuccess, resolved.IsError ? resolved.Error.Message : null);
     }
@@ -255,7 +255,7 @@ public sealed class CardReplyServiceTests : IDisposable
         var w = await World.Start(_home.Path);
         var card = new OneCard("claude-code:11111111-1111-4111-8111-111111111111");
 
-        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, Token);
+        var resolved = await w.Targets.Resolve((await card.Get(_card, Token)).Value!, automatic: false, Token);
 
         Assert.Contains("write in its terminal", resolved.Error.Message, StringComparison.Ordinal);
     }
@@ -305,7 +305,7 @@ public sealed class CardReplyServiceTests : IDisposable
             var row = new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch);
             var link = new BoardCardLinkView("session", session ?? ("claude-code/" + LaunchSessionName.For(_launch)), KnownInstants.Epoch, From: null, Primary: false);
             var runs = "claude-code/" + LaunchSessionName.For(_runLaunch);
-            return ValueTask.FromResult(Results.Success<BoardCardDetail?>(new BoardCardDetail(row, [link], [Linked(card, session ?? link.Reference, "human:cli", 2), Linked(card, runs, "service:workflow", 1)])));
+            return ValueTask.FromResult(Results.Success<BoardCardDetail?>(new BoardCardDetail(row, [link], session is null ? [Linked(card, link.Reference, "human:cli", 2), Linked(card, runs, "service:workflow", 1)] : [Linked(card, session, "human:cli", 2)])));
         }
 
         private static BoardCardHistoryRow Linked(BoardCardId card, string reference, string actor, long sequence) =>
