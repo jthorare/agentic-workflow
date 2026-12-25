@@ -43,7 +43,7 @@ internal static class BoardScenarios
 
         if (slug != "boards")
         {
-            return await BoardWriteScenarios.Answer(host, slug, ct);
+            return await BoardWriteScenarios.Answer(host, slug, scenario, ct);
         }
 
         await ViewScenarios.Approve(host, ct);

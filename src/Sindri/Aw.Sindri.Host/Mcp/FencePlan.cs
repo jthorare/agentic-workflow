@@ -55,13 +55,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("findings[].message"), new("findings[].fix"), new("findings[].field"), new("findings[].nodes[]"),
     ]);
 
-    /// <summary>workflow_runs: each run's failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
-    internal static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
+    /// <summary>workflow_runs: each run's subject (a card's title), failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
+    internal static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].subject"), new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
 
-    /// <summary>workflow_run_get: the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
+    /// <summary>workflow_run_get: the subject, the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
-        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
+        new("subject"), new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
         new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].raw"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
@@ -172,6 +172,10 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
 
     /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
     internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
+
+    /// <summary>POST /sindri/linear/projects/{project}/updates for a session: the update's text as Linear answered it.</summary>
+    internal static FencePlan LinearProjectUpdateWritten { get; } = new("sindri:linear", [new("update.body")]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
@@ -191,9 +195,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
         new("board.cards[].card.source.workspace"), new("board.cards[].card.notes"), new("board.cards[].card.priority"), new("board.cards[].card.due"), new("board.cards[].card.labels"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
-        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"),
+        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"), new("board.removed[].notes"), new("board.removed[].priority"), new("board.removed[].due"), new("board.removed[].labels"),
         new("board.removed[].reopened.reason"), new("board.removed[].reopened.revertPr"), new("board.removed[].conflicts[].target"), new("board.removed[].conflicts[].from"),
-        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
+        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"), new("board.saved[].notes"), new("board.saved[].priority"), new("board.saved[].due"), new("board.saved[].labels"),
         new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
@@ -202,6 +206,12 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("board.cards[].latestRun.recovery.reason"), new("board.cards[].latestRun.recovery.check.what"), new("board.cards[].latestRun.recovery.check.found"), new("board.cards[].latestRun.recovery.check.question"),
         new("board.cards[].latestRun.outcome.text"),
     ]);
+
+    /// <summary>GET /sindri/sessions for a fenced caller: the session titles, as GET /sindri/boards has them.</summary>
+    internal static FencePlan Sessions { get; } = new("sindri:session", [new("sessions[].title"), new("recentlyEnded[].session.title")]);
+
+    /// <summary>GET /sindri/sessions/{provider}/{id} for a fenced caller: the session's title.</summary>
+    internal static FencePlan Session { get; } = new("sindri:session", [new("session.title")]);
 
     /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);

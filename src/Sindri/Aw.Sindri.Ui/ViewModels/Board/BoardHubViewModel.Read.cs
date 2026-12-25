@@ -158,7 +158,7 @@ internal sealed partial class BoardHubViewModel
         _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
-        _boardRepo = composed.Board.Repo;
+        Repo = composed.Board.Repo;
         SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
         ShowAssignment(composed);
         var (cards, prOnly) = CardsOf(composed);

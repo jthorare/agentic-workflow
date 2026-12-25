@@ -9,6 +9,8 @@ internal sealed partial class LaunchFileStore
 {
     public DateTimeOffset? BackgroundSince(LaunchId launch) => MarkAt(LaunchFiles.BackgroundSinceName(launch));
 
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch));
+
     public long? WaitingNoted(LaunchId launch)
     {
         try

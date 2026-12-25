@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
@@ -15,9 +16,9 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="files">The per-launch files: the held marker says whether a person holds an agent node, when the run can't be asked.</param>
 /// <param name="control">Asks the run's workflow which agent node it waits on and whether it is held: the same query a takeover flips, so a read right after one is current.</param>
 /// <param name="asks">The questions the run's steps wait on; null serves none.</param>
-/// <param name="clock">The time a running step's length is counted to; null is the system's.</param>
+/// <param name="sources">The clock a running step's length is counted by and the views that name the run's card.</param>
 /// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, shows its spec's budget, else none: never the profile's as it is now (#4657).</param>
-internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null, QuestionAsks? asks = null, TimeProvider? clock = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
+internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null, QuestionAsks? asks = null, RunReadSources? sources = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
     private const string CodeHead = "SND-";
     private const string OverBudgetCode = "SND-GRAPH-135: ";
@@ -51,12 +52,13 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
             return questions.Error;
         }
 
-        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var now = (sources?.Clock ?? TimeProvider.System).GetUtcNow();
         return new GetWorkflowRunResponse(found.Id, slug, found.Revision, RunText.Of(questions.Value.Count > 0 ? WorkflowRunStatus.Waiting : found.Status), RunText.Json(found.Trigger), RunOrder.Outputs(spec, RunText.Json(found.Outputs)), found.Error, found.ItemId, found.StartedAt, found.EndedAt,
             [.. RunOrder.Of(spec, nodes.Value).Select(n => Asking(StepProgress.Add(View(n, agentNodes, titles, restored), n, now, files), questions.Value.GetValueOrDefault((n.NodeId, n.ItemIndex))))],
             tokens)
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
+            Subject = await RunSubject.Read(sources?.Views, found.Trigger, cancellationToken).ConfigureAwait(false),
             Mode = found.Mode,
             Outcome = RunOutcomes.Of(spec, nodes.Value),
         };
