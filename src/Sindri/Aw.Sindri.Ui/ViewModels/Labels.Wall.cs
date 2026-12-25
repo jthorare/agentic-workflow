@@ -22,6 +22,15 @@ internal static partial class Labels
     internal static string WallNoOutput(string host) =>
         host + ": Sindri can't show this session's output. It shows sessions that run in tmux or Rex, so start the agent in one of those to watch it here.";
 
+    /// <summary>The host of a session whose host Sindri could not tell.</summary>
+    internal const string WallUnknownHost = "Unknown terminal";
+
+    /// <summary>The body of a pane with no live output, by the kind of its host.</summary>
+    /// <param name="kind">The host's kind, as served.</param>
+    /// <param name="host">Where the session runs.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WallNoOutput(string kind, string host) => WallNoOutput(host);
+
     /// <summary>The heading when sessions run and the picked board holds none of them.</summary>
     /// <param name="running">The live sessions, at least one.</param>
     /// <returns>The heading.</returns>
