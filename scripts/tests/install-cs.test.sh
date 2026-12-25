@@ -385,11 +385,24 @@ check "--rebuild of the running build exits 0" "$rc" "0"
 has "tells the owner to stop sindri" "$out" "run sindri stop, then re-run"
 check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
 check "the running build is untouched" "$(cat "$B/$S5/build-info")" "$before"
-# --- open agent runs under a running serve (issue 6025): the publish lists them, says they keep running, and goes on ---
+# --- open agent runs under a running serve (#1000, issue 6025). The serve runs build S5, made from this checkout's HEAD.
+# Whether its stop ends the agents is read from that build's own commit: does it hold the commit that made agents survive? ---
 bump open-runs; : > "$FAKE_LOG"
-out="$(FAKE_OPEN_RUNS=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
-check "open agent runs with no terminal do not stop the publish" "$rc" "0"
+HEADNOW="$(g rev-parse HEAD)"
+LATER="$(g commit-tree "$(g rev-parse 'HEAD^{tree}')" -p HEAD -m 'agents survive a stop')"   # a commit the running build does not hold
+out="$(FAKE_OPEN_RUNS=1 AW_SINDRI_KEEPS_AGENTS_SINCE="$LATER" bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
+check "a running Sindri older than the change, open runs, no terminal: the publish stops" "$rc" "1"
 has "lists the open run" "$out" "claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
+has "says that this Sindri's stop ends them" "$out" "the Sindri that runs is older than the one that keeps agents running: its stop ends them"
+has "names the override" "$out" "AW_SINDRI_STOP_OK=1"
+check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
+out="$(FAKE_OPEN_RUNS=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?   # the real commit is not in this checkout
+check "a running Sindri it can't place, open runs, no terminal: the publish stops" "$rc" "1"
+has "says that nothing tells" "$out" "nothing says whether the Sindri that runs keeps agents running when it stops"
+check "and publishes nothing either" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
+out="$(FAKE_OPEN_RUNS=1 AW_SINDRI_KEEPS_AGENTS_SINCE="$HEADNOW" bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
+check "a running Sindri that keeps agents, open runs, no terminal: the publish goes on" "$rc" "0"
+has "lists the open run again" "$out" "claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
 has "says that the agents keep running" "$out" "agents keep running when Sindri stops"
 check "and publishes the nine binaries" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
 : > "$FAKE_LOG"
