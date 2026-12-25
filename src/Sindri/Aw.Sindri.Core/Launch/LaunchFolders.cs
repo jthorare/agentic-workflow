@@ -9,7 +9,11 @@ public static class LaunchFolders
     /// <param name="repoPath">The repo checkout.</param>
     /// <param name="launch">The launch that opened it.</param>
     /// <returns>The worktree path.</returns>
-    public static string Opened(string repoPath, LaunchId launch) => throw new NotSupportedException();
+    public static string Opened(string repoPath, LaunchId launch)
+    {
+        ArgumentNullException.ThrowIfNull(repoPath);
+        return $"{repoPath.TrimEnd('/')}/.claude/worktrees/sindri-open-{launch.Value}";
+    }
 
     /// <summary>The folder an ended launch's conversation began in.</summary>
     /// <param name="repoPath">The repo checkout.</param>
@@ -17,5 +21,6 @@ public static class LaunchFolders
     /// <param name="recorded">The folder 'launch.started' recorded; null for a launch from before it did.</param>
     /// <param name="sandboxed">Whether that launch ran in a sandbox: an older one then had its worktree, else it ran in the checkout.</param>
     /// <returns>The folder.</returns>
-    public static string Of(string repoPath, LaunchId launch, string? recorded, bool sandboxed) => throw new NotSupportedException();
+    public static string Of(string repoPath, LaunchId launch, string? recorded, bool sandboxed) =>
+        recorded ?? (sandboxed ? Opened(repoPath, launch) : repoPath);
 }
