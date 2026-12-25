@@ -6,7 +6,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.TerminalSocket;
 
-/// <summary>What one view does not keep from the others while the pane is slow: a live slot after its client ended, and the turn to type (issue 6692).</summary>
+/// <summary>A view whose client ended does not keep a live slot while the pane is slow (issue 6692).</summary>
 [Lane(TestLane.Unit)]
 public sealed class TerminalSocketViewTests
 {
@@ -74,50 +74,5 @@ public sealed class TerminalSocketViewTests
         first.Dispose();
         second.Dispose();
         Assert.Equal((0, 0), (sockets.Active, sockets.Finishing));
-    }
-
-    [Fact]
-    public async Task Another_view_of_the_session_types_its_line_after_the_line_being_typed()
-    {
-        var sockets = new TerminalSocketLimiter();
-        var (source, release) = Slow();
-        var one = new FakeTerminalChannel(Hello, Text("a1"), Enter, Text("a2"), Enter);
-        var first = View(source, one, sockets);
-        await source.TextWaiting.WaitAsync(Cancel);
-        var two = new FakeTerminalChannel(Hello, Text("b1"), Enter);
-        var second = View(source, two, sockets);
-        await _time.WaitForTimers(5, Cancel);   // hello and ping of each view, and the wait of the second for its turn
-
-        one.End();
-        two.End();
-        release.SetResult();
-        await Task.WhenAll(first, second).WaitAsync(_within, TimeProvider.System, Cancel);
-
-        Assert.Equal(["text:a1", "key:Enter", "text:b1", "key:Enter", "text:a2", "key:Enter"], source.Sent);
-    }
-
-    [Fact]
-    public async Task A_view_that_gave_its_turn_away_still_types_the_rest_however_long_the_other_line_takes()
-    {
-        var sockets = new TerminalSocketLimiter();
-        var (mine, releaseMine) = Slow();
-        var (other, releaseOther) = Slow();
-        var one = new FakeTerminalChannel(Hello, Text("a1"), Enter, Text("a2"), Enter);
-        var first = View(mine, one, sockets);
-        await mine.TextWaiting.WaitAsync(Cancel);
-        var two = new FakeTerminalChannel(Hello, Text("b1"), Enter);
-        var second = View(other, two, sockets);
-        await _time.WaitForTimers(5, Cancel);
-
-        releaseMine.SetResult();
-        await other.TextWaiting.WaitAsync(_within, TimeProvider.System, Cancel);
-        _time.Advance(TimeSpan.FromSeconds(6));
-        releaseOther.SetResult();
-        one.End();
-        two.End();
-        await Task.WhenAll(first, second).WaitAsync(_within, TimeProvider.System, Cancel);
-
-        Assert.Null(one.Closed);
-        Assert.Equal(["text:a1", "key:Enter", "text:a2", "key:Enter"], mine.Sent);
     }
 }

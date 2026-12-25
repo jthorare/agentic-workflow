@@ -64,12 +64,11 @@ internal sealed partial class TerminalSocketSession
         }
     }
 
-    // why: the views of one session take turns, and one keeps its turn while the line it types has more waiting: while tmux is slow, another
-    // view's text does not come between a text and its Enter. Enter ends the turn, so a view with many lines waiting lets another view in
+    // why: the views of one session take turns, and one keeps its turn while it has more waiting: while tmux is slow, another view's text
+    // does not come between a text and its Enter
     private async ValueTask TypeInTurns(IOpenTerminalPane pane, ITerminalChannel channel, HeardMessages heard, SemaphoreSlim turn, CancellationToken cancellationToken)
     {
         var held = false;
-        var again = false;   // this view gave the turn away with more waiting
         try
         {
             await foreach (var message in heard.ReadAll(CancellationToken.None).ConfigureAwait(false))
@@ -77,8 +76,7 @@ internal sealed partial class TerminalSocketSession
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!held && Types(message))
                 {
-                    // why: what waits was heard in time and is typed as if the turn was kept, so this wait has no limit of its own
-                    await (again ? turn.WaitAsync(cancellationToken) : Take(turn, cancellationToken).AsTask()).ConfigureAwait(false);
+                    await Take(turn, cancellationToken).ConfigureAwait(false);
                     held = true;
                 }
 
@@ -87,15 +85,11 @@ internal sealed partial class TerminalSocketSession
                     return;
                 }
 
-                var more = heard.Count > 0;
-                if (held && (!more || EndsLine(message)))
+                if (held && heard.Count == 0)
                 {
                     held = false;
-                    again = true;
                     _ = turn.Release();
                 }
-
-                again &= more;
             }
         }
         finally
@@ -126,16 +120,12 @@ internal sealed partial class TerminalSocketSession
         return string.Equals(kind, "key", StringComparison.Ordinal) || string.Equals(kind, "paste", StringComparison.Ordinal);
     }
 
-    private static bool EndsLine(string message) => string.Equals(Field(message, "key"), "Enter", StringComparison.Ordinal);
-
-    private static string? Kind(string message) => Field(message, "t");
-
-    private static string? Field(string message, string name)
+    private static string? Kind(string message)
     {
         try
         {
             using var doc = JsonDocument.Parse(message);
-            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
         }
         catch (JsonException)
         {
