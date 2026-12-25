@@ -19,6 +19,17 @@ public sealed record WorkflowAgentSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SwitchOnLimit = null)
 {
+    /// <summary>The least available memory a workflow's start needs (L31): '2GiB' without the key, '0' turns the brake off. It is no limit on agents.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MinFreeMemory { get; init; }
+
+    /// <summary><see cref="MinFreeMemory"/> in bytes; the default for a key that is absent or unreadable (validation refuses the latter).</summary>
+    [JsonIgnore]
+    public long MinFreeMemoryBytes => string.Equals(MinFreeMemory, "0", StringComparison.Ordinal) ? 0 : Sandbox.Plan.SandboxUnits.TryParseSize(MinFreeMemory, out var bytes) ? bytes : DefaultMinFreeMemoryBytes;
+
+    /// <summary>2 GiB: low on purpose, a higher number would be a limit on agents again.</summary>
+    public const long DefaultMinFreeMemoryBytes = 2L * 1024 * 1024 * 1024;
+
     /// <summary>The pick is asked for (once consent is recorded).</summary>
     public const string On = "on";
 

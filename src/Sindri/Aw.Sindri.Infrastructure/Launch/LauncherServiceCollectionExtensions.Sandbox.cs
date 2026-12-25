@@ -33,4 +33,10 @@ internal static partial class LauncherServiceCollectionExtensions
             ?? Path.GetFileName(repoPath.TrimEnd('/'));
         return SandboxModeResolver.For(profile.Sandbox, repoName);
     };
+
+    private static Func<CancellationToken, ValueTask<long>> LeastFreeMemory(IServiceProvider sp) => async ct =>
+    {
+        var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
+        return (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemoryBytes ?? WorkflowAgentSettings.DefaultMinFreeMemoryBytes;
+    };
 }

@@ -100,6 +100,7 @@ Which model an agent step runs on (model-pick spec `2026-10-26-sindri-model-pick
 | `agent.cap` | object: agent id to a model id | no | none | No pick goes above this model |
 | `agent.pick` | `on` or `off` | no | absent = `off` | `off` is the privacy switch and the old behaviour: nothing is picked and nothing is sent to Jev. `on` takes effect on save: writing it is the consent to send candidate names to Jev |
 | `agent.switchOnLimit` | `off` or `on` | no | absent = `on` | `off` stops Sindri continuing a node on another agent when its agent runs out of usage; absent or `on` continues |
+| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
 
 Edit one scalar key without opening the file: `sindri profile set <dotted.key> <value>` (for example `sindri profile set context.models.labeling.pick jev`) changes that line only, checks the result with the same rules as `profile validate`, and the change applies on save. See `docs/csharp/sindri.md`.
 

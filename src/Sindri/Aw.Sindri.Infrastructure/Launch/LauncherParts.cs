@@ -67,6 +67,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     /// <summary>The host-side prepare of a Step's worktree (sandbox spec §3.8, SB-11), or null when there is none: the Step then starts with whatever its worktree holds.</summary>
     public IWorkspacePrepare? Prepare { get; init; }
 
+    /// <summary>Why a workflow's start waits for memory, or null to start (L31); a test host holds nothing.</summary>
+    public Func<Core.Launch.LaunchId, CancellationToken, ValueTask<Aw.Kernel.Error?>> MemoryWait { get; init; } = static (_, _) => ValueTask.FromResult<Aw.Kernel.Error?>(null);
+
     /// <summary>The worktrees a launch works in, through the profile's 'worktrees.strategy' (git when nothing registers them).</summary>
     public Core.Worktrees.ILaunchWorktrees Worktrees { get; init; } = LaunchWorktrees.Git();
 

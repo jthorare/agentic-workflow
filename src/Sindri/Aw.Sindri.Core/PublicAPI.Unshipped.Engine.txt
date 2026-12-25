@@ -192,3 +192,9 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemoryBytes.get -> long
+const Aw.Sindri.Core.Profile.WorkflowAgentSettings.DefaultMinFreeMemoryBytes = 2147483648 -> long
+Aw.Sindri.Core.Launch.MemoryWaits
+const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!

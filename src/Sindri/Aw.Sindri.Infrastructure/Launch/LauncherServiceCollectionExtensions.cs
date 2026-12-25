@@ -118,6 +118,7 @@ internal static partial class LauncherServiceCollectionExtensions
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             Sandbox = sp.GetService<ISandboxLaunch>(),   // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
             SandboxModeFor = SandboxModeFor(sp),
+            MemoryWait = new MemoryHold(FreeMemory.Read, LeastFreeMemory(sp), sp.GetRequiredService<TimeProvider>()).Ask,
             IsLive = LaunchIsLive(sp),
             EndLive = LaunchEndLive(sp),
             Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,
