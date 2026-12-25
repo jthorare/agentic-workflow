@@ -91,7 +91,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
 | `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). For `pr-event` only failed checks (`ci_failed:`) are refused; a comment or a conflict still reaches the agent. `mate` and `workflow` are refused. A message of the owner starts the count again. |
 | `SND-WAKE-012` | 403 | The caller is not the owner or the paired phone, and wants one of these: `when` as `now` or `interrupt`, another `provider`, `model` or `effort`, a message taken back, or `source` as `owner` or `phone`. |
-| `SND-WAKE-013` | 409 | The message to take back is delivered already, or `uncertain`. |
+| `SND-WAKE-013` | 409 | The message to take back is being sent, delivered already, or `uncertain`. |
 | `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |

@@ -129,7 +129,7 @@ public sealed partial class CardReplyServiceTests
         var late = await new CancelCardWakeService(w.Wakes, w.Slice.Callers).Handle(new CancelCardWakeRequest(First), Token);
         _ = await w.Wakes.Settle(First, proven: true, Token);
 
-        Assert.Equal("SND-WAKE-014", late.Error.Code);
+        Assert.Equal("SND-WAKE-013", late.Error.Code);
         Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
