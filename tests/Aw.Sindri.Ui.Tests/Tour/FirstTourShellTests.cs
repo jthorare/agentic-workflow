@@ -84,6 +84,21 @@ public sealed class FirstTourShellTests
     }
 
     [Fact]
+    public async Task The_Mate_does_not_open_while_the_tour_is_open()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var records = new InMemoryEndpointRecords();
+        records.Write(A.Record());
+        var shell = await ConnectedShell(records, new Preferences(_store), stop.Token);
+        shell.OpenTour();
+
+        var used = shell.PressMate();   // what the macOS menu item calls
+
+        Assert.Equal((false, false, true), (used, shell.Mate.IsOpen, shell.Tour.IsOpen));
+        await stop.CancelAsync();
+    }
+
+    [Fact]
     public void Settings_offers_Take_the_tour_and_matches_the_tour_filter()
     {
         var opened = 0;
