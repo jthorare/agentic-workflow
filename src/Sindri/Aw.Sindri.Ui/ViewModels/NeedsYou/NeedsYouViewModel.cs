@@ -19,7 +19,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
     private static readonly string[] _listProperties =
     [
         nameof(Rows), nameof(Count), nameof(HasOverflow), nameof(OverflowText), nameof(IsExpanded), nameof(IsEmpty), nameof(EmptyText), nameof(IsLoading), nameof(EmptyLine), nameof(ReadError), nameof(HasReadError),
-        nameof(HasBanner), nameof(Banner), nameof(HeldCount), nameof(HeldText), nameof(HasHeld), nameof(SheetRow),
+        nameof(HasBanner), nameof(IsStalled), nameof(Banner), nameof(HeldCount), nameof(HeldText), nameof(HasHeld), nameof(SheetRow),
     ];
 
     private NeedsYouFeed _feed = new([], "");

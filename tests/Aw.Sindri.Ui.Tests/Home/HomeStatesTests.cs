@@ -51,4 +51,16 @@ public sealed class HomeStatesTests
 
         Assert.Equal("Nothing needs you right now.", list.EmptyLine);
     }
+
+    [Fact]
+    public void Needs_you_marks_stalled_only_when_the_feed_is_stalled()
+    {
+        var list = NeedsYou();
+
+        list.Update(new NeedsYouFeed([], string.Empty) { Stalled = true });
+        Assert.True(list.IsStalled);
+
+        list.Update(new NeedsYouFeed([], "Rebuilding views…") { Rebuilding = true });
+        Assert.False(list.IsStalled);
+    }
 }

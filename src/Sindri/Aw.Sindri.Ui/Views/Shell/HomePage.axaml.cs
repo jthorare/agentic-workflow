@@ -84,6 +84,10 @@ internal sealed partial class HomePage : UserControl
 
     private void OnRetryNeedsYou(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.RetryNeedsYou();
 
+    private void OnRetryQueue(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.RetryQueue();
+
+    private void OnRetryHealth(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.Health.Refresh(CancellationToken.None);
+
     private void OnUndoSeen(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.NeedsYou.Seen.Undo();
 
     private void OnShowAllNeedsYou(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.OpenNeedsYouInbox();
