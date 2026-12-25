@@ -59,6 +59,18 @@ public interface IContextIssues
     /// <returns>The changes and mentions, oldest first; SND-CONTEXT-020 for a session while sessions are off, 001/004.</returns>
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Reads who the Linear key belongs to, as the last projects tick stored it.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The user, or null until a tick has stored one; SND-CONTEXT-004.</returns>
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken);
+
+    /// <summary>Reads the titles of the named projects, one record each: no counts and no pull requests, unlike <see cref="IContextProjects.Projects"/>.</summary>
+    /// <param name="projects">The projects' Linear ids.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The titles by id; a project that isn't stored, was removed or withheld, or that the caller may not see is left out; SND-CONTEXT-001/004.</returns>
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>Reads the Linear workspace's URL key ('acme' in linear.app/acme), as the last Linear issue tick stored it. Owner-only: a session is refused.</summary>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

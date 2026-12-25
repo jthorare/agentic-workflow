@@ -152,12 +152,49 @@ public sealed class CardPageTests : IDisposable
             talk.Draft = Typed;
             await talk.Send.Run();
             Dispatcher.UIThread.RunJobs();
-            var row = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Typed, StringComparison.Ordinal));
-            Assert.Equal((TextWrapping.NoWrap, TextTrimming.CharacterEllipsis), (row.TextWrapping, row.TextTrimming));
+            var row = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Typed[..80].TrimEnd() + "…", StringComparison.Ordinal));
+            Assert.Equal(TextWrapping.Wrap, row.TextWrapping);
 
             await ReleaseWith(talk, typedNow: "Something else");
 
             CopiesAndDismisses(window, width, Typed);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Theory]
+    [InlineData(Closed, 1)]
+    [InlineData(Closed, 1.5)]
+    [InlineData(Open, 1)]
+    [InlineData(Open, 1.5)]
+    public Task A_waiting_reply_has_a_button_that_takes_it_back(double width, double text) => OnUi(async () =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","waiting":[{"replyId":"a","note":"Waiting.","text":"Rebase on main first","from":"owner"}]}}""");
+            _sindri.On("POST /sindri/agents/wake/cancel", """{"requestId":"a","outcome":"cancelled"}""");
+            var window = await Show(width);
+            Tap(Rows(window)[0]);
+            await _tab.Reading;
+            Dispatcher.UIThread.RunJobs();
+            var button = Button(window, "Take back");
+            var at = button.TranslatePoint(default, window)!.Value;
+            Assert.True(button.Bounds.Height >= 44);
+            Assert.InRange(at.X + button.Bounds.Width, 0, width);
+            _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.FromComputer, StringComparison.Ordinal));
+
+            Tap(button);
+
+            Assert.Contains("POST /sindri/agents/wake/cancel", _sindri.Calls, StringComparer.Ordinal);
+            _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.TookBack, StringComparison.Ordinal));
+            _ = Button(window, "Copy it");
             window.Close();
         }
         finally

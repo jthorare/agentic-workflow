@@ -6,6 +6,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -127,7 +128,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var created = await host.Http.Ask(Post("/sindri/boards", """{"name":"Mate Owner Board"}""", JobHost.Human(host)));
         Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         var boardId = JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
-        await JobHost.ViewsAreBuilt(host, ct);
+        await BuiltViews.Wait(host.App.Services, ct);
 
         var mate = host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
         await using var mateMcp = await McpSession.OpenAt(host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
@@ -136,7 +137,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         var cardId = added.StructuredContent!.Value.GetProperty("card").GetProperty("id").GetString()!;
         var move = await mateMcp.Call("board_card_move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);
         Assert.True(move.IsError is not true, string.Join(' ', move.Content.OfType<TextContentBlock>().Select(c => c.Text)));
-        await JobHost.ViewsAreBuilt(host, ct);
+        await BuiltViews.Wait(host.App.Services, ct);
 
         var detail = await mateMcp.Call("board_card_get", $$"""{"card":"{{cardId}}"}""", ct);
         Assert.True(detail.IsError is not true);
@@ -165,7 +166,7 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
         Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         var root = JsonDocument.Parse(created.Body).RootElement;
         var boardId = root.GetProperty("board").GetProperty("id").GetString();
-        await JobHost.ViewsAreBuilt(host, ct);
+        await BuiltViews.Wait(host.App.Services, ct);
 
         var mate = host.App.Services.GetRequiredService<IMateLaunch>().Mint().Value;
         await using var mateMcp = await McpSession.OpenAt(host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));

@@ -195,21 +195,21 @@ heartbeat paused (sequence SEQ)
 ## sindri services
 board-linear-sync  every 2m  last: ok  next: TIME
 board-pr-sweep  every 5m  last: ok  next: TIME
-code-index-embed  every 1m  last: ok  next: -
-code-index-main-move  every 1m  last: ok  next: -
+code-index-embed  every 1m  last: ok  next: HELD
+code-index-main-move  every 1m  last: ok  next: HELD
 connection-refresh  every 5m  last: ok  next: TIME
-context-concept-scan  every 1m  last: ok  next: -
-context-map-refresh  every 1m  last: ok  next: -
-context-sync-gaps  every 1m  last: ok  next: -
-context-upkeep  every 15m  last: ok  next: -
+context-concept-scan  every 1m  last: ok  next: HELD
+context-map-refresh  every 1m  last: ok  next: HELD
+context-sync-gaps  every 1m  last: ok  next: HELD
+context-upkeep  every 15m  last: ok  next: HELD
 digest  every 1m  last: ok  next: TIME
 heartbeat  every 5s  paused  last: ok  next: paused
 home-decisions  every 1m  last: ok  next: TIME
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
-index-decisions  every 15m  last: ok  next: -
-index-embed  every 1m  last: ok  next: -
-index-sync  every 5m  last: ok  next: -
+index-decisions  every 15m  last: ok  next: HELD
+index-embed  every 1m  last: ok  next: HELD
+index-sync  every 5m  last: ok  next: HELD
 memory-expire  every 1h  last: ok  next: TIME
 messages-retention  every 24h  last: ok  next: TIME
 setup  every 1m  last: ok  next: TIME
@@ -223,21 +223,21 @@ heartbeat resumed (sequence SEQ)
 ## sindri services
 board-linear-sync  every 2m  last: ok  next: TIME
 board-pr-sweep  every 5m  last: ok  next: TIME
-code-index-embed  every 1m  last: ok  next: -
-code-index-main-move  every 1m  last: ok  next: -
+code-index-embed  every 1m  last: ok  next: HELD
+code-index-main-move  every 1m  last: ok  next: HELD
 connection-refresh  every 5m  last: ok  next: TIME
-context-concept-scan  every 1m  last: ok  next: -
-context-map-refresh  every 1m  last: ok  next: -
-context-sync-gaps  every 1m  last: ok  next: -
-context-upkeep  every 15m  last: ok  next: -
+context-concept-scan  every 1m  last: ok  next: HELD
+context-map-refresh  every 1m  last: ok  next: HELD
+context-sync-gaps  every 1m  last: ok  next: HELD
+context-upkeep  every 15m  last: ok  next: HELD
 digest  every 1m  last: ok  next: TIME
 heartbeat  every 5s  last: ok  next: TIME
 home-decisions  every 1m  last: ok  next: TIME
 home-lanes  every 1m  last: ok  next: TIME
 home-runs  every 1m  last: ok  next: TIME
-index-decisions  every 15m  last: ok  next: -
-index-embed  every 1m  last: ok  next: -
-index-sync  every 5m  last: ok  next: -
+index-decisions  every 15m  last: ok  next: HELD
+index-embed  every 1m  last: ok  next: HELD
+index-sync  every 5m  last: ok  next: HELD
 memory-expire  every 1h  last: ok  next: TIME
 messages-retention  every 24h  last: ok  next: TIME
 setup  every 1m  last: ok  next: TIME
@@ -278,7 +278,7 @@ todo      Run hello-sindri: Waits for Sindri to run.
 exit 1
 ## sindri doctor
 ok    lease             free (last epoch 1)
-ok    ledger            schema 34/34
+ok    ledger            schema 35/35
 ok    views             cursor N of head M
 ok    profile           hash HASH6
 fail  api               unreachable: no control plane is recorded (fix: sindri)
