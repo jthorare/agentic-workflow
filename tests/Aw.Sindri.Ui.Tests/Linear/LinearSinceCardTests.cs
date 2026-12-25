@@ -81,7 +81,7 @@ public sealed class LinearSinceCardTests
         Assert.Equal(
             ("Retry budget for the sync worker", "20m ago", "Todo → In Progress", "Urgent", "Sync worker", "JE"),
             (moved.Title, moved.TimeText, moved.StateChip, moved.PriorityChip, moved.Project, moved.Initials));
-        Assert.Equal("ENG-12, Retry budget for the sync worker, moved from Todo to In Progress, Sam Lee mentioned you, 20m ago", moved.Name);
+        Assert.Equal("ENG-12, Retry budget for the sync worker, moved from Todo to In Progress, Sam Lee mentioned you, 20m ago, PR #2071 waiting on you, running", moved.Name);
     }
 
     [Fact]

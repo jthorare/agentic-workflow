@@ -22,6 +22,9 @@ internal sealed record CardReplyPlace(CardReplyStateView? State)
     /// <summary>Gets the reply that is under way or of unknown fate, or null.</summary>
     internal string? Pending => State?.PendingReplyId;
 
+    /// <summary>Gets a value indicating whether a reply is on its way.</summary>
+    internal bool IsBusy => Is(State?.Availability, "busy");
+
     /// <summary>Gets a value indicating whether nobody knows what became of that reply.</summary>
     internal bool CanRelease => Is(State?.Availability, "uncertain") && Pending is not null;
 

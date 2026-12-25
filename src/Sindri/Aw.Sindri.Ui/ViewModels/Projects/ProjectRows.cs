@@ -132,7 +132,7 @@ internal static class ProjectRows
         }
 
         return truth.OpenPrs.Select(p => p.WaitingOn).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) is { } who
-            ? who.Split(',')[0].Trim()
+            ? UntrustedText.Line(who.Split(',')[0]).Trim()
             : string.Empty;
     }
 
@@ -167,7 +167,7 @@ internal static class ProjectRows
 
         if (TargetDay(target) is not { } day)
         {
-            return (target, false);
+            return (UntrustedText.Line(target), false);
         }
 
         var words = day.ToString("MMM d", CultureInfo.InvariantCulture);
