@@ -64,13 +64,13 @@ public sealed class SetupDoctorRepoHookTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task An_own_pre_push_hook_that_runs_the_secret_scan_is_ok_and_says_what_is_not_checked()
+    public async Task An_own_pre_push_hook_that_names_the_secret_scan_is_ok_and_says_what_is_not_checked()
     {
         var checks = await All(new RepoHookState("demo", "/work/demo", HookKind.V3) { OwnPrePush = true, OwnPrePushScans = true });
 
         var check = Assert.Single(checks, static c => c.Name == "pre-push:demo");
         Assert.Equal((CheckState.Ok, null), (check.State, check.Fix));
-        Assert.Equal("the repo's own pre-push hook runs the secret scan; Sindri can't check that it refuses a push to main", check.Detail);
+        Assert.Equal("the repo's own pre-push hook names the secret scan; Sindri can't check that it refuses a push to main", check.Detail);
     }
 
     private sealed class FixedHooks(RepoHookState[] states) : IRepoHookStates

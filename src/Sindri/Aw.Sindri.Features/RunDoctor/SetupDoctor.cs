@@ -6,7 +6,7 @@ namespace Aw.Sindri.Features.RunDoctor;
 /// <summary>
 /// Doctor's 'setup' check (setup-once spec §7.5): ok when every step is done or skipped; otherwise a warning that names each step still open and the owner's next move, the first open step's terminal form.
 /// Its companions warn and never fail: 'pre-commit:&lt;repo&gt;' per onboarded repo (the secret-scan hook is missing, the TS build's, or someone else's; cutover spec §6.2),
-/// 'pre-push:&lt;repo&gt;' for a repo with a pre-push hook of its own (a warning until that hook runs 'sindri scrub --pushed', then ok), and 'setup:repo-hook' (kept only in a host with no hook reader).
+/// 'pre-push:&lt;repo&gt;' for a repo with a pre-push hook of its own (a warning until that hook names 'sindri scrub --pushed', then ok), and 'setup:repo-hook' (kept only in a host with no hook reader).
 /// Never a failure: an unfinished setup is not a broken Sindri.
 /// </summary>
 /// <param name="facts">The sources, read the way GET /setup reads them.</param>
@@ -49,7 +49,7 @@ internal sealed class SetupDoctor(ISetupFacts facts, IRepoHookStates? hooks = nu
 
     // why: Sindri never changes a hook that is the repo's own, so only its owner can add the two parts of the check. The scan is found by its command; a refusal of main has no fixed text to look for.
     private static DoctorCheck PushLine(RepoHookState state) => state.OwnPrePushScans
-        ? new("pre-push:" + state.Repo, CheckState.Ok, "the repo's own pre-push hook runs the secret scan; Sindri can't check that it refuses a push to main", Fix: null)
+        ? new("pre-push:" + state.Repo, CheckState.Ok, "the repo's own pre-push hook names the secret scan; Sindri can't check that it refuses a push to main", Fix: null)
         : new("pre-push:" + state.Repo, CheckState.Warn, "the repo has its own pre-push hook, so Sindri's push check is not installed", $"make the pre-push hook in {state.Path} refuse a push to main, and run '{RepoHookState.PrePushScan} <local sha>:<remote sha> || exit 1' for each pushed ref that is not a delete");
 
     private static string Install(RepoHookState state) => "sindri scrub --install-pre-commit --repo " + state.Path;

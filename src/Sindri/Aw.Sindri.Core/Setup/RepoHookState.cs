@@ -15,6 +15,6 @@ public sealed record RepoHookState(string Repo, string Path, HookKind Kind)
     /// <summary>The repo has a pre-push hook of its own, so Sindri's push check is not installed in it.</summary>
     public bool OwnPrePush { get; init; }
 
-    /// <summary>The repo's own pre-push hook runs <see cref="PrePushScan"/> on a line that is not a comment, so pushed commits are scanned for secrets.</summary>
+    /// <summary>The repo's own pre-push hook names <see cref="PrePushScan"/> on a line that is not a comment. The text is all that is read.</summary>
     public bool OwnPrePushScans { get; init; }
 }

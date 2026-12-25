@@ -31,7 +31,7 @@ public sealed class RepoHookStatesTests
     [InlineData("#!/bin/sh\n# sindri scrub --pushed is left for later\nexit 0\n", false)]
     [InlineData("#!/bin/sh\nwhile read -r l lsha r rsha; do\n  sindri scrub --pushed \"$lsha:$rsha\" || exit 1\ndone\n", true)]
     [InlineData("#!/bin/sh\n" + RepoHookState.PrePushMarker + "\nsindri scrub --pushed \"$@\"\n", false)]
-    public async Task An_own_pre_push_hook_scans_when_a_line_that_is_not_a_comment_runs_the_scan(string hook, bool scans)
+    public async Task An_own_pre_push_hook_counts_when_a_line_that_is_not_a_comment_names_the_scan(string hook, bool scans)
     {
         var states = await Read(hook);
 

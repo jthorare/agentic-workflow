@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Setup;
 
 namespace Aw.Sindri.Features.OnboardRepo;
 
-/// <summary><see cref="IRepoHookStates"/> over the profile's repos: each repo's pre-commit file, classified by the installer, whether it has a pre-push hook of its own, and whether that hook runs the secret scan.</summary>
+/// <summary><see cref="IRepoHookStates"/> over the profile's repos: each repo's pre-commit file, classified by the installer, whether it has a pre-push hook of its own, and whether that hook names the secret scan.</summary>
 /// <param name="approvals">The profile.</param>
 /// <param name="installer">Classifies a repo's hook.</param>
 /// <param name="git">Where git says the hooks are, and their text.</param>
@@ -44,7 +44,7 @@ internal sealed class RepoHookStates(IApprovedProfile approvals, IPreCommitInsta
         return text is not null && !text.Contains(RepoHookState.PrePushMarker, StringComparison.Ordinal) ? text : null;
     }
 
-    // why: a comment that names the scan runs nothing, so only a line that is not a comment counts.
+    // Only a line that is not a comment counts.
     private static bool Scans(string hook) =>
         hook.Split('\n').Any(static line => !line.TrimStart().StartsWith('#') && line.Contains(RepoHookState.PrePushScan, StringComparison.Ordinal));
 }
