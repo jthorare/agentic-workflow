@@ -43,6 +43,17 @@ public sealed class CodeIndexReadsApiTests
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task With_the_code_index_off_every_repos_health_says_off_gh6561()
+    {
+        await using var host = await GoldenHost.Start(temporary: true, TestContext.Current.CancellationToken, ItemScenarios.ProfileYaml + "index:\n  code:\n    enabled: false\n");
+        await ViewScenarios.Approve(host, TestContext.Current.CancellationToken);
+
+        var status = await host.Http.Ask(Get("/sindri/code-index/status", ItemScenarios.Human(host)));
+
+        Assert.Equal(["off", "off"], [.. JsonDocument.Parse(status.Body).RootElement.GetProperty("health").EnumerateArray().Select(static r => r.GetProperty("state").GetString())]);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task With_no_index_store_wired_every_repo_is_missing_and_a_read_is_013()
     {
         await using var host = await GoldenHost.Start(temporary: true, TestContext.Current.CancellationToken, ItemScenarios.ProfileYaml);

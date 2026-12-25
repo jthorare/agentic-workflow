@@ -33,6 +33,15 @@ internal sealed class CodeIndexScopes(IApprovedProfile approvals, IProfileSource
         return For(loaded.Profile, file.IsError ? null : file.Value.Profile, callers.Current);   // a live file that is missing or invalid adds nothing: the approved repos stay indexed
     }
 
+    /// <summary>Whether the profile turns the code index off. A profile that can't be read turns nothing off: <see cref="Current"/> reports it.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True for 'index.code.enabled: false'.</returns>
+    internal async ValueTask<bool> Off(CancellationToken cancellationToken)
+    {
+        var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
+        return !approved.IsError && CodeSettings.Off(approved.Value?.Profile);
+    }
+
     /// <summary>The scope a profile, the live profile and a caller make (owner q102, CIX-L59): the approved repos, then every live repo the profile doesn't name.</summary>
     /// <param name="approved">The profile: the only source of the top-level 'index:' section (deny globs, embeddings address).</param>
     /// <param name="live">The live profile, or null when there is none.</param>

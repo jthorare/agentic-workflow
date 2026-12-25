@@ -21,11 +21,19 @@ internal static class CodeIndexText
         {
             var layers = string.Join(" · ", repo.Layers.Select(static l => Invariant($"{LayerWord(l.Layer)} {StateWord(l.State)}{(l.Code is null ? string.Empty : " (" + l.Code + ")")}")));
             var counts = repo.Counts is { } c ? Invariant($" · {c.Files} files, {c.Symbols} symbols, {c.Edges} edges") : string.Empty;
-            _ = text.AppendLine(Invariant($"{Clean(repo.Repo.Value)}: {StateWord(repo.State)}{(repo.Commit is { } commit ? " @ " + Short(commit.Value) : string.Empty)}{(repo.BuiltAt is { } at ? " · built " + at.ToString("u", CultureInfo.InvariantCulture) : string.Empty)}{(layers.Length == 0 ? string.Empty : " · " + layers)}{counts}"));
+            var word = Off(view, repo) ? "off (index.code.enabled: false)" : StateWord(repo.State);
+            _ = text.AppendLine(Invariant($"{Clean(repo.Repo.Value)}: {word}{(repo.Commit is { } commit ? " @ " + Short(commit.Value) : string.Empty)}{(repo.BuiltAt is { } at ? " · built " + at.ToString("u", CultureInfo.InvariantCulture) : string.Empty)}{(layers.Length == 0 ? string.Empty : " · " + layers)}{counts}"));
         }
 
         return text.Length == 0 ? "no repos in scope\n" : text.ToString();
     }
+
+    /// <summary>Whether the repo's state needs nothing: an ok index, or a code index that is off.</summary>
+    internal static bool Fine(CodeIndexStatusView view, RepoStatus repo) => repo.State == IndexState.Ok || Off(view, repo);
+
+    // why: the JSON of a server that sends no health leaves the list null
+    private static bool Off(CodeIndexStatusView view, RepoStatus repo) =>
+        view.Health is { } health && health.Any(h => string.Equals(h.State, RepoHealth.OffState, StringComparison.Ordinal) && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
 
     internal static string Symbols(FindSymbolsAnswer answer)
     {
