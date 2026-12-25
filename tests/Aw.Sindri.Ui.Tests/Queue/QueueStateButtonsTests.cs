@@ -49,7 +49,7 @@ public sealed class QueueStateButtonsTests
         Assert.False(shell.Queue.HasProblem);
         Assert.Equal(string.Empty, shell.Queue.ProblemText);
         Assert.True(shell.Queue.Total > 0);
-        Assert.NotEqual(beforeSummary, shell.Attention.SummaryLine);
+        Assert.NotEqual(beforeSummary, shell.Attention.SummaryLine, StringComparer.Ordinal);
         await stop.CancelAsync();
     }, Token);
 }
