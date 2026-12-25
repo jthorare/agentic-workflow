@@ -64,14 +64,12 @@ internal sealed class ChangeProjectService(IViewReader views, ILedgerStore ledge
         var payload = decided.Value with { Notes = ProjectText.Notes(decided.Value.Notes, scrubber), Links = ProjectText.Links(decided.Value.Links, scrubber) };
         var entry = events.Entry(EventTypes.ProjectChanged, payload, string.Create(CultureInfo.InvariantCulture, $"{EventTypes.ProjectChanged}:{id.Value}:v{payload.Version}"));
         var appended = await ProjectWrite.Append(ledger, grant, entry, caller.CommandId, cancellationToken).ConfigureAwait(false);
-        if (appended.IsError)
-        {
-            return appended.Error;
-        }
-
-        IReadOnlyList<ProjectBranchFromLink>? fromLinks = ProjectDecisions.RefilledFromLinks(row.Value, request.Edit) is { } moved
-            ? [.. moved.Select(m => m with { Link = scrubber.Scrub(m.Link) })]
-            : null;
-        return new ProjectAccepted(appended.Value, id.Value, payload.Version, payload.Name ?? row.Value?.Name ?? row.Value?.Linear ?? id.Value) { BranchesFromLinks = fromLinks };
+        return appended.IsError
+            ? appended.Error
+            : new ProjectAccepted(appended.Value, id.Value, payload.Version, payload.Name ?? row.Value?.Name ?? row.Value?.Linear ?? id.Value) { BranchesFromLinks = FromLinks(row.Value, request) };
     }
+
+    // the branches that a kept link fills again after the edit cleared them; null when there are none
+    private IReadOnlyList<ProjectBranchFromLink>? FromLinks(ProjectAttachedRow? before, ChangeProjectRequest request) =>
+        ProjectDecisions.RefilledFromLinks(before, request.Edit) is { } moved ? [.. moved.Select(m => m with { Link = scrubber.Scrub(m.Link) })] : null;
 }
