@@ -325,6 +325,14 @@ approved argv (`argvHash`) need a process Sindri starts itself.
   Sindri or archive the thread.
 - **Stop.** `Launcher.Stop` asks every host, so a T3 launch's stop calls `t3_thread_interrupt` (the running turn stops; the
   thread stays in T3 for you to continue). `sindri serve` stopping leaves T3 threads alone.
+- **Stop ends what a tmux session started (#6289).** Before it ends the session, the tmux host takes the processes under the
+  session's panes: the pane programs and all their descendants, in whatever process group. After `kill-session` they get 3 s to
+  end on the hang-up, then SIGTERM, at 5 s SIGKILL, and the pane programs' SIGKILL at 8 s, so `session wrap` can still report the
+  exit; each by process id and only while the id still has the start time it was collected with. A whole stop has 16 s, inside
+  shutdown's 20 s; when little is left, the waits get shorter. A `kill-session` that is cancelled or times out still ends the
+  collected processes; one that tmux refuses ends nothing. A server that other builds share is left with what it started: the C# compiler server, a reusable or
+  server MSBuild node, the Razor server, and `sindri serve`. A process whose parent ended before the stop is not found.
+  A failed process read ends nothing extra and is logged. Rex and T3 sessions are not covered.
 - **State.** One 0600 file per session under `<home>/launch/t3/` maps the session name to its thread and environment, so a
   stop, an attach or the sweep finds the thread after a restart.
 - **Reaching T3.** `userdata/server-runtime.json` in T3's home (`T3CODE_HOME`, default `~/.t3`) names the running server; its
@@ -373,7 +381,9 @@ when the sandbox is off. `LaunchEnvironment.Scrub` in Core sets these when the l
 The launcher writes a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) into the hooks directory git resolves for the Step's worktree. It acts only where
 `AW_SINDRI_WORKTREE` is set, so your own pushes pass. It refuses a push to `main`, `master` or the remote's default branch, and a push whose commits
 `sindri scrub --pushed` doesn't pass (or when `sindri` isn't on `PATH`). It replaces the earlier hook with the same marker, which refused every Step push with
-`SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `git push --no-verify` skips the hook.
+`SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `sindri doctor` then warns on the line `pre-push:<repo>`, and its fix names both checks:
+refuse a push to `main`, and run `sindri scrub --pushed <local sha>:<remote sha> || exit 1` for each pushed ref that is not a delete. The warning goes when a line of the hook that is not a comment
+holds `sindri scrub --pushed`. The line is then ok: it says that the hook names the scan, and that the doctor can't check the refusal of `main`. `git push --no-verify` skips the hook.
 With `sandbox.mode` on, pushes follow [sindri-sandbox.md](sindri-sandbox.md) instead.
 
 Fact files (engine run-dir facts): before an unattended Step starts, the launcher writes each fact the Step declares as an input and has set into its run directory (`$AW_SINDRI_RUN_DIR`) as `<key without "fact:">.json`, scrubbed and shaped as an API fact read (an object or array as itself, anything else one JSON string); an attended open gets none. When the directory is a git worktree the names are added to that worktree's local `info/exclude` (never the repo's `.gitignore`), and a name git tracks refuses the launch with `SND-LAUNCH-029` (the file is never overwritten; our own untracked file from an earlier attempt is rewritten). The launcher also makes `$AW_SINDRI_RUN_DIR/.sindri-out/` and adds `/.sindri-out/` to the same exclude file: the agent writes each output it reports (`--output fact:x=$AW_SINDRI_RUN_DIR/.sindri-out/x`) there, so outputs never show up as untracked work in `git status`, the clean-tree checks or the worktree removal check.

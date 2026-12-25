@@ -26,20 +26,44 @@ internal sealed partial class SindriApiClient
     private readonly Lock _leaseGate = new();
     private (int Pid, long Epoch)? _lease;
 
-    // How a call differs from a plain one: a view query waits on the pending sequence; a command carries a JSON body.
-    private readonly record struct CallOptions(bool View = false, byte[]? Content = null);
+    // How a call differs from a plain one: a view query waits on the pending sequence; a command carries a JSON body; a
+    // conditional read carries the tag it has.
+    private readonly record struct CallOptions(bool View = false, byte[]? Content = null, Tagged? Tagged = null);
+
+    // A conditional read: the tag sent as If-None-Match, the answer's own tag, and whether the answer was 304.
+    private sealed class Tagged(string? sent)
+    {
+        internal string? Sent { get; } = sent;
+
+        internal string? Served { get; private set; }
+
+        internal bool Unchanged { get; private set; }
+
+        internal void Answered(HttpResponseMessage response)
+        {
+            Served = response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() : null;
+            Unchanged = Sent is not null && response.StatusCode == HttpStatusCode.NotModified;
+        }
+    }
+
+    /// <summary>
+    /// Gets what words a call that reached nothing, or passed its deadline, for this app's screens. Null keeps the words here, which name the address:
+    /// the desktop app's person can act on it, a phone's can't.
+    /// </summary>
+    internal Func<Error, Error>? Reword { get; init; }
+
+    private Error Worded(Error lost) => Reword?.Invoke(lost) ?? lost;
 
     private Task<Result<T>> Get<T>(Uri api, string path, CancellationToken cancellationToken, bool view = false) =>
         Call<T>(api, HttpMethod.Get, path, cancellationToken, new CallOptions(view));
 
     private async Task<Result<T>> Call<T>(Uri api, HttpMethod method, string path, CancellationToken cancellationToken, CallOptions options = default)
     {
-        var (view, content) = options;
         using var timeout = new CancellationTokenSource(CallTimeout, clock);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            var (code, body) = await Exchange(method, new Uri(api, path), view, content, deadline.Token).ConfigureAwait(false);
+            var (code, body) = await Exchange(method, new Uri(api, path), options, deadline.Token).ConfigureAwait(false);
             if (Refusal(code, body) is { } refused)
             {
                 return refused;
@@ -51,12 +75,12 @@ internal sealed partial class SindriApiClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds));
+            return Worded(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds)));
         }
         catch (HttpRequestException)
         {
             // The platform's message repeats the address in its own words ("Connection refused (127.0.0.1:61879)"): I7.
-            return SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}");
+            return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}"));
         }
     }
 
@@ -70,6 +94,7 @@ internal sealed partial class SindriApiClient
             if (_lease is { } before && before != seen)
             {
                 Volatile.Write(ref _after, 0);
+                _needsYou = null;   // another ledger: a tag from the old one means nothing
             }
 
             _lease = seen;
@@ -143,13 +168,13 @@ internal sealed partial class SindriApiClient
     // A view query carries the pending sequence on both tries, and has used it once it got any answer, SND-API-011
     // included: read-your-writes is best effort (API §2.4), so the next read goes without it and shows what Sindri says
     // (a stalled projection would otherwise answer "behind" for ever).
-    private async Task<(HttpStatusCode Code, byte[] Body)> Exchange(HttpMethod method, Uri url, bool view, byte[]? content, CancellationToken cancellationToken)
+    private async Task<(HttpStatusCode Code, byte[] Body)> Exchange(HttpMethod method, Uri url, CallOptions options, CancellationToken cancellationToken)
     {
-        var after = view ? Volatile.Read(ref _after) : 0;
-        var answer = await Send(method, url, after, content, cancellationToken).ConfigureAwait(false);
+        var after = options.View ? Volatile.Read(ref _after) : 0;
+        var answer = await Send(method, url, after, options, cancellationToken).ConfigureAwait(false);
         if (StaleToken(answer.Code, answer.Body))
         {
-            answer = await Send(method, url, after, content, cancellationToken).ConfigureAwait(false);
+            answer = await Send(method, url, after, options, cancellationToken).ConfigureAwait(false);
         }
 
         if (after > 0 && ViewsBehindAnswer(answer.Code, answer.Body))
@@ -167,8 +192,9 @@ internal sealed partial class SindriApiClient
     }
 
     // One call: the request with the token as it is now, and the answer's status and body.
-    private async Task<(HttpStatusCode Code, byte[] Body)> Send(HttpMethod method, Uri url, long after, byte[]? content, CancellationToken cancellationToken)
+    private async Task<(HttpStatusCode Code, byte[] Body)> Send(HttpMethod method, Uri url, long after, CallOptions options, CancellationToken cancellationToken)
     {
+        var (_, content, tagged) = options;
         using var request = await Request(method, url, after, cancellationToken).ConfigureAwait(false);
         if (content is not null)
         {
@@ -176,7 +202,13 @@ internal sealed partial class SindriApiClient
             request.Content = new ByteArrayContent(content) { Headers = { ContentType = new("application/json") } };
         }
 
+        if (tagged?.Sent is { } tag)
+        {
+            _ = request.Headers.TryAddWithoutValidation("If-None-Match", tag);
+        }
+
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        tagged?.Answered(response);
         return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false));
     }
 

@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
-internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said)
+internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes)
 {
     internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {
@@ -17,7 +17,13 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         }
 
         var state = await State(detail, cancellationToken).ConfigureAwait(false);
-        return state.IsError ? state.Error : (page.Value, state.Value);
+        if (state.IsError)
+        {
+            return state.Error;
+        }
+
+        var open = await wakes.Open(detail.Card.Id, cancellationToken).ConfigureAwait(false);
+        return open.IsError ? open.Error : (page.Value, CardWakeSentences.Add(state.Value, open.Value));
     }
 
     private async ValueTask<string?> LastMessage(CardReplyTarget target, CancellationToken cancellationToken)
@@ -52,7 +58,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 Reason: "Reply may not have been submitted. Check the agent's terminal, then release before sending again.");
         }
 
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
         var last = target.IsError ? null : await LastMessage(target.Value, cancellationToken).ConfigureAwait(false);
         return target.IsError
             ? new CardReplyState("unavailable", Reason: target.Error.Message)

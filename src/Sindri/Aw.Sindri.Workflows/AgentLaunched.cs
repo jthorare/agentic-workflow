@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
@@ -13,4 +15,13 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="Agent">The launcher agent the session runs on (#1269); the workflow copies it, with <paramref name="Model"/>, onto the Step's completion. Null when the launch failed and in a history recorded before the field.</param>
 /// <param name="RunDirectory">The Step's run directory the launcher made (StartedLaunch.RunDirectory, copied, never recomputed); recovery reads its outputs there. Null for a run launched before the field and for a launch with none: recovery then reads the worktree.</param>
 /// <param name="Skill">What the watch of a skill block's session is given (skill flows spec §3.3); null for every other Step.</param>
-internal sealed record AgentLaunched(string? Worktree, string? StartHead, AgentLaunchFailure? Failure, string? Model = null, bool CanEscalate = false, bool Waiting = false, string? Agent = null, string? RunDirectory = null, SkillWatch? Skill = null);
+/// <param name="WaitText">What a start that waits for memory says on the node; null for every other answer.</param>
+internal sealed record AgentLaunched(string? Worktree, string? StartHead, AgentLaunchFailure? Failure, string? Model = null, bool CanEscalate = false, bool Waiting = false, string? Agent = null, string? RunDirectory = null, SkillWatch? Skill = null, string? WaitText = null)
+{
+    /// <summary>Whether the start still waits: the slice ended (null, or the launcher's resource wait).</summary>
+    public static bool Waits([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] LaunchResult? result) => result is null || (result is FailedLaunch held && SandboxCodes.KindOf(held.Error.Code) == LaunchCodeKind.ResourceWait);
+
+    /// <summary>The answer for a start that still waits: nothing is recorded, the workflow asks again. A memory wait keeps its sentence for the node.</summary>
+    public static AgentLaunched StillWaiting(FailedLaunch? held) =>
+        new(Worktree: null, StartHead: null, Failure: null, Waiting: true, WaitText: held?.Error.Message is { } text && text.StartsWith(MemoryWaits.Sentence, StringComparison.Ordinal) ? text : null);
+}

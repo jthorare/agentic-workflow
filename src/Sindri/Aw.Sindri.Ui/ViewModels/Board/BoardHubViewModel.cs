@@ -40,6 +40,8 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
+        PeekTerminal.Acts = new Agents.TerminalCardActs(Agents.TerminalCardActs.Rex(api, () => _url));
+        DetailTerminal.Acts = PeekTerminal.Acts;
         _ports = new BoardCardPorts(
             FocusRex,
             (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct),
@@ -142,7 +144,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     public bool IsRadarOn { get; private set; }
 
     /// <summary>True when the filter is on and no card passes it.</summary>
-    public bool ShowsRadarEmpty => HasBoard && IsRadarOn && VisibleCards == 0;
+    public bool ShowsRadarEmpty => HasBoard && FiltersLeftBehind && VisibleCards == 0;
 
     /// <summary>How many cards the columns show under the filter.</summary>
     public int VisibleCards => Columns.Sum(static c => c.Cards.Count);

@@ -12,6 +12,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public const string DefaultProof = "launch-proof-for-tests";
 
     private readonly Dictionary<LaunchId, string> _open = [];
+
+    private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
@@ -19,8 +21,11 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _toolSince = [];
     private readonly HashSet<LaunchId> _background = [];
     private readonly HashSet<LaunchId> _held = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _since = [];
+    private readonly Dictionary<LaunchId, long> _noted = [];
     private readonly HashSet<LaunchId> _waiting = [];
     private readonly Dictionary<LaunchId, LaunchLockWait> _lockWaits = [];
     private readonly List<LaunchId> _forgotten = [];
@@ -78,6 +83,18 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="running">Whether a tool call is in flight.</param>
     public void SetToolRunning(LaunchId launch, bool running) => _ = running ? _tools.Add(launch) : _tools.Remove(launch);
 
+    /// <summary>Says a tool call started on <paramref name="launch"/> at <paramref name="at"/> and has not returned (the PreToolUse hook's file and its time).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When it started.</param>
+    public void RunTool(LaunchId launch, DateTimeOffset at)
+    {
+        _ = _tools.Add(launch);
+        _toolSince[launch] = at;
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => _tools.Contains(launch) && _toolSince.TryGetValue(launch, out var at) ? at : null;
+
     /// <summary>Says <paramref name="launch"/>'s last turn left background work running (<paramref name="running"/> true) or none (false).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="running">Whether background work runs.</param>
@@ -85,6 +102,43 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <inheritdoc/>
     public bool BackgroundRunning(LaunchId launch) => _background.Contains(launch);
+
+    /// <summary>Says <paramref name="launch"/>'s turn ended at <paramref name="at"/> with background work (the Stop hook: the first time stands).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    public void Wait(LaunchId launch, DateTimeOffset at)
+    {
+        EndTurn(launch, at);
+        _ = _background.Add(launch);
+        _ = _since.TryAdd(launch, at);
+    }
+
+    /// <summary>Says the agent went on with a tool call (the PreToolUse hook).</summary>
+    /// <param name="launch">The launch.</param>
+    public void UseTool(LaunchId launch)
+    {
+        StartTurn(launch);
+        _ = _since.Remove(launch);
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? BackgroundSince(LaunchId launch) => _since.TryGetValue(launch, out var at) ? at : null;
+
+    /// <inheritdoc/>
+    public long? WaitingNoted(LaunchId launch) => _noted.TryGetValue(launch, out var sequence) ? sequence : null;
+
+    /// <inheritdoc/>
+    public void MarkWaitingNoted(LaunchId launch, long? sequence)
+    {
+        if (sequence is { } set)
+        {
+            _noted[launch] = set;
+        }
+        else
+        {
+            _ = _noted.Remove(launch);
+        }
+    }
 
     /// <summary>Says a new turn started on <paramref name="launch"/> (the prompt hook deleted the files).</summary>
     /// <param name="launch">The launch.</param>
@@ -153,6 +207,31 @@ public sealed class FakeLaunchFiles : ILaunchFiles
             : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
 
     /// <inheritdoc/>
+    public void Retire(LaunchId launch)
+    {
+        if (_open.TryGetValue(launch, out var proof))
+        {
+            _retired[launch] = proof;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) =>
+        _retired.TryGetValue(launch, out var proof) && string.Equals(proof, secret.Value, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public bool Restore(LaunchId launch)
+    {
+        if (!_retired.Remove(launch, out var proof))
+        {
+            return false;
+        }
+
+        _open[launch] = proof;
+        return true;
+    }
+
+    /// <inheritdoc/>
     public void Forget(LaunchId launch)
     {
         _ = _open.Remove(launch);
@@ -163,6 +242,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _ = _tools.Remove(launch);
         _ = _background.Remove(launch);
         _ = _reminded.Remove(launch);
+        _ = _since.Remove(launch);
+        _ = _noted.Remove(launch);
         _forgotten.Add(launch);
     }
 

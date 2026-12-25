@@ -51,16 +51,18 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <param name="window">The window's adapters (opening links and files, choosing a file); none opens and chooses nothing.</param>
     internal ShellViewModel(IEndpointRecordSource records, ISindriApi api, TimeProvider clock, Preferences preferences, IClipboard clipboard, IMotionPreference? motion = null, WindowPorts? window = null)
     {
-        Start = new SindriStartViewModel((window ?? WindowPorts.None).Starter, clock, (window ?? WindowPorts.None).Log);
+        Start = new SindriStartViewModel((window ?? WindowPorts.None).Starter, clock, (window ?? WindowPorts.None).Log, clipboard);
         _store = preferences;
         _clock = clock;
         Health = new HealthViewModel(records, api, clock, clipboard);
         Health.PropertyChanged += OnHealthChanged;
+        Start.PropertyChanged += OnStartChanged;
+        Start.LookNow = Health.LookNow;
         Health.Pill.PropertyChanged += OnPillChanged;
         CommandOutcome = new CommandOutcomeRegion(control => Health.Banner.HasRebuild && ReferenceEquals(Health.Banner.Rebuild, control));
         Create = new CreateItemViewModel(Health.Catalog, () => Health.ApiUrl(), api);
         QuickAdd = new QuickAddViewModel(api, () => Health.ApiUrl(), clock);
-        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, AddProject = () => Projects?.RequestAdd() };
+        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate };
         Shortcuts = new ShortcutsViewModel(Health.Catalog);
         Queue = new QueueViewModel(api, Health.Catalog, clock);
         Queue.PageShown(RowScopeOf(CurrentPage));
@@ -99,7 +101,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitLinear();
         Health.Follow(ReadQueue);
         Health.Follow(ReadHomeRows);
-        Health.Follow(Item.Refresh);
+        Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
     }
 
@@ -186,7 +188,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <summary>The top bar shows in every state but a version mismatch.</summary>
     public bool IsChromeVisible => !IsVersionMismatch;
 
-    /// <summary>The top bar's navigation takes input (dimmed and disabled while not running).</summary>
+    /// <summary>The pill and the page keys take input; false while not running. The tabs themselves stay as they are (#3688).</summary>
     public bool IsNavigationEnabled => !IsNotRunning;
 
     /// <summary>Not running: S1b's panel in place of the page.</summary>

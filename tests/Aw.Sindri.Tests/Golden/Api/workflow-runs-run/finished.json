@@ -51,5 +51,6 @@
     "overBudget": false
   },
   "triggerKind": "manual",
-  "mode": "live"
+  "mode": "live",
+  "outcome": null
 }

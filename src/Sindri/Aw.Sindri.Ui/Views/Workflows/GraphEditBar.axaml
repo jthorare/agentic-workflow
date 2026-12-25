@@ -73,6 +73,21 @@
       </StackPanel>
     </Border>
 
+    <!-- The exits of a step that has more than one (#5843). -->
+    <Border x:Name="EditExits" Classes="panel" IsVisible="{Binding IsPickingExit}" AutomationProperties.Name="{Binding PickExitText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <StackPanel Spacing="8" Margin="16,8">
+        <TextBlock Classes="body-strong" Text="{Binding PickExitText}" />
+        <ItemsControl x:Name="EditExitRows" ItemsSource="{Binding Exits}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wf:ExitChoice">
+              <Button Content="{Binding Text}" Click="OnPickExit" Margin="0,0,0,4" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="{Binding CancelText}" Click="OnCancel" HorizontalAlignment="Left" AutomationProperties.Name="{Binding CancelText}" />
+      </StackPanel>
+    </Border>
+
     <!-- The remove confirm, naming the node. -->
     <Border x:Name="EditConfirm" Classes="panel" IsVisible="{Binding IsConfirmingRemove}" AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel Spacing="8" Margin="16,8">

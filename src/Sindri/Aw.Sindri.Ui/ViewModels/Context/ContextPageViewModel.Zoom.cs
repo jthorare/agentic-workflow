@@ -161,14 +161,15 @@ internal sealed partial class ContextPageViewModel
         return BackToWholeMap();
     }
 
-    /// <summary>The clear button and Esc: the box empties, nothing dims and the camera fits the whole map.</summary>
+    /// <summary>The clear button and Esc: the box empties, the "Did you mean" rows go, nothing dims and the camera fits the whole map.</summary>
     internal void ClearSearch()
     {
         AnchorText = string.Empty;   // an empty box ends the search itself
         _ = BackToWholeMap();
-        if (HasProblem)
+        if (HasProblem || HasChoices)
         {
-            SetProblem(string.Empty);   // a miss (or a refusal) ends with the search, zoomed or not
+            SetProblem(string.Empty);   // a miss (or a refusal) and its rows end with the search, zoomed or not
+            Choices = [];
             Refresh();
         }
     }
@@ -177,6 +178,7 @@ internal sealed partial class ContextPageViewModel
     /// <returns>True when the camera was on an answer.</returns>
     internal bool BackToWholeMap()
     {
+        DropSearch();
         var ended = Concepts.EndSearch();   // the concept layer's own search ends the same way
         if (ended)
         {
@@ -200,6 +202,7 @@ internal sealed partial class ContextPageViewModel
     // The answer's neighbourhood and the words that came with it go; the whole map is what is left.
     private void ForgetRead()
     {
+        DropSearch();
         ForgetSelection();
         Map = null;
         _questionFiles = null;   // the question went with its read, so the stage has nothing to say about it (#3844)

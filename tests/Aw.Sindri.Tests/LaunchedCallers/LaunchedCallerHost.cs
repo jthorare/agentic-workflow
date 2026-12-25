@@ -5,6 +5,7 @@ using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,7 @@ public sealed class LaunchedCallerHost : IAsyncLifetime
 
         app.Services.GetRequiredService<HeldHumanToken>().Hold(Token);
         await app.StartAsync(CancellationToken.None);
+        await BuiltViews.Wait(app.Services, CancellationToken.None);
         _app = app;
         Http = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(10) };
     }
