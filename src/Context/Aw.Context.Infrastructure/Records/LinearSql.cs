@@ -56,6 +56,12 @@ internal static class LinearSql
         "AND (@afterAt IS NULL OR i.updated_at < @afterAt OR (i.updated_at = @afterAt AND i.key > @afterKey)) " +
         "ORDER BY i.updated_at DESC, i.key ASC LIMIT @limit";
 
+    /// <summary>The issues with a parent that @identifiers name, as the child or as the parent. The audience and the tombstones hide the issue and the parent alike.</summary>
+    internal const string Subtasks =
+        "WITH visible AS (SELECT i.key, i.identifier, i.parent_id, i.state_type, r.title, r.state_raw FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE " + Visible + ") " +
+        "SELECT p.identifier, c.identifier, c.title, c.state_type, c.state_raw FROM visible c JOIN visible p ON p.key = 'linear:issue/' || c.parent_id " +
+        "WHERE c.identifier IN (SELECT value FROM json_each(@identifiers)) OR p.identifier IN (SELECT value FROM json_each(@identifiers)) ORDER BY p.identifier, c.identifier";
+
     /// <summary>The issues <see cref="ListIssues"/> would page through, counted per state type; an issue with no state type counts under 'unknown'.</summary>
     internal const string CountIssues =
         "SELECT coalesce(i.state_type, 'unknown'), count(*) FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE " + Visible + " " + IssueFilter + "GROUP BY 1";

@@ -25,6 +25,9 @@
         <!-- The status the server made: the same line as the card's -->
         <boardViews:BoardCardLine x:Name="DetailCardLine" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasServedStatus}" />
 
+        <!-- The subtasks of its issue -->
+        <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding Family.HasRows}" />
+
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
