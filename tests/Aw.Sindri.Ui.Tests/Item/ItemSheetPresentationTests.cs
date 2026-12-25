@@ -107,10 +107,10 @@ public sealed class ItemSheetPresentationTests
     {
         _server.DecisionsByItem[A.NewItem] = new RouteAnswer(
             HttpStatusCode.OK,
-            $$"""{"decisions":[],"empty":"No decisions for {{A.NewItem}}.","asOf":{"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false}}""");
+            $$$"""{"decisions":[],"empty":"No decisions for {{{A.NewItem}}}.","asOf":{"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false}}""");
         _server.RequestsByItem[A.NewItem] = new RouteAnswer(
             HttpStatusCode.OK,
-            $$"""{"requests":[],"empty":"No requests for {{A.NewItem}}.","asOf":{"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false}}""");
+            $$$"""{"requests":[],"empty":"No requests for {{{A.NewItem}}}.","asOf":{"cursor":5,"ledgerHead":5,"projectedAt":"2026-10-11T11:59:58.0000000Z","rebuilding":false,"stalled":false}}""");
         var sheet = await Sheet();
 
         await sheet.Open(_api, A.NewItem, Token);
