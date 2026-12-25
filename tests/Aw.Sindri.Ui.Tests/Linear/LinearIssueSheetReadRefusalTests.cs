@@ -68,7 +68,31 @@ public sealed class LinearIssueSheetReadRefusalTests
     [Fact]
     public async Task Not_running_says_Sindri_isnt_answering_and_offers_Retry()
     {
-        _f.Server.Refusal = ("SND-UI-001", "Sindri is not running");
+        _f.Server.LinearIssueAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-UI-001", "Sindri is not running");
+
+        var sheet = await _f.Opened("ENG-12", Token);
+
+        Assert.Equal(
+            (FramePhase.Refused, "Sindri isn't answering", false, true),
+            (sheet.Phase, sheet.ProblemText, sheet.CanOpenInLinear, sheet.CanRetryRead));
+    }
+
+    [Fact]
+    public async Task A_403_refusal_names_its_code_and_offers_Retry()
+    {
+        _f.Server.Refusal = ("SND-AUTH-001", "human token missing or stale");
+
+        var sheet = await _f.Opened("ENG-12", Token);
+
+        Assert.Equal(
+            (FramePhase.Refused, "Human token missing or stale · SND-AUTH-001", false, true),
+            (sheet.Phase, sheet.ProblemText, sheet.CanOpenInLinear, sheet.CanRetryRead));
+    }
+
+    [Fact]
+    public async Task A_deadline_timeout_says_Sindri_isnt_answering_and_offers_Retry()
+    {
+        _f.Server.LinearIssueAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-UI-002", SindriUiErrors.DeadlineMessage("127.0.0.1:7410", 120));
 
         var sheet = await _f.Opened("ENG-12", Token);
 
@@ -138,6 +162,33 @@ public sealed class LinearIssueSheetReadRefusalTests
         await sheet.RetryRead(Token);
 
         Assert.Equal((string.Empty, false, "High", true), (sheet.Note, sheet.CanRetryNote, edit.Field("Priority").Selected?.Name, sheet.HasChanges));
+    }
+
+    [Fact]
+    public async Task A_bare_404_refresh_keeps_the_issue_says_older_and_offers_no_Retry()
+    {
+        var sheet = await _f.Opened("ENG-12", Token);
+        _f.Server.LinearIssueAnswer = new RouteAnswer(HttpStatusCode.NotFound, string.Empty);
+
+        await sheet.Refresh(LinearIssueSheetFixture.Url, Token);
+
+        Assert.Equal((FramePhase.Shown, Labels.LinearSindriOlder, false), (sheet.Phase, sheet.Note, sheet.CanRetryNote));
+    }
+
+    [Fact]
+    public async Task A_not_synced_refresh_with_unsaved_edits_clears_a_prior_note_and_Retry()
+    {
+        var edit = new LinearIssueEditFixture();
+        var sheet = await edit.Opened(Token);
+        edit.Pick("Priority", "High");
+        edit.Server.LinearIssueAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-VIEW-001", "views stalled at event 100");
+        await sheet.Refresh(LinearIssueEditFixture.Url, Token);
+        Assert.Equal(("Views stalled at event 100 · SND-VIEW-001", true), (sheet.Note, sheet.CanRetryNote));
+
+        edit.Server.LinearIssueAnswer = LinearIssueSheetFixture.NotFound();
+        await sheet.Refresh(LinearIssueEditFixture.Url, Token);
+
+        Assert.Equal((FramePhase.Shown, string.Empty, false, true), (sheet.Phase, sheet.Note, sheet.CanRetryNote, sheet.HasChanges));
     }
 
     [Theory]

@@ -11,9 +11,11 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 /// <param name="api">The API.</param>
 /// <param name="launcher">Opens a link in the system's browser.</param>
 /// <param name="clock">The clock.</param>
-internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILauncher launcher, TimeProvider clock) : ObservableObject
+/// <param name="apiUrl">Optional live control-plane address; falls back to the last URL passed to Open or Refresh.</param>
+internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILauncher launcher, TimeProvider clock, Func<Uri?>? apiUrl = null) : ObservableObject
 {
     private readonly TimeProvider _clock = clock;
+    private readonly Func<Uri?>? _apiUrl = apiUrl;
     private Uri? _url;
     private int _generation;
     private (string Repo, int Number)? _pr;
@@ -150,6 +152,9 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
 
     /// <summary>True when a failing refresh's note offers Retry (every failed refresh except an older Sindri).</summary>
     public bool CanRetryNote => IsShown && Note.Length > 0 && _canRetryRead;
+
+    /// <summary>True while a read started by <see cref="RetryRead"/> is in flight.</summary>
+    public bool IsRetryingRead => Phase == FramePhase.Empty && _apiUrl is not null && Key.Length > 0;
 
     /// <summary>The heading over the description.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
