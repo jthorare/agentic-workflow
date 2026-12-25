@@ -109,8 +109,7 @@ The names are read from one Sindri home, `AW_SINDRI_HOME` (default `$AW_STATE_DI
 the output says which. They are in the home of the person who works with them, not in a team's scratch home. A home
 with no names is exit 2.
 
-In a diff file (`.diff`, `.patch`) only added and removed lines count, not the context lines. 
-A finding on a removed line says `(removed line)`: the text is already public.
+In a diff file (`.diff`, `.patch`) only added and removed lines count, not the context lines. A finding on a removed line says `(removed line)`: the text is already public.
 
-`--repo` names a clone of this repo. The check reads what main publishes from it, as the remote of this repo has it. Text that main already publishes
-passes rule 3, except a secret.
+`--repo` names a clone of this repo. The check reads what main publishes from it, as the remote of this repo has it.
+Text that main already publishes passes rule 3, except a secret.
