@@ -20,8 +20,11 @@ internal sealed partial class BoardHubViewModel
     // only a stored card has somewhere durable to reply
     private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
 
+    // why: only a decision whose buttons answer the very question asked takes the box away; any other leaves both
+    private bool DecisionAnswersTheQuestion => HasReplyQuestion && _replyDetail?.Reply is { } reply && Decision.Answers(reply.Run, reply.Node);
+
     /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    public bool ShowReply => IsStoredCard && !DecisionAnswersTheQuestion && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft

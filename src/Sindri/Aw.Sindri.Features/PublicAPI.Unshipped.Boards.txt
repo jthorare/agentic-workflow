@@ -147,6 +147,10 @@ Aw.Sindri.Features.Boards.MergeCardRequest.Deconstruct(out string! Head, out Aw.
 Aw.Sindri.Features.Boards.MergeCardRequest.MergeCardRequest(string! Head, Aw.Sindri.Core.Ids.MergeRequestId RequestId, string? Card = null, string? Pull = null, Aw.Sindri.Core.Boards.MergeGesture How = Aw.Sindri.Core.Boards.MergeGesture.Press) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.How.get -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Features.Boards.MergeCardRequest.How.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Run.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Run.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Node.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Node.init -> void
 Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest
 Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.<Clone>$() -> Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest!
 Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Deconstruct(out string! Repo) -> void

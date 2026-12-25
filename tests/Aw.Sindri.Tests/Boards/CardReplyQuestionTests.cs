@@ -47,6 +47,7 @@ public sealed class CardReplyQuestionTests : IDisposable
         Assert.Equal(["approve-build", "revise", "hold"], target.Choices);
         Assert.Equal("Review passed.", target.Observed);
         Assert.Equal("approve-build", target.Recommended);
+        Assert.Equal(("nightly@3:12", "signoff"), (target.Run, target.Node));
     }
 
     // why: an answer to a skill session's question is typed into that session, so the panel's terminal is where it goes (issue 5956)
