@@ -21,7 +21,7 @@ internal sealed partial class TopBar
     {
         if (_fit < Fit.NoCounts)
         {
-            CountsWidth = NavParts<TextBlock>("nav-count").Sum(t => t.DesiredSize.Width + SpacingBefore(t));
+            CountsWidth = NavParts<Control>("nav-count").Sum(t => t.DesiredSize.Width + SpacingBefore(t));
         }
 
         if (_fit < Fit.NoDot)

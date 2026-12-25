@@ -136,6 +136,8 @@ internal sealed partial class AgentsPage : UserControl
     // Under 640 px only Status, Agent and For stay: the page tells the rows, and the head's columns follow.
     private void OnSized(object? sender, SizeChangedEventArgs e) => Split();
 
+    private void OnStartAgent(object? sender, RoutedEventArgs e) => Page?.RequestNewAgent();
+
     private void OnClearFilters(object? sender, RoutedEventArgs e)
     {
         ProviderFilter.SelectedIndex = 0;

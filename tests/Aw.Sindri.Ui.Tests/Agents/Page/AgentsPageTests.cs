@@ -11,6 +11,7 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
 
@@ -228,5 +229,20 @@ public sealed class AgentsPageTests : FrameHost
         shell.Agents.FilterState("Working");
         Dispatcher.UIThread.RunJobs();
         Assert.StartsWith("Working", Heard.Name(Named<ComboBox>(window, "StateFilter")), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task The_empty_page_shows_a_Start_an_agent_button_that_opens_the_New_agent_form() => OnUi(async () =>
+    {
+        var (window, shell) = await OnAgents(() => Server.SessionAnswer = RouteAnswer.Api("sessions", "empty"));
+
+        var start = Named<Button>(window, "AgentsStartAgent");
+        Assert.True(start.IsEffectivelyVisible);
+        Assert.Equal(Labels.StartAgent, Heard.Name(start));
+        Assert.Equal("N", BusyButton.GetKeyHint(start));
+        start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.True(shell.NewAgent.IsOpen);
     });
 }
