@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -10,6 +11,7 @@ using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
@@ -31,6 +33,14 @@ public sealed class AgentsPaneNameWidthTests : FrameHost
             Script = [ReadyJson, FakeTerminalConnector.FixtureOut().First(m => TerminalSocketMessages.Parse(m).Kind == TerminalServerKind.Frame)],
             StaysOpen = true,
         };
+        var list = JsonNode.Parse(RouteAnswer.Api("sessions", "fixture-three-providers").Body)!; // why: the golden is a JSON document
+        foreach (var session in list["sessions"]!.AsArray())
+        {
+            (session!["estimated"], session["stateSource"]) = (true, "transcript");   // a guessed state: its mark must stay beside the pane
+        }
+
+        Server.SessionAnswer = RouteAnswer.Api("sessions", "fixture-three-providers") with { Body = list.ToJsonString() };
+        Server.SessionOneBody = static (provider, id) => SessionAnswers.One(provider, id);
         var (window, shell) = await Connected(width: 1280);
         shell.GoTo(PageId.Agents);
         await Until(window, () => shell.Agents.Drawn > 0, "the Agents page never read the list");
@@ -49,5 +59,8 @@ public sealed class AgentsPaneNameWidthTests : FrameHost
         Assert.NotEmpty(rows);
         Assert.All(rows, row => Assert.True(Named<Grid>(row, "SessionRowGrid").ColumnDefinitions[1].ActualWidth >= ReadableNameWidth,
             string.Create(CultureInfo.InvariantCulture, $"the name column is {Named<Grid>(row, "SessionRowGrid").ColumnDefinitions[1].ActualWidth} px")));
+        var guessed = rows.Where(static r => r.DataContext is SessionRowViewModel { IsEstimated: true }).ToList();
+        Assert.NotEmpty(guessed);
+        Assert.All(guessed, static row => Assert.True(Named<TextBlock>(row, "SessionRowGuess").IsEffectivelyVisible));
     });
 }
