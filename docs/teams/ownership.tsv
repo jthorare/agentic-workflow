@@ -569,3 +569,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
 6418	linux	2	M	-	an idle serve uses 7% of a core	-
 6437	linux	1	S	-	a node row does not say a step waits for a build slot	-
+6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
