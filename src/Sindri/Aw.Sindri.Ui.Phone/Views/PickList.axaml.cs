@@ -113,11 +113,11 @@ internal sealed partial class PickList : UserControl
 
         // why: a note the person has not closed comes before the card, unless they were past it. The list still goes to the card, for when
         // the note is closed, and the page then goes back to its start.
-        var atNote = closed && page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 };
+        var atNote = closed && AtNote(page);
 
         // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
         // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
-        if (!atNote && page is not null && page.Extent.Height > page.Viewport.Height)
+        if (!atNote && page is not null && IsLong(page))
         {
             page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
         }
@@ -129,9 +129,20 @@ internal sealed partial class PickList : UserControl
         }
     }
 
+    // whether the page stands at its start with a note up
+    private static bool AtNote(PageScroll? page) => page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 };
+
+    private static bool IsLong(PageScroll page) => page.Extent.Height > page.Viewport.Height;
+
     // The card at the top of what a person scrolled to, or null while the picked one is still in view. A sliver too small to tap is not in view.
     private static string? InFront(Control view, ItemsControl stacked, ListDetail panes)
     {
+        // why: under a note at the top of a long page only a strip of the list shows, and the phone scrolls it on its own after a fold
+        if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && AtNote(page) && IsLong(page))
+        {
+            return null;
+        }
+
         var cards = stacked.GetRealizedContainers()
             .Where(static c => c.IsEffectivelyVisible)
             .SelectMany<Control, (string Id, double Height)>(c => IdOf(c.DataContext) is { } id ? [(id, InView(c, view))] : [])
