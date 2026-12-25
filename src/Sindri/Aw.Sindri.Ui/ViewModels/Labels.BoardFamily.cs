@@ -8,7 +8,7 @@ internal static partial class Labels
     internal const string BoardSubtaskNotCounted = "Canceled, not counted";
 
     /// <summary>The foot of the panel's subtask list.</summary>
-    internal const string BoardSubtasksStay = "When all are done, the card says so. You move it yourself.";
+    public const string BoardSubtasksStay = "When all are done, the card says so. You move it yourself.";
 
     /// <summary>The count on a parent card.</summary>
     /// <param name="done">How many are done.</param>
