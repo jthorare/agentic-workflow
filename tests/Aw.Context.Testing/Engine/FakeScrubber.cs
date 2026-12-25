@@ -17,6 +17,7 @@ public sealed class FakeScrubber(IReadOnlyList<(string Id, Regex Pattern)>? extr
     /// <summary>The text that makes it block a field.</summary>
     public const string BlockMe = "BLOCK-ME";
 
+    private static readonly string[] _secretWords = ["password", "token", "api_key", "credentials"];
     private readonly IReadOnlyList<(string Id, Regex Pattern)> _extra = extra ?? [];
 
     /// <inheritdoc />
@@ -41,7 +42,7 @@ public sealed class FakeScrubber(IReadOnlyList<(string Id, Regex Pattern)>? extr
     public bool IsSecretName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return new[] { "password", "token", "api_key", "credentials" }.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+        return _secretWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <inheritdoc />
