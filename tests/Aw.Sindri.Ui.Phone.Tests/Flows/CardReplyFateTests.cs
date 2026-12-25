@@ -170,7 +170,7 @@ public sealed class CardReplyFateTests : IDisposable
     {
         await Type("Ship it");
         await _talk.Send.Run();
-        _sindri.On(Reply, """{"title":"SND-INPUT-001","detail":"x: this reply was refused; send it again with a new id"}""", HttpStatusCode.BadRequest);
+        _sindri.On(Reply, """{"title":"SND-BOARD-013","detail":"x: this reply was refused; send it again with a new id"}""", HttpStatusCode.BadRequest);
         await _talk.Send.Run();
 
         await _talk.Send.Run();
@@ -180,8 +180,8 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Theory]
-    [InlineData("SND-INPUT-001", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)")]
-    [InlineData("SND-INPUT-001", "reply_conflict: this reply id was used for another reply; nothing was sent")]
+    [InlineData("SND-CLI-003", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)")]
+    [InlineData("SND-CLI-003", "reply_conflict: this reply id was used for another reply; nothing was sent")]
     [InlineData("PHONE-KEY-UNREAD", "This phone couldn't read its key, so nothing was sent.")]
     public async Task A_lost_reply_keeps_its_id_through_a_refusal_and_a_read_without_it(string code, string detail)
     {
@@ -204,7 +204,7 @@ public sealed class CardReplyFateTests : IDisposable
         await _talk.Send.Run();
         Refuses("The agent's terminal took no input.");
         await _talk.Send.Run();
-        Refuses("SND-X-001: this reply was refused; send it again with a new id");
+        Refuses("SND-X-001: this reply was refused; send it again with a new id", "SND-BOARD-013");
         await _talk.Send.Run();
         Answers("delivered");
 
@@ -279,7 +279,7 @@ public sealed class CardReplyFateTests : IDisposable
     public async Task Nobody_is_asked_for_an_id(string detail)
     {
         await Type("Ship it");
-        _sindri.On(Reply, $$"""{"title":"SND-INPUT-001","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+        _sindri.On(Reply, $$"""{"title":"SND-BOARD-013","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
 
         await _talk.Send.Run();
 
@@ -310,7 +310,7 @@ public sealed class CardReplyFateTests : IDisposable
     public async Task A_refusal_reads_as_a_sentence(string detail)
     {
         await Type("Ship it");
-        _sindri.On(Reply, $$"""{"title":"SND-INPUT-001","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+        _sindri.On(Reply, $$"""{"title":"SND-CLI-003","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
 
         await _talk.Send.Run();
 
@@ -333,7 +333,7 @@ public sealed class CardReplyFateTests : IDisposable
 
     private void Answers(string outcome) => _sindri.On(Reply, $$"""{"replyId":"x","outcome":"{{outcome}}"}""");
 
-    private void Refuses(string detail, string code = "SND-INPUT-001") => _sindri.On(Reply, $$"""{"title":"{{code}}","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+    private void Refuses(string detail, string code = "SND-CLI-003") => _sindri.On(Reply, $$"""{"title":"{{code}}","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
 
     private async Task Type(string text)
     {

@@ -20,6 +20,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private readonly ConcurrentDictionary<LaunchId, StartedLaunch> _started = new();
     private readonly ConcurrentDictionary<LaunchId, (string Repo, string Worktree)> _trialTrees = new();   // a skill trial's own worktrees, removed with the launch
     private readonly LaunchGates _gates = new();
+    private readonly ConcurrentDictionary<LaunchId, int> _starting = new();   // launches inside Launch right now: a stop of every session waits for them
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken)
