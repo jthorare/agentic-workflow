@@ -398,6 +398,21 @@ public sealed class CardReplyTakeBackTests : IDisposable
         _ = Assert.Single(_sindri.Sent);
     }
 
+    [Fact]
+    public async Task The_ask_about_an_unseen_agent_goes_with_the_emptied_box()
+    {
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running."}""");
+        await _talk.Read();
+        _talk.Draft = "go on";
+        Says(Ready);
+        await _talk.Read();
+        await _talk.Send.Run();
+
+        _talk.Draft = string.Empty;
+
+        Assert.Null(_talk.Note);
+    }
+
     // A take back whose answer got lost, then "already sent", and a row that no read names.
     private async Task Going(string text)
     {

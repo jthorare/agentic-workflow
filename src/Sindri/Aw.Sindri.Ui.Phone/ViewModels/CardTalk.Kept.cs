@@ -73,7 +73,7 @@ internal sealed partial class CardTalk
         if (Draft.Length == 0)
         {
             Draft = text;
-            _typedFor = _meant.GetValueOrDefault(id, string.Empty);
+            _aim.GivesBack(_meant.GetValueOrDefault(id, string.Empty));
         }
         else if (!Is(Draft, text))
         {

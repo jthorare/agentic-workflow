@@ -21,6 +21,7 @@ internal sealed partial class CardTalk : ObservableObject
     private readonly TimeProvider _clock;
     private CardReplyDetailView? _read;
     private readonly CardReplyTry _try = new();
+    private readonly ReplyAim _aim = new();
     private readonly ObservableCollection<CardWaitingLine> _waiting = [];
     // why: in memory only, so a released reply can be given back. It is never written or logged.
     private readonly Dictionary<string, string> _queued = new(StringComparer.Ordinal);
@@ -28,9 +29,6 @@ internal sealed partial class CardTalk : ObservableObject
     private IReadOnlyList<CardReplyWaitingView> _held = [];
     // why: a text that comes back was meant for the agent it went to
     private readonly Dictionary<string, string> _meant = new(StringComparer.Ordinal);
-    // why: empty means typed while no agent was seen, so the first one that appears is asked about
-    private string? _typedFor;
-    private string? _seen;
     private string? _askedRelease;
     private string? _unsure;
     private string _said = string.Empty;
@@ -64,7 +62,8 @@ internal sealed partial class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen ?? string.Empty;
+            _aim.Types(Draft.Length > 0);
+            DropStaleAsk();
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -138,10 +137,10 @@ internal sealed partial class CardTalk : ObservableObject
 
     private CardReplyPlace Place => new(_read?.Reply);
 
-    private bool IsForAnother => _typedFor is { } meant && Place.Destination is { } now && !Is(meant, now);
+    private bool IsForAnother => _aim.IsForAnother(Place.Destination);
 
     // why: a text typed while no agent was seen was not for another one
-    private bool WasForAnother => IsForAnother && _typedFor is { Length: > 0 };
+    private bool WasForAnother => IsForAnother && !_aim.TypedForNobody;
 
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
@@ -173,11 +172,14 @@ internal sealed partial class CardTalk : ObservableObject
             Arrived(waits, note: null);
         }
 
-        _seen = Place.Destination ?? _seen;
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen ?? string.Empty;
+        _aim.Shows(Place.Destination, Draft.Length > 0);
+        DropStaleAsk();
         Show();
         await Confirm(read.Value).ConfigureAwait(true);
     }
+
+    // why: the ask for a second tap ends with what it says, when that agent is gone or the box was emptied
+    private void DropStaleAsk() => Note = !_aim.AsksAgain && (Is(Note, CardLabels.TapAgain) || Is(Note, CardLabels.TapAgainUnseen)) ? null : Note;
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
 
@@ -265,7 +267,8 @@ internal sealed partial class CardTalk : ObservableObject
     private void AskAgain(string target)
     {
         var why = WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen;
-        (_typedFor, Note) = (target, why);
+        _aim.Accept(target);
+        Note = why;
         Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
     }
 
