@@ -16,6 +16,10 @@ internal sealed partial class SindriApiClient
         Call<ReviewLoginSaved>(api, HttpMethod.Post, ReviewRoutes.Login, cancellationToken, new CallOptions(Content: AwJson.Serialize(save, Json)));
 
     /// <inheritdoc />
+    public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken) =>
+        Call<ReadPullsSaved>(api, HttpMethod.Post, ReviewRoutes.Repos, cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+
+    /// <inheritdoc />
     public Task<Result<LibraryView>> Library(Uri api, CancellationToken cancellationToken) =>
         Get<LibraryView>(api, ReviewRoutes.Library, cancellationToken, view: true);
 
