@@ -12,7 +12,7 @@ internal static class SettingsFilter
         ["library", "vault", "docs", "reading", "roots", "folder"],
         ["connections", "linear", "obsidian", "todo", "note", "token", "api key"],
         ["remote access", "phone", "iphone", "device", "pair", "ssh", "sleep", "awake"],
-        ["this app", "appearance", "text size", "text", "size", "font", "scale", "zoom", "reduce motion", "motion", "animation", "banner", "notification"],
+        ["this app", "appearance", "theme", "light", "dark", "system", "colour", "color", "text size", "text", "size", "font", "scale", "zoom", "reduce motion", "motion", "animation", "banner", "notification"],
     ];
 
     /// <summary>Whether the section stays visible under the filter.</summary>

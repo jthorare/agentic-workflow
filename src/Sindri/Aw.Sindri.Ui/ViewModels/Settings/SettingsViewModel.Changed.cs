@@ -15,7 +15,7 @@ internal sealed partial class SettingsViewModel
     public bool ReduceMotionChanged => ReduceMotion;
 
     /// <summary>How many settings differ from their defaults.</summary>
-    public int ChangedCount => (TextScaleChanged ? 1 : 0) + (ReduceMotionChanged ? 1 : 0);
+    public int ChangedCount => (TextScaleChanged ? 1 : 0) + (ReduceMotionChanged ? 1 : 0) + (ThemeChanged ? 1 : 0);
 
     /// <summary>The mark shown beside a changed setting's name.</summary>
     public string ChangedMark { get; } = Labels.SettingChanged;
@@ -58,8 +58,10 @@ internal sealed partial class SettingsViewModel
     {
         OnChanged(nameof(TextScaleChanged));
         OnChanged(nameof(ReduceMotionChanged));
+        OnChanged(nameof(ThemeChanged));
         OnChanged(nameof(ChangedCount));
         OnChanged(nameof(TextSizeName));
         OnChanged(nameof(ReduceMotionName));
+        OnChanged(nameof(ThemeName));
     }
 }

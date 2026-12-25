@@ -19,7 +19,7 @@ internal static class PreferencesJson
 
         var f = file.Value;
         var d = UiPreferences.Defaults;
-        return Linear(new UiPreferences(
+        return Look(Linear(new UiPreferences(
             f.Version,
             f.Window,
             f.SheetWidth ?? d.SheetWidth,
@@ -28,8 +28,10 @@ internal static class PreferencesJson
             f.PaletteHistory ?? [],
             f.TextScale ?? d.TextScale,
             f.ReduceMotion ?? d.ReduceMotion,
-            f.SeenPages ?? d.SeenPages), f).Clamp();
+            f.SeenPages ?? d.SeenPages), f), f).Clamp();
     }
+
+    private static UiPreferences Look(UiPreferences read, PreferencesFile f) => read with { Theme = f.Theme ?? UiPreferences.ThemeDark };
 
     // The Reviews queue's board pick, repo order, folds and hidden repos; the Work page's switch pick, the strip's marker and fold, Home's layout, the board hub's flag/pick, and the live Wall's rollback flag/mode.
     private static UiPreferences Linear(UiPreferences read, PreferencesFile f) =>
@@ -58,6 +60,6 @@ internal static class PreferencesJson
     internal static byte[] Write(UiPreferences preferences)
     {
         var p = preferences.Clamp();
-        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout, p.WallViewEnabled, p.WallDisplayMode, p.ReviewsBoard, p.ReviewsRepoOrder, p.ReviewsFoldedRepos, p.ReviewsHiddenRepos, p.ReviewsViewed, p.ReviewsSeenHeads, p.ReviewsChat), SindriApiClient.Json);
+        return AwJson.Serialize(new PreferencesFile(p.Version, p.Window, p.SheetWidth, p.LastPage, p.SeenIds, p.PaletteHistory, p.TextScale, p.ReduceMotion, p.SeenPages, p.WorkView, p.LinearSince, p.HomeLayout, p.LinearUpdatesCollapsed, p.BoardHubEnabled, p.WorkLayout, p.WallViewEnabled, p.WallDisplayMode, p.ReviewsBoard, p.ReviewsRepoOrder, p.ReviewsFoldedRepos, p.ReviewsHiddenRepos, p.ReviewsViewed, p.ReviewsSeenHeads, p.ReviewsChat, p.Theme), SindriApiClient.Json);
     }
 }

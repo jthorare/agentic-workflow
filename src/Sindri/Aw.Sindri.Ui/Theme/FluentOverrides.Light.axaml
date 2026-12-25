@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Light Fluent control brush overrides (#6112), held equal to Theme/Tokens.Light.axaml by LightThemeTokenTests. -->
+  <SolidColorBrush x:Key="ButtonBackground" Color="#ffffff" />
+  <SolidColorBrush x:Key="ButtonBorderBrush" Color="#14000000" />
+  <SolidColorBrush x:Key="ButtonForeground" Color="#141518" />
+  <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#f0f1f4" />
+  <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#c5c8d0" />
+  <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#141518" />
+  <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#d4d7df" />
+  <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#141518" />
+  <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#767b87" />
+  <SolidColorBrush x:Key="AccentButtonBackground" Color="#525ec7" />
+  <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#4753bc" />
+  <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3d48ad" />
+  <SolidColorBrush x:Key="AccentButtonForeground" Color="#ffffff" />
+  <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#ffffff" />
+  <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#ffffff" />
+  <SolidColorBrush x:Key="ComboBoxBackground" Color="#ffffff" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#f0f1f4" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#d4d7df" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#ffffff" />
+  <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#c5c8d0" />
+  <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#141518" />
+  <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#141518" />
+  <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#3d414a" />
+  <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#141518" />
+  <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#141518" />
+  <SolidColorBrush x:Key="ToolTipBackground" Color="#e5e7ec" />
+  <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#14000000" />
+  <SolidColorBrush x:Key="ToolTipForeground" Color="#141518" />
+</ResourceDictionary>

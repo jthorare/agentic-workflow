@@ -22,6 +22,12 @@ internal sealed partial class WholeMapCanvas : Control
     /// <summary>The part of the world on screen, so only that is drawn.</summary>
     internal static readonly StyledProperty<Rect> ViewportProperty = AvaloniaProperty.Register<WholeMapCanvas, Rect>(nameof(Viewport));
 
+    /// <summary>Initializes a new instance of the <see cref="WholeMapCanvas"/> class.</summary>
+    public WholeMapCanvas()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();   // the brushes are looked up while drawing, so a theme switch needs a new pass
+    }
+
     static WholeMapCanvas()
     {
         AffectsRender<WholeMapCanvas>(MapProperty, ScaleProperty, ViewportProperty);

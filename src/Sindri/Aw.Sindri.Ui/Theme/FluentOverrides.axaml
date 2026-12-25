@@ -5,6 +5,9 @@
        up before the theme's own, so the values are written here; the theme tests hold every one equal to its token in
        Tokens.axaml. No shadows anywhere: nothing here sets BoxShadow. -->
   <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
     <!-- Buttons: secondary is Surface1 with a Hairline border; the accent (primary) hover darkens (§11.1: white on
          PrimaryHover is 2.87:1, on PrimaryHoverFill 5.5:1). -->
     <SolidColorBrush x:Key="ButtonBackground" Color="#141517" />
@@ -35,12 +38,20 @@
     <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#d0d6e0" />
     <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#f7f8f8" />
     <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#f7f8f8" />
-    <!-- Buttons and inputs: Radius.MD. -->
-    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <!-- Tooltips on Surface3. -->
     <SolidColorBrush x:Key="ToolTipBackground" Color="#222326" />
     <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#0fffffff" />
     <SolidColorBrush x:Key="ToolTipForeground" Color="#f7f8f8" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <ResourceDictionary.MergedDictionaries>
+            <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/FluentOverrides.Light.axaml" />
+          </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <!-- Buttons and inputs: Radius.MD. -->
+      <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    </ResourceDictionary>
   </Styles.Resources>
 
   <FluentTheme>
@@ -55,6 +66,16 @@
                              ChromeDisabledHigh="#0fffffff" ChromeDisabledLow="#74787f"
                              ListLow="#1c1d20" ListMedium="#222326"
                              ErrorText="#eb5757" />
+      <ColorPaletteResources x:Key="Light"
+                             Accent="#525ec7"
+                             RegionColor="#f7f8f9"
+                             AltHigh="#f7f8f9" AltMedium="#ffffff" AltLow="#f0f1f4"
+                             BaseHigh="#141518" BaseMediumHigh="#3d414a" BaseMedium="#555a66" BaseLow="#14000000"
+                             ChromeHigh="#b3b7c2" ChromeMedium="#e5e7ec" ChromeLow="#f0f1f4" ChromeMediumLow="#ffffff"
+                             ChromeAltLow="#3d414a" ChromeGray="#555a66"
+                             ChromeDisabledHigh="#14000000" ChromeDisabledLow="#767b87"
+                             ListLow="#f0f1f4" ListMedium="#e5e7ec"
+                             ErrorText="#c42b2b" />
     </FluentTheme.Palettes>
   </FluentTheme>
 

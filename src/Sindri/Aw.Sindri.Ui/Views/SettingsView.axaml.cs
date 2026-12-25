@@ -86,6 +86,18 @@ internal sealed partial class SettingsView : UserControl
         _ = TextScaleSlider.Focus(NavigationMethod.Tab);
     }
 
+    private void OnThemeDark(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _settings?.SelectDarkTheme();
+
+    private void OnThemeLight(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _settings?.SelectLightTheme();
+
+    private void OnThemeSystem(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _settings?.SelectSystemTheme();
+
+    private void OnResetTheme(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _settings?.ResetTheme();
+        _ = ThemeDarkButton.Focus(NavigationMethod.Tab);
+    }
+
     // "This app" sits above the checklist once setup is finished (or when the page has none), and below the other sections before that.
     private bool _placedFirst;
 

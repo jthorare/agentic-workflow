@@ -54,6 +54,12 @@ internal sealed class GraphEdgesControl : Control, ICustomHitTest
     /// <summary>Gets how many label texts this control has formatted for drawing (cached per label and brush, cleared when the edges change).</summary>
     internal int LabelTextBuilds { get; private set; }
 
+    /// <summary>Initializes a new instance of the <see cref="GraphEdgesControl"/> class.</summary>
+    public GraphEdgesControl()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();   // the brushes are looked up while drawing, so a theme switch needs a new pass
+    }
+
     static GraphEdgesControl()
     {
         AffectsRender<GraphEdgesControl>(HighlightedProperty, DimmedProperty, HoveredProperty);
