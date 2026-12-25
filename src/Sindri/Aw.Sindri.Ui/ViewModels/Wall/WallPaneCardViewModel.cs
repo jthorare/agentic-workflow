@@ -21,7 +21,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     private TerminalSession? _socket;
     private CancellationTokenSource? _socketEnds;
     private (int Cols, int Rows)? _fit;
-    private string _hostLabel = string.Empty;
+    private string _noOutput = string.Empty;
     private TerminalAttention _attention = TerminalAttention.Hidden;
     private Uri? _apiUrl;
 
@@ -229,8 +229,9 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
-        _hostLabel = WallSanitizer.Clean(row.Host.Label);
-        SourceBadge = CanStream ? SourceBadge : _hostLabel;
+        var host = HostName(row.Host);
+        _noOutput = Labels.WallNoOutput(row.Host.Kind, host);
+        SourceBadge = CanStream ? SourceBadge : host;
         Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));
     }
 
