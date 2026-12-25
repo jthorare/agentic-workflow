@@ -93,6 +93,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
         ["POST /sindri/reviews/{owner}/{repo}/{number}/action"] = "a person's or an agent session's (#5765), and the route writes no ledger event",
+        ["POST /sindri/reviews/repos"] = AuditOnlyReason,   // adds a repo to the profile file
         ["POST /sindri/rex/focus"] = "a person's or an agent session's (#5765, OwnerCaller): the click appends 'rex.focus.attempted' as the caller; the owner's is proven by FocusRexSessionSecurityTests",
         ["POST /sindri/boards/{board}/wall"] = "a person's or an agent session's (#5765, OwnerCaller): the sync appends 'rex.wall.synced' as the caller; the owner's is proven by DirectHorizontalRexWallSyncTests",
         ["POST /sindri/boards/{board}/wall/restore"] = "a person's or an agent session's (#5765, OwnerCaller): the restore appends 'rex.wall.synced' (code restored) as the caller; the owner's is proven by RestoreRexWallServiceTests",

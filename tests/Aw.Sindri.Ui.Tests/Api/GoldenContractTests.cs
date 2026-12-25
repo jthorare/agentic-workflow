@@ -218,6 +218,7 @@ public sealed class GoldenContractTests
         "linear-project-live",   // #5489: the live read `linear project edit` opens with; the app calls it once the project sheet has the forms
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
         "digest",   // issue 5255: GET /sindri/digest is the CLI's `sindri digest` for now; the app reads it when its digest lands
+        "reviews-repos",   // POST /sindri/reviews/repos (issue 6287): served before the app's button calls it
         "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
     };

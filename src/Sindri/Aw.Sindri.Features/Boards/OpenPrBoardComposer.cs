@@ -91,13 +91,17 @@ internal sealed class OpenPrBoardComposer(
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
+        return WithPulls(new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
             Removed = removed.Count > 0 ? removed : null,
             SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
             Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
-        };
+        }, inputs.Snapshot);
     }
+
+    // the offer to read the pull requests of the board's repo
+    private static ComposedBoard WithPulls(ComposedBoard composed, ReviewFactsSnapshot snapshot) =>
+        composed with { ReadPulls = snapshot.Unread.Contains(composed.Board.Repo ?? string.Empty, StringComparer.OrdinalIgnoreCase) ? composed.Board.Repo : null };
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
         snapshot.Pulls

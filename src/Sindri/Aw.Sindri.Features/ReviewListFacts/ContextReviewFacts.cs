@@ -1,15 +1,19 @@
 using System.Globalization;
 using Aw.Context.Core.Audience;
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Library;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.ReviewListFacts;
 
@@ -22,7 +26,9 @@ namespace Aw.Sindri.Features.ReviewListFacts;
 /// <param name="callers">The current caller.</param>
 /// <param name="engine">Context's facade: settings, sync progress, the open PR records and the library.</param>
 /// <param name="library">The library header's state.</param>
-internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerContextAccessor callers, IContextEngine engine, IReviewLibraryState library) : IReviewFacts
+/// <param name="connections">Whether GitHub is connected.</param>
+/// <param name="views">The boards, for the repos they name.</param>
+internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerContextAccessor callers, IContextEngine engine, IReviewLibraryState library, IConnectionStore connections, IViewReader views) : IReviewFacts
 {
     private const string GithubSource = "github";
     private const string LibrarySource = "library";
@@ -58,8 +64,29 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
             ? await library.Read(settings, scope, audience, progress.Value.FirstOrDefault(static p => p.Source.Value == LibrarySource), cancellationToken).ConfigureAwait(false)
             : _emptyLibrary;
         var github = progress.Value.FirstOrDefault(static p => p.Source.Value == GithubSource);
-        return new ReviewFactsSnapshot(pulls.Value, github is null ? null : new ProjectSourceFreshness(github.Source.Value, github.Usable, github.LastSync, github.LastCode), libraryFacts);
+        return new ReviewFactsSnapshot(pulls.Value, github is null ? null : new ProjectSourceFreshness(github.Source.Value, github.Usable, github.LastSync, github.LastCode), libraryFacts)
+        {
+            Unread = await Unread(settings, scope, cancellationToken).ConfigureAwait(false),
+        };
     }
+
+    // why: the offer is extra; a connection or board read that fails makes none and leaves the pull requests standing
+    private async ValueTask<IReadOnlyList<string>> Unread(ContextSettings settings, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (!ReviewConnectRules.HasProfileToken(scope.Settings))
+        {
+            var listed = await connections.List(cancellationToken).ConfigureAwait(false);
+            if (listed.IsError || !listed.Value.Any(static c => string.Equals(c.Preset, GithubSource, StringComparison.Ordinal) && c.Status == ConnectionStatus.Connected))
+            {
+                return [];
+            }
+        }
+
+        var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
+        return boards.IsError ? [] : UnreadPullRepos.Of(boards.Value.Where(static b => !b.Archived).Select(static b => b.Repo), Listed(settings), [.. scope.Repos.Select(static r => r.Name.Value)]);
+    }
+
+    private static IReadOnlyList<string> Listed(ContextSettings settings) => settings.GitHub?.Repos ?? [];
 
     private async ValueTask<Result<IReadOnlyList<ReviewPull>>> Pulls(IReadOnlyList<string> repos, AudienceScope audience, bool includeClaims, CancellationToken cancellationToken)
     {
