@@ -177,6 +177,8 @@ there is no list yet (#4244). The Agents card and the Agents page show that row 
 `tests/fixtures/sessions/` is pinned by `tests/Aw.Sindri.Tests/Sessions/Golden/snapshot-discovery.json`. `LaunchId` (the launcher's, `Core/Launch/LaunchId.cs`, `LCH-` and 32 hex) is the
 typed id of `AW_SINDRI_LAUNCH`; a value of another shape is dropped.
 
+A process whose environment a pass could not read keeps its row. That pass publishes its state as `unknown`, so the idle sweep neither reminds nor ends it (issue 6649). The ledger's changes and the state history keep the last state that was read.
+
 ## Routes and CLI (CO-3)
 
 `GET /sindri/sessions?provider=&state=&repo=&inWorkflow=&board=` (`ListSessions`, CA-1) and `GET /sindri/sessions/{provider}/{id}` (`GetSession`, CA-2) read the collector's in-memory

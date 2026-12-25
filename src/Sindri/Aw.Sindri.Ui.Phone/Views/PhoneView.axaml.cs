@@ -162,10 +162,12 @@ internal sealed partial class PhoneView : UserControl
     // Where Send stands under the box, as at the largest text, the keyboard leaves no line to type in unless the computer's row goes too.
     private void Composing()
     {
-        var composing = Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && box.Classes.Contains("compose");
+        var box = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as TextBox;
+        var composing = Classes.Contains("typing") && box?.Classes.Contains("compose") == true;
         Classes.Set("composing", composing);
         // why: the row must not come back under a finger that is tapping a button in the chat, which has just taken the focus
-        Classes.Set("cramped", (composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder)) || (Classes.Contains("cramped") && _finger.IsDown));
+        // why: the row of the typed box alone. The other tabs stay built, and theirs can stand differently.
+        Classes.Set("cramped", (composing && box?.FindAncestorOfType<BoxRow>()?.IsUnder == true) || (Classes.Contains("cramped") && _finger.IsDown));
     }
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
