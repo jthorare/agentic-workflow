@@ -1,4 +1,6 @@
 using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Sindri.Ui.Api.Home;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -15,4 +17,12 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<HomeView>> HomeMinion(Uri api, string? after, CancellationToken cancellationToken) =>
         Get<HomeView>(api, HomePath + "?channel=minion" + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after)), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<HomeRowOne>> HomeRow(Uri api, string id, CancellationToken cancellationToken) =>
+        Get<HomeRowOne>(api, HomePath + "/rows/" + Uri.EscapeDataString(id), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<DecisionActedView>> ActOnDecision(Uri api, string id, DecisionActBody body, CancellationToken cancellationToken) =>
+        Call<DecisionActedView>(api, HttpMethod.Post, HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 }

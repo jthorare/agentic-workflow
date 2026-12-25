@@ -37,6 +37,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
+    private void OnTakeBackReply(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CardReplyWaitingRow row })
+        {
+            _ = Hub?.TakeBackReply(row, CancellationToken.None);
+        }
+    }
+
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
@@ -111,6 +119,9 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
     internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
+
+    /// <summary>The panel's quick action button, which takes the focus back when its question goes.</summary>
+    internal Button AdvanceButton => DetailQuickActionButton;
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
 

@@ -285,6 +285,24 @@ public abstract partial class WorkflowRunStoreContract
         Expect.Equal("{\"n\":3}", rows[0].Output);
     }
 
+    /// <summary>The node runs of many runs read at once hold the rows of those runs only.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Node_runs_of_many_runs_hold_those_runs_only()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        var row = new NodeRun(Run(1).Id, NodeId.From("fetch"), 0, NodeRunStatus.Succeeded, Input: null, Output: "{}", Truncated: false, Error: null, Usage: null);
+        foreach (var run in new[] { Run(1), Run(2), Run(3) })
+        {
+            _ = (await store.Insert(run, Token)).Value;
+            _ = (await store.RecordNodeRun(row with { RunId = run.Id }, Token)).Value;
+        }
+
+        var rows = (await store.NodeRunsOf([Run(3).Id, Run(1).Id], Token)).Value;
+
+        Expect.Sequence([Run(1).Id, Run(3).Id], rows.Select(static r => r.RunId).OrderBy(static id => id.Value, StringComparer.Ordinal));
+    }
+
     /// <summary>The rows for one item are every index 0 row plus that item's rows; other items' rows are left out.</summary>
     /// <returns>The test.</returns>
     [Fact]

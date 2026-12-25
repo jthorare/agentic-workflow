@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/scaffold/e2e.sh — the generators' end-to-end test (docs/csharp/scaffolds/new-package.md, "Done criteria"):
-# scaffolds (a) a small CLI package declared in deps.yaml and (b) a full http package that isn't, each in its own
-# temporary git worktree of HEAD, and lets the generator run its own checks against the real root files
+# scaffolds (a) a small CLI package declared in deps.yaml and (b) a full http package that isn't, in one
+# temporary git worktree of HEAD put back to HEAD between them, and lets the generator run its own checks against the real root files
 # (restores, RS0016, build -warnaserror and the unit lane of the package's test project and the architecture tests, format
 # limited to the files it wrote, check-deps; no whole-solution build: the gate already built the solution). Then, by hand:
 # (a) makes its first slice green and adds a second slice with /new-slice (exactly one new red test), then
@@ -11,8 +11,8 @@
 # green and adds a third reusing the port (which must leave the port, its fake and its contract base alone), makes that
 # green and adds a fourth with --slice-only (only its own files may change; the generator's checks leave exactly its
 # test red), then runs its integration lane (loopback binding, id route binding, Kernel telemetry as the only logger) green.
-# Each worktree and its build output are deleted as soon as its checks end (cli, then http, then the toolkit), so the peak
-# is one tree (#3700). Each finished step prints `e2e: <step> <N>s`. Target: under 6 GB of /tmp and under 10 minutes.
+# There is one scratch tree, so the peak is one tree (#3700). Each finished step prints `e2e: <step> <N>s`. Target: under
+# 6 GB of /tmp. It takes tens of minutes: the first step compiles the whole solution in a fresh tree.
 #
 # Needs the NativeAOT toolchain for the AOT step: the Xcode command-line tools on macOS, clang and zlib on Linux.
 # Usage: scripts/scaffold/e2e.sh            (from the repo root; needs the .NET SDK from global.json and node)
@@ -40,11 +40,8 @@ fi
 export AW_HEAVY_LOCK_HELD=1
 export UseSharedCompilation="${UseSharedCompilation:-false}"   # as heavy does: a shared compiler server outlives the run and keeps GBs
 cleanup() {
-  local dir
   step_end
-  for dir in "$TMP/small" "$TMP/http" "$TMP/toolkit"; do
-    if [ -d "$dir" ]; then git -C "$ROOT" worktree remove --force "$dir" >/dev/null 2>&1 || true; fi
-  done
+  if [ -d "$TMP/tree" ]; then git -C "$ROOT" worktree remove --force "$TMP/tree" >/dev/null 2>&1 || true; fi
   rm -rf "$TMP"
   git -C "$ROOT" worktree prune
   if [ -n "$LOCK" ]; then rm -f "$LOCK/owner"; release_lock "$LOCK"; fi
@@ -60,17 +57,13 @@ step_end() {
 step() { step_end; STEP_LABEL="$*"; STEP_START=$SECONDS; printf '\n== %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
-# tree <name> — a throwaway worktree of HEAD at $TMP/<name>; drop (or cleanup) removes it.
-tree() { git worktree add --quiet --detach "$TMP/$1" HEAD; }
-
-# drop <name> [path...] — delete a tree and its build output as soon as its checks end, so the peak holds one tree
-# (#3700: two whole trees with their builds were 14 GB). The extra paths are the tree's publish output.
-drop() {
-  local name="$1"; shift
-  if [ -d "$TMP/$name" ]; then git -C "$ROOT" worktree remove --force "$TMP/$name" >/dev/null 2>&1 || true; fi
-  rm -rf "$TMP/$name" "$@"
-  git -C "$ROOT" worktree prune
-}
+# One throwaway worktree of HEAD serves every part, so the peak is one tree (#3700: two whole trees were 14 GB) and the
+# solution is compiled once (#6326: a second tree compiled it again, ~9 min on a CI runner). `clean_tree` puts the tree
+# back to HEAD between parts: it drops the generated files and keeps the ignored build output.
+BASE_SHA="$(git rev-parse HEAD)"
+TREE="$TMP/tree"
+git worktree add --quiet --detach "$TREE" "$BASE_SHA"
+clean_tree() { git -C "$TREE" reset --quiet --hard "$BASE_SHA" && git -C "$TREE" clean --quiet -fd; }
 
 # The first package deps.yaml declares (tier 1-3) that has no src/ directory yet, so the declared-node path
 # (NP-DEPS-MISMATCH checks, a planned edge flipping to current) is exercised while unported packages remain. Once every
@@ -104,8 +97,7 @@ green() {
 }
 
 # ---- (a) small CLI package, declared ----
-tree small
-A="$TMP/small"
+A="$TREE"
 step "(a) /new-package: $SMALL, small, cli, tier $SMALL_TIER ($SMALL_KIND)"
 (cd "$A" && gen scripts/scaffold/new-package.mjs --name "$SMALL" --tier "$SMALL_TIER" --error-prefix E2ESMALL ${SMALL_NOTE[@]+"${SMALL_NOTE[@]}"} \
   --shape small --host cli --first-slice CheckThing --behavior reports_nothing_for_an_empty_tree) || fail "(a) new-package"
@@ -126,11 +118,11 @@ bin="$TMP/small-aot/$(printf '%s' "$SMALL" | tr '[:upper:]' '[:lower:]')"
 rc=0; AW_LOG_LEVEL=bogus "$bin" >/dev/null 2>"$TMP/small-aot.err" || rc=$?
 [ "$rc" = 2 ] || fail "(a) native run with no command: exit $rc, expected 2 (usage)"
 grep -q '"eventName":"AW-TELEMETRY-001"' "$TMP/small-aot.err" || fail "(a) native run: no AW-TELEMETRY-001 line for AW_LOG_LEVEL=bogus"
-drop small "$TMP/small-aot"
+rm -rf "$TMP/small-aot"
+clean_tree
 
 # ---- (b) full http package, not declared ----
-tree http
-B="$TMP/http"
+B="$TREE"
 step "(b) /new-package: $HTTP, full, http, tier 1 (not in deps.yaml)"
 (cd "$B" && gen scripts/scaffold/new-package.mjs --name "$HTTP" --tier 1 --error-prefix E2EHTTP --note "scaffold e2e probe" \
   --shape full --host http --first-slice StartItem --behavior starts_an_item --route "POST /items/{itemId}/start" \
@@ -176,16 +168,15 @@ step "(b) integration lane: loopback binding and id route binding (GetShelf's Sh
 (cd "$B" && env -u CI dotnet test --project "tests/Aw.$HTTP.Tests" --filter-trait "Lane=integration") || fail "(b) integration lane"
 step "(b) check-deps with the new node"
 (cd "$B" && node scripts/check-deps.mjs) || fail "(b) check-deps"
-drop http
+clean_tree
 
 # ---- (c) a toolkit, outside the repo ----
 # /new-toolkit (docs/csharp/scaffolds/new-toolkit.md): a toolkit lives outside the repo and gets the SDK from a folder feed,
-# so this packs the SDK from a throwaway worktree into a throwaway feed (what install-cs.sh does), scaffolds a toolkit in a
+# so this packs the SDK from the throwaway worktree into a throwaway feed (what install-cs.sh does), scaffolds a toolkit in a
 # throwaway dir with a database, a disk and a connection need, lets the generator restore, build and test it (exactly one red
 # test), makes that test green, rebuilds with -warnaserror, prints the manifest and NativeAOT-publishes it for the runner's RID.
 step "(c) /new-toolkit: pack the SDK into a throwaway feed"
-tree toolkit
-C="$TMP/toolkit"
+C="$TREE"
 FEED="$TMP/sdk-feed"; TK="$TMP/toolkit-out/e2e-toolkit"
 mkdir -p "$FEED"
 (cd "$C" && env -u CI dotnet pack src/Toolkit/Aw.Sindri.Toolkit/Aw.Sindri.Toolkit.csproj -c Release -p:Version=0.1.0-local.20260101000000 \
@@ -212,6 +203,6 @@ if grep -E 'IL[23][0-9]{3}' "$TMP/toolkit-aot.log" >&2; then fail "(c) AOT publi
 
 # No whole-solution build here: the generators build what they wrote (the package's projects, its test project and the
 # architecture tests), and the gate that runs this script already built the whole solution on the same commit.
-drop toolkit "$TMP/toolkit-out" "$TMP/toolkit-aot" "$TMP/sdk-feed"
+rm -rf "$TMP/toolkit-out" "$TMP/toolkit-aot" "$TMP/sdk-feed"
 
-step "both packages and the toolkit scaffolded, built and tested; each tree was deleted as its checks ended"
+step "both packages and the toolkit scaffolded, built and tested; the scratch tree goes with the run"

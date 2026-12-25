@@ -236,6 +236,12 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
+  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. -->
+  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
 
   <!-- Clawban-style Quick Action split pill (primary 1-click action + chevron menu) -->
   <Style Selector="Border.board-qa-group">
@@ -506,5 +512,13 @@
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="Height" Value="240" />
+  </Style>
+
+  <!-- The "Finished (N)" fold's header: a toggle that looks like a heading, open or closed -->
+  <Style Selector="ToggleButton.finished-fold">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 </Styles>

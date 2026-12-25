@@ -915,6 +915,10 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 
 `--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
 
+### One card per issue
+
+A card made by hand from an issue key (the add box, `sindri session bind --issue`) exists before Sindri knows the issue's Linear id. A project sync uses that card and records the Linear id on it, so a later change of the key doesn't make a second card. The card keeps its id, notes and links, and takes the issue's title. Its old title stays in the history. It keeps its column until the issue is finished, then it moves to Done. A hands-off or archived card gets the id and no other change. A card that only shows the key, such as a review of the issue, is its own work: the issue gets its own card. When two cards on a board both stand for one issue, nothing is joined, and each card names the other.
+
 ### Adding an issue from the add box
 
 A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
@@ -958,6 +962,8 @@ These cards stay on the board:
 - a card with a PR, until a stored record says that the PR is closed or merged.
 
 Without a session scan from the last minute, no card is archived in that pass.
+
+The board lists the archived cards, newest first: **Finished (N)** under the Done column, the `Finished` block of `sindri board show`, and `board.finished` in the API. A read sends the newest 2, without notes; `?finished=<n>` asks for up to 200, and older ones are not listed. An assigned-to-me board lists only the cards of its last sync. **Reopen** there is `sindri board card restore <card>`: the card comes back in its column, and hands-off goes on when its issue is closed.
 
 Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
 
@@ -1007,6 +1013,8 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 - **Old runs.** A run that started before this feature has no card version in its trigger. Sindri never moves a card for it.
 
 The TLA+ model is `specs/tla/BoardAutoMove`.
+
+The counts of a board over a period: [sindri-board-numbers.md](sindri-board-numbers.md).
 
 ## Scheduler
 
@@ -1243,7 +1251,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MSG-024` | The token belongs to a different Slack workspace than the `slack:messages` connection (409, CLI exit 1) |
 | `SND-MSG-030` | A pasted token is not a User OAuth Token: a bot (`xoxb-`), app-level (`xapp-`) or cookie (`xoxc-`) token, or anything not `xoxp-`, refused by prefix before any call; also Slack's `not_allowed_token_type` (400, CLI exit 2) |
 | `SND-MSG-033` | Slack could not be reached (no network, DNS, a timeout); nothing was read (503, CLI exit 1). A redirect, an HTTP 5xx or a reply that is not Slack's JSON is `SND-CONN-012` |
-| `SND-SESSION-001` | One of the session collector's sources failed, a source's read ran past its share of the pass ("The tmux source was too slow in the last pass"), or a pass overran its 500 ms budget: a problem row beside a normal list, never an exception message (collector CO-2a). A failed source is a health problem; a slow read is listed and leaves the health as it was (#4603) until the source is late on three passes in a row (6 s at the 2 s pass): then its row reads "The tmux source has been too slow since 2026-11-30 14:03:07 UTC" and is a health problem. One on-time read starts the count again (#4649) |
+| `SND-SESSION-001` | One of the session collector's sources failed, a source's read ran past its share of the pass ("The tmux source was too slow in the last pass"), or a pass overran its 500 ms budget: a problem row beside a normal list, never an exception message (collector CO-2a). In a pass where a source fails or is late, a session keeps what the same process (pid and start time) had from that source: its id, directory, environment and tmux pane (#6542). A pane is kept only under the same tmux server process. A tmux server's socket path is read once for each server process, on its own part of the pass budget. An empty environment, directory or list of open files does not replace a kept one, since macOS answers a failed `lsof` or `sysctl` with nothing. A terminal opens, types and resizes only on the tmux server the scan saw the session under; another server on the same socket answers "gone". A state from `claude-records` or `fleet-states` counts only in the pass that read it: the idle sweep never acts on a kept one. A session that is missing after a late `tmux`, `unix-sockets`, `open-files` or process read is "can't tell yet", not gone. A tmux that answers is believed at once, and nothing is kept for a process that left the process table. A failed source is a health problem; a slow read is listed and leaves the health as it was (#4603) until the source is late on three passes in a row (6 s at the 2 s pass): then its row reads "The tmux source has been too slow since 2026-11-30 14:03:07 UTC" and is a health problem. One on-time read starts the count again (#4649) |
 | `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable` or `disabled`, and only these replace the list (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |

@@ -136,6 +136,20 @@ public sealed class RunCompareTests
         Assert.Equal((false, "Not in this run", true), (tell.B.Present, tell.B.Message, tell.Differs));
     }
 
+    [Theory]
+    [InlineData("stopped", "Stopped")]
+    [InlineData("nothing", "Nothing to do")]
+    public async Task A_run_that_did_not_do_the_work_is_not_headed_Succeeded(string kind, string word)
+    {
+        var a = Run(RunA, 2, "succeeded", "manual", TimeSpan.FromHours(2), 10, error: null, Manual("x"));
+        a["outcome"] = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" };
+        var b = Run(RunB, 1, "succeeded", "manual", TimeSpan.FromHours(3), 10, error: null, Manual("x"));
+
+        var page = await TwoRuns(a, b);
+
+        Assert.Equal((word, "neutral", "Succeeded"), (page.Compare.A.ChipWord, page.Compare.A.ToneWord, page.Compare.B.ChipWord));
+    }
+
     [Fact]
     public async Task A_run_still_running_is_named_in_the_summary_line()
     {
