@@ -13,7 +13,6 @@ using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
 
@@ -36,7 +35,7 @@ public sealed class BoardCardPastAgentTests
         new BoardReading(
             _h.Views,
             new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot())),
-            new CardStatuses(new FakeOpenPrIndex(), new InMemorySessionSnapshot(), _h.Slice.Clock),
+            new CardStatuses(new InMemorySessionSnapshot(), _h.Slice.Clock),
             new FakeLaunchFiles()),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()),
         _h.Progress,

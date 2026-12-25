@@ -26,6 +26,9 @@ internal static partial class Labels
     /// <summary>The line beside Undo.</summary>
     internal static string BoardRemovedUndo(string title) => $"Removed \"{title}\" from the board.";
 
+    /// <summary>The line of a card whose issue has another card on the board.</summary>
+    internal static string BoardSameIssue(string title, string column) => $"Same issue as \"{title}\" in {column}";
+
     /// <summary>Accessible name of one Restore button.</summary>
     internal static string BoardRestoreCardName(string title) => $"Restore {title}";
 }

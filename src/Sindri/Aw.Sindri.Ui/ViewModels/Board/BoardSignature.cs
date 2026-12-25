@@ -90,6 +90,12 @@ internal static class BoardSignature
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"r\t{card.Id}\t{card.Title}\t{card.Version}\n");
         }
+
+        _ = text.Append(CultureInfo.InvariantCulture, $"{board.FinishedCount}\n");
+        foreach (var card in board.Finished ?? [])
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"f\t{card.Id}\t{card.Title}\t{card.IssueKey}\t{card.Version}\n");
+        }
     }
 
     private static void Source(StringBuilder text, BoardSourceView? source) =>
@@ -103,7 +109,7 @@ internal static class BoardSignature
             return;
         }
 
-        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.BeforeDone}\t{run.Recovery}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.BeforeDone}\t{run.MovedSince}\t{run.Recovery}\t{run.Outcome}\t");
         if (run.Steps is { Count: > 0 } steps)
         {
             foreach (var step in steps)

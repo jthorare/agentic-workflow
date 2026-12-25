@@ -513,4 +513,12 @@
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="Height" Value="240" />
   </Style>
+
+  <!-- The "Finished (N)" fold's header: a toggle that looks like a heading, open or closed -->
+  <Style Selector="ToggleButton.finished-fold">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
 </Styles>
