@@ -75,11 +75,11 @@ internal sealed partial class AgentsPageViewModel
     {
         if (_lastRemoved is not { } last || Now >= last.Until)
         {
-            SetLastRemoved(null);
+            SetLastRemoved(value: null);
             return false;
         }
         _ = _dismissedEnded.Remove(last.Ref);
-        SetLastRemoved(null);
+        SetLastRemoved(value: null);
         _ = SetNotice(string.Empty, toast: false);
         _ = Select("ended/" + last.Ref);
         return true;

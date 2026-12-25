@@ -38,7 +38,7 @@ internal sealed partial class TerminalView : UserControl
             KeyDownEvent,
             (_, e) =>
             {
-                if (e.Key == Key.Enter && e.Source is Button { Name: "StopButton" })
+                if (e.Key == Key.Enter && e.Source is Button button && string.Equals(button.Name, "StopButton", StringComparison.Ordinal))
                 {
                     (e.Handled, held) = (held, true);
                 }
