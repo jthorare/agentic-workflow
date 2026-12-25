@@ -234,6 +234,8 @@ Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken
 const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePushScans.get -> bool
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePushScans.init -> void
 Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
