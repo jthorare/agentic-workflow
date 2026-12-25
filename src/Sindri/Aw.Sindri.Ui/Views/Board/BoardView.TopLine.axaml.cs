@@ -28,6 +28,17 @@ internal sealed partial class BoardView
     private void WireTopLine()
     {
         BoardStrip.SizeChanged += (_, _) => FitTopLine();
+
+        // why: an empty box that was only here to be typed in goes again; the box's own menu takes the focus and leaves it
+        BoardFilterBox.LostFocus += (_, _) => Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (BoardFilterBox.ContextFlyout?.IsOpen != true)
+                {
+                    FitTopLine();
+                }
+            },
+            DispatcherPriority.Loaded);
         IgnoreRepeatsOfTheEnterThatPressed();
         BoardUrgentButton.AddHandler(PointerPressedEvent, (_, _) => _pressed = Hub?.FirstWaiting, RoutingStrategies.Tunnel);
         BoardUrgentButton.AddHandler(
@@ -150,6 +161,16 @@ internal sealed partial class BoardView
             .FirstOrDefault(static b => b.IsEffectivelyVisible);
         return first?.Focus(NavigationMethod.Tab) == true;
     }
+
+    // why: a narrow line leaves the box off, so the menu puts it back; posted, because the closing menu takes the focus back first
+    private void OnFilterCards(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            BoardFilterBox.IsVisible = true;
+            _ = BoardFilterBox.Focus(NavigationMethod.Tab);
+            FitTopLine();
+        },
+        DispatcherPriority.Background);
 
     private void OnMore(object? sender, RoutedEventArgs e) => Hub?.ShowNextWaiting();
 
