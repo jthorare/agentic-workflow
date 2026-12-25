@@ -217,10 +217,11 @@ serve_pid() { # the live serve pid, or nothing
   case "$pid" in ''|*[!0-9]*) return 0 ;; esac
   if kill -0 "$pid" 2> /dev/null; then echo "$pid"; fi
 }
+# ps has -ww: without it ps cuts the line at COLUMNS (Linux) or at the window's width (macOS), and a serve on a retired build is missed.
 serve_cmd() { # $1 = pid: its executable (Linux, " (deleted)" stripped) and its command line, one per line
   local exe=""
   if [ -d /proc/self ]; then exe="$(readlink "/proc/$1/exe" 2> /dev/null || true)"; exe="${exe% (deleted)}"; fi
-  printf '%s\n%s\n' "$exe" "$(ps -o args= -p "$1" 2> /dev/null || true)"
+  printf '%s\n%s\n' "$exe" "$(ps -ww -o args= -p "$1" 2> /dev/null || true)"
 }
 serve_runs_in() { # $1 = a directory: does the running serve execute from it?
   local pid
