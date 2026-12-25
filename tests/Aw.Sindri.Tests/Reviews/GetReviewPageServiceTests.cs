@@ -222,6 +222,33 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cached_ask_from_a_caller_with_fewer_docs_reads_the_forge_and_not_the_cache()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        var calls = _forge.Calls.Count;
+        _store.FullAudience = false;
+
+        var page = (await ReadCached()).Value;
+
+        Assert.True(_forge.Calls.Count > calls);
+        Assert.Null(page.Offline);
+    }
+
+    [Fact]
+    public async Task An_unreachable_forge_gives_a_caller_with_fewer_docs_no_cached_page()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        _forge.GetFailure = SindriErrors.ForgeUnavailable.With("github can't be reached");
+        _store.FullAudience = false;
+
+        var error = (await Read()).Error;
+
+        Assert.Equal(SindriErrors.ReviewOfflineUncached.Code, error.Code);
+    }
+
+    [Fact]
     public async Task When_the_forge_cannot_be_reached_the_newest_cached_page_answers_with_the_time_it_was_cached()
     {
         await Approve();

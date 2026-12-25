@@ -9,6 +9,9 @@ internal sealed partial class ReviewPageViewModel
     // True while the page on screen is older than the read that is running for it.
     private bool _behind;
 
+    /// <summary>True when the page is an old one and no read is running: Reload reads it again.</summary>
+    public bool ShowsRetry { get; }
+
     private async Task Read(bool cached, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
