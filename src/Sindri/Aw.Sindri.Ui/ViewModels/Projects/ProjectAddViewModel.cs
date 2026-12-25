@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// </summary>
 /// <param name="api">The API.</param>
 /// <param name="apiUrl">Where the API is now, or null while it is unreachable.</param>
-internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl) : ObservableObject
+internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl) : ObservableObject, ITypedSheet
 {
     private readonly ISindriApi _api = api;
     private readonly Func<Uri?> _apiUrl = apiUrl;
@@ -209,4 +209,6 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
     }
 
     private static ProjectStateChoice Planned => ProjectStateChoice.All.First(s => string.Equals(s.Value, "planned", StringComparison.Ordinal));
+
+    bool ITypedSheet.HoldsTypedText => !string.IsNullOrWhiteSpace(string.Concat(Name, Links, Branches, Items, Notes, Target));
 }

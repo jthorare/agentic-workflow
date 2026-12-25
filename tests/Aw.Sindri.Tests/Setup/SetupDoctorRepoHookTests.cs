@@ -60,7 +60,17 @@ public sealed class SetupDoctorRepoHookTests
         var check = Assert.Single(checks, static c => c.Name.StartsWith("pre-push:", StringComparison.Ordinal));
         Assert.Equal(("pre-push:demo", CheckState.Warn), (check.Name, check.State));
         Assert.Equal("the repo has its own pre-push hook, so Sindri's push check is not installed", check.Detail);
-        Assert.Equal("make sure the pre-push hook in /work/demo refuses a push to main", check.Fix);
+        Assert.Equal("make the pre-push hook in /work/demo refuse a push to main, and run 'sindri scrub --pushed <local sha>:<remote sha> || exit 1' for each pushed ref that is not a delete", check.Fix);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_own_pre_push_hook_that_names_the_secret_scan_is_ok_and_says_what_is_not_checked()
+    {
+        var checks = await All(new RepoHookState("demo", "/work/demo", HookKind.V3) { OwnPrePush = true, OwnPrePushScans = true });
+
+        var check = Assert.Single(checks, static c => c.Name == "pre-push:demo");
+        Assert.Equal((CheckState.Ok, null), (check.State, check.Fix));
+        Assert.Equal("the repo's own pre-push hook names the secret scan; Sindri can't check that it refuses a push to main", check.Detail);
     }
 
     private sealed class FixedHooks(RepoHookState[] states) : IRepoHookStates
