@@ -186,14 +186,14 @@ public sealed class BoardCardBlock(
             ["column"] = card.Column,
             ["links"] = LinksJson(card, lines.Value),
         };
-        outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
-        await AddIssueText(outputs, card, board.Value.Repo, issueText, cancellationToken).ConfigureAwait(false);
+        await AddSnapshotThenIssueText(outputs, card, board.Value.Repo, issueText, cancellationToken).ConfigureAwait(false);
         return new BlockResult(outputs);
     }
 
     // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
-    private async ValueTask AddIssueText(Dictionary<string, JsonNode?> outputs, BoardCardRow card, string? repo, bool asked, CancellationToken cancellationToken)
+    private async ValueTask AddSnapshotThenIssueText(Dictionary<string, JsonNode?> outputs, BoardCardRow card, string? repo, bool asked, CancellationToken cancellationToken)
     {
+        outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         var (body, state) = asked
             ? await BoardCardIssueText.ForCard(issues, untrusted, card.IssueKey, repo, cancellationToken).ConfigureAwait(false)
             : (string.Empty, "not-asked");
