@@ -26,13 +26,21 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
 
     public async ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken)
     {
-        var owner = await scopes.Read(owner: true, cancellationToken).ConfigureAwait(false);
-        if (owner.IsError)
+        var pair = await Scopes(cancellationToken).ConfigureAwait(false);
+        var settings = pair.IsError ? pair.Error : SettingsReader.Read(pair.Value.Caller.Settings);
+        if (settings.IsError)
         {
-            return owner.Error;
+            return settings.Error;
         }
 
-        var progress = await engine.Progress(owner.Value, cancellationToken).ConfigureAwait(false);
+        var (caller, owner) = pair.Value;
+        // why: the source is read under the owner's scope, so the caller's sessions setting is asked here
+        if (ScopeRules.SessionsOff(settings.Value, caller.Caller) is { } off)
+        {
+            return off;
+        }
+
+        var progress = await engine.Progress(owner, cancellationToken).ConfigureAwait(false);
         if (progress.IsError)
         {
             return progress.Error;
@@ -44,7 +52,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
         }
 
         // why: the viewer is the owner of the key; a Context that can't say leaves "you" unknown, which the list shows as "Finding your issues"
-        var identity = await engine.Projects(new ProjectFactsRequest([]), owner.Value, cancellationToken).ConfigureAwait(false);
+        var identity = await engine.Projects(new ProjectFactsRequest([]), owner, cancellationToken).ConfigureAwait(false);
         var viewer = identity.IsSuccess && identity.Value.Owner is { } who ? new LinearPersonView(who.Id.Value, who.Name ?? who.Id.Value) : null;
         return new LinearSourceFacts(Connected: true, viewer, Feed(row));
     }
