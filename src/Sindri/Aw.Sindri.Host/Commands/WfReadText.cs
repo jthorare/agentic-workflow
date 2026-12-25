@@ -11,7 +11,7 @@ using Aw.Sindri.Features.SearchWorkflowDocs;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>The text of 'sindri wf list|show|runs|run-show' (without --json). Times print in UTC; a node's prompt and config stay in --json.</summary>
+/// <summary>The text of 'sindri wf list|show|runs|run-show' (without --json). Times print in UTC; a node's prompt and config stay in --json. A run's line 'outcome:' says how the run says it ended, beside its status.</summary>
 internal static class WfReadText
 {
     private const string TimeFormat = "yyyy-MM-dd HH:mm:ss'Z'";
@@ -94,6 +94,12 @@ internal static class WfReadText
         if (answer.Error is not null)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"error: {answer.Error}\n");
+        }
+
+        // why: a run answered "stop" ends as succeeded, and only this line says that nothing was built (#6358)
+        if (answer.Outcome is { } outcome)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"outcome: {outcome.Kind} (said by {outcome.By}){(outcome.Text.Length == 0 ? string.Empty : "  " + outcome.Text)}\n");
         }
 
         foreach (var node in answer.Nodes)

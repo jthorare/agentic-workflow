@@ -282,6 +282,8 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 
 A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
 
+A run whose workflow has a `run_outcome` step carries `outcome` (`kind`, `text`, `by`), and `sindri wf run-show` prints it as its second line: `outcome: stopped (said by person)  <the sentence>`. The status stays `succeeded`, so read this line to know whether the work was done (issue 6358). Through a pipe the sentence is fenced, because an agent may have written it.
+
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
 
 `payloadReads` (issue 6397) is on the one-workflow read: `names`, each field some step reads as `trigger.payload.<name>` (first level, each once, sorted), and `whole`, true when a step reads the whole payload. A step that reads the whole payload can use fields that `names` does not show.
