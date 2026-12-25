@@ -26,6 +26,9 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
     /// <summary>True when the repo's checkout is off its default branch and no default-branch commit exists to build from, so no tick can rebuild it and the status says so instead of promising one (#5614). Set by <see cref="Of(RepoStatus, IndexRepoHead?, IReadOnlyList{JobRow}, IReadOnlyList{JobRow}, DateTimeOffset)"/>; internal, so it isn't in the API answer.</summary>
     internal bool OffDefaultNoTip { get; init; }
 
+    /// <summary>Behind only because its build waits for a quiet main (#6417): no problem.</summary>
+    internal bool BehindExpected { get; init; }
+
     /// <summary>True when code-index-main-move is paused and this repo has no build coming (no index, behind main or in backoff): the card says so and names the resume, as doctor does (#3561). Set by <see cref="Unqueued"/>.</summary>
     public bool Paused { get; init; }
 

@@ -47,7 +47,7 @@ internal static class CodeIndexProblems
             return first;
         }
 
-        return health.State == "stale"
+        return string.Equals(health.State, "stale", StringComparison.Ordinal) && !health.BehindExpected
             ? new(CodeIndexErrors.IndexBehind.Code, $"{repo}: code index is behind main; {StaleCause(health)}", $"the code index for {repo} is behind main")
             : null;
     }

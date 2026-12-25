@@ -42,6 +42,7 @@ public sealed class CodeIndexDoctorTests
         var row = CodeIndexDoctor.Rows(new([Built(Ok(LayerName.Structure))], [new IndexRepoHead(_repo, _new, OnDefaultBranch: true)], [interrupted]), _now).Single(static c => c.Name == "code-index:demo");
 
         Assert.Contains("a restart interrupted the build; it starts again", row.Detail, StringComparison.Ordinal);
+        Assert.Equal("none needed: the next tick builds it", row.Fix);
     }
 
     [Fact, Trait("Lane", "unit")]

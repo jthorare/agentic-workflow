@@ -126,7 +126,7 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
             IndexState.Missing when !running && DefaultTips.NoneToBuildFrom(live) => new DoctorCheck(name, CheckState.Warn, UnbuildableWords, UnbuildableFix),
             IndexState.Missing when paused => new DoctorCheck(name, CheckState.Warn, $"no index: {PausedWords}, so no build starts", Resume),
             IndexState.Missing => new DoctorCheck(name, CheckState.Warn, running ? "building the first index" : next ?? "first build queued", Fix: null),
-            IndexState.Ok or _ => Readable(name, repo, live, new StaleWords(buildWords, paused ? Resume : "none needed: the next tick builds it"), now),
+            IndexState.Ok or _ => Readable(name, repo, live, new StaleWords(buildWords, paused ? Resume : StaleFix(mine)), now),
         };
     }
 
@@ -135,6 +135,11 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
     // Why the next build waits or that a restart interrupted the last one (#6322); null when it is only queued.
     private static string? NextBuild(List<JobRow> mine, IReadOnlyList<JobRow> finished, DateTimeOffset now) =>
         IndexBuildWords.Waiting(finished, now) ?? (IndexBuildTries.RestartInterrupted(mine) ? InterruptedWords : null);
+
+    // why: an interrupted build waits for no quiet main (#6417 holds only a moved one), so its row must not promise the longer wait
+    private static string StaleFix(List<JobRow> mine) => IndexBuildTries.RestartInterrupted(mine)
+        ? "none needed: the next tick builds it"
+        : "none needed: it builds once main is quiet, within the hour; now: sindri services run code-index-main-move";
 
     // A repo with no index that no build can start for: off its default branch with no default-branch commit to build from (#3181).
     private const string UnbuildableWords = "no index: the checkout is off its default branch and has no main or origin/main to build from";
