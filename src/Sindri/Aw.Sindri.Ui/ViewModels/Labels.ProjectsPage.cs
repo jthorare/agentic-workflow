@@ -81,8 +81,12 @@ internal static partial class Labels
         "backlog" => "Backlog",
         "done" => "Done",
         "canceled" or "cancelled" => "Canceled",
-        _ => char.ToUpperInvariant(state[0]) + state[1..],
+        _ => ServedWord(state),
     };
+
+    // A word this build doesn't know, drawn plain with its first letter up; nothing left of it reads as no word.
+    private static string ServedWord(string served) =>
+        UntrustedText.Line(served) is { Length: > 0 } word ? char.ToUpperInvariant(word[0]) + word[1..] : string.Empty;
 
     /// <summary>A health's word; null for one this build doesn't know.</summary>
     internal static string? ProjectHealthWord(string? health) => health switch
@@ -112,7 +116,7 @@ internal static partial class Labels
 
     /// <summary>"Target Jan 31"; a date that isn't yyyy-MM-dd is shown as served.</summary>
     internal static string ProjectTarget(string target) =>
-        "Target " + (DateOnly.TryParseExact(target, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.ToString("MMM d", CultureInfo.InvariantCulture) : target);
+        "Target " + (DateOnly.TryParseExact(target, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.ToString("MMM d", CultureInfo.InvariantCulture) : UntrustedText.Line(target));
 
     /// <summary>"2h ago", or "just now".</summary>
     internal static string ProjectActive(TimeSpan age) => AgoWords(age);

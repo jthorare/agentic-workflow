@@ -250,7 +250,7 @@ public sealed class SindriQueryToolsTests(SeededMcp seed) : IClassFixture<Seeded
         Assert.Equal(["Decide"], row.GetProperty("actions").EnumerateArray().Select(a => a.GetString()), StringComparer.Ordinal);
         Assert.StartsWith("<untrusted source=\"sindri:decision\"", row.GetProperty("question").GetString(), StringComparison.Ordinal);
         Assert.StartsWith("1 pending: " + seed.AlphaDecision, Text(one), StringComparison.Ordinal);
-        Assert.Contains("A human decides these", Text(one), StringComparison.Ordinal);
+        Assert.Contains("A person or an agent session decides these", Text(one), StringComparison.Ordinal);
         McpGolden.Match(one, seed.Host.Home, "sindri_pending_decisions", "one");
     }
 
