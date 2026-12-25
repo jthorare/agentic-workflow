@@ -63,6 +63,12 @@ internal sealed partial class ShellViewModel
     private async Task ReadQueue(Uri url, CancellationToken cancellationToken)
     {
         await Queue.Refresh(url, cancellationToken).ConfigureAwait(true);
+        var runs = await _api.RunningRuns(url, cancellationToken).ConfigureAwait(true);
+        if (runs.IsSuccess)
+        {
+            Queue.ShowRuns(runs.Value);
+        }
+
         Recount();
     }
 
@@ -84,6 +90,6 @@ internal sealed partial class ShellViewModel
     private static HomeCounts CountsFor(QueueViewModel queue)
     {
         int Of(string group) => queue.Groups.Where(g => string.Equals(g.Group, group, StringComparison.Ordinal)).Sum(g => g.Count);
-        return new HomeCounts(Running: Of(NeedsYouKinds.Running), WithYou: Of(NeedsYouKinds.WithYou), Queued: Of(NeedsYouKinds.Queued));
+        return new HomeCounts(Running: Of(NeedsYouKinds.Running) + queue.RunCount, WithYou: Of(NeedsYouKinds.WithYou), Queued: Of(NeedsYouKinds.Queued));
     }
 }
