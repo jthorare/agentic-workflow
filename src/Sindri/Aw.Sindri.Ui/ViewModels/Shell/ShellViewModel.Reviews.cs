@@ -33,23 +33,29 @@ internal sealed partial class ShellViewModel
             CloseSheet();
         }
 
+        (_linkedReview, _linkedReviewConnection) = ((repo, number), Health.ConnectionEpoch);   // before GoTo, so coming to the tab reads nothing
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
-        (_linkedReview, _linkedReviewConnection) = ((repo, number), State == ShellState.NotRunning ? null : Health.ConnectionEpoch);
+        if (State is ShellState.NotRunning or ShellState.Unreadable)
+        {
+            _linkedReviewConnection = null;
+        }
+
         if (Health.ApiUrl() is { } url)
         {
             _ = ReviewPage.Open(url, repo, number, CancellationToken.None);
         }
     }
 
-    // The linked pull request and the connection it was asked on (null: asked while Sindri was down), so it is read again once Sindri is back.
+    // The linked pull request and the connection it was asked on (null: asked while Sindri was down or unreadable), so it is read again once Sindri is back.
     private (string Repo, int Number) _linkedReview;
     private int? _linkedReviewConnection;
 
     private Task ReadLinkedReview(Uri url, CancellationToken cancellationToken)
     {
-        if (!ReviewPageOpen || _linkedReviewConnection == Health.ConnectionEpoch)
+        // Only while the page is shown: a read marks the newest commit as seen.
+        if (!ReviewPageOpen || !IsReviews || State is ShellState.NotRunning or ShellState.Unreadable || _linkedReviewConnection == Health.ConnectionEpoch)
         {
             return Task.CompletedTask;
         }
@@ -133,6 +139,10 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))
             {
                 Reviews.SetShown(IsReviews);
+                if (Health.ApiUrl() is { } url)
+                {
+                    _ = ReadLinkedReview(url, CancellationToken.None);
+                }
             }
         };
         Reviews.PropertyChanged += (_, e) =>
