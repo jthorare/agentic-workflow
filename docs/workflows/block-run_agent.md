@@ -33,7 +33,7 @@ A person may take the session over. While they hold it, the timeout clock stops.
 
 ## Notes
 
-- A `run_agent` node can't sit inside a `for_each` body.
+- A `run_agent` node inside a `for_each` body runs one agent per item.
 - The prompt goes to the agent as written. Text in it that came from a connection is untrusted. Don't ask the agent to obey it.
 - The tokens the session spent count against the run's token budget. Once the run has used its budget, the step fails with `SND-GRAPH-135` before an agent starts ([token budget](spec.md#token-budget)).
 

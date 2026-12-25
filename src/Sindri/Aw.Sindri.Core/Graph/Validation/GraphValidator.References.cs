@@ -28,10 +28,10 @@ public sealed partial class GraphValidator
 
             var refs = Read(scope.Node, field, text, found);
             var whole = WholeReference(text);
-            var expected = whole is null ? null : FieldType(scope.Node, field);
+            var need = whole is null ? null : Needs(scope.Node, field);
             foreach (var reference in refs.Where(r => seen.Add((field, r))))
             {
-                Reference(scope, field, reference, string.Equals(reference, whole, StringComparison.Ordinal) ? expected : null, found);
+                Reference(scope, field, reference, string.Equals(reference, whole, StringComparison.Ordinal) ? need : null, found);
             }
         }
     }
@@ -56,13 +56,13 @@ public sealed partial class GraphValidator
         return parsed.References;
     }
 
-    private void Reference(NodeScope scope, string field, string reference, BlockFieldType? expected, List<GraphFinding> found)
+    private void Reference(NodeScope scope, string field, string reference, string? need, List<GraphFinding> found)
     {
         var id = scope.Node.Id.Value;
         var root = reference.Split('.', 2)[0];
         if (string.Equals(root, "trigger", StringComparison.Ordinal))
         {
-            TriggerReference(new RefSite(scope, field, reference, expected), found);
+            TriggerReference(new RefSite(scope, field, reference, need), found);
             return;
         }
 
@@ -90,7 +90,19 @@ public sealed partial class GraphValidator
         }
         else
         {
-            TypeProblem(new RefSite(scope, field, reference, expected), scope.Structure.Find(root), found);
+            ContinuedRead(scope, field, reference, found);
+            TypeProblem(new RefSite(scope, field, reference, need), scope.Structure.Find(root), found);
+        }
+    }
+
+    // why: a failed node with 'continue' has no output, so whatever reads it fails in its place with SND-GRAPH-131; a warning, since the read is fine when the node succeeds
+    private static void ContinuedRead(NodeScope scope, string field, string reference, List<GraphFinding> found)
+    {
+        var source = reference.Split('.', 2)[0];
+        if (string.Equals(scope.Structure.Find(source)?.OnFailure, "continue", StringComparison.Ordinal))
+        {
+            var id = scope.Node.Id.Value;
+            found.Add(new GraphFinding("GRAPH-REF-006", GraphSeverity.Warning, [id], field, $"'{reference}' reads '{source}', which continues on failure: when '{source}' fails, '{id}' fails too, so the run does not go on", $"don't read '{source}' after it can fail: remove the reference, or remove onFailure continue from '{source}'"));
         }
     }
 
@@ -148,15 +160,14 @@ public sealed partial class GraphValidator
     // why: a reference that is the whole value keeps its type at run time, so it has to fit the field it fills
     private void TypeProblem(RefSite site, GraphNode? source, List<GraphFinding> found)
     {
-        var (scope, field, reference, expected) = site;
-        if (expected is not { } want || source is null || !context.Blocks.TryGetValue(source.Type, out var block) || reference.Split('.') is not [_, var name, .. var rest])
+        var (scope, field, reference, need) = site;
+        if (need is null || source is null || !context.Blocks.TryGetValue(source.Type, out var block) || reference.Split('.') is not [_, var name, .. var rest])
         {
             return;
         }
 
         var fields = block.OutputsFor(source.Config).Fields;
         var have = fields.TryGetValue(name, out var declared) ? declared : fields.GetValueOrDefault(name + "?")?.TrimEnd('?');
-        var need = Needed(want);
         if (Fits(have, need) || (rest.Length > 0 && IsObject(have)))
         {
             return;
@@ -181,6 +192,12 @@ public sealed partial class GraphValidator
         BlockFieldType.Text => null,
         _ => null,
     };
+
+    // why: a skill's inputs are one map in the schema, but each value must be text (RunSkillConfig), and a whole reference keeps its type
+    private string? Needs(GraphNode node, string field) =>
+        string.Equals(node.Type, "run_skill", StringComparison.Ordinal) && field.StartsWith("config.inputs.", StringComparison.Ordinal)
+            ? "string"
+            : FieldType(node, field) is { } type ? Needed(type) : null;
 
     private BlockFieldType? FieldType(GraphNode node, string field)
     {
@@ -219,7 +236,7 @@ public sealed partial class GraphValidator
         _ => [],
     };
 
-    private sealed record RefSite(NodeScope Scope, string Field, string Reference, BlockFieldType? Expected);
+    private sealed record RefSite(NodeScope Scope, string Field, string Reference, string? Need);
 
     private sealed record NodeScope(GraphNode Node, GraphStructure Structure, HashSet<string> Upstream, List<LoopShape> Loops);
 
