@@ -82,6 +82,16 @@ public static class WorktreeNames
         _ => null,
     };
 
+    /// <summary><see cref="CheckBranch"/> for the branch of a new worktree, which may not be a workflow run's ('wf/…').</summary>
+    /// <param name="branch">The branch name.</param>
+    /// <returns>Null when a worktree may be made on it.</returns>
+    public static Error? CheckNewBranch(string branch) => CheckBranch(branch) ?? RunBranchProblem(branch);
+
+    // why: a step's tree is in no record, so an ask that matched its folder and head would record it as the caller's, and they could remove it under the running step (issue 6354)
+    private static Error? RunBranchProblem(string branch) => branch.StartsWith("wf/", StringComparison.OrdinalIgnoreCase)
+        ? SindriErrors.WorktreeInvalid.With($"'{branch}' is a workflow run's branch: Sindri makes that worktree for the run, and it stays the run's (fix: to work from it, pick another branch name and pass --base {branch})")
+        : null;
+
     /// <summary>The folder name for a branch, and an optional issue key: lower-case, only a-z, 0-9, '.', '_' and '-', never starting with '.' or '-'.</summary>
     /// <param name="branch">The branch name.</param>
     /// <param name="issue">The issue key, or null.</param>
