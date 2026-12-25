@@ -24,7 +24,7 @@
   </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
-      <!-- As high as its button from the start, so that nothing under it moves when the button shows. -->
+      <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
       <l:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
         <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
         <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">

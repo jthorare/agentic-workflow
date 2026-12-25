@@ -16,24 +16,32 @@ internal sealed class BesideOrUnder : Panel
     // why: under about seven ems a sentence reads as a column of single words
     private const double LeastEms = 7;
     private bool _under;
+    private double _end;
 
     /// <summary>Gets or sets the room between the sentence and the buttons.</summary>
     public double Spacing { get; set; }
+
+    /// <summary>Gets or sets what wrapped buttons keep free at the right, past their own margins.</summary>
+    public double WrappedEnd { get; set; }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
         var (words, buttons) = ((TextBlock)Children[0], Children[1]);
         buttons.Measure(Size.Infinity);
+        // why: buttons that do not fit in a line wrap, with the sentence or without it, and begin no further left than it does
+        var most = Math.Max(0, availableSize.Width - words.Margin.Left - WrappedEnd);
+        _end = 0;
+        if (buttons.DesiredSize.Width > most)
+        {
+            _end = WrappedEnd;
+            buttons.Measure(availableSize.WithWidth(most));
+        }
+
         var side = buttons.DesiredSize.Width;
         var room = availableSize.Width - side - Spacing - words.Margin.Left - words.Margin.Right;
         _under = side > 0 && words.IsVisible && !string.IsNullOrEmpty(words.Text) && room < Math.Max(LongestWord(words, words.Text), LeastEms * words.FontSize);
         words.Measure(availableSize.WithWidth(_under || side <= 0 ? availableSize.Width : Math.Max(0, availableSize.Width - side - Spacing)));
-        if (_under)
-        {
-            buttons.Measure(availableSize);
-        }
-
         var (first, second) = (words.DesiredSize, buttons.DesiredSize);
         return _under
             ? new Size(Math.Max(first.Width, second.Width), first.Height + Spacing + second.Height)
@@ -45,7 +53,7 @@ internal sealed class BesideOrUnder : Panel
     {
         var (words, buttons) = (Children[0], Children[1]);
         var side = buttons.DesiredSize.Width;
-        var right = Math.Max(0, finalSize.Width - side);
+        var right = Math.Max(0, finalSize.Width - _end - side);
         if (_under)
         {
             words.Arrange(new Rect(0, 0, finalSize.Width, words.DesiredSize.Height));
