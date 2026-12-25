@@ -64,6 +64,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         QuickAdd = new QuickAddViewModel(api, () => Health.ApiUrl(), clock);
         Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate };
         Shortcuts = new ShortcutsViewModel(Health.Catalog);
+        Tour = new Tour.FirstTourViewModel();
         Queue = new QueueViewModel(api, Health.Catalog, clock);
         Queue.PageShown(RowScopeOf(CurrentPage));
         var decisions = new DecisionSender(api);
