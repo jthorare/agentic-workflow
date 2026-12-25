@@ -20,12 +20,14 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <param name="worktrees">Makes and removes the checkout.</param>
 /// <param name="environment">Reads one environment variable (AW_TOOLKIT, HOME).</param>
 /// <param name="quiet">How long a make may go on without writing a file; null for 60 s.</param>
-internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment, TimeSpan? quiet = null) : IOneOffWorktrees
+/// <param name="ceiling">How long the checkout may take in all; null for 30 min.</param>
+internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment, TimeSpan? quiet = null, TimeSpan? ceiling = null) : IOneOffWorktrees
 {
     private const int Attempts = 20;
     private static readonly string[] _baseRefs = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
     private static readonly TimeSpan _scriptBudget = TimeSpan.FromSeconds(10);
     private readonly TimeSpan _quiet = quiet ?? TimeSpan.FromSeconds(60);
+    internal TimeSpan Ceiling { get; } = ceiling ?? TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _repoLocks = new(StringComparer.Ordinal);
 
     public async ValueTask<Result<OneOffWorktree>> Make(string repoPath, string name, CancellationToken cancellationToken)

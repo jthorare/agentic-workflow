@@ -62,6 +62,19 @@ public sealed class CutOffCheckoutTests
     }
 
     [Fact]
+    public async Task A_tree_that_was_kept_is_not_handed_out_again()
+    {
+        using var rig = await CutOffRig.WithSlowHook("sleep 60");
+        _ = await CutOff(rig, () => File.WriteAllTextAsync(Path.Combine(rig.TreeOf("work"), "saved.txt"), "mine", Token));
+        var request = new WorktreeRequest(rig.Repo.Path, await rig.Repo.Git("rev-parse", "HEAD"), "work", rig.TreeOf("work"));
+
+        var again = await new GitWorktrees().Create(request, Token);
+
+        AssertNamed(rig, again);
+        Assert.Contains("kept this tree", again.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_finished_tree_with_an_ignored_file_stays_and_is_named()
     {
         using var rig = await CutOffRig.WithSlowHook("sleep 60");
