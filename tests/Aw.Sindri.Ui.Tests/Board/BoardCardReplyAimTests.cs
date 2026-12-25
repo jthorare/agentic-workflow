@@ -1,0 +1,102 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>A typed reply goes to the agent the person saw, or waits for a second press (issue 5942).</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardReplyAimTests
+{
+    private const string Another = "Another agent works on this card now. Check your text before you send it.";
+    private const string TapAgain = "Not sent yet. Another agent works on this card now. Press Send again to send your text to it.";
+    private const string ToTerminal = "Goes to the live agent terminal (one line).";
+
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_first_send_after_the_agent_changed_sends_nothing_and_the_second_goes_to_the_new_one()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        Assert.Equal(Another, hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        Assert.Empty(_server.SentReplies);
+        Assert.Equal((TapAgain, "yes"), (hub.ReplyStatusText, hub.ReplyDraft));
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("agent-2", Assert.Single(_server.SentReplies).ExpectedTarget);
+    }
+
+    [Fact]
+    public async Task A_read_without_a_destination_is_no_change()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "busy", target: null);
+        await Read(hub, "ready", "agent-1");
+        Assert.Equal(ToTerminal, hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("agent-1", Assert.Single(_server.SentReplies).ExpectedTarget);
+    }
+
+    [Fact]
+    public async Task Text_typed_while_the_destination_is_busy_is_meant_for_the_agent_seen_last()
+    {
+        var hub = await Typed("agent-1");
+        hub.ReplyDraft = string.Empty;
+        await Read(hub, "busy", target: null);
+        hub.ReplyDraft = "yes";
+        await Read(hub, "ready", "agent-2");
+
+        await hub.SendReply(Token);
+
+        Assert.Empty(_server.SentReplies);
+    }
+
+    [Fact]
+    public async Task A_box_that_was_emptied_is_typed_for_the_agent_that_shows()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        hub.ReplyDraft = string.Empty;
+        hub.ReplyDraft = "no";
+        Assert.Equal(ToTerminal, hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("agent-2", Assert.Single(_server.SentReplies).ExpectedTarget);
+    }
+
+    private async Task<BoardHubViewModel> Typed(string target)
+    {
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        _server.SeedBoards(new ComposedBoardView(
+            new BoardRowView("brd_1", "Board", ["To Do"], Repo: null),
+            [BoardSamples.Card("crd_ask", "To Do", "Sign off the design")],
+            [],
+            LeftBehind: 0,
+            BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        hub.SelectCard(hub.Columns[0].Cards.Single());
+        await Read(hub, "ready", target);
+        hub.ReplyDraft = "yes";
+        return hub;
+    }
+
+    private async Task Read(BoardHubViewModel hub, string availability, string? target)
+    {
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView(availability, "terminal", target));
+        await hub.LoadReplies(Token);
+    }
+}
