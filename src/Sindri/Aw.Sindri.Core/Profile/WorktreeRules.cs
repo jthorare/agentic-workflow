@@ -1,5 +1,5 @@
-using Aw.Sindri.Core.Ids;
 using Aw.Kernel;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Profile;
 
