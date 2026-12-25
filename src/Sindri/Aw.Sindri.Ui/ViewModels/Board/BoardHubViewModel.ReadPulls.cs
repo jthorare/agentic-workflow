@@ -9,7 +9,7 @@ internal sealed partial class BoardHubViewModel
     // the codes of a GitHub token that was refused or must be signed in again
     private static readonly HashSet<string> _signInCodes = new(StringComparer.Ordinal) { "AW-CONNECTORS-002", "AW-CONNECTORS-007", "SND-REVIEW-009" };
 
-    private string? _added;   // the repo this window added, which it could only do with GitHub connected
+    private bool _added;   // this window added a repo, which it could only do with GitHub connected: one source for every board
     private string? _offered;   // the repo the control offers to read
     private BoardSourceView? _github;   // the source as last served
     private (string Repo, DateTimeOffset? Synced)? _readingPulls;   // the repo added here, and the last sync at the click
@@ -49,7 +49,7 @@ internal sealed partial class BoardHubViewModel
             }
             else
             {
-                (_added, _readingPulls, _readPullsFailed) = (repo, (repo, synced), null);
+                (_added, _readingPulls, _readPullsFailed) = (true, (repo, synced), null);
             }
 
             await Refresh(url, cancellationToken).ConfigureAwait(true);
@@ -66,7 +66,7 @@ internal sealed partial class BoardHubViewModel
         _github = composed.Github;
         var reading = IsReadingPulls(composed);
         _offered = reading ? null : composed.ReadPulls;
-        ShowsConnect = _offered is not null || (!reading && !IsConnected(composed.Board.Repo));
+        ShowsConnect = _offered is not null || (!reading && !IsConnected());
         ConnectText = _offered is { } repo ? Labels.ReadPulls(BoardText.Clean(repo)) : Labels.BoardConnectGithub;
         SourceText = SourceLine(reading ? composed.Board.Repo : null);
         if (ShowsConnect)
@@ -76,9 +76,9 @@ internal sealed partial class BoardHubViewModel
     }
 
     // why: a read that ran out of time goes on at the next sync, so GitHub answered; a repo added here needed a connection
-    private bool IsConnected(string? repo) =>
+    private bool IsConnected() =>
         _github is { Usable: true } || IsCap(_github?.LastCode)
-        || (repo is not null && string.Equals(_added, repo, StringComparison.OrdinalIgnoreCase) && !_signInCodes.Contains(_github?.LastCode ?? string.Empty));
+        || (_added && !_signInCodes.Contains(_github?.LastCode ?? string.Empty));
 
     private static bool IsCap(string? code) => string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
 
@@ -98,6 +98,7 @@ internal sealed partial class BoardHubViewModel
     }
 
     // From the click until the source synced again or says why it can't: then what it serves is the state.
+    // why: a read that ran out of time records its end time too, and goes on at the next sync
     private bool IsReadingPulls(ComposedBoardView composed)
     {
         if (_readingPulls is not { } reading || !string.Equals(reading.Repo, composed.Board.Repo, StringComparison.OrdinalIgnoreCase))
@@ -105,7 +106,7 @@ internal sealed partial class BoardHubViewModel
             return false;
         }
 
-        if (composed.Github is { } github && ((github.LastCode is not null && !IsCap(github.LastCode)) || github.LastSync != reading.Synced))
+        if (composed.Github is { } github && !IsCap(github.LastCode) && (github.LastCode is not null || github.LastSync != reading.Synced))
         {
             _readingPulls = null;
             return false;
