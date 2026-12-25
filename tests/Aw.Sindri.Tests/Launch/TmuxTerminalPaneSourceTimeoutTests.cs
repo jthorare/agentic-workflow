@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -17,12 +18,7 @@ public sealed class TmuxTerminalPaneSourceTimeoutTests : IDisposable
     public async Task A_tmux_call_that_takes_too_long_does_not_say_the_session_is_gone()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the stand-in for tmux is a shell script");
-        var slow = Path.Combine(_directory, "tmux");
-        await File.WriteAllTextAsync(slow, "#!/bin/sh\nexec sleep 30\n", TestContext.Current.CancellationToken);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(slow, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        var slow = ExecutableScript.Write(Path.Combine(_directory, "tmux"), "exec sleep 30\n");
 
         using var source = new TmuxTerminalPaneSource(new TmuxHostOptions(slow), new Target(), clients: 0);
 
