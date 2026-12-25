@@ -44,10 +44,10 @@ public sealed class McpConnectionClientTests
     {
         using var server = new FakeMcpServer(Key, _tools) { Discovers = true, DiscoverDelay = TimeSpan.FromMilliseconds(delayMs) };
 
-        var tools = await List(server, TimeSpan.FromSeconds(10));   // why: a loaded computer can take seconds to answer at all
+        var tools = await List(server, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);   // why: a loaded computer can take seconds to answer at all
 
         Assert.Equal(_tools, tools);
-        Assert.DoesNotContain("initialize", server.Methods);
+        Assert.DoesNotContain("initialize", server.Methods, StringComparer.Ordinal);
     }
 
     [Fact(Timeout = 60_000)]
@@ -56,10 +56,10 @@ public sealed class McpConnectionClientTests
         using var server = new FakeMcpServer(Key, _tools) { DiscoverDelay = Timeout.InfiniteTimeSpan };
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
-        var tools = await List(server, TimeSpan.FromMilliseconds(200));
+        var tools = await List(server, TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
 
         Assert.Equal(_tools, tools);
-        Assert.Contains("initialize", server.Methods);
+        Assert.Contains("initialize", server.Methods, StringComparer.Ordinal);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), "the given limit, not the SDK's 5 s or ours");
     }
 
@@ -69,13 +69,13 @@ public sealed class McpConnectionClientTests
     {
         using var server = new FakeMcpServer(Key, _tools) { OnlyVersion = "2025-06-18" };
 
-        Assert.Equal(_tools, await List(server, TimeSpan.FromSeconds(3)));
+        Assert.Equal(_tools, await List(server, TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
     }
 
-    private static async Task<IReadOnlyList<string>> List(FakeMcpServer server, TimeSpan discoverLimit)
+    private static async Task<IReadOnlyList<string>> List(FakeMcpServer server, TimeSpan discoverLimit, CancellationToken cancellationToken)
     {
         using var http = new HttpClient();
-        var tools = await new McpConnectionClient(http, discoverLimit).ListTools(server.Endpoint, new TokenSet(Key, RefreshToken: null, ExpiresAt: null), TestContext.Current.CancellationToken);
+        var tools = await new McpConnectionClient(http, discoverLimit).ListTools(server.Endpoint, new TokenSet(Key, RefreshToken: null, ExpiresAt: null), cancellationToken);
         Assert.True(tools.IsSuccess, tools.IsError ? tools.Error.Message : null);
         return tools.Value;
     }
