@@ -1,6 +1,5 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
-using Aw.CodeIndex.Core.Model;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Host.Text;
