@@ -1,9 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
-using Aw.Sindri.Infrastructure.Processes;
 
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>
 /// Runs ps and lsof (collector spec CI-3, ARCH-SESS-001): from the absolute path it is given, with TZ=UTC and LC_ALL=C so ps's times and lsof's fields read the same everywhere,
