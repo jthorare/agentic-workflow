@@ -6479,11 +6479,11 @@ Aw.Sindri.Core.Profile.LaunchSettings
 Aw.Sindri.Core.Profile.LaunchSettings.<Clone>$() -> Aw.Sindri.Core.Profile.LaunchSettings!
 Aw.Sindri.Core.Profile.LaunchSettings.ConfirmWindow.get -> string?
 Aw.Sindri.Core.Profile.LaunchSettings.ConfirmWindow.init -> void
-Aw.Sindri.Core.Profile.LaunchSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Default, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.LaunchRepoSettings!>? Repos, out string? ConfirmWindow) -> void
+Aw.Sindri.Core.Profile.LaunchSettings.Deconstruct(out Aw.Sindri.Core.Launch.AgentId? Default, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.LaunchRepoSettings!>? Repos, out string? ConfirmWindow, out bool? KeepOnStop) -> void
 Aw.Sindri.Core.Profile.LaunchSettings.Default.get -> Aw.Sindri.Core.Launch.AgentId?
 Aw.Sindri.Core.Profile.LaunchSettings.Default.init -> void
 Aw.Sindri.Core.Profile.LaunchSettings.Equals(Aw.Sindri.Core.Profile.LaunchSettings? other) -> bool
-Aw.Sindri.Core.Profile.LaunchSettings.LaunchSettings(Aw.Sindri.Core.Launch.AgentId? Default = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.LaunchRepoSettings!>? Repos = null, string? ConfirmWindow = null) -> void
+Aw.Sindri.Core.Profile.LaunchSettings.LaunchSettings(Aw.Sindri.Core.Launch.AgentId? Default = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.LaunchRepoSettings!>? Repos = null, string? ConfirmWindow = null, bool? KeepOnStop = null) -> void
 Aw.Sindri.Core.Profile.LaunchSettings.Repos.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Profile.LaunchRepoSettings!>?
 Aw.Sindri.Core.Profile.LaunchSettings.Repos.init -> void
 Aw.Sindri.Core.Profile.SindriProfile.Agents.get -> Aw.Sindri.Core.Profile.AgentSettings?
@@ -10925,7 +10925,7 @@ Aw.Sindri.Core.Launch.IAgentTrust
 Aw.Sindri.Core.Launch.IAgentTrust.Trust(string! directory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Launch.IAgentTrust.Untrust(string! directory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Launch.ILaunchShutdown
-Aw.Sindri.Core.Launch.ILaunchShutdown.StopAll(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Launch.ILaunchShutdown.StopAll(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Launch.LaunchId>! launches, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
 static readonly Aw.Sindri.Core.SindriErrors.LaunchTrustUnavailable -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Doctor.ICodeIndexChecks
 Aw.Sindri.Core.Doctor.ICodeIndexChecks.Check(Aw.Sindri.Core.Profile.LoadedProfile? approved, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Doctor.DoctorCheck![]!>

@@ -10,7 +10,7 @@ internal static class Usage
         "       sindri serve                  run the control plane in the foreground (what 'sindri' starts; launchd target)",
         "       sindri status [--json]        the running control plane's status (exit 1 when it isn't running)",
         "       sindri status --follow [--json]   the status again each time it changes, until Ctrl-C (exit 0), or 1 when Sindri isn't running or stops",
-        "       sindri stop                   stop it and release the host lease",
+        "       sindri stop [--agents]        stop it and release the host lease; the agent sessions keep running and the next start watches them again (a sandboxed one ends); --agents ends them all",
         "       sindri restart [--wait] [--timeout 30m]   stop serve and start the installed build (a person or an agent session); with runs open it exits 1 naming each (SND-SETUP-009), --wait waits for them; exit 0 restarted, 1 runs open, a timeout or serve didn't come back (SND-SETUP-012), 2 refused",
         "       sindri profile validate [--json]",
         "       sindri profile init [--json]   write the default profile when none exists (no repos yet: add one with 'repo add'); refuses when one exists (exit 2); runs without the control plane",

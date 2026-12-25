@@ -165,7 +165,7 @@ public sealed class HarnessProbeTests : IDisposable
             CallerHeaders.For(session, new InMemoryHumanTokenStore(), _ => ValueTask.FromResult<Core.Ids.RepoName?>(null)),
             handler: new CliStubApi(HttpStatusCode.Forbidden, $$"""{"type":"about:blank","title":"SND-AUTH-002","status":403,"detail":"{{Refusal}}"}"""));
 
-        var code = await new Verbs(client, _api, new Output(_out, _error, SliceHarness.Json), new ServiceCollection().BuildServiceProvider()).Stop(Token);
+        var code = await new Verbs(client, _api, new Output(_out, _error, SliceHarness.Json), new ServiceCollection().BuildServiceProvider()).Stop(agents: false, Token);
 
         Assert.Equal((2, $"SND-AUTH-002 {Refusal}\n"), (code, _error.ToString().ReplaceLineEndings("\n")));
     }

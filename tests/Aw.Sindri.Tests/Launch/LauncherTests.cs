@@ -88,9 +88,10 @@ public sealed class LauncherTests : IDisposable
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             Interrupting = (_, on) => marks.Add((on, _host.LiveCount)),
         });
-        _ = await Drive(launcher.Launch(A.LaunchRequest().Build(), CancellationToken.None));
+        var request = A.LaunchRequest().Build();
+        _ = await Drive(launcher.Launch(request, CancellationToken.None));
 
-        var ended = await launcher.StopAll(CancellationToken.None);
+        var ended = await launcher.StopAll([request.Launch], CancellationToken.None);
 
         Assert.Equal(stopFails ? 0 : 1, ended);
         (bool, int)[] expected = stopFails ? [(true, 1), (false, 1)] : [(true, 1)];

@@ -8,8 +8,9 @@ internal static class StopProcessEndpoint
 {
     internal static RouteGroupBuilder MapStopProcess(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/stop", static async (IService<StopProcessRequest, StopProcessResponse> service, CancellationToken ct)
-            => (await service.Handle(new StopProcessRequest(StopReason.Stop), ct).ConfigureAwait(false)).ToHttpResult());
+        // '?agents=true' ends the agent sessions with the stop (sindri stop --agents); without it they go on (issue 6025)
+        _ = group.MapPost("/stop", static async (bool? agents, IService<StopProcessRequest, StopProcessResponse> service, CancellationToken ct)
+            => (await service.Handle(new StopProcessRequest(StopReason.Stop, agents ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 }
