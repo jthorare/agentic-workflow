@@ -115,6 +115,7 @@ public sealed class DiffCoversHashedKeysCheckTests
     [Fact]
     public void Every_change_to_a_digest_key_changes_the_diff()
     {
+        AssertDiffSees("notifications.banners", _approved with { Notifications = new NotificationSettings(Banners: false) });
         AssertDiffSees("remote.stayAwake", _approved with { Remote = new RemoteSettings(StayAwake: false) });
         AssertDiffSees("digest.enabled", _approved with { Digest = new DigestSettings(Enabled: true) });
         AssertDiffSees("digest.timezone", _approved with { Digest = new DigestSettings(Timezone: "Europe/Oslo") });
