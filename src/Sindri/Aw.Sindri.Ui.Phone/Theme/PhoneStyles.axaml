@@ -211,12 +211,19 @@
     <Setter Property="Padding" Value="16,8" />
     <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
   </Style>
-  <Style Selector="Border.banner > Grid > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+  <Style Selector="Border.banner TextBlock.banner-words">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Banner}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
   </Style>
   <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
-  <Style Selector="Border.banner.error > Grid > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  <Style Selector="Border.banner.error TextBlock.banner-words"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  <!-- The terminal's sentence and its buttons stop growing where the banner's do: over them is the terminal. -->
+  <Style Selector="DockPanel.terminal v|BesideOrUnder > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
+  </Style>
+  <Style Selector="DockPanel.terminal v|BesideOrUnder :is(Button)">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
+  </Style>
   <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
   <!-- A tab's card about a failed read. While the link is being made again the banner says it, and the card would be a second alarm.
        The order counts: the last one that fits wins. -->

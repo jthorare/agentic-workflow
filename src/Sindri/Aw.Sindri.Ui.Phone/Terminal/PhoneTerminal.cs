@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -45,14 +46,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
         _fit.Click += (_, _) => FitTapped();
-        var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
-        foreach (var button in new Control[] { _fit, _type, _retry })
-        {
-            DockPanel.SetDock(button, Dock.Right);
-            bar.Children.Add(button);
-        }
-
-        bar.Children.Add(_status);
+        var buttons = new WrapPanel { Children = { _retry, _type, _fit } };
+        var bar = new BesideOrUnder { Margin = new(0, 8, 0, 0), Children = { _status, buttons } };   // as far from the top as a pane's session name
         DockPanel.SetDock(bar, Dock.Top);
         _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
         _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);

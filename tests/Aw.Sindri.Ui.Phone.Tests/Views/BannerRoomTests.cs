@@ -71,8 +71,8 @@ public sealed class BannerRoomTests
 
         Lines.NoWordIsCut(words);
         Assert.True(said.Width >= 7 * words.FontSize, Number($"the sentence has {said.Width} of width"));
-        var tabs = Assert.Single(window.GetVisualDescendants().OfType<Border>(), static b => b.Classes.Contains("tab-bar"));
-        var page = Area(tabs, window).Top;
+        // why: this Home has no tabs; 80 is more than the tab bar takes
+        var page = window.Height - 80;
         Assert.True(banner.Bounds.Height <= 0.45 * page, Number($"the banner is {banner.Bounds.Height} of {page}"));
         if (button.IsEffectivelyVisible)
         {

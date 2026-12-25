@@ -107,7 +107,7 @@ internal static partial class FailureText
         if (!_cards.TryGetValue(failure, out var make))
         {
             var why = string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again."
-                : NamesAddress(detail, computer.Host) ? "It met an error that this phone can't explain. Try again."
+                : NamesAddress(detail, computer.Host) ? "It met an error that this phone can't explain. Run 'sindri doctor' on the computer."
                 : detail;
             return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", why, _again);
         }
