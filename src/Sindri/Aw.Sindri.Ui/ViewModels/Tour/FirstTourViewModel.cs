@@ -107,7 +107,7 @@ internal sealed class FirstTourViewModel : ObservableObject
     {
         StepIndex = index;
         SyncDots();
-        Changed(_stepProperties);
+        Array.ForEach(_stepProperties, OnChanged);
         Announce();
     }
 
