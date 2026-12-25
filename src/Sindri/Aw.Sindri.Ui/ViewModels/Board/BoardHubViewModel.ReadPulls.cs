@@ -6,6 +6,10 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The board's GitHub control (<see cref="BoardHubViewModel"/>, continued): connect GitHub, or read the board's repo once GitHub is connected, and the line beside it.</summary>
 internal sealed partial class BoardHubViewModel
 {
+    // the codes of a GitHub token that was refused or must be signed in again
+    private static readonly HashSet<string> _signInCodes = new(StringComparer.Ordinal) { "AW-CONNECTORS-002", "AW-CONNECTORS-007", "SND-REVIEW-009" };
+
+    private string? _added;   // the repo this window added, which it could only do with GitHub connected
     private string? _offered;   // the repo the control offers to read
     private BoardSourceView? _github;   // the source as last served
     private (string Repo, DateTimeOffset? Synced)? _readingPulls;   // the repo added here, and the last sync at the click
@@ -45,7 +49,7 @@ internal sealed partial class BoardHubViewModel
             }
             else
             {
-                (_readingPulls, _readPullsFailed) = ((repo, synced), null);
+                (_added, _readingPulls, _readPullsFailed) = (repo, (repo, synced), null);
             }
 
             await Refresh(url, cancellationToken).ConfigureAwait(true);
@@ -62,7 +66,7 @@ internal sealed partial class BoardHubViewModel
         _github = composed.Github;
         var reading = IsReadingPulls(composed);
         _offered = reading ? null : composed.ReadPulls;
-        ShowsConnect = _offered is not null || (!reading && _github is not { Usable: true });
+        ShowsConnect = _offered is not null || (!reading && !IsConnected(composed.Board.Repo));
         ConnectText = _offered is { } repo ? Labels.ReadPulls(BoardText.Clean(repo)) : Labels.BoardConnectGithub;
         SourceText = SourceLine(reading ? composed.Board.Repo : null);
         if (ShowsConnect)
@@ -70,6 +74,13 @@ internal sealed partial class BoardHubViewModel
             SetRadar(on: false);
         }
     }
+
+    // why: a read that ran out of time goes on at the next sync, so GitHub answered; a repo added here needed a connection
+    private bool IsConnected(string? repo) =>
+        _github is { Usable: true } || IsCap(_github?.LastCode)
+        || (repo is not null && string.Equals(_added, repo, StringComparison.OrdinalIgnoreCase) && !_signInCodes.Contains(_github?.LastCode ?? string.Empty));
+
+    private static bool IsCap(string? code) => string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
 
     private string SourceLine(string? reading)
     {
@@ -94,7 +105,7 @@ internal sealed partial class BoardHubViewModel
             return false;
         }
 
-        if (composed.Github is { } github && (github.LastCode is not null || github.LastSync != reading.Synced))
+        if (composed.Github is { } github && ((github.LastCode is not null && !IsCap(github.LastCode)) || github.LastSync != reading.Synced))
         {
             _readingPulls = null;
             return false;
