@@ -87,6 +87,45 @@ public sealed class BoardSettlerTests
         Assert.Contains("claude-code/s-1", note.From, StringComparison.Ordinal);
     }
 
+    // why a link: the agent's folder is named through one (macOS names every temp folder so), and a folder that is gone or can't be read has no real path of its own
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tracked_tree_stays_when_the_agents_folder_in_it_is_named_through_a_link_and_is_gone_or_cant_be_read(bool made)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the folder's mode is a Unix one");
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        var link = tree.Path + "-link";
+        var folder = Path.Combine(tree.Path, "work");
+        _ = Directory.CreateSymbolicLink(link, tree.Path);
+        if (made && !OperatingSystem.IsWindows())
+        {
+            _ = Directory.CreateDirectory(folder);
+            File.SetUnixFileMode(folder, UnixFileMode.None);
+        }
+
+        rig.Sessions = rig.Seen(Path.Combine(link, "work"));
+
+        try
+        {
+            var settled = await rig.Settle(run, card);
+
+            await SettledButKept(rig, card, settled, tree.Path);
+            Assert.Contains("claude-code/s-1", Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(folder) && !OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            File.Delete(link);   // why not Directory.Delete: it throws for a link whose folder is gone, and hides the assertion
+        }
+    }
+
     [Fact]
     public async Task A_clean_tracked_tree_that_a_process_works_in_stays_and_the_answer_says_so()
     {
