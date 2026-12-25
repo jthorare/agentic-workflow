@@ -201,7 +201,9 @@ public sealed class StillAwayTests
         await _rig.On<LockViewModel>().Unlock.Run();
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Reconnecting, clock: true);
         var back = _rig.On<HomeViewModel>();
-        Assert.Equal((Plain, false), (back.Banner, back.CanRetry));
+        // The screen hears of the link's state after the link has it.
+        await _rig.Until(() => back.Banner == Plain);
+        Assert.False(back.CanRetry);
 
         _rig.Machine.Reachable = true;
 
