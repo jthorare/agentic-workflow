@@ -27,7 +27,7 @@ public sealed class LinearSessionEditOverRouteTests
         Assert.StartsWith("SND-LINEAR-409 ENG-12: nothing was sent; --over doesn't confirm the text Linear has now", again, StringComparison.Ordinal);
         Assert.DoesNotContain("changed in Linear at", again, StringComparison.Ordinal);
         Assert.Contains(UntrustedFence.Wrap("sindri:linear", author: null, live), again, StringComparison.Ordinal);
-        Assert.NotEqual(Over(stderr), Over(again));
+        Assert.NotEqual(Over(stderr), Over(again), StringComparer.Ordinal);
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
