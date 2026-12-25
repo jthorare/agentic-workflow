@@ -1,1 +1,111 @@
 #nullable enable
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.Card.get -> string!
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.Card.init -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.Request.get -> string!
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.Request.init -> void
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.ToString() -> string!
+override Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.ToString() -> string!
+static Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.operator !=(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest? left, Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest? right) -> bool
+static Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.operator !=(Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest? left, Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest? right) -> bool
+static Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.operator ==(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest? left, Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest? right) -> bool
+static Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.operator ==(Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest? left, Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest? right) -> bool
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.GetHashCode() -> int
+override Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.GetHashCode() -> int
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.Equals(object? obj) -> bool
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.Equals(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest? other) -> bool
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.Equals(Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest? other) -> bool
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest!
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest!
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.Deconstruct(out string! Request) -> void
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.Deconstruct(out string! Card) -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Request.get -> string!
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.ToString() -> string!
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Request.init -> void
+static Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.operator !=(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse? left, Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse? right) -> bool
+static Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.operator ==(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse? left, Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse? right) -> bool
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.GetHashCode() -> int
+override Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Equals(object? obj) -> bool
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Outcome.get -> string!
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Outcome.init -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Equals(Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse? other) -> bool
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse!
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Card.init -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Deconstruct(out string! Request, out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Outcome) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.ToString() -> string!
+static Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.operator !=(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? left, Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? right) -> bool
+static Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.operator ==(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? left, Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? right) -> bool
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.GetHashCode() -> int
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Equals(object? obj) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Equals(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? other) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Deconstruct(out string! Request, out string! Source, out string? Text, out string? Card, out string? Pull, out string? EventKey, out long? ExpectSeat, out string? Provider, out string? Model, out string? Effort, out string? When, out System.Collections.Generic.IReadOnlyList<string!>? Attachments) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Request.get -> string!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Request.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Text.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Source.get -> string!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Card.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Text.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Source.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Card.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Pull.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Pull.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.ExpectSeat.get -> long?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Provider.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.EventKey.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.ExpectSeat.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Provider.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.EventKey.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Model.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.When.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Model.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Effort.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Attachments.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Effort.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Attachments.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.When.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Outcome.get -> string!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Request.get -> string!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Request.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Outcome.init -> void
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.ToString() -> string!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Card.init -> void
+static Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.operator !=(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse? left, Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse? right) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Generation.get -> long
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Occupant.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Launch.get -> string?
+static Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.operator ==(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse? left, Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse? right) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Generation.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Occupant.init -> void
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.GetHashCode() -> int
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Launch.init -> void
+override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Equals(object? obj) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Node.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Run.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Conversation.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Equals(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse? other) -> bool
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse!
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Run.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Conversation.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Node.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Deconstruct(out string! Request, out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Outcome, out long Generation, out string? Occupant, out string? Launch, out string? Run, out string? Node, out string? Conversation, out string? Note, out string? Warning) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Note.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Warning.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Note.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Warning.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.WakeCardAgentResponse(string! Request, Aw.Sindri.Core.Ids.BoardCardId Card, string! Outcome, long Generation, string? Occupant = null, string? Launch = null, string? Run = null, string? Node = null, string? Conversation = null, string? Note = null, string? Warning = null) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.WakeCardAgentRequest(string! Request, string! Source, string? Text = null, string? Card = null, string? Pull = null, string? EventKey = null, long? ExpectSeat = null, string? Provider = null, string? Model = null, string? Effort = null, string? When = null, System.Collections.Generic.IReadOnlyList<string!>? Attachments = null) -> void
+Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.GetCardAgentRequest(string! Card) -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.CancelCardWakeResponse(string! Request, Aw.Sindri.Core.Ids.BoardCardId Card, string! Outcome) -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.CancelCardWakeRequest(string! Request) -> void
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.get -> Aw.Sindri.Core.Boards.CardAgentSeat?
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.init -> void
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.get -> bool
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.init -> void

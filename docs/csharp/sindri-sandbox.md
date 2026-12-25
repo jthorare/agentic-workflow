@@ -49,7 +49,7 @@ code form, and `Code_kinds_match_the_engine_table` pins them together.
 |---|---|---|---|
 | `SND-LAUNCH-014` | no runtime | 503 | `no-bwrap`, `no-user-namespace`, `no-user-manager`, `no-cgroup-controllers` (which), `no-forwarder`, `no-seatbelt`, `unsupported-platform` |
 | `SND-LAUNCH-015` | launch park | 409 | `form-none`, `form-reserved`, `tool-not-expressible`, `bin-denied`, `path-hidden`, `host-not-tmux`, `worktree-outside-repo`, `no-stored-plan` |
-| `SND-LAUNCH-016` | launch park | 409 | the failing canary: `fs-deny`, `fs-write`, `git-ref`, `git-meta-ro`, `env`, `login`, `hooks-run`, `net-forward`, `net-deny` |
+| `SND-LAUNCH-016` | launch park | 409 | the failing canary: `fs-deny`, `fs-write`, `path-look`, `git-ref`, `git-meta-ro`, `env`, `login`, `hooks-run`, `net-forward`, `net-deny` |
 | `SND-LAUNCH-017` | no runtime | 409 | `no-login`, `expired`, `source-unsupported`, with the `source` extension (`owner-copy`, `separate-login`) |
 | `SND-LAUNCH-018` | step failure | 503 | `no-key`, `http-<status>`, `no-network` |
 | `SND-LAUNCH-019` | step failure | none | `memory`, `wall`. Catalogue only: it rides on `session.ended` and `step.failed` and is never an HTTP response |
@@ -222,9 +222,7 @@ so only a hand-written entry can lose a guard this way.
 so Prepare rewrites its `settings.json` (Claude Code) or `hooks.json` (Codex) in place when it holds a dropped hook; a file with none is not touched. A hook file there that
 is not JSON refuses the launch (`-017 no-login`, the detail names the file). The rewrite is one-way: if the plan later stops dropping a hook, that home gets it back only after `sindri sandbox login <target>` reinstalls the hooks. Not filtered yet: a repo's own `.claude/settings.json` (and `.codex/hooks.json`), which the Step
 reads from its worktree.
-**`rtk-rewrite` is strict in Steps (owner, 2026-10-18; enforced in SB-5a).** The hook still rewrites commands to their `rtk` form, but its `allow` grants no permission inside a Step:
-a Step runs only what its own tool list names, so `npm test` or `cargo build` in their `rtk` form don't run in a read-only Step whose list doesn't name them. SB-1 records the rule;
-SB-5a's rendered settings put it into effect.
+**`rtk-rewrite` in Steps.** The hook rewrites commands to their `rtk` form. A workflow's agent step runs in `default` mode, without permission prompts (#5772).
 
 | Hook | Runs on | Answers permissions | Rewrites | Treatment | Why |
 |---|---|---|---|---|---|
@@ -250,7 +248,7 @@ SB-5a's rendered settings put it into effect.
 | `record-teammate-name` | PreToolUse Agent | allow | no | **drop** | always answers 'allow' to Agent, so every dispatch would pass 'dontAsk'; without it subagent-start-map uses its dispatch-order fallback |
 | `retry-gate` | PreToolUse * | no | no | keep | denies a call that already failed while its cause stands (exit 2) or adds advice: a guard that tightens; answers no permission |
 | `retry-record` | PostToolUse *, PostToolUseFailure * | no | no | keep | records and clears the session's failed calls; prints nothing, answers nothing |
-| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms; strict in Steps** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; its 'allow' grants nothing inside a Step, which runs only what its own list names (owner, 2026-10-18; enforced in SB-5a) |
+| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; a workflow's agent step runs in `default` mode, without permission prompts (#5772) |
 | `scope-gate` | PreToolUse Agent | allow | no | **drop** | answers 'allow' to an Agent dispatch with a good brief, so dispatches would pass 'dontAsk' |
 | `send-gate` | PreToolUse SendMessage | allow | yes | **drop** | answers 'allow' to SendMessage (and rewrites the message), so messages would pass 'dontAsk' |
 | `session-id-report` | SessionStart (Codex and Cursor) | no | no | keep | reports the session id to Sindri's launcher; answers nothing |
@@ -282,7 +280,7 @@ SB-5a's rendered settings put it into effect.
   an access token past its expiry is still ready when the file holds a refresh token (a Step uses the home in place and may refresh it, spec §3.4, §15), and `expired` only when it has none. `Prepare` returns one read-write `LoginMount` that binds the home at its own path (host path = sandbox path) and `CLAUDE_CONFIG_DIR=<home>` or `CODEX_HOME=<home>`;
   nothing is copied and `Release` does nothing. The owner's `~/.claude` and `~/.codex` are not bound, so the plan binds no `projects/<key>` from them (the transcripts are in the agent home) and masks nothing. The home sits inside
   Sindri's home, which the plan empties with a tmpfs, so its bind is placed after that mask (`PlanMounts.AddLogin`, `inSindriHome`).
-- **Self-check.** `fs-deny`, `fs-write`, `git-ref` (the sandbox's git settings win; two ref updates in the run's directory work; another ref does not; the `selfcheck` ref is removed from outside afterwards), `git-meta-ro` in its place for a standalone clone (its `.git` is a read-only bind over the read-write clone: a write inside it, `mv .git .git.bak` and a ref update all fail; the host commits for the session),
+- **Self-check.** `fs-deny`, `fs-write`, `path-look` (macOS: the agent can examine every folder above its settings file), `git-ref` (the sandbox's git settings win; two ref updates in the run's directory work; another ref does not; the `selfcheck` ref is removed from outside afterwards), `git-meta-ro` in its place for a standalone clone (its `.git` is a read-only bind over the read-write clone: a write inside it, `mv .git .git.bak` and a ref update all fail; the host commits for the session),
   `env`, `login`, the three-part `hooks-run` (under bash: `lib/failopen.sh` is bash, and Claude's `~/.claude/hooks` layout: Codex and Cursor lanes need their own directory in SB-5b; its guard checks derive from `plan.Hooks.Kept`, so a dropped hook is never exercised, and `rtk-rewrite` is never relied on: inside a Step its `allow` grants nothing, SB-5a enforces that) and the direct-connect half of `net-deny`. `net-forward` and the proxy half of `net-deny` need the forwarders (SB-4a, SB-5a wires them).
 - **Contract.** `ISandboxContract` (in `Aw.Sindri.Testing`) runs on the pass-through (confinement cases skipped) and on the real bubblewrap; it skips cleanly where bwrap cannot make a user namespace. Its `SandboxBox` is a
   fixture repo, worktree, state directory and fake login under the test output directory, with the owner's real home (toolchains, hooks, the judge wrapper) and nothing of the owner's state or login.
@@ -417,6 +415,8 @@ A Step with `sandbox.credentials.github: agent-app` or `profile-token` (or an ow
 | SB-11 | the per-repo prepare: the launcher hook, `BaseCommit` on the launch, the cache per lockfile hash (built; the onboarding offer is separate) |
 
 ## macOS (SB-9)
+
+On a Mac the Step's settings file and MCP config sit in `<run area>/agent-files/`, read-only, not in the session home: Claude Code examines every folder above its `--settings` file, and the profile does not open the one above the session homes (#6167). Sindri removes the folder when the launch ends; on Linux the files stay in the session home.
 
 A Step on a Mac runs under Seatbelt (`sandbox-exec` with a profile Sindri renders from the plan). What it gets:
 

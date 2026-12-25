@@ -16,4 +16,7 @@ public sealed record MapBuildReport(MapVersion Draft, IReadOnlyList<ProposedNode
 
     /// <summary>Lines about the map that are not degraded states: what the pins declare against what the code shows, and declared entries skipped (spec 2026-10-27 §10.3).</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
+
+    /// <summary>How many nodes the build left out because their key looked like a secret to the scrubber (#4842), counted with every edge, alias and override at them. The key text is never reported.</summary>
+    public int SecretKeysDropped { get; init; }
 }

@@ -12,7 +12,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
@@ -117,11 +117,11 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the card has an open PR.</summary>
     public bool HasPr => _pr is not null;
 
-    /// <summary>"owner/name#42 · author", cleaned; empty without a PR.</summary>
-    public string PrText => _pr is null ? string.Empty : BoardText.Clean(_pr.Author) is { Length: > 0 } author ? BoardText.Clean(_pr.Pr) + " · " + author : BoardText.Clean(_pr.Pr);
+    /// <summary>"owner/name#42 · author", cleaned; the reference alone for a linked PR with no state; empty without a PR.</summary>
+    public string PrText => _pr is null ? PrimaryPr : BoardText.Clean(_pr.Author) is { Length: > 0 } author ? BoardText.Clean(_pr.Pr) + " · " + author : BoardText.Clean(_pr.Pr);
 
     /// <summary>Short PR number label ("#42"), or empty without a PR.</summary>
-    public string PrNumberText => _pr is null ? string.Empty : ExtractPrNumber(_pr.Pr);
+    public string PrNumberText => ExtractPrNumber(_pr?.Pr ?? PrimaryPr);
 
     /// <summary>The PR's own title, or the card title when the PR title is empty.</summary>
     public string PrTitle => _pr is null ? string.Empty : BoardText.Clean(_pr.Title) is { Length: > 0 } clean ? clean : Title;
@@ -176,7 +176,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     }
 
     /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
-    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !HasPr && !IsStarting;
+    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !ShowsPr && !IsStarting;
 
     /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
     private bool TmuxBacked { get; set; }
@@ -277,7 +277,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public string ReviewText => Labels.BoardReviewCount(HasPr ? 1 : 0);
 
     /// <summary>Detail panel heading for pull requests.</summary>
-    public string PullRequestsHeadText => Labels.BoardPullRequestsHead(HasPr ? 1 : 0);
+    public string PullRequestsHeadText => Labels.BoardPullRequestsHead(ShowsPr ? 1 : 0);
 
     /// <summary>Detail panel agent status pill word.</summary>
     public string DetailAgentStatus =>

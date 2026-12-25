@@ -100,7 +100,7 @@ internal sealed partial class BoardCardViewModel
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = RadarBucket;
-        Link = BoardText.HttpsLink(pr?.Url);
+        Link = pr is null ? BoardText.GitHubLink(PrimaryPr, "pull") : BoardText.HttpsLink(pr.Url);
         (SessionCount, WorktreeCount) = work;
         RexBlock = FirstBlock(rexBlocks);
         RebuildVisualDerived();
@@ -270,6 +270,7 @@ internal sealed partial class BoardCardViewModel
     {
         if (_pr is not { } pr)
         {
+            AddPrStateNote(chips);
             return;
         }
 

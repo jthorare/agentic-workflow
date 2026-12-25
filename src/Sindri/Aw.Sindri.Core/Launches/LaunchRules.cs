@@ -30,6 +30,9 @@ public static class LaunchRules
     /// <summary>How often 'session wrap' sends a heartbeat (API spec §8.1).</summary>
     public static TimeSpan HeartbeatEvery { get; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a session wrap goes on without an answered heartbeat before it ends its agent: nobody is watching what the agent spends.</summary>
+    public static TimeSpan Lease { get; } = TimeSpan.FromMinutes(30);
+
     /// <summary>The row a resume addresses among one item's launches (newest first): the newest resumable one, unless a session of that agent still runs (a second agent on it would fight the first).</summary>
     /// <param name="rows">The launches, newest first.</param>
     /// <returns>The row, or null.</returns>
