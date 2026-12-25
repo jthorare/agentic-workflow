@@ -25,7 +25,7 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
     private const string Preset = "github";
     private const int MaxConcurrency = 4;
     private const string IssueQuery = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){body lastEditedAt author{__typename login} editor{__typename login}}}}";
-    private static readonly Uri GraphQl = new("https://api.github.com/graphql");
+    private static readonly Uri _graphQl = new("https://api.github.com/graphql");
 
     /// <summary>How long one issue's answer may take: a person waits for it in the add box, and a restore holds the card's lock (issue 5952).</summary>
     internal static TimeSpan AnswerLimit { get; } = TimeSpan.FromSeconds(3);
@@ -101,7 +101,7 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
             ["query"] = IssueQuery,
             ["variables"] = new JsonObject { ["owner"] = owner, ["name"] = repo, ["number"] = number },
         };
-        using var request = new HttpRequestMessage(HttpMethod.Post, GraphQl) { Content = new StringContent(asked.ToJsonString(), Encoding.UTF8, "application/json") };
+        using var request = new HttpRequestMessage(HttpMethod.Post, _graphQl) { Content = new StringContent(asked.ToJsonString(), Encoding.UTF8, "application/json") };
         var answer = await Answer(request, token, cancellationToken).ConfigureAwait(false);
         if (Property(answer, "errors") is { ValueKind: JsonValueKind.Array } errors)
         {
@@ -153,7 +153,8 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
     private async Task<bool> CanWrite(string owner, string repo, string login, string token, CancellationToken cancellationToken)
     {
         var uri = new Uri($"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/collaborators/{Uri.EscapeDataString(login)}/permission");
-        return await Field(uri, token, "permission", cancellationToken).ConfigureAwait(false) is "admin" or "write";
+        var permission = await Field(uri, token, "permission", cancellationToken).ConfigureAwait(false);
+        return string.Equals(permission, "admin", StringComparison.Ordinal) || string.Equals(permission, "write", StringComparison.Ordinal);
     }
 
     // a GitHub App's login is written "name[bot]", so that no person's login stands for it
