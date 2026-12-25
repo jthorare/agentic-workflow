@@ -111,7 +111,7 @@ public sealed class BoardTopLineViewTests
         menu.ShowAt(button);
         Settle(window);
 
-        var names = menu.Items.OfType<MenuItem>().Select(static item => item.Name).ToList();
+        string?[] names = [.. menu.Items.OfType<MenuItem>().Select(static item => item.Name)];
         menu.Hide();
 
         Assert.Equal(

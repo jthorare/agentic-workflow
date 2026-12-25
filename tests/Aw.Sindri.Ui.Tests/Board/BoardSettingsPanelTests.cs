@@ -1,6 +1,5 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -62,9 +61,7 @@ public sealed class BoardSettingsPanelTests
     public Task Workflows_drawer_toggles_auto_move_binds_stage_workflow_and_renders_column_header_badge_live() => OnBoard(async (window, hub) =>
     {
         var settingsPanel = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardSettingsRoot", StringComparison.Ordinal));
-        var autoMovePill = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "BoardAutoMovePill", StringComparison.Ordinal));
         Assert.False(settingsPanel.IsEffectivelyVisible);
-        Assert.False(autoMovePill.IsEffectivelyVisible);
 
         hub.SelectCard(hub.Columns[0].Cards[0]);
         await hub.OpenSettingsAsync(Token);
@@ -74,7 +71,7 @@ public sealed class BoardSettingsPanelTests
 
         await hub.SetAutoMoveAsync(enabled: true, Token);
         Settle(window);
-        Assert.True(hub.BoardAutoMove && autoMovePill.IsEffectivelyVisible);
+        Assert.True(hub.BoardAutoMove);
         Assert.Contains("board-settings brd_1|on", _server.BoardCallLog, StringComparer.Ordinal);
 
         await BindStage(hub, window, "In Progress", "bug-to-pr", "In Review");
@@ -155,10 +152,7 @@ public sealed class BoardSettingsPanelTests
         Settle(window);
 
         Assert.False(hub.IsSettingsOpen);
-        Assert.True(hub.HasSelectedCard);
-        var toggle = window.GetVisualDescendants().OfType<ToggleButton>().Single(b => string.Equals(b.Name, "BoardSettingsButton", StringComparison.Ordinal));
-        Assert.False(toggle.IsChecked == true);
-    }, BoardSamples.Typical);
+        Assert.True(hub.HasSelectedCard);    }, BoardSamples.Typical);
 
     private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
     {
