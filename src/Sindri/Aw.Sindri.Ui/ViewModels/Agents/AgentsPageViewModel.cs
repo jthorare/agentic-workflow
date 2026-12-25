@@ -187,9 +187,6 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         var before = WalkKeys();
         (_list, IsReading, IsUnreadable, IsStale) = (list, false, false, false);
         UnavailableText = string.Empty;
-        Head = Labels.AgentsHead(list.Counts.Live, list.Counts.Asking);
-        OnChanged(nameof(HasHead));
-        OnChanged(nameof(HeadName));
         ObserveCounts(list.Counts.Live, list.Counts.Asking);
         Patch.To(ProblemLines, [.. list.Problems.Select(p => p.Text)]);
         HasProblems = ProblemLines.Count > 0;

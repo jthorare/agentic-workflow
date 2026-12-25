@@ -98,4 +98,16 @@ public sealed class ListSessionsNeedsYouTests
 
         Assert.Equal(new SessionNeedsYou("recycle", Rank: 2, "at 205k, recycle from a digest"), list.Sessions[0].NeedsYou);
     }
+
+    [Fact]
+    public async Task ListSessions_does_not_give_a_lane_row_that_names_another_session_to_the_lanes_new_session()
+    {
+        PutFromTeam([new MetaLane("ideas", "sindri-ideas", Session: SessionsRig.CodexId, Tokens: 210_000, Threshold: 200_000, Verdict: "Recycle")], []);
+        _ = _r.Publish([SessionsRig.Claude()]);
+        using var human = _r.Human();
+
+        var list = await List();
+
+        Assert.Null(list.Sessions[0].NeedsYou);
+    }
 }

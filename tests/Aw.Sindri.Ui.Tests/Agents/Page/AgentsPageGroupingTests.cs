@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
 
@@ -112,5 +111,22 @@ public sealed class AgentsPageGroupingTests
         await page.Refresh(AgentsPageFixture.Url, Token);
 
         Assert.True(other.IsExpanded);
+    }
+
+    [Fact]
+    public async Task A_search_opens_the_folded_Other_group_and_clearing_it_folds_it_again_3082()
+    {
+        var list = AgentsPageFixture.Edited(_ => { });
+        var unknown = Clone(list, Claude, "000000000051", "one-shot", "idle");
+        unknown["lane"] = null;
+        unknown["host"] = new JsonObject { ["kind"] = "unknown", ["label"] = "unknown", ["socketKind"] = null, ["attachedClients"] = null, ["terminal"] = null, ["session"] = null, ["pane"] = null, ["socket"] = null, ["rexBlock"] = null };
+        _f.Serve(list);
+        var page = await _f.Shown(Token);
+
+        page.SearchText = "one-shot";
+        Assert.True(page.Groups.Single().IsExpanded);
+
+        page.SearchText = string.Empty;
+        Assert.False(page.Groups.Single(g => string.Equals(g.Name, Labels.OtherGroup, StringComparison.Ordinal)).IsExpanded);
     }
 }

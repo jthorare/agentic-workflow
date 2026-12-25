@@ -13,8 +13,11 @@ internal sealed class SessionGroupViewModel(string name, bool expanded = true) :
     /// <summary>The group's rows.</summary>
     public ObservableCollection<SessionRowViewModel> Rows { get; } = [];
 
+    private bool _unfolded = expanded;
+    private bool _revealed;
+
     /// <summary>True while the rows show.</summary>
-    public bool IsExpanded { get; private set => Set(ref field, value); } = expanded;
+    public bool IsExpanded => _unfolded || _revealed;
 
     /// <summary>The header: the name and the row count.</summary>
     public string Header => Labels.GroupHeader(Name, Rows.Count);
@@ -28,7 +31,17 @@ internal sealed class SessionGroupViewModel(string name, bool expanded = true) :
     /// <summary>Collapses the group to its header, or shows its rows again.</summary>
     internal void Toggle()
     {
-        IsExpanded = !IsExpanded;
+        (_unfolded, _revealed) = (!IsExpanded, false);
+        OnChanged(nameof(IsExpanded));
+        OnChanged(nameof(ToggleName));
+    }
+
+    /// <summary>Shows the rows while a filter or a search is on, without forgetting that the group was folded.</summary>
+    /// <param name="revealed">True while the list is filtered.</param>
+    internal void Reveal(bool revealed)
+    {
+        _revealed = revealed;
+        OnChanged(nameof(IsExpanded));
         OnChanged(nameof(ToggleName));
     }
 

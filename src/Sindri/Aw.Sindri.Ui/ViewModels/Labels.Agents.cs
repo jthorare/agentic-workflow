@@ -57,7 +57,7 @@ internal static partial class Labels
     /// <returns>The counts line.</returns>
     internal static string AgentsNeedsHead(int live, int asking, int needsYou) =>
         needsYou > asking
-            ? string.Create(CultureInfo.InvariantCulture, $"{live} {(live == 1 ? "agent" : "agents")} · {needsYou} need you")
+            ? string.Create(CultureInfo.InvariantCulture, $"{live} {(live == 1 ? "agent" : "agents")} · {needsYou} {(needsYou == 1 ? "needs you" : "need you")}")
             : AgentsHead(live, asking);
 
     /// <summary>The filtered head when non-asking sessions also need the owner (#3082); falls back to <see cref="AgentsFilteredHead"/> otherwise.</summary>
@@ -68,7 +68,7 @@ internal static partial class Labels
     /// <returns>The counts line.</returns>
     internal static string AgentsFilteredNeedsHead(int shown, int live, int asking, int needsYou) =>
         needsYou > asking
-            ? string.Create(CultureInfo.InvariantCulture, $"{shown} of {live} {(live == 1 ? "agent" : "agents")} · {needsYou} need you")
+            ? string.Create(CultureInfo.InvariantCulture, $"{shown} of {live} {(live == 1 ? "agent" : "agents")} · {needsYou} {(needsYou == 1 ? "needs you" : "need you")}")
             : AgentsFilteredHead(shown, live, asking);
 
     /// <summary>The live region's text when the counts change, and the tray's line: "N agents · M asking".</summary>

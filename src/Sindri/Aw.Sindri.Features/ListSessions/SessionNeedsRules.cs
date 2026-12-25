@@ -43,24 +43,17 @@ internal static class SessionNeedsRules
         _ => null,
     };
 
+    // why: a row that names a session is about that session only, also when another session now holds its lane
     private static bool Matches(ObservedSession session, HomeRow row)
     {
-        var sessionLink = "session:" + session.Ref.Id.Value;
-        var laneLink = session.Lane is { Length: > 0 } lane ? "lane:" + lane : null;
-        foreach (var link in row.Links)
+        var named = row.Links.Where(static l => string.Equals(l.Kind, "session", StringComparison.Ordinal)).Select(static l => l.Id.Value).ToList();
+        if (named.Count > 0)
         {
-            if (string.Equals(link.Kind, "session", StringComparison.Ordinal) && string.Equals(link.Id.Value, sessionLink, StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            if (laneLink is not null && string.Equals(link.Kind, "lane", StringComparison.Ordinal) && string.Equals(link.Id.Value, laneLink, StringComparison.Ordinal))
-            {
-                return true;
-            }
+            return named.Contains("session:" + session.Ref.Id.Value, StringComparer.Ordinal);
         }
 
-        return false;
+        return session.Lane is { Length: > 0 } lane
+            && row.Links.Any(l => string.Equals(l.Kind, "lane", StringComparison.Ordinal) && string.Equals(l.Id.Value, "lane:" + lane, StringComparison.Ordinal));
     }
 
     private static string ReasonOf(HomeRow row, string? sessionLane)

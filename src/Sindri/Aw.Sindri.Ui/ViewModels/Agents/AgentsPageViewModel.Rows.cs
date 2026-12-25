@@ -13,6 +13,8 @@ internal sealed partial class AgentsPageViewModel
             _groups[name] = group;
         }
 
+        group.Reveal(IsFiltered);
+
         group.Show(rows);
         return group;
     }
