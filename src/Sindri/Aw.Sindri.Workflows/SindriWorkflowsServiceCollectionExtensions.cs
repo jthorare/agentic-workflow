@@ -128,6 +128,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
                 p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>())
             {
                 PrResolver = new SkillPrResolver(p.GetService<IPullRequests>(), p.GetService<IForgeRepos>()),
+                ResultFolders = p.GetService<ISkillResultFolders>(),
             },
             ActivatorUtilities.CreateInstance<SkillNodeWatching>(p),
             new SkillPublicationWatching(p.GetRequiredService<IPrHead>(), p.GetRequiredService<AgentRuntimeOptions>(), p.GetRequiredService<TimeProvider>(), p.GetService<IForgeRepos>(), p.GetService<IPullRequests>())))   // #4915: a 'run_skill' node's launch and result watch

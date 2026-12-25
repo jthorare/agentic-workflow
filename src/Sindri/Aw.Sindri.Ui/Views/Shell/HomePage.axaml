@@ -129,7 +129,7 @@
                     AutomationProperties.Name="{Binding NeedsYou.HeldText}">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.HeldText}" />
             </Button>
-            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}">
+            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}" ctl:RowKeys.Enabled="True">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="nyvm:NeedsYouRowViewModel">
                   <StackPanel>

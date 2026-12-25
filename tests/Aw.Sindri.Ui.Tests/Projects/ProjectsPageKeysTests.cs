@@ -101,6 +101,23 @@ public sealed class ProjectsPageKeysTests
     }
 
     [Fact]
+    public async Task Home_and_End_jump_to_the_first_and_last_row_and_reach_open_folds()
+    {
+        var page = await Shown();
+        var active = page.Groups[0].Cards;
+
+        Assert.True(page.Press("End"));
+        Assert.Equal(active[^1].Id, page.SelectedId);
+
+        page.Finished.Toggle();
+        Assert.True(page.Press("End"));
+        Assert.Equal(page.Finished.Cards[^1].Id, page.SelectedId);
+
+        Assert.True(page.Press("Home"));
+        Assert.Equal(active[0].Id, page.SelectedId);
+    }
+
+    [Fact]
     public async Task A_key_the_page_does_not_use_is_left_to_the_shell()
     {
         var page = await Shown();

@@ -31,18 +31,21 @@ public sealed partial class ShellEdgeTabTests
         return shell;
     }
 
+    private const string UnlistedItem = "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff";
+
     [Fact]
     public Task An_item_sheets_edge_tab_reads_the_word_Item_then_the_items_title() => UiThread.Run(async () =>
     {
+        _server.Items[UnlistedItem] = RouteAnswer.SpecShaped("items-id", "new");
         var shell = await Connected();
-        var gate = _server.ItemGates[A.NewItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = _server.ItemGates[UnlistedItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        shell.Navigate(new DeepLink(DeepLinkKind.Item, A.NewItem));
+        shell.Navigate(new DeepLink(DeepLinkKind.Item, UnlistedItem));
         shell.CloseSheet();
         Assert.Equal(Labels.EdgeTabItem, shell.EdgeTabText);
 
         gate.SetResult();   // the held item read is served
-        await ShellWait.Until(shell, () => shell.Item.Title == "Try the queue", Token);
+        await ShellWait.Until(shell, () => string.Equals(shell.Item.Title, "Try the queue", StringComparison.Ordinal), Token);
         Assert.Equal("Try the queue", shell.EdgeTabText);
         Assert.DoesNotMatch(RawAddress, shell.EdgeTabText);
     }, Token);
@@ -50,18 +53,19 @@ public sealed partial class ShellEdgeTabTests
     [Fact]
     public Task An_item_sheets_edge_tab_name_reads_Reopen_item_then_the_items_title_never_the_address() => UiThread.Run(async () =>
     {
+        _server.Items[UnlistedItem] = RouteAnswer.SpecShaped("items-id", "new");
         var shell = await Connected();
-        var gate = _server.ItemGates[A.NewItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = _server.ItemGates[UnlistedItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        shell.Navigate(new DeepLink(DeepLinkKind.Item, A.NewItem));
+        shell.Navigate(new DeepLink(DeepLinkKind.Item, UnlistedItem));
         shell.CloseSheet();
         Assert.Equal(Labels.Reopen + " item", shell.EdgeTabName);
-        Assert.DoesNotContain(A.NewItem, shell.EdgeTabName, StringComparison.Ordinal);
+        Assert.DoesNotContain(UnlistedItem, shell.EdgeTabName, StringComparison.Ordinal);
 
         gate.SetResult();   // the held item read is served
-        await ShellWait.Until(shell, () => shell.Item.Title == "Try the queue", Token);
+        await ShellWait.Until(shell, () => string.Equals(shell.Item.Title, "Try the queue", StringComparison.Ordinal), Token);
         Assert.Contains("Try the queue", shell.EdgeTabName, StringComparison.Ordinal);
-        Assert.DoesNotContain(A.NewItem, shell.EdgeTabName, StringComparison.Ordinal);
+        Assert.DoesNotContain(UnlistedItem, shell.EdgeTabName, StringComparison.Ordinal);
         Assert.DoesNotMatch(RawAddress, shell.EdgeTabName);
     }, Token);
 
