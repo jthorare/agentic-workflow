@@ -26,6 +26,12 @@ public sealed class QueueStateButtonsTests
         Assert.True(condition());
     }
 
+    [Theory]
+    [InlineData("SND-API-011", "views stalled at 12 (SND-LEDGER-002: busy), waiting for 12: run sindri views rebuild", "Couldn't load the queue. Sindri's views are behind.")]
+    [InlineData("SND-LEDGER-002", "the ledger is busy", "Couldn't load the queue. The ledger is busy")]
+    public void A_views_behind_failure_leaves_the_served_detail_out(string code, string detail, string expected) =>
+        Assert.Equal(expected, Labels.QueueFailed(code, detail));
+
     [Fact]
     public Task First_read_failure_formats_a_plain_sentence_without_the_raw_code_and_RetryQueue_recounts() => UiThread.Run(async () =>
     {
@@ -40,7 +46,7 @@ public sealed class QueueStateButtonsTests
         var beforeSummary = shell.Attention.SummaryLine;
 
         Assert.Contains("Couldn't load the queue.", shell.Queue.ProblemText, StringComparison.Ordinal);
-        Assert.Contains("The views didn't catch up within 2 s", shell.Queue.ProblemText, StringComparison.Ordinal);
+        Assert.DoesNotContain("The views didn't catch up within 2 s", shell.Queue.ProblemText, StringComparison.Ordinal);
         Assert.DoesNotContain("SND-API-011", shell.Queue.ProblemText, StringComparison.Ordinal);
 
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");

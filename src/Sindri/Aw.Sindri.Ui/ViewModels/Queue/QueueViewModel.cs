@@ -45,6 +45,9 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     /// <summary>True when the last read failed: the rows shown are the last good ones (§4.1 Stale).</summary>
     public bool IsStale { get; private set => Set(ref field, value); }
 
+    /// <summary>True beside "stale" after a failed read. A read that answers with stalled views offers none: reading again changes nothing, the banner rebuilds.</summary>
+    public bool ShowsStaleRetry { get; private set => Set(ref field, value); }
+
     /// <summary>True while the first read's failure is shown (nothing was ever read, so there are no rows to mark stale).</summary>
     public bool HasProblem => ProblemCode.Length > 0;
 
@@ -122,11 +125,12 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
                 (ProblemCode, ProblemDetail) = (answer.Error.Code, answer.Error.Message);
             }
 
-            (IsStale, IsLoading) = (_view is not null, false);
+            (IsStale, ShowsStaleRetry, IsLoading) = (_view is not null, _view is not null, false);
             return;
         }
 
         (IsStale, ProblemCode, ProblemDetail) = (answer.Value.AsOf.Stalled, string.Empty, string.Empty);   // stalled views: the rows are the last the projector made
+        ShowsStaleRetry = false;
         Rest();
         Apply(Hold(answer.Value));
         IsLoading = false;   // after the rows are there: a waiter on the end of loading finds them

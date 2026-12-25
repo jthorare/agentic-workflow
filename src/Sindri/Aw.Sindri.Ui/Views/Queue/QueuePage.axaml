@@ -83,7 +83,7 @@
     <StackPanel x:Name="QueueStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Queue.IsStale}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
-      <Button x:Name="QueueStaleRetry" Content="{Binding Queue.RetryText}" Click="OnRetry" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{Binding Queue.RetryText}" />
+      <Button x:Name="QueueStaleRetry" IsVisible="{Binding Queue.ShowsStaleRetry}" Content="{Binding Queue.RetryText}" Click="OnRetry" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{Binding Queue.RetryText}" />
     </StackPanel>
 
     <!-- §8 `/`: the filter field (id, title, repo); Esc clears and closes it. -->
