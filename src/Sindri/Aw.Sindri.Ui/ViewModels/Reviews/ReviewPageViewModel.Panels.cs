@@ -111,7 +111,7 @@ internal sealed partial class ReviewPageViewModel
         _load = load;
         try
         {
-            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
+            var answer = await _api.ReadReviewPage(url, _repo, _number, cached: false, load.Token).ConfigureAwait(true);
             if (read != _reads)
             {
                 return;   // a newer read or leave happened: drop the stale answer

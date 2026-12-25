@@ -20,7 +20,7 @@ internal sealed partial class SindriApiClient
         Get<LibraryView>(api, ReviewRoutes.Library, cancellationToken, view: true);
 
     /// <inheritdoc />
-    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, CancellationToken cancellationToken) =>
+    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, bool cached, CancellationToken cancellationToken) =>
         Get<ReviewPage>(api, ReviewRoutes.Page(repo, number), cancellationToken, view: true);
 
     /// <inheritdoc />

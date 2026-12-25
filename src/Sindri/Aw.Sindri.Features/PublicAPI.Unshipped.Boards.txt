@@ -1,1 +1,3 @@
 #nullable enable
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.get -> bool
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.init -> void
