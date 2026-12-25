@@ -11,6 +11,8 @@ CONSTANTS
     MaxGen,         \* bound on agent starts
     MaxRestarts,    \* serve stops and starts again
     MaxLost,        \* heartbeats lost while the process lives
+    MaxEnds,        \* launches that serve itself decides to end
+    MaxTakes,       \* sessions the owner takes over
     \* each TRUE below plants one wrong design that a gaps/*.cfg must catch
     PausedIsFree,       \* a paused row does not stop a new start (the partial index alone)
     LostIsEnded,        \* a lost heartbeat counts as the end of the agent
@@ -20,7 +22,11 @@ CONSTANTS
     ResendAfterRestart, \* a restart puts a dispatched message back in the queue
     NoKeyCheck,         \* the event key is not looked at
     TypeByRole,         \* typing looks for a step or a Mate, not for the launch the message was marked for
-    IgnoreQuestion      \* any text goes to an agent that waits on a question
+    IgnoreQuestion,     \* any text goes to an agent that waits on a question
+    NoRelease,          \* a paused row is never freed, whatever happened to its agent
+    StopsLost,          \* serve stops a silent agent that is still there
+    StopsTaken,         \* serve stops a session the owner took over
+    FailFreesUnproven   \* a start that serve gave up on frees the seat without proof
 
 Rows == {"step", "mate"}
 Agents == Rows \X (1..MaxGen)                        \* one per start: the stage and the seat's number
@@ -43,15 +49,22 @@ VARIABLES
     keyUsed,    \* the event key was accepted
     keyWakes,   \* how many requests with that key were accepted
     stepWants,  \* a workflow step waits for the seat
-    gen, restarts, lost
+    gen, restarts, lost,
+    why,        \* why[r]: how a paused row got there: the agent went silent ("lost"), or serve decided to end the launch ("stopped")
+    taken,      \* the agents whose session the owner took over
+    harmed,     \* which kind of agent serve stopped that it must not stop
+    ends        \* how often serve decided to end a launch
 
-vars == <<row, own, coming, procs, asking, msg, typed, inPane, target, into, stray, keyUsed, keyWakes, stepWants, gen, restarts, lost>>
+vars == <<row, own, coming, procs, asking, msg, typed, inPane, target, into, stray, keyUsed, keyWakes, stepWants, gen, restarts, lost, why, taken, harmed, ends>>
+extra == <<why, taken, harmed, ends>>
 
 Me(r) == <<r, own[r]>>
 Free == \A r \in Rows : row[r] \notin Held
 Leased == \E m \in Msgs : msg[m] \in {"dispatched", "uncertain"}
 Uncertain == \E m \in Msgs : msg[m] = "uncertain"
 Waiting == {m \in Msgs : msg[m] = "pending"}
+\* The seat belongs to a silent agent that the host still shows.
+LostAlive == \E r \in Rows : row[r] = "paused" /\ why[r] = "lost" /\ Me(r) \in procs
 
 Init ==
     /\ row = [r \in Rows |-> "none"]
@@ -66,6 +79,8 @@ Init ==
     /\ keyUsed = FALSE /\ keyWakes = 0
     /\ stepWants = FALSE
     /\ gen = 0 /\ restarts = 0 /\ lost = 0
+    /\ why = [r \in Rows |-> "none"]
+    /\ taken = {} /\ harmed = {} /\ ends = 0
 
 \* The row is written and the host is asked, with a new number.
 Reserve(r) ==
@@ -77,8 +92,9 @@ Reserve(r) ==
 seatUnchanged == UNCHANGED <<row, own, coming, gen>>
 msgsUnchanged == UNCHANGED <<msg, typed, inPane, target, into, stray, keyUsed, keyWakes>>
 
-\* WakeCardAgent: refused while a delivery is uncertain (SND-WAKE-008). Else request id and event key looked at, message stored,
-\* and the Mate's row reserved when nothing holds the card.
+\* WakeCardAgent: refused while a delivery is uncertain (SND-WAKE-008). Else request id and event key looked at; refused while a
+\* silent agent that still lives holds the card (SND-WAKE-001); else the message is stored and the Mate's row reserved when
+\* nothing holds the card.
 Wake(m) ==
     /\ msg[m] = "new"
     /\ IF Uncertain
@@ -86,6 +102,9 @@ Wake(m) ==
             /\ seatUnchanged /\ UNCHANGED <<keyUsed, keyWakes>>
        ELSE IF m \in Keyed /\ keyUsed /\ ~NoKeyCheck
        THEN /\ msg' = [msg EXCEPT ![m] = "repeat"]
+            /\ seatUnchanged /\ UNCHANGED <<keyUsed, keyWakes>>
+       ELSE IF LostAlive
+       THEN /\ msg' = [msg EXCEPT ![m] = "refused"]
             /\ seatUnchanged /\ UNCHANGED <<keyUsed, keyWakes>>
        ELSE /\ msg' = [msg EXCEPT ![m] = "pending"]
             /\ keyUsed' = (keyUsed \/ m \in Keyed)
@@ -144,7 +163,7 @@ Exit(a) ==
 
 \* serve reads the host: the launch of the row has no process, and no start of it can still arrive.
 ExitProven(r) ==
-    /\ row[r] \in {"live", "stopping", "paused"} /\ Me(r) \notin procs
+    /\ row[r] \in {"live", "stopping"} \cup (IF NoRelease THEN {} ELSE {"paused"}) /\ Me(r) \notin procs
     /\ ProofIgnoresStart \/ Me(r) \notin coming
     /\ row' = [row EXCEPT ![r] = "ended"]
     /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, lost>>
@@ -153,7 +172,43 @@ ExitProven(r) ==
 Lost(r) ==
     /\ row[r] = "live" /\ lost < MaxLost
     /\ row' = [row EXCEPT ![r] = IF LostIsEnded THEN "ended" ELSE "paused"] /\ lost' = lost + 1
-    /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts>>
+    /\ why' = [why EXCEPT ![r] = "lost"]
+    /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, taken, harmed, ends>>
+
+\* The silent agent reports again, and its seat is live again.
+Returns(r) ==
+    /\ row[r] = "paused" /\ why[r] = "lost" /\ Me(r) \in procs
+    /\ row' = [row EXCEPT ![r] = "live"]
+    /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, lost, extra>>
+
+\* serve decides to end a launch (idle rule, timeout, cancel). The process may survive that.
+SindriEnds(r) ==
+    /\ row[r] = "live" /\ ends < MaxEnds /\ ends' = ends + 1
+    /\ row' = [row EXCEPT ![r] = "paused"]
+    /\ why' = [why EXCEPT ![r] = "stopped"]
+    /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, lost, taken, harmed>>
+
+\* serve gives up on a start whose session it could not prove stopped.
+GiveUp(r) ==
+    /\ row[r] = "starting" /\ ends < MaxEnds /\ ends' = ends + 1
+    /\ row' = [row EXCEPT ![r] = IF FailFreesUnproven THEN "ended" ELSE "paused"]
+    /\ why' = [why EXCEPT ![r] = "stopped"]
+    /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, lost, taken, harmed>>
+
+\* serve repeats its own stop on an agent that survived it. Never on a silent one, never on one the owner took over.
+StopAgain(r) ==
+    /\ row[r] = "paused" /\ Me(r) \in procs
+    /\ why[r] = "stopped" \/ (StopsLost /\ why[r] = "lost")
+    /\ Me(r) \notin taken \/ StopsTaken
+    /\ procs' = procs \ {Me(r)} /\ asking' = asking \ {Me(r)}
+    /\ harmed' = harmed \cup (IF why[r] = "lost" THEN {"lost"} ELSE {}) \cup (IF Me(r) \in taken THEN {"taken"} ELSE {})
+    /\ msgsUnchanged /\ UNCHANGED <<row, own, coming, stepWants, gen, restarts, lost, why, taken, ends>>
+
+\* The owner takes a session over, or types in it.
+TakeOver(a) ==
+    /\ a \in procs \ taken /\ Cardinality(taken) < MaxTakes
+    /\ taken' = taken \cup {a}
+    /\ seatUnchanged /\ msgsUnchanged /\ UNCHANGED <<procs, asking, stepWants, restarts, lost, why, harmed, ends>>
 
 \* The agent asks in the middle of a turn. A delivery is typed at the end of a turn, so none is on its way then.
 Asks(a) ==
@@ -218,33 +273,44 @@ Restart ==
     /\ restarts < MaxRestarts /\ restarts' = restarts + 1
     /\ msg' = [m \in Msgs |-> IF msg[m] = "dispatched" THEN (IF ResendAfterRestart THEN "pending" ELSE "uncertain") ELSE msg[m]]
     /\ row' = [r \in Rows |-> IF row[r] = "starting" THEN "paused" ELSE row[r]]
-    /\ UNCHANGED <<own, coming, procs, asking, typed, inPane, target, into, stray, keyUsed, keyWakes, stepWants, gen, lost>>
+    /\ why' = [r \in Rows |-> IF row[r] = "starting" THEN "stopped" ELSE why[r]]
+    /\ UNCHANGED <<own, coming, procs, asking, typed, inPane, target, into, stray, keyUsed, keyWakes, stepWants, gen, lost, taken, harmed, ends>>
 
-Next ==
+\* The steps that leave why, taken and harmed as they are.
+Plain ==
     \/ \E m \in Msgs : Wake(m) \/ TakeBack(m) \/ Type(m) \/ Confirm(m) \/ NotTyped(m) \/ Unconfirmed(m)
     \/ \E m \in Msgs, r \in Rows : Dispatch(m, r)
-    \/ \E r \in Rows : Started(r) \/ ExitProven(r) \/ Lost(r)
+    \/ \E r \in Rows : Started(r) \/ ExitProven(r)
     \/ \E a \in Agents : Spawn(a) \/ StartFails(a) \/ Exit(a) \/ Asks(a) \/ Answers(a)
-    \/ Revive \/ StepAsks \/ AskMateToLeave \/ StepStarts \/ Restart
+    \/ Revive \/ StepAsks \/ AskMateToLeave \/ StepStarts
+
+Next ==
+    \/ Plain /\ UNCHANGED extra
+    \/ \E r \in Rows : Lost(r) \/ Returns(r) \/ SindriEnds(r) \/ GiveUp(r) \/ StopAgain(r)
+    \/ \E a \in Agents : TakeOver(a)
+    \/ Restart
     \/ UNCHANGED vars
 
 \* The Mate that was asked to leave is stopped after 60 s.
-StopsLeavingMate == \E a \in Agents : row["mate"] = "stopping" /\ a = Me("mate") /\ Exit(a)
+StopsLeavingMate == \E a \in Agents : row["mate"] = "stopping" /\ a = Me("mate") /\ Exit(a) /\ UNCHANGED extra
 
 \* Weak fairness on serve's own steps, the host's reports and the 60 s stop; none on another exit, a lost heartbeat, a restart or a person.
 Fairness ==
-    /\ \A m \in Msgs : WF_vars(Type(m)) /\ WF_vars(Confirm(m)) /\ WF_vars(NotTyped(m) \/ Unconfirmed(m))
-    /\ \A m \in Msgs : SF_vars(\E r \in Rows : Dispatch(m, r))
-    /\ \A a \in Agents : WF_vars(Spawn(a))
-    /\ \A r \in Rows : WF_vars(Started(r)) /\ WF_vars(ExitProven(r))
-    /\ WF_vars(Revive) /\ WF_vars(AskMateToLeave) /\ WF_vars(StepStarts) /\ WF_vars(StopsLeavingMate)
+    /\ \A m \in Msgs : WF_vars(Type(m) /\ UNCHANGED extra) /\ WF_vars(Confirm(m) /\ UNCHANGED extra)
+                        /\ WF_vars((NotTyped(m) \/ Unconfirmed(m)) /\ UNCHANGED extra)
+    /\ \A m \in Msgs : SF_vars((\E r \in Rows : Dispatch(m, r)) /\ UNCHANGED extra)
+    /\ \A a \in Agents : WF_vars(Spawn(a) /\ UNCHANGED extra)
+    /\ \A r \in Rows : WF_vars(Started(r) /\ UNCHANGED extra) /\ WF_vars(ExitProven(r) /\ UNCHANGED extra) /\ WF_vars(StopAgain(r))
+    /\ WF_vars(Revive /\ UNCHANGED extra) /\ WF_vars(AskMateToLeave /\ UNCHANGED extra) /\ WF_vars(StepStarts /\ UNCHANGED extra)
+    /\ WF_vars(StopsLeavingMate)
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
 TypeOK ==
     /\ row \in [Rows -> {"none", "starting", "live", "stopping", "paused", "ended"}]
     /\ own \in [Rows -> 0..MaxGen]
-    /\ procs \subseteq Agents /\ coming \subseteq Agents /\ asking \subseteq Agents
+    /\ procs \subseteq Agents /\ coming \subseteq Agents /\ asking \subseteq Agents /\ taken \subseteq Agents
+    /\ why \in [Rows -> {"none", "lost", "stopped"}]
     /\ msg \in [Msgs -> {"new", "pending", "repeat", "refused", "dispatched", "confirmed", "uncertain", "cancelled"}]
 
 \* The database constraint.
@@ -258,6 +324,13 @@ ConfirmedWasTyped == \A m \in Msgs : msg[m] = "confirmed" => typed[m] = 1
 RightAgent == \A m \in Msgs : into[m] \in {Nobody, target[m]}
 NoStrayAnswer == ~stray
 OneWakePerKey == keyWakes <= 1
+NeverStopsLost == "lost" \notin harmed
+NeverStopsTaken == "taken" \notin harmed
+
+\* A paused seat whose agent is really gone gets free. So does one whose agent survived serve's own stop, unless the owner holds it.
+GoneGetsFree == \A r \in Rows : (row[r] = "paused" /\ Me(r) \notin procs \cup coming) ~> (row[r] # "paused")
+StoppedGetsFree ==
+    \A r \in Rows : (row[r] = "paused" /\ why[r] = "stopped" /\ Me(r) \notin taken) ~> (row[r] # "paused" \/ Me(r) \in taken)
 
 \* A waiting message leaves the queue and a step gets the seat, unless something a person must look at holds them: an uncertain
 \* delivery, a paused row or an open question. The last excuse is the model's bound on starts.
@@ -271,5 +344,6 @@ NeverCancelled == \A m \in Msgs : msg[m] # "cancelled"
 NeverUncertain == \A m \in Msgs : msg[m] # "uncertain"
 NeverStepAfterMate == ~(row["step"] = "live" /\ row["mate"] = "ended")
 NeverAsking == asking = {}
+NeverReturned == \A r \in Rows : ~(row[r] = "live" /\ why[r] = "lost")
 
 =============================================================================
