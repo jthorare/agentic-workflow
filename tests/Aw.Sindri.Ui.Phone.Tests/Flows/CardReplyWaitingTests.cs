@@ -355,7 +355,8 @@ public sealed class CardReplyWaitingTests : IDisposable
         Queues();
         _talk.Draft = "go on";
         await _talk.Send.Run();
-        Assert.NotEqual(IdOf(0), IdOf(1), StringComparer.Ordinal);
+        // why: a tapped release is a POST too, so the last one is the new reply
+        Assert.NotEqual(IdOf(0), IdOf(_sindri.Sent.Count - 1), StringComparer.Ordinal);
     }
 
     // why: after "busy" or "waiting" the gap means that it was delivered
@@ -422,7 +423,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         _talk.Draft = "and tell me";
         await _talk.Send.Run();
         _talk.Draft = "something else";
-        Says(Uncertain(IdOf(1)));
+        Says(Uncertain(IdOf(2)));   // the first release is the POST between
         await _talk.Read();
         await _talk.AskRelease.Run();
         Says(Ready);
