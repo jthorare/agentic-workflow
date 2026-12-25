@@ -426,7 +426,11 @@ check "a build a live session wrap runs from survives three later builds" "$([ -
 # the wrap was not seen and its build was pruned (review of pull request 6641).
 # shellcheck disable=SC2046
 age "$W" $(others "$W"); bump wrap-narrow; COLUMNS=60 bash "$INSTALL" --publish > /dev/null 2>&1
-check "the test's own ps is cut at COLUMNS, so the row can fail" "$(COLUMNS=60 ps -o args= -p "$serve_pid" | grep -c 'session wrap')" "0"
+if [ "$(uname)" = Linux ]; then
+  check "the test's own ps is cut at COLUMNS, so the row can fail" "$(COLUMNS=60 ps -o args= -p "$serve_pid" | grep -c 'session wrap')" "0"
+else
+  echo "skip - ps on macOS does not cut its lines at COLUMNS"
+fi
 check "and survives a build in a window of 60 columns" "$([ -d "$B/$W" ] && echo yes || echo no)" "yes"
 kill "$serve_pid" 2> /dev/null; wait "$serve_pid" 2> /dev/null; serve_pid=""
 # shellcheck disable=SC2046

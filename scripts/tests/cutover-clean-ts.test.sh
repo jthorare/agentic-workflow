@@ -204,7 +204,11 @@ serve=$!
 echo "{\"pid\": $serve}" > "$D2b/state/sindri-app/control.json"
 sleep 0.3
 before="$(snap "$D2b")"
-check "the test's own ps is cut at COLUMNS, so the rows can fail" "$(COLUMNS=30 ps -o args= -p "$serve" | grep -c 'bin/sindri-app/')" 0
+if [ "$(uname)" = Linux ]; then
+  check "the test's own ps is cut at COLUMNS, so the rows can fail" "$(COLUMNS=30 ps -o args= -p "$serve" | grep -c 'bin/sindri-app/')" 0
+else
+  echo "skip - ps on macOS does not cut its lines at COLUMNS"
+fi
 out="$(COLUMNS=30 run "$D2b" --pre-link)"; rc=$?
 kid="$(ps -o pid= --ppid "$serve" 2> /dev/null | tr -d ' ')"
 kill "$serve" 2> /dev/null; wait "$serve" 2> /dev/null; [ -z "$kid" ] || kill "$kid" 2> /dev/null
