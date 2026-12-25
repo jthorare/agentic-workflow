@@ -168,6 +168,14 @@ Aw.Sindri.Core.Boards.CardSeatQuestion.CardSeatQuestion(string! Question, System
 Aw.Sindri.Core.Boards.CardOwnerPrompt.CardOwnerPrompt(string! Prompt, System.DateTimeOffset At) -> void
 Aw.Sindri.Core.Boards.CardMateBrief.CardMateBrief(string! Instructions, string! FirstLine, System.Collections.Generic.IReadOnlyList<string!>! Tools, string? Worktree, bool AllowPush, string? Provider, string? Model) -> void
 Aw.Sindri.Core.Boards.CardAgentSeat.CardAgentSeat(long Generation, string! Occupant, string! State, string! Route, bool Resumable, int Queued, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWaitingMessage!>! Waiting, Aw.Sindri.Core.Boards.CardSeatRefusal? Refusal = null, string? Provider = null, string? Model = null, string? Effort = null, string? Launch = null, string? Run = null, string? Node = null, string? Terminal = null, string? LastTerminal = null, Aw.Sindri.Core.Boards.CardSeatQuestion? Question = null, Aw.Sindri.Core.Boards.CardOwnerPrompt? OwnerPrompt = null, System.Text.Json.JsonElement? Recovery = null) -> void
+Aw.Sindri.Core.Graph.GraphNode.Effect.get -> string?
+Aw.Sindri.Core.Graph.GraphNode.Effect.init -> void
+Aw.Sindri.Core.Graph.GraphEffect
+static Aw.Sindri.Core.Graph.GraphEffect.IsKnown(string! value) -> bool
+const Aw.Sindri.Core.Graph.GraphEffect.Read = "read" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Keyed = "keyed" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Checked = "checked" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Once = "once" -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkSuffix = ".background-work" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
