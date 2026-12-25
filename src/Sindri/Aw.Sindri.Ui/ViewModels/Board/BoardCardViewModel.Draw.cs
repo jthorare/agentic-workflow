@@ -13,7 +13,7 @@ internal sealed partial class BoardCardViewModel
         DrawDetails(card.Card);
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
-        _decisions = card.Decisions ?? [];
+        DecisionIds = card.Decisions ?? [];
         _latestRun = card.LatestRun;
         _status = card.Status;
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);

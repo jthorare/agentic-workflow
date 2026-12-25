@@ -9,6 +9,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.CodeIndex;
 using Aw.Sindri.Ui.Api.Connections;
 using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.Api.Jobs;
 using Aw.Sindri.Ui.Api.Linear;
 using Aw.Sindri.Ui.Api.Memory;
@@ -151,6 +152,7 @@ public sealed class GoldenContractTests
         ["connections-id-signin"] = As<ConnectionAdded>,   // POST /sindri/connections/{name}/signin (the Sign in again action)
         ["home"] = As<HomeView>,   // GET /sindri/home: the Home page's first read (home spec §8, S0)
         ["home-rows-id"] = As<HomeRowOne>,   // GET /sindri/home/rows/{id}: the peek; unknown-row-404 is a ProblemDetails
+        ["home-rows-id-act"] = As<DecisionActedView>,   // POST /sindri/home/rows/{id}/act (#5251), the card's decision; refusals are ProblemDetails
         ["home-done"] = As<HomeDoneView>,   // GET /sindri/home/done: the Done list (home spec §5.4)
         ["memories"] = As<MemoryList>,   // GET /sindri/memories; created is POST's MemoryCreated (_readByScenario)
         ["memories-id-search"] = As<MemorySearchView>,   // GET /sindri/memories/{name}/search
@@ -190,7 +192,6 @@ public sealed class GoldenContractTests
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)
         "workflow-runs-run-nodes-node-resume",   // #5252: POST .../nodes/{node}/resume, owner-only exact-once resume; wired into Home/Boards UI in follow-up
-        "home-rows-id-act",   // #5251: POST /home/rows/{id}/act settles a decision; the app calls it once the decision's peek has its answer controls
         "todos-id",   // the app never calls GET /sindri/todos/{id}; the CLI's `todo show` does
         "todos-keep", "todos-keep-undo", "todos-hold-apply", "todos-hold-undo",   // the picks (todo Ph3b): the conflict and hold rows that call them are ui's Ph4
         "workflow-instances", "workflow-instance", "workflow-instance-fact", "workflow-status", "workflow-recipe", "workflow-recipes", "workflow-recipes-id-stats", "workflow-instances-start", "workflow-recipes-approve-all",   // the app has no Recipes or workflow-instance pages (the Workflows page reads only workflows, workflows-slug, workflows-slug-runs and workflow-runs-run); these routes stay served until the backend PR removes them

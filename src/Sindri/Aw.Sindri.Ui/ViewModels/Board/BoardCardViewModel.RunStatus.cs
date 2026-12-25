@@ -19,7 +19,9 @@ internal sealed partial class BoardCardViewModel
     ];
 
     private BoardCardRunSummaryView? _latestRun;
-    private IReadOnlyList<string> _decisions = [];
+
+    /// <summary>The card's open decisions, open ones before snoozed ones.</summary>
+    internal IReadOnlyList<string> DecisionIds { get; private set; } = [];
 
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
@@ -42,7 +44,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the card's latest workflow run is waiting on the owner.</summary>
     private bool IsRunWaiting => _latestRun is not null
         && (string.Equals(_latestRun.Status, "waiting", StringComparison.OrdinalIgnoreCase)
-            || (IsRunRunning && _decisions.Count > 0));
+            || (IsRunRunning && DecisionIds.Count > 0));
 
     /// <summary>True when the card's latest workflow run failed.</summary>
     private bool IsRunFailed => _latestRun is not null
