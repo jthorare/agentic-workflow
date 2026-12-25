@@ -31,6 +31,7 @@ internal sealed partial class BoardHubViewModel
             {
                 _replyDrafts[card] = value;
                 AimOf(card).Types(HasDraft(card));
+                _choiceSaid = false;
                 Changed(nameof(ReplyDraft), nameof(CanSendReply), nameof(ReplyStatusText));
             }
         }
@@ -65,7 +66,7 @@ internal sealed partial class BoardHubViewModel
         var card = IsStoredCard ? SelectedCard?.Id : null;
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (_replyCard, _replyDetail, ReplyNote, _noteAbout) = (card, null, string.Empty, null);
+            (_replyCard, _replyDetail, ReplyNote, _noteAbout, _choiceSaid) = (card, null, string.Empty, null, false);
             ReplyChanged();
         }
 
@@ -99,12 +100,12 @@ internal sealed partial class BoardHubViewModel
     {
         if (CanSendReply && !AcceptsAnother())
         {
-            await Deliver(ReplyDraft, cancellationToken).ConfigureAwait(true);
+            await Deliver(ReplyDraft, chosen: false, cancellationToken).ConfigureAwait(true);
         }
     }
 
     // one send of a typed reply or a chosen answer
-    private async Task Deliver(string text, CancellationToken cancellationToken)
+    private async Task Deliver(string text, bool chosen, CancellationToken cancellationToken)
     {
         if (_url is not { } api || _replyCard is not { } card || _replyDetail is not { Card: { } version, Reply.Target: { } target })
         {
@@ -113,6 +114,7 @@ internal sealed partial class BoardHubViewModel
 
         var run = SelectedCard?.LatestRunId;
         AimOf(card).Sends();
+        _choiceSaid = chosen;
         (_replySending, ReplyNote, _noteAbout) = (true, "Sending…", null);
         ReplyChanged();
         var sent = await _api.ReplyToCard(api, card, new CardReplyBody(Guid.NewGuid().ToString("D"), text, version.Version, target), cancellationToken).ConfigureAwait(true);
@@ -175,7 +177,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        _replySending = true;
+        (_replySending, _choiceSaid) = (true, false);
         ReplyChanged();
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;

@@ -9,6 +9,8 @@ internal sealed partial class BoardHubViewModel
 
     private readonly Dictionary<string, ReplyAim> _replyAims = new(StringComparer.Ordinal);   // by card
 
+    private bool _choiceSaid;   // the note says what became of a pressed choice, so the box's warning waits
+
     // a read without a destination (busy, uncertain, unavailable) is no change by itself
     private string? ReplyDestination => _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) ? reply.Target : null;
 
@@ -18,7 +20,7 @@ internal sealed partial class BoardHubViewModel
         get
         {
             var note = ReplyNote.Length > 0 ? ReplyNote : null;
-            if (!ShowReplyInput || _replyCard is not { } card)
+            if (!ShowReplyInput || (_choiceSaid && note is not null) || _replyCard is not { } card)
             {
                 return note;
             }
@@ -29,9 +31,15 @@ internal sealed partial class BoardHubViewModel
                 return HasReplyQuestion ? AnotherQuestion : ReplyAim.AnotherAgent;
             }
 
-            var again = HasReplyQuestion ? PressAgainQuestion : PressAgain;
-            return aim.AsksAgain ? again : note;
+            return note ?? SecondPress(aim);
         }
+    }
+
+    // only while Send can run: a note, such as why the replies didn't load, says more
+    private string? SecondPress(ReplyAim aim)
+    {
+        var ask = HasReplyQuestion ? PressAgainQuestion : PressAgain;
+        return aim.AsksAgain && ReplyDestination is not null ? ask : null;
     }
 
     private ReplyAim AimOf(string card)

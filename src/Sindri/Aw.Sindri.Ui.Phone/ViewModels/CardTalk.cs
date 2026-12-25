@@ -53,6 +53,7 @@ internal sealed class CardTalk : ObservableObject
         {
             Set(ref field, value ?? string.Empty);
             _aim.Types(Draft.Length > 0);
+            DropStaleAsk();
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -149,8 +150,12 @@ internal sealed class CardTalk : ObservableObject
         }
 
         _aim.Shows(Place.Destination, Draft.Length > 0);
+        DropStaleAsk();
         Show();
     }
+
+    // why: the ask for a second tap ends with what it says, when that agent is gone or the box was emptied
+    private void DropStaleAsk() => Note = !_aim.AsksAgain && Is(Note, CardLabels.TapAgain) ? null : Note;
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
 
