@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Records;
@@ -19,6 +20,7 @@ namespace Aw.Context.Features.SyncSources;
 internal sealed class RecordFeedSync(IRecordFeedCatalog feeds, IRecordStore store, TimeProvider clock) : ISourcePurges
 {
     private readonly SyncLocks _locks = new();
+    private readonly ConcurrentDictionary<string, int> _purges = new(StringComparer.Ordinal);
 
     /// <summary>The longest one feed's tick, steps included, runs before its own cap stops it. Only a test sets another value.</summary>
     internal TimeSpan TickCap { get; init; } = IndexSync.FeedCap;
@@ -119,8 +121,23 @@ internal sealed class RecordFeedSync(IRecordFeedCatalog feeds, IRecordStore stor
         }
         finally
         {
+            // why: counted before the lock is left, so whoever takes the lock next sees it
+            _ = _purges.AddOrUpdate(id.Value, 1, static (_, n) => n + 1);
             _locks.Leave(id.Value);
         }
+    }
+
+    /// <summary>How many purges of the source have ended in this process. A step reads it before it asks the source, and hands it to <see cref="UnlessPurged"/>.</summary>
+    public int Purges(SourceId id) => _purges.GetValueOrDefault(id.Value);
+
+    /// <summary>
+    /// Runs a tick step's writes under the source's lock, and only when no purge ended since <paramref name="purges"/> was read: what was asked for before a purge is not written back after it.
+    /// Skipped, too, while a tick or a purge holds the source; the next tick asks again. Skipped writes return <paramref name="row"/>.
+    /// </summary>
+    public async ValueTask<SourceSync> UnlessPurged(SourceId id, int purges, SourceSync row, Func<ValueTask<SourceSync>> write)
+    {
+        var done = await Locked(id, async () => Purges(id) == purges ? await write().ConfigureAwait(false) : row).ConfigureAwait(false);
+        return done.IsError ? row : done.Value;
     }
 
     /// <summary>Runs <paramref name="run"/> while holding the source's lock.</summary>

@@ -73,7 +73,7 @@ internal static class IndexSourceLook
         _ => false,
     };
 
-    // why: a step that runs after a good pull (project updates, lookups) records its code without a backoff, so the pull reads idle (#5157);
+    // why: a step that runs after a good pull (project updates) records its code without a backoff, so the pull reads idle (#5157);
     // a capped tick is normal work and goes on with the next one
     private static bool StepFailed(string? code) => !string.IsNullOrEmpty(code) && !string.Equals(code, ContextErrors.SyncCapped.Code, StringComparison.Ordinal);
 
@@ -106,6 +106,7 @@ internal static class IndexSourceLook
         {
             "backoff" => failed + ", retrying",
             "failed" => failed,
+            "idle" when StepFailed(p.LastCode) => "a step after its last pull failed",
             "idle" => "a pass ended and found nothing",
             _ => "it can't be used yet",
         };

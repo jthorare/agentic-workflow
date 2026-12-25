@@ -1,6 +1,7 @@
 using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Results;
+using Aw.Kernel;
 
 namespace Aw.Context.Features.SyncSources;
 
@@ -28,7 +29,13 @@ internal sealed class LinearProjectUpdatesRun(ILinearProjectUpdates updates, ILi
             return row;
         }
 
+        var purges = failures.Feeds.Purges(LinearSourceIds.Projects);
         var fetched = await updates.Fetch(settings, cancellationToken).ConfigureAwait(false);
+        return await failures.Feeds.UnlessPurged(LinearSourceIds.Projects, purges, row, () => Keep(row, fetched, cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async ValueTask<SourceSync> Keep(SourceSync row, Result<IReadOnlyList<LinearProjectUpdateRow>> fetched, CancellationToken cancellationToken)
+    {
         if (fetched.IsError)
         {
             return await failures.Show(row, LinearSourceIds.Projects, "project updates read", fetched.Error, cancellationToken).ConfigureAwait(false);

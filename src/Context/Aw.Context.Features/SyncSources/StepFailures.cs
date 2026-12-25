@@ -12,12 +12,16 @@ namespace Aw.Context.Features.SyncSources;
 /// The next tick writes its own outcome first, so a step that works again clears the code.
 /// </summary>
 /// <param name="clock">The clock the outcome is stamped with, and the steps' own clock.</param>
+/// <param name="feeds">The feeds' locks, which the steps write under.</param>
 /// <param name="records">The record store the last outcome goes to; null: the row and the log only.</param>
 /// <param name="logger">The log; it gets the step's name and the error's code, never a message that could hold Linear's text.</param>
-internal sealed partial class StepFailures(TimeProvider clock, IRecordStore? records = null, ILogger<StepFailures>? logger = null)
+internal sealed partial class StepFailures(TimeProvider clock, RecordFeedSync feeds, IRecordStore? records = null, ILogger<StepFailures>? logger = null)
 {
     /// <summary>The clock the tick steps read.</summary>
     public TimeProvider Clock { get; } = clock;
+
+    /// <summary>The feeds' locks, for a step that must not write what a purge removed.</summary>
+    public RecordFeedSync Feeds { get; } = feeds;
 
     /// <summary>Shows one failed step.</summary>
     /// <param name="row">The tick's row.</param>
