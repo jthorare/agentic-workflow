@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.LinearIssues;
