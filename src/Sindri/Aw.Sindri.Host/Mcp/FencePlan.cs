@@ -163,6 +163,10 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
 
     /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
     internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
+
+    /// <summary>POST /sindri/linear/projects/{project}/updates for a session: the update's text as Linear answered it.</summary>
+    internal static FencePlan LinearProjectUpdateWritten { get; } = new("sindri:linear", [new("update.body")]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
