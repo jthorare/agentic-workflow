@@ -112,7 +112,7 @@
                     IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
-                        IsVisible="{Binding HasPrimaryQuickAction}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
+                        IsVisible="{Binding ShowPanelPrimary}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
                         ToolTip.Tip="{Binding PrimaryQuickActionTip}" ToolTip.ShowOnDisabled="True"
                         AutomationProperties.Name="{Binding PrimaryQuickActionName}"
                         AutomationProperties.HelpText="{Binding PrimaryQuickActionTip}">
@@ -122,7 +122,7 @@
                     <TextBlock Text="{Binding PrimaryQuickActionDisplayText}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
+                <Border Classes="board-qa-sep" IsVisible="{Binding ShowPanelPrimary}" />
                 <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
                         IsEnabled="{Binding CanOpenQuickActionMenu}"
                         ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
@@ -165,7 +165,7 @@
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
         <!-- No MinHeight here (#6533): a child taller than its row is drawn centred on it, so a 200 px floor drew the terminal over the status line when the header above was tall.
              The terminal takes the room that is left and fits its rows to it. -->
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
         <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
         <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
                 BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
@@ -185,7 +185,7 @@
         </Border>
         <Border x:Name="DetailRailBar" Grid.Row="3" IsVisible="{Binding ShowRailBar}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <TextBlock Classes="caption subtle" Text="{Binding RailBarText}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Content="{Binding RailButtonText}" Click="OnRail"
                     IsEnabled="{Binding !SelectedCard.IsStarting}" AutomationProperties.Name="{Binding RailButtonText}" />
           </Grid>

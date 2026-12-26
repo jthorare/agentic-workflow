@@ -40,6 +40,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when the agent of the card ended and can be brought back.</summary>
     public bool RailResumes => RailScreenEnded || string.Equals(SeatState, "ended", StringComparison.Ordinal);
 
+    /// <summary>The one line under an ended screen: when it ended, and what Resume does.</summary>
+    public string RailBarText => DetailTerminal.EndedText.Length > 0 ? $"{DetailTerminal.EndedText}. {Labels.RailResumeBody}" : Labels.RailResumeBody;
+
     /// <summary>"Resume" for an ended agent, else "Start".</summary>
     public string RailButtonText => RailResumes ? Labels.RailResume : Labels.RailStart;
 
@@ -103,7 +106,8 @@ internal sealed partial class BoardHubViewModel
     // an agent that runs on the seat and that the card does not list yet: the rail shows it, and takes no keys on its own
     private void AttachSeated()
     {
-        if (SelectedCard is { HasLiveChatSession: false } card
+        // why: after a resume the card lists the old session first, so the seat's word wins
+        if (SelectedCard is { } card
             && Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State)
             && !string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal))
         {
@@ -117,5 +121,37 @@ internal sealed partial class BoardHubViewModel
     internal Task PressRail(CancellationToken cancellationToken) =>
         SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken, RailResumes) : Task.CompletedTask;
 
-    private void RailChanged() => Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(ShowRailRepo), nameof(RailRepo));
+    // what the rail learnt goes to the card, so the board says it too; a card nobody opened says what the board's read says
+    private void TellCard()
+    {
+        if (SelectedCard is not { } card)
+        {
+            return;
+        }
+
+        card.RailOffersStart = ShowDetailChat && ShowRailEmpty && ShowRailButton;
+        if (KnownEnded(card) is { } ended && card.AgentEnded != ended)
+        {
+            card.AgentEnded = ended;
+            RebuildSidebarAgents([.. Columns.SelectMany(static c => c.Cards)]);
+        }
+    }
+
+    // null while neither the seat nor the rail's own terminal can say
+    private bool? KnownEnded(BoardCardViewModel card)
+    {
+        var own = _detailChatKey?.StartsWith(card.Id + "|", StringComparison.Ordinal) == true;
+        if ((SeatState is not null && !IsFree(SeatState)) || (own && DetailTerminal.State == TerminalState.Attached))
+        {
+            return false;
+        }
+
+        return string.Equals(SeatState, "ended", StringComparison.Ordinal) || (own && RailScreenEnded) ? true : null;
+    }
+
+    private void RailChanged()
+    {
+        TellCard();
+        Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
+    }
 }

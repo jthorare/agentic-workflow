@@ -255,7 +255,8 @@ internal sealed partial class BoardCardViewModel
 
     private void AddSessionChips(List<BoardChip> chips)
     {
-        var (label, tone) = IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
+        var (label, tone) = SaysEnded ? (Labels.BoardSessionEnded, BoardTone.Neutral)
+            : IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
             : IsActive ? (Labels.BoardSessionRunning, BoardTone.Running)
             : (Labels.BoardSessionIdle, BoardTone.Neutral);
         chips.Add(new BoardChip(label, tone));

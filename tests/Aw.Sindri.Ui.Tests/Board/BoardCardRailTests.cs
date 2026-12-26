@@ -214,6 +214,62 @@ public sealed class BoardCardRailTests
     });
 
     [Fact]
+    public Task An_ended_card_has_resume_as_its_one_action() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        var card = hub.SelectedCard!;
+
+        Assert.Equal((Labels.RailResume, "Ended", "Ended"), (card.PrimaryQuickActionLabel, card.StatusWord, card.DetailAgentStatus));
+        Assert.DoesNotContain(hub.SidebarAgents, a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal));
+        await card.RunPrimaryQuickActionAsync(Token);
+        _ = Assert.Single(_server.Woken);
+    });
+
+    [Fact]
+    public Task The_ended_rail_says_when_and_what_on_one_line() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+
+        Assert.False(Named<Border>(panel, "Banner").IsEffectivelyVisible);
+        Assert.StartsWith("Ended ", hub.RailBarText, StringComparison.Ordinal);
+        Assert.EndsWith(Labels.RailResumeBody, hub.RailBarText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_card_without_an_agent_has_one_start_in_the_rail() => OnRail(Fresh, frame: null, static (_, panel, _) =>
+    {
+        Assert.True(Named<Button>(panel, "DetailRailButton").IsEffectivelyVisible);
+        Assert.False(Named<Button>(panel, "DetailQuickActionButton").IsEffectivelyVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_refusal_stands_once_while_the_card_is_open() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.SelectedCard!.HasNote);
+
+        Assert.False(hub.SelectedCard!.ShowsNoteOnBoard);
+        var card = hub.SelectedCard;
+        hub.CloseDetail();
+        Assert.Equal(card.HasNote, card.ShowsNoteOnBoard);
+    });
+
+    [Fact]
+    public Task The_seats_session_wins_over_the_one_the_card_lists() => OnRail(
+        Running,
+        frame: null,
+        async (_, _, window) =>
+        {
+            await Until(window, () => _connector.Connected.Any(static c => c.Contains("snd-new", StringComparison.Ordinal)));
+
+            Assert.Contains("snd-new", _connector.Connected[^1], StringComparison.Ordinal);
+        },
+        new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
+
+    [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
         _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");

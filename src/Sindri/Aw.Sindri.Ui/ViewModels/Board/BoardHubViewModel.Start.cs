@@ -94,6 +94,7 @@ internal sealed partial class BoardHubViewModel
         card.StartResult = string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0));
         if (arrived)
         {
+            card.AgentEnded = false;
             AttachWoken(card, woke.Session);
         }
 

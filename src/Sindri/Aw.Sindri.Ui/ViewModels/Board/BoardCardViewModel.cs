@@ -106,7 +106,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool IsHandsOff { get; private set => Set(ref field, value); }
 
     /// <summary>True while this card is open in the right Card Detail Panel.</summary>
-    public bool IsSelected { get; set => Set(ref field, value); }
+    public bool IsSelected
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsNoteOnBoard));
+        }
+    }
 
     /// <summary>The tracker issue the card stands for, or empty.</summary>
     public string IssueKey { get; private set => Set(ref field, value); } = string.Empty;
@@ -268,6 +276,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(HasNote));
+            OnChanged(nameof(ShowsNoteOnBoard));
         }
     } = string.Empty;
 
@@ -279,16 +288,4 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Detail panel heading for pull requests.</summary>
     public string PullRequestsHeadText => Labels.BoardPullRequestsHead(ShowsPr ? 1 : 0);
-
-    /// <summary>Detail panel agent status pill word.</summary>
-    public string DetailAgentStatus =>
-        _status is not null ? StatusWord
-        : IsFailed ? "Failed"
-        : IsWaiting ? "Waiting"
-        : IsSessionOnly ? (IsActive ? "Running" : "Idle")
-        : IsActive ? "Working"
-        : IsPrMerged ? "Merged"
-        : IsDoneColumn ? "Done"
-        : HasPr ? "PR open"
-        : "Idle";
 }

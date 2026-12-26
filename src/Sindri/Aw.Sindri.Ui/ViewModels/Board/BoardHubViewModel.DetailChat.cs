@@ -69,6 +69,7 @@ internal sealed partial class BoardHubViewModel
 
         _showDetailProperties = false;
         Changed(nameof(ShowDetailChat), nameof(ShowDetailProperties));
+        RailChanged();
     }
 
     /// <summary>Switches the side rail to the card properties and notes tab.</summary>
@@ -81,6 +82,7 @@ internal sealed partial class BoardHubViewModel
 
         _showDetailProperties = true;
         Changed(nameof(ShowDetailChat), nameof(ShowDetailProperties));
+        RailChanged();
     }
 
     private void SyncDetailChat(BoardCardViewModel? card)
