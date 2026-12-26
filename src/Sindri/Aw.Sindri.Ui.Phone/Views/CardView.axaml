@@ -7,8 +7,8 @@
   <!-- One card of a board, with everything a person can do with it. Every text here is somebody else's data and is drawn as plain text. -->
   <UserControl.Resources>
     <!-- "Move to" has the frame of the small buttons, so it reads as something to tap. -->
-    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{StaticResource Color.Surface2}" />
-    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="{StaticResource Color.HairlineStrong}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{DynamicResource Color.Surface2}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="{DynamicResource Color.HairlineStrong}" />
     <Thickness x:Key="ExpanderHeaderPadding">12,0,8,0</Thickness>
     <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
     <x:Double x:Key="ExpanderMinHeight">44</x:Double>
