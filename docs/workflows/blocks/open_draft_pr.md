@@ -37,6 +37,8 @@ After the pull request is open, Sindri shows it on the card:
 - With Auto-move off, the card stays. It says that its draft pull request is open.
 - A run that a column's binding started only links. The binding decides where the card goes.
 
+A pull request that the card's agent opened by hand also shows on the card. The `board-pr-sweep` service looks every 5 minutes. It asks the forge for the open pull request of the card's branch. It knows the branches that the card links, and the worktree of each agent that the card links. A draft goes to `Drafts`, any other pull request to `In Review`. A fork's pull request never counts.
+
 A card that refuses the write (hands-off, removed, or the pull request belongs to other work) does not fail the step. The pull request stays open.
 
 ## What the step needs
@@ -95,7 +97,7 @@ A test run records "would have: open a draft pull request" and pushes nothing.
 
 ## Example
 
-Link the pull request to the card with [`board_card_link`](board_card_link.md), so the card moves by itself.
+The step links the pull request to the card itself, so the workflow needs no link node.
 
 ```json
 {
@@ -103,13 +105,11 @@ Link the pull request to the card with [`board_card_link`](board_card_link.md), 
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
     { "id": "build", "type": "run_agent", "config": { "repo": "web", "prompt": "Build the card {{trigger.payload.cardId}}. Commit on your branch. Do not push.", "outputs": { "summary": "string" } } },
-    { "id": "publish", "type": "open_draft_pr", "config": { "from": "build", "card": "{{trigger.payload.cardId}}", "title": "{{trigger.payload.title}}", "body": "{{build.summary}}" } },
-    { "id": "link", "type": "board_card_link", "config": { "cardId": "{{trigger.payload.cardId}}", "kind": "pr", "reference": "{{publish.link}}", "primary": true } }
+    { "id": "publish", "type": "open_draft_pr", "config": { "from": "build", "card": "{{trigger.payload.cardId}}", "title": "{{trigger.payload.title}}", "body": "{{build.summary}}" } }
   ],
   "edges": [
     { "from": "start", "to": "build" },
-    { "from": "build", "to": "publish" },
-    { "from": "publish", "to": "link" }
+    { "from": "build", "to": "publish" }
   ]
 }
 ```
