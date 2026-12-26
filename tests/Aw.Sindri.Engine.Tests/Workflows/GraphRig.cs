@@ -30,15 +30,16 @@ internal sealed partial class GraphRig : IAsyncDisposable
     private static readonly TimeSpan _cancelHangLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
     private readonly string _taskQueue;
-    private readonly CancellationTokenSource _stop = new();
-    private readonly TemporalWorker _worker;
-    private readonly Task _loop;
+    private readonly TemporalWorkerOptions _options;
+    private CancellationTokenSource _stop = new();
+    private TemporalWorker _worker;
+    private Task _loop;
     private readonly RigLog _log;
     private readonly GraphRunStarter _starter;
     private readonly InMemorySindriStore _ledger;
     private readonly SindriTimeSkippingServer _server;
 
-    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         _server = server;
         _log = log;
@@ -77,7 +78,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
 
         Control = new TemporalAgentNodeControl(_ => ValueTask.FromResult(Results.Success(Client)));
-        _worker = new TemporalWorker(Client, options);
+        _worker = new TemporalWorker(Client, _options = With(options, moreActivities));
         _loop = _worker.ExecuteAsync(_stop.Token);
     }
 
@@ -144,7 +145,39 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <returns>The started rig.</returns>
     public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, IReadOnlyList<IGraphBlock> moreBlocks) => StartAsync(agents, forEachLimits: null, moreBlocks: moreBlocks);
 
-    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    /// <summary>A rig with an agent runtime and activities of the test's own.</summary>
+    /// <param name="agents">The agent runtime.</param>
+    /// <param name="moreActivities">Registers them on the worker.</param>
+    /// <returns>The started rig.</returns>
+    public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, Action<TemporalWorkerOptions> moreActivities) => StartAsync(agents, forEachLimits: null, moreActivities: moreActivities);
+
+    private static TemporalWorkerOptions With(TemporalWorkerOptions options, Action<TemporalWorkerOptions>? more)
+    {
+        more?.Invoke(options);
+        return options;
+    }
+
+    /// <summary>Stops the worker and starts a new one on the same queue, as a restart of serve does.</summary>
+    public async Task RestartWorker()
+    {
+        await _stop.CancelAsync();
+        try
+        {
+            await _loop;
+        }
+        catch (OperationCanceledException)
+        {
+            // the stop
+        }
+
+        _worker.Dispose();
+        _stop.Dispose();
+        _stop = new CancellationTokenSource();
+        _worker = new TemporalWorker(Client, _options);
+        _loop = _worker.ExecuteAsync(_stop.Token);
+    }
+
+    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         // why: the SDK core's own warnings (e.g. 'Error while completing workflow activation ... ACTIVITY_UNKNOWN') go to the runtime of the server's client, so the rig's log is that runtime's logger (issue 2877)
         var log = new RigLog();
@@ -152,7 +185,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         await server.InitializeAsync();
         try
         {
-            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks);
+            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks, moreActivities);
         }
         catch
         {

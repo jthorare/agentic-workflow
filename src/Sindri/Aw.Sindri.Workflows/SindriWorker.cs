@@ -20,6 +20,7 @@ internal static class SindriWorker
             .AddAllActivities(activities.Agents)
             .AddAllActivities(activities.Nodes)
             .AddAllActivities(activities.Timers)
+            .AddAllActivities(activities.Seats)
             .AddAllActivities(activities.Graph.Runs)
             .AddAllActivities(activities.Graph.Blocks);
 }
