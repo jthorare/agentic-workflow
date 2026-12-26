@@ -29,6 +29,10 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- Beside a page's buttons a name stops growing early: at the largest text it would show a letter or none. -->
+  <Style Selector="TextBlock.phone-title.beside">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Beside}" />
+  </Style>
   <Style Selector="TextBlock.phone-strong">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="Medium" />

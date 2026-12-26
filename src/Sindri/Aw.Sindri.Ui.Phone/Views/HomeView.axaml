@@ -111,10 +111,11 @@
     </DockPanel>
     <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-          <Button Classes="phone small" Content="Back" Command="{Binding CloseSheet}" />
-          <TextBlock Grid.Column="1" Classes="phone-title" Text="{Binding Sheet.Label}" />
-        </Grid>
+        <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
+        <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="Back" />
+          <TextBlock Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Sheet.Label}" />
+        </l:BackAndName>
         <ContentControl Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
       </l:NameAndTools>
       <ContentControl Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">

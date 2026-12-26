@@ -25,6 +25,7 @@ internal sealed class TerminalTools : StackPanel
         Spacing = 8;
         VerticalAlignment = VerticalAlignment.Center;
         Classes.Add("terminal-tools");
+        Classes.Add("beside");
         Children.Add(keyboard.Button);
         Children.Add(fit);
     }

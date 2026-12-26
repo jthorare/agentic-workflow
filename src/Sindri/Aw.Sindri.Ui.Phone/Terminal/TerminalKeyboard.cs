@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Views;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
@@ -14,8 +15,11 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 internal sealed class TerminalKeyboard
 {
     private readonly TextBox _box;
-    private readonly TextBlock _open = new() { Text = "Type", HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly TextBlock _hide = new() { Text = "Hide keyboard", HorizontalAlignment = HorizontalAlignment.Center };
+    // why: the rooms hold the button's width and are no text, so a screen reader finds only the word that shows
+    private readonly WordRoom _openRoom = new() { Word = "Type" };
+    private readonly WordRoom _hideRoom = new() { Word = "Hide keyboard" };
+    private readonly TextBlock _word = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    private bool _short;
     // the drawing of the app's "Hide keyboard", for a row too narrow for the words
     private readonly Avalonia.Controls.Shapes.Path _away = new()
     {
@@ -28,7 +32,6 @@ internal sealed class TerminalKeyboard
         Data = Geometry.Parse("M2,3 H22 V15 H2 Z M6,7 H7 M11,7 H13 M17,7 H18 M8,11 H16 M9,19 L12,22 L15,19"),
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
-        IsVisible = false,
     };
 
     private IInputPane? _watched;
@@ -39,9 +42,9 @@ internal sealed class TerminalKeyboard
     {
         _box = box;
 
-        // why: both words lie in it and one is seen, so it is as wide either way and nothing beside it moves.
+        // why: both words have their room in it, so it is as wide with either and nothing beside it moves.
         // It takes no focus: that would put the keyboard away before the tap asked which way to go
-        Button = new Button { Content = new Panel { Children = { _open, _hide, _away } }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
+        Button = new Button { Content = new Panel { Children = { _openRoom, _hideRoom, _word, _away } }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
         _ = _away.Bind(Shape.StrokeProperty, _away.GetResourceObservable("Brush.Ink"));
         Button.Click += (_, _) => Tapped();
         Button.AttachedToVisualTree += (_, _) => Watch(TopLevel.GetTopLevel(Button)?.InputPane);
@@ -63,7 +66,11 @@ internal sealed class TerminalKeyboard
     /// <summary>Sets a value indicating whether the button shows a drawing in place of "Hide keyboard", for a narrow row.</summary>
     internal bool Short
     {
-        set => (_hide.IsVisible, _away.IsVisible) = (!value, value);
+        set
+        {
+            _short = value;
+            Name();
+        }
     }
 
     private bool Up => IsUp(_box.IsFocused, _pane);
@@ -109,9 +116,11 @@ internal sealed class TerminalKeyboard
 
     private void Name()
     {
-        (_open.Opacity, _hide.Opacity) = Up ? (0, 1) : (1, 0);
-        _away.Opacity = _hide.Opacity;
-        AutomationProperties.SetName(Button, (Up ? _hide : _open).Text);
+        var word = Up ? _hideRoom.Word : _openRoom.Word;
+        var drawn = Up && _short;
+        _hideRoom.IsVisible = !_short;
+        (_word.Text, _word.IsVisible, _away.IsVisible) = (word, !drawn, drawn);
+        AutomationProperties.SetName(Button, word);
     }
 
     private void Watch(IInputPane? pane)
