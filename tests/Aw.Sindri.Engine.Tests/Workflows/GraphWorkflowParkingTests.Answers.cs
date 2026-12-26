@@ -35,7 +35,7 @@ public sealed partial class GraphWorkflowParkingTests
         using var limit = Limit();
         while (!(await rig.NodeStatuses(run)).TryGetValue(node, out var status) || status != NodeRunStatus.Running)
         {
-            await rig.Environment.DelayAsync(step);
+            await Skip(rig, step, limit.Token);
             await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
         }
     }
