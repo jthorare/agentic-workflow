@@ -20,7 +20,7 @@ internal sealed partial class TmuxSessionHost
         try
         {
             var asked = await Run(["display-message", "-p", "-t", OptionTarget(host), "#{pane_in_mode} #{pane_dead}"], cancellationToken, _callBudget).ConfigureAwait(false);
-            return asked.ExitCode == 0 ? Said(asked.Output.Trim()) : TerminalInput.Unknown;
+            return asked.ExitCode == 0 ? Said(asked.Output.Trim()) : IsGone(asked.Error) ? TerminalInput.Missing : TerminalInput.Unknown;
         }
         catch (Win32Exception)
         {
