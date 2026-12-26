@@ -16,9 +16,10 @@ internal sealed partial class BoardHubViewModel
     private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099", "SND-BOARD-013"];
 
     // a start that Sindri may hold, by card: the next press sends the same request, so Sindri starts no second agent
-    private (long Generation, string? Session) _pressSeat;
-    private bool _tabAtPress;
     private readonly Dictionary<string, (CardWakeBody Body, long Generation, string? Session)> _unsureStarts = new(StringComparer.Ordinal);
+
+    // what the card's panel and seat showed when the button was pressed
+    private sealed record RailPress(bool Tab, long Generation, string? Session);
 
     private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
     {
@@ -35,17 +36,18 @@ internal sealed partial class BoardHubViewModel
 
         ShowDetailChatTab();
         var body = StartRequest(card.Id);
-        _tabAtPress = _showDetailProperties;
-        _pressSeat = string.Equals(_replyCard, card.Id, StringComparison.Ordinal) ? (_replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session) : (-1, null);
+        var press = string.Equals(_replyCard, card.Id, StringComparison.Ordinal)
+            ? new RailPress(_showDetailProperties, _replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session)
+            : new RailPress(_showDetailProperties, -1, Session: null);
         try
         {
             var woke = await _api.WakeCardAgent(url, body, cancellationToken).ConfigureAwait(true);
             if (woke.IsError)
             {
-                return StartRefused(card, body, woke.Error);
+                return StartRefused(card, body, press, woke.Error);
             }
 
-            Started(card, body, woke.Value);
+            Started(card, body, press, woke.Value);
             await Refresh(url, cancellationToken).ConfigureAwait(true);
             await LoadReplies(cancellationToken).ConfigureAwait(true);
             return null;
@@ -67,9 +69,9 @@ internal sealed partial class BoardHubViewModel
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
     // refusal that says nothing was kept ends the id
-    private Error StartRefused(BoardCardViewModel card, CardWakeBody body, Error error)
+    private Error StartRefused(BoardCardViewModel card, CardWakeBody body, RailPress press, Error error)
     {
-        Keep(body, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
+        Keep(body, press, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
         if (string.Equals(error.Code, NeedsRepoCode, StringComparison.Ordinal))
         {
             _ = OfferRepos(card.Id);
@@ -89,11 +91,11 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private void Keep(CardWakeBody body, bool unsure)
+    private void Keep(CardWakeBody body, RailPress press, bool unsure)
     {
         if (unsure)
         {
-            _unsureStarts[body.Card] = (body, _pressSeat.Generation, _pressSeat.Session);
+            _unsureStarts[body.Card] = (body, press.Generation, press.Session);
         }
         else
         {
@@ -101,11 +103,11 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private void Started(BoardCardViewModel card, CardWakeBody body, CardWakeResult woke)
+    private void Started(BoardCardViewModel card, CardWakeBody body, RailPress press, CardWakeResult woke)
     {
         var arrived = _takenOutcomes.Contains(woke.Outcome, StringComparer.Ordinal);
         var cancelled = string.Equals(woke.Outcome, "cancelled", StringComparison.Ordinal);
-        Keep(body, !arrived && !cancelled);
+        Keep(body, press, !arrived && !cancelled);
         if (cancelled)
         {
             // why: not StartResult, which would take the Start button away
@@ -117,7 +119,7 @@ internal sealed partial class BoardHubViewModel
         if (arrived)
         {
             card.AgentEnded = false;
-            AttachWoken(card, woke.Session);
+            AttachWoken(card, woke.Session, press.Tab);
         }
 
         RailChanged();

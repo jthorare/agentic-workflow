@@ -16,6 +16,7 @@ internal sealed partial class TerminalViewViewModel
     private DateTimeOffset? _retryAt;
     private int _attempt;
     private bool _refused;
+    private TerminalSide? _sideBeforeGone;
     private DateTimeOffset? _cantTellSince;   // the first 4017 since the terminal was last anything else
     private string NotReached { get; set; } = string.Empty;
     private static readonly TimeSpan _stuckAfter = TimeSpan.FromMinutes(1);
@@ -59,6 +60,8 @@ internal sealed partial class TerminalViewViewModel
 
         _queued.Clear();
         _refused = false;
+        // why: a session that was not there yet is here after all, so the keys go where they went before it said gone
+        (Side, _sideBeforeGone) = (_sideBeforeGone ?? Side, null);
         (_lostAt, _retryAt, _attempt, _cantTellSince) = (null, null, 0, null);
         ActNote = string.Empty;
         State = Target is { IsStarting: true } && !_agentReported ? TerminalState.Starting : TerminalState.Attached;
@@ -119,6 +122,7 @@ internal sealed partial class TerminalViewViewModel
                 Refresh();
                 break;
             case 4016:
+                _sideBeforeGone ??= Side;
                 (State, Side, _retryAt) = (TerminalState.Gone, TerminalSide.List, null);
                 IsDimmed = true;
                 Refresh();

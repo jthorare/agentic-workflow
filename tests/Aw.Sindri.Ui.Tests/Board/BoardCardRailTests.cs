@@ -449,6 +449,162 @@ public sealed class BoardCardRailTests
         Assert.Equal("basecamp", _server.Woken[1].Repo);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_terminal_that_comes_late_takes_typing(bool byTryAgain) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        hub.RailPatience = byTryAgain ? TimeSpan.Zero : hub.RailPatience;
+        await StartLate(panel, window);
+        There();
+        if (byTryAgain)
+        {
+            Press(Named<Button>(panel, "DetailRailResume"));
+        }
+
+        await Until(window, () => Ticked(hub) == TerminalState.Attached);
+        await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+        window.KeyTextInput("q");
+
+        await Until(window, () => _connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_closed_card_stops_saying_ended_once_an_agent_runs_again(bool newSession) => OnRail(Running, frame: null, async (hub, _, window) =>
+    {
+        await EndAgent(hub, window);
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        _server.SeedBoards(BoardSamples.Board([newSession ? Running with { Sessions = ["claude-code/snd-2"] } : Running with { WorkingSessions = 1 }], [], leftBehind: 0, BoardSamples.Github));
+
+        await hub.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Equal((false, false), (card.AgentEnded, string.Equals(card.StatusWord, "Ended", StringComparison.Ordinal)));
+        Assert.NotEqual(Labels.RailResume, card.PrimaryQuickActionLabel, StringComparer.Ordinal);
+        Assert.Contains(hub.SidebarAgents, a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task A_closed_card_that_is_only_redrawn_still_says_ended() => OnRail(Running, frame: null, async (hub, _, window) =>
+    {
+        await EndAgent(hub, window);
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the whole route")], [], leftBehind: 0, BoardSamples.Github));
+
+        await hub.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Equal(("Plan the whole route", true), (card.Title, card.AgentEnded));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_start_that_failed_offers_start_again(bool afterPatience) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        hub.RailPatience = afterPatience ? TimeSpan.Zero : hub.RailPatience;
+        await StartLate(panel, window);
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "none"));
+
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        var start = Named<Button>(panel, "DetailRailButton");
+        Assert.Equal((true, Labels.RailStart, false), (start.IsEffectivelyVisible, (string?)start.Content, Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible));
+        Assert.False(hub.SelectedCard!.HasStartLine);
+        Press(start);
+        await Until(window, () => _server.Woken.Count == 2);
+        Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task A_resume_that_failed_offers_resume_again() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        NotThereYet();
+        Answer("resumed", "claude-code/snd-2");
+        Press(Named<Button>(panel, "DetailRailResume"));
+        await Until(window, () => _connector.Connected.Count == 2);
+        Settle(window);
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "ended", Resumable: true, Session: "claude-code/ses_0"));
+        await hub.LoadReplies(Token);
+        Settle(window);
+        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);   // Sindri may not list the new launch yet
+
+        hub.DetailTerminal.RetryNow();
+        await Until(window, () => Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
+        Settle(window);
+
+        Assert.Equal(Labels.RailResume, (string?)Named<Button>(panel, "DetailRailButton").Content);
+    });
+
+    [Fact]
+    public Task A_read_from_before_the_press_does_not_end_the_wait() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var held = new TaskCompletionSource<Result<CardReplyDetailView>>();
+        _server.ReadReplies = _ => held.Task;
+        var old = hub.LoadReplies(Token);
+        _server.ReadReplies = null;
+        await StartLate(panel, window);
+
+        held.SetResult(new CardReplyDetailView(Agent: new CardAgentSeatView(State: "none")));
+        await old;
+        Settle(window);
+
+        Assert.Equal((false, Labels.BoardStartingAgent), (Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible, hub.DetailChatStatusText));
+    });
+
+    [Fact]
+    public Task Two_starts_whose_answers_cross_are_both_waited_for() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.SeedBoards(BoardSamples.Board([Fresh, BoardSamples.Card("crd_2", "To Do", "Fix the date picker")], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        var answers = new Dictionary<string, TaskCompletionSource<Result<CardWakeResult>>>(StringComparer.Ordinal) { ["crd_1"] = new(), ["crd_2"] = new() };
+        _server.Wake = body => answers[body.Card].Task;
+        NotThereYet();
+        var cards = hub.Columns.SelectMany(static c => c.Cards).OrderBy(static c => c.Id, StringComparer.Ordinal).ToList();
+        var first = cards[0].RunPrimaryQuickActionAsync(Token);
+        var second = cards[1].RunPrimaryQuickActionAsync(Token);
+
+        answers["crd_2"].SetResult(new CardWakeResult(_server.Woken[1].RequestId, "started", Session: "claude-code/snd-b"));
+        await second;
+        answers["crd_1"].SetResult(new CardWakeResult(_server.Woken[0].RequestId, "started", Session: "claude-code/snd-a"));
+        await first;
+
+        foreach (var (card, session) in new[] { (cards[1], "snd-b"), (cards[0], "snd-a") })
+        {
+            hub.SelectCard(card);
+            var dialled = _connector.Connected.Count;
+            hub.DetailTerminal.RetryNow();
+            await Until(window, () => _connector.Connected.Count > dialled);
+            Settle(window);
+
+            Assert.Contains(session, _connector.Connected[^1], StringComparison.Ordinal);
+            Assert.Equal((TerminalState.Starting, false), (hub.DetailTerminal.State, Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible));
+        }
+    });
+
+    private static TerminalState Ticked(BoardHubViewModel hub)
+    {
+        hub.DetailTerminal.Tick();
+        return hub.DetailTerminal.State;
+    }
+
+    // a Start whose terminal isn't there at the first dial
+    private async Task StartLate(BoardCardDetailPanel panel, Window window)
+    {
+        NotThereYet();
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1);
+        Settle(window);
+    }
+
     private void Answer(string outcome, string session) =>
         _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: session));
 

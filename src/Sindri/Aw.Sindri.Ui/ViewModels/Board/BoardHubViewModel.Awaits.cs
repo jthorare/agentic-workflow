@@ -5,39 +5,53 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>A session that a start named and that may not be there yet (<see cref="BoardHubViewModel"/>, continued; issue 6774): the rail dials it again instead of calling it ended.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    private (string Session, DateTimeOffset Since)? _awaited;
-    private bool _railStuck;
+    private sealed record Awaited(string Session, DateTimeOffset Since, long ReadsBefore, long? ReadsAtRetry = null, bool Stuck = false);
+
+    // by card: several can start at once, each from its own column card
+    private readonly Dictionary<string, Awaited> _awaited = new(StringComparer.Ordinal);
+
+    // a session that a start named and that never ran, by card: the card may still list it
+    private readonly Dictionary<string, string> _neverRan = new(StringComparer.Ordinal);
+
+    // how many reads of a card's replies were asked for, and which one the held answer is from
+    private long _replyReads;
+    private long _replyDetailRead;
 
     /// <summary>How long a started session may take to appear before the rail says so.</summary>
     internal TimeSpan RailPatience { get; set; } = TimeSpan.FromSeconds(60);
 
-    private bool Awaits =>
-        _awaited is { } awaited && SelectedCard is { } card && string.Equals(_detailChatKey, $"{card.Id}|{awaited.Session}", StringComparison.Ordinal);
+    // what the selected card waits for, while its rail shows that session
+    private Awaited? Waited =>
+        SelectedCard is { } card && _awaited.TryGetValue(card.Id, out var awaited) && string.Equals(_detailChatKey, $"{card.Id}|{awaited.Session}", StringComparison.Ordinal)
+            ? awaited
+            : null;
 
-    private bool RailStuck => _railStuck && Awaits;
+    private bool Awaits => Waited is not null;
+
+    private bool RailStuck => Waited is { Stuck: true };
 
     private bool SeatEndedAwaited =>
-        _awaited is { } awaited && Seat?.Agent is { } seat && string.Equals(seat.State, "ended", StringComparison.Ordinal) && string.Equals(seat.Session, awaited.Session, StringComparison.Ordinal);
+        Waited is { } awaited && Seat?.Agent is { } seat && string.Equals(seat.State, "ended", StringComparison.Ordinal) && string.Equals(seat.Session, awaited.Session, StringComparison.Ordinal);
 
-    private void Await(string session)
+    private void Await(string card, string session)
     {
-        if (!string.Equals(_awaited?.Session, session, StringComparison.Ordinal))
+        if (!_awaited.TryGetValue(card, out var awaited) || !string.Equals(awaited.Session, session, StringComparison.Ordinal))
         {
-            (_awaited, _railStuck) = ((session, _clock.GetUtcNow()), false);
+            _awaited[card] = new Awaited(session, _clock.GetUtcNow(), _replyReads);
         }
     }
 
     // true when the terminal's new state is one of waiting, so it doesn't end
     private bool KeepsWaiting()
     {
-        if (!Awaits)
+        if (Waited is not { } awaited || SelectedCard is not { } card)
         {
             return false;
         }
 
         if (DetailTerminal.State == TerminalState.Attached)
         {
-            _awaited = null;
+            _ = _awaited.Remove(card.Id);
             return false;
         }
 
@@ -46,25 +60,68 @@ internal sealed partial class BoardHubViewModel
             return false;
         }
 
-        _railStuck = _awaited is { } awaited && _clock.GetUtcNow() - awaited.Since >= RailPatience;
-        DetailTerminal.NotThereYet(!_railStuck);
+        var stuck = _clock.GetUtcNow() - awaited.Since >= RailPatience;
+        _awaited[card.Id] = awaited with { Stuck = stuck };
+        DetailTerminal.NotThereYet(!stuck);
+        if (stuck)
+        {
+            _ = LoadReplies(CancellationToken.None);   // the seat may say that nobody runs at all
+        }
+
         return true;
     }
 
     // the seat's read says the session the rail waits for has ended
     private void StopWaitingIfEnded()
     {
-        if (Awaits && SeatEndedAwaited)
+        if (SelectedCard is { } card && SeatEndedAwaited)
         {
-            _awaited = null;
+            _ = _awaited.Remove(card.Id);
             EndRailTerminal();
+        }
+    }
+
+    // why: a launch that failed leaves a seat with nobody on it. Only a read asked for after the start was taken says so.
+    private void GiveUpIfNobody()
+    {
+        if (Waited is not { } awaited || SelectedCard is not { } card || Seat?.Agent is not { } seat || !IsFree(seat.State) || _replyDetailRead <= awaited.ReadsBefore)
+        {
+            return;
+        }
+
+        // why: right after a resume Sindri may still show the ended launch and not the new one, so that word counts from the first new dial on
+        if (string.Equals(seat.State, "ended", StringComparison.Ordinal) && !awaited.Stuck && !(_replyDetailRead > awaited.ReadsAtRetry))
+        {
+            return;
+        }
+
+        _neverRan[card.Id] = awaited.Session;
+        _ = _awaited.Remove(card.Id);
+        _ = _woken.Remove(card.Id);
+        _ = _railSessions.Remove(card.Id);
+        card.StartResult = string.Empty;
+        DetachDetail();
+        DetailChatChanged();
+    }
+
+    // the terminal dials the awaited session again: the reads from here on are late enough to trust
+    private void NoteDialledAgain()
+    {
+        if (Waited is { ReadsAtRetry: null } awaited && SelectedCard is { } card)
+        {
+            _awaited[card.Id] = awaited with { ReadsAtRetry = _replyReads };
         }
     }
 
     private void TryRailAgain()
     {
-        (_awaited, _railStuck) = (_awaited is { } awaited ? (awaited.Session, _clock.GetUtcNow()) : null, false);
+        if (Waited is { } awaited && SelectedCard is { } card)
+        {
+            _awaited[card.Id] = awaited with { Since = _clock.GetUtcNow(), Stuck = false };
+        }
+
         DetailTerminal.RetryNow();
         RailChanged();
+        RailTakesKeys?.Invoke(this, EventArgs.Empty);
     }
 }

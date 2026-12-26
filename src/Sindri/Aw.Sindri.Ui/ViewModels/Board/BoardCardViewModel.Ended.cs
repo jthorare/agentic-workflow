@@ -15,10 +15,26 @@ internal sealed partial class BoardCardViewModel
             }
 
             Set(ref field, value);
+            _endedWith = [.. _sessions, LatestRunLaunchSession, RailSession ?? string.Empty];
             OnChanged(nameof(StatusWord));
             OnChanged(nameof(CardLine));
             OnChanged(nameof(DetailAgentStatus));
             RefreshQuickAction();
+        }
+    }
+
+    /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
+    internal string? RailSession { get; set; }
+
+    // the sessions that were known when the agent ended
+    private HashSet<string> _endedWith = new(StringComparer.Ordinal);
+
+    // why: a card nobody has open learns from the board's read alone that an agent runs again
+    private void ForgetEndOnceRunning()
+    {
+        if (AgentEnded && (IsAtWork || IsRunWaiting || !_endedWith.IsSupersetOf(_sessions)))
+        {
+            (AgentEnded, ConversationLost) = (false, false);
         }
     }
 

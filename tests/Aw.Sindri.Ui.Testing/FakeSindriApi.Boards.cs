@@ -365,8 +365,11 @@ internal sealed partial class FakeSindriApi
 
     internal Error? CardRepliesError { get; set; }
 
+    /// <summary>Answers a read of the replies itself, so a test can hold one back.</summary>
+    internal Func<string, Task<Result<CardReplyDetailView>>>? ReadReplies { get; set; }
+
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
+        ReadReplies?.Invoke(card) ?? Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
 
     internal List<CardReplyBody> SentReplies { get; } = [];
 

@@ -98,6 +98,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        var asked = ++_replyReads;
         var read = await _api.GetCardReplies(api, card, cancellationToken).ConfigureAwait(true);
         if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
@@ -110,7 +111,7 @@ internal sealed partial class BoardHubViewModel
         }
         else
         {
-            _replyDetail = read.Value;
+            (_replyDetail, _replyDetailRead) = (read.Value, asked);
             DropLoadFailure();
             AimOf(card).Shows(ReplyDestination, HasDraft(card));
             DropStaleNote();
@@ -284,6 +285,7 @@ internal sealed partial class BoardHubViewModel
     {
         DropSeenStarts();
         StopWaitingIfEnded();
+        GiveUpIfNobody();
         AttachSeated();
         RailChanged();
         Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),

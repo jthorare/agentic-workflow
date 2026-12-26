@@ -178,6 +178,7 @@ internal sealed partial class BoardHubViewModel
         {
             if (Awaits)
             {
+                NoteDialledAgain();
                 _ = LoadReplies(CancellationToken.None);   // the seat may say by now that the agent ended
             }
 

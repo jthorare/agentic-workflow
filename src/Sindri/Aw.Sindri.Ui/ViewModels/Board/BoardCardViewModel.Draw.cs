@@ -21,6 +21,7 @@ internal sealed partial class BoardCardViewModel
         _worktrees = card.Worktrees ?? [];
         (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
+        ForgetEndOnceRunning();
     }
 
     /// <summary>Draws a PR-only card as it is served now, in place like a stored one.</summary>

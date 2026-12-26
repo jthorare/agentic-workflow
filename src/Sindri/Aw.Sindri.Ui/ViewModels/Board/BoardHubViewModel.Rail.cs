@@ -83,7 +83,7 @@ internal sealed partial class BoardHubViewModel
 
     private string? SessionOf(BoardCardViewModel card)
     {
-        var listed = card.HasLiveChatSession ? card.PrimarySessionId : null;
+        var listed = card.HasLiveChatSession && !string.Equals(card.PrimarySessionId, _neverRan.GetValueOrDefault(card.Id), StringComparison.Ordinal) ? card.PrimarySessionId : null;
         if (!_woken.TryGetValue(card.Id, out var woken))
         {
             return listed;
@@ -99,7 +99,7 @@ internal sealed partial class BoardHubViewModel
     }
 
     // a wake that named its session: the rail attaches at once, without waiting for the board's next read
-    private void AttachWoken(BoardCardViewModel card, string? session)
+    private void AttachWoken(BoardCardViewModel card, string? session, bool tabAtPress)
     {
         if (string.IsNullOrWhiteSpace(session))
         {
@@ -107,7 +107,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         _woken[card.Id] = (session, card.PrimarySessionId);
-        Await(session);
+        _ = _neverRan.Remove(card.Id);
+        Await(card.Id, session);
         if (!ReferenceEquals(SelectedCard, card))
         {
             return;
@@ -115,7 +116,7 @@ internal sealed partial class BoardHubViewModel
 
         _detailChatKey = null;
         // why: a tab the person changed while the call ran stays
-        if (_showDetailProperties == _tabAtPress)
+        if (_showDetailProperties == tabAtPress)
         {
             _showDetailProperties = false;
         }
@@ -136,9 +137,10 @@ internal sealed partial class BoardHubViewModel
             && !string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal))
         {
             _woken[card.Id] = (seat.Session, card.PrimarySessionId);
+            _ = _neverRan.Remove(card.Id);
             if (string.Equals(seat.State, "starting", StringComparison.Ordinal))
             {
-                Await(seat.Session);
+                Await(card.Id, seat.Session);
             }
 
             _detailChatKey = null;
@@ -166,6 +168,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        card.RailSession = _railSessions.GetValueOrDefault(card.Id);
         card.ConversationLost = ConversationLost;
         var known = KnownEnded(card);
         if (known == true)

@@ -12,7 +12,7 @@ internal sealed partial class BoardCardDetailPanel
     private BoardHubViewModel? _followed;
     private bool _offerKeys;
     private IInputElement? _openedFrom;
-    private IInputElement? _pressedFrom;
+    private readonly Dictionary<string, IInputElement?> _pressedFrom = new(StringComparer.Ordinal);
 
     private void FollowRail()
     {
@@ -38,7 +38,8 @@ internal sealed partial class BoardCardDetailPanel
     private void TakeKeys()
     {
         // a Start on the column card opened the card with the keys still on that button
-        if (Focused is not { } now || ReferenceEquals(now, _pressedFrom) || ReferenceEquals(now, _openedFrom))
+        var pressed = Hub?.SelectedCard is { } card ? _pressedFrom.GetValueOrDefault(card.Id) : null;
+        if (Focused is not { } now || ReferenceEquals(now, pressed) || ReferenceEquals(now, _openedFrom))
         {
             _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
         }
@@ -76,12 +77,12 @@ internal sealed partial class BoardCardDetailPanel
     private async Task PressRail(Button? button)
     {
         var had = button?.IsFocused == true;
-        _pressedFrom = Focused;
-        if (Hub is not { } hub)
+        if (Hub is not { SelectedCard: { } card } hub)
         {
             return;
         }
 
+        _pressedFrom[card.Id] = Focused;
         await hub.PressRail(CancellationToken.None).ConfigureAwait(true);
         if (had && button is { IsEffectivelyVisible: true } && Focused is null)
         {
