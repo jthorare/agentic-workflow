@@ -70,6 +70,9 @@ public sealed class CardSendTests
         var page = box.GetVisualAncestors().OfType<ScrollViewer>().First();
         page.Offset = default;
         Dispatcher.UIThread.RunJobs();
+
+        // the phone reports its edges and keyboard again, unchanged and with nothing typed: the page stays where the person put it
+        Raise(window);
         Assert.Equal(0, page.Offset.Y);
 
         box.Text = _draft + " x";
