@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Toast;
 using Aw.Sindri.Ui.ViewModels.Todo;
 
@@ -41,8 +42,7 @@ internal sealed partial class ShellViewModel
     // A todo's link goes where the same link goes anywhere in the app ("sindri://linear/ENG-12" is the deep link "linear/ENG-12"); a link no page opens does nothing.
     private void OpenTodoLink(string href)
     {
-        const string scheme = "sindri://";
-        if (DeepLink.TryParse(href.StartsWith(scheme, StringComparison.Ordinal) ? href[scheme.Length..] : href, out var link))
+        if (DeepLink.TryParse(InstanceMessages.StripScheme(href), out var link))
         {
             Navigate(link);
         }

@@ -321,6 +321,25 @@ public sealed class BoardCardRailTests
         },
         new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("blk_old")]
+    public Task Open_in_Rex_and_Peek_take_the_agent_the_seat_runs(string? block) => OnRail(
+        block is null ? Running : BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1, rexBlocks: [block]),
+        frame: null,
+        async (hub, _, window) =>
+        {
+            await Until(window, () => _connector.Connected.Any(static c => c.Contains("snd-new", StringComparison.Ordinal)));
+            var card = hub.SelectedCard!;
+
+            await card.OpenInRex(Token);
+            hub.OpenPeek(card);
+
+            Assert.Equal("focus-session claude-code/snd-new", Assert.Single(_server.BoardCallLog, static c => c.StartsWith("focus", StringComparison.Ordinal)));
+            Assert.Equal("claude-code/snd-new", hub.PeekTerminal.Target?.Key);
+        },
+        new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
+
     [Fact]
     public Task A_started_agent_that_is_not_there_yet_is_dialled_again() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {

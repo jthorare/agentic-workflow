@@ -21,6 +21,17 @@ public sealed class MateTabTests
     private string _state = "running";
 
     [Fact]
+    public void Each_tab_with_a_terminal_hands_its_buttons_to_the_frame() => UiPump.Run(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        using var sheet = new TerminalSheet(() => new Stream(this));
+        sheet.Shown(on: true);
+
+        Assert.All<IPhoneTab>([tab, tab.Mate, sheet], static t => Assert.IsType<Button>(t.Tools));
+    });
+
+    [Fact]
     public void The_chat_comes_first_and_no_terminal_streams_until_a_tap() => UiPump.Run(async () =>
     {
         using var tab = await Open();
@@ -126,6 +137,8 @@ public sealed class MateTabTests
         }
 
         public Control View => null!;   // why: nothing is drawn here
+
+        public Control? TakeTools() => new Button();
 
         public void Dispose() => _owner._streams--;
     }
