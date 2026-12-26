@@ -25,7 +25,7 @@ internal static class BoardWriteScenarios
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Cancel, "cancelled")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -39,7 +39,8 @@ internal static class BoardWriteScenarios
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Golden", DefaultBoard.Columns, Repo: null), "board.created:" + _board.Value, ct);
         var human = ItemScenarios.Human(host);
         var body = await Replying(host, human, ct);
-        if (slug == Read || slug == Cancel || scenario == "queued")
+        // why: a waiting message carries the database's own time, which no golden can pin
+        if ((slug == Read && scenario != "agent") || slug == Cancel || scenario == "queued")
         {
             await Queue(host, ct);
         }
@@ -51,9 +52,9 @@ internal static class BoardWriteScenarios
 
         if (slug == Read)
         {
-            // only the reply part: the rest of the card is not what this golden pins
+            // only the reply or the seat: the rest of the card is not what these goldens pin
             using var read = JsonDocument.Parse((await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}", human))).Body);
-            return read.RootElement.GetProperty("reply").GetRawText();
+            return read.RootElement.GetProperty(string.Equals(scenario, "agent", StringComparison.Ordinal) ? "agent" : "reply").GetRawText();
         }
 
         if (scenario == "queued")

@@ -105,6 +105,76 @@ public sealed class CardWaitingReadTests
         Assert.False((await Read(host, human)).GetProperty("reply").TryGetProperty("waiting", out var waiting) && waiting.GetArrayLength() > 0);
     }
 
+    [Theory]
+    [InlineData("running", "working")]
+    [InlineData("starting", "starting")]
+    [InlineData("ended", "ended")]
+    [InlineData("none", "none")]
+    public async Task The_card_read_carries_the_seat_the_agent_read_answers(string card, string state)
+    {
+        var files = new FakeLaunchFiles();
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
+        await using var host = await Start(files);
+        var (human, _) = await Card(host);
+        var id = BoardWriteScenarios._card.Value;
+        if (!string.Equals(card, "running", StringComparison.Ordinal) && !string.Equals(card, "none", StringComparison.Ordinal))
+        {
+            await Stop(host);
+        }
+
+        if (string.Equals(card, "starting", StringComparison.Ordinal))
+        {
+            var woken = await host.Http.Ask(Callers.CallerRequests.Post("/sindri/agents/wake", $$"""{"requestId":"{{Id}}","card":"{{id}}","source":"owner"}""", human));
+            Assert.Contains("\"resumed\"", woken.Body, StringComparison.Ordinal);
+            await ViewScenarios.CatchUp(host, Token);
+        }
+
+        if (string.Equals(card, "none", StringComparison.Ordinal))
+        {
+            id = "crd-empty";
+            await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From(id), BoardId.From("brd-golden"), DefaultBoard.Columns[0], "Nobody yet", IssueKey: null, PrimaryPr: null), "board.card.added:" + id, Token);
+            await ViewScenarios.CatchUp(host, Token);
+        }
+
+        var read = Json((await host.Http.Ask(Get($"/sindri/board-cards/{id}", human))).Body);
+        var seat = Json((await host.Http.Ask(Get($"/sindri/boards/cards/{id}/agent", human))).Body);
+
+        Assert.True(read.TryGetProperty("agent", out var agent), "the card read has no agent");
+        Assert.Equal(seat.GetRawText(), agent.GetRawText());
+        Assert.Equal(state, agent.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task A_sessions_card_read_fences_a_waiting_message()
+    {
+        var files = new FakeLaunchFiles();
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
+        await using var host = await Start(files);
+        var (human, body) = await Card(host);
+        _ = await Post(host, human, body);
+
+        var read = Json((await host.Http.Ask(Get($"/sindri/board-cards/{BoardWriteScenarios._card.Value}", ItemScenarios.Session("demo")))).Body);
+
+        var text = read.GetProperty("agent").GetProperty("waiting")[0].GetProperty("text").GetString();
+        Assert.False(string.Equals("go on", text, StringComparison.Ordinal), text);
+        Assert.Contains("go on", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_wake_with_no_text_is_no_waiting_message()
+    {
+        var files = new FakeLaunchFiles();
+        _ = files.Reporting.Add(BoardWriteScenarios._launch);
+        await using var host = await Start(files);
+        var (human, _) = await Card(host);
+        Assert.True((await host.App.Services.GetRequiredService<ICardWakes>().Add(new NewCardWake(BoardWriteScenarios._card, Id, "h", string.Empty, "owner"), Token)).IsSuccess);
+
+        var read = await Read(host, human);
+
+        Assert.False(read.GetProperty("reply").TryGetProperty("waiting", out var waiting) && waiting.ValueKind == JsonValueKind.Array && waiting.GetArrayLength() > 0);
+        Assert.Empty(read.GetProperty("replies").EnumerateArray());
+    }
+
     private static async Task Stop(GoldenHost host)
     {
         var ended = new SessionEnded(BoardWriteScenarios._launch, SessionEndReason.Exit, ExitCode: 0);

@@ -1,0 +1,22 @@
+{
+  "generation": 0,
+  "occupant": "mate",
+  "state": "working",
+  "route": "wake",
+  "resumable": false,
+  "queued": 0,
+  "waiting": [],
+  "refusal": null,
+  "provider": "claude-code",
+  "model": null,
+  "effort": null,
+  "launch": "LCH-00000000000000000000000000000007",
+  "run": null,
+  "node": null,
+  "terminal": null,
+  "lastTerminal": null,
+  "question": null,
+  "ownerPrompt": null,
+  "recovery": null,
+  "session": "claude-code/snd-LCH-00000000000000000000000000000007"
+}
