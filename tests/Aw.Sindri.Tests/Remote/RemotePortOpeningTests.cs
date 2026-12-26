@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;

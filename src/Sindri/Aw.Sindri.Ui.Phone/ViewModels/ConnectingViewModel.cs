@@ -31,7 +31,7 @@ internal sealed class ConnectingViewModel : ObservableObject
     ];
 
     /// <summary>Gets the line under the steps, or null.</summary>
-    public string? Note => _computer.Name.Length < 0 ? _computer.Name : null;
+    public string? Note { get; private set; }
 
     /// <summary>Gets a value indicating whether there is a line under the steps.</summary>
     public bool HasNote => Note is not null;
@@ -43,6 +43,7 @@ internal sealed class ConnectingViewModel : ObservableObject
     /// <param name="phase">The link's step.</param>
     internal void Follow(LinkPhase phase)
     {
+        Note = null;
         var now = phase switch
         {
             LinkPhase.SigningIn or LinkPhase.InstallingKey => 1,

@@ -9,7 +9,7 @@ public sealed class SindriStartingTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_connect_to_an_opening_port_waits_ten_seconds_and_connects_without_a_tap()
     {
-        var (f, connecting) = await Waiting();
+        var (f, connecting) = await Waiting(LinkFixture.Ct);
         Assert.Equal((LinkPhase.CheckingSindri, 0), (f.Link.State.Phase, f.Transport.ForwardsOpened));
 
         f.Clock.Advance(TimeSpan.FromSeconds(9));
@@ -47,7 +47,7 @@ public sealed class SindriStartingTests
     [Fact, Trait("Lane", "unit")]
     public async Task Nothing_is_dialled_while_the_app_is_off_the_screen()
     {
-        var (f, connecting) = await Waiting();
+        var (f, connecting) = await Waiting(LinkFixture.Ct);
 
         _ = f.Link.Suspend();
         await f.Clock.Step(LinkRules.StartingRetry);
@@ -127,7 +127,7 @@ public sealed class SindriStartingTests
         _ = await f.Link.Disconnect();
     }
 
-    private static async Task<(LinkFixture Fixture, Task<Aw.Kernel.Result<LinkState>> Connecting)> Waiting(CancellationToken cancellationToken = default)
+    private static async Task<(LinkFixture Fixture, Task<Aw.Kernel.Result<LinkState>> Connecting)> Waiting(CancellationToken cancellationToken)
     {
         var f = new LinkFixture();
         await f.Known();
