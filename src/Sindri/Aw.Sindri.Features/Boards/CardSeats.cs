@@ -11,10 +11,14 @@ namespace Aw.Sindri.Features.Boards;
 /// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
 /// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
 /// </summary>
-internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files) : ICardSeats
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardFirstLook? first = null) : ICardSeats
 {
     private const string None = "none";
     private const string Step = "step";
+    private const string Mate = "mate";
+    private const string Wake = "wake";
+    private const string Ended = "ended";
+    private const string Starting = "starting";
 
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
@@ -29,22 +33,32 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var waiting = new List<CardWaitingMessage>();
         foreach (var wake in open.Value.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched))
         {
-            var stays = await Stays(wake, seat.Value.Launch, cancellationToken).ConfigureAwait(false);
+            var stays = await Stays(wake, Known(seat.Value), cancellationToken).ConfigureAwait(false);
             if (stays.IsError)
             {
                 return stays.Error;
             }
 
+            // why: a start or a resume with no text says nothing, so it is no message that waits
+            if (wake.Payload.Length == 0)
+            {
+                continue;
+            }
+
             waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
         }
 
-        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting };
+        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
+        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
             : listed;
     }
+
+    // why: a launch that is asked for has no session yet, so nothing can be said about what it continues
+    private static string? Known(CardAgentSeat seat) => string.Equals(seat.State, Starting, StringComparison.Ordinal) ? null : seat.Launch;
 
     // a person's message goes only to the agent that person saw, or to one that continues its conversation (CardWakeDelivery.Ready), so the card says why it stays
     private async ValueTask<Result<string?>> Stays(CardWake wake, string? live, CancellationToken cancellationToken)
@@ -85,22 +99,26 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var idle = files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
-        return Empty(idle ? "idle" : "working", refusal: null) with
-        {
-            Occupant = Step,
-            Route = "wake",
-            Resumable = row.Value?.Resumable ?? false,
-            Provider = row.Value?.Target.Value,
-            Launch = launch.Value,
-            Run = row.Value?.Step.Run,
-            Node = row.Value?.Step.Node,
-        };
+        return Running(idle ? "idle" : "working", launch, row.Value);
     }
+
+    private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row) =>
+        Empty(state, refusal: null) with
+        {
+            Occupant = string.IsNullOrEmpty(row?.Step.Run) ? Mate : Step,
+            Route = Wake,
+            Resumable = row?.Resumable ?? false,
+            Provider = row?.Target.Value,
+            Launch = launch.Value,
+            Run = row?.Step.Run,
+            Node = row?.Step.Node,
+        };
 
     // the run asks: its buttons answer through 'reply'; typed text would go to the card's Mate, which is not built
     private static CardAgentSeat Asking(CardReplyTarget target) =>
-        Empty("asking", NotBuilt("The card's run asks a question. Typed text for the card's own agent is not built yet.", "Answer the question with one of its choices.")) with
+        Empty("asking", refusal: null) with
         {
+            Route = "reply",
             Occupant = target.AskedInTerminal ? Step : None,
             Question = new CardSeatQuestion(target.Token, target.Choices),
         };
@@ -119,10 +137,85 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, "Write in the agent's terminal.")) with { Occupant = Step };
         }
 
-        var refusal = NotBuilt("No agent of this card runs. Continuing or starting the card's agent is not built yet.", "Start the card's workflow.");
-        return stopped.Value is { } last
-            ? Empty("ended", refusal) with { Resumable = true, Launch = last.Launch.Value }
-            : Empty(None, refusal);
+        return await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // nobody runs: the ended agent can go on, the card gets one of its own, or neither is built
+    private async ValueTask<Result<CardAgentSeat>> Absent(BoardCardDetail card, string? stopped, CancellationToken cancellationToken)
+    {
+        var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is { } conversation)
+        {
+            return conversation.Gone is { } gone
+                ? await Gone(card, gone, cancellationToken).ConfigureAwait(false)
+                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
+        }
+
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        if (own.Value is { } agent)
+        {
+            return Own(agent);
+        }
+
+        var refusal = NotBuilt("No agent of this card runs. Continuing a workflow step's agent or starting a new one is not built yet.", "Start the card's workflow.");
+        return stopped is null ? Empty(None, refusal) : Empty(Ended, refusal) with { Resumable = true, Launch = stopped };
+    }
+
+    // the ended agent: its resume is asked for, or a wake asks for one, or its conversation is lost
+    private async ValueTask<Result<CardAgentSeat>> Gone(BoardCardDetail card, LaunchRow gone, CancellationToken cancellationToken)
+    {
+        var next = await resume.Next(gone, cancellationToken).ConfigureAwait(false);
+        var ended = Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value };
+        if (next.IsSuccess)
+        {
+            return next.Value.Asked ? Coming(next.Value.Launch) : ended;
+        }
+
+        return CardAgentStarts.Lost(next.Error)
+            ? await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false)
+            : next.Error;
+    }
+
+    // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
+    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, CancellationToken cancellationToken)
+    {
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        if (own.Value is not { } agent)
+        {
+            return lost with { Route = None, Refusal = NotBuilt("The agent's conversation is lost, and starting a new one here is not built yet.", "Start the card's workflow.") };
+        }
+
+        return agent.Asked ? Coming(agent.Launch) : lost;
+    }
+
+    private static CardAgentSeat Coming(LaunchId launch) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value };
+
+    // the card's own agent: it starts now, or a wake starts one
+    private static CardAgentSeat Own(FirstStart agent)
+    {
+        if (agent.Asked)
+        {
+            return Coming(agent.Launch);
+        }
+
+        return agent.After is { } ended
+            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value }
+            : Empty(None, refusal: null) with { Route = Wake };
     }
 
     private static CardAgentSeat Empty(string state, CardSeatRefusal? refusal) =>

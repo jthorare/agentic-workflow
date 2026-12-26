@@ -19,7 +19,7 @@ internal static class WakeKept
     internal static Error On(Error refusal, bool kept) => refusal.WithExtension(Name, kept ? _yes : _no);
 
     /// <summary>What a refusal from under the card's lock says: only SND-WAKE-001 stores the message first.</summary>
-    internal static Result<WakeCardAgentResponse> Marked(Result<WakeCardAgentResponse> answer)
+    internal static Result<WakeCardAgentResponse> Marked(Result<WakeCardAgentResponse> answer, bool hasText)
     {
         // why: 'not built yet' has the kind of an outage, and it is a refusal of this message all the same: it says that nothing was kept
         var outage = answer.IsError && answer.Error.Kind == ErrorKind.Unavailable && !Is(answer.Error, SindriErrors.WakeNotBuilt);
@@ -28,7 +28,7 @@ internal static class WakeKept
             return answer;
         }
 
-        return On(answer.Error, Is(answer.Error, SindriErrors.WakeAgentUnreachable));
+        return On(answer.Error, hasText && Is(answer.Error, SindriErrors.WakeAgentUnreachable));
     }
 
     private static bool Is(Error refusal, ErrorDefinition code) => string.Equals(refusal.Code, code.Code, StringComparison.Ordinal);
