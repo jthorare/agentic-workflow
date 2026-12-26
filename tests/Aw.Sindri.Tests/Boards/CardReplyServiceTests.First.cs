@@ -512,16 +512,20 @@ public sealed partial class CardReplyServiceTests
 
         public ColumnSkills Columns()
         {
-            _ = (World, new Skills());
-            return new ColumnSkills();
+            var waker = Parts();
+            var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
+            var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
+            return new ColumnSkills(Cards, Gate, World.Wakes, waker.Live, Lines(), line);
         }
+
+        private CardColumnLines Lines() => new(Gate, new CardHistoryEntries(), World.Wakes, Cards);
 
         public CardWakeDelivery Delivery()
         {
             var slice = World.Slice;
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
             return new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, Lines());
         }
 
         public void Move(string column)
@@ -537,25 +541,34 @@ public sealed partial class CardReplyServiceTests
             Gate.Put(Cards.Card);
         }
 
-        public WakeCardAgentService Waker()
+        private static FakeRepoScanTree Tree() => new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
+
+        public WakeCardAgentService Waker() => Parts().Waker;
+
+        private (WakeCardAgentService Waker, CardLiveAgent Live) Parts()
         {
             var gate = Gate;
             gate.Put(Cards.Card with { HandsOff = HandsOff || Cards.Card.HandsOff });
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
-            var tree = new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
-            var repos = new BoardRepos(slice.Profiles, tree, slice.Clock, new DefaultBoardsSeen());
+            var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
             var look = new CardFirstLook(Views, World.Ledger, slice.Events);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, slice.Clock);
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, Lines());
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
-            return new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live);
+            return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live);
         }
+    }
+
+    private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs
+    {
+        public ValueTask<Result<string?>> Find(BoardCardId card, string output, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Success(outputs.GetValueOrDefault(output)));
     }
 
     /// <summary>The one card; a link it is given shows on it at the next read.</summary>

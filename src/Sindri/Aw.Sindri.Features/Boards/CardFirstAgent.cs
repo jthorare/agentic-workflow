@@ -69,7 +69,10 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
             return brief.Error;
         }
 
-        var say = scrub(CardOpening.Of(card.Card, message.Payload, CardWakeSentences.IsPerson(message.Source), first.After));
+        // why: a slash command must be the whole first message, so a column's line goes alone and the card's text goes beside it, as a file
+        var alone = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal);
+        var say = alone ? message.Payload : scrub(CardOpening.Of(card.Card, message.Payload, CardWakeSentences.IsPerson(message.Source), first.After));
+        var data = alone ? scrub(CardOpening.Of(card.Card, string.Empty, person: false, first.After)) : null;
         var kept = await wakes.Add(message with { Payload = say }, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
@@ -77,7 +80,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         }
 
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request, data), scrub, cancellationToken).ConfigureAwait(false);
         if (sent.IsError)
         {
             return sent.Error;

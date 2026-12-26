@@ -103,6 +103,12 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
+    public void SindriTypes(LaunchId launch, string line)
+    {
+        _ = Directory.CreateDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), System.Text.Encoding.UTF8.GetBytes(line));
+    }
+
     public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? PromptedAt(launch);
 
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
@@ -261,6 +267,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerPromptedName(launch)));   // why: after '.prompted', which stands in for it when it is absent
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
@@ -279,6 +286,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

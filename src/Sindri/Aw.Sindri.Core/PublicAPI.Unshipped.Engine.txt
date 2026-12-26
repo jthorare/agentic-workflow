@@ -715,3 +715,7 @@ static Aw.Sindri.Core.Boards.ColumnSkillSent.operator !=(Aw.Sindri.Core.Boards.C
 static Aw.Sindri.Core.Boards.ColumnSkillSent.operator ==(Aw.Sindri.Core.Boards.ColumnSkillSent? left, Aw.Sindri.Core.Boards.ColumnSkillSent? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.WakeSkillMissing -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WakeSkillValue -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void

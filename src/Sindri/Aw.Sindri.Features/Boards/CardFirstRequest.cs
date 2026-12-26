@@ -23,7 +23,7 @@ internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events,
     /// <param name="words">The first message, the instructions and the wake's request id.</param>
     /// <param name="scrub">Redacts.</param>
     /// <param name="cancellationToken">Cancels the appends.</param>
-    internal async ValueTask<Result<Unit>> Send(BoardCardDetail card, (FirstPlace Place, LaunchId Launch) at, (string Say, string Brief, string Request) words, Func<string, string> scrub, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Send(BoardCardDetail card, (FirstPlace Place, LaunchId Launch) at, (string Say, string Brief, string Request, string? Card) words, Func<string, string> scrub, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -37,7 +37,7 @@ internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events,
         var made = place.Exists
             ? null
             : await ledger.Append(events.Entry(EventTypes.ItemCreated, created, $"{EventTypes.ItemCreated}:{item.Value}", item.Value), grant, cancellationToken).ConfigureAwait(false);
-        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(Agent), "default") { Say = words.Say, Brief = scrub(words.Brief) };
+        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(Agent), "default") { Say = words.Say, Brief = scrub(words.Brief), CardFile = words.Card };
         var appended = made is { IsError: true } failed ? failed : await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, CardFirstLook.Key(launch), item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
