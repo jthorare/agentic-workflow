@@ -158,6 +158,11 @@ internal sealed partial class BoardHubViewModel
         }
 
         _screenEnded = ended;
+        if (DetailTerminal.State == TerminalState.Attached && SelectedCard is { } shown && string.Equals(shown.StartResult, Labels.CardStartOutcome("started"), StringComparison.Ordinal))
+        {
+            shown.StartResult = string.Empty;   // the terminal shows the agent, also a resumed one
+        }
+
         if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
         {
             EndRailTerminal();   // a session that is gone has ended: its screen stays, with Resume

@@ -56,6 +56,7 @@ internal sealed partial class BoardHubViewModel
         finally
         {
             card.FinishStarting();
+            DetailChatChanged();
             RecomputeStripMetrics();
         }
     }

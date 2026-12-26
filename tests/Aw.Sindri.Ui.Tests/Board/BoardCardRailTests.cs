@@ -761,6 +761,49 @@ public sealed class BoardCardRailTests
         Assert.Equal((true, "Ended"), (card.AgentEnded, card.StatusWord));
     });
 
+    [Fact]
+    public Task A_resumed_agents_terminal_takes_the_start_line_away() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        Answer("resumed", "claude-code/snd-2");
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached && !hub.SelectedCard!.IsStarting);
+
+        Assert.False(Named<TextBlock>(panel, "DetailStartLine").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_start_in_flight_says_starting_once() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var held = new TaskCompletionSource<Result<CardWakeResult>>();
+        _server.Wake = _ => held.Task;
+        NotThereYet();
+        Press(Named<Button>(panel, "DetailRailButton"));
+        _server.CardReplies = Seated("starting", "claude-code/snd-2");
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        Assert.Equal(Labels.BoardStartingAgent, hub.SelectedCard!.StartLine);
+        Assert.Equal(string.Empty, hub.DetailChatStatusText);
+
+        held.SetResult(new CardWakeResult("r", "started", "claude-code/snd-2"));
+        await Until(window, () => !hub.SelectedCard!.IsStarting);
+        Assert.Equal(Labels.BoardStartingAgent, Named<TextBlock>(panel, "DetailChatStatus").Text);
+        Assert.False(string.Equals(hub.SelectedCard!.StartLine, Labels.BoardStartingAgent, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task An_ended_agent_has_Resume_and_no_reply_box() => OnRail(Running, frame: null, async (hub, _, window) =>
+    {
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        _server.CardReplies = Seated("idle", Session) with { Reply = new CardReplyStateView("ready") };
+        await hub.LoadReplies(Token);
+
+        hub.DetailTerminal.SessionEnded();
+        Settle(window);
+
+        Assert.Equal((true, false), (hub.ShowRailBar, hub.ShowReply));
+    });
+
     private static CardReplyDetailView Seated(string state, string session) =>
         FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: state, Route: "wake", Resumable: true, Session: session) };
 

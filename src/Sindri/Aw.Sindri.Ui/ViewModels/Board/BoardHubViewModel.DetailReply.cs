@@ -27,7 +27,7 @@ internal sealed partial class BoardHubViewModel
 
     // an agent that takes text and has no terminal here, a send to be released, or words the person has not sent
     private bool UnshownAgentNeedsBox => !HasLiveTerminal && (CanReleaseReply || ReplyNote.Length > 0 || (_replyCard is { } card && HasDraft(card))
-        || Takes(_replyDetail?.Reply?.Availability));
+        || (Takes(_replyDetail?.Reply?.Availability) && !RailScreenEnded && !string.Equals(SeatState, "ended", StringComparison.Ordinal)));
 
     private static bool Takes(string? availability) => string.Equals(availability, "ready", StringComparison.Ordinal) || string.Equals(availability, "busy", StringComparison.Ordinal);
 

@@ -34,10 +34,13 @@ internal sealed partial class BoardHubViewModel
     /// <summary>View model backing the side-rail EmbeddedTerminalPane when clicking a card with a live session.</summary>
     public TerminalViewViewModel DetailTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
 
+    // why: while the press is in flight the line about Start says it above
+    private string AwaitedStatus => SelectedCard?.IsStarting == true ? string.Empty : Labels.BoardStartingAgent;
+
     /// <summary>Compact inline status bar text for the side-rail live chat pane.</summary>
     public string DetailChatStatusText =>
         !HasDetailChat || DetailTerminal.Target is null ? string.Empty
-        : Awaits && DetailTerminal.State != TerminalState.Attached ? Labels.BoardStartingAgent
+        : Awaits && DetailTerminal.State != TerminalState.Attached ? AwaitedStatus
         : DetailTerminal is { HasCard: true, CardBody.Length: > 0 } ? DetailTerminal.CardBody
         : DetailTerminal is { HasBanner: true, EndedText.Length: > 0 } ? DetailTerminal.EndedText
         : DetailTerminal.State switch
