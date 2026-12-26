@@ -195,7 +195,7 @@ public sealed class CardBranchPullsTests
         await Tick();
 
         Assert.Equal(("In Review", "In Review"), ((await _rig.Row(first)).Column, (await _rig.Row(last)).Column));
-        Assert.InRange(_forge.Calls.Count, 1, 60);
+        Assert.Equal(["OpenHeads", "DefaultBranch"], _forge.Calls, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -273,6 +273,21 @@ public sealed class CardBranchPullsTests
         await Tick();
 
         Assert.Equal(column, (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
+    public async Task A_forge_that_is_unavailable_is_asked_once_a_tick_and_fails_the_pass()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        // why not the helper: it starts a new rig
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(await _rig.Card("b"), BoardCardLinkKind.Branch, "acme/api:wf/other/work"), Token)).Value;
+        _ = Open("wf/build/work");
+        _forge.GetFailuresByRepo["acme/api"] = SindriErrors.ForgeUnavailable.With("rate limit");
+
+        await Tick(fails: true);
+
+        Assert.Null((await _rig.Row(card)).PrimaryPr);
+        Assert.Equal(["OpenHeads"], _forge.Calls, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -382,7 +397,7 @@ public sealed class CardBranchPullsTests
         _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, column, (await _rig.Row(card)).Version), Token)).Value;
     }
 
-    private async Task Tick(bool dies = false)
+    private async Task Tick(bool dies = false, bool fails = false)
     {
         await _rig.H.Boards.CatchUp();
         var slice = _rig.H.Boards.Slice;
@@ -393,7 +408,7 @@ public sealed class CardBranchPullsTests
             views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo).Put(Web, new PullRepo("github.com", "acme", "web")), _forge, slice.Clock), _rig.Gate,
             new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), _log);
         var ran = await pulls.Run(Token);
-        Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
+        Assert.True(ran.IsError == fails, ran.IsError ? ran.Error.Message : "no error");
         await _rig.H.Boards.CatchUp();
     }
 

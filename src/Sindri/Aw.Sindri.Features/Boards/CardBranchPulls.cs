@@ -91,6 +91,12 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
             return false;
         }
 
+        var bound = await Bound(from, cancellationToken).ConfigureAwait(false);
+        if (bound is not { IsSuccess: true, Value: false })
+        {
+            return bound.IsError ? bound.Error : false;
+        }
+
         var found = await finder.Shown(pr, from, read, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
@@ -98,6 +104,18 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
         }
 
         return found.Value is { } pull && await Offer(card.Id, pull, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a run that a column's binding started only links; the binding decides where its card goes. A run that can't be read counts as one
+    private async ValueTask<Result<bool>> Bound(string from, CancellationToken cancellationToken)
+    {
+        if (!from.StartsWith(CardPull.OfRun, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var run = await views.Get<WorkflowRunRow>(ViewNames.WorkflowRuns, from[CardPull.OfRun.Length..], cancellationToken).ConfigureAwait(false);
+        return run.IsError ? run.Error : run.Value is not { } started || BoardRunTrigger.Parse(started.Trigger) is not null;
     }
 
     private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
