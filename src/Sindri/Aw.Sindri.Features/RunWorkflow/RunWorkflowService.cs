@@ -202,6 +202,8 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
 
     private async ValueTask<Result<string>> Json(Trigger trigger, CancellationToken cancellationToken)
     {
+        _ = trigger.Json.Remove(CardBoundRun.AskedByField);
+        var asker = callers.Current?.Launch;
         if (trigger.From.Run is { } launching)
         {
             var parent = await runs.Get(launching, cancellationToken).ConfigureAwait(false);
@@ -216,6 +218,11 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
             }
 
             CardBoundRun.Inherit(trigger.Json, parent.Value);
+            if (asker is not null && CardBoundRun.CardOf(parent.Value.Trigger) is not null)
+            {
+                trigger.Json[CardBoundRun.AskedByField] = asker.Value.Value;
+            }
+
             trigger.Json[CardBoundRun.LaunchRunField] = launching.Value;
         }
         else if (trigger.From.Card is { } card)
@@ -226,6 +233,10 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
             }
 
             CardBoundRun.Bind(trigger.Json, card);
+            if (asker is not null)
+            {
+                trigger.Json[CardBoundRun.AskedByField] = asker.Value.Value;
+            }
         }
 
         return trigger.Json.ToJsonString();

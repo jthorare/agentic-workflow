@@ -18,9 +18,10 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
 
     /// <summary>
     /// What the step waits for when another step's agent has the card: one of another run, or one of its own run (one seat for each card). Null when none
-    /// has it. A run never waits for the runs above it.
+    /// has it, and then <c>Tool</c> says that the step's run is a tool of an agent of the card. A run waits for no run above it, but for the live agents
+    /// of those runs' steps, except the one that asked for it.
     /// </summary>
-    internal async ValueTask<Result<string?>> Other((BoardCardId Card, WorkflowRunId Run) by, LaunchId step, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(string? Waits, bool Tool)>> Other((BoardCardId Card, WorkflowRunId Run) by, LaunchId step, CancellationToken cancellationToken)
     {
         var open = await runs.InFlight(cancellationToken).ConfigureAwait(false);
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -29,8 +30,28 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
             return open.IsError ? open.Error : listed.Error;
         }
 
-        var other = OtherOf(listed.Value, Others(open.Value, by), by.Card);
-        return Results.Success(other is null ? Mine(listed.Value, by, step) : CardWaits.Other(CallDepth.SlugOf(other)));
+        var launches = listed.Value;
+        var tool = IsTool(open.Value, by.Run.Value, launches);
+        var others = Others(open.Value, by);
+        // why: a run by anyone else also waits while an agent's own run is going on
+        var other = OtherOf(launches, others, by.Card) ?? Above(launches, open.Value, by)
+            ?? (tool ? null : others.Select(static r => r.Value).FirstOrDefault(r => IsTool(open.Value, r, launches)));
+        return Results.Success((other is null ? Mine(launches, by, step) : CardWaits.Other(CallDepth.SlugOf(other)), tool));
+    }
+
+    private static bool IsTool(IReadOnlyList<WorkflowRun> open, string run, IReadOnlyList<LaunchRow> launches) =>
+        CardToolRuns.Is(run, id => TriggerOf(open, id), launches);
+
+    private static string? TriggerOf(IReadOnlyList<WorkflowRun> open, string run) =>
+        open.FirstOrDefault(r => string.Equals(r.Id.Value, run, StringComparison.Ordinal))?.Trigger;
+
+    // the run above this one whose step agent runs and did not ask for it
+    private static string? Above(IReadOnlyList<LaunchRow> launches, IReadOnlyList<WorkflowRun> open, (BoardCardId Card, WorkflowRunId Run) by)
+    {
+        var chain = Chain(open, by.Run);
+        var askers = chain.Select(r => CardBoundRun.AskedBy(TriggerOf(open, r))).ToHashSet();
+        var above = open.Where(r => r.Id != by.Run && chain.Contains(r.Id.Value) && CardBoundRun.CardOf(r.Trigger) == by.Card).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        return launches.FirstOrDefault(l => l.Live && l.Step.Run is { } run && above.Contains(run) && !askers.Contains(l.Id))?.Step.Run;
     }
 
     // why: a launch's session is stopped when its node closes, so a step that waits for another step of its run does not wait for ever
@@ -68,7 +89,7 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
         var chain = new HashSet<string>(StringComparer.Ordinal);
         for (var next = run.Value; next is not null && chain.Add(next);)
         {
-            next = CardBoundRun.StartedBy(open.FirstOrDefault(r => string.Equals(r.Id.Value, next, StringComparison.Ordinal))?.Trigger);
+            next = CardBoundRun.StartedBy(TriggerOf(open, next));
         }
 
         return chain;
@@ -89,7 +110,8 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
             return listed.IsError ? listed.Error : open.Error;
         }
 
-        return open.Value.Any(r => r.Id == seat.Run) && OnItsWay(listed.Value, seat.Launch)
+        // why: an agent's own run has the card's agent beside it, and a message is for that one
+        return open.Value.Any(r => r.Id == seat.Run) && !IsTool(open.Value, seat.Run.Value, listed.Value) && OnItsWay(listed.Value, seat.Launch)
             ? Results.Success<LaunchId?>(seat.Launch)
             : Results.Success<LaunchId?>(value: null);
     }

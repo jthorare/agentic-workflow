@@ -210,7 +210,16 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
             return listed.Error;
         }
 
-        return Pick(listed.Value, run?.Id.Value, detail.History, automatic);
+        var index = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
+        if (index.IsError)
+        {
+            return index.Error;
+        }
+
+        // why: the step agent of an agent's own run is never the card's agent
+        var triggers = index.Value.Of(detail.Card.Id.Value).ToDictionary(static r => r.Id.Value, static r => r.Trigger, StringComparer.Ordinal);
+        var cards = listed.Value.Where(l => !CardToolRuns.Is(l.Step.Run, triggers.GetValueOrDefault, listed.Value)).ToList();
+        return Pick(cards, run?.Id.Value, detail.History, automatic);
     }
 
     /// <summary>

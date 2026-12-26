@@ -52,9 +52,16 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
         }
 
         var other = await holder.Other((by.Card, by.Run), by.Step, cancellationToken).ConfigureAwait(false);
-        if (other.IsError || other.Value is not null)
+        if (other.IsError || other.Value.Waits is not null)
         {
-            return other;
+            return other.Map(static o => o.Waits);
+        }
+
+        // why: the agent that asked for the run has the card and keeps it; its run's steps take turns among themselves
+        if (other.Value.Tool)
+        {
+            holder.Take(by.Card, by.Step, by.Run);
+            return Results.Success<string?>(value: null);
         }
 
         var own = await agents.Of(found, cancellationToken).ConfigureAwait(false);

@@ -24,6 +24,7 @@ public static class SessionRunCard
     {
         ArgumentNullException.ThrowIfNull(trigger);
         _ = trigger.Remove(CardBoundRun.LaunchRunField);   // why: the caller of a re-run's source does not wait for the new run (issue 6086)
+        _ = trigger.Remove(CardBoundRun.AskedByField);
         if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
         {
             return trigger.ToJsonString();
@@ -47,6 +48,11 @@ public static class SessionRunCard
         }
 
         CardBoundRun.Inherit(trigger, parent.Value);
+        if (CardBoundRun.CardOf(parent.Value.Trigger) is not null)
+        {
+            trigger[CardBoundRun.AskedByField] = launch.Value;
+        }
+
         trigger[CardBoundRun.LaunchRunField] = run.Value;   // why: the asking step waits for this run, so this run does not wait for it for the card
         return trigger.ToJsonString();
     }
@@ -65,6 +71,7 @@ public static class SessionRunCard
         }
 
         CardBoundRun.Bind(trigger, own);
+        trigger[CardBoundRun.AskedByField] = launch.Value;
         return trigger.ToJsonString();
     }
 

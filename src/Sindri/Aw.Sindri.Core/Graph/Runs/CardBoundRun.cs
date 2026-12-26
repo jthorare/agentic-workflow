@@ -26,6 +26,25 @@ public static class CardBoundRun
     /// <summary>The field that names the run whose agent session started a run.</summary>
     public const string LaunchRunField = "launchRun";
 
+    /// <summary>The field that names the launch whose agent session asked for a run on its own card. Only Sindri writes it.</summary>
+    public const string AskedByField = "sindriAskedBy";
+
+    /// <summary>The launch that asked for a run.</summary>
+    /// <param name="trigger">The run's trigger as JSON.</param>
+    /// <returns>The launch, or null when no agent session asked or the trigger is not a JSON object.</returns>
+    public static LaunchId? AskedBy(string? trigger)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(trigger) && JsonNode.Parse(trigger) is JsonObject parsed && parsed[AskedByField] is JsonValue value
+                && value.TryGetValue<string>(out var text) && LaunchId.TryFrom(text, out var launch) ? launch : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no launch
+        {
+            return null;
+        }
+    }
+
     /// <summary>The run that started a run: the one whose agent session started or ran it again, else the one that called it.</summary>
     /// <param name="trigger">The run's trigger as JSON.</param>
     /// <returns>The run's id, or null when no run started it or the trigger is not a JSON object.</returns>

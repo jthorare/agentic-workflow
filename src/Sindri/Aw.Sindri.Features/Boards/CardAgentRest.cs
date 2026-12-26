@@ -44,7 +44,8 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return Results.Success<string?>(CardWaits.Text);
         }
 
-        return Results.Success(row.Live ? Working(row) : null);
+        // why: a row that is not live may still have its session, unless a fresh scan shows none
+        return Results.Success(row.Live || !Gone(row) ? Working(row) : null);
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests
@@ -56,7 +57,7 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return CardWaits.Background;
         }
 
-        var seen = snapshot.Current is { } current && proof.Now - current.ObservedAt <= _fresh ? current.Sessions.FirstOrDefault(s => s.LaunchId == launch) : null;
+        var seen = Scanned()?.Sessions.FirstOrDefault(s => Is(s, row));
         if (files.OwnerWaiting(launch) || seen?.State == SessionState.Asking)
         {
             return CardWaits.Asking;
@@ -64,6 +65,13 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
 
         return Person(row, seen) ?? Turn(row, seen);
     }
+
+    private bool Gone(LaunchRow row) => Scanned() is { } current && !current.Sessions.Any(s => Is(s, row));
+
+    private SessionSnapshot? Scanned() => snapshot.Current is { } current && proof.Now - current.ObservedAt <= _fresh ? current : null;
+
+    private static bool Is(ObservedSession session, LaunchRow row) =>
+        session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
     private string? Person(LaunchRow row, ObservedSession? seen)
     {

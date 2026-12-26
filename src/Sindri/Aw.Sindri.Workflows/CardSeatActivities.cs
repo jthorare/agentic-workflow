@@ -17,17 +17,29 @@ internal sealed class CardSeatActivities(ICardStepSeat seat, AgentRuntimeOptions
         ArgumentNullException.ThrowIfNull(node);
         var context = ActivityExecutionContext.Current;
         var cancel = context.CancellationToken;
+        var id = LaunchId.From(launch);
         while (true)
         {
-            var claimed = await seat.Claim(node.Run, LaunchId.From(launch), cancel).ConfigureAwait(false);   // the claim takes the card's lock itself
-            if (claimed.IsError)
+            // why: the cancel of a taken-over wait arrives with a heartbeat, so this wait looks itself and gives the seat back
+            var held = files.TakenOver(id);
+            if (!held)
             {
-                throw new InvalidOperationException($"{claimed.Error.Code}: {claimed.Error.Message}");   // the activity retries
+                var claimed = await seat.Claim(node.Run, id, cancel).ConfigureAwait(false);   // the claim takes the card's lock itself
+                if (claimed.IsError)
+                {
+                    throw new InvalidOperationException($"{claimed.Error.Code}: {claimed.Error.Message}");   // the activity retries
+                }
+
+                held = files.TakenOver(id);
+                if (claimed.Value is null && !held)
+                {
+                    return;
+                }
             }
 
-            if (claimed.Value is null)
+            if (held)
             {
-                return;
+                seat.Release(id);
             }
 
             context.Heartbeat();   // why: a serve that died is noticed by the missing heartbeat, and the next one waits on
