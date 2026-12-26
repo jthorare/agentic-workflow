@@ -105,16 +105,7 @@ public sealed class PhoneTerminalKeyRowTests
         row.Offset = new Vector(by > 0 ? row.Extent.Width : 0, 0);
         Dispatcher.UIThread.RunJobs();
         var before = row.Offset.X;
-        var from = Middle(keys[start], window);
-
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(by * step / 20d, 0));
-        }
-
-        window.TouchEnd(finger, from + new Point(by, 0));
-        Dispatcher.UIThread.RunJobs();
+        await Fingers.Swipe(window, row, Middle(keys[start], window), new Vector(by, 0));
 
         Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}"));
         Assert.Empty(_terminals.Sent);
