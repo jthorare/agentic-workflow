@@ -2,6 +2,7 @@
 
 Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
 **New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read and the board's session list hold the agents that a card's own session links started.
+**New in version 10, for work (a column's skill, issue 6782):** 1 - "The skill of a column": the in-process call, its two ports, the refusals `SND-WAKE-018` and `-019`, the outcome `cancelled`.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
@@ -105,6 +106,41 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-BOARD-003` | 403 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
+
+### The skill of a column
+
+`IColumnSkills.Send(ColumnSkill)` in `Core/Boards` (issue 6782, F4). Only Sindri's own code calls it. There is no HTTP, MCP or command line form, and a request from outside with `source: column` gets `SND-WAKE-012`.
+
+| Field | Rule |
+|---|---|
+| `Card` | the card that entered the column |
+| `Skill` | `name` or `plugin:name`, exact case |
+| `Input` | `None`, `Pull` (the number of the primary pull request), `Ticket` (the card's issue key, as stored), `Branch` (the card's branch link) or `Path` |
+| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
+| `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
+
+It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting: the same key starts again, and a later agent of the card gets the line typed, never inside its first message.
+
+The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
+
+| Code | When |
+|---|---|
+| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
+| `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it |
+
+A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
+
+**What F9 must do.** Nothing else shows a refusal or a failed start. F9 shows `SND-WAKE-018`, `-019` and a `cancelled` answer on the card. After a start that failed, F9 sends the same key again.
+
+**What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.
+
+**When a skill is installed.** By exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
+
+1. Claude Code's config folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`; a sandboxed agent: Sindri's agent home).
+2. `.claude` of the agent's worktree, or of the repo's checkout for a card with no agent.
+3. A plugin that `plugins/installed_plugins.json` lists and `enabledPlugins` of the settings turns on. Its skill runs as `plugin:name` and as `name`.
+
+A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
 
 ### The block `board_card_wake`
 

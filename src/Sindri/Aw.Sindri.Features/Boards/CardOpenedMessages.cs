@@ -20,7 +20,8 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
                 return tie.Error;
             }
 
-            if (tie.Value is not { Carried: true } carried)
+            // why: no later opening takes a column's line along, so the one of a failed start is typed to the card's next agent
+            if (tie.Value is not { Carried: true } carried || (carried.Unstarted && wake.Source == CardColumnLines.Source))
             {
                 rest.Add(wake);
                 continue;

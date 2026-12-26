@@ -38,6 +38,10 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<(bool Started, bool Resumed, string? Launch)>> Began(CardWake wake, CancellationToken cancellationToken) =>
         first is null ? (false, false, null) : await first.Began(wake, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>Whether a first start was ever asked for this message.</summary>
+    internal async ValueTask<Result<bool>> Requested(CardWake wake, CancellationToken cancellationToken) =>
+        first is null ? false : await first.Requested(wake, cancellationToken).ConfigureAwait(false);
+
     /// <summary>Whether the start a message asked for failed or was never asked, so the same call may start the next one.</summary>
     internal async ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken)
     {
