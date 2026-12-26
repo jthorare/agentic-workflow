@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
@@ -11,7 +12,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -20,6 +21,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class CardBranchPullsTests
 {
     private const string Checkout = "/repos/api";
+    private const string Web = "/repos/web";
     private const string Opened = "/repos/.aw/sindri-open-LCH-00000000000000000000000000000007";
 
     private static readonly PullRepo _repo = new("github.com", "acme", "api");
@@ -29,6 +31,7 @@ public sealed class CardBranchPullsTests
     private readonly FakePullRequests _forge = new(["github.com"]);
     private readonly Tips _tips = new();
     private readonly Launches _launches = new();
+    private readonly Sink _log = new();
     private CardGateRig _rig = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -123,6 +126,55 @@ public sealed class CardBranchPullsTests
         await Tick();
 
         Assert.Equal("To Do", (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
+    public async Task The_pull_request_the_publish_step_opened_is_found_without_a_link_to_its_branch()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        _ = Open("sindri/" + card.Value);
+
+        await Tick();
+
+        Assert.Equal("acme/api#1", (await _rig.Row(card)).PrimaryPr);
+    }
+
+    [Theory]
+    [InlineData("release", "release")]
+    [InlineData("main", "develop")]
+    [InlineData("release", "main")]
+    public async Task The_default_branch_and_a_shared_branch_never_give_a_card_a_pull_request(string usual, string head)
+    {
+        var card = await Card("a", branch: head);
+        _forge.DefaultBranches[_repo] = usual;
+        _ = Open(head);
+
+        await Tick();
+
+        Assert.Null((await _rig.Row(card)).PrimaryPr);
+    }
+
+    [Fact]
+    public async Task A_repo_that_turns_Sindri_away_is_said_once_and_the_other_repos_go_on()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var second = await _rig.Card("b");
+        var other = await _rig.Card("c");
+        _rig.H.Boards.Profile(new RepoEntry("api", Checkout), new RepoEntry("web", Web));
+        _ = _rig.H.Boards.Tree.Checkout(Web, "git@github.com:acme/web.git");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(second, BoardCardLinkKind.Branch, "acme/api:wf/other/work"), Token)).Value;
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(other, BoardCardLinkKind.Branch, "acme/web:wf/web/work"), Token)).Value;
+        _ = Open("wf/build/work");
+        _ = Open("wf/other/work");
+        var web = _forge.Add(new PullRepo("github.com", "acme", "web"), "wf/web/work", _sha);
+        web.OpenedAt = _rig.H.Boards.Slice.Clock.GetUtcNow();
+        _forge.GetFailuresByRepo["acme/api"] = SindriErrors.ForgeRepoRefused.With("403");
+
+        await Tick();
+
+        Assert.Null((await _rig.Row(card)).PrimaryPr);
+        Assert.Equal("acme/web#1", (await _rig.Row(other)).PrimaryPr);
+        _ = Assert.Single(_log.Lines, static l => l.Contains("acme/api", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -234,8 +286,8 @@ public sealed class CardBranchPullsTests
         var views = _rig.H.Boards.Views.Views;
         var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
         var pulls = new CardBranchPulls(
-            views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge, slice.Clock), _rig.Gate,
-            new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), NullLogger<CardBranchPulls>.Instance);
+            views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo).Put(Web, new PullRepo("github.com", "acme", "web")), _forge, slice.Clock), _rig.Gate,
+            new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), _log);
         var ran = await pulls.Run(Token);
         Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
         await _rig.H.Boards.CatchUp();
@@ -259,6 +311,18 @@ public sealed class CardBranchPullsTests
         public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => cards.SetRemoved(archiving, cancellationToken);
 
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) => cards.Get(card, cancellationToken);
+    }
+
+    private sealed class Sink : ILogger<CardBranchPulls>
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Lines.Add(formatter(state, exception));
     }
 
     private sealed class Tips : IBranchTips
