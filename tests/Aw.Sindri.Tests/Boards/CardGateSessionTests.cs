@@ -199,6 +199,7 @@ public sealed class CardGateSessionTests
     public async Task A_run_a_cards_own_agent_starts_is_bound_to_its_card()
     {
         var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
         var card = await rig.Card("a");
         _launches.Record(A.FirstLaunchId, run: null);
         _launches.Tie(A.FirstLaunchId, card);
@@ -214,6 +215,7 @@ public sealed class CardGateSessionTests
     public async Task A_cards_own_agent_cannot_start_a_run_for_another_card()
     {
         var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
         var own = await rig.Card("a");
         var other = await rig.Card("b");
         _launches.Record(A.FirstLaunchId, run: null);
@@ -231,6 +233,7 @@ public sealed class CardGateSessionTests
     public async Task A_hands_off_or_removed_card_refuses_the_run_its_own_agent_starts(bool handsOff)
     {
         var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
         var card = await rig.Card("a");
         _launches.Record(A.FirstLaunchId, run: null);
         _launches.Tie(A.FirstLaunchId, card);
@@ -244,6 +247,37 @@ public sealed class CardGateSessionTests
 
         Assert.Equal(SindriErrors.CardHandsOff.Code, run.Error.Code);
         Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_re_run_another_cards_run()
+    {
+        var rig = await CardGateRig.Start();
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        var source = await Ended(rig, other, 1);
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, again.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_re_run_by_a_cards_own_agent_takes_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        var source = await Ended(rig, card: null, 1);
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
     }
 
     private static IDisposable Session(CardGateRig rig) => rig.H.Boards.Slice.Callers.Enter(A.Caller().Launched().Build());
