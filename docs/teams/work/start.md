@@ -1,13 +1,13 @@
 # Start here: the work team
 
-You lead the **work** team on the owner's work computer. You build boards, cards, the card's Mate, setup screens, Home, Reviews and Linear. Two other teams, linux and mac, build the rest. You own your list until it is done.
+You lead the **work** team on the owner's work computer. You build the card's terminal and its agent first, then columns and boards ("What to build, in this order" below). Setup screens, Home, Reviews and Linear are yours too, and they wait. Two other teams, linux and mac, build the rest. You own your list until it is done.
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the checkout (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main-builds`, or `<remote>/main` as long as that branch doesn't exist. Start as many as memory allows. There is no other limit.
+- A helper is a named subagent in the background, with its own worktree. In the checkout (step 0 below): `sindri worktree create <branch> --base <remote>/main-builds --json` (it prints the path), or `<remote>/main` as long as that branch doesn't exist. Start as many helpers as memory allows. If the command refuses with `SND-WT-005`, the session holds too many worktrees: release one that is finished (`sindri worktree remove <worktreeId>`) and try again.
 - Its brief holds the card file, the branch, the worktree, and "run to the end, ask nobody". It also says: push nothing and post nothing, commit in your worktree, write each text for GitHub to a file, and report both. Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. The skill files of the checkout count, also when the installed ones are older. **Until W1 is on main and installed here, only you push and post.** After each built piece the builder commits and reports. You run the check, a second agent reads, then you push and post, several pieces at once if you like.
 - **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. A card with a counterpart in Clawban is ported by [the porting rule](../protocol.md#porting-from-clawban).
@@ -28,7 +28,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
    Then read this page again if it changed. Nobody edits in the main folder of the checkout. Run `git pull --ff-only` again after each merge. `<remote>` on these pages is the remote with the address `github.com/jthorare/agentic-workflow`. The merge hook reads its exception from that remote's `main` as it was fetched last.
 
-   Helpers work in worktrees of the checkout, at the path that `worktree-path.sh` prints. A path such as `scripts/…` or `docs/…` starts in the checkout, and `prs/…` and `mockups/…` are in its `docs/teams/work/`.
+   Helpers work in worktrees of the checkout, at the path that `sindri worktree create` prints. A path such as `scripts/…` or `docs/…` starts in the checkout, and `prs/…` and `mockups/…` are in its `docs/teams/work/`.
 1. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
 2. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 3. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
@@ -77,8 +77,8 @@ A new name goes in as soon as it turns up. Neither the names nor how many there 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
 1. Read, in this order: [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:work`.
-3. Open the **installed Sindri** and use it as [own-sindri.md](../own-sindri.md) says. The owner's private work board is in it too: touch only the board of this repo. If main does not build, write `broken` on State of main.
-4. Comment `Team: work | claim` on [the shared board issue](https://github.com/jthorare/agentic-workflow/issues/6028).
+3. Read [One flow](https://github.com/jthorare/agentic-workflow/issues/6774) to its end. Then open the **installed Sindri** and use it as [own-sindri.md](../own-sindri.md) says. The owner's private work board is in it too: touch only the board of this repo. If main does not build, write `broken` on State of main.
+4. Comment `Team: work | claim` on [Start on a card starts its agent](https://github.com/jthorare/agentic-workflow/issues/6086), for F1 and F8. Name both branches.
 
 ## Read the owner's board without touching it
 
@@ -127,9 +127,21 @@ END
 
 ## What to build, in this order
 
-**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) decides what comes first** (owner decision, 2026-12-25). The list below is the older plan. Take a card from it only when the flow needs it.
+**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) decides what comes first** (owner decision, 2026-12-25). Its numbers, `F1` to `F23`, are not the numbers of the pages in `prs/`. Your handoff note names the design packet with one page for each, on this computer.
 
-1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.** Beside it, with a helper: your contracts ([contracts-first.md](../contracts-first.md)).
+1. **F1 and F8, and nothing else until both are on main:** Start and Resume in the card's side rail. One helper builds the server part, from the local commit `51987165a8`. The tip of `work/start-joined` holds the message box: don't push it. One helper builds the rail. They work at the same time. Resume then works after a session that you ended, or that hit its limit. A session that Sindri ended as idle comes back only with F2, which is linux's.
+2. **Install that build** ([own-sindri.md](../own-sindri.md)), after the owner's yes for this restart. When linux is gone (protocol, section 9), nobody writes `good`. Then a green unit and integration run of yours on that exact commit takes its place. Prove it on a real card: start, type, end the session yourself, resume, go on in the same conversation.
+3. **Then work through cards.** If linux is gone and F2 isn't on main, build F2 first: without it, a card loses its terminal after 2 idle minutes. Make one card for each open F number of yours on this repo's board. Press Start on it, and do the work in its terminal. Until W1 is installed, the card's agent commits, and you push and post. That agent doesn't read this page, so the notes of each card say it: "Commit in your worktree. Push nothing and post nothing. Write each text for GitHub to a file." A fault that sends you to another app goes before any new feature.
+4. F17, F20, F22 and F23, all at the same time. Then F9, F10, F12, F6, F18 and F21, until one real card reaches a merge.
+5. After that merge: F11, F13, F14, then F15 and F16.
+
+**The terminal in the side rail is the chat** (owner decision). It is the agent's real session, as on the Rex wall. Build no message box under it, no bubbles and no view-only pane. The owner had such a box removed (#5956).
+
+### The older plan
+
+Take a card from here only if one of the F numbers can't go on without it.
+
+1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. Beside it, with a helper: your contracts ([contracts-first.md](../contracts-first.md)).
 2. In the installed Sindri, on the board of this repo, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. They wake agents that push, so on your board for this repo they wait for W1 too. Ask the owner once, in your session: may the team switch them on for the owner's board, and is `event-pr-conflict` paused there? Don't wait. Leave both as they are until an answer comes, and go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. On the board of this repo, `event-pr-conflict` stays off until `prs/pr-08.md` is on main (#6050).
 3. Beside step 1, with helpers: first `prs/pr-15.md`, because it counts the first two weekly numbers. Then `prs/pr-00.md`, five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
 4. The other cards in the order of your design. `prs/pr-21.md` and `prs/pr-30.md` wait for nothing. The first part of `prs/pr-11.md` waits for nothing either, and comes before you switch on a workflow that merges. The look of the app is approved too (#6076). The owner approved every picture in `mockups/` on 2026-12-23. Where two differ, the plain columns of 17 win. `prs/pr-28.md`, `prs/pr-36.md`, `prs/pr-39.md` and `prs/pr-40.md` still need a picture. The row of a waiting message in `prs/pr-10.md` does too. So does any other new screen without a picture there. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8). Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
