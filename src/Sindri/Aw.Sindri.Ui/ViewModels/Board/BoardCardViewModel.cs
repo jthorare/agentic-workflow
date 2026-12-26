@@ -15,7 +15,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
-        nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
+        nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
@@ -106,7 +106,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool IsHandsOff { get; private set => Set(ref field, value); }
 
     /// <summary>True while this card is open in the right Card Detail Panel.</summary>
-    public bool IsSelected { get; set => Set(ref field, value); }
+    public bool IsSelected
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsNoteOnBoard));
+        }
+    }
 
     /// <summary>The tracker issue the card stands for, or empty.</summary>
     public string IssueKey { get; private set => Set(ref field, value); } = string.Empty;
@@ -175,9 +183,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
             RaiseComputed();
         }
     }
-
-    /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
-    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !ShowsPr && !IsStarting;
 
     /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
     private bool TmuxBacked { get; set; }
@@ -268,6 +273,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(HasNote));
+            OnChanged(nameof(ShowsNoteOnBoard));
         }
     } = string.Empty;
 
@@ -279,16 +285,4 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Detail panel heading for pull requests.</summary>
     public string PullRequestsHeadText => Labels.BoardPullRequestsHead(ShowsPr ? 1 : 0);
-
-    /// <summary>Detail panel agent status pill word.</summary>
-    public string DetailAgentStatus =>
-        _status is not null ? StatusWord
-        : IsFailed ? "Failed"
-        : IsWaiting ? "Waiting"
-        : IsSessionOnly ? (IsActive ? "Running" : "Idle")
-        : IsActive ? "Working"
-        : IsPrMerged ? "Merged"
-        : IsDoneColumn ? "Done"
-        : HasPr ? "PR open"
-        : "Idle";
 }

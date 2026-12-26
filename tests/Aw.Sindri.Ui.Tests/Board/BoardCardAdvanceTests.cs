@@ -32,7 +32,7 @@ public sealed class BoardCardAdvanceTests
     private static BoardCardView Served(string? state, string column = "In Review")
     {
         var pr = state switch { "open" => BoardSamples.Pr(42), "draft" => BoardSamples.Pr(42, draft: true), _ => null };
-        var card = BoardSamples.Card("crd_1", column, "Rate limit the export", pr);
+        var card = BoardSamples.Card("crd_1", column, "Rate limit the export", pr, sessions: 1);
         return card with
         {
             Card = card.Card with { PrimaryPr = state is null ? null : "acme/app#42" },

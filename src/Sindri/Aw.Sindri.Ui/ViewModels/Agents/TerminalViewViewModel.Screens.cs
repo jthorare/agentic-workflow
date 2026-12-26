@@ -146,7 +146,7 @@ internal sealed partial class TerminalViewViewModel
         Target = target;
         (_armedUntil, ControlLine, ActNote) = (null, string.Empty, string.Empty);
         State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
-        Side = TerminalSide.List;
+        (Side, _sideBeforeGone) = (TerminalSide.List, null);
         Rows = [];
         IsDimmed = false;
         IsReadOnly = false;
