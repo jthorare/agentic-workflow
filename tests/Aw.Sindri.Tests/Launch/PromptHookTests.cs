@@ -84,6 +84,8 @@ public sealed class PromptHookTests : IDisposable
     [Theory]
     [InlineData("""{"prompt":"/prChampion 42"}""")]
     [InlineData("""{"session_id":"s", "prompt": "/prChampion 42"}""")]
+    // the shape a real Claude Code 2.1.358 window sent for a typed skill line, and for one given as the first argument
+    [InlineData("""{"session_id":"s","transcript_path":"t","cwd":"c","hook_event_name":"UserPromptSubmit","prompt":"/prChampion 42"}""")]
     public async Task The_line_sindri_typed_itself_is_not_the_owners(string stdin)
     {
         _ = Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));

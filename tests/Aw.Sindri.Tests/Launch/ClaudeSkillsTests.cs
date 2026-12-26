@@ -27,12 +27,18 @@ public sealed class ClaudeSkillsTests : IDisposable
     [InlineData("off", false)]
     [InlineData("tool:off", false)]
     [InlineData("missing", false)]
+    [InlineData("shown", true)]
+    [InlineData("hidden", false)]
+    [InlineData("hiddencommand", false)]
     public void A_skill_is_installed_when_a_folder_claude_code_loads_holds_it_by_exact_name(string skill, bool installed)
     {
         Write(Config, "skills/prChampion/SKILL.md", "# x");
         Write(Project, ".claude/skills/local/SKILL.md", "# x");
         Write(Project, ".claude/skills/folder/SKILL.md", "---\nname: renamed\n---\n");
         Write(Config, "commands/older.md", "# x");
+        Write(Config, "skills/shown/SKILL.md", "---\nuser-invocable: true\n---\n");
+        Write(Config, "skills/hidden/SKILL.md", "---\ndescription: x\nuser-invocable: false\n---\n");
+        Write(Config, "commands/hiddencommand.md", "---\nuser-invocable: false\n---\n");
         Write(_root, "plugins/tool/skills/plug/SKILL.md", "# x");
         Write(_root, "plugins/off/skills/off/SKILL.md", "# x");
         Write(Config, "plugins/installed_plugins.json", """{"version":2,"plugins":{"tool@market":[{"installPath":"ROOT/plugins/tool"}],"off@market":[{"installPath":"ROOT/plugins/off"}]}}"""
