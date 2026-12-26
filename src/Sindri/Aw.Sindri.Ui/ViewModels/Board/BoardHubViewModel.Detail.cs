@@ -160,6 +160,7 @@ internal sealed partial class BoardHubViewModel
         if (SelectedCard is { } leaving)
         {
             _ = SaveDetails(leaving, CancellationToken.None);
+            leaving.SeatSession = null;
         }
 
         SelectedCard?.IsSelected = false;
@@ -189,7 +190,7 @@ internal sealed partial class BoardHubViewModel
         PeekCard = card;
         var canStream = CanStreamPeek(card);
         PeekTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Look);
-        DrawLastPicture(PeekTerminal, canStream ? card.PrimarySessionId : null, DrawPeekFrame);
+        DrawLastPicture(PeekTerminal, canStream ? card.RunningSessionId : null, DrawPeekFrame);
         if (canStream)
         {
             StartPeekSession(card);
@@ -199,11 +200,11 @@ internal sealed partial class BoardHubViewModel
     }
 
     private bool CanStreamPeek(BoardCardViewModel card) =>
-        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.PrimarySessionId);
+        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.RunningSessionId);
 
     private static TerminalTarget BuildPeekTarget(BoardCardViewModel card, bool canStream)
     {
-        var key = card.PrimarySessionId ?? card.RexBlock ?? card.Id;
+        var key = card.RunningSessionId ?? card.RexBlock ?? card.Id;
         var reason = canStream ? string.Empty
             : card.RexBlock is { Length: > 0 } block ? $"Rex block {block} has no tmux terminal stream — use Open in Rex to focus it."
             : "Live terminal stream unavailable — use Open in Rex to attach.";
@@ -212,7 +213,7 @@ internal sealed partial class BoardHubViewModel
             Key = key,
             Name = card.DisplayHeading,
             Kind = TerminalKind.Listed,
-            SocketKind = card.PrimarySessionId is not null ? "tmux" : "rex",
+            SocketKind = card.RunningSessionId is not null ? "tmux" : "rex",
             RexBlock = card.RexBlock ?? string.Empty,
             CanAttach = canStream,
             CantAttachReason = reason,
