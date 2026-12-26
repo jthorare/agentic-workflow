@@ -338,7 +338,7 @@ MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one ca
 
 **Inputs.** A workflow declares them on its `manual` step: `"config": {"inputs": {"pr": "number", "note": "string?"}}`. The types are `string`, `number`, `boolean`, `object`, `array` and `any`, and `?` marks one that may be left out. The steps read them as `{{trigger.payload.pr}}`. A call with a wrong or missing name, or a wrong type, is `SND-GRAPH-148` before anything starts, and the message names the allowed inputs. A workflow that declares none takes none. `workflow_run` does not check the declaration. A Sindri from before this field reports a config finding on a `manual` step that has it.
 
-**One run for each `requestId`** (1 to 128 characters). The run's trigger keeps it as `call.requestId`, so it holds after a restart. The same id again waits for that run and starts nothing, also when the workflow changed or was turned off since. The same id with another workflow or other inputs is `SND-GRAPH-147`. Ids are shared by all callers, so make yours specific, for example `card-12-review-1`. A busy `one-per-workflow` workflow is `SND-GRAPH-149`: nothing started, and the same id may try again.
+**One run for each `requestId`** (1 to 128 characters). The run's trigger keeps it as `call.requestId`, so it holds after a restart. The same id again waits for that run and starts nothing, also when the workflow changed or was turned off since. The same id with another workflow or other inputs is `SND-GRAPH-147`. Ids are shared by all callers, so make yours specific, for example `card-12-review-1`: another caller with the same id, workflow and inputs gets that run and its result. A busy `one-per-workflow` workflow is `SND-GRAPH-149`: nothing started, and the same id may try again.
 
 **The answer** is `{run, status, result, error}`, with `asks` or `outcome` when they apply.
 
@@ -346,10 +346,10 @@ MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one ca
 |---|---|
 | `succeeded` | The run ended well. `outcome` is set when its `run_outcome` step says the work was not done. |
 | `failed` | The run failed or was cancelled. `error` says why. |
-| `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. Call again with the same id after the answer. |
+| `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. Call again with the same id after the answer, not at once: while the question is open, a repeated call answers `asks` at once. |
 | `running` | The wait is over and the run goes on, or it waits in the queue. Call again with the same id. |
 
-**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object. When the only output of that node is named `result`, as for a `code` node, the answer is that value itself. A node with several outputs, or one with another name, gives its outputs object.
+**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object. When the only output of that node is named `result`, as for a `code` node, the answer is that value itself. A node with several outputs, or one with another name, gives its outputs object. A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
 
 A check is a `code` node at the end of the graph. This body answers `result.passed` and `result.reason`:
 
@@ -357,11 +357,10 @@ A check is a `code` node at the end of the graph. This body answers `result.pass
 var errors = input!["errors"]!.GetValue<int>();
 return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" };
 ```
- A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
 
 `waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
 
-**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run started by a session of a card-bound run also has `launchCard`.
+**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card. A card's own agent, started from the card, has none.
 
 ### The recovery of a step (teams seam 4)
 

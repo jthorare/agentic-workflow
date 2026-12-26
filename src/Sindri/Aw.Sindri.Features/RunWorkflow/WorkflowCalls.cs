@@ -13,12 +13,14 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// </summary>
 internal readonly record struct WorkflowCalls(IWorkflowStore Workflows, IWorkflowRunStore Runs)
 {
-    // why: the lookup of a request id and the start of its run are one step, so two calls at once start one run; Sindri is one process (the lease)
-    private static readonly SemaphoreSlim _one = new(1, 1);
+    // why: the lookup of a request id and the start of its run are one step, so two calls at once start one run; Sindri is one process (the lease).
+    // One of 32 locks by the id, so a slow start holds up few other calls
+    private static readonly SemaphoreSlim[] _locks = [.. Enumerable.Range(0, 32).Select(static _ => new SemaphoreSlim(1, 1))];
 
     internal async ValueTask<Result<RunWorkflowResponse>> Once(CallRequestId id, RunWorkflowRequest request, Func<ValueTask<Result<RunWorkflowResponse>>> start, CancellationToken cancellationToken)
     {
-        await _one.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var one = _locks[(uint)StringComparer.Ordinal.GetHashCode(id.Value) % (uint)_locks.Length];
+        await one.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var earlier = await Runs.ByRequest(id, cancellationToken).ConfigureAwait(false);
@@ -31,7 +33,7 @@ internal readonly record struct WorkflowCalls(IWorkflowStore Workflows, IWorkflo
         }
         finally
         {
-            _ = _one.Release();
+            _ = one.Release();
         }
     }
 
