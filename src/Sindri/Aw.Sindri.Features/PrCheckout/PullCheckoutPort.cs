@@ -80,8 +80,16 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
                 : $"name one pull request in 'pull': the card has {string.Join(", ", listed.Value)}");
     }
 
-    private PullCheckout Found(PullView view, string repo, IReadOnlyList<string> files) =>
-        new(view.Link, repo, view.HeadSha, view.Base, Short(view.Title, MaxTitle), Short(view.Body ?? string.Empty, MaxText), [.. files.Take(MaxFiles)], Math.Max(0, files.Count - MaxFiles));
+    private PullCheckout Found(PullView view, string repo, IReadOnlyList<PrFile> files)
+    {
+        var (title, text) = (Short(view.Title, MaxTitle), Short(view.Body ?? string.Empty, MaxText));
+        List<PrFile> listed = [.. files.Take(MaxFiles)];
+        // why twice for the paths: each may be in 'files' and again in 'unread'
+        var room = Math.Max(0, PrDiff.OutputRoom - PrDiff.Stored(title) - PrDiff.Stored(text) - (2 * listed.Sum(static f => PrDiff.Stored(f.Path) + 1)));
+        // why before the cut to size: redacting can change a length; a file that can't fit is left out whole and is not worth scrubbing
+        var (diff, unread, size) = PrDiff.Fit([.. listed.Select(f => f.Diff.Length > room ? f : f with { Diff = scrubber.Scrub(f.Diff) })], room);
+        return new(view.Link, repo, view.HeadSha, view.Base, title, text, [.. listed.Select(static f => f.Path)], files.Count - listed.Count, diff, unread, size, room);
+    }
 
     private string Short(string text, int most)
     {

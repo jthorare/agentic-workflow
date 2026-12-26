@@ -48,7 +48,9 @@ public sealed partial class PromptBlock
     // why: the CLI's exit code is checked before the text is read: a non-zero exit (a usage limit, a crash) is the model call failing, so there is nothing to repair and no second ask
     private async ValueTask<Result<string>> AskChecked(BlockContext context, string prompt, CancellationToken cancellationToken)
     {
-        var answered = await model.Answer(prompt, cancellationToken).ConfigureAwait(false);
+        // why the raw config: a reference must not be able to turn the limit off
+        var noTools = context.RawConfig["noTools"] is JsonValue flag && flag.TryGetValue<bool>(out var set) && set;
+        var answered = await (noTools ? model.AnswerWithoutTools(prompt, cancellationToken) : model.Answer(prompt, cancellationToken)).ConfigureAwait(false);
         if (answered.IsError)
         {
             return answered.Error;

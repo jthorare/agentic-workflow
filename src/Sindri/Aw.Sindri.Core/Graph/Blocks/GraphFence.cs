@@ -186,6 +186,17 @@ public static partial class GraphFence
             return Done(new ModelAnswer("{}"));
         }
 
+        public ValueTask<Result<ModelAnswer>> AnswerWithoutTools(string prompt, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.AnswerWithoutTools(prompt, cancellationToken);
+            }
+
+            GraphTestRecorder.Record("model not run");
+            return Done(new ModelAnswer("{}"));
+        }
+
         public string Untrusted(string source, string text) => live.Untrusted(source, text);
     }
 

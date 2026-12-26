@@ -25,15 +25,20 @@ public sealed class PrReviewBlocksTests
         _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
     }
 
-    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string read = """["src/a.cs"]""", int unlisted = 0)
+    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000)
     {
-        var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["review.verdict"] = verdict, ["review.findings"] = JsonNode.Parse(findings) };
+        var config = new JsonObject
         {
-            ["review.verdict"] = verdict,
-            ["review.findings"] = JsonNode.Parse(findings),
-            ["review.read"] = JsonNode.Parse(read),
+            ["pull"] = "https://github.com/acme/app/pull/1",
+            ["head"] = "sha1",
+            ["files"] = new JsonArray("src/a.cs", "src/b.cs"),
+            ["unlisted"] = unlisted,
+            ["unread"] = JsonNode.Parse(unread),
+            ["diffSize"] = diffSize,
+            ["diffCap"] = diffCap,
+            ["reviewer"] = "review",
         };
-        var config = new JsonObject { ["pull"] = "https://github.com/acme/app/pull/1", ["head"] = "sha1", ["files"] = new JsonArray("src/a.cs"), ["unlisted"] = unlisted, ["reviewer"] = "review" };
         var context = BlockFakes.Context(config) with { Resolve = static _ => null, Peek = reference => reviewer.GetValueOrDefault(reference) };
         return await new PrReviewReportBlock(_pulls, new Mask()).Execute(context, TestContext.Current.CancellationToken);
     }
@@ -84,25 +89,44 @@ public sealed class PrReviewBlocksTests
     }
 
     [Theory]
-    [InlineData(null, """["src/a.cs"]""", 0, "couldNotTell")]
-    [InlineData("looks fine to me", """["src/a.cs"]""", 0, "couldNotTell")]
-    [InlineData("pass", "[]", 0, "couldNotTell")]
-    [InlineData("pass", """["src/a.cs"]""", 2, "couldNotTell")]
-    [InlineData("needsChanges", "[]", 0, "needsChanges")]
-    [InlineData("pass", """["src/a.cs"]""", 0, "pass")]
-    public async Task Something_not_read_is_never_a_pass(string? said, string read, int unlisted, string verdict)
+    [InlineData(null, "[]", 0, "couldNotTell")]
+    [InlineData("looks fine to me", "[]", 0, "couldNotTell")]
+    [InlineData("pass", """["src/b.cs"]""", 0, "couldNotTell")]
+    [InlineData("pass", "[]", 2, "couldNotTell")]
+    [InlineData("needsChanges", """["src/b.cs"]""", 0, "needsChanges")]
+    [InlineData("pass", "[]", 0, "pass")]
+    public async Task Something_not_read_is_never_a_pass(string? said, string unread, int unlisted, string verdict)
     {
-        var result = ResultOf(await Report(said, "[]", read, unlisted));
+        var result = ResultOf(await Report(said, "[]", unread, unlisted));
 
         Assert.Equal(verdict, result["verdict"]!.GetValue<string>());
     }
 
     [Fact]
-    public async Task A_reviewer_that_ran_out_of_time_leaves_every_file_unread()
+    public async Task A_diff_that_is_too_big_says_how_big_and_what_fits_and_names_the_files()
+    {
+        var result = ResultOf(await Report("pass", "[]", """["src/b.cs"]""", diffSize: 182_000, diffCap: 55_000));
+
+        Assert.Equal("""["src/b.cs"]""", result["unread"]!.ToJsonString());
+        Assert.Contains("182000 characters of it and at most 55000 fit", result["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("src/made-up.cs", "[]")]
+    [InlineData("src/b.cs", """["src/b.cs"]""")]
+    public async Task A_path_that_was_not_in_the_diff_is_not_repeated(string path, string unread)
+    {
+        var result = ResultOf(await Report("needsChanges", $$"""[{"path":"{{path}}","line":3,"text":"t"}]""", unread));
+
+        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_step_that_gave_no_answer_leaves_every_file_unread()
     {
         var result = ResultOf(await Report(verdict: null, "[]"));
 
-        Assert.Equal("""["src/a.cs"]""", result["unread"]!.ToJsonString());
+        Assert.Equal("""["src/a.cs","src/b.cs"]""", result["unread"]!.ToJsonString());
     }
 
     [Theory]
@@ -110,7 +134,7 @@ public sealed class PrReviewBlocksTests
     [InlineData(null, null)]
     public async Task The_head_block_asks_for_the_pull_request_that_is_named_or_for_the_cards(string? named, string? asked)
     {
-        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main", "t", "d", ["src/a.cs"], 0));
+        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main", "t", "d", ["src/a.cs"], 0, "the diff", [], 8, 1000));
         var config = new JsonObject();
         if (named is not null)
         {
@@ -120,6 +144,7 @@ public sealed class PrReviewBlocksTests
         var done = await new PrHeadBlock(port).Execute(BlockFakes.Context(config) with { Resolve = static _ => null }, TestContext.Current.CancellationToken);
 
         Assert.Equal(asked, port.Asked);
+        Assert.Equal("the diff", done.Value.Outputs["diff"]!.GetValue<string>());
         Assert.Equal(("app", "sha1", "main"), (done.Value.Outputs["repo"]!.GetValue<string>(), done.Value.Outputs["head"]!.GetValue<string>(), done.Value.Outputs["base"]!.GetValue<string>()));
     }
 

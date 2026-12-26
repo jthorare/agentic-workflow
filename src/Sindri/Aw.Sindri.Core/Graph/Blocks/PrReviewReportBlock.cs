@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Forge;
@@ -7,7 +8,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'pr_review_report' block (issue 6774, F7): makes the one result of a review from what the reviewing agent reported: the verdict, the findings in one shape with secrets redacted,
-/// the changed files it did not read, and whether the pull request's head moved meanwhile. An agent that failed or ran out of time, or left a file unread, is never a 'pass'. It only reads the forge.
+/// the changed files the model was not shown, and whether the pull request's head moved meanwhile. An agent that failed or ran out of time, or left a file unread, is never a 'pass'. It only reads the forge.
 /// </summary>
 /// <param name="pulls">Reads the head as it is now.</param>
 /// <param name="scrubber">Redacts the findings' text.</param>
@@ -17,7 +18,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     public const string TypeName = "pr_review_report";
 
     private const int MaxFindings = 30;
-    private const int MaxUnread = 100;
+    private const int MaxUnread = 300;
     private const string CouldNotTell = "couldNotTell";
     private const string NeedsChanges = "needsChanges";
     private const string Pass = "pass";
@@ -44,11 +45,14 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         new("head", BlockFieldType.Text, Caption: "Reviewed commit"),
         new("files", BlockFieldType.Text, Caption: "Changed files"),
         new("unlisted", BlockFieldType.Text, Required: false, Caption: "Changed files not listed"),
+        new("unread", BlockFieldType.Text, Required: false, Caption: "Changed files left out of the diff"),
+        new("diffSize", BlockFieldType.Text, Required: false, Caption: "Size of the whole diff"),
+        new("diffCap", BlockFieldType.Text, Required: false, Caption: "Room for the diff"),
         new("reviewer", BlockFieldType.Text, Caption: "Reviewing step"),
     ]);
 
     /// <inheritdoc />
-    public string Example => """{"pull":"{{head.pull}}","head":"{{head.head}}","files":"{{head.files}}","unlisted":"{{head.unlisted}}","reviewer":"review"}""";
+    public string Example => """{"pull":"{{head.pull}}","head":"{{head.head}}","files":"{{head.files}}","unlisted":"{{head.unlisted}}","unread":"{{head.unread}}","diffSize":"{{head.diffSize}}","diffCap":"{{head.diffCap}}","reviewer":"review"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
@@ -85,13 +89,14 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     {
         var reviewer = ConfigValues.Text(context.Config["reviewer"]);
         var said = ConfigValues.Text(context.Peek(reviewer + ".verdict"));
-        var seen = Texts(context.Peek(reviewer + ".read")).ToHashSet(StringComparer.Ordinal);
-        var unread = Texts(context.Config["files"]).Where(f => said is null || !seen.Contains(f)).ToList();
+        var files = Texts(context.Config["files"]).ToList();
+        var left = Texts(context.Config["unread"]).ToHashSet(StringComparer.Ordinal);
+        var shown = files.Where(f => !left.Contains(f)).ToHashSet(StringComparer.Ordinal);
+        var unread = said is null ? files : [.. files.Where(left.Contains)];
         var reported = context.Peek(reviewer + ".findings") as JsonArray;
-        var findings = (reported ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
-        var unlisted = ConfigValues.Text(context.Config["unlisted"]);
-        var whole = unread.Count == 0 && (unlisted is null || string.Equals(unlisted, "0", StringComparison.Ordinal));
-        var (verdict, reason) = Verdict(said, findings, readable: reported is not null && findings.Count == reported.Count, whole);
+        var findings = (reported ?? []).OfType<JsonObject>().Select(f => Finding(f, shown)).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
+        var missed = Missed(context.Config, left.Count);
+        var (verdict, reason) = Verdict(said, findings, readable: reported is not null && findings.Count == reported.Count, missed);
         return new JsonObject
         {
             ["verdict"] = verdict,
@@ -102,15 +107,33 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         };
     }
 
-    // why: a model says the verdict, so a 'pass' stands only when nothing speaks against it
-    private static (string Verdict, string? Reason) Verdict(string? said, List<(int Rank, JsonObject Node)> findings, bool readable, bool whole) => said switch
+    // What of the change the model did not see, in words; null when it saw all of it
+    private static string? Missed(JsonObject config, int left)
     {
-        null => (CouldNotTell, "the review step gave no report: it failed or ran out of time"),
+        var unlisted = ConfigValues.Text(config["unlisted"]) is { } more && !string.Equals(more, "0", StringComparison.Ordinal) ? more : null;
+        if (left == 0 && unlisted is null)
+        {
+            return null;
+        }
+
+        var (size, cap) = (Number(config["diffSize"]), Number(config["diffCap"]));
+        var why = size > cap
+            ? string.Create(CultureInfo.InvariantCulture, $"the diff is too big: {size} characters of it and at most {cap} fit, so {left} changed files were not read")
+            : string.Create(CultureInfo.InvariantCulture, $"{left} changed files were not read: they are binary or have no text diff");
+        return unlisted is null ? why : $"{why}; {unlisted} more files past the first 300 are not listed";
+    }
+
+    private static long Number(JsonNode? node) => long.TryParse(ConfigValues.Text(node), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+    // why: a model says the verdict, so a 'pass' stands only when nothing speaks against it
+    private static (string Verdict, string? Reason) Verdict(string? said, List<(int Rank, JsonObject Node)> findings, bool readable, string? missed) => said switch
+    {
+        null => (CouldNotTell, "the review step gave no answer: it failed or ran out of time"),
         NeedsChanges => (NeedsChanges, null),
-        CouldNotTell => (CouldNotTell, "the reviewer could not tell"),
+        CouldNotTell => (CouldNotTell, missed ?? "the reviewer could not tell"),
         Pass when findings.Exists(static f => f.Rank < 2) => (NeedsChanges, null),
         Pass when !readable => (CouldNotTell, "the reviewer's findings could not be read"),
-        Pass when !whole => (CouldNotTell, "some changed files were not read"),
+        Pass when missed is not null => (CouldNotTell, missed),
         Pass => (Pass, null),
         _ => (CouldNotTell, "the reviewer's verdict is none of pass, needsChanges and couldNotTell"),
     };
@@ -118,7 +141,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     private static IEnumerable<string> Texts(JsonNode? list) => (list as JsonArray ?? []).Select(ConfigValues.Text).OfType<string>();
 
     // why: a model wrote it: only these four fields go out, in one shape, and an entry without text says nothing
-    private (int Rank, JsonObject Node)? Finding(JsonObject found)
+    private (int Rank, JsonObject Node)? Finding(JsonObject found, HashSet<string> shown)
     {
         if (ConfigValues.Text(found["text"]) is not { Length: > 0 } text)
         {
@@ -127,10 +150,11 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
 
         var severity = ConfigValues.Text(found["severity"]);
         var rank = severity switch { "blocking" => 0, "suggestion" => 2, _ => 1 };
+        var path = ConfigValues.Text(found["path"]) is { } named && shown.Contains(named) ? named : null;   // why: a path the model was not shown is made up
         var node = new JsonObject
         {
-            ["path"] = ConfigValues.Text(found["path"]) is { Length: > 0 } path ? Short(path, MaxPathCharacters) : null,
-            ["line"] = found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : null,
+            ["path"] = path,
+            ["line"] = path is not null && found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : null,
             ["severity"] = rank switch { 0 => "blocking", 2 => "suggestion", _ => "issue" },
             ["text"] = Short(text, MaxTextCharacters),
         };

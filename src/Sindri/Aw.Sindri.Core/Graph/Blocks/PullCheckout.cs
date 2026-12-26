@@ -9,4 +9,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Text">The pull request's description, redacted and cut.</param>
 /// <param name="Files">The files the head changes against the base.</param>
 /// <param name="Unlisted">Changed files past the ones in <paramref name="Files"/>.</param>
-public sealed record PullCheckout(string Pull, string Repo, string Head, string Base, string Title, string Text, IReadOnlyList<string> Files, int Unlisted);
+/// <param name="Diff">The diff of the files that fit, redacted.</param>
+/// <param name="Unread">The files of <paramref name="Files"/> whose change is not in <paramref name="Diff"/>.</param>
+/// <param name="DiffSize">The stored size of the whole text diff of <paramref name="Files"/>.</param>
+/// <param name="DiffCap">The stored size the diff had room for.</param>
+public sealed record PullCheckout(string Pull, string Repo, string Head, string Base, string Title, string Text, IReadOnlyList<string> Files, int Unlisted, string Diff, IReadOnlyList<string> Unread, int DiffSize, int DiffCap);

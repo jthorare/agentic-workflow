@@ -23,6 +23,10 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
         ["text"] = "string",
         ["files"] = "array",
         ["unlisted"] = "number",
+        ["diff"] = "string",
+        ["unread"] = "array",
+        ["diffSize"] = "number",
+        ["diffCap"] = "number",
     });
 
     /// <inheritdoc />
@@ -68,6 +72,10 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
                 ["text"] = found.Value.Text,
                 ["files"] = new JsonArray([.. found.Value.Files.Select(static f => (JsonNode?)f)]),
                 ["unlisted"] = found.Value.Unlisted,
+                ["diff"] = found.Value.Diff,
+                ["unread"] = new JsonArray([.. found.Value.Unread.Select(static f => (JsonNode?)f)]),
+                ["diffSize"] = found.Value.DiffSize,
+                ["diffCap"] = found.Value.DiffCap,
             });
     }
 }

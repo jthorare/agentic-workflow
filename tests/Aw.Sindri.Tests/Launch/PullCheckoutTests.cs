@@ -71,6 +71,8 @@ public sealed class PullCheckoutTests : IDisposable
 
         Assert.Equal(("https://github.com/acme/app/pull/1", "app", _head, "main", 0), (found.Value.Pull, found.Value.Repo, found.Value.Head, found.Value.Base, found.Value.Unlisted));
         Assert.Equal(["change"], found.Value.Files, StringComparer.Ordinal);
+        Assert.Contains("+change", found.Value.Diff, StringComparison.Ordinal);
+        Assert.Empty(found.Value.Unread);
         Assert.Equal((_head, _base, before), (Git(_checkout, "rev-parse", _head + "^{commit}"), Git(_checkout, "rev-parse", "origin/main"), Git(_checkout, "rev-parse", "HEAD")));
     }
 

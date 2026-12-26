@@ -33485,8 +33485,8 @@ static Aw.Sindri.Core.Forge.CheckExcerpt.operator ==(Aw.Sindri.Core.Forge.CheckE
 Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerpt!
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Graph.Blocks.PullCheckout
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base, string! Title, string! Text, System.Collections.Generic.IReadOnlyList<string!>! Files, int Unlisted) -> void
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base, string! Title, string! Text, System.Collections.Generic.IReadOnlyList<string!>! Files, int Unlisted, string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int DiffSize, int DiffCap) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted, string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int DiffSize, int DiffCap) -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.init -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Repo.get -> string!
@@ -33511,4 +33511,33 @@ static Aw.Sindri.Core.Graph.Blocks.PullCheckout.operator !=(Aw.Sindri.Core.Graph
 static Aw.Sindri.Core.Graph.Blocks.PullCheckout.operator ==(Aw.Sindri.Core.Graph.Blocks.PullCheckout? left, Aw.Sindri.Core.Graph.Blocks.PullCheckout? right) -> bool
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.PullCheckout!
 Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort.Fetch(string? pull, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.PullCheckout!>!>
-Aw.Sindri.Core.Launch.IPrHead.Fetch(string! repoPath, int number, string! commit, string! baseBranch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
+Aw.Sindri.Core.Launch.IPrHead.Fetch(string! repoPath, int number, string! commit, string! baseBranch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.PrFile!>!>!>
+const Aw.Sindri.Core.Graph.Blocks.PrDiff.OutputRoom = 62000 -> int
+Aw.Sindri.Core.Graph.Blocks.PrDiff
+static Aw.Sindri.Core.Graph.Blocks.PrDiff.Fit(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.PrFile!>! files, int room) -> (string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int Size)
+static Aw.Sindri.Core.Graph.Blocks.PrDiff.Stored(string! text) -> int
+Aw.Sindri.Core.Graph.Blocks.IGraphModelPort.AnswerWithoutTools(string! prompt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.ModelAnswer!>!>
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Diff.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Diff.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Unread.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.DiffSize.get -> int
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.DiffSize.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.DiffCap.get -> int
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.DiffCap.init -> void
+Aw.Sindri.Core.Launch.PrFile
+Aw.Sindri.Core.Launch.PrFile.<Clone>$() -> Aw.Sindri.Core.Launch.PrFile!
+Aw.Sindri.Core.Launch.PrFile.Deconstruct(out string! Path, out string! Diff, out bool Binary) -> void
+Aw.Sindri.Core.Launch.PrFile.Equals(Aw.Sindri.Core.Launch.PrFile? other) -> bool
+Aw.Sindri.Core.Launch.PrFile.PrFile(string! Path, string! Diff, bool Binary = false) -> void
+Aw.Sindri.Core.Launch.PrFile.Binary.get -> bool
+Aw.Sindri.Core.Launch.PrFile.Binary.init -> void
+Aw.Sindri.Core.Launch.PrFile.Diff.get -> string!
+Aw.Sindri.Core.Launch.PrFile.Diff.init -> void
+Aw.Sindri.Core.Launch.PrFile.Path.get -> string!
+Aw.Sindri.Core.Launch.PrFile.Path.init -> void
+override Aw.Sindri.Core.Launch.PrFile.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launch.PrFile.GetHashCode() -> int
+override Aw.Sindri.Core.Launch.PrFile.ToString() -> string!
+static Aw.Sindri.Core.Launch.PrFile.operator ==(Aw.Sindri.Core.Launch.PrFile? left, Aw.Sindri.Core.Launch.PrFile? right) -> bool
+static Aw.Sindri.Core.Launch.PrFile.operator !=(Aw.Sindri.Core.Launch.PrFile? left, Aw.Sindri.Core.Launch.PrFile? right) -> bool

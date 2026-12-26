@@ -20,5 +20,5 @@ public interface IPrHead
     /// <param name="baseBranch">The base branch; after the call 'origin/&lt;base&gt;' is current.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>The files the commit changes against 'origin/&lt;base&gt;'; SND-SKILL-008 when origin can't be read or no longer has the commit.</returns>
-    public ValueTask<Result<IReadOnlyList<string>>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken);
+    public ValueTask<Result<IReadOnlyList<PrFile>>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken);
 }

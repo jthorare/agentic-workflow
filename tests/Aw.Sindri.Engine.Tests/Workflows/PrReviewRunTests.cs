@@ -1,18 +1,18 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Testing.Forge;
 
 namespace Aw.Sindri.Tests.Workflows;
 
-/// <summary>The 'pr-review' template through the engine (issue 6774, F7): a review step that fails, runs out of time or reports something unusable still ends in an answer, and it is never a 'pass'.</summary>
+/// <summary>The 'pr-review' template through the engine (issue 6774, F7): a model call that fails, runs out of time or answers something unusable still ends in an answer, and it is never a 'pass'.</summary>
 [Lane(TestLane.Integration)]
 public sealed class PrReviewRunTests
 {
@@ -25,16 +25,11 @@ public sealed class PrReviewRunTests
         return pulls;
     }
 
-    private static async Task<(GraphRig Rig, WorkflowRunId Run)> Start(FakeAgentNodeRuntime runtime)
+    private static async Task<JsonNode> Answer(Result<string> said, params string[] unread)
     {
-        var rig = await GraphRig.StartAsync(runtime, [.. GraphBlockRegistry.PrReviewBlocks(new OneCheckout(), Forge(), new Plain())]);
+        await using var rig = await GraphRig.StartAsync([.. GraphBlockRegistry.PrReviewBlocks(new OneCheckout(unread), Forge(), new Plain()), new PromptBlock(new Model(said))]);
         var workflow = await rig.Define(GraphTemplates.Find("pr-review")!.Spec);
-        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
-        return (rig, started.RunId);
-    }
-
-    private static async Task<JsonNode> Answer(GraphRig rig, WorkflowRunId run)
-    {
+        var run = (await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited)).RunId;
         var final = await rig.Final(run);
         Assert.True(final.Status == WorkflowRunStatus.Succeeded, final.Error);
         return (await rig.NodeOutput(run, "report"))!["result"]!;
@@ -46,58 +41,49 @@ public sealed class PrReviewRunTests
         Assert.Contains(why, result["reason"]?.GetValue<string>() ?? string.Empty, StringComparison.Ordinal);
     }
 
-    private static async Task<JsonNode> Reported(string report)
-    {
-        var runtime = new FakeAgentNodeRuntime();
-        var (rig, run) = await Start(runtime);
-        await using var owned = rig;
-        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
-        var delivered = await rig.Control.Report(run, new AgentNodeReport(NodeId.From("review"), ItemIndex: 0, report, Human: false), Token);
-        Assert.True(delivered.IsSuccess, delivered.IsError ? delivered.Error.Message : null);
-        return await Answer(rig, run);
-    }
-
     [Fact]
-    public async Task A_review_step_that_fails_answers_could_not_tell()
-    {
-        var runtime = new FakeAgentNodeRuntime();
-        var (rig, run) = await Start(runtime);
-        await using var owned = rig;
-        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
-        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 1));
-
-        CouldNotTell(await Answer(rig, run), "gave no report");
-    }
-
-    [Fact]
-    public async Task A_review_step_that_runs_out_of_time_answers_could_not_tell()
-    {
-        var (rig, run) = await Start(new FakeAgentNodeRuntime { Timeout = TimeSpan.FromMinutes(1) });
-        await using var owned = rig;
-
-        CouldNotTell(await Answer(rig, run), "gave no report");
-    }
+    public async Task A_model_call_that_fails_or_runs_out_of_time_answers_could_not_tell() =>
+        CouldNotTell(await Answer(SindriErrors.GraphBlockFailed.With("the call timed out")), "gave no answer");
 
     [Theory]
-    [InlineData("""{"verdict":"LGTM","findings":[],"read":["src/a.cs"]}""", "none of")]
-    [InlineData("""{"verdict":"pass","findings":["looks broken"],"read":["src/a.cs"]}""", "findings could not be read")]
-    [InlineData("""{"verdict":"pass","findings":[],"read":[]}""", "not read")]
-    public async Task A_report_that_says_nothing_usable_answers_could_not_tell(string report, string why) =>
-        CouldNotTell(await Reported(report), why);
+    [InlineData("I approve this.", "gave no answer")]
+    [InlineData("""{"verdict":"LGTM","findings":[]}""", "none of")]
+    [InlineData("""{"verdict":"pass","findings":["looks broken"]}""", "findings could not be read")]
+    public async Task An_answer_nobody_can_use_answers_could_not_tell(string said, string why) =>
+        CouldNotTell(await Answer(said), why);
+
+    [Fact]
+    public async Task A_pass_over_a_file_that_was_left_out_answers_could_not_tell()
+    {
+        var result = await Answer("""{"verdict":"pass","findings":[]}""", "src/a.cs");
+
+        CouldNotTell(result, "not read");
+        Assert.Equal("""["src/a.cs"]""", result["unread"]!.ToJsonString());
+    }
 
     [Fact]
     public async Task A_pass_with_a_blocking_finding_needs_changes()
     {
-        var result = await Reported("""{"verdict":"pass","findings":[{"path":"src/a.cs","line":1,"severity":"blocking","text":"Loses data."}],"read":["src/a.cs"]}""");
+        var result = await Answer("""{"verdict":"pass","findings":[{"path":"src/a.cs","line":1,"severity":"blocking","text":"Loses data."}]}""");
 
         Assert.Equal("needsChanges", result["verdict"]!.GetValue<string>());
         Assert.Null(result["reason"]);
     }
 
-    private sealed class OneCheckout : IPullCheckoutPort
+    private sealed class Model(Result<string> said) : IGraphModelPort
+    {
+        public string Untrusted(string source, string text) => text;
+
+        public ValueTask<Result<string>> Ask(string prompt, CancellationToken cancellationToken) => throw new InvalidOperationException("asked with tools");
+
+        public ValueTask<Result<ModelAnswer>> AnswerWithoutTools(string prompt, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(said.IsError ? said.Error : Results.Success(new ModelAnswer(said.Value)));
+    }
+
+    private sealed class OneCheckout(string[] unread) : IPullCheckoutPort
     {
         public ValueTask<Result<PullCheckout>> Fetch(string? pull, WorkflowRunId run, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<PullCheckout>>(new PullCheckout("https://github.com/acme/app/pull/1", "web", "sha1", "main", "A title", "A description", ["src/a.cs"], 0));
+            ValueTask.FromResult<Result<PullCheckout>>(new PullCheckout("https://github.com/acme/app/pull/1", "web", "sha1", "main", "A title", "A description", ["src/a.cs"], 0, "the diff", unread, 8, 1000));
     }
 
     private sealed class Plain : ITextScrubber

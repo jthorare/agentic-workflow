@@ -24,6 +24,13 @@ public interface IGraphModelPort
         return asked.IsError ? asked.Error : new ModelAnswer(asked.Value);
     }
 
+    /// <summary>Like <see cref="Answer"/>, asking only a model that runs with no tools, for a prompt that holds a stranger's text. The default refuses, so a port that can't promise it never falls back to one with tools.</summary>
+    /// <param name="prompt">The interpolated prompt.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The answer, or why no model without tools could give one.</returns>
+    public ValueTask<Result<ModelAnswer>> AnswerWithoutTools(string prompt, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<ModelAnswer>>(SindriErrors.GraphBlockFailed.With("this build can't ask a model without tools"));
+
     /// <summary>Wraps connection text in the untrusted fence the model reads as data.</summary>
     /// <param name="source">Where the text came from: "workflow:trigger", "workflow:item" (a for_each item), "workflow:run" (itemIndex, workflow.*) or "workflow:node:&lt;nodeId&gt;".</param>
     /// <param name="text">The connection text.</param>

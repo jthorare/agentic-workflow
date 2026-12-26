@@ -3574,6 +3574,8 @@ Aw.Context.Core.Models.ModelPurpose.DecisionExtraction = 1 -> Aw.Context.Core.Mo
 Aw.Context.Core.Models.ModelPurpose.Labeling = 0 -> Aw.Context.Core.Models.ModelPurpose
 Aw.Context.Core.Models.ModelPurpose.Rerank = 2 -> Aw.Context.Core.Models.ModelPurpose
 Aw.Context.Core.Models.ModelRequest
+Aw.Context.Core.Models.ModelRequest.NoTools.get -> bool
+Aw.Context.Core.Models.ModelRequest.NoTools.init -> void
 Aw.Context.Core.Models.ModelRequest.<Clone>$() -> Aw.Context.Core.Models.ModelRequest!
 Aw.Context.Core.Models.ModelRequest.Budget.get -> System.TimeSpan
 Aw.Context.Core.Models.ModelRequest.Budget.init -> void
