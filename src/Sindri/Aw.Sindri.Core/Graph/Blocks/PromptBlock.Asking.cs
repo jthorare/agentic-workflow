@@ -50,7 +50,8 @@ public sealed partial class PromptBlock
     {
         // why the raw config: a reference must not be able to turn the limit off
         var noTools = context.RawConfig["noTools"] is JsonValue flag && flag.TryGetValue<bool>(out var set) && set;
-        var answered = await (noTools ? model.AnswerWithoutTools(prompt, cancellationToken) : model.Answer(prompt, cancellationToken)).ConfigureAwait(false);
+        var asking = noTools ? model.AnswerWithoutTools(prompt, cancellationToken) : model.Answer(prompt, cancellationToken);
+        var answered = await asking.ConfigureAwait(false);
         if (answered.IsError)
         {
             return answered.Error;

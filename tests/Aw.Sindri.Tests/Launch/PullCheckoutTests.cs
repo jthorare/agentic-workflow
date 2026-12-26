@@ -57,7 +57,7 @@ public sealed class PullCheckoutTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    private PullCheckoutPort Port(PullRepo origin, params string[] card) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead(), new Card(card), new Plain());
+    private PullCheckoutPort Port(PullRepo origin, params string[] card) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead(), new Card(card), new Mask());
 
     private static ValueTask<Result<PullCheckout>> Fetch(PullCheckoutPort port, string? pull = "https://github.com/acme/app/pull/1") => port.Fetch(pull, WorkflowRunId.From("review@1:1"), Token);
 
@@ -74,6 +74,17 @@ public sealed class PullCheckoutTests : IDisposable
         Assert.Contains("+change", found.Value.Diff, StringComparison.Ordinal);
         Assert.Empty(found.Value.Unread);
         Assert.Equal((_head, _base, before), (Git(_checkout, "rev-parse", _head + "^{commit}"), Git(_checkout, "rev-parse", "origin/main"), Git(_checkout, "rev-parse", "HEAD")));
+    }
+
+    [Fact]
+    public async Task The_title_and_the_description_are_redacted()
+    {
+        var pull = _pulls.Add(_repo, 1, "feat/x", _head);
+        (pull.Title, pull.Body) = ("title hunter2", "text hunter2");
+
+        var found = await Fetch(Port(_repo));
+
+        Assert.Equal(("title ***", "text ***"), (found.Value.Title, found.Value.Text));
     }
 
     [Fact]
@@ -123,9 +134,9 @@ public sealed class PullCheckoutTests : IDisposable
         public ValueTask<Result<IReadOnlyList<string>>> Of(WorkflowRunId run, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(pulls));
     }
 
-    private sealed class Plain : ITextScrubber
+    private sealed class Mask : ITextScrubber
     {
-        public string Scrub(string text) => text;
+        public string Scrub(string text) => text.Replace("hunter2", "***", StringComparison.Ordinal);
     }
 
     private static string Commit(string directory, string message)

@@ -33486,7 +33486,7 @@ Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerp
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Graph.Blocks.PullCheckout
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base, string! Title, string! Text, System.Collections.Generic.IReadOnlyList<string!>! Files, int Unlisted, string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int DiffSize, int DiffCap) -> void
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted, string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int DiffSize, int DiffCap) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted, out string! Diff, out System.Collections.Generic.IReadOnlyList<string!>! Unread, out int DiffSize, out int DiffCap) -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.init -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Repo.get -> string!
