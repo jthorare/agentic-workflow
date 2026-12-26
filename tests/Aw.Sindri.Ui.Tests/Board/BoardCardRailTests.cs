@@ -396,6 +396,43 @@ public sealed class BoardCardRailTests
     private void There() => (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([Ready, Screen], null, true);
 
     [Fact]
+    public Task A_column_cards_start_starts_its_agent_and_opens_its_terminal() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        Settle(window);
+        Answer("started", Session);
+        Assert.Equal(Labels.RailStart, card.PrimaryQuickActionLabel);
+
+        await card.RunPrimaryQuickActionAsync(Token);
+        await Until(window, () => _connector.Connected.Count == 1);
+        await hub.PressRail(Token);
+
+        Assert.Same(card, hub.SelectedCard);
+        Assert.True(hub.ShowDetailChat);
+        Assert.Equal("To Do", card.Column);
+        _ = Assert.Single(_server.Woken);
+    });
+
+    [Fact]
+    public Task The_ended_rail_has_one_resume_and_none_in_its_header() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+
+        Assert.False(Named<Button>(panel, "DetailQuickActionButton").IsEffectivelyVisible);
+        Assert.Equal(Labels.RailResume, hub.SelectedCard!.PrimaryQuickActionLabel);
+    });
+
+    [Fact]
+    public Task A_start_in_the_reply_history_draws_no_blank_line() => OnRail(Over, frame: null, async (hub, _, _) =>
+    {
+        _server.CardReplies = new CardReplyDetailView(Replies: [new CardReplyRowView("human:owner", string.Empty, BoardSamples.Noon, "r1")]);
+        await hub.LoadReplies(Token);
+
+        Assert.Equal((false, string.Empty), (hub.HasReplyHistory, hub.ReplyHistoryText));
+    });
+
+    [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
         _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
@@ -50,13 +49,6 @@ internal sealed partial class BoardHubViewModel
             }
         }
     }
-
-    /// <summary>Delivered replies, oldest first.</summary>
-    public string ReplyHistoryText => string.Join(Environment.NewLine, (_replyDetail?.Replies ?? []).Reverse().Select(static r => string.Create(CultureInfo.InvariantCulture,
-        $"{r.At.ToLocalTime():HH:mm}  {(r.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(r.Caller))}: {BoardText.Clean(r.Text)}")));
-
-    /// <summary>True when there is history to show.</summary>
-    public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>The replies that wait for the card's agent, in the order they go in.</summary>
     public IReadOnlyList<CardReplyWaitingRow> WaitingReplies => [.. (_replyDetail?.Reply?.Waiting ?? []).Select(static w => new CardReplyWaitingRow(w.ReplyId,

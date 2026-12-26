@@ -36,19 +36,11 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>True while the rail's empty terminal has its own Start, so the panel's header offers no second one.</summary>
-    public bool RailOffersStart
-    {
-        get;
-        set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(ShowPanelPrimary));
-        }
-    }
+    /// <summary>True when the panel's header shows the primary Quick Action: never Start or Resume, which the rail has.</summary>
+    public bool ShowPanelPrimary => HasPrimaryQuickAction && PrimaryQuickAction?.Kind != BoardCardQuickActionKind.Wake;
 
-    /// <summary>True when the panel's header shows the primary Quick Action.</summary>
-    public bool ShowPanelPrimary => HasPrimaryQuickAction && !(RailOffersStart && PrimaryQuickAction?.Kind == BoardCardQuickActionKind.MoveToColumn);
+    /// <summary>True while a session, a Rex block or a run's agent is on the card.</summary>
+    internal bool HasAgent => SessionCount > 0 || CanOpenInRex || IsRunChipRunning || IsRunChipWaiting;
 
     /// <summary>True when the card in its column shows the note: not while the panel beside it shows the same words.</summary>
     public bool ShowsNoteOnBoard => HasNote && !IsSelected;

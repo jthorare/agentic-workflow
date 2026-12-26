@@ -166,7 +166,6 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        card.RailOffersStart = ShowDetailChat && ShowRailEmpty && ShowRailButton;
         card.ConversationLost = ConversationLost;
         var known = KnownEnded(card);
         if (known == true)

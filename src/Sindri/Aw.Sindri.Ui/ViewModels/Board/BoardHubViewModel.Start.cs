@@ -27,6 +27,13 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
+        // why: a Start pressed on the column card opens the card, so its terminal is where the agent appears
+        if (!ReferenceEquals(SelectedCard, card))
+        {
+            SelectCard(card);
+        }
+
+        ShowDetailChatTab();
         var body = StartRequest(card.Id);
         _tabAtPress = _showDetailProperties;
         _pressSeat = string.Equals(_replyCard, card.Id, StringComparison.Ordinal) ? (_replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session) : (-1, null);

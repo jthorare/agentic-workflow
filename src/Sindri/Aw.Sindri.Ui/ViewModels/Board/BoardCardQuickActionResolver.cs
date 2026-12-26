@@ -29,8 +29,8 @@ internal static class BoardCardQuickActionResolver
         if (card.AgentEnded)
         {
             return card.ConversationLost
-                ? new BoardCardQuickAction(BoardCardQuickActionKind.ResumeAgent, Labels.RailStart, Labels.RailLostBody)
-                : new BoardCardQuickAction(BoardCardQuickActionKind.ResumeAgent, Labels.RailResume, Labels.RailResumeBody);
+                ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailLostBody)
+                : new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailResume, Labels.RailResumeBody);
         }
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
@@ -43,12 +43,24 @@ internal static class BoardCardQuickActionResolver
             var col when IsDrafts(col) => ResolveDraftsPrimary(boundSlug, context, nextColumn),
             var col when IsInReview(col) => ResolveInReviewPrimary(boundSlug, context, nextColumn),
             var col when BoardColumnViewModel.IsDoneName(col) => ResolveDonePrimary(card, boundSlug, context),
-            _ => boundSlug.Length > 0 ? RunAction("Run", boundSlug) : nextColumn is not null ? MoveAction($"Advance → {nextColumn}", nextColumn) : null,
+            _ => boundSlug.Length > 0 ? RunAction("Run", boundSlug) : nextColumn is not null ? MoveAction($"Move to {nextColumn}", nextColumn) : null,
         };
 
         // why: the question is what moves the work on, so no move stands in front of it (issue 6351); the menu keeps them
-        return card.HasWaitingQuestion && primary?.Kind == BoardCardQuickActionKind.MoveToColumn ? null : primary;
+        if (card.HasWaitingQuestion)
+        {
+            return primary?.Kind == BoardCardQuickActionKind.MoveToColumn ? null : primary;
+        }
+
+        return OffersStart(card, primary)
+            ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailStartBody)
+            : primary;
     }
+
+    // why: a card with no agent is started before anybody moves it; a button that only moves never says Start (issue 6086)
+    private static bool OffersStart(BoardCardViewModel card, BoardCardQuickAction? primary) =>
+        primary?.Kind is null or BoardCardQuickActionKind.MoveToColumn && !card.HasAgent && !card.IsPrOnly && !card.IsSessionOnly
+        && !card.IsPrMerged && !BoardColumnViewModel.IsDoneName(card.Column);
 
     /// <summary>Resolves the secondary dropdown menu actions for a stored card.</summary>
     /// <param name="card">The board card.</param>
@@ -76,28 +88,28 @@ internal static class BoardCardQuickActionResolver
         boundSlug.Length > 0
             ? RunAction("Start Design", boundSlug)
             : nextColumn is not null
-                ? MoveAction($"Start → {nextColumn}", nextColumn)
+                ? MoveAction($"Move to {nextColumn}", nextColumn)
                 : null;
 
     private static BoardCardQuickAction? ResolveTodoPrimary(string boundSlug, string? nextColumn) =>
         boundSlug.Length > 0
             ? RunAction("Design", boundSlug)
             : nextColumn is not null
-                ? MoveAction($"Start → {nextColumn}", nextColumn)
+                ? MoveAction($"Move to {nextColumn}", nextColumn)
                 : null;
 
     private static BoardCardQuickAction? ResolveInProgressPrimary(string boundSlug, string? nextColumn) =>
         boundSlug.Length > 0
             ? RunAction("Build", boundSlug)
             : nextColumn is not null
-                ? MoveAction($"Move to {nextColumn} →", nextColumn)
+                ? MoveAction($"Move to {nextColumn}", nextColumn)
                 : null;
 
     private static BoardCardQuickAction? ResolveDraftsPrimary(string boundSlug, BoardCardQuickActionContext context, string? nextColumn)
     {
         if (nextColumn is not null)
         {
-            return MoveAction($"Advance → {nextColumn}", nextColumn);
+            return MoveAction($"Move to {nextColumn}", nextColumn);
         }
 
         if (boundSlug.Length > 0)
@@ -114,7 +126,7 @@ internal static class BoardCardQuickActionResolver
     {
         if (nextColumn is not null)
         {
-            return MoveAction($"Advance → {nextColumn}", nextColumn);
+            return MoveAction($"Move to {nextColumn}", nextColumn);
         }
 
         if (boundSlug.Length > 0)
@@ -149,7 +161,7 @@ internal static class BoardCardQuickActionResolver
     {
         if (NextColumn(column, columns) is { } target && !string.Equals(target, column, StringComparison.OrdinalIgnoreCase))
         {
-            items.Add(MoveAction($"Advance → {target}", target));
+            items.Add(MoveAction($"Move to {target}", target));
         }
     }
 

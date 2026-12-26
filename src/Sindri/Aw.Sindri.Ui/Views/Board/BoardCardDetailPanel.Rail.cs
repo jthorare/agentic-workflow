@@ -37,7 +37,8 @@ internal sealed partial class BoardCardDetailPanel
     // why: only while the keys are where they were at the press, or nowhere: a person who types elsewhere by now keeps typing there
     private void TakeKeys()
     {
-        if (Focused is not { } now || ReferenceEquals(now, _pressedFrom))
+        // a Start on the column card opened the card with the keys still on that button
+        if (Focused is not { } now || ReferenceEquals(now, _pressedFrom) || ReferenceEquals(now, _openedFrom))
         {
             _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
         }
