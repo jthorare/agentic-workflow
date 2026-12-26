@@ -38,7 +38,7 @@ public sealed class PhoneTerminalFitTests
         await Until(() => scroll.Offset.Y > 0 && Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
         var clear = scroll.Bounds.Height - pane.TranslatePoint(new Point(0, pane.Bounds.Height), scroll)!.Value.Y;
 
-        Assert.True(clear >= 3, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
+        Assert.True(clear >= 3.9, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
         FrameFile.Save(window, "phone-terminal-last-row");
         window.Close();
     });
