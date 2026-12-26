@@ -221,6 +221,22 @@ public sealed class BoardStartedAgentTests
     }
 
     [Fact]
+    public async Task A_started_agent_has_a_pane_on_its_boards_rex_wall()
+    {
+        await Start();
+        await Running(_first);
+        await _h.Boards.CatchUp();
+        var tmux = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/tmux-1/default", "default", LaunchSessionName.For(_first), "%1") };
+        Publish(Seen("ses-1", _first, SessionState.Running) with { Host = tmux });
+        var collector = new BoardWallCollector(
+            _h.Boards.Views.Views, _snapshot, new FakeFleetStates(), _h.Boards.Slice.Profiles, started: new CardLaunchNames(_h.Boards.Views.Views, _h.Boards.Slice.Clock));
+
+        var plan = (await collector.Collect(BoardCardsHarness.Work, rebuild: false, Token)).Value!;
+
+        Assert.Equal([Agent + "/ses-1"], plan.TmuxPanes.Select(static p => p.Target), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task The_boards_session_list_holds_a_started_agent()
     {
         await Start();
