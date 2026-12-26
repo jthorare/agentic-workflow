@@ -216,7 +216,7 @@ public sealed class WorkflowPushApprovalTests
     {
         public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view ?? throw new InvalidOperationException("Unexpected forge lookup for " + link)));
 
-        public ValueTask<Result<Aw.Sindri.Core.Forge.CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => throw new NotSupportedException();
 
