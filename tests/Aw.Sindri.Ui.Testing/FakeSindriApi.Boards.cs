@@ -275,6 +275,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>The bodies <see cref="AddBoardCard"/> was sent, in order.</summary>
     internal List<AddBoardCardBody> AddedCards { get; } = [];
 
+    /// <summary>When set, <see cref="AddBoardCard"/> answers this stored card, as the server does for a pasted key of a card it has.</summary>
+    internal BoardCardRowView? AddedIs { get; set; }
+
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -299,7 +302,7 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
-            return Held(call, UpsertFakeCard(body));
+            return Held(call, AddedIs is { } stored ? new BoardCardChangedResult(stored) : UpsertFakeCard(body));
         }
     }
 
