@@ -179,7 +179,7 @@ public sealed partial class GitHubForgeTests
     [Fact]
     public async Task GetPull_reads_the_pull_its_check_runs_and_the_latest_review_decision()
     {
-        const string pull = """{"html_url":"https://github.com/acme/widgets/pull/7","title":"T","state":"open","draft":false,"merged":false,"mergeable":true,"user":{"login":"ada"},"base":{"ref":"main","sha":"b","repo":{"full_name":"acme/widgets","default_branch":"main"}},"head":{"ref":"feature","sha":"abc123","repo":{"full_name":"acme/widgets"}}}""";
+        const string pull = """{"html_url":"https://github.com/acme/widgets/pull/7","title":"T","created_at":"2026-12-01T09:00:00Z","state":"open","draft":false,"merged":false,"mergeable":true,"user":{"login":"ada"},"base":{"ref":"main","sha":"b","repo":{"full_name":"acme/widgets","default_branch":"main"}},"head":{"ref":"feature","sha":"abc123","repo":{"full_name":"acme/widgets"}}}""";
         const string runs = """{"check_runs":[{"id":1,"name":"build","status":"completed","conclusion":"success"},{"id":2,"name":"lint","status":"completed","conclusion":"failure"}]}""";
         const string reviews = """[{"state":"APPROVED","user":{"login":"bob"}},{"state":"CHANGES_REQUESTED","user":{"login":"bob"}}]""";
         var http = new StubHandler()
@@ -193,6 +193,7 @@ public sealed partial class GitHubForgeTests
         var snapshot = result.Value;
         Assert.Equal(PullStatus.Open, snapshot.Status);
         Assert.Equal("ada", snapshot.Author);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), snapshot.OpenedAt);
         Assert.Equal("feature", snapshot.Head.Ref);
         Assert.False(snapshot.Head.Fork);
         Assert.True(snapshot.Base.IsDefault);

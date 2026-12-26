@@ -16,7 +16,7 @@ internal static class CardWakeSentences
     /// <summary>The reply state with the card's queue in it.</summary>
     internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)
     {
-        var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && Id(w, out _))
+        var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && w.Payload.Length > 0 && Id(w, out _))
             .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
         var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
         var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);

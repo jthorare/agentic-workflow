@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -33,7 +34,7 @@ public sealed partial class CardReplyServiceTests
         Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
         var again = await waker.Handle(Wake(First), Token);
 
-        Assert.Equal(("queued", _launch.Value, "step"), (queued.Value.Outcome, queued.Value.Launch, queued.Value.Occupant));
+        Assert.Equal(("queued", _launch.Value, "mate"), (queued.Value.Outcome, queued.Value.Launch, queued.Value.Occupant));
         Assert.Equal("delivered", again.Value.Outcome);
         Assert.Equal([Line], w.Terminal.Sent);
     }
@@ -242,6 +243,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
+    [Fact]
+    public async Task Take_back_and_delivery_at_once_do_one_of_them()
+    {
+        var w = await World.Start(_home.Path);
+        for (var i = 0; i < 100; i++)
+        {
+            var id = string.Create(CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{i:d12}");
+            await w.Keep(id);
+
+            var take = Task.Run(async () => await w.Wakes.Take(_card, ownerOnly: false, Token), Token);
+            var cancel = Task.Run(async () => await w.Wakes.Cancel(id, Token), Token);
+            var (taken, cancelled) = (await take, await cancel);
+
+            Assert.True((taken.Value is null) == cancelled.IsSuccess, string.Create(CultureInfo.InvariantCulture, $"round {i}: the message was delivered and taken back, or neither"));
+            _ = await w.Wakes.Settle(id, proven: true, Token);
+        }
+    }
+
     private static CallerContext Caller(string who) => who switch
     {
         "session" => A.Caller().Launched(_launch.Value).Build(),
@@ -258,7 +277,7 @@ public sealed partial class CardReplyServiceTests
     {
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: handsOff, Version: 1, KnownInstants.Epoch));
-        var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber());
+        var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber(), new CardAgentStarts(new CardAgentResume(new OneLaunch(), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock)), w.Wakes, new PassThroughScrubber()));
         return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 

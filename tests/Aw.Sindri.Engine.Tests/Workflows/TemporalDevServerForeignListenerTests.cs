@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflows;
@@ -34,7 +33,9 @@ public sealed class TemporalDevServerForeignListenerTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         await using var foreign = await FakeFrontend.Start(operatorServed: false);   // answers DescribeNamespace, says unimplemented to the operator service
         await using var real = await FakeFrontend.Start(operatorServed: true);       // stands for the server of the second attempt
-        var picks = new Queue<int>([foreign.Port, FreePort(), FreePort(), real.Port, FreePort(), FreePort()]);
+        var given = new HashSet<int> { foreign.Port, real.Port };
+        int Free() => PortPicks.Distinct(given, PortPicks.FreePort);   // a repeat would be asked for again and shift the second attempt onto the wrong picks (#6786)
+        var picks = new Queue<int>([foreign.Port, Free(), Free(), real.Port, Free(), Free()]);
         var server = new TemporalDevServer(ChildEnvironment.Start, picks.Dequeue);
         var start = new TemporalServerStart(FakeServerScript(foreign.Port), _home.Path);
 
@@ -56,13 +57,6 @@ public sealed class TemporalDevServerForeignListenerTests : IDisposable
         var script = Path.Combine(_home.Path, "fake-temporal.sh");
         var ran = Path.Combine(_home.Path, "ran");
         return ExecutableScript.Write(script, string.Create(CultureInfo.InvariantCulture, $"if [ -e '{ran}' ]; then exec sleep 60; fi\n: > '{ran}'\nsleep 1\necho 'listen tcp 127.0.0.1:{lostPort}: bind: address already in use'\nexit 1\n"));
-    }
-
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private sealed class FakeFrontend : IAsyncDisposable

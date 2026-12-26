@@ -21,6 +21,7 @@ internal sealed partial class BoardCardViewModel
         _worktrees = card.Worktrees ?? [];
         (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
+        ForgetEndOnceRunning();
     }
 
     /// <summary>Draws a PR-only card as it is served now, in place like a stored one.</summary>
@@ -199,12 +200,6 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The popover's link button.</summary>
     public string OpenLinkText => Labels.BoardOpenOnGithub;
 
-    /// <summary>The Start button label.</summary>
-    public string StartText => Labels.BoardStartCard;
-
-    /// <summary>The Start button accessible name.</summary>
-    public string StartName => Labels.BoardStartCardName;
-
     /// <summary>The Peek button label.</summary>
     public string PeekText => Labels.BoardPeek;
 
@@ -255,7 +250,8 @@ internal sealed partial class BoardCardViewModel
 
     private void AddSessionChips(List<BoardChip> chips)
     {
-        var (label, tone) = IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
+        var (label, tone) = SaysEnded ? (Labels.BoardSessionEnded, BoardTone.Neutral)
+            : IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
             : IsActive ? (Labels.BoardSessionRunning, BoardTone.Running)
             : (Labels.BoardSessionIdle, BoardTone.Neutral);
         chips.Add(new BoardChip(label, tone));

@@ -86,8 +86,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
         _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), w.Slice.Held.Current!, Token)).Value;
 
         _ = await terminal.Send(launch, Line, Token);
+        _ = await terminal.Send(launch, Line42, Token);
 
-        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key."], typed.Sent);
+        // why: what follows a slash command is its argument, so it goes alone (issue 6782)
+        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key.", Line42], typed.Sent);
     }
 
     [Fact]
@@ -320,7 +322,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
             var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, terminal), targets, new CardWakeTurns(), slice.Clock);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards };
         }
 
@@ -363,7 +365,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardWritten>(null!));
 
         public ValueTask<Result<BoardCardWritten>> Reopen(BoardCardReopening reopen, CancellationToken cancellationToken) => throw new NotSupportedException();
 

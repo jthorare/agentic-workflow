@@ -361,12 +361,23 @@ internal sealed partial class FakeSindriApi
         return Held<BoardCardChangedResult>("link " + body.Card, BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
     }
 
-    internal CardReplyDetailView CardReplies { get; set; } = new();
+    // why: what Sindri sends for a card nobody works on. An answer without Agent means the seat was not read, so the default has one
+    internal static CardReplyDetailView NoAgentRead { get; } = new(
+        new CardReplyVersionView(1),
+        [],
+        new CardReplyStateView(Reason: "No agent of this card runs."),
+        new CardStatusView("Idle", "quiet", "Idle"),
+        new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake"));
+
+    internal CardReplyDetailView CardReplies { get; set; } = NoAgentRead;
 
     internal Error? CardRepliesError { get; set; }
 
+    /// <summary>Answers a read of the replies itself, so a test can hold one back.</summary>
+    internal Func<string, Task<Result<CardReplyDetailView>>>? ReadReplies { get; set; }
+
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
+        ReadReplies?.Invoke(card) ?? Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
 
     internal List<CardReplyBody> SentReplies { get; } = [];
 
@@ -385,10 +396,13 @@ internal sealed partial class FakeSindriApi
 
     internal List<CardWakeBody> Woken { get; } = [];
 
+    /// <summary>Answers a wake; null says that an agent started.</summary>
+    internal Func<CardWakeBody, Task<Result<CardWakeResult>>>? Wake { get; set; }
+
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken)
     {
         Woken.Add(body);
-        return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
+        return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
     internal List<string> TakenBack { get; } = [];

@@ -45,7 +45,7 @@ internal sealed class SessionHarness
     }
 
     /// <summary>Holds the lease and starts <paramref name="launch"/> of the first item on <paramref name="target"/>, open in the files.</summary>
-    public async Task Started(LaunchId? launch = null, string target = "claude-code", InstanceAddress? instance = null, string? run = null, string? node = null, int loopItem = 0)
+    public async Task Started(LaunchId? launch = null, string target = "claude-code", InstanceAddress? instance = null, string? run = null, string? node = null, int loopItem = 0, LaunchMode mode = LaunchMode.Open)
     {
         var id = launch ?? A.FirstLaunchId;
         if (Views.Slice.Held.Current is null)
@@ -54,7 +54,7 @@ internal sealed class SessionHarness
             await Views.Item(repo: null);
         }
 
-        await Views.Request(id, AgentId.From(target));
+        await Views.Request(id, AgentId.From(target), mode);
         await Views.Start(id, target: AgentId.From(target), instance: instance, run: run, node: node, loopItem: loopItem);
         Files.Open(id);
     }

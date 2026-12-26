@@ -283,7 +283,6 @@ public sealed class BoardCardViewModelTests
                 },
             });
 
-        Assert.True(card.ShowStart);
         Assert.Equal(["Todo", "Agent", "PR", "Merged"], card.Stages.Select(static s => s.Label), StringComparer.Ordinal);
         await card.Start(Token);
         await card.MoveTo("In Progress", Token);

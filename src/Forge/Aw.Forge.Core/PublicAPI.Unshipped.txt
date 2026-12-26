@@ -969,3 +969,5 @@ override Aw.Forge.Core.Pulls.CheckExcerpt.ToString() -> string!
 static Aw.Forge.Core.Pulls.CheckExcerpt.operator !=(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
 static Aw.Forge.Core.Pulls.CheckExcerpt.operator ==(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
 Aw.Forge.Core.Pulls.CheckExcerpt.<Clone>$() -> Aw.Forge.Core.Pulls.CheckExcerpt!
+Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.init -> void

@@ -591,3 +591,6 @@ issue	team	wave	size	in_flight	why	blocks_use
 6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
 6527	linux	1	S	-	Jump to it fails without Rex, and its words name only Rex	-
 6500	linux	2	S	-	test host can answer 503 right after it starts	-
+6786	linux	1	S	-	a port test fails when the computer hands out one port twice	-
+6787	linux	1	S	-	a phone click test fails on a slow machine	-
+6799	linux	1	S	-	a phone swipe test fails on a slow machine	-

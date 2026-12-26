@@ -164,7 +164,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     private static PullView View(FakePull p) =>
-        new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)));
+        new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name))) { OpenedAt = p.OpenedAt };
 
     /// <summary>What a log read says it left out.</summary>
     public int MoreFailures { get; set; }
