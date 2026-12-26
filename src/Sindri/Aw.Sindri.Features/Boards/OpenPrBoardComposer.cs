@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -26,6 +27,9 @@ internal sealed class OpenPrBoardComposer(
         : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
     {
     }
+
+    /// <summary>The session collector's latest pass, which the composed sessions come from.</summary>
+    internal SessionSnapshot? LatestScan() => sources.Sessions.Current;
 
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
@@ -104,13 +108,20 @@ internal sealed class OpenPrBoardComposer(
         // why: a card read asks for one card, so an assigned board composes it even when its assignment no longer shows it
         var boardCards = stored.Where(c => board.Shows(c.Id) || (c.Id == only && !c.Removed)).ToList();
         var unbound = Unbound(board, open, local, inputs.Mine);
-        var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins)), sources.Sessions.Current, sources.Fleet, cancellationToken);
+        var launched = await CardLaunches.Read(views, boardCards, sources.Sessions.Current, now, cancellationToken).ConfigureAwait(false);
+        if (launched.IsError)
+        {
+            return launched.Error;
+        }
+
+        var asks = new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins)) { Launched = launched.Value.Claimed };
+        var live = BoardLiveSessions.Resolve(asks, sources.Sessions.Current, sources.Fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now);
+        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now).Union(launched.Value.Starting, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
 
         var bound = Bound(boardCards, only, open);
-        var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
-        var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
+        var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, launched.Value, running), statuses, cancellationToken).ConfigureAwait(false);
+        var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, launched.Value, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
         var composed = new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
@@ -156,7 +167,7 @@ internal sealed class OpenPrBoardComposer(
 
     // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
     private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
-        List<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live, IReadOnlySet<string> Running) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
+        List<(BoardCardRow Card, ReviewPull? Pull)> bound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live, CardLaunches Launched, IReadOnlySet<string> Running) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
     {
         var cards = new List<BoardCardView>(bound.Count);
         var handsOff = new HashSet<string>(StringComparer.Ordinal);
@@ -169,7 +180,7 @@ internal sealed class OpenPrBoardComposer(
                 _ = card.HandsOff && handsOff.Add(pr.Pr);
             }
 
-            var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
+            var sessions = at.Launched.Add(card.Id, at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey)));
             cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running), OfIssue = BoardCardStanding.OfIssue(card) });
         }
 
@@ -188,7 +199,7 @@ internal sealed class OpenPrBoardComposer(
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review
     private async ValueTask<List<BoardPrOnlyCard>> PrOnly(
-        IEnumerable<KeyValuePair<string, ReviewPull>> unbound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live, IReadOnlySet<string> Running) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
+        IEnumerable<KeyValuePair<string, ReviewPull>> unbound, LocalWork local, (BoardPrSyncSettings Sync, DateTimeOffset Now, BoardLiveSessions Live, CardLaunches Launched, IReadOnlySet<string> Running) at, Dictionary<string, BoardPrStatus> statuses, CancellationToken cancellationToken)
     {
         var prOnly = new List<BoardPrOnlyCard>();
         foreach (var (key, pull) in unbound.OrderByDescending(static o => o.Value.UpdatedAt))

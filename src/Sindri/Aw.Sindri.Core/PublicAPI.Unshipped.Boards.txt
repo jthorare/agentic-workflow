@@ -761,3 +761,5 @@ override Aw.Sindri.Core.Events.ItemOpenRequestedPublic.GetHashCode() -> int
 override Aw.Sindri.Core.Events.ItemOpenRequestedPublic.ToString() -> string!
 static Aw.Sindri.Core.Events.ItemOpenRequestedPublic.operator !=(Aw.Sindri.Core.Events.ItemOpenRequestedPublic? left, Aw.Sindri.Core.Events.ItemOpenRequestedPublic? right) -> bool
 static Aw.Sindri.Core.Events.ItemOpenRequestedPublic.operator ==(Aw.Sindri.Core.Events.ItemOpenRequestedPublic? left, Aw.Sindri.Core.Events.ItemOpenRequestedPublic? right) -> bool
+Aw.Sindri.Core.Boards.ICardLaunchNames
+Aw.Sindri.Core.Boards.ICardLaunchNames.Of(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
@@ -23,8 +22,17 @@ internal sealed partial class BoardHubViewModel
     // why: only a decision whose buttons answer the very question asked takes the box away; any other leaves both
     private bool DecisionAnswersTheQuestion => HasReplyQuestion && _replyDetail?.Reply is { } reply && Decision.Answers(reply.Run, reply.Node);
 
-    /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && !DecisionAnswersTheQuestion && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    // the run's question, when no terminal can answer it: asked outside one, or its agent is gone (issue 5956)
+    private bool QuestionNeedsBox => HasReplyQuestion && (_replyDetail?.Reply?.InTerminal == false || !HasLiveTerminal);
+
+    // an agent that takes text and has no terminal here, a send to be released, or words the person has not sent
+    private bool UnshownAgentNeedsBox => !HasLiveTerminal && (CanReleaseReply || ReplyNote.Length > 0 || (_replyCard is { } card && HasDraft(card))
+        || (Takes(_replyDetail?.Reply?.Availability) && !RailScreenEnded && !string.Equals(SeatState, "ended", StringComparison.Ordinal)));
+
+    private static bool Takes(string? availability) => string.Equals(availability, "ready", StringComparison.Ordinal) || string.Equals(availability, "busy", StringComparison.Ordinal);
+
+    /// <summary>True when the box is offered: a run's question no terminal answers, or a card's agent with no terminal to type into. A card without an agent has none (issue 6774).</summary>
+    public bool ShowReply => IsStoredCard && !DecisionAnswersTheQuestion && (QuestionNeedsBox || UnshownAgentNeedsBox);
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
@@ -41,13 +49,6 @@ internal sealed partial class BoardHubViewModel
             }
         }
     }
-
-    /// <summary>Delivered replies, oldest first.</summary>
-    public string ReplyHistoryText => string.Join(Environment.NewLine, (_replyDetail?.Replies ?? []).Reverse().Select(static r => string.Create(CultureInfo.InvariantCulture,
-        $"{r.At.ToLocalTime():HH:mm}  {(r.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(r.Caller))}: {BoardText.Clean(r.Text)}")));
-
-    /// <summary>True when there is history to show.</summary>
-    public bool HasReplyHistory => !HasLiveTerminal && _replyDetail?.Replies is { Count: > 0 };
 
     /// <summary>The replies that wait for the card's agent, in the order they go in.</summary>
     public IReadOnlyList<CardReplyWaitingRow> WaitingReplies => [.. (_replyDetail?.Reply?.Waiting ?? []).Select(static w => new CardReplyWaitingRow(w.ReplyId,
@@ -97,10 +98,11 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        var asked = ++_replyReads;
         var read = await _api.GetCardReplies(api, card, cancellationToken).ConfigureAwait(true);
-        if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
+        if (!string.Equals(card, _replyCard, StringComparison.Ordinal) || asked < _replyDetailRead)
         {
-            return;
+            return;   // another card by now, or a newer read already answered
         }
 
         if (read.IsError)
@@ -109,7 +111,7 @@ internal sealed partial class BoardHubViewModel
         }
         else
         {
-            _replyDetail = read.Value;
+            (_replyDetail, _replyDetailRead) = (read.Value, asked);
             DropLoadFailure();
             AimOf(card).Shows(ReplyDestination, HasDraft(card));
             DropStaleNote();
@@ -224,6 +226,11 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;
+        if (!released.IsError)
+        {
+            _ = _unsureStarts.Remove(card);   // released: the next Start is a new request
+        }
+
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         NoteRelease(released);
         ReplyChanged();
@@ -274,6 +281,14 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
     }
 
-    private void ReplyChanged() => Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
+    private void ReplyChanged()
+    {
+        DropSeenStarts();
+        StopWaitingIfEnded();
+        GiveUpIfNobody();
+        AttachSeated();
+        RailChanged();
+        Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
         nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
+    }
 }
