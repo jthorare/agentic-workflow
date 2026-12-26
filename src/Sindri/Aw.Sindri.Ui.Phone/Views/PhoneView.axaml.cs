@@ -29,7 +29,7 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
-        AddHandler(GotFocusEvent, (_, _) => Composing());
+        AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
@@ -91,6 +91,17 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+    }
+
+    // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
+    // in the box that has the focus raises no focus event, so it moves no page.
+    private void OnFocus(object? sender, RoutedEventArgs e)
+    {
+        Composing();
+        if (e.Source is TextBox)
+        {
+            KeepInView();
+        }
     }
 
     // why: iOS closes the keyboard after Return, while a one-line box keeps its focus, and a tap opens the keyboard only when the focus
