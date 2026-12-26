@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.KeepAttachment;
@@ -24,6 +25,7 @@ public sealed class KeepAttachmentRouteTests : IDisposable
         _ = Pipeline.Configure(app);
         app.Services.GetRequiredService<HeldHumanToken>().Hold(new HumanToken("token-of-this-start"));
         await app.StartAsync(Token);
+        await BuiltViews.Wait(app.Services, Token);
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(10) };
 
         // the app's own bytes: TerminalAttachTests holds the app to this file
