@@ -35,4 +35,16 @@ internal sealed class CardWakeHistory(SqliteLedger ledger, EventFactory events, 
         var appended = await ledger.Append(entry, grant, mutation: null, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
+
+    public async ValueTask<Result<Unit>> RecordStop(BoardCardId card, string launch, string run, CancellationToken cancellationToken)
+    {
+        if (held.Current is not { } grant)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
+        var entry = events.Entry(EventTypes.BoardCardAgentStopped, new BoardCardAgentStopped(card, launch, run), "board.card.agent.stopped:" + card.Value + ":" + launch);
+        var appended = await ledger.Append(entry, grant, mutation: null, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : Unit.Value;
+    }
 }

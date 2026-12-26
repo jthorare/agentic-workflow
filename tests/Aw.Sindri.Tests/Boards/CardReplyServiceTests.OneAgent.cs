@@ -7,11 +7,11 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
-using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -21,7 +21,7 @@ public sealed partial class CardReplyServiceTests
     private static readonly LaunchId _step = LaunchId.From("LCH-" + new string('5', 32));
 
     [Fact]
-    public async Task A_workflow_starts_no_agent_while_the_cards_own_agent_is_starting()
+    public async Task A_workflows_message_waits_for_the_cards_agent_that_is_still_starting()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -30,7 +30,9 @@ public sealed partial class CardReplyServiceTests
 
         var woken = await first.Messenger.Tell(new BoardWakeAsk(WorkflowRunId.Of(WorkflowSlug.From("event-pr-ci-failed"), 1, 1), NodeId.From("wake"), "acme/app#4", "abc1234"), _card, Token);
 
-        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Value?.Branch, woken.Value?.AskAgain));
+        var asked = Assert.Single(await Requests(w));
+        var kept = Assert.Single((await w.Wakes.Open(_card, Token)).Value, static m => m.Payload.Length > 0);
+        Assert.Equal((BoardWakeBranch.Told, asked.Launch.Value), (woken.Value?.Branch, kept.Launch));
     }
 
     [Fact]
@@ -55,26 +57,119 @@ public sealed partial class CardReplyServiceTests
         var seat = await StepSeat(w, first, launcher);
 
         var busy = await seat.Claim();
-        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Rest(w, first, asked.Launch);
         var free = await seat.Claim();
 
         Assert.Equal((CardWaits.Turn, null), (busy, free));
         Assert.Equal([asked.Launch], launcher.Stops);
+        Assert.Equal(1, await w.Count(EventTypes.BoardCardAgentStopped));
     }
 
     [Fact]
-    public async Task A_turn_that_takes_too_long_is_stopped()
+    public async Task A_turn_is_never_cut_short()
     {
-        var (w, first, asked) = await Running();
+        var (w, first, _) = await Running();
         var launcher = new FakeLauncher();
         var seat = await StepSeat(w, first, launcher);
 
         _ = await seat.Claim();
-        w.Slice.Clock.Advance(CardOwnAgentStop.Longest);
-        var free = await seat.Claim();
+        w.Slice.Clock.Advance(TimeSpan.FromHours(2));
+        var still = await seat.Claim();
 
-        Assert.Null(free);
-        Assert.Equal([asked.Launch], launcher.Stops);
+        Assert.Equal(CardWaits.Turn, still);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData("asks", CardWaits.Asking)]
+    [InlineData("background", CardWaits.Background)]
+    [InlineData("typed", CardWaits.Typing)]
+    [InlineData("message", CardWaits.Text)]
+    [InlineData("tool", CardWaits.Turn)]
+    [InlineData("unscanned", CardWaits.Turn)]
+    public async Task An_ended_turn_is_not_enough_to_stop_the_agent(string what, string waits)
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        Rest(w, first, asked.Launch);
+        switch (what)
+        {
+            case "asks": w.Files.MarkOwnerWaiting(asked.Launch, waiting: true); break;
+            case "background": w.Files.SetBackgroundRunning(asked.Launch, running: true); break;
+            case "typed": w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow()); w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow()); break;
+            case "message": await w.Keep(Second, asked.Launch); break;
+            case "tool": w.Files.SetToolRunning(asked.Launch, running: true); break;
+            default: first.Scan(there: null); break;
+        }
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(waits, claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(Typed)]
+    public async Task The_owner_reaches_the_cards_agent_while_a_step_waits_for_it(string text)
+    {
+        var (w, first, asked) = await Running();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        _ = await seat.Claim();
+
+        var told = await first.Waker().Handle(Wake(Second, text: text), Token);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
+        Assert.Equal(text.Length > 0 ? [text] : [], w.Terminal.Sent);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(Typed)]
+    public async Task The_owner_reaches_the_steps_agent_that_has_just_taken_the_seat(string text)
+    {
+        var (w, first, asked) = await Running();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        Rest(w, first, asked.Launch);
+        Assert.Null(await seat.Claim());
+
+        var told = await first.Waker().Handle(Wake(Second, text: text), Token);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        first.Views.Launches.Add(OfStep(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(_step)), Token);
+        _ = w.Files.Reporting.Add(_step);
+        w.Files.EndTurn(_step, w.Slice.Clock.GetUtcNow());
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(_step.Value, told.Value.Launch);
+        _ = Assert.Single(await Requests(w));
+        Assert.Equal(text.Length > 0 ? [text] : [], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task Two_runs_on_one_card_that_ask_at_once_get_one_seat()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        var one = await StepSeat(w, first, new FakeLauncher());
+        var two = await StepSeat(w, first, new FakeLauncher(), sequence: 2);
+
+        var claims = await Task.WhenAll(one.Claim(), two.Claim());
+        var same = await one.Claim(LaunchId.From("LCH-" + new string('6', 32)));
+
+        Assert.Equal([null, CardWaits.Other], claims);
+        Assert.Null(same);
     }
 
     [Fact]
@@ -97,7 +192,7 @@ public sealed partial class CardReplyServiceTests
     {
         var (w, first, asked) = await Running();
         var seat = await StepSeat(w, first, new FakeLauncher { StopError = SindriErrors.SessionSourceFailed.With("tmux is gone") });
-        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Rest(w, first, asked.Launch);
 
         var claimed = await seat.Claim();
 
@@ -212,23 +307,34 @@ public sealed partial class CardReplyServiceTests
         return (w, first, asked);
     }
 
-    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true)
+    // the turn ended and a fresh scan sees the agent idle
+    private static void Rest(World w, Never first, LaunchId launch)
     {
-        var runs = new InMemoryWorkflowRunStore(w.Slice.Clock);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(6));
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        first.Snapshot.Publish(new SessionSnapshot(
+            [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, w.Slice.Clock.GetUtcNow()) { LaunchId = launch }],
+            [], [], w.Slice.Clock.GetUtcNow()));
+    }
+
+    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true, int sequence = 1)
+    {
+        var runs = first.WorkflowRuns;
         var trigger = onCard ? """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""" : """{"kind":"manual"}""";
-        var run = new WorkflowRun(WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, 1), WorkflowId.From("WF-00000000000000000000000000000003"), 1, trigger,
+        var run = new WorkflowRun(WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, sequence), WorkflowId.From("WF-00000000000000000000000000000003"), 1, trigger,
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode);
         var kept = (await runs.Insert(run, Token)).Value;
-        var stop = new CardOwnAgentStop(first.Proof, w.Wakes, w.Files, launcher, new CardStepWaits());
-        var seat = new CardStepSeat(runs, new FakeCardAutomationGate(), first.Cards, first.Own, stop);
+        var stop = new CardOwnAgentStop(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, new CardWakeTurns(w.Slice.Clock)), launcher,
+            new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
+        var seat = new CardStepSeat(runs, first.Gate, first.Cards, first.Own, stop, first.Holder);
         return new StepClaim(seat, kept.Id);
     }
 
     private sealed record StepClaim(CardStepSeat Seat, WorkflowRunId Run)
     {
-        internal async Task<string?> Claim()
+        internal async Task<string?> Claim(LaunchId? step = null)
         {
-            var claimed = await Seat.Claim(Run, _step, Token);
+            var claimed = await Seat.Claim(Run, step ?? _step, Token);
             Assert.True(claimed.IsSuccess, claimed.IsError ? claimed.Error.Message : null);
             return claimed.Value;
         }

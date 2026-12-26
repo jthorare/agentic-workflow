@@ -680,7 +680,7 @@ public sealed partial class CardReplyServiceTests
 
         public CardSeats Seats { get; private set; } = null!;
 
-        private InMemorySessionSnapshot Snapshot { get; } = new();
+        internal InMemorySessionSnapshot Snapshot { get; } = new();
 
         private World World { get; }
 
@@ -697,6 +697,14 @@ public sealed partial class CardReplyServiceTests
         public CancelCardWakeService Canceller() => new(World.Wakes, World.Slice.Callers, new FakeCardAutomationGate(), Live);
 
         public CardLiveAgent Live { get; private set; } = null!;
+
+        public FakeCardAutomationGate Gate { get; } = new();
+
+        private CardStepSeats Taken { get; } = new();
+
+        public CardSeatHolder Holder { get; private set; } = null!;
+
+        public InMemoryWorkflowRunStore WorkflowRuns { get; private set; } = null!;
 
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
@@ -720,11 +728,12 @@ public sealed partial class CardReplyServiceTests
 
         public WakeCardAgentService Waker()
         {
-            var gate = new FakeCardAutomationGate();
+            var gate = Gate;
             gate.Put(Cards.Card with { HandsOff = HandsOff });
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
-            var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
+            WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
+            var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
             var tree = new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
             var repos = new BoardRepos(slice.Profiles, tree, slice.Clock, new DefaultBoardsSeen());
             var proof = new CardAgentProof(slice.Clock, Snapshot);
@@ -737,11 +746,12 @@ public sealed partial class CardReplyServiceTests
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, new CardOpenedMessages(look, World.Wakes));
             Delivery = delivery;
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
-            var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
+            Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
+            var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, Holder));
             Live = live;
             Proof = proof;
             Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof);
+            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof, World.Wakes);
             return new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live);
         }
     }

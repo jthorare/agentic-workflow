@@ -651,8 +651,13 @@ Aw.Sindri.Core.Boards.CardWake.Failed.get -> bool
 Aw.Sindri.Core.Graph.Blocks.ICardStepSeat
 Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Claim(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Launch.LaunchId step, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Launch.CardWaits
+const Aw.Sindri.Core.Launch.CardWaits.Asking = "Waiting for the card's agent: it asks you something." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Background = "Waiting for the card's agent to finish its background work." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Held = "Waiting for the card's agent: you hold its terminal." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Other = "Waiting for the card's agent of another run to finish." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Sentence = "Waiting for the card's agent" -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Starting = "Waiting for the card's agent to finish starting." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Stopping = "Waiting for the card's agent to stop." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Text = "Waiting for the card's agent to take your message." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Turn = "Waiting for the card's agent to finish its turn." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Typing = "Waiting for the card's agent: you typed in its terminal in the last 5 minutes." -> string!

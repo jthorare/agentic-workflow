@@ -5,11 +5,13 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>A workflow step on a card waits for the card's own agent and then takes its place (docs/teams/linux/seams.md section 3), under the card's lock.</summary>
-internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate gate, IBoardCards cards, CardOwnAgents agents, CardOwnAgentStop stop) : ICardStepSeat
+/// <summary>A workflow step on a card waits for the agent that has the card and then takes its place (docs/teams/linux/seams.md section 3), under the card's lock.</summary>
+internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate gate, IBoardCards cards, CardOwnAgents agents, CardOwnAgentStop stop, CardSeatHolder holder)
+    : ICardStepSeat
 {
     public async ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken)
     {
@@ -24,38 +26,40 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
             return Results.Success<string?>(value: null);
         }
 
-        var claimed = await gate.Owner(card, ct => Held(card, step, ct), cancellationToken).ConfigureAwait(false);
-        if (claimed is { IsSuccess: true, Value: null })
-        {
-            stop.Over(step);
-        }
-
-        return claimed;
+        return await gate.Owner(card, ct => Held((card, step, run), ct), cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<string?>> Held(BoardCardId card, LaunchId step, CancellationToken cancellationToken)
+    private async ValueTask<Result<string?>> Held((BoardCardId Card, LaunchId Step, WorkflowRunId Run) by, CancellationToken cancellationToken)
     {
-        var detail = await cards.Get(card, cancellationToken).ConfigureAwait(false);
+        var detail = await cards.Get(by.Card, cancellationToken).ConfigureAwait(false);
         if (detail.IsError || detail.Value is not { } found)
         {
             return detail.IsError ? detail.Error : Results.Success<string?>(value: null);
         }
 
-        var own = await agents.Of(found, cancellationToken).ConfigureAwait(false);
-        if (own.IsError)
+        var other = await holder.Other((by.Card, by.Run), cancellationToken).ConfigureAwait(false);
+        if (other.IsError || other.Value)
         {
-            return own.Error;
+            return other.IsError ? other.Error : Results.Success<string?>(CardWaits.Other);
         }
 
-        foreach (var (launch, row) in own.Value)
+        var own = await agents.Of(found, cancellationToken).ConfigureAwait(false);
+        return own.IsError ? own.Error : await Own(by, own.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<string?>> Own((BoardCardId Card, LaunchId Step, WorkflowRunId Run) by, IReadOnlyList<(LaunchId Launch, LaunchRow? Row)> own, CancellationToken cancellationToken)
+    {
+        foreach (var (launch, row) in own)
         {
-            var held = await stop.Waits((card, step), launch, row, cancellationToken).ConfigureAwait(false);
+            var held = await stop.Waits((by.Card, by.Run), launch, row, cancellationToken).ConfigureAwait(false);
             if (held.IsError || held.Value is not null)
             {
+                holder.Take(by.Card, launch, by.Run);
                 return held;
             }
         }
 
+        holder.Take(by.Card, by.Step, by.Run);
         return Results.Success<string?>(value: null);
     }
 }

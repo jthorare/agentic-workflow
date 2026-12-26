@@ -33428,3 +33428,21 @@ const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Events.BoardCardAgentStopped
+Aw.Sindri.Core.Events.BoardCardAgentStopped.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardAgentStopped!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.BoardCardAgentStopped(Aw.Sindri.Core.Ids.BoardCardId Card, string! Launch, string! Run) -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Launch, out string! Run) -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Equals(Aw.Sindri.Core.Events.BoardCardAgentStopped? other) -> bool
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Run.get -> string!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Run.init -> void
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator !=(Aw.Sindri.Core.Events.BoardCardAgentStopped? left, Aw.Sindri.Core.Events.BoardCardAgentStopped? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator ==(Aw.Sindri.Core.Events.BoardCardAgentStopped? left, Aw.Sindri.Core.Events.BoardCardAgentStopped? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.BoardCardAgentStopped = "board.card.agent.stopped" -> string!
+Aw.Sindri.Core.Boards.ICardWakeHistory.RecordStop(Aw.Sindri.Core.Ids.BoardCardId card, string! launch, string! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
