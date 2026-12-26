@@ -33382,6 +33382,7 @@ Aw.Sindri.Core.Launches.SessionCheckouts
 Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
 Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>!>!>
 Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
 Aw.Sindri.Core.Boards.NewCardWake.Repo.get -> string?
@@ -33399,7 +33400,6 @@ Aw.Sindri.Core.Forge.IBranchTips.Current(string! checkout, System.Threading.Canc
 Aw.Sindri.Core.Forge.PullView.OpenedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Forge.PullView.OpenedAt.init -> void
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOld = "pull-request-old" -> string!
-Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
 static readonly Aw.Sindri.Core.SindriErrors.GraphRequestIdReused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GraphInputsRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GraphRunBusy -> Aw.Kernel.ErrorDefinition!
@@ -33427,3 +33427,4 @@ Aw.Sindri.Core.Graph.Blocks.ManualBlock.CheckConfig(System.Text.Json.Nodes.JsonO
 const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
+Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

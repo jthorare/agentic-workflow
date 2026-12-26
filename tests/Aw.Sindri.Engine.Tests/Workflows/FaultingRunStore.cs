@@ -19,7 +19,7 @@ internal sealed class FaultingRunStore(IWorkflowRunStore inner) : IWorkflowRunSt
     /// <summary>Which calls fail; nothing fails by default.</summary>
     public Func<RunCall, bool> FailWhen { get; set; } = static _ => false;
 
-    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) => inner.ByRequest(requestId, cancellationToken);
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) => inner.ByRequest(requestId, cancellationToken);
 
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken) => inner.Insert(run, cancellationToken);
 
