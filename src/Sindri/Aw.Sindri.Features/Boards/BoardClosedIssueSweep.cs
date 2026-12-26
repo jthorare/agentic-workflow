@@ -51,18 +51,28 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
 
         if (merged is not null)
         {
-            var done = await merged.Finished([.. candidates.Value.Select(static c => (c.Card, c.Board))], local.Value, read, cancellationToken).ConfigureAwait(false);
-            if (done.IsError)
+            closed = await WithPulls(candidates.Value, closed.Value, local.Value, read, cancellationToken).ConfigureAwait(false);
+            if (closed.IsError)
             {
-                return done.Error;
+                return closed.Error;
             }
-
-            closed = Results.Success<IReadOnlySet<BoardCardId>>(new HashSet<BoardCardId>([.. closed.Value, .. done.Value]));
         }
 
         var finished = candidates.Value.Where(c => IsFinished(c, closed.Value)).Select(static c => c.Card).ToList();
         var rested = await resting.Find(finished, local.Value, ran.Value, cancellationToken).ConfigureAwait(false);
         return rested.IsError ? rested.Error : await Clear(candidates.Value, closed.Value, rested.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // a closed issue waits for the card's open pull request, and a merged pull request finishes a card too
+    private async ValueTask<Result<IReadOnlySet<BoardCardId>>> WithPulls(
+        List<Candidate> candidates, IReadOnlySet<BoardCardId> closed, LocalWork local, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        List<(BoardCardRow Card, BoardRow Board)> pairs = [.. candidates.Select(static c => (c.Card, c.Board))];
+        // why: the caller checked it is there
+        var free = await merged!.WithoutOpenPull(closed, pairs, read, cancellationToken).ConfigureAwait(false);
+        // why: the same
+        var done = free.IsError ? free.Error : await merged!.Finished(pairs, local, read, cancellationToken).ConfigureAwait(false);
+        return done.IsError ? done.Error : new HashSet<BoardCardId>([.. free.Value, .. done.Value]);
     }
 
     private static string? Key(BoardCardRow card) => string.IsNullOrWhiteSpace(card.IssueKey) ? null : card.IssueKey.Trim();
@@ -134,6 +144,17 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
                 continue;
             }
 
+            var held = await TakenOut(candidate, next.Archive, cancellationToken).ConfigureAwait(false);
+            if (held.IsError || held.Value)
+            {
+                if (held.IsError)
+                {
+                    return held.Error;
+                }
+
+                continue;
+            }
+
             var moved = await Write(candidate.Card, next.Column, next.Archive, cancellationToken).ConfigureAwait(false);
             if (moved.IsError && !IsLater(moved.Error))
             {
@@ -144,6 +165,18 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
         }
 
         return cleared;
+    }
+
+    // whether a card about to go to Done was taken out of it before; the history is read only for those
+    private async ValueTask<Result<bool>> TakenOut(Candidate candidate, bool archive, CancellationToken cancellationToken)
+    {
+        if (archive)
+        {
+            return false;
+        }
+
+        var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, candidate.Card.Id.Value, cancellationToken).ConfigureAwait(false);
+        return history.IsError ? history.Error : SentToDone.AndTakenOut(history.Value, candidate.Board.Columns);
     }
 
     // why: the decision is about the card as it was read. A details edit keeps the version, so the time counts too; the next tick decides again

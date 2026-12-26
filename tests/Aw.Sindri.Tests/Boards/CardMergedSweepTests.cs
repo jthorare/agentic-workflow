@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
@@ -21,6 +22,8 @@ public sealed class CardMergedSweepTests
 
     private readonly FakePullRequests _forge = new(["github.com"]);
     private readonly InMemorySessionSnapshot _sessions = new();
+    private readonly ClosedPullMemory _memory = new();
+    private readonly HashSet<string> _closedIssues = new(StringComparer.Ordinal);
     private CardGateRig _rig = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -73,6 +76,51 @@ public sealed class CardMergedSweepTests
     }
 
     [Fact]
+    public async Task A_closed_one_writes_no_line_and_is_read_again_after_an_hour()
+    {
+        _ = await Card();
+        _forge.Pulls[0].State = PullState.Closed;
+
+        await Tick();
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(1));
+        await Tick();
+
+        Assert.Equal((2, 0), (Reads, _rig.H.Count(EventTypes.BoardPrClosed)));
+    }
+
+    [Fact]
+    public async Task The_merge_line_releases_no_worktree()
+    {
+        _ = await Card();
+        var tree = Aw.Sindri.Testing.A.Worktree("a");
+        await _rig.H.Record(EventTypes.WorktreeTracked, new WorktreeTracked(tree, "acme/api", "/w/a", "feat/7", Session: null, Card: null, "acme/api#7"), "test.tree");
+        Merge(7, Now.AddHours(-1));
+
+        await Tick();
+
+        Assert.Equal(1, _rig.H.Count(EventTypes.BoardPrClosed));
+        Assert.False((await _rig.H.Boards.Views.Views.Get<WorktreeRow>(ViewNames.Worktrees, tree.Value, Token)).Value!.Reclaimable);
+    }
+
+    [Theory]
+    [InlineData(false, "Done")]
+    [InlineData(true, "To Do")]
+    public async Task A_closed_issue_waits_for_the_cards_open_pull_request(bool open, string column)
+    {
+        var card = await Card();
+        var issue = (await _rig.H.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("i"), "Issue", "GH-9"), Token)).Value.Card.Id;
+        _ = _forge.Add(_repo, 9, "feat/9", new string('a', 40));
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(issue, BoardCardLinkKind.Pr, "acme/api#9", Primary: true), Token)).Value;
+        _forge.Pulls[1].State = open ? PullState.Open : PullState.Closed;
+        _ = _closedIssues.Add("GH-9");
+
+        await Tick();
+
+        Assert.Equal(column, (await _rig.Row(issue)).Column);
+        Assert.Equal("To Do", (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
     public async Task A_list_that_could_not_be_read_proves_nothing()
     {
         var card = await Card();
@@ -112,19 +160,56 @@ public sealed class CardMergedSweepTests
     }
 
     [Theory]
-    [InlineData(-2, "Done")]
-    [InlineData(1, "In Progress")]
-    public async Task A_card_a_person_moved_after_the_merge_stays(int mergedHoursFromNow, string column)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_a_person_moved_back_out_of_done_stays(bool merged)
     {
         var card = await Card();
-        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(3));
-        var version = (await _rig.Row(card)).Version;
-        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, "In Progress", version), Token)).Value;
-        Merge(7, Now.AddHours(mergedHoursFromNow));
+        await Finish(card, merged);
+        await Tick();
+        Assert.Equal("Done", (await _rig.Row(card)).Column);
+
+        await PersonMoves(card, "In Progress");
+        await Tick();
+        await Tick();
+
+        Assert.Equal("In Progress", (await _rig.Row(card)).Column);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_move_by_a_person_before_the_card_was_finished_says_nothing(bool merged)
+    {
+        var card = await Card();
+        await PersonMoves(card, "In Progress");
+        await Finish(card, merged);
 
         await Tick();
 
-        Assert.Equal(column, (await _rig.Row(card)).Column);
+        Assert.Equal("Done", (await _rig.Row(card)).Column);
+    }
+
+    // by its merged pull request, or by its closed issue with the pull request closed
+    private async Task Finish(BoardCardId card, bool merged)
+    {
+        if (merged)
+        {
+            Merge(7, Now.AddHours(-1));
+            return;
+        }
+
+        _ = (await _rig.H.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("a"), "Card a", "GH-9"), Token)).Value;
+        Assert.Equal("GH-9", (await _rig.Row(card)).IssueKey);
+        _forge.Pulls[0].State = PullState.Closed;
+        _ = _closedIssues.Add("GH-9");
+    }
+
+    private async Task PersonMoves(BoardCardId card, string column)
+    {
+        await _rig.H.Boards.CatchUp();
+        using var person = _rig.H.Boards.Human();
+        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, column, (await _rig.Row(card)).Version), Token)).Value;
     }
 
     [Fact]
@@ -182,15 +267,15 @@ public sealed class CardMergedSweepTests
         var finder = new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge, slice.Clock);
         // why no context source: an install without one must move its cards too
         var resting = new BoardRestingCards(views, new FakeOpenPrIndex().Untrusted(), _rig.Runs, _sessions, slice.Clock);
-        var sweep = new BoardClosedIssueSweep(views, new NothingClosed(), _rig.H.Cards(_rig.Gate), _rig.Gate, resting, new MergedCards(store, finder, _forge, _sessions, slice.Clock));
+        var sweep = new BoardClosedIssueSweep(views, new Issues(_closedIssues), _rig.H.Cards(_rig.Gate), _rig.Gate, resting, new MergedCards(store, finder, _forge, _sessions, slice.Clock, _memory));
         var ran = await sweep.Run(Token);
         Assert.Equal(fails, ran.IsError);
         await _rig.H.Boards.CatchUp();
     }
 
-    private sealed class NothingClosed : IClosedIssueIndex
+    private sealed class Issues(IReadOnlySet<string> closed) : IClosedIssueIndex
     {
         public ValueTask<Aw.Kernel.Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Aw.Kernel.Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal)));
+            ValueTask.FromResult(Aw.Kernel.Results.Success<IReadOnlySet<string>>(new HashSet<string>(issues.Select(static i => i.Key).Where(closed.Contains), StringComparer.Ordinal)));
     }
 }
