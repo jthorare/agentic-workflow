@@ -13,6 +13,12 @@ public interface IForge
     /// <summary>Which adapter this is.</summary>
     public ForgeKind Kind { get; }
 
+    /// <summary>Whether one pull request is still open, in one request: no checks, reviews or threads.</summary>
+    /// <param name="pull">The pull request.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it stands, or the forge's error.</returns>
+    public ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken);
+
     /// <summary>Parses a pull request link against the allowed hosts; sends nothing.</summary>
     /// <param name="link">The link.</param>
     /// <returns>The ref, or the refusal naming the part that failed.</returns>

@@ -18,9 +18,12 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">Moves and archives the cards.</param>
 /// <param name="gate">The per-card lock.</param>
 /// <param name="resting">Which finished cards can go.</param>
-internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting)
+/// <param name="merged">Which cards' pull requests merged (issue 6811).</param>
+internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
 {
-    public async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
+    public ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    public async ValueTask<Result<int>> Run(Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
@@ -44,6 +47,17 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
         if (closed.IsError)
         {
             return closed.Error;
+        }
+
+        if (merged is not null)
+        {
+            var done = await merged.Finished([.. candidates.Value.Select(static c => (c.Card, c.Board))], local.Value, read, cancellationToken).ConfigureAwait(false);
+            if (done.IsError)
+            {
+                return done.Error;
+            }
+
+            closed = Results.Success<IReadOnlySet<BoardCardId>>(new HashSet<BoardCardId>([.. closed.Value, .. done.Value]));
         }
 
         var finished = candidates.Value.Where(c => IsFinished(c, closed.Value)).Select(static c => c.Card).ToList();

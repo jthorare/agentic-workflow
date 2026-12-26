@@ -156,6 +156,14 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
                 .Select(p => new OpenHead(p.Number, p.HeadUnknown ? string.Empty : p.Head, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)), p.Draft, p.OpenedAt))]));
     }
 
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+    {
+        Calls.Add("Ending");
+        return GetFailure is { } failure
+            ? ValueTask.FromResult<Result<PullEnding>>(failure)
+            : ValueTask.FromResult(Locate(link).Map(static p => new PullEnding(p.State, p.EndedAt)));
+    }
+
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
     {
         Calls.Add("Get");

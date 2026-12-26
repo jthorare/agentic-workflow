@@ -33533,3 +33533,21 @@ static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> 
 Aw.Sindri.Core.Attachments.AttachmentCard
 static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.Boards.BoardIssueRef.TryGitHub(out string? repo, out int number) -> bool
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestMerged = "pull-request-merged" -> string!
+Aw.Sindri.Core.Events.BoardPrClosed.At.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Events.BoardPrClosed.At.init -> void
+Aw.Sindri.Core.Forge.PullEnding
+Aw.Sindri.Core.Forge.PullEnding.PullEnding(Aw.Sindri.Core.Forge.PullState State, System.DateTimeOffset? At) -> void
+Aw.Sindri.Core.Forge.PullEnding.State.get -> Aw.Sindri.Core.Forge.PullState
+Aw.Sindri.Core.Forge.PullEnding.At.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Forge.PullEnding.State.init -> void
+override Aw.Sindri.Core.Forge.PullEnding.ToString() -> string!
+Aw.Sindri.Core.Forge.PullEnding.At.init -> void
+static Aw.Sindri.Core.Forge.PullEnding.operator !=(Aw.Sindri.Core.Forge.PullEnding? left, Aw.Sindri.Core.Forge.PullEnding? right) -> bool
+static Aw.Sindri.Core.Forge.PullEnding.operator ==(Aw.Sindri.Core.Forge.PullEnding? left, Aw.Sindri.Core.Forge.PullEnding? right) -> bool
+override Aw.Sindri.Core.Forge.PullEnding.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.PullEnding.Equals(object? obj) -> bool
+Aw.Sindri.Core.Forge.PullEnding.Equals(Aw.Sindri.Core.Forge.PullEnding? other) -> bool
+Aw.Sindri.Core.Forge.PullEnding.<Clone>$() -> Aw.Sindri.Core.Forge.PullEnding!
+Aw.Sindri.Core.Forge.PullEnding.Deconstruct(out Aw.Sindri.Core.Forge.PullState State, out System.DateTimeOffset? At) -> void
+Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullEnding!>!>
