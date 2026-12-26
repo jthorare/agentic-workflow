@@ -23,83 +23,46 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
     /// <summary>How many pull requests one tick reads, so that a full board doesn't burst.</summary>
     internal const int ReadsPerTick = 10;
 
-    /// <summary>The cards that go to Done now. A card whose board has Auto-move off says why it stays instead.</summary>
+    /// <summary>
+    /// What the cards' pull requests say: which cards go to Done for a merge, and which stay whatever their issue says (a pull request still open, an agent at work, a person's move
+    /// since the merge). A card whose board has Auto-move off says why it stays instead of moving, unless its closed issue moves it anyway.
+    /// </summary>
     /// <param name="cards">Cards that nothing holds: not hands-off, no run at work.</param>
+    /// <param name="closed">The cards whose issue is closed.</param>
     /// <param name="local">The session links.</param>
     /// <param name="read">The repos' open pull requests read so far this tick.</param>
     /// <param name="cancellationToken">Cancels the reads and writes.</param>
-    /// <returns>Their ids, or the first error.</returns>
-    public async ValueTask<Result<IReadOnlySet<BoardCardId>>> Finished(
-        IReadOnlyList<(BoardCardRow Card, BoardRow Board)> cards, LocalWork local, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    /// <returns>The verdict, with the first card's error beside what the others gave; or the error of a board read.</returns>
+    public async ValueTask<Result<MergedVerdict>> Judge(
+        IReadOnlyList<(BoardCardRow Card, BoardRow Board)> cards, IReadOnlySet<BoardCardId> closed, LocalWork local, Dictionary<string, Result<RepoHeads?>> read,
+        CancellationToken cancellationToken)
     {
+        var tick = new Tick(read, local, BoardWorkingSessions.Fresh(sessions.Current, clock.GetUtcNow()), closed);
         var done = new HashSet<BoardCardId>();
-        // why: without a fresh pass nobody can say which cards an agent works on
-        if (BoardWorkingSessions.Fresh(sessions.Current, clock.GetUtcNow()) is not { } scan)
-        {
-            return done;
-        }
-
-        var tick = new Tick(read);
+        var held = new HashSet<BoardCardId>();
         Error? failed = null;
         var waiting = cards
-            .Where(c => c.Card.PrimaryPr is not null && !BoardDoneColumn.Finished(c.Card.Column, c.Board.Columns)
-                && BoardWorkingSessions.On(c.Card, local, scan).All(static s => s.State == SessionState.Idle))
+            .Where(c => (c.Card.PrimaryPr is not null || closed.Contains(c.Card.Id)) && !BoardDoneColumn.Finished(c.Card.Column, c.Board.Columns))
             .OrderBy(static c => c.Card.UpdatedAt);
         foreach (var (card, board) in waiting)
         {
-            var moves = await Moves(card, board, tick, cancellationToken).ConfigureAwait(false);
-            failed ??= moves.IsError ? moves.Error : null;
-            if (moves is { IsSuccess: true, Value: true })
+            // why the next card after an error: one pull request that can't be read must not keep every other card where it is
+            var one = await One(card, board, tick, cancellationToken).ConfigureAwait(false);
+            failed ??= one.IsError ? one.Error : null;
+            if (one.IsError || one.Value == Say.Stays)
+            {
+                _ = held.Add(card.Id);
+            }
+            else if (one.Value == Say.Goes)
             {
                 _ = done.Add(card.Id);
             }
         }
 
-        return failed is { } error ? error : done;
+        return new MergedVerdict(done, held, failed);
     }
 
-    /// <summary>The cards of <paramref name="closed"/> with no pull request in their repo's open list: a closed issue doesn't move a card whose work is still up.</summary>
-    /// <param name="closed">Cards whose issue is closed.</param>
-    /// <param name="cards">The same pass's cards.</param>
-    /// <param name="read">The repos' open pull requests read so far this tick.</param>
-    /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>Their ids, or the error of a read: a list that can't be read holds the card.</returns>
-    public async ValueTask<Result<IReadOnlySet<BoardCardId>>> WithoutOpenPull(
-        IReadOnlySet<BoardCardId> closed, IReadOnlyList<(BoardCardRow Card, BoardRow Board)> cards, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
-    {
-        var free = new HashSet<BoardCardId>(closed);
-        foreach (var (card, board) in cards.Where(c => closed.Contains(c.Card.Id) && !BoardDoneColumn.Finished(c.Card.Column, c.Board.Columns)))
-        {
-            var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
-            if (history.IsError)
-            {
-                return history.Error;
-            }
-
-            foreach (var pr in Linked(history.Value, card.PrimaryPr))
-            {
-                if (!BoardPr.TryParse(pr, out var slug, out var number))
-                {
-                    continue;
-                }
-
-                var listed = await finder.Listed(slug, read, cancellationToken).ConfigureAwait(false);
-                if (listed.IsError)
-                {
-                    return listed.Error;
-                }
-
-                if (listed.Value is { } repo && repo.Heads.Any(h => h.Number == number))
-                {
-                    _ = free.Remove(card.Id);
-                }
-            }
-        }
-
-        return free;
-    }
-
-    private async ValueTask<Result<bool>> Moves(BoardCardRow card, BoardRow board, Tick tick, CancellationToken cancellationToken)
+    private async ValueTask<Result<Say>> One(BoardCardRow card, BoardRow board, Tick tick, CancellationToken cancellationToken)
     {
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
@@ -107,43 +70,100 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
             return history.Error;
         }
 
-        // why: only cards with a primary pull request get here
-        var primary = BoardSessionScope.NormalPr(card.PrimaryPr!);
-        var merge = await Merge(history.Value, primary, tick, cancellationToken).ConfigureAwait(false);
-        if (merge.IsError || merge.Value is null || SentToDone.AndTakenOut(history.Value, board.Columns))
+        string[] linked = [.. Linked(history.Value, card.PrimaryPr)];
+        var open = await AnyOpen(linked, tick, cancellationToken).ConfigureAwait(false);
+        if (open.IsError || open.Value || Busy(card, tick))
         {
-            return merge.IsError ? merge.Error : false;
+            return open.IsError ? open.Error : Say.Stays;
         }
 
-        if (board.AutoMove)
-        {
-            return true;
-        }
-
-        var said = await Say(card, board, primary, cancellationToken).ConfigureAwait(false);
-        return said.IsError ? said.Error : false;
+        return card.PrimaryPr is { } primary
+            ? await ForMerge(new Standing(card, board, history.Value), new Links(BoardSessionScope.NormalPr(primary), linked), tick, cancellationToken).ConfigureAwait(false)
+            : Say.Nothing;
     }
 
-    // the answer for the primary pull request when it merged and no other of the card's is open; null otherwise
-    private async ValueTask<Result<BoardPrClosed?>> Merge(IReadOnlyList<BoardCardHistoryRow> history, string primary, Tick tick, CancellationToken cancellationToken)
+    private static bool Busy(BoardCardRow card, Tick tick) =>
+        tick.Scan is { } scan && BoardWorkingSessions.On(card, tick.Local, scan).Any(static s => s.State != SessionState.Idle);
+
+    private async ValueTask<Result<bool>> AnyOpen(string[] linked, Tick tick, CancellationToken cancellationToken)
     {
-        BoardPrClosed? merged = null;
-        foreach (var pr in Linked(history, primary))
+        foreach (var pr in linked)
         {
-            var ended = await Ended(pr, tick, cancellationToken).ConfigureAwait(false);
-            if (ended.IsError || ended.Value is not { } answer)
+            if (!BoardPr.TryParse(pr, out var slug, out var number))
+            {
+                continue;
+            }
+
+            var listed = await finder.Listed(slug, tick.Read, cancellationToken).ConfigureAwait(false);
+            if (listed.IsError)
+            {
+                return listed.Error;
+            }
+
+            if (listed.Value is { } repo && repo.Heads.Any(h => h.Number == number))
+            {
+                memory.Open(pr);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async ValueTask<Result<Say>> ForMerge(Standing standing, Links links, Tick tick, CancellationToken cancellationToken)
+    {
+        var merge = await PrimaryEnd(links, tick, cancellationToken).ConfigureAwait(false);
+        if (merge.IsError || merge.Value is not { Merged: true } merged)
+        {
+            return merge.IsError ? merge.Error : Say.Nothing;
+        }
+
+        var (card, board, history) = standing;
+        if (MovedSince(history, merged.At ?? DateTimeOffset.MinValue) || SentToDone.AndTakenOut(history, board.Columns))
+        {
+            return Say.Stays;
+        }
+
+        // why: without a fresh pass nobody can say which cards an agent works on
+        if (tick.Scan is null)
+        {
+            return Say.Nothing;
+        }
+
+        return board.AutoMove ? Say.Goes : await StaysOff(card, board, links.Primary, tick, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Auto-move off: the card says it, unless its closed issue moves it anyway
+    private async ValueTask<Result<Say>> StaysOff(BoardCardRow card, BoardRow board, string primary, Tick tick, CancellationToken cancellationToken)
+    {
+        var said = tick.Closed.Contains(card.Id) ? Results.Success(Unit.Value) : await SayWhy(card, board, primary, cancellationToken).ConfigureAwait(false);
+        return said.IsError ? said.Error : Say.Nothing;
+    }
+
+    // every pull request of the card left the open list: how the primary one ended, or null while nobody can say that of all of them
+    private async ValueTask<Result<BoardPrClosed?>> PrimaryEnd(Links links, Tick tick, CancellationToken cancellationToken)
+    {
+        var primary = Results.Success<BoardPrClosed?>(value: null);
+        foreach (var pr in links.All)
+        {
+            var ended = await Left(pr, tick, cancellationToken).ConfigureAwait(false);
+            if (ended.IsError || ended.Value is null)
             {
                 return ended;
             }
 
-            if (string.Equals(pr, primary, StringComparison.Ordinal))
+            if (string.Equals(pr, links.Primary, StringComparison.Ordinal))
             {
-                merged = answer is { Merged: true } ? answer : null;
+                primary = ended;
             }
         }
 
-        return merged;
+        return primary;
     }
+
+    // why any move: a person who put the card somewhere after the merge has decided
+    private static bool MovedSince(IReadOnlyList<BoardCardHistoryRow> history, DateTimeOffset since) =>
+        history.Any(l => l.At >= since && (l.Change == BoardCardChange.Reopened || (l.Change == BoardCardChange.Moved && BoardAutoChain.IsPerson(l.Actor))));
 
     // the card's pull requests: the primary one and every other link it still holds
     private static IEnumerable<string> Linked(IReadOnlyList<BoardCardHistoryRow> history, string? primary)
@@ -160,47 +180,23 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
             .Distinct(StringComparer.Ordinal);
     }
 
-    // how a pull request ended; null while it is open or unknown. Only a merge is final, so only a merge is written down
-    private async ValueTask<Result<BoardPrClosed?>> Ended(string pr, Tick tick, CancellationToken cancellationToken)
+    // how a pull request that is not in the open list ended: written down, remembered, or read now; null when nobody can say yet. Only a merge is final, so only a merge is written down
+    private async ValueTask<Result<BoardPrClosed?>> Left(string pr, Tick tick, CancellationToken cancellationToken)
     {
         var none = Results.Success<BoardPrClosed?>(value: null);
-        if (!BoardPr.TryParse(pr, out var slug, out var number))
-        {
-            return none;
-        }
-
-        var listed = await finder.Listed(slug, tick.Read, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError || listed.Value is not { } repo)
-        {
-            return listed.IsError ? listed.Error : none;
-        }
-
-        if (repo.Heads.Any(h => h.Number == number))
-        {
-            memory.Open(pr);
-            return none;
-        }
-
-        return await Left(pr, repo, number, tick, cancellationToken).ConfigureAwait(false);
-    }
-
-    // how a pull request that is not in the list ended: written down, remembered, or read now
-    private async ValueTask<Result<BoardPrClosed?>> Left(string pr, RepoHeads repo, int number, Tick tick, CancellationToken cancellationToken)
-    {
         var kept = await Kept(pr, cancellationToken).ConfigureAwait(false);
         if (kept.IsError || kept.Value is not null)
         {
             return kept;
         }
 
-        if (memory.Holds(pr, clock.GetUtcNow()))
+        if (!BoardPr.TryParse(pr, out var slug, out var number) || memory.Holds(pr, clock.GetUtcNow()) || tick.Reads >= ReadsPerTick)
         {
-            return Unmerged(pr);
+            return none;
         }
 
-        return repo.CutOff || tick.Reads >= ReadsPerTick
-            ? Results.Success<BoardPrClosed?>(value: null)
-            : await ReadOne(pr, repo, number, tick, cancellationToken).ConfigureAwait(false);
+        var listed = await finder.Listed(slug, tick.Read, cancellationToken).ConfigureAwait(false);
+        return listed is { IsSuccess: true, Value: { CutOff: false } repo } ? await ReadOne(pr, repo, number, tick, cancellationToken).ConfigureAwait(false) : none;
     }
 
     // one pull request that left the list
@@ -209,23 +205,17 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         tick.Reads++;
         var link = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"https://{repo.Host}/{repo.Repo}/pull/{number}");
         var read = await pulls.Ending(link, cancellationToken).ConfigureAwait(false);
-        if (read.IsError || read.Value.State == PullState.Open)
+        if (read.IsError || read.Value.State != PullState.Merged)
         {
-            return read.IsError ? read.Error : Results.Success<BoardPrClosed?>(value: null);
-        }
-
-        if (read.Value.State != PullState.Merged)
-        {
+            // why an error too: a pull request that can't be read would take one of the tick's reads every time
             memory.Closed(pr, clock.GetUtcNow());
-            return Unmerged(pr);
+            return read.IsError ? read.Error : Results.Success<BoardPrClosed?>(value: null);
         }
 
         var found = new BoardPrClosed(pr, Merged: true, BoardPrCloseReason.Binding, []) { At = read.Value.At };
         var kept = await Keep(found, Key(pr), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : found;
     }
-
-    private static BoardPrClosed Unmerged(string pr) => new(pr, Merged: false, BoardPrCloseReason.Binding, []);
 
     // the merge written down for the pull request, or null
     private async ValueTask<Result<BoardPrClosed?>> Kept(string pr, CancellationToken cancellationToken)
@@ -253,7 +243,7 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         return appended.IsError ? appended.Error : Unit.Value;
     }
 
-    private async ValueTask<Result<Unit>> Say(BoardCardRow card, BoardRow board, string pr, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> SayWhy(BoardCardRow card, BoardRow board, string pr, CancellationToken cancellationToken)
     {
         if (BoardDoneColumn.Of(board.Columns) is not { } column)
         {
@@ -270,10 +260,27 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         return appended.IsError ? appended.Error : Unit.Value;
     }
 
-    // what one tick read and how many single pull requests it has read
-    private sealed class Tick(Dictionary<string, Result<RepoHeads?>> read)
+    private enum Say
+    {
+        Nothing,
+        Goes,
+        Stays,
+    }
+
+    private sealed record Standing(BoardCardRow Card, BoardRow Board, IReadOnlyList<BoardCardHistoryRow> History);
+
+    private sealed record Links(string Primary, string[] All);
+
+    // what one tick read, knows and how many single pull requests it has read
+    private sealed class Tick(Dictionary<string, Result<RepoHeads?>> read, LocalWork local, SessionSnapshot? scan, IReadOnlySet<BoardCardId> closed)
     {
         public Dictionary<string, Result<RepoHeads?>> Read { get; } = read;
+
+        public LocalWork Local { get; } = local;
+
+        public SessionSnapshot? Scan { get; } = scan;
+
+        public IReadOnlySet<BoardCardId> Closed { get; } = closed;
 
         public int Reads { get; set; }
     }

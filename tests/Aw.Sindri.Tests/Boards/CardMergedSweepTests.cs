@@ -1,9 +1,11 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
@@ -17,6 +19,9 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class CardMergedSweepTests
 {
     private const string Checkout = "/repos/api";
+
+    // where the rig puts a new card: the board's first column
+    private const string Start = "Backlog";
 
     private static readonly PullRepo _repo = new("github.com", "acme", "api");
 
@@ -52,7 +57,7 @@ public sealed class CardMergedSweepTests
 
         await Tick();
 
-        Assert.Equal(("To Do", 0), ((await _rig.Row(card)).Column, Reads));
+        Assert.Equal((Start, 0), ((await _rig.Row(card)).Column, Reads));
     }
 
     [Fact]
@@ -65,7 +70,7 @@ public sealed class CardMergedSweepTests
         await Tick();
         await Tick();
 
-        Assert.Equal(("To Do", 1), ((await _rig.Row(card)).Column, Reads));
+        Assert.Equal((Start, 1), ((await _rig.Row(card)).Column, Reads));
 
         pull.State = PullState.Open;
         await Tick();
@@ -92,7 +97,7 @@ public sealed class CardMergedSweepTests
     public async Task The_merge_line_releases_no_worktree()
     {
         _ = await Card();
-        var tree = Aw.Sindri.Testing.A.Worktree("a");
+        var tree = A.Worktree("a");
         await _rig.H.Record(EventTypes.WorktreeTracked, new WorktreeTracked(tree, "acme/api", "/w/a", "feat/7", Session: null, Card: null, "acme/api#7"), "test.tree");
         Merge(7, Now.AddHours(-1));
 
@@ -104,7 +109,7 @@ public sealed class CardMergedSweepTests
 
     [Theory]
     [InlineData(false, "Done")]
-    [InlineData(true, "To Do")]
+    [InlineData(true, Start)]
     public async Task A_closed_issue_waits_for_the_cards_open_pull_request(bool open, string column)
     {
         var card = await Card();
@@ -117,7 +122,7 @@ public sealed class CardMergedSweepTests
         await Tick();
 
         Assert.Equal(column, (await _rig.Row(issue)).Column);
-        Assert.Equal("To Do", (await _rig.Row(card)).Column);
+        Assert.Equal(Start, (await _rig.Row(card)).Column);
     }
 
     [Fact]
@@ -125,11 +130,11 @@ public sealed class CardMergedSweepTests
     {
         var card = await Card();
         Merge(7, Now.AddHours(-1));
-        _forge.GetFailuresByRepo["acme/api"] = Aw.Sindri.Core.SindriErrors.ForgeUnavailable.With("down");
+        _forge.GetFailuresByRepo["acme/api"] = SindriErrors.ForgeUnavailable.With("down");
 
         await Tick(fails: true);
 
-        Assert.Equal(("To Do", 0), ((await _rig.Row(card)).Column, Reads));
+        Assert.Equal((Start, 0), ((await _rig.Row(card)).Column, Reads));
     }
 
     [Fact]
@@ -142,7 +147,7 @@ public sealed class CardMergedSweepTests
         await Tick();
 
         var row = await _rig.Row(card);
-        Assert.Equal(("To Do", BoardAutoMoveReasons.PullRequestMerged), (row.Column, row.AutoMove?.Reason));
+        Assert.Equal((Start, BoardAutoMoveReasons.PullRequestMerged), (row.Column, row.AutoMove?.Reason));
         Assert.Equal(1, _rig.H.Count(EventTypes.BoardBindingSettled));
     }
 
@@ -156,7 +161,7 @@ public sealed class CardMergedSweepTests
 
         await Tick();
 
-        Assert.Equal("To Do", (await _rig.Row(card)).Column);
+        Assert.Equal(Start, (await _rig.Row(card)).Column);
     }
 
     [Theory]
@@ -190,12 +195,41 @@ public sealed class CardMergedSweepTests
         Assert.Equal("Done", (await _rig.Row(card)).Column);
     }
 
+    [Fact]
+    public async Task A_card_a_person_moved_after_the_merge_stays()
+    {
+        var card = await Card();
+        Merge(7, Now);
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(2));
+        await PersonMoves(card, "In Progress");
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(3));
+
+        await Tick();
+
+        Assert.Equal("In Progress", (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
+    public async Task A_pull_request_that_cannot_be_read_keeps_only_its_own_card()
+    {
+        var card = await Card();
+        var other = await _rig.Card("b");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(other, BoardCardLinkKind.Pr, "acme/api#404", Primary: true), Token)).Value;
+        Merge(7, Now);
+
+        await Tick(fails: true);
+        await Tick();
+
+        Assert.Equal(("Done", Start, 2), ((await _rig.Row(card)).Column, (await _rig.Row(other)).Column, Reads));
+    }
+
     // by its merged pull request, or by its closed issue with the pull request closed
     private async Task Finish(BoardCardId card, bool merged)
     {
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         if (merged)
         {
-            Merge(7, Now.AddHours(-1));
+            Merge(7, Now);
             return;
         }
 
@@ -262,7 +296,7 @@ public sealed class CardMergedSweepTests
         var slice = _rig.H.Boards.Slice;
         var views = _rig.H.Boards.Views.Views;
         var store = new BoardBindings(views, slice.Store, slice.Held, slice.Events, new BoardCardsHarness.Folding(_rig.H, lag: 0), _rig.Workflows, slice.Clock);
-        _sessions.Publish(new Aw.Sindri.Core.Sessions.SessionSnapshot([], [], [], slice.Clock.GetUtcNow()));
+        _sessions.Publish(new SessionSnapshot([], [], [], slice.Clock.GetUtcNow()));
         var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
         var finder = new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge, slice.Clock);
         // why no context source: an install without one must move its cards too

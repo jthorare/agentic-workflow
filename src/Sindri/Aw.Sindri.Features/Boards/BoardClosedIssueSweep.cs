@@ -49,30 +49,20 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return closed.Error;
         }
 
-        if (merged is not null)
+        var judged = merged is null
+            ? Results.Success(new MergedVerdict(new HashSet<BoardCardId>(), new HashSet<BoardCardId>(), Failed: null))
+            : await merged.Judge([.. candidates.Value.Select(static c => (c.Card, c.Board))], closed.Value, local.Value, read, cancellationToken).ConfigureAwait(false);
+        if (judged.IsError)
         {
-            closed = await WithPulls(candidates.Value, closed.Value, local.Value, read, cancellationToken).ConfigureAwait(false);
-            if (closed.IsError)
-            {
-                return closed.Error;
-            }
+            return judged.Error;
         }
 
-        var finished = candidates.Value.Where(c => IsFinished(c, closed.Value)).Select(static c => c.Card).ToList();
+        HashSet<BoardCardId> over = [.. closed.Value.Except(judged.Value.Held), .. judged.Value.Done];
+        var finished = candidates.Value.Where(c => IsFinished(c, over)).Select(static c => c.Card).ToList();
         var rested = await resting.Find(finished, local.Value, ran.Value, cancellationToken).ConfigureAwait(false);
-        return rested.IsError ? rested.Error : await Clear(candidates.Value, closed.Value, rested.Value, cancellationToken).ConfigureAwait(false);
-    }
-
-    // a closed issue waits for the card's open pull request, and a merged pull request finishes a card too
-    private async ValueTask<Result<IReadOnlySet<BoardCardId>>> WithPulls(
-        List<Candidate> candidates, IReadOnlySet<BoardCardId> closed, LocalWork local, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
-    {
-        List<(BoardCardRow Card, BoardRow Board)> pairs = [.. candidates.Select(static c => (c.Card, c.Board))];
-        // why: the caller checked it is there
-        var free = await merged!.WithoutOpenPull(closed, pairs, read, cancellationToken).ConfigureAwait(false);
-        // why: the same
-        var done = free.IsError ? free.Error : await merged!.Finished(pairs, local, read, cancellationToken).ConfigureAwait(false);
-        return done.IsError ? done.Error : new HashSet<BoardCardId>([.. free.Value, .. done.Value]);
+        var cleared = rested.IsError ? rested.Error : await Clear(candidates.Value, over, rested.Value, cancellationToken).ConfigureAwait(false);
+        // why after the writes: one card's pull request that can't be read is reported, and the other cards still moved
+        return cleared.IsSuccess && judged.Value.Failed is { } failed ? failed : cleared;
     }
 
     private static string? Key(BoardCardRow card) => string.IsNullOrWhiteSpace(card.IssueKey) ? null : card.IssueKey.Trim();
