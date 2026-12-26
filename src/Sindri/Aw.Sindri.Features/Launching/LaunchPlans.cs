@@ -64,11 +64,14 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return resume.Error;
         }
 
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request) };
+        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request) };
     }
 
-    // what a new session is told first: a card's agent its instructions, then the card
-    private static string? Opening(Core.Events.ItemOpenRequested request) => request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
+    private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
+
+    // what a new session is told first: a card's agent its instructions, then the card. With the card beside it, what is said goes alone
+    private static string? Opening(Core.Events.ItemOpenRequested request) =>
+        request.CardFile is null && request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
 
     /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
     private static Result<(SessionId? Session, string? Folder)> ResumeFor(Core.Events.ItemOpenRequested request, LaunchRow? ended, string repoPath)

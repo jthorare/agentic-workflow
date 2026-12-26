@@ -308,10 +308,16 @@ public sealed partial class CardReplyServiceTests
         TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
         new LaunchStep(), Sequence: 1);
 
-    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null) => new(
-        new CardWakePorts(w.Wakes, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held), new OneCard(), real ?? w.Files, w.Terminal),
-        new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(w.Slice.Clock), w.Slice.Clock,
-        resume: new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old));
+    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null)
+    {
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, real ?? w.Files);
+        var turns = new CardWakeTurns(w.Slice.Clock);
+        var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
+        var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns, views);
+        return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, w.Terminal), targets, turns, w.Slice.Clock,
+            columns: new CardColumnLines(new FakeCardAutomationGate(), new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
+    }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
     {

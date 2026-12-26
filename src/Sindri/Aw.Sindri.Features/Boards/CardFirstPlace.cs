@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -37,6 +38,15 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         return busy.IsError ? busy.Error : new FirstPlace(item, repo.Value, existing is not null);
     }
 
+    /// <summary>The repo alone, with no look at who works there.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    internal async ValueTask<Result<RepoName>> RepoOf(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var work = await Work(card, [], cancellationToken).ConfigureAwait(false);
+        return work.IsError ? work.Error : await Repo(card, work.Value, named: null, cancellationToken).ConfigureAwait(false);
+    }
+
     // the card's open work items: of an earlier try, of its Linear issue and of its runs
     private async ValueTask<Result<IReadOnlyList<ItemRow>>> Work(BoardCardDetail card, IReadOnlyList<ItemId> tried, CancellationToken cancellationToken)
     {
@@ -67,7 +77,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
             : Unit.Value;
     }
 
-    // the repo of the card's pull request, issue or branch; else the board's; else the one kept on the card's work item; else the one the caller named
+    // the repo of the card's pull request, issue or branch; else the board's; else the one kept on the card's work item; else, also when that one is not here, the one the caller named
     private async ValueTask<Result<RepoName>> Repo(BoardCardDetail card, IReadOnlyList<ItemRow> work, string? named, CancellationToken cancellationToken)
     {
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -78,9 +88,13 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         }
 
         var wanted = OfCard(card) ?? board.Value?.Repo ?? work.Select(static i => i.Repo?.Value).FirstOrDefault(static r => r is not null) ?? named;
-        var found = read.Value.Where(r => wanted is not null && Is(r.Checkout.Name, r.Repo, wanted)).Select(static r => r.Checkout.Name).FirstOrDefault();
+        // why: the rail offers a choice after SND-WAKE-017, so a choice must work when the card's own repo is not on this computer
+        var found = Checkout(read.Value, wanted) ?? Checkout(read.Value, named);
         return found is null ? NoRepo(card, wanted) : RepoName.From(found);
     }
+
+    private static string? Checkout(IReadOnlyList<(RepoEntry Checkout, string? Repo)> repos, string? wanted) =>
+        repos.Where(r => wanted is not null && Is(r.Checkout.Name, r.Repo, wanted)).Select(static r => r.Checkout.Name).FirstOrDefault();
 
     private static bool Is(string name, string? slug, string wanted) => string.Equals(slug, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(name, wanted, StringComparison.Ordinal);
 

@@ -234,35 +234,6 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         return Unit.Value;
     }
 
-    /// <summary>
-    /// Brings back an idle-ended agent that a message still waits for, with nobody asking: the message was kept while its run closed, or while a
-    /// person had its terminal open. One try only; after a failed one the next wake tries again.
-    /// </summary>
-    internal async ValueTask<Result<Unit>> Return(BoardCardDetail card, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
-    {
-        var found = await Find(card, cancellationToken).ConfigureAwait(false);
-        if (found.IsError)
-        {
-            return found.Error;
-        }
-
-        return found.Value is { Gone: { Ended.Reason: SessionEndReason.Idle } last } conversation && waiting.Any(w => string.Equals(w.Launch, conversation.Seen, StringComparison.Ordinal))
-            ? await Once(card.Card.Id, last, cancellationToken).ConfigureAwait(false)
-            : Unit.Value;
-    }
-
-    private async ValueTask<Result<Unit>> Once(BoardCardId card, LaunchRow last, CancellationToken cancellationToken)
-    {
-        var next = await Next(last, cancellationToken).ConfigureAwait(false);
-        if (next.IsError || next.Value.Asked || next.Value.Launch != Id(last.Id, 0))
-        {
-            return next.IsError && next.Error.Code != SindriErrors.LaunchNoSession.Code ? next.Error : Unit.Value;
-        }
-
-        var started = await Start(card, last, (next.Value.Launch, HasText: true), cancellationToken).ConfigureAwait(false);
-        return started.IsError && started.Error.Code != SindriErrors.WakeAgentUnreachable.Code ? started.Error : Unit.Value;
-    }
-
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
     private CardConversation? Proven(LaunchRow last)

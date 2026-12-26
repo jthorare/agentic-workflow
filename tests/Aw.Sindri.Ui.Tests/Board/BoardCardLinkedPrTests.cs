@@ -29,7 +29,6 @@ public sealed class BoardCardLinkedPrTests
     {
         var card = Linked("acme/app#42");
 
-        Assert.False(card.ShowStart);
         Assert.Equal([BoardStageState.Done, BoardStageState.Pending, BoardStageState.Done, BoardStageState.Unknown], card.Stages.Select(static s => s.State));
     }
 
@@ -60,7 +59,7 @@ public sealed class BoardCardLinkedPrTests
         Assert.DoesNotContain(card.Chips, static c => string.Equals(c.Text, Unknown, StringComparison.Ordinal));
 
         card.Update(BoardSamples.Card("crd_1", "In Review", "Fix the login"));
-        Assert.Equal((true, string.Empty, false), (card.ShowStart, card.PrText, card.CanOpenLink));
+        Assert.Equal((string.Empty, false), (card.PrText, card.CanOpenLink));
     }
 
     private static BoardCardViewModel Linked(string pr, string column = "In Review")
