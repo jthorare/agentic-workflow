@@ -47,7 +47,7 @@ internal static class WorkflowRunSql
     internal const string FailedUnseen = SelectRun + " WHERE status = 'failed' AND seen_at IS NULL AND mode = 'live' ORDER BY started_at DESC, id DESC LIMIT $limit";
 
     // workflow_call (issue 6774): no index, since a box holds thousands of runs at most and a call is rare; a re-run copies the source trigger's fields, so only the hand start counts
-    internal const string SelectByRequest = SelectRun + " WHERE mode = 'live' AND json_extract(trigger, '$.call.requestId') = $request AND json_extract(trigger, '$.kind') = 'manual' LIMIT 1";
+    internal const string SelectByRequest = SelectRun + " WHERE mode = 'live' AND json_extract(trigger, '$.call.requestId') = $request AND json_extract(trigger, '$.kind') = 'manual'";
 
     internal const string MarkSeen = "UPDATE workflow_run SET seen_at = $at WHERE id = $id AND seen_at IS NULL AND status = 'failed'";
 

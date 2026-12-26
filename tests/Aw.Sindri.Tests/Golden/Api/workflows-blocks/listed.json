@@ -3162,16 +3162,6 @@
                   "title": "{{trigger.payload.title}}",
                   "body": "{{build.summary}}"
                 }
-              },
-              {
-                "id": "link",
-                "type": "board_card_link",
-                "config": {
-                  "cardId": "{{trigger.payload.cardId}}",
-                  "kind": "pr",
-                  "reference": "{{publish.link}}",
-                  "primary": true
-                }
               }
             ],
             "edges": [
@@ -3182,10 +3172,6 @@
               {
                 "from": "build",
                 "to": "publish"
-              },
-              {
-                "from": "publish",
-                "to": "link"
               }
             ]
           }
