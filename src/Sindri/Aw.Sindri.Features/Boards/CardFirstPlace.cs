@@ -67,7 +67,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
             : Unit.Value;
     }
 
-    // the repo of the card's pull request, issue or branch; else the board's; else the one kept on the card's work item; else the one the caller named
+    // the repo of the card's pull request, issue or branch; else the board's; else the one kept on the card's work item; else, also when that one is not here, the one the caller named
     private async ValueTask<Result<RepoName>> Repo(BoardCardDetail card, IReadOnlyList<ItemRow> work, string? named, CancellationToken cancellationToken)
     {
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -78,7 +78,9 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         }
 
         var wanted = OfCard(card) ?? board.Value?.Repo ?? work.Select(static i => i.Repo?.Value).FirstOrDefault(static r => r is not null) ?? named;
-        var found = read.Value.Where(r => wanted is not null && Is(r.Checkout.Name, r.Repo, wanted)).Select(static r => r.Checkout.Name).FirstOrDefault();
+        string? Here(string? repo) => read.Value.Where(r => repo is not null && Is(r.Checkout.Name, r.Repo, repo)).Select(static r => r.Checkout.Name).FirstOrDefault();
+        // why: the rail offers a choice after SND-WAKE-017, so a choice must work when the card's own repo is not on this computer
+        var found = Here(wanted) ?? Here(named);
         return found is null ? NoRepo(card, wanted) : RepoName.From(found);
     }
 
