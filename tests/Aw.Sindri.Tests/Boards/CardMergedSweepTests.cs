@@ -309,7 +309,7 @@ public sealed class CardMergedSweepTests
 
     private sealed class Issues(IReadOnlySet<string> closed) : IClosedIssueIndex
     {
-        public ValueTask<Aw.Kernel.Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Aw.Kernel.Results.Success<IReadOnlySet<string>>(new HashSet<string>(issues.Select(static i => i.Key).Where(closed.Contains), StringComparer.Ordinal)));
+        public ValueTask<Kernel.Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Kernel.Results.Success<IReadOnlySet<string>>(new HashSet<string>(issues.Select(static i => i.Key).Where(closed.Contains), StringComparer.Ordinal)));
     }
 }
