@@ -56,7 +56,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             if (row is null || !UsedUp(row, lost))
             {
                 return Free(card, launches, row, attempt, lost)
-                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))] }
+                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
                     : Results.Success<FirstStart?>(value: null);
             }
 
@@ -69,6 +69,12 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             tried.Add(item.Value);
             after = row.State == LaunchState.Failed ? after : row;
         }
+    }
+
+    private static IReadOnlyList<LaunchRow> IdleOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches)
+    {
+        var links = CardSessionLinks.Of(card);
+        return [.. CardSessionLinks.Follow(launches, links).Where(static l => !l.Live && l.Ended is { Reason: SessionEndReason.Idle })];
     }
 
     // why: a launch that started and is gone, but not used up, is the card's agent still

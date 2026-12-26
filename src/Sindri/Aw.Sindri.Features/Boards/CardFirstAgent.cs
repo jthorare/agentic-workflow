@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
@@ -10,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Starts the first agent of a card (issue 6086), under the card's lock: an open of a work item in a worktree of its own, with the card's text as its
 /// first message. It is the card's Mate of docs/teams/linux/seams.md section 3.
 /// </summary>
-internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, CardFirstReadiness readiness, CardFirstRequest requests, IBoardCards cards, ICardWakes wakes)
+internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, CardFirstReadiness readiness, CardFirstRequest requests, IBoardCards cards, ICardWakes wakes, CardOldSession old)
 {
     private const string Fresh = "The earlier conversation of the card's agent can't be continued, so a new agent started.";
 
@@ -111,6 +112,13 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
             return kept.Error;
         }
 
+        // why: after the message is kept, so a refusal keeps it; before the link and the request, so no second agent starts beside an idle one
+        var cleared = await Clear(first.Idle, cancellationToken).ConfigureAwait(false);
+        if (cleared.IsError)
+        {
+            return cleared.Error;
+        }
+
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
         var held = CardOpeningWords.Of(open.Value, message, first.Ids, CardSessionLinks.Of(card));
         var say = scrub(CardOpening.Of(card, held.Typed, first.After));
@@ -119,6 +127,20 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = true };
+    }
+
+    private async ValueTask<Result<Unit>> Clear(IReadOnlyList<LaunchRow> idle, CancellationToken cancellationToken)
+    {
+        foreach (var session in idle)
+        {
+            var ended = await old.End(session, cancellationToken).ConfigureAwait(false);
+            if (ended.IsError)
+            {
+                return ended.Error;
+            }
+        }
+
+        return Unit.Value;
     }
 
     private async ValueTask<Result<Unit>> Link(BoardCardId card, LaunchId launch, CancellationToken cancellationToken)
