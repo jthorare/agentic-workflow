@@ -59,12 +59,12 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         if (history.Value.FirstOrDefault(row => LaunchRules.InFlight(row, clock.GetUtcNow())) is { } inFlight)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         if (requests.Unseen(item.Id, history.Value) is { } unseen)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         var session = SessionFor(request, history.Value);

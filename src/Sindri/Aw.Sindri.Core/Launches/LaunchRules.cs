@@ -6,6 +6,9 @@ public static class LaunchRules
     /// <summary>How long a request stays fresh: the launcher acts on it, or expires it as SND-LAUNCH-007, within this time.</summary>
     public static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long past its deadline a request still counts as in flight: a launch cut at its limit is stopped, which may take 16 s, before its failure is written.</summary>
+    public static TimeSpan StopGrace { get; } = TimeSpan.FromSeconds(20);
+
     /// <summary>How long a session may stay silent before it ends as lost (API spec §8.1).</summary>
     public static TimeSpan LostAfter { get; } = TimeSpan.FromSeconds(120);
 
@@ -65,6 +68,6 @@ public static class LaunchRules
     public static bool InFlight(LaunchRow row, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.State == LaunchState.Requested && now - row.RequestedAt < Deadline;
+        return row.State == LaunchState.Requested && now - row.RequestedAt < Deadline + StopGrace;
     }
 }

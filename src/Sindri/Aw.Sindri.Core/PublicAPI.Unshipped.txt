@@ -6673,6 +6673,7 @@ Aw.Sindri.Core.Launches.LaunchRow.Ended.get -> Aw.Sindri.Core.Launches.LaunchEnd
 Aw.Sindri.Core.Launches.LaunchRow.Mode.init -> void
 Aw.Sindri.Core.Launches.LaunchEnd
 static Aw.Sindri.Core.Launches.LaunchRules.Deadline.get -> System.TimeSpan
+static Aw.Sindri.Core.Launches.LaunchRules.StopGrace.get -> System.TimeSpan
 Aw.Sindri.Core.Launches.LaunchRow.Late.get -> bool
 Aw.Sindri.Core.Launches.LaunchRow.SessionId.get -> Aw.Sindri.Core.Ids.SessionId?
 Aw.Sindri.Core.Launches.LaunchState

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.Launch;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class TmuxSessionHostLongArgvTests : IDisposable
 {
-    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(15);
     private readonly PrivateTmux _tmux = new();
 
     public void Dispose() => _tmux.Dispose();

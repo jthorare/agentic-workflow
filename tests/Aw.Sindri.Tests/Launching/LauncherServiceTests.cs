@@ -70,7 +70,7 @@ public sealed class LauncherServiceTests
 
         Assert.False(launched);
         Assert.Empty(_rig.Launcher.Requests);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(10));
+        _rig.Slice.Clock.Advance(_beyondDeadline - TimeSpan.FromSeconds(31));
         _ = await _rig.Tick();
         Expect.Equal(SindriErrors.LaunchInterrupted.Code, Assert.Single(_rig.Failures).Code);   // the sweep fails it instead
     }
@@ -155,6 +155,16 @@ public sealed class LauncherServiceTests
 
         var attached = Assert.Single(_rig.Recorded(EventTypes.LaunchViewerAttached));
         Expect.Equal(_a, _rig.Payload<LaunchViewerAttached>(attached).Launch);
+    }
+
+    // why: a claimed launch whose limit ends after the deadline could be joined by a second start
+    [Fact]
+    public void The_limits_of_a_launch_fit_inside_its_deadline()
+    {
+        var timings = LaunchTimings.For(TimeProvider.System);
+
+        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
+        Assert.True(timings.Deadline >= timings.ClaimReserve + timings.LaunchLimit);
     }
 
     // a checkout of a large repo on a busy computer takes most of ten seconds before the agent's host even starts

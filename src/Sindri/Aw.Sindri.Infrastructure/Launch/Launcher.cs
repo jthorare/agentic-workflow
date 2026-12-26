@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// The real <see cref="ILauncher"/> (API P10a, unit U7): catalog, host and viewer composed. It owns its stage bounds (host start
-/// 4 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
+/// 15 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
 /// returns the first one's <see cref="StartedLaunch"/>.
 /// </summary>
 internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? stages = null) : ILauncher, ILaunchShutdown, IContinuationGuard

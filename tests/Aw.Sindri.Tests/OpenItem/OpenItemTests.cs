@@ -114,14 +114,29 @@ public sealed class OpenItemTests : IDisposable
     }
 
     [Fact]
-    public async Task A_request_past_its_deadline_is_not_in_flight()
+    public async Task A_request_past_its_deadline_and_stop_is_not_in_flight()
     {
         await Seed();
         await _h.Request(_earlier);
-        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(1));
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + LaunchRules.StopGrace + TimeSpan.FromSeconds(1));
         using var entered = Human();
 
         Assert.True((await Service().Handle(A.OpenItemRequest().Build(), Token)).IsSuccess);
+    }
+
+    // why: a launch claimed at the last moment reaches its limit at the deadline, and stopping its session takes up to 16 s before its failure is written
+    [Fact]
+    public async Task A_request_whose_launch_is_being_stopped_is_still_in_flight()
+    {
+        await Seed();
+        await _h.Request(_earlier);
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(17));
+        using var entered = Human();
+
+        var result = await Service().Handle(A.OpenItemRequest().Build(), Token);
+
+        Assert.True(result.IsError);
+        Expect.Equal(SindriErrors.LaunchInProgress.Code, result.Error.Code);
     }
 
     [Fact]
