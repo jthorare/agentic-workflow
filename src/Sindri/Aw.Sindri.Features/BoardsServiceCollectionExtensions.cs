@@ -1,4 +1,3 @@
-using Aw.Sindri.Features.PrCheckout;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
@@ -14,6 +13,7 @@ using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.PrCheckout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
