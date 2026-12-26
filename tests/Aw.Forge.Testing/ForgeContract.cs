@@ -171,7 +171,7 @@ public abstract class ForgeContract : ForgeObserveContract
         var after = Expect.Ok(await run.Forge.GetPull(pull, Ct), "GetPull after the re-run").Checks;
 
         Expect.That(failing.State == ChecksState.Failing && failing.Failing.Contains("build", StringComparer.Ordinal) && failing.Sha == Sha('a'), "the failing check shows with its commit");
-        Expect.That(excerpt.Length <= ForgeLimits.LogExcerptCharacters && excerpt.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
+        Expect.That(excerpt.Lines.Length <= ForgeLimits.LogExcerptCharacters && excerpt.Lines.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
         Expect.That(stale == 0 && rerun == 1, "only the failed checks of that commit are re-run");
         Expect.That(after.State == ChecksState.Pending && after.Failing.Count == 0, "re-run checks are pending");
     }
