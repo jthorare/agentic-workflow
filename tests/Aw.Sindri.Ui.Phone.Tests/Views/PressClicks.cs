@@ -13,19 +13,20 @@ internal static class PressClicks
     {
         var clicked = false;
         button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
-        var before = Area(button, window);
+        var before = Middle(window, button);
 
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
-        // why: a pressed button draws itself a little smaller, so its corner moves under a point
-        var held = Area(button, window);
-        Xunit.Assert.True(Math.Abs(held.Top - before.Top) <= 1 && Math.Abs(held.Left - before.Left) <= 1, $"the button was at {before}, and under the finger it is at {held}");
+        // why: a pressed button draws itself a little smaller about its middle, over a short transition: its corners move (2.8 points on a
+        // button 280 wide, more the wider it is), its middle does not. How far the transition has run when this reads is the machine's speed (#6787)
+        var held = Middle(window, button);
+        Xunit.Assert.True(Math.Abs(held.Y - before.Y) <= 1 && Math.Abs(held.X - before.X) <= 1, $"the button's middle was at {before}, and under the finger it is at {held}");
 
         window.MouseUp(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Xunit.Assert.True(clicked, "the button was not clicked");
     }
 
-    private static Rect Area(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+    private static Point Middle(Window window, Button button) => button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
 }
