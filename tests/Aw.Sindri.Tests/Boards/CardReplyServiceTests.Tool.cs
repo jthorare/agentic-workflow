@@ -113,7 +113,8 @@ public sealed partial class CardReplyServiceTests
         _ = await StepSeat(w, first, launcher);
         first.Views.Launches.Add(OfStep(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
         var by = asked ? ",\"sindriAskedBy\":\"" + _step.Value + "\"" : string.Empty;
-        var child = await StepSeat(w, first, launcher, sequence: 2, trigger: """{"payload":{"cardId":"crd-1"},"parentRun":"stage-in-review-v1-1"""" + by + "}");
+        var caller = "{\"payload\":{\"cardId\":\"crd-1\"},\"parentRun\":\"stage-in-review-v1-1\"" + by + "}";
+        var child = await StepSeat(w, first, launcher, sequence: 2, trigger: caller);
 
         var claimed = await child.Claim(_second);
 
