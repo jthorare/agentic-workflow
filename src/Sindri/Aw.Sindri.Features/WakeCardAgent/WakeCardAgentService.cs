@@ -50,7 +50,8 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
-        if (own.IsError)
+        // why: a session that started a card's first agent reads its own answer again, though the card was not its own
+        if (own.IsError && !string.Equals(first.Actor, speaker.Caller.Actor, StringComparison.Ordinal))
         {
             return own.Error;
         }
@@ -73,21 +74,24 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
-        if (own.IsError)
+        if (own.IsError && !await MayStart(speaker, detail, cancellationToken).ConfigureAwait(false))
         {
             return own.Error;
         }
 
-        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor };
+        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Repo = ask.Repo, MayStart = speaker.MayStart };
         var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
+
+    private async ValueTask<bool> MayStart(WakeSpeaker speaker, BoardCardDetail detail, CancellationToken cancellationToken) =>
+        speaker.MayStart && await live.Never(detail, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: true };
 
     // why: no seat row is written before the card's Mate is built, so the seat's number stays 0
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        return new(ask.Request, told.Wake.Card, told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
+        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note);
     }
 
     private static string Outcome(CardWakeState state) => state switch
