@@ -9,6 +9,7 @@ using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 
@@ -102,7 +103,7 @@ public sealed class PhoneWallNameRowTests
         view.Fit(default, 270);
         _ = window.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus();
         Dispatcher.UIThread.RunJobs();
-        var pane = window.GetVisualDescendants().OfType<Aw.Sindri.Ui.Views.Controls.TerminalPaneControl>().Single(static p => p.IsEffectivelyVisible);
+        var pane = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single(static p => p.IsEffectivelyVisible);
         var seen = pane.FindAncestorOfType<ScrollViewer>()!.Viewport.Height;
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-name-row-keyboard-{text * 10}"));
         // why: the headless session always gives a test its output
