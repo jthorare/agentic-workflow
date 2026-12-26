@@ -749,6 +749,8 @@ public sealed partial class CardReplyServiceTests
 
         public WakeCardAgentService Waker() => Parts().Waker;
 
+        public CardLiveAgent Teller() => Parts().Live;
+
         private (WakeCardAgentService Waker, CardLiveAgent Live, CardColumnLines Lines) Parts()
         {
             var gate = Gate;
