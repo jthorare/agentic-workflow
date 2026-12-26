@@ -4,6 +4,10 @@ You lead the **work** team on the owner's work computer. You build the card's te
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## The owner sent you here: that is the start
+
+The owner starts this team with one line: "Read docs/teams/work/start.md and go". That line, typed in your session, starts the team, also when your handoff note or an issue says that it stood down. Do "At every start", then "The first hour", then build F1 and F8. Your handoff note names a longer start prompt on this computer. Read that too.
+
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
