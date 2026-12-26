@@ -133,5 +133,21 @@ public sealed class CardMateGateTests : IDisposable
         Assert.Equal((string.Empty, "Sindri woke the card's agent. It goes on with its conversation and has your text."), (_talk.Draft, _talk.Note));
     }
 
+    // why: a failed start comes as a refusal too, with the route 'wake'; it blocks nothing
+    [Fact]
+    public async Task A_seat_that_says_why_the_last_start_failed_still_takes_the_text()
+    {
+        var failed = SeatJson.Seat(more: ""","refusal":{"code":"SND-LAUNCH-009","detail":"The agent didn't start in time.","fix":"Press Start to try again."}""");
+        _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, failed));
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
+
+        await _talk.Read();
+        _talk.Draft = "go on";
+        Assert.Equal((true, true), (_talk.ShowsBox, _talk.CanSend));
+        await Send();
+
+        Assert.Equal(string.Empty, _talk.Draft);
+    }
+
     private Task Send() => _talk.Send.Run().WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
 }

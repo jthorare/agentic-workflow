@@ -35,7 +35,10 @@ internal sealed partial class BoardHubViewModel
     private bool SeatFree => Seat is null ? SeatUnread : IsFree(SeatState);
 
     // Sindri would refuse a press, and says why on the seat
-    private CardSeatRefusalView? Refused => Seat?.Agent?.Refusal;
+    private CardSeatRefusalView? Refused => Seat?.Agent is { Route: not "wake" } seat ? seat.Refusal : null;
+
+    // why: with the route 'wake' the refusal says why the last start failed, and a press still works. A press on its way has no old reason to show
+    private CardSeatRefusalView? Failed => SeatFree && !Awaits && SelectedCard is { IsStarting: false } && Seat?.Agent is { Route: "wake" } seat ? seat.Refusal : null;
 
     private string RefusedText => BoardText.Clean(Refused?.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere;
 
@@ -75,6 +78,11 @@ internal sealed partial class BoardHubViewModel
                 return Labels.RailNoTerminal;
             }
 
+            if (Failed is { } failed)
+            {
+                return $"{BoardText.Clean(failed.Detail)} {BoardText.Clean(failed.Fix)}".TrimEnd();
+            }
+
             var does = ConversationLost ? Labels.RailLostBody : Labels.RailResumeBody;
             return DetailTerminal.EndedText.Length > 0 ? $"{DetailTerminal.EndedText}. {does}" : does;
         }
@@ -94,6 +102,11 @@ internal sealed partial class BoardHubViewModel
             if (Refused is not null)
             {
                 return RefusedText;
+            }
+
+            if (Failed is { } failed)
+            {
+                return BoardText.Clean(failed.Detail);
             }
 
             if (SeatUnread)
@@ -118,6 +131,11 @@ internal sealed partial class BoardHubViewModel
             if (Refused is not null)
             {
                 return BoardText.Clean(Refused.Fix);
+            }
+
+            if (Failed is { } failed)
+            {
+                return BoardText.Clean(failed.Fix);
             }
 
             if (!SeatFree)
