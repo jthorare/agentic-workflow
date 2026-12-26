@@ -205,7 +205,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return meant.IsError ? meant.Error : meant.Value ? (launch, turn) : none;
     }
 
-    // why: a person's message is for the agent they saw, so only its own conversation takes it
+    // why: a person's message is for the agent they saw, so only its own conversation takes it. Once that agent is over, the card's next one does
     private async ValueTask<Result<bool>> Meant(CardWake wake, LaunchId launch, CancellationToken cancellationToken)
     {
         if (!CardWakeSentences.IsPerson(wake.Source) || wake.Launch is not { } meant)
@@ -213,6 +213,13 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return true;
         }
 
+        var over = await targets.Over(meant, cancellationToken).ConfigureAwait(false);
+        var same = over.IsError || over.Value ? over : await InConversation(meant, launch, cancellationToken).ConfigureAwait(false);
+        return same;
+    }
+
+    private async ValueTask<Result<bool>> InConversation(string meant, LaunchId launch, CancellationToken cancellationToken)
+    {
         var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
         return same.IsError ? same.Error : same.Value.Contains(launch.Value);
     }

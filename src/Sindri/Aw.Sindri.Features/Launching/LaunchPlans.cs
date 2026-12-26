@@ -103,13 +103,14 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
     }
 
-    // why: a step works in the repo its node names, which need not be the item's; a run without an item has none at all
+    // why: a step works in the repo its node names, which need not be the item's, and a run without an item has none at all. A resume of its conversation
+    // belongs to no step any more, so the repo comes from the folder whoever recorded it (issue 6752)
     private static string? PathOf(LaunchRow? ended, ItemRow? item, IReadOnlyList<RepoEntry>? repos)
     {
-        var ofStep = ended is { Folder: { } folder } && StepOf(ended) is not null
+        var ofFolder = ended is { Folder: { } folder }
             ? repos?.FirstOrDefault(r => folder.StartsWith(r.Path.TrimEnd('/') + "/.claude/worktrees/", StringComparison.Ordinal))?.Path
             : null;
-        return ofStep ?? RepoPath(item?.Repo, repos);
+        return ofFolder ?? RepoPath(item?.Repo, repos);
     }
 
     private static NodeRunAddress? StepOf(LaunchRow launch) =>

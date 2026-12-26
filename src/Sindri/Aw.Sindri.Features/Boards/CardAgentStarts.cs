@@ -18,7 +18,9 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
-        var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
+        var found = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal)
+            ? await resume.FindOwn(card, cancellationToken).ConfigureAwait(false)
+            : await resume.Find(card, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
@@ -66,6 +68,13 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
         first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>
+    /// A new agent in place of an ended one that can never go on. The message and the ones that still wait for the card go into its first message,
+    /// in the order they were sent. <paramref name="why"/> when the card gets none.
+    /// </summary>
+    internal ValueTask<Result<CardAgentTold>> Replace(BoardCardDetail card, NewCardWake message, Error why, CancellationToken cancellationToken) =>
+        Start(card, message with { Launch = null }, lost: true, why, cancellationToken);
+
     /// <summary>The first agent, when the card gets one; else <paramref name="otherwise"/>.</summary>
     internal async ValueTask<Result<CardAgentTold>> Start(BoardCardDetail card, NewCardWake message, bool lost, Error otherwise, CancellationToken cancellationToken)
     {
@@ -105,7 +114,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         if (next.IsError && Lost(next.Error))
         {
             // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774)
-            return await Start(card, message with { Launch = null }, lost: true, next.Error, cancellationToken).ConfigureAwait(false);
+            return await Replace(card, message, next.Error, cancellationToken).ConfigureAwait(false);
         }
 
         var kept = next.IsError ? next.Error : await Keep(last, message, next.Value, cancellationToken).ConfigureAwait(false);

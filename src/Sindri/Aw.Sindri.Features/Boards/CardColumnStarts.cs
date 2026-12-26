@@ -1,7 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -10,37 +8,45 @@ namespace Aw.Sindri.Features.Boards;
 /// agent it was queued for has ended. A column's line may start a card's first agent; any other message only resumes one. A refused start is tried
 /// again after a pause, an asked one is not.
 /// </summary>
-internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts starts, CardWakeTurns turns, IViewReader views)
+internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts starts, CardWakeTurns turns)
 {
     internal async ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var waits = await Waits(card, wake, cancellationToken).ConfigureAwait(false);
+        if (waits.IsError || !waits.Value)
+        {
+            return waits.IsError ? waits.Error : Unit.Value;
+        }
+
+        var told = await starts.Tell(card, Message(card, wake), cancellationToken).ConfigureAwait(false);
+
+        // why: a column's line whose launch was asked for is not asked again, the column repeats its key. Any other message is looked at again after a
+        // pause, so a launch that is refused later does not leave it waiting for ever; the ledger keeps a second look from asking twice
+        turns.Asked(wake.Request, refused: told.IsError || !CardColumnLines.Is(wake));
+        return told.IsError ? told.Error : Unit.Value;
+    }
+
+    // whether nothing runs that could take the message, and it is time to ask for an agent
+    private async ValueTask<Result<bool>> Waits(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
         var own = await targets.Own(card, cancellationToken).ConfigureAwait(false);
         if (own.IsError || own.Value.RunOpen || own.Value.Launch is not null || !turns.MayAsk(wake.Request))
         {
-            return own.IsError ? own.Error : Unit.Value;
+            return own.IsError ? own.Error : false;
         }
 
-        var due = await Due(wake, cancellationToken).ConfigureAwait(false);
-        if (due.IsError || !due.Value)
-        {
-            return due.IsError ? due.Error : Unit.Value;
-        }
-
-        var message = new NewCardWake(card.Card.Id, wake.Request, wake.Hash, wake.Payload, wake.Source) { Actor = wake.Actor, MayStart = CardColumnLines.Is(wake) };
-        var told = await starts.Tell(card, message, cancellationToken).ConfigureAwait(false);
-
-        // why: a start that was refused asked for no launch, so it is tried again after a pause; an asked one is not asked again
-        turns.Asked(wake.Request, refused: told.IsError);
-        return told.IsError ? told.Error : Unit.Value;
+        return await Due(wake, cancellationToken).ConfigureAwait(false);
     }
 
-    // a line aimed at an agent is due once that agent ran and ended; one aimed at none, when no start was ever asked for it
+    private static NewCardWake Message(BoardCardDetail card, CardWake wake) =>
+        new(card.Card.Id, wake.Request, wake.Hash, wake.Payload, wake.Source) { Actor = wake.Actor, MayStart = CardColumnLines.Is(wake) || CardWakeSentences.IsPerson(wake.Source) };
+
+    // a line aimed at an agent is due once that agent ran and ended, or was refused; one aimed at none, when no start was ever asked for it
     private async ValueTask<Result<bool>> Due(CardWake wake, CancellationToken cancellationToken)
     {
         if (wake.Launch is { } meant)
         {
-            var row = await views.Get<LaunchRow>(ViewNames.Launches, meant, cancellationToken).ConfigureAwait(false);
-            return row.IsError ? row.Error : row.Value is { StartedProcess: true, Live: false };
+            return await targets.Over(meant, cancellationToken).ConfigureAwait(false);
         }
 
         var requested = await starts.Requested(wake, cancellationToken).ConfigureAwait(false);

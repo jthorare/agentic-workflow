@@ -25,6 +25,13 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
     /// <summary>The card's last agent when none runs: gone and able to go on, or not proven gone; null when there is nothing to continue.</summary>
     internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken)
     {
+        var own = await FindOwn(card, cancellationToken).ConfigureAwait(false);
+        return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>As <see cref="Find"/>, but never a workflow step's agent: a column's line is only for the card's own (issue 6782).</summary>
+    internal async ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, CancellationToken cancellationToken)
+    {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError || runs.IsError)
@@ -32,8 +39,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var own = await Own(card, listed.Value, runs.Value, cancellationToken).ConfigureAwait(false);
-        return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, cancellationToken).ConfigureAwait(false);
+        return await Own(card, listed.Value, runs.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // the agent the card links itself, never a workflow step's
@@ -118,24 +124,41 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         for (var attempt = 0; ; attempt++)
         {
             var launch = Id(last.Id, attempt);
-            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || asked.Value is null)
+            var tried = await Tried(launch, cancellationToken).ConfigureAwait(false);
+            if (tried.IsError || !tried.Value.Asked)
             {
-                return asked.IsError ? asked.Error : (launch, false);
+                return tried.IsError ? tried.Error : (launch, false);
             }
 
-            var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
-            if (row.IsError || row.Value?.State != LaunchState.Failed)
+            if (tried.Value.Refused is not { } refused)
             {
-                return row.IsError ? row.Error : (launch, true);
+                return (launch, true);
             }
 
-            if (string.Equals(row.Value.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal))
+            // why: the next try would end the same way, so the card gets a new agent instead
+            if (RefusedForGood(refused))
             {
-                return SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {row.Value.Message}");
+                return SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {refused.Message}");
             }
         }
     }
+
+    // whether the try was asked for, and its launch when it was refused
+    private async ValueTask<Result<(bool Asked, LaunchRow? Refused)>> Tried(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError || asked.Value is null)
+        {
+            return asked.IsError ? asked.Error : (false, null);
+        }
+
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : (true, row.Value?.State == LaunchState.Failed ? row.Value : null);
+    }
+
+    // no conversation to go on with, or no folder to go on in
+    private static bool RefusedForGood(LaunchRow refused) =>
+        refused.Code == SindriErrors.LaunchNoSession.Code || refused.Code == SindriErrors.LaunchRepoMissing.Code;
 
     /// <summary>
     /// Whether a resume a message was kept for was never asked for: the message names the launch to ask for, or the ended one it continues.

@@ -314,7 +314,7 @@ public sealed partial class CardReplyServiceTests
         var turns = new CardWakeTurns(w.Slice.Clock);
         var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
-        var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns, views);
+        var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
         return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, w.Terminal), targets, turns, w.Slice.Clock,
             columns: new CardColumnLines(new FakeCardAutomationGate(), new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
     }
