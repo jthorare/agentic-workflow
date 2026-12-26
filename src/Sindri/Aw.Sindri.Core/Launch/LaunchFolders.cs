@@ -22,4 +22,9 @@ public static class LaunchFolders
     /// <returns>The folder.</returns>
     public static string Of(string repoPath, LaunchId launch, string? recorded, bool sandboxed) =>
         recorded ?? (sandboxed ? Opened(repoPath, launch) : repoPath);
+
+    /// <summary>The branch of an open's worktree.</summary>
+    /// <param name="launch">The launch that opened it.</param>
+    /// <returns>The branch name.</returns>
+    public static string Branch(LaunchId launch) => $"sindri/open/{launch.Value}/work";
 }

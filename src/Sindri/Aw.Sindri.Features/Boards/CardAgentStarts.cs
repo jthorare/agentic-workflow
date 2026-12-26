@@ -1,0 +1,106 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null)
+{
+    private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
+
+    /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
+    internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } conversation)
+        {
+            return await Start(card, message, lost: false, SindriErrors.WakeNotBuilt.With(NotBack), cancellationToken).ConfigureAwait(false);
+        }
+
+        // why: a person's message is for the agent they saw, so it is aimed at it: only a launch that continues that conversation takes it
+        var aimed = message with { Launch = conversation.Seen };
+        return conversation.Gone is { } last
+            ? await Resume(card, last, aimed, cancellationToken).ConfigureAwait(false)
+            : await Unproven(aimed, conversation.Seen, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What a kept message did to the card's agent.</summary>
+    internal async ValueTask<Result<(bool Started, bool Resumed)>> Began(CardWake wake, CancellationToken cancellationToken) =>
+        first is null ? (false, false) : await first.Began(wake, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Whether the card never had an agent and none starts.</summary>
+    internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
+        first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The first agent, when the card gets one; else <paramref name="otherwise"/>.</summary>
+    internal async ValueTask<Result<CardAgentTold>> Start(BoardCardDetail card, NewCardWake message, bool lost, Error otherwise, CancellationToken cancellationToken)
+    {
+        var started = first is null || !message.MayStart
+            ? Results.Success<CardAgentTold?>(value: null)
+            : await first.Tell(card, message, scrubber.Scrub, lost, cancellationToken).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            return started.Error;
+        }
+
+        return started.Value is { } told ? told : otherwise;
+    }
+
+    private async ValueTask<Result<CardAgentTold>> Unproven(NewCardWake message, string seen, CancellationToken cancellationToken)
+    {
+        if (message.Payload.Length == 0)
+        {
+            return SindriErrors.WakeAgentUnreachable.With($"The card's agent is not proven gone, so nothing starts beside it (fix: look at {seen})");
+        }
+
+        var held = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return held.IsError ? held.Error : SindriErrors.WakeAgentUnreachable.With($"The card's agent is not proven gone, so nothing starts beside it. Your message is kept (fix: look at {seen}, or take the message back)");
+    }
+
+    // why: the message is kept first, so a session never starts for a message the queue refuses; what would fail the start is asked before that
+    private async ValueTask<Result<CardAgentTold>> Resume(BoardCardDetail card, LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var next = await resume.Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsError && Lost(next.Error))
+        {
+            // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774)
+            return await Start(card, message with { Launch = null }, lost: true, next.Error, cancellationToken).ConfigureAwait(false);
+        }
+
+        var kept = next.IsError ? next.Error : await wakes.Add(Aimed(message, next.Value.Launch), cancellationToken).ConfigureAwait(false);
+        if (kept.IsError || (kept.Value.Known && kept.Value.Wake.State != CardWakeState.Waiting))
+        {
+            return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, kept.Value.Wake.Launch, Run: null, Node: null, Note: null);
+        }
+
+        var started = next.Value.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, next.Value.Launch, cancellationToken).ConfigureAwait(false);
+        return started.IsError ? started.Error : await Resumed(card.Card.Id, kept.Value.Wake, (next.Value.Launch.Value, next.Value.Asked)).ConfigureAwait(false);
+    }
+
+    private static bool Lost(Error error) => string.Equals(error.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal);
+
+    // why: a wake with no text is typed nowhere, so it names the session it asked for and a repeat answers 'resumed' again
+    private static NewCardWake Aimed(NewCardWake message, LaunchId next) => message.Payload.Length == 0 ? message with { Launch = next.Value } : message;
+
+    // why: a wake with no text has nothing to type, so it is settled at once and never presses Enter in the new session
+    private async ValueTask<Result<CardAgentTold>> Resumed(BoardCardId card, CardWake wake, (string Launch, bool Asked) next)
+    {
+        if (wake.Payload.Length > 0)
+        {
+            return new CardAgentTold(wake, next.Launch, Run: null, Node: null, CardWakeSentences.Waiting) { Resumed = !next.Asked };
+        }
+
+        var sent = await wakes.Sent(card, wake.Request).ConfigureAwait(false);
+        return sent.IsError ? sent.Error : new CardAgentTold(wake with { State = CardWakeState.Delivered }, next.Launch, Run: null, Node: null, Note: null) { Resumed = true };
+    }
+}

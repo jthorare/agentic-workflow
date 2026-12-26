@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="files">The per-launch files: the marker the engine leaves while a person holds a graph node's session (PR 7); null in a test that has none.</param>
 internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null)
 {
-    /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance (attended) has no turn hooks.</summary>
+    /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance and no run (attended) is never touched.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>True when the session is to be left alone.</returns>
@@ -32,8 +32,8 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
             return true;
         }
 
-        // why: a resume outside a Step is a person's own session, ended and nudged by nobody (issue 6682). The launch row says so, also after a restart
-        if (row.Value is { Mode: LaunchMode.Resume, Step: { Instance: null, Run: null } })
+        // why: a session outside a Step is a person's own, or a card's agent: it has no report to remind it of, and ended as idle it can't come back yet (issues 6682, 6086, 6752)
+        if (row.Value is { Step: { Instance: null, Run: null } })
         {
             return true;
         }

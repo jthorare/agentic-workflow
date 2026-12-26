@@ -1,24 +1,26 @@
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Features.WakeCardAgent;
+using Aw.Sindri.Host;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.StartSession;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -26,6 +28,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     private const string Typed = "Start with the tests.";
+    private const string Third = "33333333-3333-4333-8333-333333333333";
 
     [Fact]
     public async Task The_first_press_starts_one_agent_with_the_card_and_the_typed_text_as_its_first_message()
@@ -85,7 +88,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task Text_sent_while_the_first_agent_starts_waits_for_it()
+    public async Task A_message_during_a_start_is_not_lost()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -119,7 +122,7 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData(null)]
     [InlineData("acme/elsewhere")]
-    public async Task Without_a_repo_of_this_computer_nothing_starts_and_the_code_asks_for_one(string? board)
+    public async Task A_card_without_a_repo_is_refused_with_SND_WAKE_017(string? board)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -129,6 +132,14 @@ public sealed partial class CardReplyServiceTests
         var named = await waker.Handle(Wake(Second) with { Repo = "web" }, Token);
 
         Assert.Equal("SND-WAKE-017", refused.Error.Code);
+        if (board is not null)
+        {
+            // why: the card's board names its repo, so the caller's does not replace it
+            Assert.Equal("SND-WAKE-017", named.Error.Code);
+            Assert.Empty(await Items(w));
+            return;
+        }
+
         Assert.False(Kept(refused.Error));
         Assert.Null((await w.Wakes.Find(First, Token)).Value);
         Assert.True(named.IsSuccess, named.IsError ? named.Error.Message : null);
@@ -250,12 +261,147 @@ public sealed partial class CardReplyServiceTests
         var waker = first.Waker();
         _ = await waker.Handle(Wake(First), Token);
         var asked = Assert.Single(await Requests(w));
-        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch });
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
 
         var refused = await waker.Handle(Wake(Second), Token);
 
         Assert.Equal("SND-WAKE-001", refused.Error.Code);
         _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_wake_starts_the_agent_of_a_card_once()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+
+        var both = await Task.WhenAll(
+            Task.Run(async () => await waker.Handle(Wake(First, text: string.Empty), Token), Token),
+            Task.Run(async () => await waker.Handle(Wake(Second, text: string.Empty), Token), Token));
+
+        var asked = Assert.Single(await Requests(w));
+        var session = "claude-code/" + LaunchSessionName.For(asked.Launch);
+        Assert.All(both, one => Assert.Equal(("started", "mate", session), (one.Value.Outcome, one.Value.Occupant, one.Value.Session)));
+        _ = Assert.Single(first.Cards.Linked);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task The_agent_has_the_sindri_tools_and_knows_its_card_and_may_commit_and_push()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await (await Never.Start(w)).Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        var brief = Assert.Single(await Requests(w)).Brief!;
+        Assert.Contains("board card " + _card.Value, brief, StringComparison.Ordinal);
+        Assert.Contains("board_card_get", brief, StringComparison.Ordinal);
+        Assert.Contains("you may edit, commit, push and open a pull request", brief, StringComparison.Ordinal);
+        Assert.DoesNotContain("Write nothing", brief, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Without_a_ready_claude_code_nothing_starts(bool installed, bool signedIn)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        (first.Checks.Installed, first.Checks.SignedIn) = (installed, signedIn);
+
+        var refused = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.Equal("SND-WAKE-009", refused.Error.Code);
+        Assert.Empty(await Requests(w));
+        Assert.Empty(await Items(w));
+        Assert.Empty(first.Cards.Linked);
+    }
+
+    [Theory]
+    [InlineData(SessionEndReason.Exit)]
+    [InlineData(SessionEndReason.Limit)]
+    public async Task A_card_whose_agent_ended_without_a_conversation_gets_a_new_one(SessionEndReason reason)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(reason) with { Id = asked.Launch, Item = asked.Item, SessionId = null });
+
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        var second = (await Requests(w))[1];
+        Assert.Equal(("started", "new", second.Launch.Value), (again.Value.Outcome, again.Value.Conversation, again.Value.Launch));
+        Assert.Contains($"sindri/open/{asked.Launch.Value}/work", second.Say, StringComparison.Ordinal);
+        Assert.Equal(asked.Item, second.Item);
+        _ = Assert.Single(await Items(w));
+    }
+
+    [Fact]
+    public async Task Start_resumes_the_conversation_of_an_ended_agent_and_types_nothing()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+
+        var one = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        var two = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        var resumed = (await Requests(w))[1];
+        Assert.Equal((LaunchMode.Resume, (LaunchId?)asked.Launch, asked.Item), (resumed.Mode, resumed.Resumes, resumed.Item));
+        Assert.All([one, two, again], told => Assert.Equal(("resumed", "same", resumed.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch)));
+        Assert.Equal("claude-code/" + LaunchSessionName.For(resumed.Launch), first.Cards.Linked[^1].Reference);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_repo_sent_over_http_is_used()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var sent = $$"""{"requestId":"{{First}}","card":"{{_card.Value}}","source":"owner","repo":"web"}""";
+
+        var request = AwJson.Deserialize<WakeCardAgentRequest>(System.Text.Encoding.UTF8.GetBytes(sent), SindriJson.CreateOptions()).Value;
+        var told = await (await Never.Start(w, boardRepo: null)).Waker().Handle(request, Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal((RepoName?)RepoName.From("web"), Assert.Single(await Items(w)).Repo);
+    }
+
+    [Fact]
+    public async Task A_card_whose_conversation_a_resume_could_not_find_gets_a_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = resumed.Launch, Item = resumed.Item, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = SindriErrors.LaunchNoSession.Code, SessionId = null, Ended = null, Sequence = 2 });
+
+        var again = await waker.Handle(Wake(Third, text: Typed), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        var second = (await Requests(w))[2];
+        Assert.Equal(("started", "new", second.Launch.Value), (again.Value.Outcome, again.Value.Conversation, again.Value.Launch));
+        Assert.Equal(LaunchMode.Open, second.Mode);
+        Assert.EndsWith(Typed, second.Say, StringComparison.Ordinal);
     }
 
     private static ItemRow Work(ItemId id, string repo) => new(id, "Add a button", RepoName.From(repo), ItemState.New, Step: null, Version: 1, "human:thor",
@@ -289,7 +435,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_first_start_that_failed_is_tried_again_on_the_same_work_item()
+    public async Task A_failed_launch_leaves_the_card_startable()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -297,8 +443,7 @@ public sealed partial class CardReplyServiceTests
         var waker = first.Waker();
         _ = await waker.Handle(Wake(First), Token);
         var asked = Assert.Single(await Requests(w));
-        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, State = LaunchState.Failed, Code = "SND-LAUNCH-004", SessionId = null, Ended = null });
-        first.Release();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, State = LaunchState.Failed, Code = "SND-LAUNCH-004", SessionId = null, Ended = null });
 
         var again = await waker.Handle(Wake(Second), Token);
 
@@ -331,11 +476,11 @@ public sealed partial class CardReplyServiceTests
 
         public NeverCards Cards { get; }
 
+        public FakeStartChecks Checks { get; } = new();
+
         private World World { get; }
 
         private bool HandsOff { get; }
-
-        private OpenRequests Opening { get; set; } = null!;
 
         public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false)
         {
@@ -346,24 +491,23 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
-        /// <summary>A new process: the request that was appended is no longer remembered, only what the views show.</summary>
-        public void Release() => Opening.Dispose();
-
         public WakeCardAgentService Waker()
         {
             var gate = new FakeCardAutomationGate();
             gate.Put(Cards.Card with { HandsOff = HandsOff });
             var slice = World.Slice;
-            Opening = new OpenRequests(slice.Clock);
+            var opening = new OpenRequests(slice.Clock);
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
             var tree = new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
-            var first = new CardFirstAgent(Views, World.Ledger, slice.Events, slice.Held, Opening, Cards, World.Wakes,
-                new OpenTarget(slice.Profiles, new NoLaunches(), new AgentCatalog([AgentEntries.ClaudeCode]), new FixedLaunchSpend()),
-                new BoardRepos(slice.Profiles, tree, slice.Clock, new DefaultBoardsSeen()), slice.Clock);
-            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, Opening, slice.Clock);
+            var repos = new BoardRepos(slice.Profiles, tree, slice.Clock, new DefaultBoardsSeen());
+            var look = new CardFirstLook(Views, World.Ledger, slice.Events);
+            var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
+                new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
+                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
+            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, slice.Clock);
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(), slice.Clock);
-            var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), resume, first);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+            var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
             return new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live);
         }
     }
@@ -402,15 +546,6 @@ public sealed partial class CardReplyServiceTests
         public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
-
-    private sealed class NoLaunches : ILaunchViews
-    {
-        public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LaunchRow?>(value: null));
-
-        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<LaunchRow>>([]));
-
-        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForRepo(RepoName repo, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<LaunchRow>>([]));
     }
 
     /// <summary>The board, the launches a test adds and the workflow runs it adds.</summary>

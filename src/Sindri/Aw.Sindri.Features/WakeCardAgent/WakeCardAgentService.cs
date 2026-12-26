@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
@@ -37,7 +38,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
 
         return known.Value is { } first
             ? await Again(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
-            : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false));
+            : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false), hasText: ask.Value.Line.Length > 0);
     }
 
     // the same request id answers what became of its message and sends nothing; the caller's right is checked against the card that holds it
@@ -91,7 +92,8 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note);
+        var session = told.Launch is { } launch ? "claude-code/" + LaunchSessionName.For(LaunchId.From(launch)) : null;
+        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note) { Session = session };
     }
 
     private static string Outcome(CardWakeState state) => state switch

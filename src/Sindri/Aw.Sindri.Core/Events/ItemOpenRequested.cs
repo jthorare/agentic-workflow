@@ -19,4 +19,8 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     /// <summary>What the new session is told first, after the item seed (the first agent of a card, issue 6086), or null. Redacted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Say { get; init; }
+
+    /// <summary>The instructions of a card's first agent, said before <see cref="Say"/>, or null. Redacted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Brief { get; init; }
 }

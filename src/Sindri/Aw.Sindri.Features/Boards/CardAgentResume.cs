@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, TimeProvider clock)
+internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, TimeProvider clock)
 {
     private const string Agent = "claude-code";
 
@@ -45,7 +46,28 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
-        return Results.Success(links.All(id => listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) ? Proven(last) : null);
+        var ours = await AllAsked(links.Where(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
+        return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last) : null);
+    }
+
+    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
+    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                return false;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
+            {
+                return asked.IsError ? asked.Error : false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -77,7 +99,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
     }
 
     /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -96,6 +118,13 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         if (ofItem.Exists(l => LaunchRules.InFlight(l, clock.GetUtcNow()) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null)
         {
             return SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it. Your message is kept (fix: write in that session, or take the message back)");
+        }
+
+        // why: the card shows the sessions it links, and the new one is the card's agent now
+        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(launch)), cancellationToken).ConfigureAwait(false);
+        if (linked.IsError)
+        {
+            return linked.Error;
         }
 
         var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id };

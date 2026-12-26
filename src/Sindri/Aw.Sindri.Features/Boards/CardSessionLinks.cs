@@ -21,6 +21,9 @@ internal static class CardSessionLinks
     /// <summary>Whether an actor is Sindri itself, such as a workflow.</summary>
     internal static bool ByService(string actor) => actor.StartsWith("service:", StringComparison.Ordinal);
 
+    /// <summary>A launch's session as a card links it and the terminal route takes it.</summary>
+    internal static string RefOf(LaunchId launch) => "claude-code/" + LaunchSessionName.For(launch);
+
     /// <summary>The ids of the sessions the card links.</summary>
     internal static HashSet<string> Of(BoardCardDetail card) =>
         card.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))

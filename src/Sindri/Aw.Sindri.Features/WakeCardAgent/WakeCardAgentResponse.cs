@@ -26,4 +26,8 @@ public sealed record WakeCardAgentResponse(
     string? Node = null,
     string? Conversation = null,
     string? Note = null,
-    string? Warning = null);
+    string? Warning = null)
+{
+    /// <summary>The terminal session of <see cref="Launch"/>, as the terminal route takes it ('claude-code/snd-&lt;launch&gt;'), or null without a launch.</summary>
+    public string? Session { get; init; }
+}

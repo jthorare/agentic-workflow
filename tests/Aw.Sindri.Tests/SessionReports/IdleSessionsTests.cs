@@ -115,7 +115,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_turn_that_ended_120s_ago_with_no_report_ends_the_session_as_idle_while_it_still_beats()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
 
@@ -136,7 +136,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_new_turn_starts_the_idle_clock_over()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(100));
@@ -155,7 +155,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_session_whose_turn_never_ended_is_never_idle()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         for (var minute = 0; minute < 5; minute++)
         {

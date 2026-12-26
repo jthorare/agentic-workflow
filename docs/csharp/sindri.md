@@ -1564,7 +1564,11 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
 - `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing.
-- A card where no agent runs is refused with `SND-WAKE-099`, and nothing is sent. Sindri does not start or resume an agent for a wake yet.
+- A card that never had an agent gets one: Claude Code, in a worktree of its own, with the card and your text as its first message. Two calls at the same moment start one agent.
+- A card whose agent ended (exit, ended by a person, or its limit) resumes the same conversation. When that conversation is gone, a new agent starts.
+- Sindri refuses with `SND-WAKE-017` when neither the card, its board nor the call names a repo of this computer, and with `SND-WAKE-009` when Claude Code is not installed or signed in.
+- An agent that Sindri ended as idle is not brought back yet: the call is refused with `SND-WAKE-001`. The idle sweep leaves a session outside a workflow step alone.
+- `--text` is required on the command line. The app and `POST /sindri/agents/wake` may leave the text empty, which only starts or resumes the agent.
 
 Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, look at the agent's terminal. Then the
 owner runs `sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.
