@@ -18,7 +18,7 @@ public sealed class LauncherServiceTests
     private static readonly LaunchId _a = LaunchId.From("LCH-" + new string('0', 31) + "1");
     private static readonly LaunchId _b = LaunchId.From("LCH-" + new string('0', 31) + "2");
     private static readonly LaunchId _c = LaunchId.From("LCH-" + new string('0', 31) + "3");
-    private static readonly TimeSpan _beyondDeadline = TimeSpan.FromSeconds(31);
+    private static readonly TimeSpan _beyondDeadline = TimeSpan.FromSeconds(61);
 
     private readonly LauncherRig _rig = new();
 
@@ -59,18 +59,18 @@ public sealed class LauncherServiceTests
     }
 
     [Fact]
-    public async Task Claims_only_with_10s_left()
+    public async Task Claims_only_with_30s_left()
     {
         await Boot();
         using var caller = _rig.Caller();
         var pending = await Filed(_a);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(21));   // 9 s of the deadline remain
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain
 
         var launched = await _rig.Launch(pending);
 
         Assert.False(launched);
         Assert.Empty(_rig.Launcher.Requests);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(10));
+        _rig.Slice.Clock.Advance(_beyondDeadline - TimeSpan.FromSeconds(31));
         _ = await _rig.Tick();
         Expect.Equal(SindriErrors.LaunchInterrupted.Code, Assert.Single(_rig.Failures).Code);   // the sweep fails it instead
     }
@@ -157,6 +157,35 @@ public sealed class LauncherServiceTests
         Expect.Equal(_a, _rig.Payload<LaunchViewerAttached>(attached).Launch);
     }
 
+    // why: a claimed launch whose limit ends after the deadline could be joined by a second start
+    [Fact]
+    public void The_limits_of_a_launch_fit_inside_its_deadline()
+    {
+        var timings = LaunchTimings.For(TimeProvider.System);
+
+        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
+        Assert.True(timings.Deadline >= timings.ClaimReserve + timings.LaunchLimit);
+    }
+
+    // a checkout of a large repo on a busy computer takes most of ten seconds before the agent's host even starts
+    [Fact]
+    public async Task A_launch_that_takes_twelve_seconds_starts()
+    {
+        await Boot();
+        using var caller = _rig.Caller();
+        var pending = await Filed(_a);
+        var slow = new TaskCompletionSource();
+        _rig.Launcher.Hold = slow.Task;
+        var running = _rig.Launch(pending);
+        await LauncherRig.Until(() => _rig.Launcher.Requests.Count == 1);
+
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(12));
+        _ = slow.TrySetResult();
+
+        Assert.True(await running);
+        Assert.Empty(_rig.Failures);
+    }
+
     [Fact]
     public async Task A_launch_over_its_limit_is_009()
     {
@@ -167,7 +196,7 @@ public sealed class LauncherServiceTests
         var running = _rig.Launch(pending);
         await LauncherRig.Until(() => _rig.Launcher.Requests.Count == 1);
 
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(11));
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
 
         Assert.False(await running);
         var failure = Assert.Single(_rig.Failures);
@@ -228,7 +257,7 @@ public sealed class LauncherServiceTests
         using var caller = _rig.Caller();
         Assert.True(await _rig.Launch(await Filed(_a)));
         var attach = await Filed(_b, LaunchMode.Attach);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(21));   // 9 s of the deadline remain
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain
 
         Assert.False(await _rig.Launch(attach));
 
