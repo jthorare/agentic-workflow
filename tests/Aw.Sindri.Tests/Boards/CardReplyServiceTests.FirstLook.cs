@@ -33,6 +33,17 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(starts, found is not null);
     }
 
+    // why: only Claude Code's conversations can be resumed, so another agent's step would hold the seat for ever
+    [Fact]
+    public async Task A_steps_agent_that_can_never_be_resumed_gives_up_the_seat()
+    {
+        var other = Step(_runLaunch, sequence: 1) with { Target = AgentId.From("codex") };
+
+        var found = await Look(await StepCard(), lost: false, Run(StepRun, "succeeded"), other);
+
+        Assert.NotNull(found);
+    }
+
     private async Task<FirstStart?> Look(BoardCardDetail card, bool lost, params object[] rows)
     {
         var w = await World.Start(_home.Path);

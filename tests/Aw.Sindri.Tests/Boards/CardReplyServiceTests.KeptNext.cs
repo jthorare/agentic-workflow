@@ -295,7 +295,7 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(ran);
         _ = await waker.Handle(Wake(Second, text: "second words"), Token);
         var resume = (await Requests(w))[1].Launch;
-        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Message = Refusal, Ended = null, Sequence = 2 });
+        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-006", Message = Refusal, Ended = null, Sequence = 2 });
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
 
         var passed = await first.Delivery.Pass(Token);
@@ -311,6 +311,36 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(said, static t => t.StartsWith("Not sent: second words", StringComparison.Ordinal));
     }
 
+    // why: the person can put the repo back in the profile, and then the same conversation goes on
+    [Fact]
+    public async Task A_resume_refused_for_a_missing_repo_path_starts_no_new_agent_and_keeps_the_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        var asked = Assert.Single(await Requests(w));
+        var ran = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item };
+        first.Views.Launches.Add(ran);
+        _ = await waker.Handle(Wake(Second, text: "second words"), Token);
+
+        for (var turn = 0; turn < 5; turn++)
+        {
+            var latest = (await Requests(w))[^1].Launch;
+            if (first.Views.Launches.TrueForAll(l => l.Id != latest))
+            {
+                first.Views.Launches.Add(ran with { Id = latest, Mode = LaunchMode.Resume, Resumes = asked.Launch, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Ended = null, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = turn + 2 });
+            }
+
+            w.Slice.Clock.Advance(TimeSpan.FromHours(1));
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        Assert.All((await Requests(w)).Skip(1), r => Assert.NotNull(r.Resumes));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+    }
+
     // a card's first agent ran and ended, a message asked for it back, a third text joined, and the launch was refused
     private static async Task<(Never First, LaunchId Resume)> RefusedResume(World w)
     {
@@ -323,7 +353,7 @@ public sealed partial class CardReplyServiceTests
         _ = await waker.Handle(Wake(Second, text: "second words"), Token);
         var resume = (await Requests(w))[1].Launch;
         _ = await waker.Handle(Wake(Extra, text: "third words"), Token);
-        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Message = Refusal, Ended = null, Sequence = 2 });
+        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-006", Message = Refusal, Ended = null, Sequence = 2 });
         return (first, resume);
     }
 }

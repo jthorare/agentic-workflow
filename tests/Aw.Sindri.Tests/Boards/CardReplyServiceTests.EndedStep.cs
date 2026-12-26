@@ -47,6 +47,7 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal("queued", told.Value.Outcome);
+        Assert.Contains("run is still open", told.Value.Note, StringComparison.Ordinal);
         Assert.Empty(await Requests(w));
 
         views.Runs = [Run(StepRun, "failed")];
@@ -120,6 +121,19 @@ public sealed partial class CardReplyServiceTests
         var found = await FindStep(foreign, Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1));
 
         Assert.Null(found);
+    }
+
+    // why: a restart can come between the link of the resumed session and the request for it
+    [Fact]
+    public async Task A_link_to_a_resume_that_was_never_asked_leaves_the_step_agent_to_go_on()
+    {
+        var card = await StepCard();
+        var named = "claude-code/" + LaunchSessionName.For(CardAgentResume.Id(_runLaunch, 0));
+        var linked = card with { Links = [.. card.Links, card.Links[0] with { Reference = named }] };
+
+        var found = await FindStep(linked, Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1));
+
+        Assert.Equal((LaunchId?)_runLaunch, found?.Gone?.Id);
     }
 
     // The card as a run leaves it: the step's session is linked (issue 6294).

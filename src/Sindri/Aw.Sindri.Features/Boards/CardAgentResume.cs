@@ -277,6 +277,6 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             : new CardConversation(last.Id.Value, last);
     }
 
-    private static LaunchId Id(LaunchId from, int attempt) =>
+    internal static LaunchId Id(LaunchId from, int attempt) =>
         LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
 }
