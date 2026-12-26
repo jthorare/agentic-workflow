@@ -19,8 +19,9 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal sealed class PhoneTerminal : IWallTerminal
 {
-    // why: the thin sideways scroll bar lies over the bottom of the view, and would lie over the last row
-    internal const double UnderLastRow = 4;
+    // why: the thin sideways scroll bar lies over the bottom 4 points of the view, and the tails of "p", "g" and "y"
+    // reach 2 points below their cell. With 1 point between them, the bar never crosses the last row's letters.
+    internal const double UnderLastRow = 7;
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
