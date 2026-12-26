@@ -13,19 +13,19 @@ internal sealed class BoxRoom
 {
     private IDisposable? _lowered;
 
-    /// <summary>Fits the box to the room there is now.</summary>
+    /// <summary>Fits the box to the room there is now, and gives the box fitted before its own height back.</summary>
     /// <param name="focused">What is typed in.</param>
-    /// <param name="keep">What has to show whole around it.</param>
-    internal void Fit(Control focused, Control keep)
+    /// <param name="keep">What has to show whole around it, if anything does.</param>
+    internal void Fit(Control focused, Control? keep)
     {
-        if (focused is not TextBox box || keep.FindAncestorOfType<ScrollViewer>() is not { } page)
+        Release();
+        if (focused is not TextBox box || keep?.FindAncestorOfType<ScrollViewer>() is not { } page)
         {
             return;
         }
 
         // why: what stands beside the box's height in what is kept, which stays the same however high the box is
         var around = Math.Max(0, keep.Bounds.Height - box.Bounds.Height);
-        Release();
 
         // why: over the box's own limit, which comes back when this one is taken away
         var own = box.GetValue(Layoutable.MaxHeightProperty);

@@ -19,6 +19,7 @@ internal sealed partial class PhoneView : UserControl
     private bool _closed;
     private IDisposable? _away;
     private double _covered;
+    private (Thickness Margin, Size Size) _laid;
 
     public PhoneView()
     {
@@ -182,6 +183,10 @@ internal sealed partial class PhoneView : UserControl
         var rose = keyboard > _covered;
         _covered = keyboard;
 
+        // why: the phone reports its edges again with nothing moved, which must not pull back a page that a person scrolled by hand
+        var moved = _laid != (Slot.Margin, Bounds.Size);
+        _laid = (Slot.Margin, Bounds.Size);
+
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         if (rose && Typed() is { } typed)
         {
@@ -190,7 +195,10 @@ internal sealed partial class PhoneView : UserControl
             Show(typed);
         }
 
-        KeepInView();
+        if (moved)
+        {
+            KeepInView();
+        }
     }
 
     // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
@@ -211,11 +219,9 @@ internal sealed partial class PhoneView : UserControl
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
     private void Show(Control focused)
     {
-        if (focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep")) is { } keep)
-        {
-            _room.Fit(focused, keep);
-            keep.BringIntoView();
-        }
+        var keep = focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"));
+        _room.Fit(focused, keep);
+        keep?.BringIntoView();
 
         focused.BringIntoView();
     }
@@ -225,7 +231,16 @@ internal sealed partial class PhoneView : UserControl
         if (Typed() is { } focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(() => Show(focused), DispatcherPriority.Background);
+            // why: the keyboard can close before this runs, and the box would be lowered again for good
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (Classes.Contains("typing"))
+                    {
+                        Show(focused);
+                    }
+                },
+                DispatcherPriority.Background);
         }
     }
 
