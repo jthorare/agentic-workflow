@@ -6,6 +6,7 @@ using Aw.Forge.Core.Refs;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
+using CheckExcerpt = Aw.Sindri.Core.Forge.CheckExcerpt;
 using OpenHead = Aw.Sindri.Core.Forge.OpenHead;
 using Results = Aw.Kernel.Results;
 
@@ -37,7 +38,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, new PullChecks(Checks(s.Checks.State), s.Checks.Sha, s.Checks.Failing, s.Checks.Passed, s.Checks.Pending, s.Checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList()), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
     }
 
-    public async ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public async ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
         if (pull.IsError)
@@ -46,7 +47,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var log = await forge.CheckLog(pull.Value, check, cancellationToken).ConfigureAwait(false);
-        return log.IsError ? PullErrors.From(log.Error) : log.Value;
+        return log.IsError ? PullErrors.From(log.Error) : new CheckExcerpt(log.Value.Lines, log.Value.MoreFailures, log.Value.Cut);
     }
 
     public async ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)

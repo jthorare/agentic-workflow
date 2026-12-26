@@ -96,12 +96,6 @@ internal partial class WorldForge
             [.. ForgeMarker.Of(t.Body).Concat(t.Replies.SelectMany(r => ForgeMarker.Of(r)))],
             t.CreatedAt, t.Line, t.EditedAt, new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number).Link + "#" + t.Key);
 
-    private string Excerpt(string log)
-    {
-        var tail = log.Length > ForgeLimits.LogExcerptCharacters ? log[^ForgeLimits.LogExcerptCharacters..] : log;
-        return redactor.Scrub(tail).Text;
-    }
-
     private Result<Delivery> ReplyTo(WorldPull p, ReplyRequest request)
     {
         if (request.ThreadKey == "pull")
