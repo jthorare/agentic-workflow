@@ -19,6 +19,7 @@ Everything here is an agent default unless it says "owner decision".
 | 7 | The Mate drawer's server routes, and who started a terminal's session | linux L5, L16 | mac |
 | 8 | Shared files | rule table | all |
 | 9 | The five numbers of each week | work gives the command, linux an event | all |
+| 10 | Run a workflow as a tool | linux F5 | work (checks, the board's list of workflows its agents used) |
 
 ## 1. Wake the agent of a card
 
@@ -130,7 +131,7 @@ Promises:
 
 ## 2. Read the seat of a card
 
-`GET /sindri/boards/cards/{card}/agent` (MCP `card_agent_get`, `sindri board card agent <card> --json`). A read: it starts nothing. The same object is the field `agent` of `GET /sindri/board-cards/{card}`, so the panel needs no second call.
+`GET /sindri/boards/cards/{card}/agent` (MCP `card_agent_get`, `sindri board card agent <card> --json`). A read: it starts nothing. The same object is the field `agent` of `GET /sindri/board-cards/{card}`, so the panel needs no second call. `agent` is left out when the seat could not be read: a missing `agent` means "unknown", never "no agent", and a client shows it as unknown.
 
 | Field | Values |
 |---|---|
@@ -340,3 +341,17 @@ When two PRs meet in a file of this table, the one that is merged second does th
 | With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. Finished cards and rescues say "not measured" until then. |
 | What linux adds | The event `workflow.run.continued` with `by: person` or `by: sindri` (L2). A step that Sindri continued by itself is not a rescue. |
 | Not known | Write "not measured". Never a guess. |
+
+## 10. Run a workflow as a tool
+
+The MCP tool `workflow_call` (issue 6774). The full rules are in [the graph page](../../csharp/sindri-graph.md#running-a-workflow-as-a-tool-workflow_call-issue-6774).
+
+| Question | Answer |
+|---|---|
+| Takes | `workflow` (slug), `inputs` (object), `requestId` (1 to 128 characters), `waitSeconds` (1 to 240, default 45; a client's own limit of 60 seconds by default may end a longer wait, and the same `requestId` goes on). |
+| Answers | `run`, `status` (`succeeded`, `failed`, `asks`, `running`), `result`, `error`; `asks` with the questions and who answers; `outcome` when the work was not done. |
+| Declaring inputs | The `manual` step: `"inputs": {"pr": "number", "note": "string?"}`. |
+| Declaring the result | The spec's `result`, else its one end node. When the only output of that node is `result`, the answer is that value; else it is the outputs object. |
+| Who called | The run's trigger `by`. A card-bound caller's card is in `launchCard`, as for `workflow_run`. The stored trigger also has `call.requestId`. |
+| A check (work's `passed` and `reason`) | End the graph in a `code` node that returns `new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" }`. The answer has `result.passed` and `result.reason`, because the only output of a `code` node is `result` and `workflow_call` answers that value itself. |
+| Refusals | `SND-GRAPH-147` id reused, `148` wrong inputs, `149` busy, nothing started. |

@@ -744,6 +744,9 @@ public sealed partial class CardReplyServiceTests
 
         public List<BoardCardLinking> Linked { get; } = [];
 
+        /// <summary>The call stops right after its link is written.</summary>
+        public bool Stops { get; set; }
+
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId id, CancellationToken cancellationToken)
         {
             var lines = Linked.Select((l, i) => new BoardCardHistoryRow(Card.Id, Card.Board, i + 1, KnownInstants.Epoch, "human:thor", BoardCardChange.Linked, BoardCardTarget.Of(l.Kind, l.Reference)));
@@ -757,7 +760,7 @@ public sealed partial class CardReplyServiceTests
                 Linked.Add(link);
             }
 
-            return ValueTask.FromResult(Results.Success<BoardCardWritten>(null!));
+            return Stops ? throw new OperationCanceledException("Sindri stopped") : ValueTask.FromResult(Results.Success<BoardCardWritten>(null!));
         }
 
         public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken) => throw new NotSupportedException();

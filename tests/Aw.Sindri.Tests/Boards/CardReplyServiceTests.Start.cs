@@ -1,7 +1,9 @@
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
@@ -192,6 +194,116 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal(("ended", true, resumed.Launch.Value), (seat.State, seat.Resumable, seat.Launch));
     }
+
+    [Fact]
+    public async Task A_resume_that_stopped_after_the_card_link_is_asked_for_again()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var (waker, asked) = await EndedOnce(w, first);
+        var next = LaunchId.From("LCH-" + CardFirstLook.Hex($"wake|{asked.Launch.Value}|0"));
+        await LinkOnly(first, next);
+
+        var seat = (await first.Seat()).Value;
+        var told = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal(("ended", "wake", true, asked.Launch.Value), (seat.State, seat.Route, seat.Resumable, seat.Launch));
+        Assert.Equal(("resumed", next.Value), told.IsError ? (told.Error.Code, told.Error.Message) : (told.Value.Outcome, told.Value.Launch));
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_replacement_that_stopped_after_the_card_link_is_asked_for_again()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var (waker, _) = await EndedOnce(w, first);
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        first.Views.Launches.Add(Lost((await Requests(w))[1], sequence: 2));
+        var next = LaunchId.From("LCH-" + CardFirstLook.Hex($"wake-first|{_card.Value}|1"));
+        await LinkOnly(first, next);
+
+        var seat = (await first.Seat()).Value;
+        var told = await waker.Handle(Wake(Third, text: string.Empty), Token);
+
+        Assert.Equal(("ended", "wake", false), (seat.State, seat.Route, seat.Resumable));
+        Assert.Equal(("started", next.Value), told.IsError ? (told.Error.Code, told.Error.Message) : (told.Value.Outcome, told.Value.Launch));
+        Assert.Equal(3, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_first_start_that_stopped_after_the_card_link_is_asked_for_again()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        var next = LaunchId.From("LCH-" + CardFirstLook.Hex($"wake-first|{_card.Value}|0"));
+        await LinkOnly(first, next);
+
+        var seat = (await first.Seat()).Value;
+        var told = await waker.Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.Equal(("none", "wake"), (seat.State, seat.Route));
+        Assert.Equal(("started", next.Value), told.IsError ? (told.Error.Code, told.Error.Message) : (told.Value.Outcome, told.Value.Launch));
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Theory]
+    [InlineData(true, "")]
+    [InlineData(true, Typed)]
+    [InlineData(false, "")]
+    [InlineData(false, Typed)]
+    public async Task The_same_id_after_a_stop_starts_what_was_not_asked_for(bool resume, string text)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = resume ? (await EndedOnce(w, first)).Waker : first.Waker();
+        var before = (await Requests(w)).Count;
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await waker.Handle(Wake(Second, text: text), Token));
+        first.Cards.Stops = false;
+
+        var again = await waker.Handle(Wake(Second, text: text), Token);
+
+        var asked = (await Requests(w))[before];
+        Assert.Equal((resume ? "resumed" : "started", asked.Launch.Value), again.IsError ? (again.Error.Code, again.Error.Message) : (again.Value.Outcome, again.Value.Launch));
+        Assert.Equal(before + 1, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_message_with_no_text_is_never_typed_and_holds_nothing_back()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var (waker, _) = await EndedOnce(w, first);
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await waker.Handle(Wake(Second, text: string.Empty), Token));
+        first.Cards.Stops = false;
+        _ = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Running(resumed) with { Mode = LaunchMode.Resume, Sequence = 2 });
+        w.Files.EndTurn(resumed.Launch, w.Slice.Clock.GetUtcNow());
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var typed = w.Terminal.Sent.Count;
+        var state = (await w.Wakes.Find(Second, Token)).Value!.State;
+        var told = await waker.Handle(Wake(Fourth, text: Typed), Token);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal((0, CardWakeState.Delivered), (typed, state));
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(Typed, Assert.Single(w.Terminal.Sent));
+        Assert.Null((await w.Ledger.ByKey($"{EventTypes.BoardCardReplied}:{_card.Value}:{Second}", Token)).Value);
+    }
+
+    // what a stop between the two writes leaves behind
+    private static async Task LinkOnly(Never first, LaunchId launch) =>
+        Assert.True((await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch)), Token)).IsSuccess);
 
     private static async Task<(WakeCardAgentService Waker, ItemOpenRequested Asked)> EndedOnce(World w, Never first)
     {

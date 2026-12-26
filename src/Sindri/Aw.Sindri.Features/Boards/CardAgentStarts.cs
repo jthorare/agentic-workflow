@@ -39,8 +39,13 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         first is null ? (false, false, null) : await first.Began(wake, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Whether the start a message asked for failed or was never asked, so the same call may start the next one.</summary>
-    internal async ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) =>
-        first is null ? false : await first.Unstarted(wake, cancellationToken).ConfigureAwait(false);
+    internal async ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken)
+    {
+        var own = first is null ? Results.Success(value: false) : await first.Unstarted(wake, cancellationToken).ConfigureAwait(false);
+        return own.IsError || own.Value || wake.State != CardWakeState.Waiting || wake.Launch is not { } launch
+            ? own
+            : await resume.Unasked(LaunchId.From(launch), cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Whether a waiting message is in the first message of a launch that has not failed.</summary>
     internal async ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) =>

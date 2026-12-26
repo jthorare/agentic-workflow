@@ -232,7 +232,8 @@ public sealed class MateLargestTextTests
         Assert.True(Box(window).Focus());
         Keys(view, open: true);
 
-        AssertPressClicks(window, ChatButton(window, fixture));
+        var button = ChatButton(window, fixture);
+        PressClicks.Assert(window, button, Spot(window, button));
         window.Close();
     });
 
@@ -244,7 +245,8 @@ public sealed class MateLargestTextTests
     {
         var (window, _) = Open(fixture, open: false);
 
-        AssertPressClicks(window, ChatButton(window, fixture));
+        var button = ChatButton(window, fixture);
+        PressClicks.Assert(window, button, Spot(window, button));
         window.Close();
     });
 
@@ -363,25 +365,6 @@ public sealed class MateLargestTextTests
         var hit = window.InputHitTest(spot) as Visual;
         Assert.True(seen.Height > 0 && hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"the button is at {area}, showing {seen}, and a finger there finds {hit} in {string.Join(" < ", hit?.GetVisualAncestors().Take(8).Select(static v => v.ToString()) ?? [])}");
         return spot;
-    }
-
-    private static void AssertPressClicks(Window window, Button button)
-    {
-        var clicked = false;
-        button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
-        var spot = Spot(window, button);
-        var before = Area(button, window);
-
-        window.MouseDown(spot, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Dispatcher.UIThread.RunJobs();
-        // why: a pressed button draws itself a little smaller, so its corner moves under a point
-        var held = Area(button, window);
-        Assert.True(Math.Abs(held.Top - before.Top) <= 1 && Math.Abs(held.Left - before.Left) <= 1, $"the button was at {before}, and under the finger it is at {held}");
-
-        window.MouseUp(spot, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(clicked, "the button was not clicked");
     }
 
     private static void AssertHint(Window window, bool open, double text)
