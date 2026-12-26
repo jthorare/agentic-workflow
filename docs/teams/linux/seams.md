@@ -140,7 +140,7 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 2. `.claude` of the agent's worktree, or of the repo's checkout for a card with no agent.
 3. A plugin that `plugins/installed_plugins.json` lists and `enabledPlugins` of the settings turns on. Its skill runs as `plugin:name` and as `name`.
 
-Claude Code's own bundled skills and an organisation's skills do not count.
+A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
 
 ### The block `board_card_wake`
 

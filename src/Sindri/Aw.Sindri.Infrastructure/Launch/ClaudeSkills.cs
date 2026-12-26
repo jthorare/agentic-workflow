@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The skills Claude Code loads for a session, as its files say (issue 6782): a folder 'skills/&lt;name&gt;/SKILL.md' (the folder's name or the file's
 /// 'name') or a command file 'commands/&lt;name&gt;.md', in the config folder, in the project's '.claude' and in a plugin that is installed and turned on.
-/// Names match by exact case. Claude Code's own bundled and managed skills are not counted.
+/// Names match by exact case. A skill that says 'user-invocable: false' doesn't count, nor do Claude Code's own bundled and managed skills.
 /// </summary>
 /// <param name="config">The config folder of a session with no sandbox.</param>
 /// <param name="sandboxConfig">The one of a sandboxed session, or null.</param>
@@ -41,9 +41,10 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
     {
         try
         {
-            return Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Any(f => string.Equals(Path.GetFileName(f), name + ".md", StringComparison.Ordinal))
+            return Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Any(f => string.Equals(Path.GetFileName(f), name + ".md", StringComparison.Ordinal) && Typable(f))
                 || Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories).Any(d => File.Exists(Path.Combine(d, "SKILL.md"))
-                    && (string.Equals(Path.GetFileName(d), name, StringComparison.Ordinal) || string.Equals(Named(Path.Combine(d, "SKILL.md")), name, StringComparison.Ordinal)));
+                    && (string.Equals(Path.GetFileName(d), name, StringComparison.Ordinal) || string.Equals(Front(Path.Combine(d, "SKILL.md"), "name"), name, StringComparison.Ordinal))
+                    && Typable(Path.Combine(d, "SKILL.md")));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -53,12 +54,15 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
 
     private static IEnumerable<string> Entries(string folder, Func<string, IEnumerable<string>> list) => Directory.Exists(folder) ? list(folder) : [];
 
-    // the 'name' of the front matter, or null
-    private static string? Named(string file)
+    // why: a skill that says 'user-invocable: false' does not run when its name is typed
+    private static bool Typable(string file) => !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
+
+    // a value of the front matter, or null
+    private static string? Front(string file, string key)
     {
         var line = File.ReadLines(file).Skip(1).TakeWhile(static l => !string.Equals(l.TrimEnd(), "---", StringComparison.Ordinal))
-            .FirstOrDefault(static l => l.StartsWith("name:", StringComparison.Ordinal));
-        return line?[5..].Trim().Trim('"', '\'');
+            .FirstOrDefault(l => l.StartsWith(key + ":", StringComparison.Ordinal));
+        return line?[(key.Length + 1)..].Trim().Trim('"', '\'');
     }
 
     private static IEnumerable<(string Name, string Folder)> Plugins(string user, string? project)
