@@ -5,6 +5,8 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Testing.Launch;
+using Temporalio.Testing;
 using Temporalio.Activities;
 using Temporalio.Client;
 
@@ -62,6 +64,26 @@ public sealed class GraphAgentTimerSeatTests
         Assert.False(started);
     }
 
+    [Fact]
+    public async Task A_taken_over_step_gets_no_seat_while_the_cancel_of_its_wait_is_on_its_way()
+    {
+        var card = new Card { Taken = false };
+        var files = new FakeLaunchFiles();
+        var launch = LaunchId.From("LCH-" + new string('7', 32));
+        files.MarkTakenOver(launch, taken: true);
+        var activities = new CardSeatActivities(card, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SeatRetry = TimeSpan.FromMilliseconds(50) }, files);
+        var activity = new ActivityEnvironment();
+        var waiting = activity.RunAsync(() => activities.AwaitAsync(new AgentNodeRef(WorkflowRunId.From("nightly@1:1"), AgentNodeRig.Agent, ItemIndex: 0), launch.Value));
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+
+        var seated = waiting.IsCompleted;
+        activity.Cancel();
+        _ = await Record.ExceptionAsync(() => waiting);
+
+        Assert.False(seated);
+        Assert.Equal(launch, card.Released);
+    }
+
     // why: a failed assertion leaves the card taken, and a stuck stop of the worker must fail the test and not hang it
     private sealed class Disposal(GraphRig rig, Card card) : IAsyncDisposable
     {
@@ -79,7 +101,7 @@ public sealed class GraphAgentTimerSeatTests
         {
             options.MaxCachedWorkflows = 0;   // why: the test server never times out a task left on a stopped worker's sticky queue
             _ = options.AddAllActivities(timers)
-                .AddAllActivities(new CardSeatActivities(card, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SeatRetry = TimeSpan.FromMilliseconds(100) }));
+                .AddAllActivities(new CardSeatActivities(card, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SeatRetry = TimeSpan.FromMilliseconds(100) }, new FakeLaunchFiles()));
         });
         timers.Runtime = runtime;
         return rig;
@@ -113,9 +135,9 @@ public sealed class GraphAgentTimerSeatTests
 
         public ValueTask<Result<string?>> ClaimHeld(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => Claim(run, step, cancellationToken);
 
-        public void Release(LaunchId step)
-        {
-        }
+        public LaunchId? Released { get; private set; }
+
+        public void Release(LaunchId step) => Released = step;
     }
 
     // the timer's resume, as far as the workflow sees it: it waits while the card is taken

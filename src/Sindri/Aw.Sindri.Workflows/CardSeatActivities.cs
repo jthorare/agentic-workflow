@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Temporalio.Activities;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -7,7 +8,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <summary>Waits for a card's seat inside one activity, so a long wait adds nothing to the run's history (issue 6086).</summary>
 /// <param name="seat">Keeps a card to one agent.</param>
 /// <param name="options">How often the seat is asked for.</param>
-internal sealed class CardSeatActivities(ICardStepSeat seat, AgentRuntimeOptions options)
+/// <param name="files">Says that a person took the step over.</param>
+internal sealed class CardSeatActivities(ICardStepSeat seat, AgentRuntimeOptions options, ILaunchFiles files)
 {
     [Activity("AwaitCardSeat")]
     public async Task AwaitAsync(AgentNodeRef node, string launch)

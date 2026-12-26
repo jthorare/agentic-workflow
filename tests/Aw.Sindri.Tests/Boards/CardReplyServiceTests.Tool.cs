@@ -1,0 +1,122 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A run that the card's own agent asked for works under that agent's seat: the workflows are its tools (issue 6774).</summary>
+public sealed partial class CardReplyServiceTests
+{
+    private static readonly LaunchId _second = LaunchId.From("LCH-" + new string('6', 32));
+
+    private static string Asked(LaunchId by) => $$$"""{"kind":"manual","payload":{"cardId":"crd-1"},"sindriAskedBy":"{{{by.Value}}}"}""";
+
+    [Fact]
+    public async Task A_step_of_the_agents_own_run_starts_while_the_agent_works_and_never_stops_it()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher, trigger: Asked(asked.Launch));
+
+        var working = await seat.Claim();
+        _ = first.Waker();   // a new process
+        var after = await seat.Claim();
+
+        Assert.Null(working);
+        Assert.Null(after);
+        Assert.Empty(launcher.Stops);
+        Assert.Null((await first.Holder.Coming(_card, Token)).Value);
+    }
+
+    [Fact]
+    public async Task The_steps_of_the_agents_own_run_take_turns_and_another_run_still_waits()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var own = await StepSeat(w, first, launcher, trigger: Asked(asked.Launch));
+        var person = await StepSeat(w, first, launcher, sequence: 2);
+
+        var left = await own.Claim();
+        var right = await own.Claim(_second);
+        var other = await person.Claim(_second);
+
+        Assert.Null(left);
+        Assert.Equal(CardWaits.OtherStep(step: null), right);
+        Assert.Equal(CardWaits.Other("stage-in-review"), other);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Fact]
+    public async Task A_run_asked_for_by_an_agent_that_has_ended_takes_the_seat_like_any_other()
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher(), trigger: Asked(asked.Launch));
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+
+        var claimed = await seat.Claim();
+
+        Assert.Null(claimed);
+        Assert.Equal(_step, (await first.Holder.Coming(_card, Token)).Value);
+    }
+
+    [Fact]
+    public async Task A_message_while_the_agents_own_run_works_goes_to_the_agent_and_not_to_the_step()
+    {
+        var (w, first, asked) = await Running();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        first.Cards.Actor = "service:boards";
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(asked.Launch)), Token);
+        first.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From("stage-in-review-v1-1"), WorkflowId.From("WF-00000000000000000000000000000003"), 1,
+            Asked(asked.Launch), "running", Error: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, LastNodeId: null, ItemId: null, Sequence: 1));
+        first.Views.Launches.Add(OfStep(Running(asked) with { SessionId = SessionId.From(Third) }));
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(asked.Launch.Value, told.Value.Launch);
+    }
+
+    [Fact]
+    public async Task A_step_never_stops_an_agent_that_is_not_live_while_its_session_still_works()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Lost) with { Id = asked.Launch, Item = asked.Item });
+        first.Snapshot.Publish(new SessionSnapshot(
+            [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Running, StateSource.None, w.Slice.Clock.GetUtcNow()) { LaunchId = asked.Launch }],
+            [], [], w.Slice.Clock.GetUtcNow()));
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(CardWaits.Turn, claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_called_run_waits_for_its_callers_step_agent_unless_that_agent_asked_for_it(bool asked)
+    {
+        var (w, first, own) = await Running();
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = own.Launch, Item = own.Item });
+        var launcher = new FakeLauncher();
+        _ = await StepSeat(w, first, launcher);
+        first.Views.Launches.Add(OfStep(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
+        var by = asked ? ",\"sindriAskedBy\":\"" + _step.Value + "\"" : string.Empty;
+        var child = await StepSeat(w, first, launcher, sequence: 2, trigger: """{"payload":{"cardId":"crd-1"},"parentRun":"stage-in-review-v1-1"""" + by + "}");
+
+        var claimed = await child.Claim(_second);
+
+        Assert.Equal(asked ? null : CardWaits.Other("stage-in-review"), claimed);
+    }
+}
