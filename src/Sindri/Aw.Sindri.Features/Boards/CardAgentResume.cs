@@ -119,7 +119,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
     private static CardConversation? Proven(LaunchRow last)
     {
-        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit })
+        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit or SessionEndReason.Idle })
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

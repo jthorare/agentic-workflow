@@ -119,6 +119,27 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
     }
 
+    [Fact]
+    public async Task Two_wakes_at_the_same_moment_start_one_agent_and_both_texts_reach_it()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Ended(SessionEndReason.Idle));
+        var waker = Waker(w, views);
+
+        var told = await Task.WhenAll(waker.Handle(Wake(First), Token).AsTask(), waker.Handle(Wake(Second, text: "and then this"), Token).AsTask());
+
+        Assert.All(told, static t => Assert.True(t.IsSuccess, t.IsError ? t.Error.Message : null));
+        var asked = Assert.Single(await Requests(w));
+        views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
+        var delivery = Delivery(w, views);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.Equal(["and then this", Line], w.Terminal.Sent.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Lost)]
     public async Task An_agent_with_no_proven_end_is_not_brought_back(SessionEndReason reason)

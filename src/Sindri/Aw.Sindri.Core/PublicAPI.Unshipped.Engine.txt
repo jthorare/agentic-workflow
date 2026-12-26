@@ -365,6 +365,8 @@ Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
 Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.init -> void
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void
 const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int

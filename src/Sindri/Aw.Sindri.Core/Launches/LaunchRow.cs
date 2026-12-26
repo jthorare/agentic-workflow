@@ -91,4 +91,8 @@ public sealed record LaunchRow(
     /// <summary>The folder a session the owner opened works in, from 'launch.started'; null for a Step's and for launches recorded before the field.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Folder { get; init; }
+
+    /// <summary>The launch whose conversation a wake continued, from 'item.open-requested'; null for every other launch.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? Resumes { get; init; }
 }

@@ -18,15 +18,10 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
     /// <returns>True when the session is to be left alone.</returns>
     public async ValueTask<bool> Held(LaunchId launch, CancellationToken cancellationToken)
     {
-        _ = (host, launcher);
-        if (files?.TakenOver(launch) == true)
+        // why: a graph node's session a person holds (the takeover paused the node's timeout), or a 'run_skill' session that asked its owner and sits idle at its prompt by design (#4915)
+        if (files?.TakenOver(launch) == true || files?.OwnerWaiting(launch) == true)
         {
-            return true;   // a graph node's session a person holds: the takeover paused the node's timeout, and the idle sweep leaves the session alone too
-        }
-
-        if (files?.OwnerWaiting(launch) == true)
-        {
-            return true;   // a 'run_skill' session that asked its owner sits idle at its prompt by design; its node's bounded timeout ends it, not the idle sweep (#4915)
+            return true;
         }
 
         var row = await views.Get(launch, cancellationToken).ConfigureAwait(false);
@@ -35,18 +30,40 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
             return true;
         }
 
-        // why: a resume outside a Step is a person's own session, ended and nudged by nobody (issue 6682). The launch row says so, also after a restart
-        if (row.Value is { Mode: LaunchMode.Resume, Step: { Instance: null, Run: null } })
+        // why: a resume outside a Step is a person's own session, ended and nudged by nobody (issue 6682). The one a wake started is nobody's, unless somebody has a terminal open on it
+        if (row.Value is { Mode: LaunchMode.Resume, Step: { Instance: null, Run: null } } resumed)
         {
-            return true;
+            return resumed.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false);
         }
 
-        if (row.Value?.Step.Instance is not { } address)
-        {
-            return false;
-        }
+        return row.Value?.Step.Instance is { } address && await TakenOver(address, cancellationToken).ConfigureAwait(false);
+    }
 
+    private async ValueTask<bool> TakenOver(InstanceAddress address, CancellationToken cancellationToken)
+    {
         var instance = await instances.Get(address, cancellationToken).ConfigureAwait(false);
         return instance.IsError || instance.Value.TakenOverBy is not null;
+    }
+
+    private async ValueTask<bool> Open(LaunchId launch, CancellationToken cancellationToken) =>
+        host is null || await host.AttachedClients(new HostRef(HostKind.Tmux, LaunchSessionName.For(launch)), cancellationToken).ConfigureAwait(false) > 0;
+
+    /// <summary>Whether a wake started the launch: a resumed conversation with no Step, so no run ends its session and it has no workflow to report to.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>False also when the launch can't be read.</returns>
+    public async ValueTask<bool> Woken(LaunchId launch, CancellationToken cancellationToken) =>
+        await views.Get(launch, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: { Resumes: not null, Step: { Instance: null, Run: null } } };
+
+    /// <summary>Stops the session of a woken launch that ended as idle, which frees its memory. A stop that fails is tried again by the next wake, before it starts anything.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the stop.</param>
+    /// <returns>The task.</returns>
+    public async ValueTask Stop(LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (launcher is not null)
+        {
+            _ = await launcher.Stop(launch, cancellationToken).ConfigureAwait(false);
+        }
     }
 }
