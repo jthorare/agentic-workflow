@@ -51,21 +51,14 @@ internal static class UiLauncher
             return null;
         }
 
-        if (!IsLinkedCurrentBuild(environment, baseDirectory, userHome))
+        if (StateDir(environment, userHome) is not { } state || !IsLinkedCurrentBuild(state, baseDirectory))
         {
             return null;
         }
 
-        string[] roots = appDir is { Length: > 0 }
-            ? [appDir]
-            : ["/Applications", Path.Combine(userHome ?? string.Empty, "Applications")];
+        var roots = MacAppRoots(appDir, state, userHome);
         foreach (var root in roots)
         {
-            if (root.Length == 0)
-            {
-                continue;
-            }
-
             var candidate = Path.Combine(root, "Sindri.app", "Contents", "MacOS", "sindri-ui");
             if (fileExists(candidate))
             {
@@ -76,34 +69,80 @@ internal static class UiLauncher
         return null;
     }
 
-    private static bool IsLinkedCurrentBuild(Func<string, string?> environment, string baseDirectory, string? userHome)
+    private static string[] MacAppRoots(string? appDir, string state, string? userHome)
     {
-        var state = environment("AW_STATE_DIR") is { Length: > 0 } custom ? custom
-            : userHome is { Length: > 0 } home ? Path.Combine(home, ".agentic-workflow")
-            : null;
-        if (state is null)
+        if (appDir is { Length: > 0 })
         {
-            return false;
+            return [appDir];
         }
 
+        var defaultState = userHome is { Length: > 0 } home ? Path.Combine(home, ".agentic-workflow") : null;
+        var isCustomState = defaultState is null || !string.Equals(
+            Path.TrimEndingDirectorySeparator(state),
+            Path.TrimEndingDirectorySeparator(defaultState),
+            StringComparison.Ordinal);
+        if (isCustomState)
+        {
+            return [Path.Combine(state, "Applications")];
+        }
+
+        return userHome is { Length: > 0 } h ? ["/Applications", Path.Combine(h, "Applications")] : ["/Applications"];
+    }
+
+    private static string? StateDir(Func<string, string?> environment, string? userHome) =>
+        environment("AW_STATE_DIR") is { Length: > 0 } custom ? custom
+        : userHome is { Length: > 0 } home ? Path.Combine(home, ".agentic-workflow")
+        : null;
+
+    private static bool IsLinkedCurrentBuild(string state, string baseDirectory)
+    {
         var current = Path.Combine(state, "bin", "cs", "current");
         try
         {
-            var resolvedCurrent = Directory.ResolveLinkTarget(current, returnFinalTarget: true)?.FullName;
-            if (resolvedCurrent is null)
-            {
-                return false;
-            }
-
-            return string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectory)),
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(resolvedCurrent)),
-                StringComparison.Ordinal);
+            var resolvedCurrent = ResolveRealDirectory(current);
+            var resolvedBase = ResolveRealDirectory(baseDirectory);
+            return resolvedCurrent is not null
+                && resolvedBase is not null
+                && string.Equals(resolvedBase, resolvedCurrent, StringComparison.Ordinal);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return false;
         }
+    }
+
+    // Resolves symlinks across ancestor segments as well as the final segment (e.g. macOS /tmp -> /private/tmp).
+    private static string? ResolveRealDirectory(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!Directory.Exists(full))
+        {
+            return null;
+        }
+
+        var resolved = Directory.ResolveLinkTarget(full, returnFinalTarget: true)?.FullName ?? full;
+        var stack = new Stack<string>();
+        var cursor = Path.TrimEndingDirectorySeparator(Path.GetFullPath(resolved));
+        while (Path.GetDirectoryName(cursor) is { Length: > 0 } parent && !string.Equals(parent, cursor, StringComparison.Ordinal))
+        {
+            var target = Directory.ResolveLinkTarget(cursor, returnFinalTarget: true)?.FullName;
+            if (target is not null && !string.Equals(Path.TrimEndingDirectorySeparator(target), cursor, StringComparison.Ordinal))
+            {
+                cursor = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+                continue;
+            }
+
+            stack.Push(Path.GetFileName(cursor));
+            cursor = parent;
+        }
+
+        var result = cursor;
+        while (stack.Count > 0)
+        {
+            result = Path.Combine(result, stack.Pop());
+        }
+
+        return Path.TrimEndingDirectorySeparator(result);
     }
 
     internal static string Open(string location)

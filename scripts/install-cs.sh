@@ -176,6 +176,7 @@ revision="$commit$dirty"
 lock="" lock_new="" stage="" tree="" ptree="" interrupted=""
 cleanup() {
   trap '' INT TERM
+  if declare -F aw_desktop_cleanup > /dev/null 2>&1; then aw_desktop_cleanup; fi
   rm -f "$inputs" 2> /dev/null || true
   if [ -n "$lock_new" ]; then rm -rf "$lock_new" 2> /dev/null || true; fi
   if [ -n "$stage" ]; then rm -rf "$stage" "$stage".* 2> /dev/null || true; fi

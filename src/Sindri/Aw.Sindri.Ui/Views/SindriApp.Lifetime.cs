@@ -12,24 +12,40 @@ namespace Aw.Sindri.Ui.Views;
 /// <summary>The platform wiring (UI spec §5, §15): close-to-tray, the tray's state and the single instance's messages.</summary>
 public sealed partial class SindriApp
 {
-    private IActivatableLifetime? _earlyActivatable;
+    private IActivationSource? _earlyActivationSource;
     private ActivatedEventArgs? _earlyActivation;
+
+    /// <summary>Test seam for injecting an <see cref="IActivationSource"/> before <see cref="OnFrameworkInitializationCompleted"/>.</summary>
+    internal IActivationSource? ActivationSourceOverride { get; set; }
 
     partial void WatchEarlyActivation(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (this.TryGetFeature<IActivatableLifetime>() is not { } activatable)
+        var source = ActivationSourceOverride
+            ?? (this.TryGetFeature<IActivatableLifetime>() is { } activatable ? new AvaloniaActivationSource(activatable) : null);
+        if (source is null)
         {
             return;
         }
 
-        _earlyActivatable = activatable;
-        activatable.Activated += OnEarlyActivated;
+        _earlyActivationSource = source;
+        source.Activated += OnEarlyActivated;
         desktop.Exit += (_, _) => DetachEarlyActivation();
     }
 
     private void OnEarlyActivated(object? sender, ActivatedEventArgs e)
     {
-        if (e.Kind == ActivationKind.Reopen || e is ProtocolActivatedEventArgs)
+        if (e is ProtocolActivatedEventArgs { Uri: { } uri })
+        {
+            if (InstanceMessages.TryStripScheme(uri.OriginalString, out _))
+            {
+                _earlyActivation = e;
+            }
+
+            return;
+        }
+
+        // Never let a Dock Reopen overwrite an already-buffered cold-launch sindri:// URL.
+        if (e.Kind == ActivationKind.Reopen && _earlyActivation is not ProtocolActivatedEventArgs)
         {
             _earlyActivation = e;
         }
@@ -37,10 +53,10 @@ public sealed partial class SindriApp
 
     private void DetachEarlyActivation()
     {
-        if (_earlyActivatable is { } activatable)
+        if (_earlyActivationSource is { } source)
         {
-            activatable.Activated -= OnEarlyActivated;
-            _earlyActivatable = null;
+            source.Activated -= OnEarlyActivated;
+            _earlyActivationSource = null;
         }
     }
 
@@ -51,7 +67,9 @@ public sealed partial class SindriApp
             return;
         }
 
-        var activatable = _earlyActivatable ?? this.TryGetFeature<IActivatableLifetime>();
+        var source = _earlyActivationSource
+            ?? ActivationSourceOverride
+            ?? (this.TryGetFeature<IActivatableLifetime>() is { } activatable ? new AvaloniaActivationSource(activatable) : null);
         var early = _earlyActivation;
         _earlyActivation = null;
         DetachEarlyActivation();
@@ -60,7 +78,7 @@ public sealed partial class SindriApp
         var lifetime = new AppLifetime(window, platform.Tray, shell.Navigate, () => End(desktop, 0), () => Settle(window, preferences, shell), clock, platform.DockBadge);
 #pragma warning restore CA2000
         lifetime.Quitting += (_, _) => platform.Instance.Retire();
-        lifetime.Start(desktop, shell, activatable is null ? null : new AvaloniaActivationSource(activatable));
+        lifetime.Start(desktop, shell, source);
         ApplyColdLaunchArgs(desktop.Args, lifetime);
         if (early is not null)
         {

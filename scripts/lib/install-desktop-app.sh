@@ -34,13 +34,25 @@ aw_copy_dir_fast() { # aw_copy_dir_fast <src> <dst>
   cp -R "$1" "$2"
 }
 
-# Atomic directory rename (never nests $1 inside $2 if $2 already exists as a directory).
+# Atomic directory rename: reuse install-cs.sh's rename_dir when sourced from it, else fall back locally.
 aw_rename_dir() {
-  if mv --version > /dev/null 2>&1; then
+  if declare -F rename_dir > /dev/null 2>&1; then
+    rename_dir "$1" "$2"
+  elif mv --version > /dev/null 2>&1; then
     mv -T "$1" "$2" 2> /dev/null
   else
     perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$1" "$2" 2> /dev/null
   fi
+}
+
+# Temp paths registered by aw_install_mac_app / aw_install_linux_desktop for cleanup on interrupt/failure.
+AW_DESKTOP_TEMP_PATHS=()
+aw_desktop_cleanup() {
+  local p
+  for p in "${AW_DESKTOP_TEMP_PATHS[@]+"${AW_DESKTOP_TEMP_PATHS[@]}"}"; do
+    [ -n "$p" ] && [ -e "$p" ] && rm -rf "$p" 2> /dev/null || true
+  done
+  AW_DESKTOP_TEMP_PATHS=()
 }
 
 # aw_desktop_build_path <dotnet_root> <link_dir>: builds a clean, deduplicated PATH for GUI launches (Finder, Spotlight,
@@ -303,21 +315,23 @@ aw_install_mac_app() {
 
   stage_app="$target_dir/.Sindri.app.stage.$$"
   backup_app="$target_dir/.Sindri.app.old.$$"
+  AW_DESKTOP_TEMP_PATHS+=("$stage_app")
   rm -rf "$stage_app" "$backup_app"
   if ! aw_copy_dir_fast "$src" "$stage_app"; then
     rm -rf "$stage_app"
-    die "staging $target failed"
+    die "staging $target failed" || return 1
   fi
   if ! aw_write_info_plist "$stage_app/Contents/Info.plist" "$ver" "$env_lines"; then
     rm -rf "$stage_app"
-    die "writing Info.plist for $target failed"
+    die "writing Info.plist for $target failed" || return 1
   fi
 
   # Ad-hoc sign real Mach-O bundles so macOS treats the bundle consistently for Gatekeeper / Accessibility / Dock permissions.
+  local sign_err
   if [ "$(uname -s)" = Darwin ] && command -v codesign > /dev/null 2>&1 && aw_is_macho "$stage_app/Contents/MacOS/sindri-ui"; then
-    if ! codesign --force --deep --sign - "$stage_app" > /dev/null 2>&1; then
+    if ! sign_err="$(codesign --force --deep --sign - "$stage_app" 2>&1)"; then
       rm -rf "$stage_app"
-      die "codesign failed for $target"
+      die "codesign failed for $target: $sign_err" || return 1
     fi
   fi
 
@@ -325,15 +339,21 @@ aw_install_mac_app() {
   if [ -e "$target" ] || [ -L "$target" ]; then
     if ! aw_rename_dir "$target" "$backup_app"; then
       rm -rf "$stage_app"
-      die "could not move existing $target aside"
+      die "could not move existing $target aside" || return 1
     fi
   fi
   if ! aw_rename_dir "$stage_app" "$target"; then
-    if [ -e "$backup_app" ] || [ -L "$backup_app" ]; then aw_rename_dir "$backup_app" "$target" 2> /dev/null || true; fi
+    if [ -e "$backup_app" ] || [ -L "$backup_app" ]; then
+      if ! aw_rename_dir "$backup_app" "$target"; then
+        rm -rf "$stage_app"
+        die "could not install $target and restoring the previous bundle failed (prior bundle left at $backup_app)" || return 1
+      fi
+    fi
     rm -rf "$stage_app"
-    die "could not install $target"
+    die "could not install $target" || return 1
   fi
   rm -rf "$backup_app" 2> /dev/null || true
+  AW_DESKTOP_TEMP_PATHS=()
 
   # Register with LaunchServices so Spotlight, Finder and sindri:// URLs pick up the bundle immediately.
   if [ "${AW_CS_SKIP_DESKTOP_REGISTER:-0}" != 1 ] && [ "$(uname -s)" = Darwin ] && [ -z "${AW_SINDRI_APP_DIR:-}" ] && ! aw_is_custom_state "$state_dir"; then
@@ -357,6 +377,7 @@ aw_install_linux_desktop() {
   # dynamically from current/sindri so upgrades while sindri-ui stays open never pin an old stamp), then execs current/sindri-ui.
   launcher="$base_dir/sindri-desktop"
   tmp_launcher="$(mktemp "$base_dir/.sindri-desktop.XXXXXX")"
+  AW_DESKTOP_TEMP_PATHS+=("$tmp_launcher")
   gui_path="$(aw_desktop_build_path "$droot" "$ldir")"
   {
     echo '#!/usr/bin/env bash'
@@ -374,9 +395,9 @@ aw_install_linux_desktop() {
     fi
     echo "cur=\"\$(cd $(shq "$base_dir/current") 2> /dev/null && pwd -P)\" || { echo \"sindri-ui: no C# build is linked (run scripts/install-cs.sh)\" >&2; exit 1; }"
     echo 'exec "$cur/sindri-ui" "$@"'
-  } > "$tmp_launcher" || { rm -f "$tmp_launcher"; die "writing $launcher failed"; }
-  chmod 755 "$tmp_launcher"
-  mv -f "$tmp_launcher" "$launcher" || { rm -f "$tmp_launcher"; die "installing $launcher failed"; }
+  } > "$tmp_launcher" || { rm -f "$tmp_launcher"; die "writing $launcher failed" || return 1; }
+  chmod 755 "$tmp_launcher" || { rm -f "$tmp_launcher"; die "chmod on $launcher failed" || return 1; }
+  mv -f "$tmp_launcher" "$launcher" || { rm -f "$tmp_launcher"; die "installing $launcher failed" || return 1; }
 
   # Install hicolor icons (scalable SVG + 128/256/512 PNGs) if staged in this build.
   local desk_src="$base_dir/$stamp/desktop"
@@ -397,9 +418,10 @@ aw_install_linux_desktop() {
   # Write FreeDesktop .desktop entry atomically.
   desktop="$apps_dir/dev.sindri.app.desktop"
   tmp_desktop="$(mktemp "$apps_dir/.dev.sindri.app.desktop.XXXXXX")"
+  AW_DESKTOP_TEMP_PATHS+=("$tmp_desktop")
   local exec_q
   exec_q="$(printf '%s' "$launcher" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
-  cat > "$tmp_desktop" <<EOF || { rm -f "$tmp_desktop"; die "writing $desktop failed"; }
+  cat > "$tmp_desktop" <<EOF || { rm -f "$tmp_desktop"; die "writing $desktop failed" || return 1; }
 [Desktop Entry]
 Type=Application
 Version=1.0
@@ -415,8 +437,9 @@ StartupNotify=true
 StartupWMClass=dev.sindri.app
 MimeType=x-scheme-handler/sindri;
 EOF
-  chmod 644 "$tmp_desktop"
-  mv -f "$tmp_desktop" "$desktop" || { rm -f "$tmp_desktop"; die "installing $desktop failed"; }
+  chmod 644 "$tmp_desktop" || { rm -f "$tmp_desktop"; die "chmod on $desktop failed" || return 1; }
+  mv -f "$tmp_desktop" "$desktop" || { rm -f "$tmp_desktop"; die "installing $desktop failed" || return 1; }
+  AW_DESKTOP_TEMP_PATHS=()
 
   if [ "${AW_CS_SKIP_DESKTOP_REGISTER:-0}" != 1 ] && [ "$(uname -s)" = Linux ] && [ -z "${AW_SINDRI_APP_DIR:-}" ] && ! aw_is_custom_state "$state_dir"; then
     if command -v update-desktop-database > /dev/null 2>&1; then

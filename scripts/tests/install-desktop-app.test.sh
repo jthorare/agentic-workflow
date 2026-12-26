@@ -101,6 +101,28 @@ check "AW_SINDRI_APP_DIR=none prints nothing" "$out_none" ""
 check "AW_SINDRI_APP_DIR=none creates nothing in cwd" "$(ls -A "$NONE_CWD" | wc -l | tr -d ' ')" "0"
 check "AW_SINDRI_APP_DIR=none does not create fallback state/Applications/Sindri.app" "$([ -e "$STATE_MAC/Applications/Sindri.app" ] && echo yes || echo no)" "no"
 
+# On macOS, a failing codesign on a real Mach-O binary must fail closed, surface stderr, and leave the prior bundle intact.
+if [ "$(uname -s)" = Darwin ] && [ -x /usr/bin/true ]; then
+  SIGN_STATE="$WORK/sign-state"
+  SIGN_BASE="$SIGN_STATE/bin/cs"
+  SIGN_STAGE="$SIGN_BASE/$STAMP"
+  SIGN_APPS="$WORK/sign-apps"
+  SIGN_BIN="$WORK/fail-sign-bin"
+  mkdir -p "$SIGN_STAGE/Sindri.app/Contents/MacOS" "$SIGN_APPS/Sindri.app/Contents" "$SIGN_BIN"
+  cp /usr/bin/true "$SIGN_STAGE/Sindri.app/Contents/MacOS/sindri-ui"
+  printf 'commit=89a851167b6dc977\n' > "$SIGN_STAGE/build-info"
+  printf 'prior-marker\n' > "$SIGN_APPS/Sindri.app/Contents/marker"
+  printf '#!/usr/bin/env bash\necho "simulated codesign boom" >&2\nexit 1\n' > "$SIGN_BIN/codesign"
+  chmod 755 "$SIGN_BIN/codesign"
+  sign_out="$(PATH="$SIGN_BIN:$PATH" AW_DESKTOP_APP_OS=Darwin AW_SINDRI_APP_DIR="$SIGN_APPS" AW_CS_SKIP_DESKTOP_REGISTER=1 \
+    aw_install_desktop_app "$SIGN_STATE" "$SIGN_BASE" "$STAMP" "$WORK/dotnet" "$WORK/localbin" 2>&1)"
+  sign_rc=$?
+  check "macOS codesign failure on Mach-O exits non-zero" "$([ "$sign_rc" != 0 ] && echo yes || echo no)" "yes"
+  has "macOS codesign failure surfaces stderr" "$sign_out" "simulated codesign boom"
+  check "macOS codesign failure preserves existing Sindri.app" "$(cat "$SIGN_APPS/Sindri.app/Contents/marker" 2> /dev/null)" "prior-marker"
+  check "macOS codesign failure leaves no stage temp dir" "$(ls -A "$SIGN_APPS" | grep -c '^\.Sindri\.app\.')" "0"
+fi
+
 # --- 2. Linux: stage, verify, .desktop + hicolor icons + launcher ---
 STATE_LIN="$WORK/linux-state"
 BASE_LIN="$STATE_LIN/bin/cs"

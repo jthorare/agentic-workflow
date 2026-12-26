@@ -30,32 +30,46 @@ public sealed class UiLauncherTests
 
     [Fact, Trait("Lane", "integration")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void On_macos_a_linked_current_build_prefers_the_installed_Sindri_app()
+    public void On_macos_a_linked_current_build_prefers_the_installed_Sindri_app_and_honors_guards()
     {
         var temp = Directory.CreateTempSubdirectory("sindri-uilauncher-");
         try
         {
-            var stamp = Directory.CreateDirectory(Path.Combine(temp.FullName, "state", "bin", "cs", "abc123")).FullName;
-            var current = Path.Combine(temp.FullName, "state", "bin", "cs", "current");
-            _ = Directory.CreateSymbolicLink(current, stamp);
-            var appDir = Path.Combine(temp.FullName, "apps");
-            var installedExe = Path.Combine(appDir, "Sindri.app", "Contents", "MacOS", "sindri-ui");
-            string? Env(string name) => name switch
-            {
-                "AW_STATE_DIR" => Path.Combine(temp.FullName, "state"),
-                "AW_SINDRI_APP_DIR" => appDir,
-                _ => null,
-            };
+            var realState = Directory.CreateDirectory(Path.Combine(temp.FullName, "real-state")).FullName;
+            var linkState = Path.Combine(temp.FullName, "link-state");
+            _ = Directory.CreateSymbolicLink(linkState, realState);
+            var stamp = Directory.CreateDirectory(Path.Combine(realState, "bin", "cs", "abc123")).FullName;
+            var otherStamp = Directory.CreateDirectory(Path.Combine(realState, "bin", "cs", "other999")).FullName;
+            _ = Directory.CreateSymbolicLink(Path.Combine(realState, "bin", "cs", "current"), stamp);
 
-            var located = UiLauncher.Locate(Env, stamp, isMacOs: true, path => string.Equals(path, installedExe, StringComparison.Ordinal), temp.FullName);
+            var customApps = Path.Combine(temp.FullName, "apps");
+            var customAppExe = Path.Combine(customApps, "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var isolatedAppExe = Path.Combine(linkState, "Applications", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var systemAppExe = Path.Combine("/Applications", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var siblingExe = Path.Combine(stamp, "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var otherSiblingExe = Path.Combine(otherStamp, "Sindri.app", "Contents", "MacOS", "sindri-ui");
 
-            Assert.Equal(installedExe, located);
+            Assert.Equal(customAppExe, UiLauncher.Locate(EnvOf(linkState, customApps), stamp, isMacOs: true, ExistsOf(customAppExe, siblingExe), temp.FullName));
+            Assert.Equal(siblingExe, UiLauncher.Locate(EnvOf(linkState, "none"), stamp, isMacOs: true, ExistsOf(systemAppExe, siblingExe), temp.FullName));
+            Assert.Equal(otherSiblingExe, UiLauncher.Locate(EnvOf(linkState, customApps), otherStamp, isMacOs: true, ExistsOf(customAppExe, otherSiblingExe), temp.FullName));
+            Assert.Equal(isolatedAppExe, UiLauncher.Locate(EnvOf(linkState, appDir: null), stamp, isMacOs: true, ExistsOf(systemAppExe, isolatedAppExe), temp.FullName));
+            Assert.Equal(siblingExe, UiLauncher.Locate(EnvOf(linkState, appDir: null), stamp, isMacOs: true, ExistsOf(systemAppExe, siblingExe), temp.FullName));
         }
         finally
         {
             temp.Delete(recursive: true);
         }
     }
+
+    private static Func<string, string?> EnvOf(string stateDir, string? appDir) => name => name switch
+    {
+        "AW_STATE_DIR" => stateDir,
+        "AW_SINDRI_APP_DIR" => appDir,
+        _ => null,
+    };
+
+    private static Func<string, bool> ExistsOf(params string[] paths) =>
+        path => paths.Contains(path, StringComparer.Ordinal);
 
     [Fact, Trait("Lane", "integration")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
