@@ -19,7 +19,7 @@ public sealed partial class CardReplyServiceTests
         _ = await first.Waker().Handle(Wake(First, text: text), Token);
         first.Views.Launches.Add(TimedOut(Assert.Single(await Requests(w))));
 
-        var seat = (await first.Seat()).Value!;
+        var seat = (await first.Seat()).Value;
 
         Assert.Equal(("none", "wake"), (seat.State, seat.Route));
         Assert.Equal((SindriErrors.LaunchTimedOut.Code, "The agent didn't start in time.", fix), (seat.Refusal?.Code, seat.Refusal?.Detail, seat.Refusal?.Fix));
@@ -34,7 +34,7 @@ public sealed partial class CardReplyServiceTests
         _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
         first.Views.Launches.Add(TimedOut(Assert.Single(await Requests(w))) with { Message = "tmux is not installed" });
 
-        var seat = (await first.Seat()).Value!;
+        var seat = (await first.Seat()).Value;
 
         Assert.Equal("The agent didn't start.", seat.Refusal?.Detail);
     }
@@ -51,7 +51,7 @@ public sealed partial class CardReplyServiceTests
         var asked = (await Requests(w))[1];
         first.Views.Launches.Add(Running(asked) with { Sequence = 9 });
 
-        var seat = (await first.Seat()).Value!;
+        var seat = (await first.Seat()).Value;
 
         Assert.Null(seat.Refusal);
     }
