@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -93,6 +94,22 @@ public sealed class BoardCardRailTests
         Assert.Equal((true, Labels.RailResume), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, (string?)Named<Button>(panel, "DetailRailResume").Content));
         Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
         FrameFile.Save(window, "rail-ended");
+    });
+
+    [Theory]
+    [InlineData(RawInputModifiers.Control)]
+    [InlineData(RawInputModifiers.Control | RawInputModifiers.Shift)]
+    public Task A_paste_after_the_agent_ended_says_that_no_agent_runs(RawInputModifiers keys) => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+        var sent = _connector.Sent.Count;
+
+        window.KeyPressQwerty(PhysicalKey.V, keys);
+        Settle(window);
+
+        Assert.Equal(Labels.TerminalFileNoAgent, hub.DetailTerminal.AttachLine);
+        Assert.Equal((0, sent), (_connector.Kept.Count, _connector.Sent.Count));
     });
 
     [Theory]
@@ -304,6 +321,25 @@ public sealed class BoardCardRailTests
         },
         new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("blk_old")]
+    public Task Open_in_Rex_and_Peek_take_the_agent_the_seat_runs(string? block) => OnRail(
+        block is null ? Running : BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1, rexBlocks: [block]),
+        frame: null,
+        async (hub, _, window) =>
+        {
+            await Until(window, () => _connector.Connected.Any(static c => c.Contains("snd-new", StringComparison.Ordinal)));
+            var card = hub.SelectedCard!;
+
+            await card.OpenInRex(Token);
+            hub.OpenPeek(card);
+
+            Assert.Equal("focus-session claude-code/snd-new", Assert.Single(_server.BoardCallLog, static c => c.StartsWith("focus", StringComparison.Ordinal)));
+            Assert.Equal("claude-code/snd-new", hub.PeekTerminal.Target?.Key);
+        },
+        new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
+
     [Fact]
     public Task A_started_agent_that_is_not_there_yet_is_dialled_again() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
@@ -314,7 +350,7 @@ public sealed class BoardCardRailTests
         await Until(window, () => _connector.Connected.Count == 1);
         Settle(window);
 
-        Assert.Equal((false, Labels.BoardStartingAgent), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, hub.DetailChatStatusText));
+        Assert.Equal((false, Labels.BoardTerminalNotConnected), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, hub.DetailChatStatusText));
         FrameFile.Save(window, "rail-not-there-yet");
         There();
         await Until(
@@ -535,7 +571,7 @@ public sealed class BoardCardRailTests
         _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "ended", Resumable: true, Session: "claude-code/ses_0"));
         await hub.LoadReplies(Token);
         Settle(window);
-        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);   // not before the first new dial
+        Assert.Equal(Labels.BoardTerminalNotConnected, hub.DetailChatStatusText);   // not before the first new dial
 
         hub.DetailTerminal.RetryNow();
         await Until(window, () => Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
@@ -557,7 +593,7 @@ public sealed class BoardCardRailTests
         await old;
         Settle(window);
 
-        Assert.Equal((false, Labels.BoardStartingAgent), (Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible, hub.DetailChatStatusText));
+        Assert.Equal((false, Labels.BoardTerminalNotConnected), (Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible, hub.DetailChatStatusText));
     });
 
     [Fact]
@@ -626,7 +662,7 @@ public sealed class BoardCardRailTests
     });
 
     [Fact]
-    public Task A_slow_resume_keeps_saying_that_the_agent_starts() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    public Task A_slow_resume_keeps_saying_that_the_terminal_is_not_connected() => OnRail(Running, frame: null, async (hub, panel, window) =>
     {
         await EndAgent(hub, window);
         NotThereYet();
@@ -642,7 +678,7 @@ public sealed class BoardCardRailTests
             await hub.LoadReplies(Token);
             Settle(window);
 
-            Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);
+            Assert.Equal(Labels.BoardTerminalNotConnected, hub.DetailChatStatusText);
             Assert.Equal((false, false), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible));
         }
 
@@ -787,9 +823,150 @@ public sealed class BoardCardRailTests
 
         held.SetResult(new CardWakeResult("r", "started", "claude-code/snd-2"));
         await Until(window, () => !hub.SelectedCard!.IsStarting);
-        Assert.Equal(Labels.BoardStartingAgent, Named<TextBlock>(panel, "DetailChatStatus").Text);
+        Assert.Equal(Labels.BoardTerminalNotConnected, Named<TextBlock>(panel, "DetailChatStatus").Text);
         Assert.False(string.Equals(hub.SelectedCard!.StartLine, Labels.BoardStartingAgent, StringComparison.Ordinal));
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_header_stops_saying_starting_once_the_wake_answered(bool resume) => OnRail(resume ? Running : Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var button = "DetailRailButton";
+        if (resume)
+        {
+            await EndAgent(hub, window);
+            button = "DetailRailResume";
+        }
+
+        var wake = new TaskCompletionSource<Result<CardWakeResult>>();
+        var board = new TaskCompletionSource();
+        _server.Wake = _ => wake.Task;
+        (_connector.Script, _connector.StaysOpen) = ([], true);   // the terminal is not attached yet
+        var read = _server.BoardCallLog.Last(static c => c.StartsWith("get ", StringComparison.Ordinal));
+        Press(Named<Button>(panel, button));
+        _server.HoldBoardCall(read, board.Task);
+        wake.SetResult(new CardWakeResult("r", resume ? "resumed" : "started", Session: "claude-code/snd-2"));
+        await Until(window, () => hub.DetailTerminal.Target is not null && !hub.SelectedCard!.IsStarting);
+        Settle(window);
+
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, Labels.BoardStartingAgent, StringComparison.Ordinal));
+        Assert.Equal(Labels.BoardTerminalNotConnected, Named<TextBlock>(panel, "DetailChatStatus").Text);
+        board.SetResult();
+    });
+
+    [Fact]
+    public Task The_terminal_has_no_focus_border_until_it_is_attached() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        (_connector.Script, _connector.StaysOpen) = ([], true);   // the socket opens and says nothing yet
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1 && panel.ChatTerminal.IsKeyboardFocusWithin);
+        Settle(window);
+        Assert.Equal(TerminalState.Connecting, hub.DetailTerminal.State);
+        var frame = panel.ChatTerminal.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("frame"));
+        var waiting = frame.BorderBrush;
+
+        _ = Named<Button>(panel, "DetailChatTabButton").Focus(NavigationMethod.Tab);
+        Settle(window);
+
+        Assert.False(panel.ChatTerminal.IsKeyboardFocusWithin);
+        Assert.Equal(frame.BorderBrush, waiting);
+    });
+
+    [Theory]
+    [InlineData(4001)]
+    [InlineData(4015)]
+    [InlineData(1008)]
+    public Task A_terminal_that_will_not_connect_stops_saying_not_connected_yet(int code) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        (_connector.Script, _connector.StaysOpen, _connector.EndsWith) = ([], false, code);
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1 && !hub.SelectedCard!.IsStarting && hub.DetailTerminal.State != TerminalState.Connecting);
+        Settle(window);
+
+        Assert.NotEqual(Labels.BoardTerminalNotConnected, hub.DetailChatStatusText, StringComparer.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_redial_after_a_dropped_connection_says_that_it_reconnects(bool attached) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        (_connector.Script, _connector.StaysOpen) = (attached ? [Ready, Screen] : [], true);
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1 && !hub.SelectedCard!.IsStarting && (!attached || hub.DetailTerminal.State == TerminalState.Attached));
+
+        _connector.Script = [];
+        hub.DetailTerminal.SocketDropped();
+        hub.DetailTerminal.RetryNow();
+        await Until(window, () => _connector.Connected.Count == 2);
+        Settle(window);
+
+        Assert.Equal((TerminalState.Connecting, "Reconnecting agent session\u2026"), (hub.DetailTerminal.State, hub.DetailChatStatusText));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Start_and_Resume_stay_disabled_while_a_press_would_be_ignored(bool resume) => OnRail(resume ? Running : Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var name = "DetailRailButton";
+        if (resume)
+        {
+            await EndAgent(hub, window);
+            name = "DetailRailResume";
+        }
+
+        var wake = new TaskCompletionSource<Result<CardWakeResult>>();
+        var board = new TaskCompletionSource();
+        _server.Wake = _ => wake.Task;
+        var read = _server.BoardCallLog.Last(static c => c.StartsWith("get ", StringComparison.Ordinal));
+        var button = Named<Button>(panel, name);
+        Press(button);
+        _server.HoldBoardCall(read, board.Task);
+        wake.SetResult(new CardWakeResult("r", "cancelled"));
+        await Until(window, () => !hub.SelectedCard!.IsStarting);
+        Settle(window);
+
+        var card = hub.SelectedCard!;
+        Assert.Equal((true, false), (button.IsEffectivelyVisible, button.IsEffectivelyEnabled));
+        Assert.False(card.PrimaryQuickAction?.Kind == BoardCardQuickActionKind.Wake && card.CanRunPrimaryQuickAction);
+
+        board.SetResult();
+        await Until(window, () => button.IsEffectivelyEnabled);
+        Press(button);
+        await Until(window, () => _server.Woken.Count == 2);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_focused_terminal_has_no_ring_round_its_frame(bool attached) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        (_connector.Script, _connector.StaysOpen) = (attached ? [Ready, Screen] : [], true);
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1 && !hub.SelectedCard!.IsStarting && (!attached || hub.DetailTerminal.State == TerminalState.Attached));
+        var tab = Named<Button>(panel, "DetailChatTabButton");
+        _ = tab.Focus(NavigationMethod.Tab);
+        Settle(window);
+        _ = Assert.Single(Rings(tab));   // other controls keep their ring
+        var frame = panel.ChatTerminal.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("frame"));
+        var away = frame.BorderBrush;
+
+        _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+        Settle(window);
+
+        Assert.True(panel.ChatTerminal.IsFocused);
+        Assert.Empty(Rings(panel.ChatTerminal));
+        Assert.Equal(attached, !Equals(frame.BorderBrush, away));
+    });
+
+    private static IEnumerable<Control> Rings(Control control) =>
+        AdornerLayer.GetAdornerLayer(control)!.Children.Where(c => ReferenceEquals(AdornerLayer.GetAdornedElement(c), control));
 
     [Fact]
     public Task An_ended_agent_has_Resume_and_no_reply_box() => OnRail(Running, frame: null, async (hub, _, window) =>
@@ -926,7 +1103,7 @@ public sealed class BoardCardRailTests
         await Until(window, () => hub.DetailTerminal.State == TerminalState.Starting && !hub.SelectedCard!.IsStarting);
         Settle(window);
 
-        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);
+        Assert.Equal(Labels.BoardTerminalNotConnected, hub.DetailChatStatusText);
         Assert.False(Named<TextBlock>(panel, "DetailStartLine").IsEffectivelyVisible);
     });
 

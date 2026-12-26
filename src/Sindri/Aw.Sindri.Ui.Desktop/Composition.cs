@@ -68,6 +68,7 @@ internal static class Composition
     internal static AppBuilder Compose(SindriPlatform platform, TimeProvider clock, IReadOnlyList<string> args) =>
         AppBuilder.Configure(() => SindriApp.Create(platform, clock))
             .UsePlatformDetect()
+            .With(new X11PlatformOptions { WmClass = "dev.sindri.app" })
             .WithInterFont()
             .LogToTrace()
             .UseAwUiDriver(args);

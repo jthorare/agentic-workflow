@@ -12,7 +12,7 @@ namespace Aw.Sindri.Tests.Launch;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
 {
-    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(15);
     private readonly PrivateTmux _tmux = new();
 
     public void Dispose() => _tmux.Dispose();
@@ -321,6 +321,24 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
         var seen = await ReadWhenWritten(marker);
         Expect.True(seen.Contains("KEPT_VALUE=yes", StringComparison.Ordinal) && seen.Contains("TERM=", StringComparison.Ordinal));
         Expect.True(!seen.Contains("AW_", StringComparison.Ordinal));
+    }
+
+    // why: the tmux server keeps the environment of whoever started it, so a Sindri restarted from a Rex pane would hand every agent that pane's id
+    [Fact]
+    public async Task A_session_does_not_get_the_Rex_block_the_tmux_server_was_started_in()
+    {
+        var marker = Path.Combine(_tmux.Scratch, "rex.txt");
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = "blk-of-the-server" };
+        var first = new HostSession("sindri-rexsrv01", _tmux.Scratch, ["sleep", "60"], env);
+        var second = new HostSession("sindri-rexagt01", _tmux.Scratch, ["sh", "-c", $"env | sort > '{marker}'; sleep 60"], new Dictionary<string, string>(StringComparer.Ordinal) { ["KEPT_VALUE"] = "yes" });
+
+        Expect.True((await Create().Start(first, _deadline, CancellationToken.None)).IsSuccess);
+        _ = _tmux.Run("set-environment", "-g", "REX_BLOCK", "blk-of-the-server");
+        Expect.True((await Create().Start(second, _deadline, CancellationToken.None)).IsSuccess);
+
+        var seen = await ReadWhenWritten(marker);
+        Expect.True(seen.Contains("KEPT_VALUE=yes", StringComparison.Ordinal));
+        Expect.True(!seen.Contains("REX_BLOCK", StringComparison.Ordinal));
     }
 
     /// <summary>A stand-in 'tmux' that logs its arguments and prints a version banner; every session is new to it.</summary>

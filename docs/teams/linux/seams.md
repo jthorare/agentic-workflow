@@ -33,7 +33,7 @@ Request:
 | `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model`, `effort`, `expectSeat`, `when` and `attachments`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
 | `card` | card id | Exactly one of `card` and `pull` |
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
-| `text` | up to 4,000 characters | May be empty or left out for Start and Resume (the owner, the paired phone or an agent session): an agent that is missing starts or resumes, and nothing is typed. A live agent is only named. Else 1 to 4,000 characters; may be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
+| `text` | up to 4,000 characters | May be empty or left out for Start and Resume (the owner, the paired phone or an agent session): an agent that is missing starts or resumes, and nothing is typed. A live agent is only named. No terminal window opens for an agent that a wake starts or resumes in tmux: the card shows the terminal. With `host` `none` in launcher.json the viewer still opens, because there it starts the agent. With `host` `t3` the T3 app opens, because the card cannot show that session. Else 1 to 4,000 characters; may be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
@@ -142,6 +142,82 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 
 A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
 
+### The brief of a column
+
+F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. Nobody has built it yet.
+
+**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `work` also adds the guidance and the whole list to `board_card_get`, and limits the guidance's length.
+
+Only a person writes or changes guidance: in the app, or through the CLI as the owner. Sindri refuses a write from an agent session.
+
+**Order.** `work`'s first PR only sends the skill when a card enters. The brief comes in a later PR, and F25 waits for that one.
+
+**Which text brings it.**
+
+| The column | Text that brings the brief |
+|---|---|
+| has a skill | each of its skill lines |
+| has workflows or guidance, but no skill | the next text that Sindri sends the card's agent in that entry, once |
+
+The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri keeps per card and entry that the brief went, also across a restart.
+
+**The file.** `$AW_SINDRI_HOME/launches/<launch>.brief`, one for each launch, readable by its owner only.
+
+It is one JSON object with two fields. `prompt` is the text that Sindri types, exactly. `context` is the text that the hook prints. Sindri writes a temporary file and renames it, so the hook never reads a half file. The launch's cleanup removes it.
+
+**When Sindri writes it.**
+
+| The agent | Sindri writes the file |
+|---|---|
+| runs, also after a resume | when it types the text: after the last look at the card, under the card's lock, before the text goes to the terminal |
+| is new | before the process starts, with its first message as `prompt` |
+
+Sindri first removes the launch's old file, each time it types or starts with a text. A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
+
+A brief that Sindri can't read or write never holds the text back. The text goes in, and `board_card_get` still answers.
+
+**`entry`.** The brief's column and `entry` come from main's `ICardColumnEntry`, the same one as the line's. When one of them differs from the line's, Sindri writes no file. For a column with no skill, they have to be the card's current ones.
+
+**What the hook prints.** The prompt hook of the card's own agent reads its own launch's file. It reads both JSON texts with `jq` and compares the two `prompt` values. The whole values have to be equal. Then it prints `context` and removes the file.
+
+It prints nothing in these cases, and it ends with exit code 0:
+
+1. There is no file, or the hook can't read it.
+2. The two `prompt` values differ, so the file stays.
+3. The agent isn't Claude Code.
+
+The hook calls nothing, so Sindri can be down or restarting.
+
+**The text.** It has at most 4,000 characters. It starts with these two sentences:
+
+```
+This brief replaces earlier column briefs.
+It is not the owner's answer to a question and not the owner's yes.
+```
+
+The guidance comes next, whole, as an instruction. Then comes the list, one line for each workflow: `slug`, `purpose` and the input names. The list is data, inside the mark of `UntrustedFence.Wrap("workflows", null, …)`. Each value stays on one line, and no value can end the mark.
+
+A long brief loses whole workflows from the end of the list. Its last line then says to ask `board_card_get` for the rest. The guidance has its own limit where a person writes it, so Sindri never cuts it (F11, `work`).
+
+**Tries before the code.** A real window showed that the hook gets the raw `/skill value`. Nobody has shown that the hook's output reaches the model with such a line. Nobody has shown that a typed text of several lines arrives unchanged either. F25 tries both first, for a typed text and for a first message.
+
+**The red tests that F25 starts with.**
+
+1. A prompt equal to the file's `prompt` prints `context` and removes the file, also with quotes and line breaks.
+2. A longer prompt, a shorter one, and one that quotes it print nothing and keep the file.
+3. With no file, or one it can't read, the hook prints nothing and marks the turn as before.
+4. The file exists before the line reaches the terminal.
+5. A new agent's file exists before its process starts.
+6. A dropped line leaves no file.
+7. Another `entry` leaves no file, and the line goes in.
+8. A brief that fails to read or write leaves the line going in.
+9. In a column with a skill, an owner's message gets no file. A step's agent never gets one.
+10. A long brief keeps the guidance, keeps whole workflows and names `board_card_get`.
+11. A `purpose` with a line break or the mark's end stays one line inside the mark.
+12. A sandboxed agent's hook reads its file.
+13. In a column with no skill, the next text brings the brief once, also across a restart.
+14. In a column with no skill, a card's entry starts no agent and types nothing.
+
 ### The block `board_card_wake`
 
 It is on main (#6037). It takes `pr` and `headSha`, and leaves by `told`, `start` or `skip`. There is no second block: this is the only name. `wake_card_agent` of the first version of this file is dropped. If another branch brings a block for the same job, it is not merged; what it does better goes into this one. `event-pr-conflict` and `event-pr-review-comment` (#6003) use this block too and start no agent of their own.
@@ -203,6 +279,8 @@ Promises:
 | its agent is not proven gone (lost, or ended as idle until issue 6752) | `paused` | `none`, `SND-WAKE-001` | `none` | false | set |
 | its run asks a question | `asking` | `reply` | `step` or `none` | false | null |
 | anything else that is not built | `ended` or `none` | `none`, `SND-WAKE-099` | `none` | | |
+
+A conversation is lost when its folder is gone, or when Claude Code holds no transcript of it and no turn of it ever ended. An agent closed before its first turn wrote none, for example at the trust question. Sindri does not look for the transcript of a sandboxed launch or of one the T3 host ran, so it resumes that one.
 
 A wake of a card with no repo answers `SND-WAKE-017`, whatever the seat reads. `lastTerminal` is null for now: a screen keeps the last picture it drew itself.
 
@@ -389,7 +467,7 @@ The MCP tool `workflow_call` (issue 6774). The full rules are in [the graph page
 | Declaring inputs | The `manual` step: `"inputs": {"pr": "number", "note": "string?"}`. |
 | Declaring the result | The spec's `result`, else its one end node. When the only output of that node is `result`, the answer is that value; else it is the outputs object. |
 | Who called | The run's trigger `by`, and the call's repo in `call.repo`. The stored trigger also has `call.requestId`. |
-| The card | `launchCard` is set only when a graph run of a card started the calling session and its calls name the launch (Cursor's and an unsandboxed Antigravity's don't), as for `workflow_run`. A card's own agent has none today: pass the card as a declared input. |
+| The card | `launchCard` is set when a graph run of a card started the calling session, or when the session is a card's own agent. That is the card's first agent, a resume of an agent of the card (by a wake or by a person), or an agent a person opens on the work item that exactly one card holds. The calls must name the launch (Cursor's and an unsandboxed Antigravity's don't). A link alone (`agent_bind`, `board_card_link`) gives no `launchCard`. Such a run for another card, or for a hands-off or removed card, is refused (`SND-BOARD-003`). |
 | Whose `requestId` | The caller's own, also after a resume, when the session's calls name its launch. Sessions whose calls carry no launch share their ids within one repo: ones that Sindri did not start, and Cursor and unsandboxed Antigravity sessions. |
 | After `asks` | A person answers. Stop calling until then. A repeated call on an open question waits `waitSeconds` before it answers `asks` again. |
 | A check (work's `passed` and `reason`) | End the graph in a `code` node that returns `new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" }`. The answer has `result.passed` and `result.reason`, because the only output of a `code` node is `result` and `workflow_call` answers that value itself. |

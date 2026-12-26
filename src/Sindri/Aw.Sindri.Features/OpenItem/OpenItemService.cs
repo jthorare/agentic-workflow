@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.OpenItem;
 /// <summary>
 /// Opens an item's agent session (UI spec E-1, API spec §3.2; desk): the checks (<see cref="OpenChecks"/>: the item, a launch in flight, a session to
 /// attach to or resume), the agent and its budget (<see cref="OpenTarget"/>), then one 'item.open-requested' keyed by the launch it names. It launches
-/// nothing: the launcher service does, within 30 s.
+/// nothing: the launcher service does, within 60 s.
 /// </summary>
 /// <param name="checks">The item and launch checks.</param>
 /// <param name="target">The agent and its budget.</param>
@@ -53,7 +53,7 @@ internal sealed class OpenItemService(OpenChecks checks, OpenTarget target, Held
         }
 
         var launch = LaunchId.For(ids.NewId());
-        var requested = new ItemOpenRequested(launch, item.Id, request.Mode, decided.Value.Target, decided.Value.ChosenBy);
+        var requested = new ItemOpenRequested(launch, item.Id, request.Mode, decided.Value.Target, decided.Value.ChosenBy) { Card = admitted.Value.Card };
         var entry = events.Entry(EventTypes.ItemOpenRequested, requested, $"{EventTypes.ItemOpenRequested}:{launch.Value}", item.Id.Value);
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsSuccess)

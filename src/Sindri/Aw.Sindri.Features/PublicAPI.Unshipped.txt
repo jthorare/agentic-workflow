@@ -7164,3 +7164,37 @@ Aw.Sindri.Features.Boards.CardReplyWaiting.From.get -> string!
 Aw.Sindri.Features.Boards.CardReplyWaiting.From.init -> void
 Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Text.get -> string?
 Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Text.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.<Clone>$() -> Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest!
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Bytes.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Bytes.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Card.get -> string?
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Card.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Deconstruct(out string? Card, out string? Session, out string? Name, out System.ReadOnlyMemory<byte> Bytes) -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Equals(Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? other) -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Name.get -> string?
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Name.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Session.get -> string?
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Session.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.<Clone>$() -> Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse!
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Equals(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? other) -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Id.get -> Aw.Sindri.Core.Ids.AttachmentId
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Id.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Path.get -> string!
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Path.init -> void
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.GetHashCode() -> int
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.ToString() -> string!
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.GetHashCode() -> int
+override Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.ToString() -> string!
+static Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.operator !=(Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? right) -> bool
+static Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.operator ==(Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? right) -> bool
+static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator !=(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
+static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator ==(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.KeepAttachmentRequest(string? Card = null, string? Session = null, string? Name = null, System.ReadOnlyMemory<byte> Bytes = default(System.ReadOnlyMemory<byte>)) -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.get -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Deconstruct(out Aw.Sindri.Core.Ids.AttachmentId Id, out string! Path, out bool Held) -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.KeepAttachmentResponse(Aw.Sindri.Core.Ids.AttachmentId Id, string! Path, bool Held = false) -> void

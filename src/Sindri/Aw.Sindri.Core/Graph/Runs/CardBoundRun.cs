@@ -7,13 +7,16 @@ namespace Aw.Sindri.Core.Graph.Runs;
 /// <summary>
 /// Which board card a run is bound to (boards spec REQ-9), with no I/O: the card its trigger's payload names in 'cardId', as the board templates read it
 /// ('{{trigger.payload.cardId}}'), else the card it inherited (<see cref="Inherit"/>): from the run that called it ('cardId' beside 'parentRun'), or from the run whose agent
-/// session started it ('launchCard'). A re-run keeps both fields.
+/// session started it, or from the card whose own agent started it ('launchCard'). A re-run keeps both fields.
 /// The run starter and the hands-off cancel both ask here, so a run the gate checked is a run hands-off finds.
 /// </summary>
 public static class CardBoundRun
 {
     /// <summary>The field that names the card, in the payload and beside 'parentRun'.</summary>
     public const string Field = "cardId";
+
+    /// <summary>The field only Sindri writes: the board stamps it on a run it starts, and <see cref="Inherit"/> hands it on. A step's files follow it.</summary>
+    public const string StampedField = "boardCard";
 
     private const string ParentField = "parentRun";
 
@@ -46,6 +49,21 @@ public static class CardBoundRun
         }
     }
 
+    /// <summary>The card Sindri itself put on a run; never one a caller's payload names.</summary>
+    /// <param name="trigger">The run's trigger as JSON.</param>
+    /// <returns>The card, or null.</returns>
+    public static BoardCardId? StampedCardOf(string? trigger)
+    {
+        try
+        {
+            return string.IsNullOrEmpty(trigger) || JsonNode.Parse(trigger) is not JsonObject parsed ? null : Named(parsed, StampedField);
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no card
+        {
+            return null;
+        }
+    }
+
     /// <summary>Binds a new run to the card of the run it comes from: the run that calls it, or the run whose agent session starts it. Writes nothing when that run is bound to no card.</summary>
     /// <param name="trigger">The new run's trigger; a workflow call's payload card wins over its caller's, while a session's launchCard cannot be bypassed by a payload card.</param>
     /// <param name="from">The run it comes from.</param>
@@ -53,10 +71,24 @@ public static class CardBoundRun
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(from);
+        if (StampedCardOf(from.Trigger) is { } stamped)
+        {
+            trigger[StampedField] = stamped.Value;
+        }
+
         if (CardOf(from.Trigger) is { } card)
         {
             trigger[trigger[ParentField] is JsonValue ? Field : LaunchField] = card.Value;
         }
+    }
+
+    /// <summary>Binds a new run to <paramref name="card"/>, the card of the agent session that starts it.</summary>
+    /// <param name="trigger">The new run's trigger; the card wins over a card its payload names.</param>
+    /// <param name="card">The card.</param>
+    public static void Bind(JsonObject trigger, BoardCardId card)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        trigger[LaunchField] = card.Value;
     }
 
     private static BoardCardId? Named(JsonObject? holder, string field = Field) =>

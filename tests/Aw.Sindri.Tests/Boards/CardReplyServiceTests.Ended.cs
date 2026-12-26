@@ -36,6 +36,7 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("resumed", "same", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
+        _ = Assert.NotNull(asked.Card);
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
     }
@@ -225,7 +226,7 @@ public sealed partial class CardReplyServiceTests
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
-        TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
+        TabTitle: null, Viewer: null, Late: false, Attach: ["tmux", "attach"], CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
         new LaunchStep(), Sequence: 1);
 
     private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null) => new(

@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Testing.Workflow;
@@ -60,6 +61,8 @@ public sealed class SetupRefusalPagingTests
 
     private sealed class NoLaunches : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
 
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>

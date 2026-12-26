@@ -32,6 +32,12 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
     public ValueTask<Result<PullSnapshot>> GetPull(ForgeRef pull, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Read(pull, Snapshot));
 
+    public async ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken)
+    {
+        var read = await GetPullDigest([pull], cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : new PullEnd(read.Value[0].Status, At: null);
+    }
+
     public ValueTask<Result<IReadOnlyList<PullDigest>>> GetPullDigest(IReadOnlyList<ForgeRef> pulls, CancellationToken cancellationToken)
     {
         var digests = new List<PullDigest>();
@@ -78,6 +84,11 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
                 && (query.Marker is null || ForgeMarker.IsIn(p.Body, query.Marker)))
             .Select(p => new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number))
             .FirstOrDefault()))));
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> ListOpenHeads(ForgeRepo repo, CancellationToken cancellationToken) =>
+        Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state => (IReadOnlyList<OpenHead>)[.. state.Pulls
+            .Where(p => p.Status == PullStatus.Open && Same(p, repo))
+            .Select(p => new OpenHead(new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number), p.HeadRef, p.Fork ? null : $"{p.Owner}/{p.Repo}", p.Draft, p.OpenedAt))]))));
+
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken) =>
         Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state =>
             state.Repos.FirstOrDefault(r => r.Key == repo.Key)?.DefaultBranch ?? "main"))));

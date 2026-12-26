@@ -12,6 +12,10 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="ChosenBy">'default' when the person took the remembered target, 'click' when they picked one.</param>
 public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, LaunchMode Mode, AgentId Target, string ChosenBy)
 {
+    /// <summary>The board card whose own agent this launch is, or null. A run the agent starts belongs to that card.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardId? Card { get; init; }
+
     /// <summary>The ended launch whose conversation this one continues (a wake of a card, issue 6030), or null: the item's newest one then.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
@@ -34,4 +38,8 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Carries { get; init; }
+
+    /// <summary>True when no window opens for a tmux session: a card asked for it and shows its terminal itself.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NoViewer { get; init; }
 }

@@ -20,6 +20,11 @@ public interface ILaunchFiles
     /// <returns>When the turn ended, or null while a turn runs or the session has no such hook.</returns>
     public DateTimeOffset? TurnEndedAt(LaunchId launch);
 
+    /// <summary>Whether a turn of the launch's session ever ended or failed, as far as the hooks' files told; it stays true after the session.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True when the launch's conversation is known to exist.</returns>
+    public bool HadTurn(LaunchId launch) => false;
+
     /// <summary>Whether the launch's session has the hook that says when a turn ended, so a message can wait for it.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>False when it has none.</returns>

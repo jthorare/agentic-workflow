@@ -666,6 +666,25 @@ SHA-256. It embeds a sanitized SVG or HTML page as a fenced code block only when
 The inline preview strip of the decision sheet is not part of this slice: the decision payload has no `Artifacts` list yet.
 Exit codes: 0 posted or already posted, 1 serve not running, 2 refused or bad arguments.
 
+## Giving an agent a file
+
+A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key. In a card's terminal, a paste after the agent has ended keeps and sends nothing, and one line says that no agent runs here and nothing was sent.
+
+The request is `{card?, session?, name?, bytes}` and the answer is `{id, path, held}`. A file is 20 MB at most. Only the owner at this computer may call it: an agent session, the home Mate and a paired device are refused. An app that is connected as a paired device can't send files.
+
+Sindri names the file `att_<32 hex>.<ext>`. The extension comes from the first bytes, else from the original name. Nothing else of the original name is used. Files are mode 600 and folders 700, under `$AW_SINDRI_HOME/attachments/<owner>/`. The owner is:
+
+| Terminal | Folder | Which sandbox reads it |
+|---|---|---|
+| A session Sindri launched for a workflow run that a board started for a card | the card id | the launches of that card |
+| Another session Sindri launched | the launch id | that launch |
+| A session started by hand and linked to a card | the card id | the launches of that card |
+| The home Mate, and every other session | `mate` | none |
+
+A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and names the file on its own line above the screen, so the question stays in sight. Copy gives the full path. The line stays until the person presses Done, and it is hidden while another session shows. An agent whose screen has no input box like Claude Code's is always held.
+
+A sandbox hides Sindri's home and shows only its own folder, read-only. The call with `card` and no `session` puts the file in that card's folder.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`
@@ -921,9 +940,9 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 
 ## Board cards (`sindri board card`)
 
-One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb (no caller gets `SND-AUTH-002`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
+One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb, with one exception: a card's own agent can't remove it (see "Remove from board and restore"); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
-MCP exposes full human/agent parity through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, `board_card_hands_off`, and `board_card_details` (notes, priority, due date and labels; an empty text clears a field). A `board_card_upsert` title that is only an issue key or link makes that issue's card. Such a title takes no `pr`, `localKey` or `issueKey`. It leaves a removed card removed for an agent session, and `board_card_remove` with `restore` puts it back. `repo_list` names the profile's repos and `linear_team_list` the Linear teams it picks. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
+MCP gives an agent the same card work as a person, apart from the one removal above, through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, `board_card_hands_off`, and `board_card_details` (notes, priority, due date and labels; an empty text clears a field). A `board_card_upsert` title that is only an issue key or link makes that issue's card. Such a title takes no `pr`, `localKey` or `issueKey`. It leaves a removed card removed for an agent session, and `board_card_remove` with `restore` puts it back. `repo_list` names the profile's repos and `linear_team_list` the Linear teams it picks. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
 | Verb | Route | What it does |
 |---|---|---|
@@ -933,7 +952,7 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 | `sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]` | `POST /sindri/board-cards/details` | Sets the card's own fields. A field you leave out stays as it is, and an empty text clears it. The card's version stays the same. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
-| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
+| `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. The card's own agent is refused. |
 | `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
@@ -965,6 +984,8 @@ While a card is removed:
 - A move or a reopen is refused (`SND-CARD-409`), and automation treats it like a hands-off card (`SND-BOARD-003`), so no run starts on it.
 - Linear sync, an upsert and `sindri session bind` don't bring it back; pasting its issue into the board's add box does. Its open PR doesn't come back as a PR-only card.
 - The board lists it: **Removed (N)** on the page, the `Removed` block of `sindri board show`, and `board.removed` in the API.
+
+The agent of a card can't remove that card (`SND-AUTH-002`); it can move it back a column, and it can restore it. The agent of a card is a session Sindri launched that a session link of the card names, that a run of the card started, or that Start made from the card. A resume of it counts too. Every other caller can remove the card: you, a paired phone, a service, the Mate and every other agent session. Sindri can't tell that a session it didn't launch works on a card, so such a session isn't refused, also after `sindri session bind`. An Antigravity or Cursor agent isn't refused over MCP yet, because its calls don't name its launch; its `sindri` command is refused.
 
 A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wait or `sindri wf cancel` first. A card that automatic cleanup already took off isn't turned into a removed one. A hands-off card can be removed and keeps the flag.
 
@@ -1015,7 +1036,7 @@ A cancel that fails doesn't stop the others. The card stays hands-off, the verb 
 - **Reverts.** A merged revert reopens its card, but not while the card is hands-off. The sweep reopens it after `--off`.
 - **Restart.** The lock is process memory, so a restart frees it. The flag is a ledger event, so a hands-off card still refuses after a restart.
 - **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.
-- **Runs an agent session starts.** A session of a card-bound run can start or re-run a workflow itself. The new run then takes the session's card, as `launchCard` in its trigger. A session of one card cannot start or re-run a workflow for another card (`SND-BOARD-003`). When Sindri can't tell which run launched the session, nothing starts. A run the owner starts takes no card.
+- **Runs an agent session starts.** A session of a card-bound run can start, re-run or test a workflow itself. So can a card's own agent: its first agent, a resume of an agent of the card (by a wake or by a person), or an agent a person opens on the work item that exactly one card holds. The new run then takes the session's card, as `launchCard` in its trigger. A session of one card cannot start such a run for another card (`SND-BOARD-003`). A person who types in that agent's terminal is held to the card too. An agent an older build started names no card; a resume ties it. When Sindri can't tell which run launched the session, nothing starts. A run the owner starts takes no card.
 
 ### Auto-move
 
@@ -1242,9 +1263,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-003` | The agent CLI isn't on the login `PATH`, or the target isn't in the catalog (`detail: not-in-catalog`) (404; API P10a) |
 | `SND-LAUNCH-004` | The item's repo isn't on disk (404; API P10a) |
 | `SND-LAUNCH-006` | No session to resume or attach to; the mode falls back to Open (404; API P10a). `-005` is unassigned and stays unused |
-| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 30 s deadline; never retried on its own (503; API P10a) |
+| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 60 s deadline; never retried on its own (503; API P10a) |
 | `SND-LAUNCH-008` | A launch is already in progress for the item (409; API P10a) |
-| `SND-LAUNCH-009` | The launch timed out: the 4 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 10 s backstop (`stage: backstop`) (504; API P10a) |
+| `SND-LAUNCH-009` | The launch timed out: the 15 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 30 s backstop (`stage: backstop`) (504; API P10a) |
 | `SND-LAUNCH-010` | The target's spend today reached its `dailyBudget`, or a `dailyBudget` is set on a target with `usage: none` (`detail: no-usage-reader`) (429; API P10a). The budget states on `GET /launch/targets` are `none`, `ok`, `soft`, `hard`, `no-usage-reader` and `counting`: `counting` means a budget is set and the agent's first spend read of the day hasn't landed, so the list answers at once and refuses nothing; an open still waits on the real read (#3418). |
 | `SND-QUOTA-001` | A stream's worst-case cost plus what is spent and held would pass the daily cap, so it does not start (`QuotaLedger.Reserve`). A held reservation is released only by a settle, or by an abort after its lease ran out |
 | `SND-QUOTA-002` | A usage reader could not say how much of an allotment is used. The billing governor fails closed: it never moves to extra usage on a read it could not make |

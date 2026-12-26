@@ -26,6 +26,24 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }
 
+    /// <summary>The session of the card's seat while its agent runs, which the open card's terminal shows; null for a card that is not open.</summary>
+    internal string? SeatSession
+    {
+        get;
+        set
+        {
+            if (!string.Equals(field, value, StringComparison.Ordinal))
+            {
+                Set(ref field, value);
+                OnChanged(nameof(CanOpenInRex));
+                OnChanged(nameof(RexTip));
+            }
+        }
+    }
+
+    /// <summary>The agent Open in Rex and Peek name: the seat's, else the card's <see cref="PrimarySessionId"/>.</summary>
+    internal string? RunningSessionId => SeatSession ?? PrimarySessionId;
+
     // the sessions that were known when the agent ended
     private HashSet<string> _endedWith = new(StringComparer.Ordinal);
 

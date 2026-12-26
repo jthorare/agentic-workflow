@@ -4,7 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 
-namespace Aw.Sindri.Ui.Phone.Views;
+namespace Aw.Sindri.Ui.Phone.Layout;
 
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>The room a word takes in the font of its place. It draws nothing and is no text, so a screen reader finds nothing there.</summary>

@@ -517,7 +517,7 @@
                       <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
                               AutomationProperties.Name="{Binding AddCardText}" />
                       <StackPanel Spacing="6" Margin="8,6,8,0" IsVisible="{Binding IsAddingCard}">
-                        <TextBox Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}" KeyDown="OnQuickAddKeyDown"
+                        <TextBox x:Name="BoardAddCardBox" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}" KeyDown="OnQuickAddKeyDown"
                                  AutomationProperties.Name="{Binding AddCardPrompt}" />
                       </StackPanel>
                     </StackPanel>

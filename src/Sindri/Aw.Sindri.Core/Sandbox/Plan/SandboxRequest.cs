@@ -75,6 +75,9 @@ public sealed record SandboxRequest(
     /// <summary>Null, or one non-protected branch name (a PR's head branch) the sandbox pre-push hook allows in addition to <see cref="RunNamespace"/> when GitHub push is enabled.</summary>
     public string? AllowedPushBranch { get; init; }
 
+    /// <summary>Null, or the folder of the files a person gave this launch's agent (issue 6083): its card's, else its own. Bound read-only; no other owner's folder is.</summary>
+    public string? Attachments { get; init; }
+
     /// <summary>External HTTP/HTTPS hostnames parsed from the host's registered MCP configs for this agent; allowed through the 'mcp' host group when non-empty.</summary>
     public IReadOnlyList<string>? McpHosts { get; init; }
 }

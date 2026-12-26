@@ -141,6 +141,29 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        Calls.Add("OpenHeads");
+        if (Refuse(repo.Host) is { } refused)
+        {
+            return ValueTask.FromResult<Result<IReadOnlyList<OpenHead>>>(refused);
+        }
+
+        return ValueTask.FromResult(GetFailuresByRepo.TryGetValue($"{repo.Owner}/{repo.Name}", out var failure)
+            ? failure
+            : Results.Success<IReadOnlyList<OpenHead>>([.. _pulls.Where(p => p.Repo == repo && p.State == PullState.Open)
+                .Select(p => new OpenHead(p.Number, p.HeadUnknown ? string.Empty : p.Head, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)), p.Draft, p.OpenedAt))]));
+    }
+
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+    {
+        Calls.Add("Ending");
+        return GetFailure is { } failure
+            ? ValueTask.FromResult<Result<PullEnding>>(failure)
+            : ValueTask.FromResult(Locate(link).Map(static p => new PullEnding(p.State, p.EndedAt)));
+    }
+
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
     {
         Calls.Add("Get");

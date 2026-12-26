@@ -77,7 +77,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return (false, Pick(own, run: null, detail.History, automatic: true)?.Id);
     }
 
-    internal ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) => terminal.Ready(launch, cancellationToken);
+    internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
+        await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
@@ -143,7 +144,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return Results.Success<IReadOnlySet<string>>(listed.Value.Where(l => Ids([l]).Any(sessions.Contains)).Select(static l => l.Id.Value).Append(launch).ToHashSet(StringComparer.Ordinal));
     }
 
-    private static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
+    internal static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
         launches.SelectMany(static l => new[] { l.SessionId?.Value, l.ReportedSessionId?.Value }).OfType<string>();
 
     // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever
@@ -269,9 +270,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
                 : "No agent of this card is running.");
         }
 
-        if (!await terminal.Ready(launch.Id, cancellationToken).ConfigureAwait(false))
+        if (await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
         {
-            return Unavailable("The agent's terminal takes no input (ended, in scroll mode or not a tmux session).");
+            return Unavailable(TerminalInputWords.Of(input, launch.Attach));
         }
 
         var canonical = "launch:" + launch.Id.Value;

@@ -971,3 +971,39 @@ static Aw.Forge.Core.Pulls.CheckExcerpt.operator ==(Aw.Forge.Core.Pulls.CheckExc
 Aw.Forge.Core.Pulls.CheckExcerpt.<Clone>$() -> Aw.Forge.Core.Pulls.CheckExcerpt!
 Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.get -> System.DateTimeOffset?
 Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.init -> void
+Aw.Forge.Core.Pulls.OpenHead
+Aw.Forge.Core.Pulls.OpenHead.<Clone>$() -> Aw.Forge.Core.Pulls.OpenHead!
+Aw.Forge.Core.Pulls.OpenHead.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Ref, out string! HeadRef, out string? HeadRepo, out bool Draft, out System.DateTimeOffset? OpenedAt) -> void
+Aw.Forge.Core.Pulls.OpenHead.Equals(Aw.Forge.Core.Pulls.OpenHead? other) -> bool
+Aw.Forge.Core.Pulls.OpenHead.OpenHead(Aw.Forge.Core.Refs.ForgeRef! Ref, string! HeadRef, string? HeadRepo, bool Draft, System.DateTimeOffset? OpenedAt) -> void
+override Aw.Forge.Core.Pulls.OpenHead.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.OpenHead.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.OpenHead.ToString() -> string!
+static Aw.Forge.Core.Pulls.OpenHead.operator !=(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+static Aw.Forge.Core.Pulls.OpenHead.operator ==(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+Aw.Forge.Core.Pulls.OpenHead.Ref.get -> Aw.Forge.Core.Refs.ForgeRef!
+Aw.Forge.Core.Pulls.OpenHead.Ref.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.get -> string!
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.get -> string?
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.init -> void
+Aw.Forge.Core.Pulls.OpenHead.Draft.get -> bool
+Aw.Forge.Core.Pulls.OpenHead.Draft.init -> void
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.init -> void
+Aw.Forge.Core.Ports.IForge.ListOpenHeads(Aw.Forge.Core.Refs.ForgeRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.OpenHead!>!>!>
+Aw.Forge.Core.Pulls.PullEnd
+Aw.Forge.Core.Pulls.PullEnd.PullEnd(Aw.Forge.Core.Pulls.PullStatus Status, System.DateTimeOffset? At) -> void
+Aw.Forge.Core.Pulls.PullEnd.At.get -> System.DateTimeOffset?
+override Aw.Forge.Core.Pulls.PullEnd.ToString() -> string!
+static Aw.Forge.Core.Pulls.PullEnd.operator !=(Aw.Forge.Core.Pulls.PullEnd? left, Aw.Forge.Core.Pulls.PullEnd? right) -> bool
+static Aw.Forge.Core.Pulls.PullEnd.operator ==(Aw.Forge.Core.Pulls.PullEnd? left, Aw.Forge.Core.Pulls.PullEnd? right) -> bool
+override Aw.Forge.Core.Pulls.PullEnd.GetHashCode() -> int
+Aw.Forge.Core.Pulls.PullEnd.At.init -> void
+override Aw.Forge.Core.Pulls.PullEnd.Equals(object? obj) -> bool
+Aw.Forge.Core.Pulls.PullEnd.Status.get -> Aw.Forge.Core.Pulls.PullStatus
+Aw.Forge.Core.Pulls.PullEnd.Equals(Aw.Forge.Core.Pulls.PullEnd? other) -> bool
+Aw.Forge.Core.Pulls.PullEnd.Status.init -> void
+Aw.Forge.Core.Pulls.PullEnd.<Clone>$() -> Aw.Forge.Core.Pulls.PullEnd!
+Aw.Forge.Core.Pulls.PullEnd.Deconstruct(out Aw.Forge.Core.Pulls.PullStatus Status, out System.DateTimeOffset? At) -> void
+Aw.Forge.Core.Ports.IForge.GetPullEnd(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullEnd!>!>

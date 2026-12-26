@@ -265,6 +265,7 @@ internal sealed class BoardBindingDispatcher(
             ["destination"] = card.Column,
             ["moveSeq"] = moveSequence,
             ["cardId"] = card.Id.Value,
+            [CardBoundRun.StampedField] = card.Id.Value,
             ["payload"] = payload,
         };
         if (binding.OutcomeDestination is { Length: > 0 })

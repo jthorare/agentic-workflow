@@ -82,6 +82,25 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_line_whose_first_agent_was_closed_at_the_trust_question_starts_one_new_agent_without_a_press()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        var asked = Assert.Single(await Requests(w));
+        card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        _ = card.Transcripts.Without(EndedConversation);
+
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        var requests = await Requests(w);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal((Line42, asked.Item), (requests[1].Say, requests[1].Item));
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task A_line_of_a_failed_start_is_dropped_when_the_card_left_the_column()
     {
         var (w, card, columns) = await Columns();
