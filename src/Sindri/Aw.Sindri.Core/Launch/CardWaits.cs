@@ -39,6 +39,11 @@ public static class CardWaits
     /// <summary>The agent did not stop.</summary>
     public const string Stopping = Sentence + " to stop.";
 
+    /// <summary>The agent of another step of the same run has the card.</summary>
+    /// <param name="step">The other step's node, or null while nothing says which.</param>
+    /// <returns>The sentence.</returns>
+    public static string OtherStep(string? step) => $"{Sentence} of {(step is null ? "another step of this run" : $"the step '{step}'")} to finish.";
+
     /// <summary>The agent of another run has the card.</summary>
     /// <param name="workflow">The other run's workflow.</param>
     /// <returns>The sentence.</returns>

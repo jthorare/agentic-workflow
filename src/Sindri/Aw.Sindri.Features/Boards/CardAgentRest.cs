@@ -15,6 +15,8 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
 {
     private static readonly TimeSpan _typed = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _unsent = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _firstTurn = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _left = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan _fresh = TimeSpan.FromMinutes(1);
 
     /// <summary>What the step waits for, or null when the agent rests.</summary>
@@ -42,12 +44,13 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return Results.Success<string?>(CardWaits.Text);
         }
 
-        return Results.Success<string?>(row.Live ? Working(row.Id) : null);
+        return Results.Success<string?>(row.Live ? Working(row) : null);
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests
-    private string? Working(LaunchId launch)
+    private string? Working(LaunchRow row)
     {
+        var launch = row.Id;
         if (files.BackgroundRunning(launch))
         {
             return CardWaits.Background;
@@ -59,12 +62,14 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return CardWaits.Asking;
         }
 
-        return Person(launch, seen) ?? Turn(launch, seen);
+        return Person(row, seen) ?? Turn(row, seen);
     }
 
-    private string? Person(LaunchId launch, ObservedSession? seen)
+    private string? Person(LaunchRow row, ObservedSession? seen)
     {
-        if (seen?.Host.Tmux?.AttachedClients > 0)
+        var launch = row.Id;
+        // why: a window that was left open and not typed in for long holds no seat
+        if (seen is { Host.Tmux.AttachedClients: > 0 } && proof.Now - new[] { input.At(seen.Ref), files.OwnerPromptedAt(launch), row.RequestedAt }.Max() < _left)
         {
             return CardWaits.Held;
         }
@@ -73,21 +78,27 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
         return unsent ? CardWaits.Unsent : null;
     }
 
-    private string? Turn(LaunchId launch, ObservedSession? seen)
+    private string? Turn(LaunchRow row, ObservedSession? seen)
     {
-        if (AtRest(launch, seen))
+        var launch = row.Id;
+        if (AtRest(row, seen))
         {
             return null;
         }
 
-        var ended = files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch);
+        var ended = Ended(row);
         var works = seen?.State == SessionState.Running || files.ToolRunning(launch) || (ended is { } at && Typed(launch, at));
         return works ? CardWaits.Turn : CardWaits.Unknown;
     }
 
-    private bool AtRest(LaunchId launch, ObservedSession? seen) =>
-        seen is { State: SessionState.Idle, Estimated: false } && !files.ToolRunning(launch) && files.ReportsTurnEnds(launch)
-            && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is { } ended && !Typed(launch, ended);
+    private bool AtRest(LaunchRow row, ObservedSession? seen) =>
+        seen is { State: SessionState.Idle, Estimated: false } && !files.ToolRunning(row.Id) && files.ReportsTurnEnds(row.Id)
+            && Ended(row) is { } ended && !Typed(row.Id, ended);
+
+    // why: an agent that was started or resumed with no words ends no turn; after a while it counts as one that rests since its start
+    private DateTimeOffset? Ended(LaunchRow row) =>
+        files.TurnEndedAt(row.Id) ?? files.TurnFailedAt(row.Id)
+            ?? (files.PromptedAt(row.Id) is null && proof.Now - row.RequestedAt >= _firstTurn ? row.RequestedAt : null);
 
     // a message typed in after the turn ended starts another one; after a restart the time of the last one is the start, so it counts for a short while only
     private bool Typed(LaunchId launch, DateTimeOffset ended) => messages.DeliveredAt(launch) is { } at && at >= ended && proof.Now - at < _unsent;

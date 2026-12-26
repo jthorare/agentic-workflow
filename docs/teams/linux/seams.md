@@ -234,7 +234,7 @@ Owner decisions: the panel shows the step agent's terminal while it runs; otherw
 
 `ICardMateBrief.For(card, cause)` returns `{ Instructions, FirstLine, Tools, Worktree, AllowPush, Provider, Model }` or a refusal. `linux` ships a plain default (reads the card and its PR, writes nothing), so L4 works before the work team's PR. The card's Mate runs in the same sandbox as a step on the card's saved branch. It is not the home's Mate (`snd-mate`) and shares no conversation with it.
 
-A card has one agent: its own, which this page calls the Mate, or the agents of one workflow run.
+A card has one agent: its own, which this page calls the Mate, or the agent of one workflow step.
 
 **A step never stops an agent that works.** A workflow step that starts on the card waits, with no time limit, while the card's own agent:
 
@@ -243,16 +243,18 @@ A card has one agent: its own, which this page calls the Mate, or the agents of 
 3. has a text typed to it whose turn has not begun, or text typed in Sindri's own terminal that is not submitted (10 minutes after the last key in both cases);
 4. asks the owner something, or has background work;
 5. has a message to take;
-6. has a terminal open on it, or the owner typed in its terminal in the last 5 minutes.
+6. has a terminal open on it (until 30 minutes with no key), or the owner typed in its terminal in the last 5 minutes.
+
+An agent that was started or resumed with no words ends no turn. Ten minutes after its start it counts as at rest.
 
 When none of this can be told, the step waits too, and says that Sindri can't tell yet whether the agent works. Text typed into a terminal window outside
 Sindri, and not submitted, can't be seen. Sindri stops only an agent that is at rest, keeps its conversation and writes `board.card.agent.stopped`.
 The step's node says what it waits for. A person ends the wait: finish or stop the agent, or cancel the run. Hands-off cancels the card's runs, and a
 hands-off card lets no step in.
 
-**Between runs.** A step also waits while an agent of another run of the card is starting, live or stopping, and its node names that workflow. Several agents
-of the same run work side by side (parallel nodes, loop items), because whoever wrote the workflow asked for that. A run that was called, or started by a
-step's session, does not wait for the agents of the runs that started it: they wait for it.
+**One seat for each card.** A step also waits while another step's agent is starting, live or stopping: one of another run (its node names the workflow) or
+of its own run (its node names the step). A node's agent is stopped when the node closes, so the next one then starts. A run that was called, or started by
+a step's session, never waits for the agents of any run above it: they wait for it. An agent that doesn't start frees the seat.
 
 **The guard** is the card's lock in the one `serve` process, not a database constraint. The constraint comes when launches write `card_stage_session`. After
 a restart, a launch that is on record still counts, and one that was never recorded has no agent.

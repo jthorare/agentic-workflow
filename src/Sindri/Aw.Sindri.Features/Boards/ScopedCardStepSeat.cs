@@ -7,7 +7,10 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The engine's singleton <see cref="ICardStepSeat"/>: each claim goes through a scope of its own, as <see cref="ScopedBoardWakePort"/> does.</summary>
 /// <param name="inScope">Claims through a scoped <see cref="CardStepSeat"/>.</param>
-internal sealed class ScopedCardStepSeat(Func<WorkflowRunId, LaunchId, CancellationToken, ValueTask<Result<string?>>> inScope) : ICardStepSeat
+/// <param name="seats">The seats this process remembers.</param>
+internal sealed class ScopedCardStepSeat(Func<WorkflowRunId, LaunchId, CancellationToken, ValueTask<Result<string?>>> inScope, CardStepSeats seats) : ICardStepSeat
 {
     public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => inScope(run, step, cancellationToken);
+
+    public void Release(LaunchId step) => seats.Release(step);
 }

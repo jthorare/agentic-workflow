@@ -56,6 +56,17 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
             }
         }
 
-        return await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
+        LaunchResult? result = null;
+        try
+        {
+            return result = await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (result is null or FailedLaunch)
+            {
+                seat?.Release(request.Launch);   // why: an agent that never starts must not keep the card (issue 6086)
+            }
+        }
     }
 }

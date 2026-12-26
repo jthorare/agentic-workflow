@@ -29,6 +29,8 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
         return await gate.Owner(card, ct => Held((card, step, run), ct), cancellationToken).ConfigureAwait(false);
     }
 
+    public void Release(LaunchId step) => holder.Release(step);
+
     private async ValueTask<Result<string?>> Held((BoardCardId Card, LaunchId Step, WorkflowRunId Run) by, CancellationToken cancellationToken)
     {
         var detail = await cards.Get(by.Card, cancellationToken).ConfigureAwait(false);
@@ -42,10 +44,10 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
             return Results.Success<string?>(CardWaits.HandsOff);   // why: hands-off cancels the runs, and a cancel may fail
         }
 
-        var other = await holder.Other((by.Card, by.Run), cancellationToken).ConfigureAwait(false);
+        var other = await holder.Other((by.Card, by.Run), by.Step, cancellationToken).ConfigureAwait(false);
         if (other.IsError || other.Value is not null)
         {
-            return other.IsError ? other.Error : Results.Success<string?>(CardWaits.Other(other.Value!));   // why: not null on this branch
+            return other;
         }
 
         var own = await agents.Of(found, cancellationToken).ConfigureAwait(false);

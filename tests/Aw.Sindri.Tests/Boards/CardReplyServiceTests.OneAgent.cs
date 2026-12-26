@@ -166,10 +166,10 @@ public sealed partial class CardReplyServiceTests
         var two = await StepSeat(w, first, new FakeLauncher(), sequence: 2);
 
         var claims = await Task.WhenAll(one.Claim(), two.Claim());
-        var same = await one.Claim(LaunchId.From("LCH-" + new string('6', 32)));
+        var same = await one.Claim();
 
         Assert.Equal([null, CardWaits.Other("stage-in-review")], claims);
-        Assert.Null(same);
+        Assert.Null(same);   // the launch that has the seat asks again
     }
 
     [Fact]

@@ -15,5 +15,13 @@ internal sealed class CardStepSeats
 
     internal void Take(BoardCardId card, LaunchId launch, WorkflowRunId run) => _seats[card] = (launch, run);
 
+    internal void Release(LaunchId launch)
+    {
+        foreach (var seat in _seats.Where(s => s.Value.Launch == launch))
+        {
+            _ = _seats.TryRemove(seat);
+        }
+    }
+
     internal (LaunchId Launch, WorkflowRunId Run)? Of(BoardCardId card) => _seats.TryGetValue(card, out var seat) ? seat : null;
 }

@@ -13,4 +13,8 @@ public interface ICardStepSeat
     /// <param name="cancellationToken">Cancels the reads and the stop.</param>
     /// <returns>Null when the step may start: also for a run with no card and a test run. Else the sentence the step waits with, to ask again later.</returns>
     public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken);
+
+    /// <summary>Frees the seat that a claim took for a launch that did not start.</summary>
+    /// <param name="step">The launch.</param>
+    public void Release(LaunchId step);
 }

@@ -12,10 +12,15 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Who has a card's seat for a workflow step, as far as a message for the card needs it (issue 6086).</summary>
 internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWorkflowRunStore runs, CardAgentProof proof)
 {
+    internal void Release(LaunchId launch) => seats.Release(launch);
+
     internal void Take(BoardCardId card, LaunchId launch, WorkflowRunId run) => seats.Take(card, launch, run);
 
-    /// <summary>Whether the agent of another open run has the card: the parts of one run work side by side, two runs on one card do not.</summary>
-    internal async ValueTask<Result<string?>> Other((BoardCardId Card, WorkflowRunId Run) by, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the step waits for when another step's agent has the card: one of another run, or one of its own run (one seat for each card). Null when none
+    /// has it. A run never waits for the runs above it.
+    /// </summary>
+    internal async ValueTask<Result<string?>> Other((BoardCardId Card, WorkflowRunId Run) by, LaunchId step, CancellationToken cancellationToken)
     {
         var open = await runs.InFlight(cancellationToken).ConfigureAwait(false);
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -25,7 +30,20 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
         }
 
         var other = OtherOf(listed.Value, Others(open.Value, by), by.Card);
-        return Results.Success(other is null ? null : CallDepth.SlugOf(other));
+        return Results.Success(other is null ? Mine(listed.Value, by, step) : CardWaits.Other(CallDepth.SlugOf(other)));
+    }
+
+    // why: a launch's session is stopped when its node closes, so a step that waits for another step of its run does not wait for ever
+    private string? Mine(IReadOnlyList<LaunchRow> launches, (BoardCardId Card, WorkflowRunId Run) by, LaunchId step)
+    {
+        var on = launches.FirstOrDefault(l => l.Id != step && (l.Live || LaunchRules.InFlight(l, proof.Now)) && string.Equals(l.Step.Run, by.Run.Value, StringComparison.Ordinal));
+        if (on is not null)
+        {
+            return CardWaits.OtherStep(on.Step.Node);
+        }
+
+        var letIn = seats.Of(by.Card) is { } seat && seat.Run == by.Run && seat.Launch != step && launches.All(l => l.Id != seat.Launch);
+        return letIn ? CardWaits.OtherStep(step: null) : null;
     }
 
     // the run whose agent is in the way, among these other runs of the card

@@ -743,3 +743,5 @@ Aw.Sindri.Core.Sessions.TerminalInputTimes
 Aw.Sindri.Core.Sessions.TerminalInputTimes.TerminalInputTimes(System.TimeProvider! time) -> void
 Aw.Sindri.Core.Sessions.TerminalInputTimes.Typed(Aw.Sindri.Core.Sessions.SessionRef session) -> void
 Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef session) -> System.DateTimeOffset?
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Release(Aw.Sindri.Core.Launch.LaunchId step) -> void
+static Aw.Sindri.Core.Launch.CardWaits.OtherStep(string? step) -> string!

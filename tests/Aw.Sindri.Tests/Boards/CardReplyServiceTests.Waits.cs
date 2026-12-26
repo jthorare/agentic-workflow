@@ -123,6 +123,75 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWaits.Unknown, claimed);
     }
 
+    [Fact]
+    public async Task A_run_two_calls_down_does_not_wait_for_the_run_at_the_top()
+    {
+        var (w, first, asked) = await Running();
+        var top = await StepSeat(w, first, new FakeLauncher());
+        var middle = await StepSeat(w, first, new FakeLauncher(), sequence: 2,
+            trigger: $$"""{"kind":"workflow_call","payload":{"cardId":"crd-1"},"parentRun":"{{top.Run.Value}}"}""");
+        var bottom = await StepSeat(w, first, new FakeLauncher(), sequence: 3,
+            trigger: $$"""{"kind":"manual","payload":{"cardId":"crd-1"},"launchRun":"{{middle.Run.Value}}"}""");
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Failed });
+        first.Views.Launches.Add(OfStep(Running(asked)) with { Step = new LaunchStep { Run = top.Run.Value } });
+
+        var claimed = await bottom.Claim(LaunchId.From("LCH-" + new string('6', 32)));
+
+        Assert.Null(claimed);
+    }
+
+    [Theory]
+    [InlineData(9, CardWaits.Unknown)]
+    [InlineData(11, null)]
+    public async Task An_agent_that_never_had_a_turn_rests_ten_minutes_after_its_start(int minutes, string? waits)
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { RequestedAt = w.Slice.Clock.GetUtcNow() });
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(minutes));
+        Scanned(w, first, asked.Launch, attached: 0);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(waits, claimed);
+    }
+
+    [Fact]
+    public async Task A_terminal_that_is_open_and_not_typed_in_for_half_an_hour_holds_nothing()
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        Rest(w, first, asked.Launch);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(31));
+        Scanned(w, first, asked.Launch, attached: 1);
+
+        var claimed = await seat.Claim();
+
+        Assert.Null(claimed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Two_steps_of_one_run_have_one_seat(bool onRecord)
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Failed });
+        _ = await seat.Claim();
+        if (onRecord)
+        {
+            first.Views.Launches.Add(OfStep(Running(asked)) with { Step = new LaunchStep { Run = seat.Run.Value, Node = "build" } });
+        }
+
+        var second = await seat.Claim(LaunchId.From("LCH-" + new string('6', 32)));
+
+        Assert.Equal(CardWaits.OtherStep(onRecord ? "build" : null), second);
+    }
+
     private static void Scanned(World w, Never first, LaunchId launch, int attached) => first.Snapshot.Publish(new SessionSnapshot(
         [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, w.Slice.Clock.GetUtcNow())
             { LaunchId = launch, Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts(Socket: null, "default", "s", "%1") { AttachedClients = attached } } }],
