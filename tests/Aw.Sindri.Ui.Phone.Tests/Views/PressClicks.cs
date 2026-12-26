@@ -13,14 +13,17 @@ internal static class PressClicks
     {
         var clicked = false;
         button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
+        // why: without its transition the pressed picture is there at once, so this always reads the pressed button, never one part way (#6787)
+        button.Transitions = null;
         var before = Middle(window, button);
 
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
-        // why: a pressed button draws itself a little smaller about its middle, over a short transition: its corners move (2.8 points on a
-        // button 280 wide, more the wider it is), its middle does not. How far the transition has run when this reads is the machine's speed (#6787)
+        // why: a pressed button draws itself a little smaller about its middle, its corners move (2.8 points on a
+        // button 280 wide, more the wider it is), its middle does not
         var held = Middle(window, button);
+        Xunit.Assert.True(button.IsPressed, "the button is not pressed: the finger didn't reach it");
         Xunit.Assert.True(Math.Abs(held.Y - before.Y) <= 1 && Math.Abs(held.X - before.X) <= 1, $"the button's middle was at {before}, and under the finger it is at {held}");
 
         window.MouseUp(spot, MouseButton.Left);
