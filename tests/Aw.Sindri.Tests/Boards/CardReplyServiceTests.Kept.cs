@@ -132,7 +132,7 @@ public sealed partial class CardReplyServiceTests
     /// <summary>A terminal in scroll mode, or one whose state nobody knows: it takes no line.</summary>
     private sealed class NoInput : ICardReplyTerminal
     {
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TerminalInput.Scrolled);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => throw new NotSupportedException();
     }

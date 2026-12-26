@@ -5,11 +5,11 @@ namespace Aw.Sindri.Core.Boards;
 /// <summary>Types a card reply into a launch's live terminal (port).</summary>
 public interface ICardReplyTerminal
 {
-    /// <summary>Whether the launch's terminal exists and takes input.</summary>
+    /// <summary>Whether the launch's terminal takes a line now, and why not.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
-    /// <returns>True when a line can be typed now.</returns>
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken);
+    /// <returns><see cref="TerminalInput.Ready"/> when a line can be typed now, else the cause.</returns>
+    public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken);
 
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>
