@@ -32,6 +32,9 @@ internal sealed partial class TerminalViewViewModel
         ? TimeSpan.FromTicks(Math.Max(0, (at - Clock.GetUtcNow()).Ticks))
         : null;
 
+    /// <summary>True from a lost connection until the next `ready`: a socket that opens then is a redial.</summary>
+    public bool WasLost => _lostAt is not null;
+
     public bool ShowRetryNow => State == TerminalState.CantReachSindri;
 
     public bool ShowTakeItBack => State == TerminalState.TakenOver;
