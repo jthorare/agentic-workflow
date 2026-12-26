@@ -17,16 +17,13 @@ namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 /// The sandbox step's launch-specific parts (<see cref="ISandboxLaunchStages"/>): the plan request from the approved profile, the login and the learn history, the egress, and what
 /// the end of a launch releases. The session home itself is made and removed by <see cref="SandboxLaunch"/>.
 /// </summary>
-internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
+internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
 {
     private readonly ConcurrentDictionary<LaunchId, (SandboxPlan Plan, AgentId Target)> _plans = new();
     private readonly ConcurrentDictionary<LaunchId, SessionId?> _sessions = new();
 
     /// <summary>The repo's worktree root as the host resolves it ($AW_WORKTREE_ROOT, the profile's 'worktrees.root', the default), or null when there is none: the sandbox then trusts only the repo and '&lt;repo&gt;.clove'.</summary>
     public Func<string, CancellationToken, ValueTask<string?>> WorktreeRoot { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
-
-    /// <summary>The folder of the files a person gives this launch's agent, made on the host before the sandbox starts so a file kept later shows inside; null for none.</summary>
-    public Func<LaunchRequest, CancellationToken, ValueTask<string?>> Attachments { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
 
     /// <inheritdoc/>
     public async ValueTask<Result<SandboxRequest>> Request(LaunchRequest request, SessionId? chosenSession, CancellationToken cancellationToken)

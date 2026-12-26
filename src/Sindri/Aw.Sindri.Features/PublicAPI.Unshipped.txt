@@ -7178,11 +7178,9 @@ Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Session.get -> string?
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Session.init -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.<Clone>$() -> Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse!
-Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Deconstruct(out Aw.Sindri.Core.Ids.AttachmentId Id, out string! Path) -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Equals(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? other) -> bool
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Id.get -> Aw.Sindri.Core.Ids.AttachmentId
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Id.init -> void
-Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.KeepAttachmentResponse(Aw.Sindri.Core.Ids.AttachmentId Id, string! Path) -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Path.get -> string!
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Path.init -> void
 override Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Equals(object? obj) -> bool
@@ -7196,3 +7194,7 @@ static Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.operator ==(Aw.Si
 static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator !=(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
 static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator ==(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.KeepAttachmentRequest(string? Card = null, string? Session = null, string? Name = null, System.ReadOnlyMemory<byte> Bytes = default(System.ReadOnlyMemory<byte>)) -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.get -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.init -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Deconstruct(out Aw.Sindri.Core.Ids.AttachmentId Id, out string! Path, out bool Held) -> void
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.KeepAttachmentResponse(Aw.Sindri.Core.Ids.AttachmentId Id, string! Path, bool Held = false) -> void

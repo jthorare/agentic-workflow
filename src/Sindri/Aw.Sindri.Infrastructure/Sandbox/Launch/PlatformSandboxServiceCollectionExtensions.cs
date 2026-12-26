@@ -71,7 +71,7 @@ public static class PlatformSandboxServiceCollectionExtensions
                 sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ILearnHistory>(), [.. sp.GetServices<IModelCredentialSource>()], sp.GetRequiredService<ISandboxLaunchInputs>(),
                 sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(), new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(), sp.GetRequiredService<TimeProvider>(), static message => Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}"), sp.GetService<ISecretPointers>()))
         {
-            Attachments = async (launch, ct) => await LaunchAttachments.Folder(sp.GetService<IAttachmentStore>(), sp.GetService<IWorkflowRunStore>(), sp.GetService<IViewReader>(), sp.GetService<IBoardCards>(), launch, ct).ConfigureAwait(false),
+            Attachments = async (launch, ct) => await LaunchAttachments.Folder(new LaunchAttachmentSources(sp.GetService<IAttachmentStore>(), sp.GetService<IWorkflowRunStore>(), sp.GetService<IViewReader>(), sp.GetService<IBoardCards>()), launch, ct).ConfigureAwait(false),
             WorktreeRoot = async (repo, ct) => sp.GetService<ILaunchWorktrees>() is { } worktrees && await worktrees.Root(repo, ct).ConfigureAwait(false) is { IsSuccess: true } root ? root.Value : null,
         };   // the JSON line serve's stderr carries, as the egress warns
 

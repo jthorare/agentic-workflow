@@ -43,14 +43,12 @@ internal sealed partial class TerminalViewViewModel
 
         if (Uploads is not { } uploads || IsReadOnly || State != TerminalState.Attached)
         {
-            AttachLine = Labels.TerminalFileNoTerminal;
-            return Task.CompletedTask;
+            return Refuse(Labels.TerminalFileNoTerminal);
         }
 
         if (files.Any(static f => f.Length > MaxFileBytes))
         {
-            AttachLine = Labels.TerminalFileTooBig;
-            return Task.CompletedTask;
+            return Refuse(Labels.TerminalFileTooBig);
         }
 
         var (left, before) = _attaching.Version == version ? (_attaching.Left, _attaching.Last) : (0, Task.CompletedTask);
@@ -65,6 +63,12 @@ internal sealed partial class TerminalViewViewModel
         return mine;
     }
 
+    private Task Refuse(string line)
+    {
+        AttachLine = line;
+        return Task.CompletedTask;
+    }
+
     private async Task After(Task before, IReadOnlyList<TerminalFile> files, TerminalUploads uploads, long version, CancellationToken cancellationToken)
     {
         // why: the one before reports its own failure to its own caller; this one only waits for it to end
@@ -76,16 +80,21 @@ internal sealed partial class TerminalViewViewModel
         }
         finally
         {
-            if (_attaching.Version == version)
-            {
-                _attaching.Left--;
-            }
+            Settle(version, line);
+        }
+    }
 
-            // a line that says why one failed stays when a later one goes through
-            if (version == TargetVersion && (line.Length > 0 || (_attaching.Left == 0 && string.Equals(AttachLine, Labels.TerminalFileSending, StringComparison.Ordinal))))
-            {
-                AttachLine = line;
-            }
+    private void Settle(long version, string line)
+    {
+        if (_attaching.Version == version)
+        {
+            _attaching.Left--;
+        }
+
+        // a line that says why one failed stays when a later one goes through
+        if (version == TargetVersion && (line.Length > 0 || (_attaching.Left == 0 && string.Equals(AttachLine, Labels.TerminalFileSending, StringComparison.Ordinal))))
+        {
+            AttachLine = line;
         }
     }
 

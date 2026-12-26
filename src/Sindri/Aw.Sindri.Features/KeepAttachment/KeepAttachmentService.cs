@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
@@ -107,21 +108,17 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
             : links.Value.FirstOrDefault(l => string.Equals(l.Session.Value, id, StringComparison.Ordinal))?.Card is { } linked ? linked.Value : AttachmentFolder.NoCard;
     }
 
-    // The card of this launch's run, else of the run that began the conversation; else the folder of the launch that began it.
+    // The card Sindri put on this launch's run, else on the run that began the conversation; else the folder of the launch that began it.
     private async ValueTask<Result<string>> OfLaunch(LaunchRow launch, LaunchRow first, CancellationToken cancellationToken)
     {
-        var card = await CardOf(launch, cancellationToken).ConfigureAwait(false);
-        if (card is { IsSuccess: true, Value: null })
+        var own = await TriggerOf(launch, cancellationToken).ConfigureAwait(false);
+        var began = await TriggerOf(first, cancellationToken).ConfigureAwait(false);
+        if (own.IsError || began.IsError)
         {
-            card = await CardOf(first, cancellationToken).ConfigureAwait(false);
+            return own.IsError ? own.Error : began.Error;
         }
 
-        if (card.IsError)
-        {
-            return card.Error;
-        }
-
-        if (card.Value is not { } named)
+        if (AttachmentCard.Of(own.Value, began.Value) is not { } named)
         {
             return AttachmentFolder.OfLaunch(first.Id, card: null);
         }
@@ -130,14 +127,14 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         return held.IsError ? held.Error : AttachmentFolder.OfLaunch(first.Id, held.Value is null ? null : named);
     }
 
-    private async ValueTask<Result<BoardCardId?>> CardOf(LaunchRow launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<string?>> TriggerOf(LaunchRow launch, CancellationToken cancellationToken)
     {
         if (!WorkflowRunId.TryFrom(launch.Step?.Run, out var run))
         {
-            return (BoardCardId?)null;
+            return (string?)null;
         }
 
         var read = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : CardBoundRun.StampedCardOf(read.Value.Trigger);
+        return read.IsError ? read.Error : read.Value.Trigger;
     }
 }

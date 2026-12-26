@@ -33427,7 +33427,6 @@ static Aw.Sindri.Core.Ids.AttachmentId.operator ==(Aw.Sindri.Core.Ids.Attachment
 Aw.Sindri.Core.Launches.LaunchReference
 static Aw.Sindri.Core.Launches.LaunchReference.Names(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlySet<string!>! names) -> bool
 static Aw.Sindri.Core.Launches.LaunchReference.Session(string! reference) -> string!
-Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>!>!>
 Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
@@ -33474,3 +33473,12 @@ const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Attachments.AttachmentConversation
+Aw.Sindri.Core.Attachments.IAgentScreen
+const Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedField = "boardCard" -> string!
+Aw.Sindri.Core.Attachments.IAgentScreen.TakesText(Aw.Sindri.Core.Sessions.SessionRef session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+static Aw.Sindri.Core.Attachments.AttachmentConversation.First(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launches.LaunchRow!>! launches, Aw.Sindri.Core.Ids.SessionId? conversation) -> Aw.Sindri.Core.Launches.LaunchRow?
+static Aw.Sindri.Core.Attachments.AttachmentFolder.IsCard(Aw.Sindri.Core.Ids.BoardCardId card) -> bool
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Attachments.AttachmentCard
+static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
