@@ -33,6 +33,9 @@ internal sealed class CardWakeTurns(TimeProvider clock)
         }
     }
 
+    /// <summary>A refused start: the next one comes later each time.</summary>
+    internal void Failed(string request) => Asked(request, refused: true);
+
     /// <summary>Since when it remembers. What the process before typed is not known here.</summary>
     internal DateTimeOffset Since { get; } = clock.GetUtcNow();
 

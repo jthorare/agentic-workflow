@@ -116,6 +116,143 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_message_whose_agent_ends_each_time_gets_three_starts_and_is_then_taken_back_once()
+    {
+        var (w, views, delivery) = await Kept("owner");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        for (var pass = 0; pass < 8; pass++)
+        {
+            Assert.True((await delivery.Pass(Token)).IsSuccess);
+            await EndEach(w, views);
+        }
+
+        Assert.Equal(3, (await Requests(w)).Count);
+        Assert.Equal(CardWakeState.Cancelled, (await w.Wakes.Find(First, Token)).Value!.State);
+        _ = Assert.Single(await Said(w), static t => t.StartsWith("Not sent: " + Line, StringComparison.Ordinal) && t.Contains("three times", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_message_is_aimed_at_the_session_asked_for_it()
+    {
+        var (w, _, delivery) = await Kept("owner");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await delivery.Pass(Token);
+
+        Assert.Equal(Assert.Single(await Requests(w)).Launch.Value, (await w.Wakes.Find(First, Token)).Value!.Launch);
+    }
+
+    [Fact]
+    public async Task A_new_message_of_a_person_counts_its_own_starts()
+    {
+        var (w, views, delivery) = await Kept("owner");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        for (var pass = 0; pass < 5; pass++)
+        {
+            _ = await delivery.Pass(Token);
+            await EndEach(w, views);
+        }
+
+        var last = (await Requests(w))[^1].Launch;
+        _ = await w.Wakes.Add(new NewCardWake(_card, Second, "h2", Line, "owner") { Launch = last.Value }, Token);
+        _ = await delivery.Pass(Token);
+
+        Assert.Equal(4, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_resume_without_a_session_after_ten_minutes_counts_and_the_next_one_is_asked()
+    {
+        var (w, views, delivery) = await Kept("owner");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await delivery.Pass(Token);
+        var asked = Assert.Single(await Requests(w));
+        views.Rows.Add(Ended(SessionEndReason.Exit) with
+        {
+            Id = asked.Launch, Mode = LaunchMode.Resume, State = LaunchState.Requested, Ended = null, Resumes = asked.Resumes,
+            RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = 2,
+        });
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(31));
+        _ = await delivery.Pass(Token);
+
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task An_automatic_message_that_no_agent_can_ever_take_is_taken_back_once()
+    {
+        var (w, views, delivery) = await Kept("red-ci");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await delivery.Pass(Token);
+        var asked = Assert.Single(await Requests(w));
+        views.Rows.Add(Ended(SessionEndReason.Exit) with
+        {
+            Id = asked.Launch, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-006", Message = Refusal, Ended = null,
+            Resumes = asked.Resumes, Sequence = 2,
+        });
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        var passed = await delivery.Pass(Token);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        _ = await delivery.Pass(Token);
+
+        Assert.True(passed.IsSuccess, passed.IsError ? passed.Error.Message : null);
+        Assert.Equal(CardWakeState.Cancelled, (await w.Wakes.Find(First, Token)).Value!.State);
+        _ = Assert.Single(await Said(w), static t => t.StartsWith("Not sent: ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_start_that_keeps_being_refused_is_tried_less_and_less_often()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var turns = new CardWakeTurns(clock);
+
+        turns.Failed(First);
+        clock.Advance(TimeSpan.FromSeconds(31));
+        var again = turns.MayAsk(First);
+        turns.Failed(First);
+        clock.Advance(TimeSpan.FromSeconds(45));
+        var early = turns.MayAsk(First);
+        clock.Advance(TimeSpan.FromSeconds(16));
+
+        Assert.True(again);
+        Assert.False(early);
+        Assert.True(turns.MayAsk(First));
+    }
+
+    // a message of one source, kept for an agent that ended
+    private async Task<(World W, Launches Views, CardWakeDelivery Delivery)> Kept(string source)
+    {
+        var w = await World.Start(_home.Path);
+        var views = new Launches(Ended(SessionEndReason.Exit));
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", Line, source) { Launch = _launch.Value }, Token);
+        return (w, views, Delivery(w, views));
+    }
+
+    // every session asked for starts, and ends as idle before it takes anything
+    private static async Task EndEach(World w, Launches views)
+    {
+        foreach (var asked in (await Requests(w)).Where(a => !views.Rows.Exists(r => r.Id == a.Launch)))
+        {
+            views.Rows.Add(Ended(SessionEndReason.Idle) with
+            {
+                Id = asked.Launch, Mode = LaunchMode.Resume, Resumes = asked.Resumes, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = views.Rows.Count + 1,
+            });
+        }
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+    }
+
+    private static async Task<IReadOnlyList<string>> Said(World w) =>
+    [
+        .. (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text),
+    ];
+
+    [Fact]
     public async Task A_columns_line_never_brings_back_a_steps_agent()
     {
         var w = await World.Start(_home.Path);
