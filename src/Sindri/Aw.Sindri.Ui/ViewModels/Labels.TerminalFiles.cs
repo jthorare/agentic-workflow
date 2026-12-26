@@ -13,7 +13,7 @@ internal static partial class Labels
     internal const string TerminalFileHeld = "The file is kept. The agent may be asking something, so copy its path and paste it when the agent waits for you: ";
 
     /// <summary>A paste where the agent has ended.</summary>
-    internal const string TerminalFileNoAgent = "No agent runs here. Resume brings it back. Nothing was sent.";
+    internal const string TerminalFileNoAgent = "No agent runs here, so nothing was sent.";
 
     /// <summary>A file given to a terminal that is not connected.</summary>
     internal const string TerminalFileNoTerminal = "This terminal can't take a file now. Nothing was sent.";

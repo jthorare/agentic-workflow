@@ -4,5 +4,7 @@ Pictures of issue 6817, from the desktop app at 1280 and 1100 pixels wide, on a 
 
 | Picture | What it shows |
 |---|---|
-| `before-held-*`, `after-held-*` | A picture pasted while the agent asks a question |
+| `after-held-*` | A picture pasted while the agent asks a question |
 | `before-ended-*`, `after-ended-*` | A picture pasted after the agent ended |
+
+Before the change, the line about the held file lay over the top of the terminal and covered the question.
