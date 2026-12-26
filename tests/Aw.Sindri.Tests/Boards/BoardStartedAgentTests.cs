@@ -10,7 +10,6 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -63,7 +62,7 @@ public sealed class BoardStartedAgentTests
             new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:" + new string('a', 64)),
         "started:" + launch.Value);
 
-    private Task Ended(LaunchId launch) => _h.Record(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exited, 0), "ended:" + launch.Value);
+    private Task Ended(LaunchId launch) => _h.Record(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), "ended:" + launch.Value);
 
     private async Task Running(LaunchId launch)
     {
