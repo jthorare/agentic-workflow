@@ -8,6 +8,9 @@
   <x:Double x:Key="Phone.Size.Text">16</x:Double>
   <x:Double x:Key="Phone.Size.Caption">13.5</x:Double>
   <x:Double x:Key="Phone.Size.Tab">11</x:Double>
+  <!-- A name on the row of a page's buttons. -->
+  <x:Double x:Key="Phone.Size.Beside">17</x:Double>
+  <x:Double x:Key="Phone.Size.BesideButton">14</x:Double>
   <!-- What stands over a page: the banner's sentence and button, and the terminal's row. -->
   <x:Double x:Key="Phone.Size.Banner">13.5</x:Double>
   <x:Double x:Key="Phone.Size.BannerButton">16</x:Double>
