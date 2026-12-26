@@ -26,7 +26,7 @@ internal sealed record CardOpeningWords(string Typed, IReadOnlyList<string> Requ
     internal static CardOpeningWords Of(IReadOnlyList<CardWake> open, NewCardWake message, IReadOnlyList<LaunchId> ids, IReadOnlySet<string> linked)
     {
         var own = ids.Select(static i => i.Value).ToHashSet(StringComparer.Ordinal);
-        var all = open.Where(w => w.State == CardWakeState.Waiting && (w.Request == message.Request || Held(w, own, linked)))
+        var all = open.Where(w => w.State == CardWakeState.Waiting && !w.Failed && (w.Request == message.Request || Held(w, own, linked)))
             .Select(static w => (w.Request, w.Payload, w.Source))
             .ToList();
         if (!all.Exists(m => m.Request == message.Request))

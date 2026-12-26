@@ -173,6 +173,7 @@ public static class EventCatalog
         new(EventTypes.BoardCardReplyRejected, Public: true, typeof(BoardEventPublic), "board.card.reply.rejected:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReplyReconciled, Public: true, typeof(BoardEventPublic), "board.card.reply.reconciled:<card>:<replyId>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardRemoved, Public: true, typeof(BoardEventPublic), "board.card.removed:<card>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardAgentStopped, Public: true, typeof(BoardEventPublic), "board.card.agent.stopped:<card>:<launch>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardArchiveSet, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardUpdated, Public: true, typeof(BoardEventPublic), "board.card.updated:<card>:<textHash>:<afterSeq>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinked, Public: true, typeof(BoardEventPublic), "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]") { Invalidates = [ApiViews.Boards] },

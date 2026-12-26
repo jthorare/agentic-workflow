@@ -23,6 +23,30 @@ public static class CardBoundRun
     // why: a run an agent session started has no 'parentRun' (that field is a workflow call's, and the self-start guard reads it), so its card has a field of its own
     private const string LaunchField = "launchCard";
 
+    /// <summary>The field that names the run whose agent session started a run.</summary>
+    public const string LaunchRunField = "launchRun";
+
+    /// <summary>The run that started a run: the one whose agent session started or ran it again, else the one that called it.</summary>
+    /// <param name="trigger">The run's trigger as JSON.</param>
+    /// <returns>The run's id, or null when no run started it or the trigger is not a JSON object.</returns>
+    public static string? StartedBy(string? trigger)
+    {
+        if (string.IsNullOrEmpty(trigger))
+        {
+            return null;
+        }
+
+        try
+        {
+            var parsed = JsonNode.Parse(trigger) as JsonObject;
+            return (parsed?[LaunchRunField] ?? parsed?[ParentField]) is JsonValue value && value.TryGetValue<string>(out var run) ? run : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no run
+        {
+            return null;
+        }
+    }
+
     /// <summary>The card a trigger names.</summary>
     /// <param name="trigger">The run's trigger as JSON ('{"kind":"manual","payload":{"cardId":"..."}}').</param>
     /// <returns>The launching session's card when set (a session bound to a card cannot override it with a payload); else the payload's card; else the calling run's card; null when none holds the text of a card id.</returns>

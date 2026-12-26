@@ -28,6 +28,12 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return await Column(card, clean, cancellationToken).ConfigureAwait(false);
         }
 
+        var coming = await starts.Coming(card, clean, cancellationToken).ConfigureAwait(false);
+        if (coming.IsError || coming.Value is not null)
+        {
+            return coming.IsError ? coming.Error : coming.Value!;   // why: the test above
+        }
+
         var target = await targets.Resolve(card, automatic: !FromPerson(message.Source), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {

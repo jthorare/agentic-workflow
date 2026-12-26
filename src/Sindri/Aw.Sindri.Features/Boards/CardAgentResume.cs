@@ -39,7 +39,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var links = CardSessionLinks.Of(card);
-        var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = Last(CardSessionLinks.Follow(listed.Value, links));
         if (last is null)
         {
             return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
@@ -49,6 +49,13 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
         var ours = halfway.IsError ? halfway.Error : await AllAsked(links.Where(id => !halfway.Value.Contains(id) && !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
         return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last) : null);
+    }
+
+    // why: a step's agent is not the card's own. Once it is proven gone, the card's own conversation goes on (issue 6086)
+    private LaunchRow? Last(IEnumerable<LaunchRow> linked)
+    {
+        var started = linked.Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
+        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
     }
 
     // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
@@ -228,6 +235,6 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             : new CardConversation(last.Id.Value, last);
     }
 
-    private static LaunchId Id(LaunchId from, int attempt) =>
+    internal static LaunchId Id(LaunchId from, int attempt) =>
         LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
 }

@@ -82,11 +82,11 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return rest.IsError ? rest.Error : await Oldest(detail, rest.Value, held, cancellationToken).ConfigureAwait(false);
     }
 
-    // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
     // why: one given up for a gone agent is not this agent's, so it holds nothing back
     private async ValueTask<Result<Unit>> Oldest(BoardCardDetail detail, IReadOnlyList<CardWake> waiting, bool held, CancellationToken cancellationToken)
     {
-        foreach (var wake in waiting)
+        // why: one that was refused too often has failed; it stays on the card for a person and holds nothing back
+        foreach (var wake in waiting.Where(static w => !w.Failed))
         {
             var went = columns is not null && CardColumnLines.Is(wake)
                 ? await ColumnLine(columns, detail, wake, held, cancellationToken).ConfigureAwait(false)
@@ -129,18 +129,13 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return held ? await Look(detail).ConfigureAwait(false) : await lines.Locked(wake, Look, cancellationToken).ConfigureAwait(false);
     }
 
-    // true when this message ends the pass for its card: its text was sent, or it is given up and holds the ones behind it
+    // true when this message ends the pass for its card: its text was sent
     private async ValueTask<Result<bool>> Typed(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
     {
         var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
         if (ready.IsError || ready.Value is not { } at)
         {
             return ready.IsError ? ready.Error : false;
-        }
-
-        if (wake.Tries >= CardWake.MaxTries)
-        {
-            return true;
         }
 
         var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
@@ -197,8 +192,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return (launch, turn);
         }
 
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
+        var reaches = await targets.Reaches(meant, launch.Value, cancellationToken).ConfigureAwait(false);
+        return reaches.IsError ? reaches.Error : reaches.Value ? (launch, turn) : none;
     }
 
     // why: no agent to type into is no fault of the pass: the message waits, and nothing is warned about every two seconds

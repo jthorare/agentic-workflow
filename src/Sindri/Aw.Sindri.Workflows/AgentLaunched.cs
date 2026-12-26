@@ -21,7 +21,7 @@ internal sealed record AgentLaunched(string? Worktree, string? StartHead, AgentL
     /// <summary>Whether the start still waits: the slice ended (null, or the launcher's resource wait).</summary>
     public static bool Waits([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] LaunchResult? result) => result is null || (result is FailedLaunch held && SandboxCodes.KindOf(held.Error.Code) == LaunchCodeKind.ResourceWait);
 
-    /// <summary>The answer for a start that still waits: nothing is recorded, the workflow asks again. A memory wait keeps its sentence for the node.</summary>
+    /// <summary>The answer for a start that still waits: nothing is recorded, the workflow asks again. A memory wait and a wait for a card's agent keep their sentence for the node.</summary>
     public static AgentLaunched StillWaiting(FailedLaunch? held) =>
-        new(Worktree: null, StartHead: null, Failure: null, Waiting: true, WaitText: held?.Error.Message is { } text && text.StartsWith(MemoryWaits.Sentence, StringComparison.Ordinal) ? text : null);
+        new(Worktree: null, StartHead: null, Failure: null, Waiting: true, WaitText: held?.Error.Message is { } text && (text.StartsWith(MemoryWaits.Sentence, StringComparison.Ordinal) || text.StartsWith(CardWaits.Sentence, StringComparison.Ordinal)) ? text : null);
 }

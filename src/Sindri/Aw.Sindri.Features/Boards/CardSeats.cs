@@ -45,7 +45,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 continue;
             }
 
-            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
+            waiting.Add(Listed(wake, stays.Value));
         }
 
         var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
@@ -56,6 +56,9 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
             : listed;
     }
+
+    private static CardWaitingMessage Listed(CardWake wake, string? stays) =>
+        new(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = wake.Failed ? CardWakeSentences.GivenUp : stays };
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues
     private static string? Known(CardAgentSeat seat) => string.Equals(seat.State, Starting, StringComparison.Ordinal) ? null : seat.Launch;
@@ -68,8 +71,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Results.Success<string?>(value: null);
         }
 
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(live) ? null : "Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again.";
+        var reaches = await targets.Reaches(meant, live, cancellationToken).ConfigureAwait(false);
+        return reaches.IsError ? reaches.Error : reaches.Value ? null : "Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again.";
     }
 
     private static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);

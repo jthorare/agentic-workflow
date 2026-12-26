@@ -48,18 +48,12 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         {
             var next = await RecipeSessions.First(session, new SqlStatement(
                 Columns + "WHERE card_id=$card AND state='waiting' " +
-                "AND ($owner=0 OR source IN ('owner','phone')) AND ($request IS NULL OR request_id=$request) " +
+                "AND ($owner=0 OR source IN ('owner','phone')) AND ($request IS NULL OR request_id=$request) AND tries<$tries " +
                 "AND NOT EXISTS (SELECT 1 FROM card_wake WHERE card_id=$card AND state IN ('dispatched','uncertain')) ORDER BY seq LIMIT 1",
-                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L).Bind("$request", request)), Mapper.Instance, ct).ConfigureAwait(false);
+                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L).Bind("$request", request).Bind("$tries", (long)CardWake.MaxTries)), Mapper.Instance, ct).ConfigureAwait(false);
             if (next.IsError || next.Value is null)
             {
                 return next;
-            }
-
-            // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
-            if (next.Value.Tries >= CardWake.MaxTries)
-            {
-                return Results.Success<CardWake?>(value: null);
             }
 
             var taken = await Move(session, next.Value.Request, "dispatched", ct).ConfigureAwait(false);

@@ -56,7 +56,7 @@ internal static class TerminalSocketEndpoint
         using var ends = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, cut.Token);
         // why: a paired device has no human token; the remote gate already proved its credential on this connection, and a revoke aborts it (boards PR 13)
         var paired = Remote.RemoteGate.Caller(context) is { RemoteDevice: not null };
-        var terminal = new TerminalSocketSession(source, token => paired || held?.Matches(token) == true, time, limiter);
+        var terminal = new TerminalSocketSession(source, token => paired || held?.Matches(token) == true, time, limiter, context.RequestServices.GetService<TerminalInputTimes>());
         await terminal.Run(session.Value, channel, ends.Token).ConfigureAwait(false);
         return TypedResults.Empty;
     }

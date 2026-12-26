@@ -228,6 +228,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             }
 
             CardBoundRun.Inherit(trigger.Json, parent.Value);
+            trigger.Json[CardBoundRun.LaunchRunField] = launching.Value;
         }
 
         return trigger.Json.ToJsonString();
