@@ -1,0 +1,97 @@
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>When a step that waits for a card's agent keeps on waiting (issue 6086).</summary>
+public sealed partial class CardReplyServiceTests
+{
+    [Fact]
+    public async Task A_text_typed_to_the_agent_keeps_it_until_its_turn_has_begun_however_long_that_takes()
+    {
+        var (w, first, asked) = await Running();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        Rest(w, first, asked.Launch);
+        _ = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(6));
+        Scanned(w, first, asked.Launch, attached: 0);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(CardWaits.Turn, claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Fact]
+    public async Task An_agent_with_a_terminal_open_on_it_is_not_stopped()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        Rest(w, first, asked.Launch);
+        Scanned(w, first, asked.Launch, attached: 1);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal("Waiting for the card's agent: a terminal is open on it.", claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Fact]
+    public async Task A_step_on_a_card_that_was_set_hands_off_starts_nothing()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        Rest(w, first, asked.Launch);
+        first.HandOff();
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal("Waiting for the card's agent: the card is hands-off.", claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
+    [Fact]
+    public async Task A_step_of_another_run_sees_after_a_restart_the_agent_that_was_starting()
+    {
+        var (w, first, asked) = await Running();
+        var one = await StepSeat(w, first, new FakeLauncher());
+        var two = await StepSeat(w, first, new FakeLauncher(), sequence: 2);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { Id = _step, Step = new LaunchStep { Run = one.Run.Value }, State = LaunchState.Requested, RequestedAt = w.Slice.Clock.GetUtcNow() });
+        _ = first.Waker();   // a new process: the seat that was taken is gone
+
+        var claimed = await two.Claim(LaunchId.From("LCH-" + new string('6', 32)));
+
+        Assert.Equal("Waiting for the card's agent of the workflow 'stage-in-review' to finish.", claimed);
+    }
+
+    [Theory]
+    [InlineData("parentRun")]
+    [InlineData("launchRun")]
+    public async Task A_called_runs_step_does_not_wait_for_the_run_that_called_it(string field)
+    {
+        var (w, first, asked) = await Running();
+        var caller = await StepSeat(w, first, new FakeLauncher());
+        var called = await StepSeat(w, first, new FakeLauncher(), sequence: 2,
+            trigger: $$"""{"kind":"workflow_call","payload":{"cardId":"crd-1"},"{{field}}":"{{caller.Run.Value}}"}""");
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { Step = new LaunchStep { Run = caller.Run.Value }, Sequence = 2 });
+
+        var claimed = await called.Claim();
+
+        Assert.Null(claimed);
+    }
+
+    private static void Scanned(World w, Never first, LaunchId launch, int attached) => first.Snapshot.Publish(new SessionSnapshot(
+        [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, w.Slice.Clock.GetUtcNow())
+            { LaunchId = launch, Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts(Socket: null, "default", "s", "%1") { AttachedClients = attached } } }],
+        [], [], w.Slice.Clock.GetUtcNow()));
+}

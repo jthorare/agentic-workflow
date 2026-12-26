@@ -317,10 +317,10 @@ public sealed partial class CardReplyServiceTests
             [], [], w.Slice.Clock.GetUtcNow()));
     }
 
-    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true, int sequence = 1)
+    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true, int sequence = 1, string? trigger = null)
     {
         var runs = first.WorkflowRuns;
-        var trigger = onCard ? """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""" : """{"kind":"manual"}""";
+        trigger ??= onCard ? """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""" : """{"kind":"manual"}""";
         var run = new WorkflowRun(WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, sequence), WorkflowId.From("WF-00000000000000000000000000000003"), 1, trigger,
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode);
         var kept = (await runs.Insert(run, Token)).Value;

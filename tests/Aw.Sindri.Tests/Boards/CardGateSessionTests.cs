@@ -97,6 +97,21 @@ public sealed class CardGateSessionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_a_runs_session_starts_on_its_card_names_that_run()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _ = await rig.Callable(Child, 2);
+        var parent = (await rig.Fire(card, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, parent);
+        using var session = Session(rig);
+
+        var trigger = await Trigger(rig, (await Run(rig)).Value.Run);
+
+        Assert.Equal(parent.Value, (string?)JsonNode.Parse(trigger)!.AsObject()["launchRun"]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_run_the_owner_starts_carries_no_card_and_asks_for_no_launch()
     {
         var rig = await CardGateRig.Start();
