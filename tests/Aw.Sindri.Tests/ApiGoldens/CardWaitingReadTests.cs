@@ -170,9 +170,20 @@ public sealed class CardWaitingReadTests
         Assert.True((await host.App.Services.GetRequiredService<ICardWakes>().Add(new NewCardWake(BoardWriteScenarios._card, Id, "h", string.Empty, "owner"), Token)).IsSuccess);
 
         var read = await Read(host, human);
+        files.EndTurn(BoardWriteScenarios._launch, host.Now());
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var delivery = scope.ServiceProvider.GetRequiredService<ICardWakeDelivery>();
+            Assert.True((await delivery.Pass(Token)).IsSuccess);
+            Assert.True((await delivery.Pass(Token)).IsSuccess);
+        }
 
+        await ViewScenarios.CatchUp(host, Token);
+        var after = await Read(host, human);
+
+        Assert.Equal(CardWakeState.Delivered, (await host.App.Services.GetRequiredService<ICardWakes>().Find(Id, Token)).Value!.State);
+        Assert.Empty(after.GetProperty("replies").EnumerateArray());
         Assert.False(read.GetProperty("reply").TryGetProperty("waiting", out var waiting) && waiting.ValueKind == JsonValueKind.Array && waiting.GetArrayLength() > 0);
-        Assert.Empty(read.GetProperty("replies").EnumerateArray());
     }
 
     private static async Task Stop(GoldenHost host)
