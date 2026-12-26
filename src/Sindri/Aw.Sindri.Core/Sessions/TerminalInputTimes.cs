@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Sessions;
 
@@ -18,6 +20,13 @@ public sealed class TerminalInputTimes(TimeProvider time)
     /// <returns>The time, or null when nothing was typed.</returns>
     public DateTimeOffset? At(SessionRef session) => _at.TryGetValue(session, out var at) ? at : null;
 
+    /// <summary>When something was last typed into a launch's session, under either of its two names: a terminal opened by the launch's session name records that name.</summary>
+    /// <param name="seen">The session by the agent's own id.</param>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The later of the two times, or null.</returns>
+    public DateTimeOffset? At(SessionRef seen, LaunchId launch) =>
+        new[] { At(seen), At(new SessionRef(seen.Provider, SessionId.From(LaunchSessionName.For(launch)))) }.Max();
+
     /// <summary>Says that a person has the session's terminal open until the result is disposed.</summary>
     /// <param name="session">The session.</param>
     /// <returns>Closes it again.</returns>
@@ -34,12 +43,13 @@ public sealed class TerminalInputTimes(TimeProvider time)
 
     /// <summary>Whether an open terminal still keeps the session: less than <paramref name="atLeast"/> passed since the later of its turn's end and the last key.</summary>
     /// <param name="session">The session.</param>
+    /// <param name="launch">Its launch.</param>
     /// <param name="turnEnded">When its last turn ended, or null.</param>
     /// <param name="atLeast">How long it is kept.</param>
     /// <returns>True when it is kept.</returns>
-    public bool Keeps(SessionRef session, DateTimeOffset? turnEnded, TimeSpan atLeast)
+    public bool Keeps(SessionRef session, LaunchId launch, DateTimeOffset? turnEnded, TimeSpan atLeast)
     {
-        var typed = At(session);
+        var typed = At(session, launch);
         var last = typed > turnEnded || turnEnded is null ? typed : turnEnded;
 
         // why: with no turn and no key there is no time to count from, so the open terminal alone keeps it

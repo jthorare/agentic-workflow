@@ -351,11 +351,31 @@ public sealed class IdleSessionsTests
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         Publish(estimated: true);
         _ = await Sweeper().Sweep(Token);
-        var guessed = _nudges.Sent.Count;
+        var guessed = _s.Files.NudgedAt(A.FirstLaunchId);
         Publish(estimated: false);
         _ = await Sweeper().Sweep(Token);
 
-        Expect.Equal((0, 1), (guessed, _nudges.Sent.Count));
+        // why: with no finished turn it only counts as reminded; what is typed there would answer whatever the agent asks
+        Expect.Equal((false, true, 0), (guessed is not null, _s.Files.NudgedAt(A.FirstLaunchId) is not null, _nudges.Sent.Count));
+    }
+
+    [Fact]
+    public async Task An_agent_with_no_finished_turn_is_typed_nothing_and_still_ends_10_min_after_it_counted_as_reminded()
+    {
+        await _s.Started(instance: _step);
+        var since = _s.Now;
+        var ended = 0;
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(10)])
+        {
+            _s.Views.Slice.Clock.Advance(wait);
+            _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+            _snapshot.Publish(new SessionSnapshot(
+                [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("aaaaaaaa-0000-4000-8000-000000000001")), 1, 1, SessionState.Idle, StateSource.Record, since) { LaunchId = A.FirstLaunchId }],
+                [], [], _s.Now));
+            ended += await Sweeper().Sweep(Token);
+        }
+
+        Expect.Equal((0, 1), (_nudges.Sent.Count, ended));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

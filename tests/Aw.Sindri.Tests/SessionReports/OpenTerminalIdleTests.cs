@@ -54,6 +54,32 @@ public sealed class OpenTerminalIdleTests
         Assert.False(await takeovers.Held(A.FirstLaunchId, Token));
     }
 
+    [Fact]
+    public async Task A_terminal_opened_by_the_launchs_name_holds_too()
+    {
+        var terminals = new TerminalInputTimes(_s.Views.Slice.Clock);
+        var takeovers = Takeovers(terminals);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        using var open = terminals.Watch(new SessionRef(_session.Provider, SessionId.From(LaunchSessionName.For(A.FirstLaunchId))));
+
+        Assert.True(await takeovers.Held(A.FirstLaunchId, Token));
+    }
+
+    // why: the times are only in memory, so after a restart a person may have typed right before it
+    [Fact]
+    public void After_a_start_of_serve_its_start_time_counts_as_the_last_key()
+    {
+        var started = _s.Views.Slice.Clock.GetUtcNow();
+        var terminals = new TerminalInputTimes(_s.Views.Slice.Clock);
+        using var open = terminals.Watch(_session);
+        var turn = started - TimeSpan.FromHours(5);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(29));
+        var early = terminals.Keeps(_session, A.FirstLaunchId, turn, TimeSpan.FromMinutes(30));
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(2));
+
+        Assert.Equal((started, true, false), (terminals.At(_session, A.FirstLaunchId), early, terminals.Keeps(_session, A.FirstLaunchId, turn, TimeSpan.FromMinutes(30))));
+    }
+
     private StepTakeovers Takeovers(TerminalInputTimes terminals) => new(new Resumed(), new NoInstances(), _s.Files, new FakeSessionHost(), terminals: terminals);
 
     // a resumed session of the conversation: nobody's, so only an open terminal holds it

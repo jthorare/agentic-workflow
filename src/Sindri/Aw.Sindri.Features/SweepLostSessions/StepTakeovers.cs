@@ -52,7 +52,7 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
 
     // why: a person may be about to type where they look, so an open terminal keeps the agent for a while after its turn or their last key
     private bool Shown(LaunchRow row, LaunchId launch) =>
-        row.ResumableId is { } conversation && terminals?.Keeps(new SessionRef(row.Target, conversation), files?.TurnEndedAt(launch), _shownFor) == true;
+        row.ResumableId is { } conversation && terminals?.Keeps(new SessionRef(row.Target, conversation), launch, files?.TurnEndedAt(launch), _shownFor) == true;
 
     private async ValueTask<bool> TakenOver(InstanceAddress address, CancellationToken cancellationToken)
     {

@@ -305,6 +305,30 @@ public sealed partial class CardReplyServiceTests
         public TerminalInputTimes Terminals => field ??= new TerminalInputTimes(Slice.Clock);
     }
 
+    // why: the end is recorded a moment after the agent ends; a message in that moment goes on to the agent once it is back
+    [Fact]
+    public async Task A_message_to_an_agent_that_has_just_ended_is_taken_and_brings_it_back()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Running(asked));
+        w.Terminal.Now = TerminalInput.Ended;
+
+        var told = await waker.Handle(Wake(Second, text: "second words"), Token);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains("has ended", told.Value.Note, StringComparison.Ordinal);
+        Assert.Equal((LaunchId?)asked.Launch, (await Requests(w))[^1].Resumes);
+    }
+
     [Fact]
     public async Task An_old_session_shown_in_a_terminal_of_the_app_is_not_stopped()
     {
