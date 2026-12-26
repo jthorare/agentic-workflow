@@ -51,6 +51,12 @@ internal sealed partial class TerminalViewViewModel
             return Refuse(Labels.TerminalFileTooBig);
         }
 
+        return Enqueue(files, uploads, version, cancellationToken);
+    }
+
+    // why: the count and the last task are per target, so a switch of session starts a new queue
+    private Task Enqueue(IReadOnlyList<TerminalFile> files, TerminalUploads uploads, long version, CancellationToken cancellationToken)
+    {
         var (left, before) = _attaching.Version == version ? (_attaching.Left, _attaching.Last) : (0, Task.CompletedTask);
         _attaching = (version, left + 1, Task.CompletedTask);
         AttachLine = Labels.TerminalFileSending;
@@ -130,6 +136,12 @@ internal sealed partial class TerminalViewViewModel
             paths.Add(path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path);   // a home with a space in it must not split the path
         }
 
+        return await Type(paths, held, uploads, version, cancellationToken).ConfigureAwait(true);
+    }
+
+    // The paths go in as one paste, unless the pane moved on or the agent is asking something.
+    private async Task<string> Type(List<string> paths, bool held, TerminalUploads uploads, long version, CancellationToken cancellationToken)
+    {
         if (version != TargetVersion)
         {
             return string.Empty;
