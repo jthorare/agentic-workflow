@@ -1,6 +1,8 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using SessionRef = Aw.Sindri.Core.Sessions.SessionRef;
+using TerminalInputTimes = Aw.Sindri.Core.Sessions.TerminalInputTimes;
 
 namespace Aw.Sindri.Features.SweepLostSessions;
 
@@ -10,7 +12,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="files">The per-launch files: the marker the engine leaves while a person holds a graph node's session (PR 7); null in a test that has none.</param>
 /// <param name="host">The sessions, to see whether a terminal is open on one; null in a test that has none.</param>
 /// <param name="launcher">Stops a session; null in a test that has none.</param>
-internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null)
+/// <param name="terminals">Which sessions a person has open in the app or on the phone.</param>
+internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null, TerminalInputTimes? terminals = null)
 {
     /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance and no run (attended) is never touched.</summary>
     /// <param name="launch">The launch.</param>
@@ -25,20 +28,29 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
         }
 
         var row = await views.Get(launch, cancellationToken).ConfigureAwait(false);
-        if (row.IsError)
+        return row.IsError || (row.Value is { } found && await HeldAs(found, launch, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<bool> HeldAs(LaunchRow row, LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (Shown(row, launch))
         {
             return true;
         }
 
         // why: a session outside a Step is a person's own, or a card's agent: it has no report to remind it of (issues 6682, 6086). The one a wake
         // resumed is nobody's, unless somebody has a terminal open on it: it ends as idle like a step's (issue 6752)
-        if (row.Value is { Step: { Instance: null, Run: null } } resumed)
+        if (row is { Step: { Instance: null, Run: null } })
         {
-            return resumed.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false);
+            return row.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false);
         }
 
-        return row.Value?.Step.Instance is { } address && await TakenOver(address, cancellationToken).ConfigureAwait(false);
+        return row.Step.Instance is { } address && await TakenOver(address, cancellationToken).ConfigureAwait(false);
     }
+
+    // why: a person may be about to type where they look, so an open terminal keeps the agent for a while after its turn or their last key
+    private bool Shown(LaunchRow row, LaunchId launch) =>
+        row.ResumableId is { } conversation && terminals?.Keeps(new SessionRef(row.Target, conversation), files?.TurnEndedAt(launch), LaunchRules.StalledAfter) == true;
 
     private async ValueTask<bool> TakenOver(InstanceAddress address, CancellationToken cancellationToken)
     {

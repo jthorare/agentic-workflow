@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Sessions;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -299,7 +300,20 @@ public sealed partial class CardReplyServiceTests
 
         public CardOldSession Old => OldWith(new CardAgentProof(Slice.Clock));
 
-        public CardOldSession OldWith(CardAgentProof proof) => new(Real?.Launcher ?? Launcher, Real?.Host ?? Host, proof);
+        public CardOldSession OldWith(CardAgentProof proof) => new(Real?.Launcher ?? Launcher, Real?.Host ?? Host, proof, Terminals);
+
+        public TerminalInputTimes Terminals => field ??= new TerminalInputTimes(Slice.Clock);
+    }
+
+    [Fact]
+    public async Task An_old_session_shown_in_a_terminal_of_the_app_is_not_stopped()
+    {
+        var w = await World.Start(_home.Path);
+        using var open = w.Terminals.Watch(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)));
+
+        var ended = await w.Old.End(Ended(SessionEndReason.Idle), TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.WakeAgentUnreachable.Code, ended.Error.Code);
     }
 
     private static LaunchRow Ended(SessionEndReason reason) => new(
