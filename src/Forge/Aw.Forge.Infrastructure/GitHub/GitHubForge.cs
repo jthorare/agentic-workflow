@@ -81,35 +81,6 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         return digests;
     }
 
-    public async ValueTask<Result<string>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken)
-    {
-        if (_api.Guard(pull.Host) is { } refused)
-        {
-            return refused;
-        }
-
-        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
-        if (state.IsError)
-        {
-            return state.Error;
-        }
-
-        var runs = await CheckRuns(pull, state.Value.At("head")?.Str("sha") ?? string.Empty, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
-        {
-            return runs.Error;
-        }
-
-        foreach (var run in runs.Value.Where(r => r.Str("name") == check))
-        {
-            var text = string.Join('\n', new[] { run.Str("output", "title"), run.Str("output", "summary"), run.Str("output", "text") }.Where(s => s.Length > 0));
-            var tail = text.Length > ForgeLimits.LogExcerptCharacters ? text[^ForgeLimits.LogExcerptCharacters..] : text;
-            return redactor.Scrub(tail).Text;
-        }
-
-        return ForgeErrors.NotFound.With($"no check named '{check}'");
-    }
-
     public async ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken)
     {
         if (_api.Guard(repo.Host) is { } refused)
