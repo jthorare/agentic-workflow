@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Features.ListSessions;
 
@@ -13,7 +12,7 @@ namespace Aw.Sindri.Features.ListSessions;
 /// Reads a board and its session links for the list's board filter (issue 5537). The rule that decides each session is
 /// <see cref="BoardSessionScope"/>, the same one the Rex Wall sync uses, so the Work -&gt; Wall and the Rex Wall show the same sessions.
 /// </summary>
-internal sealed class ListSessionsBoardScope(IViewReader views, TimeProvider clock, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
+internal sealed class ListSessionsBoardScope(IViewReader views, IApprovedProfile? approvals = null, IRepoOrigins? origins = null, ICardLaunchNames? started = null)
 {
     /// <summary>The board, the sessions linked to its open cards and the agents those cards started; null when no board was asked for.</summary>
     internal async ValueTask<Result<BoardScope?>> For(BoardId? boardId, CancellationToken cancellationToken)
@@ -43,14 +42,14 @@ internal sealed class ListSessionsBoardScope(IViewReader views, TimeProvider clo
         }
 
         List<BoardCardRow> open = [.. cards.Value.Where(static c => !c.Archived)];
-        var launched = await CardLaunches.Read(views, open, scan: null, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var launched = started is null ? Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal)) : await started.Of(open, cancellationToken).ConfigureAwait(false);
         if (launched.IsError)
         {
             return launched.Error;
         }
 
         var repos = await BoardRepoClones.Repos(approvals, cancellationToken).ConfigureAwait(false);
-        var linked = BoardSessionScope.LinkedSessions(board.Value, open, links.Value).Union(launched.Value.Claimed, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        var linked = BoardSessionScope.LinkedSessions(board.Value, open, links.Value).Union(launched.Value, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         return new BoardScope(board.Value, linked, BoardRepoClones.Of(board.Value.Repo, repos, origins));
     }
 
