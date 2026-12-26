@@ -39,8 +39,9 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>Asks for an agent on this card; a second press while the first is in flight does nothing.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="resumes">Whether the person pressed Resume, so a failure says that.</param>
     /// <returns>A task that ends when the start call finishes.</returns>
-    internal async Task Start(CancellationToken cancellationToken)
+    internal async Task Start(CancellationToken cancellationToken, bool resumes = false)
     {
         if (_starting || !IsDraggable || _ports.StartCard is null)
         {
@@ -55,7 +56,7 @@ internal sealed partial class BoardCardViewModel
             StartResult = string.Empty;
             if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
             {
-                NoteText = Labels.CardStartFailed(failed);
+                NoteText = Labels.CardStartFailed(failed, resumes);
             }
         }
         finally

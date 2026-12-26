@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -14,12 +15,15 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Raised when the rail attached to a session that a Start or a Resume named: the view gives the terminal the keys.</summary>
     internal event EventHandler? RailTakesKeys;
 
-    private string? SeatState => _replyDetail?.Agent?.State;
+    // why: until the replies of a newly opened card are asked for, the ones held are the last card's
+    private CardReplyDetailView? Seat => string.Equals(_replyCard, SelectedCard?.Id, StringComparison.Ordinal) ? _replyDetail : null;
+
+    private string? SeatState => Seat?.Agent?.State;
 
     private bool RailScreenEnded => DetailTerminal is { Target: not null, State: TerminalState.Ended };
 
     // a read that failed offers the button too: Sindri decides then whether it starts or resumes
-    private bool SeatFree => _replyDetail is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : IsFree(SeatState);
+    private bool SeatFree => Seat is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : IsFree(SeatState);
 
     /// <summary>True when the rail has a terminal's screen, so it takes the wide side rail; an empty terminal fits the narrow one.</summary>
     public bool HasRailScreen => DetailTerminal.Target is not null;
@@ -41,8 +45,8 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>The heading of the empty terminal.</summary>
     public string RailTitle => SeatFree ? RailResumes ? Labels.RailEndedTitle : Labels.RailNoAgentTitle
-        : _replyDetail is null ? Labels.RailLooking
-        : BoardText.Clean(_replyDetail.Agent?.Refusal?.Detail ?? Labels.RailAgentElsewhere);
+        : Seat is not { } seat ? Labels.RailLooking
+        : BoardText.Clean(seat.Agent?.Refusal?.Detail ?? Labels.RailAgentElsewhere);
 
     /// <summary>What the button does, under the heading.</summary>
     public string RailBody => !SeatFree ? string.Empty : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
@@ -98,7 +102,7 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>Starts or resumes the selected card's agent: one call, and one press at a time.</summary>
     internal Task PressRail(CancellationToken cancellationToken) =>
-        SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken) : Task.CompletedTask;
+        SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken, RailResumes) : Task.CompletedTask;
 
     private void RailChanged() => Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(ShowRailRepo), nameof(RailRepo));
 }

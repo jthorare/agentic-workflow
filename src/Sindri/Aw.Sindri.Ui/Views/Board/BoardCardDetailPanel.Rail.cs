@@ -41,10 +41,35 @@ internal sealed partial class BoardCardDetailPanel
             return;
         }
 
-        if (_offerKeys && _followed is { } hub && RailAction(hub) is { } button)
+        if (_followed is not { } hub || !_offerKeys)
+        {
+            return;
+        }
+
+        if (hub.HasRailScreen && !hub.ShowRailBar)
+        {
+            _offerKeys = false;   // opened on a live terminal: an agent that ends later takes no keys from where they are
+        }
+        else if (RailAction(hub) is { } button)
         {
             _offerKeys = false;
             Dispatcher.UIThread.Post(() => _ = button.Focus(NavigationMethod.Tab), DispatcherPriority.Background);
+        }
+    }
+
+    // the button is off while the call runs, which drops the focus: a refused press gives it back
+    private async Task PressRail(Button? button)
+    {
+        var had = button?.IsFocused == true;
+        if (Hub is not { } hub)
+        {
+            return;
+        }
+
+        await hub.PressRail(CancellationToken.None).ConfigureAwait(true);
+        if (had && button is { IsEffectivelyVisible: true })
+        {
+            _ = button.Focus(NavigationMethod.Tab);
         }
     }
 

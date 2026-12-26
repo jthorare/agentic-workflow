@@ -129,7 +129,7 @@
                         AutomationProperties.Name="{Binding QuickActionMenuName}" />
               </StackPanel>
             </Border>
-            <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
+            <Button Classes="board-btn-rex" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
                     ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
             <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
                     AutomationProperties.Name="{Binding PeekName}">

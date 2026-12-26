@@ -57,7 +57,7 @@ internal sealed partial class BoardHubViewModel
         };
 
     /// <summary>True when the side-rail chat status strip has text to show.</summary>
-    public bool HasDetailChatStatus => DetailChatStatusText.Length > 0;
+    public bool HasDetailChatStatus => !ShowRailBar && DetailChatStatusText.Length > 0;
 
     /// <summary>Switches the side rail to the live agent chat tab.</summary>
     internal void ShowDetailChatTab()

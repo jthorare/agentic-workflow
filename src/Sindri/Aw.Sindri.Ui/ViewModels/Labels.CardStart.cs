@@ -12,6 +12,9 @@ internal static partial class Labels
     /// <summary>Sindri has no way yet to start the first agent of a card (SND-WAKE-099).</summary>
     internal const string CardStartNotBuilt = "Couldn't start an agent: Sindri can't start one from this button yet. Start the card's workflow instead.";
 
+    /// <summary>A Resume that got no answer.</summary>
+    internal const string CardResumeNoAnswer = "No answer came from Sindri. The agent may be back. Press Resume again to ask with the same request.";
+
     /// <summary>The request went out and no answer came back.</summary>
     internal const string CardStartNoAnswer = "No answer came from Sindri. The agent may have started. Press Start again to ask with the same request.";
 
@@ -23,17 +26,23 @@ internal static partial class Labels
     /// <returns>Whether it is SND-WAKE-099.</returns>
     internal static bool IsStartNotBuilt(Error error) => string.Equals(error.Code, "SND-WAKE-099", StringComparison.Ordinal);
 
-    /// <summary>Why no agent started.</summary>
+    /// <summary>Why no agent started or came back.</summary>
     /// <param name="error">The refusal.</param>
+    /// <param name="resumes">Whether Resume was pressed.</param>
     /// <returns>The words.</returns>
-    internal static string CardStartFailed(Error error)
+    internal static string CardStartFailed(Error error, bool resumes)
     {
-        if (IsStartNotBuilt(error))
+        if (IsStartNotBuilt(error) && !resumes)
         {
             return CardStartNotBuilt;
         }
 
-        return IsStartUnanswered(error) ? CardStartNoAnswer : BoardActionFailed("start an agent", error);
+        if (IsStartUnanswered(error))
+        {
+            return resumes ? CardResumeNoAnswer : CardStartNoAnswer;
+        }
+
+        return BoardActionFailed(resumes ? "resume the agent" : "start an agent", error);
     }
 
     // SND-UI-001 is not one of them: with no Sindri running, nothing was sent

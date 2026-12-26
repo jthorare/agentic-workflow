@@ -24,7 +24,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
     }
 
-    private void OnRail(object? sender, RoutedEventArgs e) => _ = Hub?.PressRail(CancellationToken.None);
+    private void OnRail(object? sender, RoutedEventArgs e) => _ = PressRail(sender as Button);
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
