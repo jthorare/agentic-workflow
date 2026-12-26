@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>Card detail panel fields and interactive actions (<see cref="BoardCardViewModel"/>, continued): priority, due date, labels, notes, Start, Move, Hands-off, Open in Rex, Open Link, Peek.</summary>
+/// <summary>Card detail panel fields and interactive actions (<see cref="BoardCardViewModel"/>, continued): priority, due date, labels, notes, Move, Hands-off, Open in Rex, Open Link, Peek.</summary>
 internal sealed partial class BoardCardViewModel
 {
     /// <summary>Priority choices for the Detail Panel picker.</summary>
@@ -136,36 +136,6 @@ internal sealed partial class BoardCardViewModel
         finally
         {
             _openingLink = false;
-        }
-    }
-
-    /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
-    internal void FinishStarting() => IsStarting = false;
-
-    /// <summary>Starts work on this card (launches/queues a Sindri run or item); guarded against double-clicks.</summary>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>A task that ends when the start call finishes.</returns>
-    internal async Task Start(CancellationToken cancellationToken)
-    {
-        if (_starting || !IsDraggable || _ports.StartCard is null)
-        {
-            return;
-        }
-
-        _starting = true;
-        IsStarting = true;
-        try
-        {
-            NoteText = string.Empty;
-            if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
-            {
-                NoteText = Labels.BoardActionFailed("start this card", failed);
-            }
-        }
-        finally
-        {
-            _starting = false;
-            IsStarting = false;
         }
     }
 

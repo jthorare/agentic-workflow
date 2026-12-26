@@ -1,7 +1,7 @@
 # Seams of the linux team
 
 Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
-**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`.
+**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read and the board's session list hold the agents that a card's own session links started.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
@@ -38,7 +38,7 @@ Request:
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
-| `repo` | a repo's name or `owner/name` | Optional. Used only when neither the card (pull request, issue, branch) nor its board nor its work item names a repo. It must be a repo added to Sindri, else `SND-WAKE-017`. |
+| `repo` | a repo's name or `owner/name` | Optional. Used when neither the card (pull request, issue, branch) nor its board nor its work item names a repo, or when the one named there is not a repo added to Sindri. It must be a repo added to Sindri, else `SND-WAKE-017`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
 
 Answer `200`, for repeated requests and while the agent starts too:
@@ -101,7 +101,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
-| `SND-WAKE-017` | 409 | No first agent can start: neither the card, its board nor the request names a repo of this computer. `kept` is `false`. Send the call again with `repo`. |
+| `SND-WAKE-017` | 409 | No first agent can start: neither the card, its board, its work item nor the request names a repo of this computer. `kept` is `false`. Send the call again with `repo`. |
 | `SND-BOARD-003` | 403 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
