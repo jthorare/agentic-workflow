@@ -141,7 +141,11 @@ commit="$(git -C "$root" rev-parse --verify -q HEAD 2> /dev/null || true)"
 [ -n "$commit" ] || die "the C# binaries can only be published from a git checkout"
 # shellcheck source=lib/sindri-build-inputs.sh
 source "$here/lib/sindri-build-inputs.sh"
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Executor src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh)
+if [ -f "$here/lib/install-desktop-app.sh" ]; then
+  # shellcheck source=lib/install-desktop-app.sh
+  source "$here/lib/install-desktop-app.sh"
+fi
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Executor src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -629,6 +633,9 @@ publish() {
   pub aw-readiness src/Readiness/Aw.Readiness.App/Aw.Readiness.App.csproj "${aot[@]}"
 
   check_skia_fontconfig "$stage"
+  if declare -F aw_stage_desktop_app > /dev/null 2>&1; then
+    aw_stage_desktop_app "$stage" "$tree" "$revision" || die "staging the desktop app bundle failed"
+  fi
 
   # The heavy-job wrapper rides in the build, so bin-r1b/heavy can point at bin/cs/current/heavy and never into a git tree.
   install -m 755 "$tree/scripts/heavy.sh" "$stage/heavy" || die "staging scripts/heavy.sh failed"
@@ -698,6 +705,10 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <
   { [ -x "$d/meta-gate-reserve" ] && cmp -s "$d/meta-gate-reserve" "$rsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/meta-gate-reserve is missing, not executable or not scripts/meta-gate-reserve.sh"; }
   if [ -f "$wsrc" ]; then
     { [ -x "$d/aw-pr-watch" ] && cmp -s "$d/aw-pr-watch" "$wsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/aw-pr-watch is missing, not executable or not scripts/aw-pr-watch.sh"; }
+  fi
+  if declare -F aw_verify_desktop_app > /dev/null 2>&1; then
+    local desk_err
+    desk_err="$(aw_verify_desktop_app "$d" "$tree")" || { rm -rf "$scratch"; die "install didn't take: $desk_err"; }
   fi
   mkdir -p "$scratch/state"
   rc=0; out="$(run "$d/sindri" help)" || rc=$?
@@ -775,6 +786,7 @@ link() {
     say "[dry-run] would link $link_dir/aw-commands -> $base/current/aw-commands (when the build carries aw-commands)"
     say "[dry-run] would link $link_dir/aw-run -> $base/current/aw-run (when the build carries aw-run)"
     say "[dry-run] would point $base/current at $stamp, write wrappers for ${BINARIES[*]} into $link_dir, and run ui-evidence install-browser"
+    if declare -F aw_install_desktop_app_dry > /dev/null 2>&1; then aw_install_desktop_app_dry "$state"; fi
     return 0
   fi
   built "$stamp" || die "no build for this source (stamp $stamp); run scripts/install-cs.sh --publish first"
@@ -805,6 +817,9 @@ link() {
   if [ -x "$base/$stamp/aw-run" ]; then link_through_current aw-run "$link_dir/aw-run"; fi
   for b in "${BINARIES[@]}"; do write_wrapper "$b"; done
   say "wrappers in $link_dir: ${BINARIES[*]}"
+  if declare -F aw_install_desktop_app > /dev/null 2>&1; then
+    aw_install_desktop_app "$state" "$base" "$stamp" "$DOTNET_ROOT" "$link_dir"
+  fi
   case ":$PATH:" in *":$link_dir:"*) ;; *) warn "$link_dir is not on your PATH" ;; esac
   if [ "$skip_dl" != 1 ]; then
     "$link_dir/ui-evidence" install-browser < /dev/null >&2 \
