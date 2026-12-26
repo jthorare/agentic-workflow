@@ -13,6 +13,7 @@ Everything here is an agent default unless it says "owner decision".
 | D | The result of a stage | work W12 | templates, the card's Mate, linux (run page may show it) |
 | E | The check for public text | work W1 | all three teams may run it; `work` must |
 | F | A mission and its stages | work (types and routes), W26 (the service) | work (board, review page, chat), mac (phone, later) |
+| G | Who may remove a card | work | all |
 
 ## A. The status line of a card
 
@@ -123,6 +124,11 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `mergeSetBy`, `card`, `pull`, `why` | may be absent |
 
 Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's: an agent session, the Mate included, gets `SND-MISSION-013`. Missions are closed to a paired phone; opening reads, pause and cancel is a later change with `linux`.
+
+## G. Who may remove a card
+
+Owner decision: a card's own agent never removes that card (#6774). The home Mate, other agents, the owner and a paired phone may.
+`POST /sindri/board-cards/archive` with `archived: true`, `sindri board card remove` and `board_card_remove` answer the card's own agent `SND-AUTH-002`. A restore is not refused. An Antigravity or Cursor agent isn't refused over MCP yet, because its calls don't name its launch; its `sindri` command is refused. Who counts as the card's agent is in `docs/csharp/sindri.md`, "Remove from board and restore".
 
 ## Shared files
 

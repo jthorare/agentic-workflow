@@ -144,7 +144,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return Results.Success<IReadOnlySet<string>>(listed.Value.Where(l => Ids([l]).Any(sessions.Contains)).Select(static l => l.Id.Value).Append(launch).ToHashSet(StringComparer.Ordinal));
     }
 
-    private static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
+    internal static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
         launches.SelectMany(static l => new[] { l.SessionId?.Value, l.ReportedSessionId?.Value }).OfType<string>();
 
     // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever

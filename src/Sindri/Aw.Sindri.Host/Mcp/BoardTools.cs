@@ -192,7 +192,7 @@ internal static partial class BoardTools
     private static Tool CardRemoveTool { get; } = new()
     {
         Name = CardRemove,
-        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. The agent of a card can't remove that card (move it one column back with board_card_move); it can restore it. board_get lists a board's removed cards.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
