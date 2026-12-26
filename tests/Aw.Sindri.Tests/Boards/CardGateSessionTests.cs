@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.RunWorkflow;
@@ -279,6 +280,46 @@ public sealed class CardGateSessionTests
 
         Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_test_with_another_cards_payload()
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, $"{{\"cardId\":\"{other.Value}\"}}");
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, tested.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_test_run_by_a_cards_own_agent_takes_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, payload: null);
+
+        Assert.True(tested.IsSuccess, tested.IsError ? tested.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, tested.Value.Run)));
+    }
+
+    // a workflow the test's checker accepts: the other tests' workflows hold block types it does not know
+    private static async Task Testable(CardGateRig rig) =>
+        _ = (await rig.Workflows.Create(WorkflowId.From("WF-" + new string('0', 31) + "7"), WorkflowSlug.From(Child), WorkflowWrites.WorkflowWriteRig.SampleGraph(), "owner", Token)).Value;
+
+    private ValueTask<Result<TestWorkflowResponse>> Test(CardGateRig rig, string? payload) =>
+        new TestWorkflowService(rig.Workflows, rig.Runs, rig.Starter, new FixtureChecker(), rig.H.Boards.Slice.Clock, rig.H.Boards.Slice.Callers, _launches)
+            .Handle(new TestWorkflowRequest(WorkflowSlug.From(Child), Revision: null, payload, TriggerEvent: null, Pins: null, WithModel: false, WithAgents: false, "session:s1"), Token);
 
     private static IDisposable Session(CardGateRig rig) => rig.H.Boards.Slice.Callers.Enter(A.Caller().Launched().Build());
 

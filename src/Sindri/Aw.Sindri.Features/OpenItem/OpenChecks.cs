@@ -20,7 +20,8 @@ namespace Aw.Sindri.Features.OpenItem;
 /// <param name="launches">The 'launches' view.</param>
 /// <param name="requests">The opens this process appended that the view hasn't shown yet, and the turn that serializes them.</param>
 /// <param name="clock">The time, for the in-flight window.</param>
-internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, OpenRequests requests, TimeProvider clock)
+/// <param name="cards">The board card the agent belongs to.</param>
+internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, OpenRequests requests, TimeProvider clock, LaunchCards cards)
 {
     /// <summary>Waits for this process's turn to check and record an open; dispose the result to give it up.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -68,7 +69,26 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
         }
 
         var session = SessionFor(request, history.Value);
-        return session.IsError ? session.Error : new OpenAdmission(item, session.Value);
+        if (session.IsError)
+        {
+            return session.Error;
+        }
+
+        var card = await CardFor(request.Mode, item, session.Value, cancellationToken).ConfigureAwait(false);
+        return card.IsError ? card.Error : new OpenAdmission(item, session.Value, card.Value);
+    }
+
+    // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
+    private async ValueTask<Result<BoardCardId?>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
+    {
+        if (mode == LaunchMode.Open)
+        {
+            return await cards.Holding(item, cancellationToken).ConfigureAwait(false);
+        }
+
+        return mode == LaunchMode.Resume && session is not null
+            ? await cards.OfLaunch(session, cancellationToken).ConfigureAwait(false)
+            : Results.Success<BoardCardId?>(value: null);
     }
 
     private static Error? Refusal(ItemRow item, long seenVersion)

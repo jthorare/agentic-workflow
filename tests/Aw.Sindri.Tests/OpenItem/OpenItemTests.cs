@@ -9,11 +9,13 @@ using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features;
 using Aw.Sindri.Features.Items;
 using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.OpenItem;
@@ -45,7 +47,7 @@ public sealed class OpenItemTests : IDisposable
     private OpenItemService Service(params AgentEntry[] catalog)
     {
         var launches = new LaunchViews(_h.Views);
-        return new(new OpenChecks(new ViewItemResolver(_h.Views), launches, _requests, _h.Slice.Clock),
+        return new(new OpenChecks(new ViewItemResolver(_h.Views), launches, _requests, _h.Slice.Clock, new LaunchCards(new FakeGraphLaunchRuns(), new InMemoryWorkflowRunStore(_h.Slice.Clock), _h.Views)),
             new OpenTarget(_h.Slice.Profiles, launches, new AgentCatalog(catalog.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Codex] : catalog), _gatedSpend ?? _spend),
             _h.Slice.Held, _h.Slice.Store, _h.Slice.Events, _h.Slice.Ids, _h.Slice.Callers);
     }

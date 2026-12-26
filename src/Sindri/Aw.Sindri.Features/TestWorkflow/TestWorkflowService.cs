@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -21,7 +22,9 @@ namespace Aw.Sindri.Features.TestWorkflow;
 /// <param name="starter">Starts the run.</param>
 /// <param name="checker">The activation checks the revision must pass.</param>
 /// <param name="clock">The start time a schedule trigger's fields are read from.</param>
-internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IWorkflowChecker checker, TimeProvider clock) : IService<TestWorkflowRequest, TestWorkflowResponse>
+/// <param name="callers">The caller: an agent session's test run takes its board card.</param>
+/// <param name="launches">What started the asking session.</param>
+internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IWorkflowChecker checker, TimeProvider clock, ICallerContextAccessor? callers = null, IGraphLaunchRuns? launches = null) : IService<TestWorkflowRequest, TestWorkflowResponse>
 {
     private const int Probes = 3;
 
@@ -51,9 +54,14 @@ internal sealed class TestWorkflowService(IWorkflowStore workflows, IWorkflowRun
             return revision.Error;
         }
 
-        var trigger = ManualTrigger.Build(revision.Value, payload.Value, request.By, clock.GetUtcNow()).ToJsonString();
+        var trigger = await SessionRunCard.Bound(ManualTrigger.Build(revision.Value, payload.Value, request.By, clock.GetUtcNow()), callers, launches, runs, cancellationToken).ConfigureAwait(false);
+        if (trigger.IsError)
+        {
+            return trigger.Error;
+        }
+
         var options = new JsonObject { ["withModel"] = request.WithModel, ["withAgents"] = request.WithAgents }.ToJsonString();
-        return await Start(found.Value, revision.Value, trigger, options, cancellationToken).ConfigureAwait(false);
+        return await Start(found.Value, revision.Value, trigger.Value, options, cancellationToken).ConfigureAwait(false);
     }
 
     private static Error? Refusal(TestWorkflowRequest request)

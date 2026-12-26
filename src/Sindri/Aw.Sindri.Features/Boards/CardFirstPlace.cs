@@ -33,7 +33,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         }
 
         var existing = work.Value.FirstOrDefault(i => i.Repo == repo.Value);
-        var item = existing?.Id ?? ItemId.From("ITM-" + CardFirstLook.Hex($"wake-item|{card.Card.Id.Value}|{repo.Value.Value}"));
+        var item = existing?.Id ?? LaunchCards.WorkItemOf(card.Card.Id, repo.Value);
         var busy = await Busy(item, cancellationToken).ConfigureAwait(false);
         return busy.IsError ? busy.Error : new FirstPlace(item, repo.Value, existing is not null);
     }
