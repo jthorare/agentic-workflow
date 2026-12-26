@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.ListSessions;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -192,6 +193,19 @@ public sealed class BoardStartedAgentTests
 
         Assert.Empty(board.Cards.Single(c => c.Card.Id == other).Sessions);
         Assert.Equal([Block], board.Cards.Single(c => c.Card.Id == _card).RexBlocks!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_boards_session_list_holds_a_started_agent()
+    {
+        await Start();
+        await Running(_first);
+        await _h.Boards.CatchUp();
+
+        var scope = (await new ListSessionsBoardScope(_h.Boards.Views.Views).For(BoardCardsHarness.Work, Token)).Value!;
+
+        Assert.True(BoardSessionScope.Matches(Seen("ses-1", _first, SessionState.Running), scope.Board, scope.Linked, scope.Clones));
+        Assert.False(BoardSessionScope.Matches(Seen("ses-2", _second, SessionState.Running), scope.Board, scope.Linked, scope.Clones));
     }
 
     private sealed class NoSummaries : IReviewSummaries
