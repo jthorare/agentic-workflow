@@ -324,6 +324,9 @@ The MCP tool `workflow_call` (issue 6774). The full rules are in [the graph page
 | Answers | `run`, `status` (`succeeded`, `failed`, `asks`, `running`), `result`, `error`; `asks` with the questions and who answers; `outcome` when the work was not done. |
 | Declaring inputs | The `manual` step: `"inputs": {"pr": "number", "note": "string?"}`. |
 | Declaring the result | The spec's `result`, else its one end node. When the only output of that node is `result`, the answer is that value; else it is the outputs object. |
-| Who called | The run's trigger `by`. `launchCard` is set only when a graph run of a card launched the calling session, as for `workflow_run`. A card's own agent, started from the card, has none: until the server ties it, pass the card as a declared input. The stored trigger also has `call.requestId`. |
+| Who called | The run's trigger `by`, and the call's repo in `call.repo`. The stored trigger also has `call.requestId`. |
+| The card | `launchCard` is set only when a graph run of a card started the calling session, as for `workflow_run`. A card's own agent has none today: pass the card as a declared input. |
+| Whose `requestId` | The caller's own: a session that Sindri started, also after a resume. Sessions that Sindri did not start share their ids within one repo. |
+| After `asks` | A person answers. Stop calling until then. A repeated call on an open question waits `waitSeconds` before it answers `asks` again. |
 | A check (work's `passed` and `reason`) | End the graph in a `code` node that returns `new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" }`. The answer has `result.passed` and `result.reason`, because the only output of a `code` node is `result` and `workflow_call` answers that value itself. |
-| Refusals | `SND-GRAPH-147` id reused, `148` wrong inputs, `149` busy, nothing started. |
+| Refusals | `SND-GRAPH-147` your id reused with another call, `148` wrong inputs, `149` busy, nothing started. |

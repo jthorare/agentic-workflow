@@ -28,6 +28,34 @@ public abstract class GraphLaunchRunsContract
     /// <returns>Done.</returns>
     protected abstract ValueTask Record(IGraphLaunchRuns subject, LaunchId launch, WorkflowRunId? run);
 
+    /// <summary>Records <paramref name="launch"/> as a started launch of the agent session <paramref name="session"/>.</summary>
+    /// <param name="subject">The port returned by <see cref="Create"/>.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="session">The session id.</param>
+    /// <returns>Done.</returns>
+    protected abstract ValueTask Converse(IGraphLaunchRuns subject, LaunchId launch, string session);
+
+    /// <summary>Two launches of one session are one conversation, another session is another, and an unrecorded launch has none.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Launches_of_one_session_are_one_conversation()
+    {
+        var subject = await Create();
+        await Converse(subject, A.FirstLaunchId, "s1");
+        await Converse(subject, _otherLaunch, "s1");
+        var third = LaunchId.From("LCH-00000000000000000000000000000003");
+
+        var first = (await subject.ConversationOf(A.FirstLaunchId, Token)).Value;
+        var resumed = (await subject.ConversationOf(_otherLaunch, Token)).Value;
+        var none = (await subject.ConversationOf(third, Token)).Value;
+        await Converse(subject, third, "s2");
+        var another = (await subject.ConversationOf(third, Token)).Value;
+
+        Expect.True(first is not null && first == resumed);
+        Expect.True(none is null);
+        Expect.True(another is not null && another != first);
+    }
+
     /// <summary>A launch recorded with a graph run returns that run.</summary>
     /// <returns>The test.</returns>
     [Fact]

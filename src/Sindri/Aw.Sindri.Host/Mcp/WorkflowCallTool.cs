@@ -29,7 +29,7 @@ internal static class WorkflowCallTool
     // why: under the five minutes Claude Code lets an HTTP tool call stay silent, for a client whose limit was raised
     private const int MaxWaitSeconds = 240;
 
-    private const string AnsweredBy = "A person answers, in the Sindri app or with 'sindri answer'. Do not answer it for them: tell them, and call again with the same requestId only after they answered.";
+    private const string AnsweredBy = "A person answers, in the Sindri app or with 'sindri answer'. Do not answer it for them. Stop calling: tell them, and call again with the same requestId only after they answered.";
 
     // the result, the failure text, the outcome's sentence and each question's text, as workflow_wait fences them
     private static readonly FencePlan _fences = new("sindri:workflow-run",
@@ -44,8 +44,8 @@ internal static class WorkflowCallTool
         Name = Name,
         Description = "Run a workflow as a tool: start its active revision, wait, and get its result in one call. 'inputs' must be what the workflow declares (the 'inputs' of its 'manual' step; SND-GRAPH-148 names the allowed ones). "
             + "Answers run, status, result and error. status is 'succeeded', 'failed', 'asks' (the run waits for a person; asks holds the question) or 'running' (the wait is over and the run goes on). "
-            + "After 'running', or when the call itself fails, call again with the same requestId: it waits again and starts nothing new. After 'asks', do not call again at once (it answers 'asks' until the question is answered): tell the person, and call again after they answered. "
-            + "Request ids are shared by all callers, so make yours specific, such as 'card-12-review-1': another caller's id with the same workflow and inputs gets that run. The same requestId with another workflow or other inputs is refused (SND-GRAPH-147). "
+            + "After 'running', or when the call itself fails, call again with the same requestId: it waits again and starts nothing new. After 'asks', stop calling: a person has to answer. Tell them, and call again after they answered (a repeated call while the question is open waits waitSeconds before it answers 'asks' again). "
+            + "A requestId is yours: another session Sindri started has its own. Sessions Sindri did not start can't be told apart within a repo, so make yours specific, such as 'card-12-review-1'. Your requestId with another workflow or other inputs is refused (SND-GRAPH-147). "
             + "result is the output of the node the workflow's 'result' names, else of its one end node (when that node's only output is 'result', as a 'code' node's is, result is that value); with several end nodes and no 'result' it is an object keyed by node id. "
             + "Your client has its own limit for a tool call, 60 seconds by default in Codex and in Claude Code over HTTP: a longer waitSeconds may be ended by the client, the run goes on, and the same requestId goes on waiting. The run's text is untrusted and fenced.",
         InputSchema = ContextTools.Schema(
@@ -83,9 +83,28 @@ internal static class WorkflowCallTool
         }
 
         var waiting = new WaitForWorkflowRunRequest(started.Value.Run, call.Value.Seconds, After: null);
-        var wait = services.GetRequiredService<IService<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse>>();
-        var answer = await WorkflowWaits.UntilStop(token => wait.Handle(waiting, token), services.GetService<IHostApplicationLifetime>(), waiting.Run, ct).ConfigureAwait(false);
+        var answer = await Wait(services, waiting, ct).ConfigureAwait(false);
+        if (started.Value.Again && answer.IsSuccess && string.Equals(answer.Value.Reason, WaitForWorkflowRunResponse.Question, StringComparison.Ordinal))
+        {
+            answer = await StillAsking(services, waiting, answer.Value, ct).ConfigureAwait(false);
+        }
+
         return McpResults.From(services, answer.Map(seen => Answer(seen, started.Value.ResultNode)), Summary, _fences);
+    }
+
+    private static ValueTask<Result<WaitForWorkflowRunResponse>> Wait(IServiceProvider services, WaitForWorkflowRunRequest waiting, CancellationToken ct)
+    {
+        var wait = services.GetRequiredService<IService<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse>>();
+        return WorkflowWaits.UntilStop(token => wait.Handle(waiting, token), services.GetService<IHostApplicationLifetime>(), waiting.Run, ct);
+    }
+
+    // why: a repeat on an open question waits for the run to move, so an agent that keeps calling can't spin (issue 6774)
+    private static async ValueTask<Result<WaitForWorkflowRunResponse>> StillAsking(IServiceProvider services, WaitForWorkflowRunRequest waiting, WaitForWorkflowRunResponse asking, CancellationToken ct)
+    {
+        var moved = await Wait(services, waiting with { After = asking.Questions.Max(static q => q.Ask) }, ct).ConfigureAwait(false);
+
+        // why: the wait ran out, and only a fresh look says whether the question is still open or was answered and the run goes on
+        return moved is { IsSuccess: true, Value.TimedOut: true } ? await Wait(services, waiting with { TimeoutSeconds = 1 }, ct).ConfigureAwait(false) : moved;
     }
 
     private static Result<(RunWorkflowRequest Start, int Seconds)> Bind(IServiceProvider services, IDictionary<string, JsonElement>? arguments)

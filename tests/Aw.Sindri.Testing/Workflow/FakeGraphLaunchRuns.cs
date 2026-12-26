@@ -12,6 +12,17 @@ public sealed class FakeGraphLaunchRuns : IGraphLaunchRuns
 {
     private readonly ConcurrentDictionary<LaunchId, WorkflowRunId?> _runs = new();
 
+    private readonly ConcurrentDictionary<LaunchId, string> _conversations = new();
+
+    /// <summary>Records that <paramref name="launch"/> runs the conversation <paramref name="session"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="session">The conversation's session id.</param>
+    public void Converse(LaunchId launch, string session) => _conversations[launch] = session;
+
+    /// <inheritdoc/>
+    public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Fault is { } fault ? (Result<string?>)fault : _conversations.GetValueOrDefault(launch));
+
     /// <summary>Gets or sets an error <see cref="RunOf"/> returns before reading recorded launches; null reads them.</summary>
     public Error? Fault { get; set; }
 

@@ -27,11 +27,11 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
 
     /// <inheritdoc/>
-    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken)
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            return Done<WorkflowRun?>(_runs.Find(r => r.Mode == WorkflowRunMode.Live && JsonNode.Parse(r.Trigger) is JsonObject trigger
+            return Done<IReadOnlyList<WorkflowRun>>(_runs.FindAll(r => r.Mode == WorkflowRunMode.Live && JsonNode.Parse(r.Trigger) is JsonObject trigger
                 && trigger["kind"]?.GetValue<string>() == WorkflowRunNumbers.Manual && trigger["call"]?["requestId"]?.GetValue<string>() == requestId.Value));
         }
     }
