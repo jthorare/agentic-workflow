@@ -198,7 +198,7 @@ public sealed class BoardStartedAgentTests
         var board = await Board();
 
         Assert.Empty(board.Cards.Single(c => c.Card.Id == other).Sessions);
-        Assert.Equal([Block], board.Cards.Single(c => c.Card.Id == _card).RexBlocks!, StringComparer.Ordinal);
+        Assert.Equal([Block], board.Cards.Single(c => c.Card.Id == _card).RexBlocks, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -231,7 +231,7 @@ public sealed class BoardStartedAgentTests
         var collector = new BoardWallCollector(
             _h.Boards.Views.Views, _snapshot, new FakeFleetStates(), _h.Boards.Slice.Profiles, started: new CardLaunchNames(_h.Boards.Views.Views, _h.Boards.Slice.Clock));
 
-        var plan = (await collector.Collect(BoardCardsHarness.Work, rebuild: false, Token)).Value!;
+        var plan = (await collector.Collect(BoardCardsHarness.Work, rebuild: false, Token)).Value;
 
         Assert.Equal([Agent + "/ses-1"], plan.TmuxPanes.Select(static p => p.Target), StringComparer.Ordinal);
     }
