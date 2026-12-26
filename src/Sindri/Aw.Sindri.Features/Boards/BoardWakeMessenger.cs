@@ -55,11 +55,6 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
     // why: an agent that is still starting is the card's agent too, so the workflow must not start a second one (issue 6086)
     private async ValueTask<Result<BoardWoken?>> Starting(BoardCardDetail card, CancellationToken cancellationToken)
     {
-        if (proof.Now > DateTimeOffset.MinValue)
-        {
-            return Results.Success<BoardWoken?>(value: null);   // stub: a starting agent does not count yet
-        }
-
         var own = await agents.Of(card, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {

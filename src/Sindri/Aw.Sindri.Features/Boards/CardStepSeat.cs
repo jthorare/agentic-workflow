@@ -13,11 +13,6 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
 {
     public async ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken)
     {
-        if (step.Value.Length > 0)
-        {
-            return Results.Success<string?>(value: null);   // stub: a step asks nobody yet
-        }
-
         var read = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {

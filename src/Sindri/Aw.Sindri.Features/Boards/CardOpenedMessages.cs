@@ -21,7 +21,7 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
             }
 
             // why: nothing takes along what a failed start held except the card's next first start; any other next agent is typed it
-            if (tie.Value is not { Carried: true } carried)
+            if (tie.Value is not { Carried: true, Unstarted: false } carried)
             {
                 rest.Add(wake);
                 continue;

@@ -1574,6 +1574,10 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - An agent that Sindri ended as idle is not brought back yet: the call is refused with `SND-WAKE-001`. The idle sweep leaves a session outside a workflow step alone.
 - A card with a pull request or a branch: a new agent is told to check it out first. `--repo` names the repo for a card that names none.
 - `--text` is required on the command line. The app and `POST /sindri/agents/wake` may leave the text empty, which only starts or resumes the agent.
+- A workflow step that starts on a card waits for the card's own agent to finish its turn, for 60 seconds at most. Sindri then stops that agent and keeps
+  its conversation. The node and the card say what the step waits for. While you hold the agent's terminal, the step waits for you.
+- A message that the terminal refused 5 times is not sent again. It stays on the card with its text, and it holds back no later message. Take it back and
+  send it again.
 
 Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, look at the agent's terminal. Then the
 owner runs `sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.

@@ -55,7 +55,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
     private LaunchRow? Last(IEnumerable<LaunchRow> linked)
     {
         var started = linked.Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
-        return proof.Now > DateTimeOffset.MinValue ? started.FirstOrDefault() : null;
+        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
     }
 
     // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
