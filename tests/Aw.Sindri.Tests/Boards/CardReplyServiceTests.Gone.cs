@@ -151,6 +151,30 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Terminal.Sent);
     }
 
+    // why: the new agent gets the text once the question is answered, so a person who takes it back would lose it
+    [Fact]
+    public async Task A_text_the_new_agent_will_get_reads_as_waiting_for_it_not_as_stranded()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = resumed.Launch, Item = resumed.Item, Mode = LaunchMode.Resume, Sequence = 2 });
+        _ = first.Transcripts.Without(EndedConversation);
+        _ = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        first.Views.Launches.Add(Running((await Requests(w))[2]) with { SessionId = SessionId.From(OtherConversation), Sequence = 3 });
+        _ = first.Transcripts.Without(OtherConversation);
+
+        var replies = await first.Replies();
+
+        Assert.Equal((Second, "Your message is waiting and goes in when the agent takes it."), replies.Waiting!.Select(static one => (one.ReplyId.Value, one.Note)).Single());
+    }
+
     [Fact]
     public async Task An_agent_that_still_sits_at_the_trust_question_is_not_replaced()
     {
