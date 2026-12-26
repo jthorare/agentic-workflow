@@ -23,15 +23,19 @@ internal sealed partial class BoardHubViewModel
             var now = HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
                 ? CardReplyChoice.Of(choices, reply.Recommended, !_replySending)
                 : [];
-            // why: the card is read again often, and a new list draws new buttons, which drops the focus a person put on one
-            if (!now.SequenceEqual(field))
+            // why: the card is read again often, and a new list draws new buttons, which drops the focus a person put on one. Another
+            // question with the same answers does get new ones, or Enter on a focused button would answer it unread
+            var about = (_replyDetail?.Reply?.Target, _replyDetail?.Reply?.Question);
+            if (about != _choicesAbout || !now.SequenceEqual(field))
             {
-                field = now;
+                (field, _choicesAbout) = (now, about);
             }
 
             return field;
         }
     } = [];
+
+    private (string? Target, string? Question) _choicesAbout;
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;

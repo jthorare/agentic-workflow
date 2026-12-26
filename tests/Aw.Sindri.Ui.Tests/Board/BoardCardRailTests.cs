@@ -867,6 +867,69 @@ public sealed class BoardCardRailTests
         Assert.True(choice.IsFocused);
     });
 
+    [Theory]
+    [InlineData(true)]    // the seat names the session by then
+    [InlineData(false)]   // the seat is not read yet
+    public Task A_new_name_for_the_same_agent_opens_no_second_terminal(bool seatRead) => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        Answer("started", "claude-code/snd-2");
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached && !hub.SelectedCard!.IsStarting);
+        _server.CardReplies = seatRead ? Seated("working", "claude-code/snd-2") : FakeSindriApi.NoAgentRead;
+        await hub.LoadReplies(Token);
+
+        _server.SeedBoards(BoardSamples.Board([Running], [], leftBehind: 0, BoardSamples.Github));   // the scan's own name for it
+        await hub.Refresh(_url, Token);
+        await hub.LoadReplies(Token);
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        _ = Assert.Single(_connector.Connected);
+        Assert.Equal(TerminalState.Attached, hub.DetailTerminal.State);
+    });
+
+    [Fact]
+    public Task Another_session_on_the_seat_still_moves_the_rail() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        Answer("started", "claude-code/snd-2");
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached && !hub.SelectedCard!.IsStarting);
+        _server.CardReplies = Seated("working", "claude-code/snd-3");
+        await hub.LoadReplies(Token);
+
+        await Until(window, () => hub.DetailTerminal.Target?.Key == "claude-code/snd-3");
+    });
+
+    [Fact]
+    public async Task The_same_choices_under_a_new_question_are_new_buttons() => await OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.CardReplies = Asking("Keep the branch?");
+        await hub.LoadReplies(Token);
+        Settle(window);
+        var choice = Buttons(panel, "north").Single();
+        _ = choice.Focus(NavigationMethod.Tab);
+
+        _server.CardReplies = Asking("Delete the branch?");
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        Assert.False(choice.IsFocused);
+        Assert.NotSame(choice, Buttons(panel, "north").Single());
+    });
+
+    [Fact]
+    public Task A_started_agent_that_is_not_there_yet_shows_one_line() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        NotThereYet();
+        Answer("started", "claude-code/snd-2");
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Starting && !hub.SelectedCard!.IsStarting);
+        Settle(window);
+
+        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);
+        Assert.False(Named<TextBlock>(panel, "DetailStartLine").IsEffectivelyVisible);
+    });
+
     private static CardReplyDetailView Asking(string question) =>
         FakeSindriApi.NoAgentRead with { Reply = new CardReplyStateView("ready", Route: "question", Question: question, Choices: ["north", "south"]) };
 

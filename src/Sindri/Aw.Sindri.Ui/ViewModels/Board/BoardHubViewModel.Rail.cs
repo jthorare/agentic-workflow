@@ -146,23 +146,6 @@ internal sealed partial class BoardHubViewModel
     private static TerminalTarget BuildRailTarget(BoardCardViewModel card, string session, bool canStream) =>
         BuildPeekTarget(card, canStream) with { Key = session, SocketKind = "tmux" };
 
-    private string? SessionOf(BoardCardViewModel card)
-    {
-        var listed = card.HasLiveChatSession && !string.Equals(card.PrimarySessionId, _neverRan.GetValueOrDefault(card.Id), StringComparison.Ordinal) ? card.PrimarySessionId : null;
-        if (!_woken.TryGetValue(card.Id, out var woken))
-        {
-            return listed;
-        }
-
-        if (string.Equals(card.PrimarySessionId, woken.Before, StringComparison.Ordinal))
-        {
-            return woken.Session;
-        }
-
-        _ = _woken.Remove(card.Id);
-        return listed;
-    }
-
     // a wake that named its session: the rail attaches at once, without waiting for the board's next read
     private void AttachWoken(BoardCardViewModel card, string? session, bool tabAtPress)
     {

@@ -82,6 +82,40 @@ internal sealed partial class BoardHubViewModel
         return true;
     }
 
+    private string? SessionOf(BoardCardViewModel card)
+    {
+        if (Stays(card) is { } shown)
+        {
+            _woken[card.Id] = (shown, card.PrimarySessionId);
+            return shown;
+        }
+
+        var listed = card.HasLiveChatSession && !string.Equals(card.PrimarySessionId, _neverRan.GetValueOrDefault(card.Id), StringComparison.Ordinal) ? card.PrimarySessionId : null;
+        if (!_woken.TryGetValue(card.Id, out var woken))
+        {
+            return listed;
+        }
+
+        if (string.Equals(card.PrimarySessionId, woken.Before, StringComparison.Ordinal))
+        {
+            return woken.Session;
+        }
+
+        _ = _woken.Remove(card.Id);
+        return listed;
+    }
+
+    // the session the rail's terminal is open on, for this card
+    private string? ShownSession(BoardCardViewModel card) =>
+        _detailChatKey?.StartsWith(card.Id + "|", StringComparison.Ordinal) == true ? _detailChatKey[(card.Id.Length + 1)..] : null;
+
+    // why: a board first lists a launch under Sindri's name and later under the agent's own, while the seat keeps the first: the rail
+    // stays on what it shows, and only a seat that names another session moves it
+    private string? Stays(BoardCardViewModel card) =>
+        ShownSession(card) is { } shown && (DetailTerminal.State == TerminalState.Attached || SeatRuns(shown)) ? shown : null;
+
+    private bool SeatRuns(string session) => Seat?.Agent is { } seat && !IsFree(seat.State) && string.Equals(seat.Session, session, StringComparison.Ordinal);
+
     // the rail's key when a read of the seat, not the terminal, ended it: a later read may take that back
     private string? _endedBySeat;
 
@@ -179,9 +213,9 @@ internal sealed partial class BoardHubViewModel
         }
 
         _screenEnded = ended;
-        if (DetailTerminal.State == TerminalState.Attached && SelectedCard is { } shown && string.Equals(shown.StartResult, Labels.CardStartOutcome("started"), StringComparison.Ordinal))
+        if ((DetailTerminal.State == TerminalState.Attached || Awaits) && SelectedCard is { } shown && string.Equals(shown.StartResult, Labels.CardStartOutcome("started"), StringComparison.Ordinal))
         {
-            shown.StartResult = string.Empty;   // the terminal shows the agent, also a resumed one
+            shown.StartResult = string.Empty;   // the terminal shows the agent, or the rail says that it starts
         }
 
         if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
