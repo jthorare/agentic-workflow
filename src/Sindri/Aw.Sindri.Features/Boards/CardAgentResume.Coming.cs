@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -50,5 +51,29 @@ internal sealed partial class CardAgentResume
         // why: only a resume is a start here, so the agent the message was first written to never counts
         var starts = listed.Value.Count(l => l.RequestedAt >= since && l.Resumes is { } last && chain.Contains(last.Value));
         return (starts, Stalled(rows.GetValueOrDefault(launch)));
+    }
+
+    /// <summary>How many of the card's two newest agents ended before a first turn, as at Claude Code's trust question, which only the person answers.</summary>
+    internal async ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var ran = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).Take(2).ToList();
+        var silent = 0;
+        foreach (var row in ran)
+        {
+            if (!await old.Proof.NoConversation(row, cancellationToken).ConfigureAwait(false))
+            {
+                break;
+            }
+
+            silent++;
+        }
+
+        return silent;
     }
 }

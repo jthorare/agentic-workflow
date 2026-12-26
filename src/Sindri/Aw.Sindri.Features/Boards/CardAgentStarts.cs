@@ -73,6 +73,8 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         resume.Spent(launch, since, cancellationToken);
 
     /// <inheritdoc cref="CardAgentResume.Coming"/>
+    internal ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken) => resume.AtTrust(card, cancellationToken);
+
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => resume.Coming(launch, cancellationToken);
 
     /// <summary>

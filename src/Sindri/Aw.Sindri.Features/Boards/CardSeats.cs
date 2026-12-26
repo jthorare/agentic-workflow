@@ -30,10 +30,34 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return seat.Error;
         }
 
-        var waiting = new List<CardWaitingMessage>();
-        foreach (var wake in open.Value.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched))
+        var read = await Held(card, open.Value, Known(seat.Value), cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            var stays = await Stays(wake, Known(seat.Value), cancellationToken).ConfigureAwait(false);
+            return read.Error;
+        }
+
+        var waiting = read.Value;
+        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
+        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
+
+        // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
+        return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
+            ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
+            : listed;
+    }
+
+    private async ValueTask<Result<IReadOnlyList<CardWaitingMessage>>> Held(BoardCardDetail card, IReadOnlyList<CardWake> open, string? live, CancellationToken cancellationToken)
+    {
+        var trust = await resume.AtTrust(card, cancellationToken).ConfigureAwait(false);
+        if (trust.IsError)
+        {
+            return trust.Error;
+        }
+
+        var waiting = new List<CardWaitingMessage>();
+        foreach (var wake in open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched))
+        {
+            var stays = await Stays(wake, live, cancellationToken).ConfigureAwait(false);
             if (stays.IsError)
             {
                 return stays.Error;
@@ -45,16 +69,10 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 continue;
             }
 
-            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
+            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = trust.Value > 0 ? CardWakeSentences.AtTrust : stays.Value });
         }
 
-        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
-        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
-
-        // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
-        return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
-            ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
-            : listed;
+        return Results.Success<IReadOnlyList<CardWaitingMessage>>(waiting);
     }
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues

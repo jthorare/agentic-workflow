@@ -28,6 +28,13 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return "The agent ended three times before it took the message.";
         }
 
+        // why: two agents in a row that never had a turn sit at a question only the person can answer, so no pass starts a third
+        var trust = await starts.AtTrust(card, cancellationToken).ConfigureAwait(false);
+        if (trust.IsError || trust.Value > 1)
+        {
+            return trust.IsError ? trust.Error : string.Empty;
+        }
+
         var told = await starts.Tell(card, Message(card, wake), cancellationToken).ConfigureAwait(false);
         if (told.IsError)
         {
