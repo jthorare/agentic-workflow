@@ -110,6 +110,7 @@ internal static partial class Labels
 
     /// <summary>The line of a card while its Start is in flight.</summary>
     internal const string BoardStartingAgent = "Starting agent…";
+    internal const string BoardTerminalNotConnected = "Not connected yet. Type when the agent's prompt shows.";
 
     /// <summary>The word of a card while its Start is in flight.</summary>
     internal const string BoardStarting = "Starting";

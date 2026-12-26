@@ -35,7 +35,7 @@ internal sealed partial class BoardHubViewModel
     public TerminalViewViewModel DetailTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
 
     // why: while the press is in flight the line about Start says it above
-    private string AwaitedStatus => SelectedCard?.IsStarting == true ? string.Empty : Labels.BoardStartingAgent;
+    private string AwaitedStatus => SelectedCard?.IsStarting == true ? string.Empty : Labels.BoardTerminalNotConnected;
 
     /// <summary>Compact inline status bar text for the side-rail live chat pane.</summary>
     public string DetailChatStatusText =>
@@ -48,9 +48,8 @@ internal sealed partial class BoardHubViewModel
             TerminalState.Attached => SelectedCard?.IsRunChipWaiting == true
                 ? "Connected — type your answer in the terminal"
                 : "Connected — live interactive session",
-            TerminalState.Connecting => "Connecting to live agent session…",
+            TerminalState.Connecting or TerminalState.Starting => Labels.BoardTerminalNotConnected,
             TerminalState.Reconnecting => "Reconnecting agent session…",
-            TerminalState.Starting => "Starting agent session…",
             TerminalState.CantReachSindri => "Cannot reach Sindri terminal stream.",
             TerminalState.TakenOver => "Terminal opened in another view.",
             TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",

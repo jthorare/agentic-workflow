@@ -172,7 +172,7 @@
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
         <!-- No MinHeight here (#6533): a child taller than its row is drawn centred on it, so a 200 px floor drew the terminal over the status line when the header above was tall.
              The terminal takes the room that is left and fits its rows to it. -->
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end focus-bound" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end focus-bound" Classes.unconnected="{Binding !IsAttached}" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
         <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
         <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
                 BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">

@@ -49,6 +49,8 @@ internal sealed partial class BoardHubViewModel
             }
 
             Started(card, body, press, woke.Value);
+            card.FinishStarting();   // the wake answered: the reads below may be slow
+            DetailChatChanged();
             await Refresh(url, cancellationToken).ConfigureAwait(true);
             await LoadReplies(cancellationToken).ConfigureAwait(true);
             return null;
