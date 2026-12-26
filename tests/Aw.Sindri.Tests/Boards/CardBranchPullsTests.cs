@@ -198,21 +198,60 @@ public sealed class CardBranchPullsTests
         Assert.InRange(_forge.Calls.Count, 1, 60);
     }
 
-    [Fact]
-    public async Task A_draft_found_for_a_card_already_in_Drafts_owes_no_move()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(48)]
+    public async Task A_draft_marked_ready_moves_its_card_from_Drafts_to_In_Review_once(int hoursAgo)
     {
         var card = await Card("a", branch: "wf/build/work");
-        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, "Drafts", (await _rig.Row(card)).Version), Token)).Value;
-        var pull = Open("wf/build/work");
+        var pull = Open("wf/build/work", hoursAgo: 1);
         pull.Draft = true;
         await Tick();
-        var asked = _forge.Calls.Count;
+        Assert.Equal("Drafts", (await _rig.Row(card)).Column);
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(hoursAgo));
+        pull.Draft = false;
+
+        await Tick();
+        var version = (await _rig.Row(card)).Version;
+        await Tick();
+
+        Assert.Equal(("In Review", version), ((await _rig.Row(card)).Column, (await _rig.Row(card)).Version));
+    }
+
+    [Fact]
+    public async Task A_draft_found_for_a_card_already_in_Drafts_moves_it_when_it_is_marked_ready()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        await ByHand(card, "Drafts");
+        var pull = Open("wf/build/work", hoursAgo: 48);
+        pull.Draft = true;
+        await Tick();
         pull.Draft = false;
 
         await Tick();
 
-        Assert.Equal(("acme/api#1", "Drafts"), ((await _rig.Row(card)).PrimaryPr, (await _rig.Row(card)).Column));
-        Assert.Equal(asked, _forge.Calls.Count);
+        Assert.Equal(("acme/api#1", "In Review"), ((await _rig.Row(card)).PrimaryPr, (await _rig.Row(card)).Column));
+    }
+
+    [Theory]
+    [InlineData("Backlog")]
+    [InlineData("Backlog", "Drafts")]
+    public async Task A_card_that_a_person_moved_stays_when_its_draft_is_marked_ready(params string[] moves)
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var pull = Open("wf/build/work");
+        pull.Draft = true;
+        await Tick();
+        foreach (var column in moves)
+        {
+            await ByHand(card, column);
+        }
+
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(moves[^1], (await _rig.Row(card)).Column);
     }
 
     [Theory]
@@ -314,6 +353,12 @@ public sealed class CardBranchPullsTests
     {
         _launches.Add(_launch, RepoName.From("api"), Opened);
         _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(_launch)), Token)).Value;
+    }
+
+    private async Task ByHand(BoardCardId card, string column)
+    {
+        using var person = _rig.H.Boards.Human();
+        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, column, (await _rig.Row(card)).Version), Token)).Value;
     }
 
     private async Task Tick(bool dies = false)
