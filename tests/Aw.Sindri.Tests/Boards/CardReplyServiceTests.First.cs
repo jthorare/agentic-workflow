@@ -307,18 +307,27 @@ public sealed partial class CardReplyServiceTests
         var named = await waker.Handle(Wake(Second) with { Repo = "web" }, Token);
 
         Assert.Equal("SND-WAKE-017", refused.Error.Code);
-        if (board is not null)
-        {
-            // why: the card's board names its repo, so the caller's does not replace it
-            Assert.Equal("SND-WAKE-017", named.Error.Code);
-            Assert.Empty(await Items(w));
-            return;
-        }
-
         Assert.False(Kept(refused.Error));
         Assert.Null((await w.Wakes.Find(First, Token)).Value);
         Assert.True(named.IsSuccess, named.IsError ? named.Error.Message : null);
         Assert.Equal((RepoName?)RepoName.From("web"), Assert.Single(await Items(w)).Repo);
+    }
+
+    [Theory]
+    [InlineData("acme/elsewhere#4", null, "web", "web")]
+    [InlineData(null, "acme/elsewhere", "web", "web")]
+    [InlineData("acme/elsewhere#4", "acme/app", "web", "web")]
+    [InlineData("acme/app#4", null, "web", "app")]
+    public async Task A_named_repo_wins_only_over_one_that_is_not_on_this_computer(string? pr, string? board, string named, string repo)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var waker = (await Never.Start(w, pr: pr, boardRepo: board)).Waker();
+
+        var told = await waker.Handle(Wake(First, text: string.Empty) with { Repo = named }, Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal((RepoName?)RepoName.From(repo), Assert.Single(await Items(w)).Repo);
     }
 
     [Fact]
