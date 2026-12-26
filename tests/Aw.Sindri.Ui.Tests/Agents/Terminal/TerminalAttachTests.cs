@@ -120,11 +120,14 @@ public sealed class TerminalAttachTests
     [Fact]
     public async Task A_held_path_stays_through_the_answer_and_the_next_file_until_it_is_dismissed()
     {
-        var (f, socket) = await Live(static _ => Task.CompletedTask, held: true);
-
-        await f.View.Attach([Picture()], Token);
-        _ = f.View.SendKey("1");
-        await f.View.Attach([Picture()], Token);
+        var (f, socket) = await Live(
+            async view =>
+            {
+                await view.Attach([Picture()], Token);
+                _ = view.SendKey("1");
+                await view.Attach([Picture()], Token);
+            },
+            held: true);
 
         Assert.Empty(Pastes(socket));
         Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath + " " + socket.StoredPath, f.View.HeldLine);
@@ -138,8 +141,7 @@ public sealed class TerminalAttachTests
     [Fact]
     public async Task A_held_path_is_not_shown_over_the_next_session_and_is_there_on_the_way_back()
     {
-        var (f, _) = await Live(static _ => Task.CompletedTask, held: true);
-        await f.View.Attach([Picture()], Token);
+        var (f, socket) = await Live(view => view.Attach([Picture()], Token), held: true);
 
         f.View.SwitchTo(TerminalFixture.Lane("qa"));
 
@@ -147,7 +149,7 @@ public sealed class TerminalAttachTests
 
         f.View.SwitchTo(TerminalFixture.Lane("ideas"));
 
-        Assert.Equal(Labels.TerminalFileHeld + "/home/x/.sindri/attachments/crd_1/att_1.png", f.View.HeldLine);
+        Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath, f.View.HeldLine);
     }
 
     [Fact]

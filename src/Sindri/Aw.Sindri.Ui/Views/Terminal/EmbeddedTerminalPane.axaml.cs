@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Aw.Sindri.Ui.Terminal;
@@ -48,9 +49,9 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     // why: the line stays: the person may answer first and paste after
     private void OnCopyHeld(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is TerminalViewViewModel { HasHeldLine: true } view)
+        if (DataContext is TerminalViewViewModel { HasHeldLine: true } view && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            _ = new AvaloniaClipboard(() => TopLevel.GetTopLevel(this)).SetText(view.HeldPaths, CancellationToken.None);
+            _ = clipboard.SetTextAsync(view.HeldPaths);
         }
     }
 
