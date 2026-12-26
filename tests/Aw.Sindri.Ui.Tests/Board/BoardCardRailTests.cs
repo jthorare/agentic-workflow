@@ -850,6 +850,23 @@ public sealed class BoardCardRailTests
         Assert.Equal("Which way now?", hub.ReplyQuestionText);
     });
 
+    [Fact]
+    public async Task A_choice_keeps_the_focus_through_two_equal_reads() => await OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.CardReplies = Asking("Which way?");
+        await hub.LoadReplies(Token);
+        Settle(window);
+        var choice = Buttons(panel, "north").Single();
+        _ = choice.Focus(NavigationMethod.Tab);
+
+        _server.CardReplies = Asking("Which way?");
+        await hub.LoadReplies(Token);
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        Assert.True(choice.IsFocused);
+    });
+
     private static CardReplyDetailView Asking(string question) =>
         FakeSindriApi.NoAgentRead with { Reply = new CardReplyStateView("ready", Route: "question", Question: question, Choices: ["north", "south"]) };
 

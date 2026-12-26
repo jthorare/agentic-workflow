@@ -16,9 +16,22 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyObserved => ReplyObservedText.Length > 0;
 
     /// <summary>One per answer the question takes; empty when it takes any text.</summary>
-    public IReadOnlyList<CardReplyChoice> ReplyChoices => HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
-        ? CardReplyChoice.Of(choices, reply.Recommended, !_replySending)
-        : [];
+    public IReadOnlyList<CardReplyChoice> ReplyChoices
+    {
+        get
+        {
+            var now = HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
+                ? CardReplyChoice.Of(choices, reply.Recommended, !_replySending)
+                : [];
+            // why: the card is read again often, and a new list draws new buttons, which drops the focus a person put on one
+            if (!now.SequenceEqual(field))
+            {
+                field = now;
+            }
+
+            return field;
+        }
+    } = [];
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
