@@ -1,6 +1,10 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,21 +26,87 @@ public sealed partial class CardReplyServiceTests
         var seat = (await first.Seat()).Value;
 
         Assert.Equal(("none", "wake"), (seat.State, seat.Route));
-        Assert.Equal((SindriErrors.LaunchTimedOut.Code, "The agent didn't start in time.", fix), (seat.Refusal?.Code, seat.Refusal?.Detail, seat.Refusal?.Fix));
+        Assert.Null(seat.Refusal);   // why: an app from before this field reads a refusal as "no press"
+        Assert.Equal((SindriErrors.LaunchTimedOut.Code, "tmux did not answer in time.", fix), (seat.LastFailure?.Code, seat.LastFailure?.Detail, seat.LastFailure?.Fix));
     }
 
-    [Fact]
-    public async Task A_start_that_failed_for_another_cause_says_only_that_it_did_not_start()
+    [Theory]
+    [InlineData("SND-LAUNCH-009", "tmux is not installed", "tmux is not installed, or did not run.", "Install tmux, then press Start.")]
+    [InlineData("SND-LAUNCH-009", "The session host is not usable here: tmux not-installed", "tmux is not installed, or did not run.", "Install tmux, then press Start.")]
+    [InlineData("SND-LAUNCH-009", "The session host is not usable here: tmux too-old (3.0; 3.2 or newer is needed)", "tmux is too old. Sindri needs tmux 3.2 or newer.", "Update tmux, then press Start.")]
+    [InlineData("SND-LAUNCH-009", "tmux could not start the session: no space for new pane", "tmux could not start the session.", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-009", "the launcher did not answer within its limit", "The agent didn't start in time.", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-003", "codex is not in the catalog", "The agent's program was not found.", "Install it, then press Start.")]
+    [InlineData("SND-LAUNCH-004", "the Step's worktree could not be created at /tmp/x", "The agent's checkout could not be made.", "Check the repository on this computer, then press Start.")]
+    [InlineData("SND-LAUNCH-001", "the viewer failed", "The agent's terminal window didn't open.", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-011", "launcher.json isn't valid", "Sindri's launcher.json isn't valid.", "Correct the file, then press Start.")]
+    [InlineData("SND-LAUNCH-007", "the launch was interrupted", "Sindri stopped while the agent was starting.", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-010", "codex reached its budget", "The agent's budget for today is used up.", "Start it tomorrow, or raise the budget.")]
+    [InlineData("SND-LAUNCH-024", "secret /home/x/.claude.json", "The agent didn't start (SND-LAUNCH-024).", "Press Start to try again.")]
+    public async Task Each_cause_of_a_failed_start_has_its_own_sentence(string code, string message, string detail, string fix)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w);
-        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
-        first.Views.Launches.Add(TimedOut(Assert.Single(await Requests(w))) with { Message = "tmux is not installed" });
+        var (first, asked) = await OneStart(w);
+        first.Views.Launches.Add(Failed(asked) with { Code = code, Message = message });
 
         var seat = (await first.Seat()).Value;
 
-        Assert.Equal("The agent didn't start.", seat.Refusal?.Detail);
+        Assert.Equal((code, detail, fix), (seat.LastFailure?.Code, seat.LastFailure?.Detail, seat.LastFailure?.Fix));
+    }
+
+    [Theory]
+    [InlineData(false)]   // why: the newer start failed, and a late event on the older row doesn't hide that
+    [InlineData(true)]    // why: the newer start worked, and a late event on the older row doesn't bring its failure back
+    public async Task The_last_start_is_the_one_asked_for_last(bool newerWorked)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, asked) = await OneStart(w);
+        first.Views.Launches.Add(TimedOut(asked));
+        _ = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
+        var again = (await Requests(w))[1];
+        var older = newerWorked ? TimedOut(asked) : Running(asked) with { Ended = new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch.AddHours(1)) };
+        var newer = newerWorked ? Running(again) with { Ended = new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch.AddHours(1)) } : TimedOut(again);
+        first.Views.Launches[^1] = older with { Sequence = 9 };
+        first.Views.Launches.Add(newer with { RequestedAt = older.RequestedAt.AddMinutes(1), Sequence = 6 });
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal(newerWorked, seat.LastFailure is null);
+    }
+
+    [Fact]
+    public async Task A_workflows_later_launch_on_the_card_clears_the_reason()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, asked) = await OneStart(w);
+        var failed = TimedOut(asked);
+        first.Views.Launches.Add(failed);
+        first.Views.Runs.Add(FinishedRun());
+        first.Views.Launches.Add(Running(asked) with { Id = _other, RequestedAt = failed.RequestedAt.AddMinutes(1), Step = new LaunchStep { Run = "nightly@3:1" } });
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Null(seat.LastFailure);
+    }
+
+    [Theory]
+    [InlineData(1, 3, true)]
+    [InlineData(0, 3, false)]     // why: a person who quits the agent leaves it with 0
+    [InlineData(1, 600, false)]   // why: an agent that worked for a while did not end at once
+    public async Task An_agent_that_ended_at_once_is_said(int exit, int afterSeconds, bool said)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, asked) = await OneStart(w);
+        var began = Running(asked);
+        first.Views.Launches.Add(began with { OutcomeAt = KnownInstants.Epoch, Ended = new LaunchEnd(SessionEndReason.Exit, exit, KnownInstants.Epoch.AddSeconds(afterSeconds)) });
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal(said ? "The agent ended at once." : null, seat.LastFailure?.Detail);
     }
 
     [Fact]
@@ -44,16 +114,15 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w);
-        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
-        first.Views.Launches.Add(TimedOut(Assert.Single(await Requests(w))));
+        var (first, asked) = await OneStart(w);
+        first.Views.Launches.Add(TimedOut(asked));
         _ = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
-        var asked = (await Requests(w))[1];
-        first.Views.Launches.Add(Running(asked) with { Sequence = 9 });
+        var again = (await Requests(w))[1];
+        first.Views.Launches.Add(Running(again) with { RequestedAt = TimedOut(asked).RequestedAt.AddMinutes(1), Sequence = 9 });
 
         var seat = (await first.Seat()).Value;
 
-        Assert.Null(seat.Refusal);
+        Assert.Null(seat.LastFailure);
     }
 
     [Fact]
@@ -69,6 +138,19 @@ public sealed partial class CardReplyServiceTests
 
         _ = Assert.Single(await Requests(w));
         Assert.Equal(one.Value.Launch, two.Value.Launch);
+    }
+
+    private static readonly LaunchId _other = LaunchId.From("LCH-99999999999999999999999999999999");
+
+    private static WorkflowRunRow FinishedRun() => new(
+        WorkflowRunId.From("nightly@3:1"), WorkflowId.From("WF-00000000000000000000000000000001"), 3, """{"kind":"manual","payload":{"cardId":"crd-1"}}""", "succeeded",
+        Error: null, KnownInstants.Epoch, EndedAt: KnownInstants.Epoch, LastNodeId: null, ItemId: A.FirstItemId, Sequence: 1);
+
+    private static async Task<(Never First, ItemOpenRequested Asked)> OneStart(World w)
+    {
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        return (first, Assert.Single(await Requests(w)));
     }
 
     private static LaunchRow TimedOut(ItemOpenRequested asked) =>

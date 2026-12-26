@@ -732,6 +732,8 @@ static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.CardAgentSeat.Session.get -> string?
 Aw.Sindri.Core.Boards.CardAgentSeat.Session.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.LastFailure.get -> Aw.Sindri.Core.Boards.CardSeatRefusal?
+Aw.Sindri.Core.Boards.CardAgentSeat.LastFailure.init -> void
 Aw.Sindri.Core.Events.ItemOpenRequested.Brief.get -> string?
 Aw.Sindri.Core.Events.ItemOpenRequested.Brief.init -> void
 static Aw.Sindri.Core.Launch.LaunchFolders.Branch(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
