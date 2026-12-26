@@ -59,6 +59,9 @@ public sealed class LedgerGraphLaunchRunsTests : GraphLaunchRunsContract
         Assert.Null((await subject.RunOf(A.FirstLaunchId, Token)).Value);
     }
 
+    protected override ValueTask Tie(IGraphLaunchRuns subject, LaunchId launch, Core.Ids.BoardCardId? card) =>
+        Append(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Open, _agent, "default") { Card = card }, $"{EventTypes.ItemOpenRequested}:{launch.Value}");
+
     protected override ValueTask Converse(IGraphLaunchRuns subject, LaunchId launch, string session) =>
         Append(EventTypes.LaunchStarted, Started(launch) with { SessionId = Core.Ids.SessionId.From(session) }, $"launch.outcome:{launch.Value}");
 

@@ -88,6 +88,9 @@
     <AwBannedSymbolsAll Condition="'$(AwIsTestProject)' != 'true' and '$(AwIsAnalyzerProject)' != 'true'">true</AwBannedSymbolsAll>
     <AwBannedSymbolsNonHost Condition="'$(AwBannedSymbolsAll)' == 'true' and '$(AwIsHostProject)' != 'true'">true</AwBannedSymbolsNonHost>
     <AwBannedSymbolsTests Condition="'$(AwIsTestProject)' == 'true'">true</AwBannedSymbolsTests>
+    <!-- Workflow code and the helpers it calls run on Temporal's workflow scheduler. ARCH-WF-001 reads only [Workflow] types, so
+         BannedSymbols.Workflows.txt makes the calls that no file of Aw.Sindri.Workflows has a use for build errors there. -->
+    <AwBannedSymbolsWorkflows Condition="'$(MSBuildProjectName)' == 'Aw.Sindri.Workflows'">true</AwBannedSymbolsWorkflows>
   </PropertyGroup>
 
   <!-- Test projects (*.Tests, and the *.Testing fakes, builders and contract bases) live under tests/. Their
@@ -108,6 +111,10 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AwBannedSymbolsTests)' == 'true'">
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Tests.txt" Link="BannedSymbols.Tests.txt" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AwBannedSymbolsWorkflows)' == 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Workflows.txt" Link="BannedSymbols.Workflows.txt" />
   </ItemGroup>
 
   <!-- CA1502 (cyclomatic complexity) reads its limit from here. -->

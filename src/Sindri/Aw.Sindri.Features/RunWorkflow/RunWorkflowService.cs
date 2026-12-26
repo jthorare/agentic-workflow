@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// and a payload that is not a JSON object (SND-GRAPH-106), and a loop (SND-GRAPH-109: the caller's session was launched by a run of this same workflow), then asks <see cref="IGraphRunStarter"/>, which starts, queues or skips by the workflow's concurrency.
 /// A request that names a saved revision (#3691) runs that one once instead, and the active revision stays: the workflow must still have an active revision, the named one must exist
 /// (SND-GRAPH-008) and pass the activation checks (their findings, SND-GRAPH-002, as activate refuses them). The run's id and row carry the revision it ran.
-/// A run an agent session starts takes the board card of the run that launched the session (boards spec REQ-9), so hands-off refuses and cancels it too; when that run can't be read, nothing starts.
+/// A run an agent session starts takes the board card of the run that launched the session (boards spec REQ-9), or the card whose own agent the session is, so hands-off refuses and cancels it too; when that run or card can't be read, nothing starts.
 /// A request with a <see cref="RunWorkflowRequest.RequestId"/> (workflow_call, issue 6774) starts at most one run per caller and id: the caller's earlier run of the id is answered again, whatever the workflow
 /// became since, and another workflow or other inputs under that id are SND-GRAPH-147. Its inputs must be what the revision declares (SND-GRAPH-148), and its trigger keeps the id.
 /// </summary>
@@ -30,7 +30,7 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// <param name="callers">The caller; its launch is the session the guard looks up.</param>
 /// <param name="clock">The start time a schedule trigger's fields are read from on a hand start.</param>
 /// <param name="checker">The activation checks a named revision must pass (#3691).</param>
-internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IGraphLaunchRuns launches, ICallerContextAccessor callers, TimeProvider clock, IWorkflowChecker checker)
+internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, IGraphLaunchRuns launches, ICallerContextAccessor callers, TimeProvider clock, IWorkflowChecker checker)
     : IService<RunWorkflowRequest, RunWorkflowResponse>
 {
     private const int Page = 200;
@@ -53,10 +53,10 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             return payload.Error;
         }
 
-        var launching = await Launching(request.Slug, cancellationToken).ConfigureAwait(false);
-        if (launching.IsError)
+        var from = await From(request.Slug, cancellationToken).ConfigureAwait(false);
+        if (from.IsError)
         {
-            return launching.Error;
+            return from.Error;
         }
 
         var found = await Find(request.Slug, cancellationToken).ConfigureAwait(false);
@@ -82,13 +82,13 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
             return revision.Error;
         }
 
-        return await Begin(request, new Picked(record, revision.Value, payload.Value, launching.Value), cancellationToken).ConfigureAwait(false);
+        return await Begin(request, new Picked(record, revision.Value, payload.Value, from.Value), cancellationToken).ConfigureAwait(false);
     }
 
     // why: a workflow_call's inputs are checked against the revision that runs, its id is kept in the trigger, and its answer names the node whose output is the result (issue 6774)
     private async ValueTask<Result<RunWorkflowResponse>> Begin(RunWorkflowRequest request, Picked picked, CancellationToken cancellationToken)
     {
-        var (record, revision, payload, launching) = picked;
+        var (record, revision, payload, from) = picked;
         if (WorkflowCalls.Refusal(request, revision.Spec, payload) is { } wrong)
         {
             return wrong;
@@ -96,7 +96,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
 
         var trigger = ManualTrigger.Build(revision, payload, request.By, clock.GetUtcNow());
         WorkflowCalls.Mark(request, trigger, callers.Current?.Repo);
-        var started = await Start(new Trigger(record, revision, trigger, launching), cancellationToken).ConfigureAwait(false);
+        var started = await Start(new Trigger(record, revision, trigger, from), cancellationToken).ConfigureAwait(false);
         return request.RequestId is null || started.IsError ? started : started.Value with { ResultNode = revision.Spec.SingleResult() };
     }
 
@@ -200,21 +200,9 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
     }
 
-    // The run whose agent session asks, or null when no graph run launched the caller (the owner, the Mate, a service, a click launch); a run of this same workflow is refused.
-    private async ValueTask<Result<WorkflowRunId?>> Launching(WorkflowSlug slug, CancellationToken cancellationToken)
-    {
-        if (callers.Current is { IsMate: true } || callers.Current?.Launch is not { } launch)
-        {
-            return (WorkflowRunId?)null;
-        }
-
-        var parent = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
-        return parent.IsSuccess && WorkflowLoopRule.Decide(parent.Value, slug) is { } loop ? loop : parent;
-    }
-
     private async ValueTask<Result<string>> Json(Trigger trigger, CancellationToken cancellationToken)
     {
-        if (trigger.Launching is { } launching)
+        if (trigger.From.Run is { } launching)
         {
             var parent = await runs.Get(launching, cancellationToken).ConfigureAwait(false);
             if (parent.IsError)
@@ -222,12 +210,21 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
                 return parent.Error;   // why: without that run's row nobody knows whether a hands-off card holds the new run
             }
 
-            if (CardBoundRun.CardOf(parent.Value.Trigger) is { } own && CardBoundRun.CardOf(trigger.Json.ToJsonString()) is { } asked && asked != own)
+            if (CardBoundRun.CardOf(parent.Value.Trigger) is { } own && AnotherCard(trigger.Json, own) is { } refused)
             {
-                return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot start a run for another card ({asked.Value}).");
+                return refused;
             }
 
             CardBoundRun.Inherit(trigger.Json, parent.Value);
+        }
+        else if (trigger.From.Card is { } card)
+        {
+            if (AnotherCard(trigger.Json, card) is { } refused)
+            {
+                return refused;
+            }
+
+            CardBoundRun.Bind(trigger.Json, card);
         }
 
         return trigger.Json.ToJsonString();
@@ -282,7 +279,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         _ => GraphConcurrency.OnePerWorkflow,
     };
 
-    private sealed record Picked(WorkflowRecord Record, WorkflowRevision Revision, JsonObject? Payload, WorkflowRunId? Launching);
+    private sealed record Picked(WorkflowRecord Record, WorkflowRevision Revision, JsonObject? Payload, Origin From);
 
-    private sealed record Trigger(WorkflowRecord Record, WorkflowRevision Revision, JsonObject Json, WorkflowRunId? Launching);
+    private sealed record Trigger(WorkflowRecord Record, WorkflowRevision Revision, JsonObject Json, Origin From);
 }

@@ -18,7 +18,7 @@ internal sealed class TerminalSheet(Func<IWallTerminal> open) : ObservableObject
     public Control? View => _terminal?.View;
 
     /// <inheritdoc />
-    public Control? Tools { get; private set; }
+    public object? Tools { get; private set; }
 
     /// <inheritdoc />
     public void Shown(bool on)
