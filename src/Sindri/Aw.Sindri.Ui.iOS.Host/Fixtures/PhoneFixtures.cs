@@ -45,6 +45,7 @@ internal static class PhoneFixtures
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8d-card-terminal"] = static () => CardTerminal("Retry the order export when the bucket is slow"),
+        ["8e-card-terminal-80"] = static () => CardTerminal("Retry the order export when the bucket is slow", columns: 80),
         ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
@@ -130,12 +131,12 @@ internal static class PhoneFixtures
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk");
 
     // A card's terminal, over the tabs.
-    private static HomeViewModel CardTerminal(string title)
+    private static HomeViewModel CardTerminal(string title, int columns = 40)
     {
         Action<PhonePage>? show = null;
         var home = Home(LinkState.Connected(7415), shows: s => show = s);
         // why: the home screen hands its way to show a page to the pages as it is made, above
-        show!(WallFixtures.Sheet(title));
+        show!(WallFixtures.Sheet(title, columns));
         return home;
     }
 
