@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -8,6 +10,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Board;
 
@@ -21,6 +24,8 @@ public sealed class BoardCardRailHeightTests : FrameHost
     private const string Ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
     private const string Screen = """{"t":"frame","seq":1,"rows":["> "],"cursor":{"x":2,"y":0},"w":60,"h":1,"alt":0,"inMode":0,"dead":0,"back":0,"hist":0}""";
     private const int Steps = 17;
+    private static readonly bool[] _openThenShut = [true, false];
+    private static readonly Vector _down = new(0, 20);
 
     /// <summary>The card's newest run.</summary>
     public enum Run
@@ -106,6 +111,112 @@ public sealed class BoardCardRailHeightTests : FrameHost
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task A_click_on_steps_leaves_the_keys_in_the_terminal() => OnCard(Run.Finished, agent: true, 1280, 800, async (window, shell, panel) =>
+    {
+        Click(window, panel.ChatTerminal);
+        var toggle = Named<Button>(panel, "DetailRunStepsToggle");
+        foreach (var open in _openThenShut)
+        {
+            Click(window, toggle);
+
+            Assert.Equal(open, shell.Board.SelectedCard!.StepsOpen);
+            Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+            await TypesAtTheAgent(window, open);
+        }
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.Space)]
+    [InlineData(PhysicalKey.Enter)]
+    public Task Steps_pressed_from_the_keyboard_keeps_the_focus(PhysicalKey key) => OnCard(Run.Finished, agent: true, 1280, 800, (window, shell, panel) =>
+    {
+        var toggle = Named<Button>(panel, "DetailRunStepsToggle");
+        Click(window, panel.ChatTerminal);
+        _ = toggle.Focus(NavigationMethod.Tab);
+        foreach (var open in _openThenShut)
+        {
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            Settle(window);
+
+            Assert.Equal(open, shell.Board.SelectedCard!.StepsOpen);
+            Assert.True(toggle.IsFocused);
+        }
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Another_card_or_another_run_starts_the_boxes_at_the_top() => OnCards([Failed("crd_1"), Failed("crd_2")], agent: false, 1280, 800, (window, shell, panel) =>
+    {
+        OpenSteps(window, panel);
+        _ = Choose(window, shell, "crd_2");
+        OpenSteps(window, panel);
+        var card = Choose(window, shell, "crd_1");
+        ScrollViewer[] boxes = [Named<ScrollViewer>(panel, "DetailStopScroll"), Named<ScrollViewer>(panel, "DetailRunStepsScroll")];
+
+        // news of the same run keeps the place
+        ScrollDown(window, boxes);
+        card.Update(Failed("crd_1") with { Worktrees = ["round"] });
+        Settle(window);
+        Assert.All(boxes, static box => Assert.Equal(_down, box.Offset));
+
+        var next = Failed("crd_1");
+        card.Update(next with { LatestRun = next.LatestRun! with { RunId = "card-plan-build@1:2" } });
+        Settle(window);
+        Assert.All(boxes, static box => Assert.Equal(default, box.Offset));
+
+        ScrollDown(window, boxes);
+        _ = Choose(window, shell, "crd_2");
+        Assert.All(boxes, static box => Assert.Equal(default, box.Offset));
+        return Task.CompletedTask;
+    });
+
+    private static BoardCardViewModel Choose(Window window, ShellViewModel shell, string id)
+    {
+        shell.Board.SelectCard(shell.Board.Columns.SelectMany(static c => c.Cards).Single(c => string.Equals(c.Id, id, StringComparison.Ordinal)));
+        Settle(window);
+        return shell.Board.SelectedCard!;
+    }
+
+    private static void OpenSteps(Window window, BoardCardDetailPanel panel)
+    {
+        Named<Button>(panel, "DetailRunStepsToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+    }
+
+    private static void ScrollDown(Window window, ScrollViewer[] boxes)
+    {
+        foreach (var box in boxes)
+        {
+            box.Offset = _down;
+        }
+
+        Settle(window);
+    }
+
+    private static BoardCardView Failed(string id) =>
+        BoardSamples.Card(id, "To Do", "Plan the route for the morning delivery round and print the list", sessions: 0) with { LatestRun = Summary(Run.Failed) };
+
+    // what is typed reaches the agent
+    private async Task TypesAtTheAgent(Window window, bool open)
+    {
+        var text = open ? "q" : "w";
+        var sent = _connector.Sent.Count;
+        window.KeyPressQwerty(open ? PhysicalKey.Q : PhysicalKey.W, RawInputModifiers.None);
+        window.KeyTextInput(text);
+        await Until(window, () => _connector.Sent.Skip(sent).Any(m => m.Contains("\"" + text + "\"", StringComparison.Ordinal)));
+    }
+
+    private static void Click(Window window, Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+    }
+
     private static Control TerminalOf(BoardCardDetailPanel panel, bool agent) =>
         agent ? panel.ChatTerminal : Named<Border>(panel, "DetailRailEmpty");
 
@@ -156,16 +267,20 @@ public sealed class BoardCardRailHeightTests : FrameHost
             CompletedSteps: current - 1, TotalSteps: Steps, Steps: steps);
     }
 
-    private Task OnCard(Run run, bool agent, int width, int height, Func<Window, ShellViewModel, BoardCardDetailPanel, Task> body) => OnUi(async () =>
+    private Task OnCard(Run run, bool agent, int width, int height, Func<Window, ShellViewModel, BoardCardDetailPanel, Task> body) =>
+        OnCards([Card(run, agent)], agent, width, height, body);
+
+    // the first card is the chosen one
+    private Task OnCards(BoardCardView[] cards, bool agent, int width, int height, Func<Window, ShellViewModel, BoardCardDetailPanel, Task> body) => OnUi(async () =>
     {
         Terminal = _connector;
-        Server.SeedBoards(BoardSamples.Board([Card(run, agent)], [], leftBehind: 0, BoardSamples.Github));
+        Server.SeedBoards(BoardSamples.Board(cards, [], leftBehind: 0, BoardSamples.Github));
         Server.CardReplies = FakeSindriApi.NoAgentRead;
         var (window, shell) = await Connected(width: width, height: height);
         _ = shell.OpenBoard();
         await shell.Board.CatchUp;
         Settle(window);
-        shell.Board.SelectCard(shell.Board.Columns.SelectMany(static c => c.Cards).Single());
+        shell.Board.SelectCard(shell.Board.Columns.SelectMany(static c => c.Cards).Single(c => string.Equals(c.Id, cards[0].Card.Id, StringComparison.Ordinal)));
         await shell.Board.LoadReplies(Token);
         await Until(window, () => window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Any(static p => p.IsEffectivelyVisible));
         if (agent)

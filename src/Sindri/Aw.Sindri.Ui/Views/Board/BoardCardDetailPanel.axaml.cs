@@ -22,6 +22,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
         DetailChatTerminal.AddHandler(PointerPressedEvent, (_, _) => _ = DetailChatTerminal.Focus(NavigationMethod.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
         DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
+        KeepTerminalKeys(DetailRunStepsToggle);
     }
 
     private void OnRail(object? sender, RoutedEventArgs e) => _ = PressRail(sender as Button);

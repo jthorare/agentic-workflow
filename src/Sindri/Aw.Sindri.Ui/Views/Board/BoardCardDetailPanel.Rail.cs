@@ -35,6 +35,20 @@ internal sealed partial class BoardCardDetailPanel
         _watched = null;
     }
 
+    // why: a click moves the focus off the terminal, and the next letters would be the app's shortcuts. A button pressed from the keyboard keeps it
+    private void KeepTerminalKeys(Control control)
+    {
+        var held = false;
+        control.AddHandler(PointerPressedEvent, (_, _) => held = DetailChatTerminal.IsKeyboardFocusWithin, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.AddHandler(PointerReleasedEvent, (_, _) =>
+        {
+            if (held)
+            {
+                _ = DetailChatTerminal.Focus(NavigationMethod.Pointer);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
     private void OnFocusMoved(object? sender, RoutedEventArgs e)
     {
         if (e.Source is IInputElement held && !ReferenceEquals(held, DetailChatTerminal))
@@ -61,6 +75,8 @@ internal sealed partial class BoardCardDetailPanel
             hub.RailRefused += OnRailRefused;
             hub.PropertyChanged += OnHubChanged;
         }
+
+        FollowRunBoxes();
     }
 
     // the terminal shows only after this layout pass, so the focus is asked for once it did
@@ -106,6 +122,7 @@ internal sealed partial class BoardCardDetailPanel
         {
             _offerKeys = true;
             _openedFrom = Focused;
+            FollowRunBoxes();
             return;
         }
 

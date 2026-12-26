@@ -51,8 +51,8 @@
 
           <SelectableTextBlock x:Name="DetailOutcome" Classes="caption" Text="{Binding OutcomeText}" IsVisible="{Binding HasOutcomeText}" TextWrapping="Wrap" />
           <!-- a long reason scrolls here, so it never takes the terminal's height (issue 6809) -->
-          <ScrollViewer MaxHeight="76" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStopDetail}">
-            <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" TextWrapping="Wrap" />
+          <ScrollViewer x:Name="DetailStopScroll" MaxHeight="76" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStopDetail}">
+            <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" TextWrapping="Wrap" Margin="0,0,10,0" />
           </ScrollViewer>
 
           <!-- A failed run: finish the cut-off step on its saved branch, or start it over -->
@@ -76,7 +76,7 @@
                            Text="{Binding RunActivityText}" IsVisible="{Binding HasRunActivity}" VerticalAlignment="Center" />
               </Grid>
               <ScrollViewer x:Name="DetailRunStepsScroll" MaxHeight="96" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="DetailRunSteps" ItemsSource="{Binding ShownRunSteps}">
+                <ItemsControl x:Name="DetailRunSteps" ItemsSource="{Binding ShownRunSteps}" Margin="0,0,10,0">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
