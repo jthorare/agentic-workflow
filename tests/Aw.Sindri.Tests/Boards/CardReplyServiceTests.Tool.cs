@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
@@ -14,6 +15,11 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     private static readonly LaunchId _second = LaunchId.From("LCH-" + new string('6', 32));
+
+    // the id of the first run StepSeat keeps
+    private const string AskingRun = "stage-in-review@1:1";
+
+    private static LaunchRow OfRun(LaunchRow row) => OfStep(row) with { Step = new LaunchStep { Run = AskingRun } };
 
     private static string Asked(LaunchId by) => $$$"""{"kind":"manual","payload":{"cardId":"crd-1"},"sindriAskedBy":"{{{by.Value}}}"}""";
 
@@ -73,9 +79,9 @@ public sealed partial class CardReplyServiceTests
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         first.Cards.Actor = "service:boards";
         _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(asked.Launch)), Token);
-        first.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From("stage-in-review-v1-1"), WorkflowId.From("WF-00000000000000000000000000000003"), 1,
+        first.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From(AskingRun), WorkflowId.From("WF-00000000000000000000000000000003"), 1,
             Asked(asked.Launch), "running", Error: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, LastNodeId: null, ItemId: null, Sequence: 1));
-        first.Views.Launches.Add(OfStep(Running(asked) with { SessionId = SessionId.From(Third) }));
+        first.Views.Launches.Add(OfRun(Running(asked) with { SessionId = SessionId.From(Third) }));
 
         var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
 
@@ -111,9 +117,9 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = own.Launch, Item = own.Item });
         var launcher = new FakeLauncher();
         _ = await StepSeat(w, first, launcher);
-        first.Views.Launches.Add(OfStep(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
+        first.Views.Launches.Add(OfRun(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
         var by = asked ? ",\"sindriAskedBy\":\"" + _step.Value + "\"" : string.Empty;
-        var caller = "{\"payload\":{\"cardId\":\"crd-1\"},\"parentRun\":\"stage-in-review-v1-1\"" + by + "}";
+        var caller = "{\"payload\":{\"cardId\":\"crd-1\"},\"parentRun\":\"" + AskingRun + "\"" + by + "}";
         var child = await StepSeat(w, first, launcher, sequence: 2, trigger: caller);
 
         var claimed = await child.Claim(_second);
