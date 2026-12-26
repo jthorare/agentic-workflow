@@ -106,7 +106,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     public void SindriTypes(LaunchId launch, string line)
     {
         _ = Directory.CreateDirectory(options.LaunchesDirectory);
-        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), System.Text.Encoding.UTF8.GetBytes(line));
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), Encoding.UTF8.GetBytes(line));
     }
 
     public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? PromptedAt(launch);

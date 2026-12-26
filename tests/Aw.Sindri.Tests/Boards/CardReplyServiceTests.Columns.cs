@@ -44,6 +44,19 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(Line42, w.Files.SindriLines[0].Line);
     }
 
+    [Fact]
+    public async Task A_line_waits_while_the_agent_asks_the_person_to_pick()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await Running(w, card, columns, turnEnded: true);
+        w.Terminal.Next = CardReplySend.Asking;
+
+        var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+
+        Assert.Equal("queued", sent.Value.Outcome);
+    }
+
     [Theory]
     [InlineData("left")]
     [InlineData("entered again")]
