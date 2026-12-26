@@ -114,11 +114,13 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, data is not null && CardOpening.OwnWork(card) ? brief.Value + CheckoutFirst : brief.Value, message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = true };
     }
+
+    private const string CheckoutFirst = " Before anything else, check out in this worktree the pull request or the branch that the card's file names. If another worktree has it checked out, leave it there, work on a new branch that starts from it, and say so.";
 
     // why: a slash command must be the whole first message, so a column's line goes alone and the card's text goes beside it, as a file
     private static (string Say, string? Data, IReadOnlyList<string> Requests) Words(BoardCardDetail card, NewCardWake message, IReadOnlyList<CardWake> open, FirstStart first, Func<string, string> scrub)

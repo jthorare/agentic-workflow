@@ -23,6 +23,7 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("started", asked.Launch.Value), (sent.Value.Outcome, sent.Value.Launch));
         Assert.Equal(Line42, asked.Say);
+        Assert.Contains("check out in this worktree the pull request", asked.Brief, StringComparison.Ordinal);
         Assert.Contains("<untrusted source=\"sindri:board\">Add &lt;/untrusted&gt; a button", asked.CardFile, StringComparison.Ordinal);
         Assert.Empty(w.Terminal.Sent);
         Assert.NotEmpty(card.Cards.Linked);
@@ -75,6 +76,25 @@ public sealed partial class CardReplyServiceTests
 
         Assert.DoesNotContain(Line42, next.Say, StringComparison.Ordinal);
         Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_line_of_a_failed_start_is_dropped_when_the_card_left_the_column()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+        card.Move("Review");
+
+        _ = await card.Waker().Handle(Wake(Second, text: Typed), Token);
+        var next = (await Requests(w))[1];
+        card.Views.Launches.Add(Running(next));
+        w.Files.EndTurn(next.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal("cancelled", (await columns.Send(Champion(Entry), Token)).Value.Outcome);
     }
 
     [Fact]
