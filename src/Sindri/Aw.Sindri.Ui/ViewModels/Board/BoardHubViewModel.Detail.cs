@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -30,9 +31,20 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
+            field?.PropertyChanged -= OnSelectedNote;
             Set(ref field, value);
+            value?.PropertyChanged += OnSelectedNote;
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
             FollowDecision();
+        }
+    }
+
+    // why: the rail shows one reason, so it steps back when the open card gets a note of a newer press, and returns when the note goes
+    private void OnSelectedNote(object? sender, PropertyChangedEventArgs change)
+    {
+        if (string.Equals(change.PropertyName, nameof(BoardCardViewModel.HasNote), StringComparison.Ordinal))
+        {
+            RailChanged();
         }
     }
 
