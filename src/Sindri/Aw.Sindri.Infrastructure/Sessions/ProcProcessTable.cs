@@ -18,8 +18,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="clock">Ages what is remembered about a process.</param>
 internal sealed class ProcProcessTable(string root, int ownUid, TimeProvider clock) : IProcessTable
 {
-    // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
-    private const int FdLimit = 256;
+    // A busy process holds hundreds of descriptors, and the one that is looked for may be the last (500 in a full test run, 2026-12-26).
+    private const int FdLimit = 4096;
 
     private static readonly TimeSpan _remembered = TimeSpan.FromSeconds(30);
 
