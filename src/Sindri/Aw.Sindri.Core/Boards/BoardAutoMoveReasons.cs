@@ -45,6 +45,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The card got its pull request and the board's Auto-move is off (issue 6750): unlike <see cref="AutoMoveOff"/> the card says so.</summary>
     public const string PullRequestOpen = "pull-request-open";
 
+    /// <summary>The card got a pull request that was already old when it was found (issue 6750): Sindri moves no card for it.</summary>
+    public const string PullRequestOld = "pull-request-old";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
@@ -59,6 +62,7 @@ public static class BoardAutoMoveReasons
         NotDone => "Auto-move left this card here: its workflow ended without doing the work. Open the run for why.",
         BindingChanged => "Auto-move left this card here: the column's workflow binding changed while its workflow ran.",
         PullRequestOpen => $"Its pull request is open. Auto-move is off for this board, so this card didn't go to {column}.",
+        PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,
     };

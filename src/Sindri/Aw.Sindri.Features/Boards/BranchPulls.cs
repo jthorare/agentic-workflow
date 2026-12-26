@@ -12,8 +12,12 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="repos">The 'owner/name' of each profile repo.</param>
 /// <param name="forges">The forge repository of a checkout.</param>
 /// <param name="pulls">The forge.</param>
-internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullRequests pulls)
+/// <param name="time">Says how old a pull request is.</param>
+internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullRequests pulls, TimeProvider time)
 {
+    // why: an update of Sindri finds the pull requests of old cards too, and must not move them or start a column's workflow
+    private static readonly TimeSpan _moves = TimeSpan.FromHours(24);
+
     /// <summary>Finds the branch's open pull request.</summary>
     /// <param name="branch">The branch.</param>
     /// <param name="cancellationToken">Cancels the calls.</param>
@@ -58,7 +62,7 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
 
         var repo = forge.Owner + "/" + forge.Name;
         return view.Value.State == PullState.Open && WorktreeTrackingRules.IsBranchHead(repo, view.Value.HeadRepo, view.Value.HeadRef, branch.Repo, branch.Branch)
-            ? new CardPull(BoardPr.Format(repo, open.Number), view.Value.Draft, "branch " + branch.Branch)
+            ? new CardPull(BoardPr.Format(repo, open.Number), view.Value.Draft, CardPull.OfBranch + branch.Branch) { Old = view.Value.OpenedAt is not { } at || time.GetUtcNow() - at > _moves }
             : Results.Success<CardPull?>(value: null);
     }
 

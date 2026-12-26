@@ -1,13 +1,14 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Finds the pull request of each card's branch and shows it on the card (issue 6750), on every 'board-pr-sweep' tick: the one an agent opened by hand. A card that has a pull request, is done,
+/// Finds the pull request of each card's branch and shows it on the card (issue 6750), on every 'board-pr-sweep' tick: the one an agent opened by hand. A card that has a pull request (unless its move is still owed), is done,
 /// removed or hands-off is not asked about. A card whose workflow still runs is left to that run.
 /// </summary>
 /// <param name="views">The boards, cards and runs.</param>
@@ -55,9 +56,10 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         var open = boards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id.Value, StringComparer.Ordinal);
         var waiting = new List<(BoardCardRow Card, string? Repo)>();
-        foreach (var card in cards.Value.Where(static c => c is { Removed: false, Archived: false, HandsOff: false, PrimaryPr: null }))
+        foreach (var card in cards.Value.Where(static c => c is { Removed: false, Archived: false, HandsOff: false }))
         {
             if (open.TryGetValue(card.Board.Value, out var board) && !BoardDoneColumn.Finished(card.Column, board.Columns)
+                && (card.PrimaryPr is null || BeforeReview(card.Column, board.Columns))
                 && !runs.Value.Of(card.Id.Value).Any(static r => RunWords.IsActive(r.Status)))
             {
                 waiting.Add((card, board.Repo));
@@ -67,9 +69,33 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
         return waiting;
     }
 
+    // only there can a move still be owed
+    private static bool BeforeReview(string column, IReadOnlyList<string> columns) =>
+        columns.TakeWhile(static c => !string.Equals(c, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
+
+    // the branches to ask about: all of them for a card without a pull request, else only the one whose link still owes a move
+    private async ValueTask<Result<IReadOnlyList<CardBranch>>> Asked(BoardCardRow card, CancellationToken cancellationToken)
+    {
+        if (card.PrimaryPr is not { } pr)
+        {
+            return await branches.Of(card, cancellationToken).ConfigureAwait(false);
+        }
+
+        var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        var from = CardPullShown.Owed(history.Value, pr);
+        return Results.Success<IReadOnlyList<CardBranch>>(from is not null && from.StartsWith(CardPull.OfBranch, StringComparison.Ordinal) && BoardPr.TryParse(pr, out var repo, out _)
+            ? [new CardBranch(repo, from[CardPull.OfBranch.Length..])]
+            : []);
+    }
+
     private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, CancellationToken cancellationToken)
     {
-        var named = await branches.Of(card, cancellationToken).ConfigureAwait(false);
+        var named = await Asked(card, cancellationToken).ConfigureAwait(false);
         if (named.IsError)
         {
             return named.Error;
@@ -78,28 +104,30 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
         foreach (var branch in named.Value.Where(b => boardRepo is null || string.Equals(b.Repo, boardRepo, StringComparison.OrdinalIgnoreCase)))
         {
             var found = await finder.Of(branch, cancellationToken).ConfigureAwait(false);
-            if (found.IsError || found.Value is not { } pull)
+            if (found.IsError)
             {
-                if (found.IsError)
-                {
-                    return found.Error;
-                }
-
-                continue;
+                return found.Error;
             }
 
-            var done = await gate.Automated(card.Id, (row, ct) => row.PrimaryPr is null ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false)), cancellationToken).ConfigureAwait(false);
-            if (done.IsError)
-            {
-                Refused(log, card.Id.Value, pull.Pr, done.Error.Code);
-            }
-            else if (done.Value)
+            if (found.Value is { } pull && await Offer(card.Id, pull, cancellationToken).ConfigureAwait(false))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    // true when the card got it; a refusal is said and the next branch is tried
+    private async ValueTask<bool> Offer(BoardCardId card, CardPull pull, CancellationToken cancellationToken)
+    {
+        var done = await gate.Automated(card, (row, ct) => row.PrimaryPr is null || string.Equals(row.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase) ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false)), cancellationToken).ConfigureAwait(false);
+        if (done.IsError)
+        {
+            Refused(log, card.Value, pull.Pr, done.Error.Code);
+        }
+
+        return done is { IsSuccess: true, Value: true };
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The card {Card} did not get the pull request {Pr} ({Code})")]

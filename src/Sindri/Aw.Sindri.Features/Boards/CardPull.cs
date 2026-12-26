@@ -8,9 +8,15 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="From">What found it, shown in the card's history.</param>
 internal sealed record CardPull(string Pr, bool Draft, string From)
 {
+    /// <summary>How <see cref="From"/> starts when the card's branch found it.</summary>
+    public const string OfBranch = "branch ";
+
     /// <summary>The run that opened it, or null.</summary>
     public WorkflowRunId? Run { get; init; }
 
     /// <summary>False when something else decides where the card goes, such as the column binding that started the run.</summary>
     public bool Moves { get; init; } = true;
+
+    /// <summary>True for one that was opened too long ago to move a card by itself.</summary>
+    public bool Old { get; init; }
 }

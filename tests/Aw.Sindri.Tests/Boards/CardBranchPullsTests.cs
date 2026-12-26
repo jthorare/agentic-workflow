@@ -234,7 +234,7 @@ public sealed class CardBranchPullsTests
         var views = _rig.H.Boards.Views.Views;
         var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
         var pulls = new CardBranchPulls(
-            views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge), _rig.Gate,
+            views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge, slice.Clock), _rig.Gate,
             new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), NullLogger<CardBranchPulls>.Instance);
         var ran = await pulls.Run(Token);
         Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);

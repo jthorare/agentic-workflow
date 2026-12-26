@@ -33386,3 +33386,4 @@ const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOpen = "pull-request
 Aw.Sindri.Core.Forge.IBranchTips.Current(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Forge.PullView.OpenedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Forge.PullView.OpenedAt.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOld = "pull-request-old" -> string!

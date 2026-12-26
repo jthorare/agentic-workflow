@@ -19,6 +19,8 @@ internal sealed class WorldPull
 
     public string Author { get; set; } = string.Empty;
 
+    public DateTimeOffset? OpenedAt { get; set; }
+
     public PullStatus Status { get; set; } = PullStatus.Open;
 
     public bool Draft { get; set; }
