@@ -121,6 +121,30 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.NotEqual(focused, frame.BorderBrush);
     });
 
+    // the real app lost the keys a few seconds after a resume in a reopened app; these are the changes the rail sees in that time
+    [Fact]
+    public Task The_terminal_keeps_the_keys_while_the_board_and_the_seat_change_under_it() => OnRail(Card, open: true, async (window, shell) =>
+    {
+        await Press(window, shell, Way.EmptyTerminal);
+        Answer("resumed");
+        var panel = Panel(window);
+        await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached && panel.ChatTerminal.IsKeyboardFocusWithin);
+
+        foreach (var card in new[] { Running, Card, Running })
+        {
+            Server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
+            await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+            Settle(window);
+            Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+        }
+
+        // the seat names another session, so the rail opens its terminal again
+        Server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: "working", Route: "wake", Session: "claude-code/snd-10") };
+        await shell.Board.LoadReplies(Token);
+        await Until(window, () => shell.Board.DetailTerminal.Target?.Key == "claude-code/snd-10" && shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+        Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+    });
+
     // one way into a start: the press is made and Sindri has not answered; the board is read again meanwhile
     private async Task Press(Window window, ShellViewModel shell, Way way)
     {
