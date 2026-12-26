@@ -1,4 +1,6 @@
+using Aw.Sindri.Core.Attachments;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -67,7 +69,7 @@ public static class PlatformSandboxServiceCollectionExtensions
                 sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ILearnHistory>(), [.. sp.GetServices<IModelCredentialSource>()], sp.GetRequiredService<ISandboxLaunchInputs>(),
                 sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(), new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(), sp.GetRequiredService<TimeProvider>(), static message => Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}"), sp.GetService<ISecretPointers>()))
         {
-            Attachments = async (launch, ct) => await LaunchAttachments.Folder(sp, launch, ct).ConfigureAwait(false),
+            Attachments = async (launch, ct) => await LaunchAttachments.Folder(sp.GetService<IAttachmentStore>(), sp.GetService<IWorkflowRunStore>(), launch, ct).ConfigureAwait(false),
             WorktreeRoot = async (repo, ct) => sp.GetService<ILaunchWorktrees>() is { } worktrees && await worktrees.Root(repo, ct).ConfigureAwait(false) is { IsSuccess: true } root ? root.Value : null,
         };   // the JSON line serve's stderr carries, as the egress warns
 
