@@ -157,7 +157,7 @@ internal sealed partial class GitHubApi(HttpClient http, ICredentialSource crede
 
     private async ValueTask<Result<GitHubReply>> Once(Wire wire, string token, CancellationToken cancellationToken)
     {
-        var (method, url, body, raw, strict) = wire;
+        var (method, url, body, raw, strict, sink) = wire;
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd(raw ? "application/vnd.github.raw" : "application/vnd.github+json");
@@ -172,14 +172,20 @@ internal sealed partial class GitHubApi(HttpClient http, ICredentialSource crede
         _ = Interlocked.Increment(ref _sent);
         try
         {
-            using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            return await Read(response, raw, strict, cancellationToken).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, sink is null ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            return sink is not null && response.IsSuccessStatusCode
+                ? await Drain(response, sink, cancellationToken).ConfigureAwait(false)
+                : await Read(response, raw, strict, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
         {
             return ForgeErrors.Unavailable.With(ex.Message);
         }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (IOException ex)
+        {
+            return ForgeErrors.Unavailable.With(ex.Message);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return ForgeErrors.Unavailable.With("the forge did not answer in time");
         }

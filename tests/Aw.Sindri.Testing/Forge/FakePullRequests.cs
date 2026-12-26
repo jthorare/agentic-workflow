@@ -57,6 +57,12 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets the log CheckLog answers for a check by name; a check not listed answers "log of NAME".</summary>
     public IDictionary<string, string> CheckLogs { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets an error that <see cref="CheckLog"/> answers when set.</summary>
+    public Error? CheckLogFailure { get; set; }
+
+    /// <summary>Gets or sets what runs before <see cref="CheckLog"/> answers, such as a push that moves the head meanwhile.</summary>
+    public Action? BeforeCheckLog { get; set; }
+
     /// <summary>Gets the merges asked for, in order.</summary>
     public IList<PullMerge> Merges { get; } = [];
 
@@ -135,6 +141,21 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        Calls.Add("OpenHeads");
+        if (Refuse(repo.Host) is { } refused)
+        {
+            return ValueTask.FromResult<Result<IReadOnlyList<OpenHead>>>(refused);
+        }
+
+        return ValueTask.FromResult(GetFailuresByRepo.TryGetValue($"{repo.Owner}/{repo.Name}", out var failure)
+            ? failure
+            : Results.Success<IReadOnlyList<OpenHead>>([.. _pulls.Where(p => p.Repo == repo && p.State == PullState.Open)
+                .Select(p => new OpenHead(p.Number, p.HeadUnknown ? string.Empty : p.Head, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)), p.Draft, p.OpenedAt))]));
+    }
+
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
     {
         Calls.Add("Get");
@@ -160,11 +181,23 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     private static PullView View(FakePull p) =>
         new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name))) { OpenedAt = p.OpenedAt };
 
+    /// <summary>What a log read says it left out.</summary>
+    public int MoreFailures { get; set; }
+
+    /// <summary>Whether a log read says it was cut.</summary>
+    public bool CutLog { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         Calls.Add("CheckLog");
-        return Done(Locate(link).Map(_ => CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}"));
+        BeforeCheckLog?.Invoke();
+        if (CheckLogFailure is { } failure)
+        {
+            return ValueTask.FromResult<Result<CheckExcerpt>>(failure);
+        }
+
+        return Done(Locate(link).Map(_ => new CheckExcerpt(CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}", MoreFailures, CutLog)));
     }
 
     /// <inheritdoc />

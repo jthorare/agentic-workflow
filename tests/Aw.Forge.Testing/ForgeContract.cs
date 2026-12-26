@@ -171,7 +171,7 @@ public abstract class ForgeContract : ForgeObserveContract
         var after = Expect.Ok(await run.Forge.GetPull(pull, Ct), "GetPull after the re-run").Checks;
 
         Expect.That(failing.State == ChecksState.Failing && failing.Failing.Contains("build", StringComparer.Ordinal) && failing.Sha == Sha('a'), "the failing check shows with its commit");
-        Expect.That(excerpt.Length <= ForgeLimits.LogExcerptCharacters && excerpt.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
+        Expect.That(excerpt.Lines.Length <= ForgeLimits.LogExcerptCharacters && excerpt.Lines.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
         Expect.That(stale == 0 && rerun == 1, "only the failed checks of that commit are re-run");
         Expect.That(after.State == ChecksState.Pending && after.Failing.Count == 0, "re-run checks are pending");
     }
@@ -232,6 +232,21 @@ public abstract class ForgeContract : ForgeObserveContract
         Expect.That(blocked.Status == MergeStatus.Blocked && !string.IsNullOrEmpty(blocked.Reason), "failing checks block, with the reason");
         Expect.That(merged.Status == MergeStatus.Merged && !string.IsNullOrEmpty(merged.MergedSha) && snapshot.Status == PullStatus.Merged, "the merge lands");
         Expect.That(twice.Status == MergeStatus.Blocked, "a merged pull request cannot merge again");
+    }
+
+    /// <summary>The list of open pull requests names each head, and a merged one leaves it.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Open_heads_leave_out_a_merged_pull_request()
+    {
+        var (run, merged) = await Open();
+        var open = Expect.Ok(await run.Forge.OpenPull(new OpenPullRequest(run.Repo, "feature/plain", "main", Sha('a'), "T", "B", Draft: true), Ct), "OpenPull a draft");
+        _ = Expect.Ok(await run.Forge.Merge(new MergeRequest(merged, MergeMethod.Squash, Sha('a')), Ct), "Merge");
+
+        var head = Expect.Ok(await run.Forge.ListOpenHeads(run.Repo, Ct), "ListOpenHeads").Single();
+
+        Expect.That(head.Ref == open && head.HeadRef == "feature/plain" && head.Draft, "the open draft and its head branch");
+        Expect.That(head.HeadRepo == $"{run.Repo.Owner}/{run.Repo.Name}" && head.OpenedAt is not null, "its head repository and when it was opened");
     }
 
     /// <summary>A foreign push (AdvanceHead) moves the head and clears the checks, so a merge on the old head is HeadMoved.</summary>

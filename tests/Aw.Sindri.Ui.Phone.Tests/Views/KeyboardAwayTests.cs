@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -66,6 +67,9 @@ public sealed class KeyboardAwayTests
         window.UpdateLayout();
         var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
         var before = scroll.Offset.Y;
+        var found = window.InputHitTest(from) as Visual;
+        var moves = new List<double>();
+        scroll.ScrollChanged += (_, _) => moves.Add(scroll.Offset.Y);
         // why: only a chat that stands at its newest line, with more than the drag above it, shows what the drag does
         Assert.True(before > 120 && Math.Abs(before - (scroll.Extent.Height - scroll.Viewport.Height)) < 1, Where("before the drag"));
 
@@ -84,8 +88,10 @@ public sealed class KeyboardAwayTests
         Assert.Equal(Typed, box.Text);
         window.Close();
 
-        // why: it failed once on a loaded computer and no pause brings that back (issue 6621), so a failure says where the chat stood
-        string Where(string what) => string.Create(CultureInfo.InvariantCulture, $"{what}: offset {scroll.Offset.Y}, extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
+        // why: it failed once on a loaded computer and nothing brings that back (issue 6621), so a failure says what the finger met and what moved
+        string Where(string what) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{what}: offset {before} before and {scroll.Offset.Y} after, extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}, the finger at {from} found {found?.ToString() ?? "nothing"} ({(found?.GetSelfAndVisualAncestors().Contains(scroll) == true ? "inside" : "outside")} the chat's scroller), box focused {box.IsFocused}, offsets on the way [{string.Join(' ', moves.Select(static y => y.ToString("0", CultureInfo.InvariantCulture)))}]");
     });
 
     [Fact]
