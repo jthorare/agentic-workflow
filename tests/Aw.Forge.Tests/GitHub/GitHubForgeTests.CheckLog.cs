@@ -36,6 +36,8 @@ public sealed partial class GitHubForgeTests
         Assert.Contains("##[error]Process completed with exit code 2.", excerpt, StringComparison.Ordinal);
         Assert.DoesNotContain("\u001b", excerpt, StringComparison.Ordinal);
         Assert.DoesNotContain("^[[", excerpt, StringComparison.Ordinal);
+        Assert.DoesNotContain("x64) passed (", excerpt, StringComparison.Ordinal);
+        Assert.DoesNotContain("shm-tmp:", excerpt, StringComparison.Ordinal);
     }
 
     [Theory]
