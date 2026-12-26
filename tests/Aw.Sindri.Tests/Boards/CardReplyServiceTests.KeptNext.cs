@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -170,8 +172,13 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         views.Rows.Add(Ended(SessionEndReason.Exit) with
         {
-            Id = asked.Launch, Mode = LaunchMode.Resume, State = LaunchState.Requested, Ended = null, Resumes = asked.Resumes,
-            RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = 2,
+            Id = asked.Launch,
+            Mode = LaunchMode.Resume,
+            State = LaunchState.Requested,
+            Ended = null,
+            Resumes = asked.Resumes,
+            RequestedAt = w.Slice.Clock.GetUtcNow(),
+            Sequence = 2,
         });
 
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(31));
@@ -189,8 +196,14 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         views.Rows.Add(Ended(SessionEndReason.Exit) with
         {
-            Id = asked.Launch, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-006", Message = Refusal, Ended = null,
-            Resumes = asked.Resumes, Sequence = 2,
+            Id = asked.Launch,
+            Mode = LaunchMode.Resume,
+            State = LaunchState.Failed,
+            Code = "SND-LAUNCH-006",
+            Message = Refusal,
+            Ended = null,
+            Resumes = asked.Resumes,
+            Sequence = 2,
         });
 
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -238,7 +251,11 @@ public sealed partial class CardReplyServiceTests
         {
             views.Rows.Add(Ended(SessionEndReason.Idle) with
             {
-                Id = asked.Launch, Mode = LaunchMode.Resume, Resumes = asked.Resumes, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = views.Rows.Count + 1,
+                Id = asked.Launch,
+                Mode = LaunchMode.Resume,
+                Resumes = asked.Resumes,
+                RequestedAt = w.Slice.Clock.GetUtcNow(),
+                Sequence = views.Rows.Count + 1,
             });
         }
 
