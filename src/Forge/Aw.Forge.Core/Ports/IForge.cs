@@ -118,6 +118,12 @@ public interface IForge
     /// <returns>The login.</returns>
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken);
 
+    /// <summary>Lists a repository's open pull requests with their head branches: one request per hundred, for a caller that looks for many branches at once.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The open pull requests.</returns>
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> ListOpenHeads(ForgeRepo repo, CancellationToken cancellationToken);
+
     /// <summary>Reads a repository's default branch.</summary>
     /// <param name="repo">The repository.</param>
     /// <param name="cancellationToken">Cancellation.</param>

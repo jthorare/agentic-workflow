@@ -54,6 +54,9 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken)
         => Call(pulls => pulls.Find(query, cancellationToken), cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+        => Call(pulls => pulls.OpenHeads(repo, cancellationToken), cancellationToken);
+
     public ValueTask<Result<OpenedPull>> Open(OpenPull request, CancellationToken cancellationToken)
         => Call(pulls => pulls.Open(request, cancellationToken), cancellationToken);
 
