@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
@@ -27,7 +28,6 @@ public sealed class BoardCardRailTests
     private const string Session = "ses_0";
     private const string Ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
     private const string Screen = """{"t":"frame","seq":1,"rows":["$ claude","All tests pass.","> "],"cursor":{"x":2,"y":2},"w":60,"h":3,"alt":0,"inMode":0,"dead":0,"back":0,"hist":0}""";
-    private const string Dead = """{"t":"frame","seq":2,"rows":["$ claude","All tests pass.","> "],"cursor":{"x":2,"y":2},"w":60,"h":3,"alt":0,"inMode":0,"dead":1,"back":0,"hist":0}""";
 
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
@@ -56,13 +56,14 @@ public sealed class BoardCardRailTests
     {
         var start = Named<Button>(panel, "DetailRailButton");
         Assert.Equal((true, Labels.RailStart), (start.IsEffectivelyVisible, (string?)start.Content));
-        Assert.Single(Buttons(panel, Labels.RailStart));
+        _ = Assert.Single(Buttons(panel, Labels.RailStart));
 
         Press(start);
         await Until(window, () => _server.Woken.Count == 1);
 
         var sent = Assert.Single(_server.Woken);
-        Assert.Equal(("crd_1", "owner", (string?)null), (sent.Card, sent.Source, sent.Repo));
+        Assert.Equal(("crd_1", "owner"), (sent.Card, sent.Source));
+        Assert.Null(sent.Repo);
     });
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class BoardCardRailTests
 
         Assert.True(panel.ChatTerminal.IsEffectivelyVisible);
         Assert.NotEmpty(hub.DetailTerminal.Rows);
-        Assert.Equal((true, Labels.RailResume), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, (string?)Named<Button>(panel, "DetailRailButton", "DetailRailBar").Content));
+        Assert.Equal((true, Labels.RailResume), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, (string?)Named<Button>(panel, "DetailRailResume").Content));
         Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
         FrameFile.Save(window, "rail-ended");
     });
@@ -109,7 +110,7 @@ public sealed class BoardCardRailTests
         }
         else
         {
-            Press(Named<Button>(panel, "DetailRailButton", "DetailRailBar"));
+            Press(Named<Button>(panel, "DetailRailResume"));
         }
 
         await Until(window, () => _connector.Connected.Count == 2);
@@ -124,7 +125,7 @@ public sealed class BoardCardRailTests
         await EndAgent(hub, window);
         var held = new TaskCompletionSource<Result<CardWakeResult>>();
         _server.Wake = _ => held.Task;
-        var button = Named<Button>(panel, "DetailRailButton", "DetailRailBar");
+        var button = Named<Button>(panel, "DetailRailResume");
         var (words, width) = ((string?)button.Content, button.Bounds.Width);
 
         Press(button);
@@ -133,8 +134,8 @@ public sealed class BoardCardRailTests
         Settle(window);
 
         Assert.Equal((words, width, false), ((string?)button.Content, button.Bounds.Width, button.IsEffectivelyEnabled));
-        Assert.Single(_server.Woken);
-        held.SetResult(new CardWakeResult(_server.Woken[0].RequestId, "resumed", Session: Session));
+        var sent = Assert.Single(_server.Woken);
+        held.SetResult(new CardWakeResult(sent.RequestId, "resumed", Session: Session));
     });
 
     [Fact]
@@ -145,7 +146,7 @@ public sealed class BoardCardRailTests
         Answer("resumed", Session);
         var sent = _connector.Sent.Count;
 
-        Press(Named<Button>(panel, "DetailRailButton", "DetailRailBar"));
+        Press(Named<Button>(panel, "DetailRailResume"));
         await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
         window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
         window.KeyTextInput("q");

@@ -47,7 +47,8 @@ public sealed class BoardCardStartTests
         await card.Start(Token);
 
         var sent = Assert.Single(_server.Woken);
-        Assert.Equal(("crd_1", "begin with the map", "owner", (long?)null), (sent.Card, sent.Text, sent.Source, sent.ExpectSeat));
+        Assert.Equal(("crd_1", "begin with the map", "owner"), (sent.Card, sent.Text, sent.Source));
+        Assert.Null(sent.ExpectSeat);
         Assert.Empty(_server.Created);
         Assert.DoesNotContain(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
         Assert.Equal(("To Do", "Agent started.", false, string.Empty, string.Empty), (card.Column, card.StartLine, card.ShowStart, card.NoteText, hub.ReplyDraft));
@@ -186,7 +187,7 @@ public sealed class BoardCardStartTests
 
         await card.Start(Token);
 
-        Assert.NotEqual(Labels.CardStartNoAnswer, card.NoteText);
+        Assert.NotEqual(Labels.CardStartNoAnswer, card.NoteText, StringComparer.Ordinal);
         Assert.Contains("SND-UI-001", card.NoteText, StringComparison.Ordinal);
     }
 
