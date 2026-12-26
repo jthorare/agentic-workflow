@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -262,7 +263,8 @@ public sealed class ScreenTests
         foreach (var control in shown.Where(static c => c is Button or TextBox or ToggleSwitch && c.TemplatedParent is null))
         {
             var at = control.TranslatePoint(default, window) ?? default;
-            Assert.True(at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5, $"{control} is cut at the side: {at} {control.Bounds}");
+            var swiped = control.FindAncestorOfType<KeyRow>() is not null;   // the terminal's keys at large text; PhoneTerminalKeyRowTests
+            Assert.True(swiped || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
             Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
