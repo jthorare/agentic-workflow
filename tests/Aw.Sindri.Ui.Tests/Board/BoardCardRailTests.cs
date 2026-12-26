@@ -385,10 +385,10 @@ public sealed class BoardCardRailTests
         Press(Named<Button>(panel, "DetailRailButton"));
         await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
 
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: "ended", Resumable: true, Session: Session) };
         hub.DetailTerminal.SessionEnded();
-        Settle(window);
 
-        Assert.False(hub.SelectedCard!.HasStartLine);
+        await Until(window, () => !hub.SelectedCard!.HasStartLine);
     });
 
     private void NotThereYet() => (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([], 4016, false);
@@ -566,6 +566,7 @@ public sealed class BoardCardRailTests
         await hub.Refresh(_url, Token);
         var answers = new Dictionary<string, TaskCompletionSource<Result<CardWakeResult>>>(StringComparer.Ordinal) { ["crd_1"] = new(), ["crd_2"] = new() };
         _server.Wake = body => answers[body.Card].Task;
+        _server.ReadReplies = static card => Task.FromResult<Result<CardReplyDetailView>>(Starting(string.Equals(card, "crd_1", StringComparison.Ordinal) ? "claude-code/snd-a" : "claude-code/snd-b"));
         NotThereYet();
         var cards = hub.Columns.SelectMany(static c => c.Cards).OrderBy(static c => c.Id, StringComparer.Ordinal).ToList();
         var first = cards[0].RunPrimaryQuickActionAsync(Token);
@@ -654,6 +655,58 @@ public sealed class BoardCardRailTests
         await Until(window, () => _connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_seat_that_was_not_read_is_not_called_empty(bool readFails)
+    {
+        _server.CardRepliesError = readFails ? new Error("SND-BOARD-013", ErrorKind.Unavailable, "the card can't be read") : null;
+        return OnRail(Fresh, frame: null, async (hub, panel, window) =>
+        {
+            if (!readFails)
+            {
+                _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = null };
+                await hub.LoadReplies(Token);
+                Settle(window);
+            }
+
+            Assert.Equal(
+                ("Sindri can't tell if an agent runs on this card", "Start opens its terminal, or the running agent's."),
+                (hub.RailTitle, hub.RailBody));
+            Assert.True(Named<Button>(panel, "DetailRailButton").IsEffectivelyVisible);
+        });
+    }
+
+    [Theory]
+    [InlineData("none", "Take hands-off away, or restore the card.")]
+    [InlineData("ended", "Start the card's workflow.")]
+    [InlineData("paused", "Write in the agent's terminal.")]
+    [InlineData("none", "")]
+    public Task A_refusal_is_the_title_and_leaves_no_button(string state, string fix) => OnRail(Fresh, frame: null, (_, panel, _) =>
+    {
+        Assert.Equal("The card is hands-off.", Named<TextBlock>(panel, "DetailRailTitle").Text);
+        var body = Named<TextBlock>(panel, "DetailRailBody");
+        Assert.Equal((fix, fix.Length > 0), (body.Text, body.IsEffectivelyVisible));
+        Assert.False(Named<Button>(panel, "DetailRailButton").IsEffectivelyVisible);
+        return Task.CompletedTask;
+    }, new CardAgentSeatView(State: state, Refusal: new CardSeatRefusalView("SND-WAKE-099", "The card is hands-off.", fix)));
+
+    [Fact]
+    public Task A_refusal_under_an_ended_screen_leaves_no_resume() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _server.CardReplies = FakeSindriApi.NoAgentRead with
+        {
+            Agent = new CardAgentSeatView(State: "ended", Resumable: true, Refusal: new CardSeatRefusalView("SND-WAKE-099", "No agent of this card runs.", "Start the card's workflow.")),
+        };
+        await hub.LoadReplies(Token);
+        Settle(window);
+
+        Assert.True(Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible);
+        Assert.Equal("No agent of this card runs. Start the card's workflow.", hub.RailBarText);
+        Assert.False(Named<Button>(panel, "DetailRailResume").IsEffectivelyVisible);
+    });
+
     private static TerminalState Ticked(BoardHubViewModel hub)
     {
         hub.DetailTerminal.Tick();
@@ -670,8 +723,19 @@ public sealed class BoardCardRailTests
         Settle(window);
     }
 
-    private void Answer(string outcome, string session) =>
-        _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: session));
+    private void Answer(string outcome, string session) => _server.Wake = body =>
+    {
+        if (string.Equals(outcome, "started", StringComparison.Ordinal) || string.Equals(outcome, "resumed", StringComparison.Ordinal))
+        {
+            _server.CardReplies = Starting(session);
+        }
+
+        return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: session));
+    };
+
+    // what Sindri reads from the press until the agent runs
+    private static CardReplyDetailView Starting(string session) =>
+        FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: "starting", Route: "wake", Session: session) };
 
     internal static RouteAnswer SetupWithRepos(params string[] repos) => new(
         HttpStatusCode.OK,
@@ -694,7 +758,7 @@ public sealed class BoardCardRailTests
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardRailTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
-            _server.CardReplies = new CardReplyDetailView(Agent: seat);
+            _server.CardReplies = seat is null ? FakeSindriApi.NoAgentRead : FakeSindriApi.NoAgentRead with { Agent = seat };
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), _connector);
             await hub.Refresh(_url, Token);
             var panel = new BoardCardDetailPanel { DataContext = hub };

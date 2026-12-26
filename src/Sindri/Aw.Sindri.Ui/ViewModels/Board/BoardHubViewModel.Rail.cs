@@ -22,8 +22,16 @@ internal sealed partial class BoardHubViewModel
 
     private bool RailScreenEnded => DetailTerminal is { Target: not null, State: TerminalState.Ended };
 
-    // a read that failed offers the button too: Sindri decides then whether it starts or resumes
-    private bool SeatFree => Seat is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : IsFree(SeatState);
+    // a read that failed, or an answer without a seat: nothing says whether an agent runs
+    private bool SeatUnread => Seat is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : Seat.Agent is null;
+
+    // a seat that was not read offers the button too: Sindri decides then whether it starts, resumes or shows the running agent
+    private bool SeatFree => Seat is null ? SeatUnread : IsFree(SeatState);
+
+    // Sindri would refuse a press, and says why on the seat
+    private CardSeatRefusalView? Refused => Seat?.Agent?.Refusal;
+
+    private string RefusedText => BoardText.Clean(Refused?.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere;
 
     /// <summary>True when the rail has a terminal's screen, so it takes the wide side rail; an empty terminal fits the narrow one.</summary>
     public bool HasRailScreen => DetailTerminal.Target is not null;
@@ -32,7 +40,13 @@ internal sealed partial class BoardHubViewModel
     public bool ShowRailEmpty => IsStoredCard && DetailTerminal.Target is null;
 
     /// <summary>True when the empty terminal has its button: no agent runs, and no Start of this card waits.</summary>
-    public bool ShowRailButton => SeatFree && SelectedCard is { HasStartResult: false };
+    public bool ShowRailButton => SeatFree && Refused is null && SelectedCard is { HasStartResult: false };
+
+    /// <summary>True when the bar under an ended screen has its button.</summary>
+    public bool ShowRailResume => Refused is null;
+
+    /// <summary>True when a line shows under the heading of the empty terminal.</summary>
+    public bool ShowRailBody => RailBody.Length > 0 && (Refused is not null || ShowRailButton);
 
     /// <summary>True when the last screen of an ended agent shows with Resume under it.</summary>
     public bool ShowRailBar => IsStoredCard && (RailScreenEnded || RailStuck);
@@ -45,6 +59,11 @@ internal sealed partial class BoardHubViewModel
     {
         get
         {
+            if (Refused is not null)
+            {
+                return $"{RefusedText} {BoardText.Clean(Refused.Fix)}".TrimEnd();
+            }
+
             if (RailStuck)
             {
                 return Labels.RailNoTerminal;
@@ -62,12 +81,52 @@ internal sealed partial class BoardHubViewModel
     public string RailButtonText => RailStuck ? Labels.RailTryAgain : RailResumes ? Labels.RailResume : Labels.RailStart;
 
     /// <summary>The heading of the empty terminal.</summary>
-    public string RailTitle => SeatFree ? RailResumes || ConversationLost ? Labels.RailEndedTitle : Labels.RailNoAgentTitle
-        : Seat is not { } seat ? Labels.RailLooking
-        : BoardText.Clean(seat.Agent?.Refusal?.Detail ?? Labels.RailAgentElsewhere);
+    public string RailTitle
+    {
+        get
+        {
+            if (Refused is not null)
+            {
+                return RefusedText;
+            }
 
-    /// <summary>What the button does, under the heading.</summary>
-    public string RailBody => !SeatFree ? string.Empty : ConversationLost ? Labels.RailLostBody : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
+            if (SeatUnread)
+            {
+                return Labels.RailUnknownTitle;
+            }
+
+            if (SeatFree)
+            {
+                return RailResumes || ConversationLost ? Labels.RailEndedTitle : Labels.RailNoAgentTitle;
+            }
+
+            return Seat is null ? Labels.RailLooking : Labels.RailAgentElsewhere;
+        }
+    }
+
+    /// <summary>What the button does, under the heading; how to put a refusal right.</summary>
+    public string RailBody
+    {
+        get
+        {
+            if (Refused is not null)
+            {
+                return BoardText.Clean(Refused.Fix);
+            }
+
+            if (!SeatFree)
+            {
+                return string.Empty;
+            }
+
+            if (SeatUnread)
+            {
+                return Labels.RailUnknownBody;
+            }
+
+            return ConversationLost ? Labels.RailLostBody : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
+        }
+    }
 
 #pragma warning disable CA1822, MA0041 // fixed words are a property because the view binds them
     /// <summary>Above the list of repositories.</summary>
@@ -203,6 +262,6 @@ internal sealed partial class BoardHubViewModel
     private void RailChanged()
     {
         TellCard();
-        Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
+        Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailResume), nameof(ShowRailBody), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
     }
 }

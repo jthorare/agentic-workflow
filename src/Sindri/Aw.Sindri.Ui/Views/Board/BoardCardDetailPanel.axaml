@@ -172,7 +172,7 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
-              <TextBlock Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowRailButton}" />
+              <TextBlock x:Name="DetailRailBody" Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowRailBody}" />
               <StackPanel Spacing="4" IsVisible="{Binding ShowRailRepo}">
                 <TextBlock Classes="caption" Text="{Binding RailRepoTitle}" TextWrapping="Wrap" TextAlignment="Center" />
                 <ComboBox x:Name="DetailRailRepo" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailRepos}" SelectedItem="{Binding RailRepo, Mode=TwoWay}"
@@ -187,7 +187,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="caption subtle" Text="{Binding RailBarText}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Content="{Binding RailButtonText}" Click="OnRail"
-                    IsEnabled="{Binding !SelectedCard.IsStarting}" AutomationProperties.Name="{Binding RailButtonText}" />
+                    IsVisible="{Binding ShowRailResume}" IsEnabled="{Binding !SelectedCard.IsStarting}" AutomationProperties.Name="{Binding RailButtonText}" />
           </Grid>
         </Border>
       </Grid>

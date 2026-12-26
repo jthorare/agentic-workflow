@@ -93,7 +93,7 @@ internal sealed partial class BoardCardDetailPanel
     private IInputElement? Focused => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 
     private Button? RailAction(BoardHubViewModel hub) =>
-        hub.ShowRailBar ? DetailRailResume
+        hub.ShowRailBar && hub.ShowRailResume ? DetailRailResume
         : hub.ShowRailEmpty && hub.ShowRailButton ? DetailRailButton
         : null;
 }

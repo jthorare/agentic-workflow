@@ -125,4 +125,26 @@ internal sealed partial class BoardHubViewModel
         RailChanged();
         RailTakesKeys?.Invoke(this, EventArgs.Empty);
     }
+
+    // whether the rail's terminal had ended at its last change, so the seat is read once per end
+    private bool _screenEnded;
+
+    private void OnDetailTerminalChanged()
+    {
+        var ended = DetailTerminal.State == TerminalState.Ended;
+        if (ended && !_screenEnded)
+        {
+            _ = LoadReplies(CancellationToken.None);   // the seat held may still say that the agent works
+        }
+
+        _screenEnded = ended;
+        if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
+        {
+            EndRailTerminal();   // a session that is gone has ended: its screen stays, with Resume
+            return;
+        }
+
+        Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
+        RailChanged();
+    }
 }

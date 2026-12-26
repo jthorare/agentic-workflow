@@ -361,7 +361,15 @@ internal sealed partial class FakeSindriApi
         return Held<BoardCardChangedResult>("link " + body.Card, BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
     }
 
-    internal CardReplyDetailView CardReplies { get; set; } = new();
+    // why: what Sindri sends for a card nobody works on. An answer without Agent means the seat was not read, so the default has one
+    internal static CardReplyDetailView NoAgentRead { get; } = new(
+        new CardReplyVersionView(1),
+        [],
+        new CardReplyStateView(Reason: "No agent of this card runs."),
+        new CardStatusView("Idle", "quiet", "Idle"),
+        new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake"));
+
+    internal CardReplyDetailView CardReplies { get; set; } = NoAgentRead;
 
     internal Error? CardRepliesError { get; set; }
 

@@ -190,18 +190,6 @@ internal sealed partial class BoardHubViewModel
         DetailTerminal.PropertyChanged += (_, _) => OnDetailTerminalChanged();
     }
 
-    private void OnDetailTerminalChanged()
-    {
-        if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
-        {
-            EndRailTerminal();   // a session that is gone has ended: its screen stays, with Resume
-            return;
-        }
-
-        Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
-        RailChanged();
-    }
-
     /// <summary>Sends one typed keystroke into the live side-rail agent chat session.</summary>
     internal Task<TerminalKeyFate> SendDetailKey(string name, string? text) =>
         _detailSession is { } session

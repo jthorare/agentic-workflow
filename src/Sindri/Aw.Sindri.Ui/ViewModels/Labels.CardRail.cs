@@ -18,6 +18,12 @@ internal static partial class Labels
     /// <summary>What Start does.</summary>
     internal const string RailStartBody = "Start opens its terminal here.";
 
+    /// <summary>The heading of the empty terminal when the card's seat was not read.</summary>
+    internal const string RailUnknownTitle = "Sindri can't tell if an agent runs on this card";
+
+    /// <summary>What Start does then.</summary>
+    internal const string RailUnknownBody = "Start opens its terminal, or the running agent's.";
+
     /// <summary>What Resume does.</summary>
     internal const string RailResumeBody = "Resume goes on in the same conversation.";
 
