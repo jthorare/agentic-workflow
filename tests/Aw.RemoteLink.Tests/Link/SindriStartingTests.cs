@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Tests.Support;
 
