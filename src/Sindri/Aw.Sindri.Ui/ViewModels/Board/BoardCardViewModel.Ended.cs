@@ -55,6 +55,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the panel's header shows the primary Quick Action: never Start or Resume, which the rail has.</summary>
     public bool ShowPanelPrimary => HasPrimaryQuickAction && PrimaryQuickAction?.Kind != BoardCardQuickActionKind.Wake;
 
+    /// <summary>What the panel's menu button shows: an arrow beside the primary action, else the word, so it never stands as a lone arrow.</summary>
+    public string PanelMenuText => ShowPanelPrimary ? "▾" : Labels.BoardQuickActionMore;
+
     /// <summary>True while a session, a Rex block or a run's agent is on the card.</summary>
     internal bool HasAgent => SessionCount > 0 || CanOpenInRex || IsRunChipRunning || IsRunChipWaiting;
 

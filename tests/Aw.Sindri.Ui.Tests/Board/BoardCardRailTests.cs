@@ -589,6 +589,24 @@ public sealed class BoardCardRailTests
         }
     });
 
+    [Fact]
+    public Task A_header_menu_without_a_primary_button_says_more() => OnRail(Fresh, frame: null, static (hub, panel, _) =>
+    {
+        var menu = Named<Button>(panel, "DetailQuickActionMenuButton");
+
+        Assert.Equal((true, "More"), (menu.IsEffectivelyVisible, menu.Content as string));
+        Assert.StartsWith("More", Avalonia.Automation.AutomationProperties.GetName(menu)!, StringComparison.Ordinal);
+        Assert.NotEmpty(hub.SelectedCard!.QuickActionMenuItems);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_header_menu_beside_a_primary_button_is_an_arrow() => OnRail(Running, frame: null, static (_, panel, _) =>
+    {
+        Assert.Equal("▾", Named<Button>(panel, "DetailQuickActionMenuButton").Content as string);
+        return Task.CompletedTask;
+    });
+
     private static TerminalState Ticked(BoardHubViewModel hub)
     {
         hub.DetailTerminal.Tick();
