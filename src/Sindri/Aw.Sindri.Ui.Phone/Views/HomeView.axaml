@@ -68,11 +68,11 @@
       <!-- The page's name, and on its row what the page puts there: the Mate's terminal has "Type" and "Fit to phone". -->
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <TextBlock Classes="phone-title" Text="{Binding Title}" />
-        <ItemsControl x:Name="TitleTools" ItemsSource="{Binding Pages}">
+        <ItemsControl x:Name="TitleTools" ItemsSource="{Binding Pages}" Margin="0,0,8,0">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhonePage">
-              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding Model.Tools}" Margin="0,0,8,0" />
+              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding Model.Tools}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

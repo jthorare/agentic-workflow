@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Pane = Aw.Sindri.Ui.Phone.LiveWall.WallPane;   // why: the view's own "WallPane" is its area of panes
 
@@ -46,16 +48,41 @@ internal sealed partial class PhoneWallView
     // why: done at once, not at the next layout, so that no tap finds the old pane's row
     private void Place()
     {
-        var keys = _heard?.Typed?.Keys;
-        if (KeySlot.Children is [var shown] && ReferenceEquals(shown, keys))
+        var typed = _heard?.Typed;
+        Say(typed);   // a session can be renamed while its row stays
+        if (KeySlot.Children is [var shown] && ReferenceEquals(shown, typed?.Keys))
         {
             return;
         }
 
         KeySlot.Children.Clear();
-        if (keys is not null)
+        if (typed?.Keys is { } keys)
         {
             KeySlot.Children.Add(keys);
+        }
+
+        LetGo(typed);
+    }
+
+    // why: a screen reader doesn't see the violet edge
+    private static void Say(Pane? typed)
+    {
+        if (typed?.Keys is KeyRow row)
+        {
+            foreach (var key in row.Keys)
+            {
+                AutomationProperties.SetHelpText(key, "Sends to " + typed.Name);
+            }
+        }
+    }
+
+    // why: a pill that VoiceOver presses takes no focus, so the keyboard would stay on the pane that was left
+    private void LetGo(Pane? typed)
+    {
+        var focus = TopLevel.GetTopLevel(this)?.FocusManager;
+        if (focus?.GetFocusedElement() is TextBox box && WallPane.IsVisualAncestorOf(box) && !ReferenceEquals(PaneOf(box), typed))
+        {
+            _ = focus.Focus(element: null);
         }
     }
 

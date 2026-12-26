@@ -34,12 +34,12 @@ public sealed class PhoneWallTypedPaneTests
         Tap(wall, wall.Buttons("Type")[0]);
         Tap(wall, Assert.Single(wall.Buttons("Ctrl")));
 
-        Tap(wall, wall.Buttons("Type")[1]);
+        Tap(wall, Assert.Single(wall.Buttons("Type")));
         wall.Window.KeyTextInput("c");
         Dispatcher.UIThread.RunJobs();
 
         Assert.Empty(wall.Computers["a"].Sent);
-        Assert.Equal(["""{"t":"text","text":"c"}"""], wall.Computers["b"].Sent, StringComparer.Ordinal);
+        Assert.Equal(["""{"t":"key","text":"c"}"""], wall.Computers["b"].Sent, StringComparer.Ordinal);
     });
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class PhoneWallTypedPaneTests
         wall.Window.KeyTextInput("one\ntwo\n");
         Dispatcher.UIThread.RunJobs();
 
-        Tap(wall, wall.Buttons("Type")[1]);
+        Tap(wall, Assert.Single(wall.Buttons("Type")));
         var yes = Assert.Single(wall.Buttons("Paste the lines"));
         Assert.True(wall.Area(yes).Right <= 433.5, "the question left its own pane");
         Tap(wall, yes);

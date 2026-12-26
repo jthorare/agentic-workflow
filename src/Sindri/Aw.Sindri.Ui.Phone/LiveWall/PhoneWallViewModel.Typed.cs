@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 internal sealed partial class PhoneWallViewModel
 {
     /// <summary>Gets the pane that is typed in, or null without panes.</summary>
-    public WallPane? Typed { get; private set => Set(ref field, value); }
+    public WallPane? Typed { get; private set; }
 
     /// <summary>The keyboard went to a pane.</summary>
     /// <param name="pane">Which one.</param>
@@ -28,5 +28,6 @@ internal sealed partial class PhoneWallViewModel
         }
 
         Typed = typed;
+        OnChanged(nameof(Typed));   // its name may have changed
     }
 }

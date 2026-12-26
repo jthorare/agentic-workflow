@@ -29,5 +29,7 @@ internal sealed class NameAndTools : Panel
         return finalSize;
     }
 
-    private static double Side(Control tools) => tools.DesiredSize.Width > 0 ? tools.DesiredSize.Width + Gap : 0;
+    // why: a holder with nothing in it still asks for its margin, and that must not move the name
+    private static double Side(Control tools) =>
+        tools.DesiredSize.Width - tools.Margin.Left - tools.Margin.Right > 0 ? tools.DesiredSize.Width + Gap : 0;
 }
