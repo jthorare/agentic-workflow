@@ -46,15 +46,15 @@ internal static partial class Labels
     private static bool IsStartUnanswered(Error error) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
 
-    /// <summary>What became of a Start that Sindri took.</summary>
+    /// <summary>What became of a Start that Sindri took. Start and Resume send no text, so none of these speaks of a message.</summary>
     /// <param name="outcome">The wake call's outcome.</param>
     /// <returns>The words.</returns>
     internal static string CardStartOutcome(string outcome) => outcome switch
     {
         "started" or "resumed" or "answered" => "Agent started.",
-        "delivered" => "An agent already runs on this card. It got your message.",
-        "queued" => "Your message waits for the card's agent.",
+        "delivered" => "An agent already runs on this card. Its terminal is open.",
+        "queued" => "Waiting for the card's agent.",
         "cancelled" => string.Empty,
-        _ => "Sindri can't tell if the agent got your message. Look at the agent's terminal.",
+        _ => "Sindri can't tell if an agent started. Look at the agent's terminal.",
     };
 }

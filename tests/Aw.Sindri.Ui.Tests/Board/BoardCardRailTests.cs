@@ -534,7 +534,7 @@ public sealed class BoardCardRailTests
         _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "ended", Resumable: true, Session: "claude-code/ses_0"));
         await hub.LoadReplies(Token);
         Settle(window);
-        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);   // Sindri may not list the new launch yet
+        Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);   // not before the first new dial
 
         hub.DetailTerminal.RetryNow();
         await Until(window, () => Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
@@ -605,6 +605,53 @@ public sealed class BoardCardRailTests
     {
         Assert.Equal("▾", Named<Button>(panel, "DetailQuickActionMenuButton").Content as string);
         return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("delivered", "An agent already runs on this card. Its terminal is open.")]
+    [InlineData("queued", "Waiting for the card's agent.")]
+    [InlineData("uncertain", "Sindri can't tell if an agent started. Look at the agent's terminal.")]
+    public Task A_start_that_typed_nothing_does_not_speak_of_a_message(string outcome, string words) => OnRail(Fresh, frame: null, async (hub, _, window) =>
+    {
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        Settle(window);
+        Answer(outcome, Session);
+
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        Assert.Equal(words, card.StartResult);
+    });
+
+    [Fact]
+    public Task A_slow_resume_keeps_saying_that_the_agent_starts() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        NotThereYet();
+        Answer("resumed", "claude-code/snd-2");
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "starting", Session: "claude-code/snd-2"));
+        Press(Named<Button>(panel, "DetailRailResume"));
+        await Until(window, () => _connector.Connected.Count == 2);
+
+        for (var dials = 3; dials <= 5; dials++)
+        {
+            hub.DetailTerminal.RetryNow();
+            await Until(window, () => _connector.Connected.Count == dials);
+            await hub.LoadReplies(Token);
+            Settle(window);
+
+            Assert.Equal(Labels.BoardStartingAgent, hub.DetailChatStatusText);
+            Assert.Equal((false, false), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible));
+        }
+
+        There();
+        hub.DetailTerminal.RetryNow();
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+        window.KeyTextInput("q");
+
+        await Until(window, () => _connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
     });
 
     private static TerminalState Ticked(BoardHubViewModel hub)

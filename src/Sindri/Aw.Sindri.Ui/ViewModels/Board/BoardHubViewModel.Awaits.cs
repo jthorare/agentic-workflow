@@ -89,7 +89,8 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        // why: right after a resume Sindri may still show the ended launch and not the new one, so that word counts from the first new dial on
+        // why: Sindri reads `starting` with the new session from the press until the agent runs, and `ended` only after a failure;
+        // the app still waits for the first new dial before it believes `ended`
         if (string.Equals(seat.State, "ended", StringComparison.Ordinal) && !awaited.Stuck && !(_replyDetailRead > awaited.ReadsAtRetry))
         {
             return;
