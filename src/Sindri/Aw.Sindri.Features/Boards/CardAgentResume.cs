@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -203,7 +204,13 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return linked.Error;
         }
 
-        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, NoViewer = true };   // the card shows the terminal itself
+        var known = await Knows(last, card, cancellationToken).ConfigureAwait(false);
+        if (known.IsError)
+        {
+            return known.Error;
+        }
+
+        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, CardKnown = known.Value, NoViewer = true };   // the card shows the terminal itself
         var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
@@ -230,4 +237,22 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
     private static LaunchId Id(LaunchId from, int attempt) =>
         LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
+
+    // why: only what Sindri wrote itself hands the card's files on: the resumed launch's own request, or the stamp of the run whose step it was
+    private async ValueTask<Result<bool>> Knows(LaunchRow last, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var asked = await ledger.ByKey($"{EventTypes.ItemOpenRequested}:{last.Id.Value}", cancellationToken).ConfigureAwait(false);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        if (asked.Value is { } request && events.Payload<ItemOpenRequested>(request) is { IsSuccess: true, Value: { CardKnown: true } earlier } && earlier.Card == card)
+        {
+            return true;
+        }
+
+        var runs = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        return runs.Map(rows => rows.Any(r => string.Equals(r.Id.Value, last.Step.Run, StringComparison.Ordinal) && CardBoundRun.StampedCardOf(r.Trigger) == card));
+    }
 }

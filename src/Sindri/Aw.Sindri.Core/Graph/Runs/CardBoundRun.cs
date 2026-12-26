@@ -99,6 +99,15 @@ public static class CardBoundRun
         trigger[LaunchField] = card.Value;
     }
 
+    /// <summary>Lets a bound run see <paramref name="card"/>'s files: only for a card Sindri itself knows, never one a payload names.</summary>
+    /// <param name="trigger">The new run's trigger.</param>
+    /// <param name="card">The card the run is bound to.</param>
+    public static void Stamp(JsonObject trigger, BoardCardId card)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        trigger[StampedField] = card.Value;
+    }
+
     private static BoardCardId? Named(JsonObject? holder, string field = Field) =>
         holder?[field] is JsonValue value && value.TryGetValue<string>(out var text) && BoardCardId.TryFrom(text, out var card) ? card : null;
 }
