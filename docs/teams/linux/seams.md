@@ -325,5 +325,5 @@ The MCP tool `workflow_call` (issue 6774). The full rules are in [the graph page
 | Declaring inputs | The `manual` step: `"inputs": {"pr": "number", "note": "string?"}`. |
 | Declaring the result | The spec's `result`, else its one end node. |
 | Who called | The run's trigger `by`. A card-bound caller's card is in `launchCard`, as for `workflow_run`. The stored trigger also has `call.requestId`. |
-| A check (work's `passed` and `reason`) | A workflow whose result node has the outputs `passed` and `reason`. They arrive as `result.passed` and `result.reason`. |
+| A check (work's `passed` and `reason`) | `result` is the outputs object of the result node. A node with the outputs `passed` and `reason` gives `result.passed` and `result.reason`. A `code` node has the one output `result`, so there they are `result.result.passed` and `result.result.reason`. |
 | Refusals | `SND-GRAPH-147` id reused, `148` wrong inputs, `149` busy, nothing started. |

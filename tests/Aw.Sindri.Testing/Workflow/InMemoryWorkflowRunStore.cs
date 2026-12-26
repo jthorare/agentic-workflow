@@ -402,7 +402,7 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
         }
     }
 
-    private static string? KindOf(string trigger) => System.Text.Json.Nodes.JsonNode.Parse(trigger)?["kind"]?.GetValue<string>();
+    private static string? KindOf(string trigger) => JsonNode.Parse(trigger)?["kind"]?.GetValue<string>();
 
     private static ValueTask<Result<T>> Ok<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 

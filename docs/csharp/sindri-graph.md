@@ -349,7 +349,7 @@ MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one ca
 | `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. Call again with the same id after the answer. |
 | `running` | The wait is over and the run goes on, or it waits in the queue. Call again with the same id. |
 
-**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
+**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object, so a `code` node that returns `{"total": 3}` gives `{"result": {"total": 3}}`. A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
 
 `waitSeconds` is 1 to 240 (default 45), to stay under the time an MCP client gives one call. A client that leaves ends the wait, never the run.
 
