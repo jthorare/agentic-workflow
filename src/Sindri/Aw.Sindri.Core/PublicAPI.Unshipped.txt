@@ -33428,3 +33428,4 @@ const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Boards.BoardIssueRef.TryGitHub(out string? repo, out int number) -> bool
