@@ -290,6 +290,24 @@ public sealed class CardBranchPullsTests
         Assert.Equal(["OpenHeads"], _forge.Calls, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_ready_pull_request_of_a_run_that_a_person_started_moves_its_card()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var run = CardGateRig.Run(1);
+        var trigger = "{\"kind\":\"manual\"}";
+        await _rig.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "service:host", WorkflowRunMode.Live), "test.run");
+        await _rig.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "failed", Error: null, "service:host", WorkflowRunMode.Live), "test.run-finished");
+        await _rig.H.Boards.CatchUp();
+        var pull = Open("wf/build/work");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#1", Primary: true, "run " + run.Value), Token)).Value;
+        var column = (await _rig.Row(card)).Column;
+
+        await Tick();
+
+        Assert.Equal(("Backlog", "In Review"), (column, (await _rig.Row(card)).Column));
+    }
+
     [Theory]
     [InlineData("stranger/api", "wf/build/work")]
     [InlineData(null, "wf/build/work")]
