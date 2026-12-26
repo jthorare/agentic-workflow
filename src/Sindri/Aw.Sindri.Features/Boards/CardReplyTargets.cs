@@ -149,7 +149,10 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
 
     // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever
     private bool CanComeBack(LaunchRow launch, HashSet<string> sessions) =>
-        launch.Resumable && string.Equals(launch.Target.Value, "claude-code", StringComparison.Ordinal) && Of(launch, sessions) && files.ReportsTurnEnds(launch.Id);
+        CanGoOn(launch) && Of(launch, sessions) && files.ReportsTurnEnds(launch.Id);
+
+    /// <summary>Whether the launch ended with a Claude Code conversation that can be resumed.</summary>
+    internal static bool CanGoOn(LaunchRow launch) => launch.Resumable && string.Equals(launch.Target.Value, "claude-code", StringComparison.Ordinal);
 
     private static HashSet<string> Sessions(BoardCardDetail detail) =>
         detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))

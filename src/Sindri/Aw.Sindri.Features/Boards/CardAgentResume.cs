@@ -223,11 +223,14 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
-            ? null
-            : new CardConversation(last.Id.Value, last);
+        return GoesOn(last) ? new CardConversation(last.Id.Value, last) : null;
     }
 
-    private static LaunchId Id(LaunchId from, int attempt) =>
+    /// <summary>Whether this launch's conversation can go on in a new one: Claude Code, with a session id, and no workflow step.</summary>
+    internal static bool GoesOn(LaunchRow last) =>
+        last.ResumableId is not null && string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) && string.IsNullOrEmpty(last.Step.Run);
+
+    /// <summary>The id of the launch that continues <paramref name="from"/> on this attempt.</summary>
+    internal static LaunchId Id(LaunchId from, int attempt) =>
         LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"wake|{from.Value}|{attempt}"))))[..32]);
 }

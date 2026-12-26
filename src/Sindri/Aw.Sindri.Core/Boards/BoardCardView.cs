@@ -41,6 +41,10 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadAgent { get; init; }
 
+    /// <summary>True when the card's agent ended and can be resumed; left out when it did not, or when that is not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AgentEnded { get; init; }
+
     /// <summary>The subtasks of the card's issue; left out when it has none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardSubtasks? Subtasks { get; init; }

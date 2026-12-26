@@ -125,7 +125,13 @@ internal sealed class OpenPrBoardComposer(
         var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, launched.Value, running, alive), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
-        var composed = new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
+        var ended = await WithEndedAgents(known, (boardCards, launched.Value), cancellationToken).ConfigureAwait(false);
+        if (ended.IsError)
+        {
+            return ended.Error;
+        }
+
+        var composed = new ComposedBoard(board, ended.Value, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
         return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot);
     }
 
@@ -196,6 +202,18 @@ internal sealed class OpenPrBoardComposer(
         return closed.Count == 0
             ? cards
             : [.. cards.Select(c => c is { Pr: null, Card.PrimaryPr: { } pr } && closed.TryGetValue(Key(pr), out var pull) ? c with { PrMerged = pull.Merged } : c)];
+    }
+
+    private async ValueTask<Result<List<BoardCardView>>> WithEndedAgents(
+        List<BoardCardView> cards, (List<BoardCardRow> Rows, CardLaunches Launched) read, CancellationToken cancellationToken)
+    {
+        if (sources.Ended is not { } agents)
+        {
+            return cards;
+        }
+
+        var ended = await agents.Of(views, read.Rows, read.Launched, cancellationToken).ConfigureAwait(false);
+        return ended.IsError ? ended.Error : cards.Select(c => ended.Value.Contains(c.Card.Id) ? c with { AgentEnded = true } : c).ToList();
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review
