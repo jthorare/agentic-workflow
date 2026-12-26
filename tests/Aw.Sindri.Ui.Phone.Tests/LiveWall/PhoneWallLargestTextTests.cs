@@ -32,7 +32,7 @@ public sealed class PhoneWallLargestTextTests
         var label = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && string.Equals(t.Text, name, StringComparison.Ordinal) && !t.GetVisualAncestors().OfType<Button>().Any());
         var seen = name.Length > 8 ? name[..8] + "…" : name;
         var needs = new FormattedText(seen, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(label.FontFamily, label.FontStyle, label.FontWeight), label.FontSize, Brushes.White).Width;
-        Assert.True(label.Bounds.Width >= needs - 0.5, string.Create(CultureInfo.InvariantCulture, $"\"{seen}\" needs {needs} points at size {label.FontSize} and has {label.Bounds.Width}; {string.Join(';', Buttons(window, "Back", "Type", "Fit to phone").Select(static b => string.Create(CultureInfo.InvariantCulture, $"{AutomationProperties.GetName(b)} {b.Bounds} m {b.Margin.Left},{b.Margin.Right} p {b.Padding.Left},{b.Padding.Right} f {b.FontSize} min {b.MinWidth}")))}"));
+        Assert.True(label.Bounds.Width >= needs - 0.5, string.Create(CultureInfo.InvariantCulture, $"\"{seen}\" needs {needs} points at size {label.FontSize} and has {label.Bounds.Width}"));
         foreach (var button in Buttons(window, "Back", "Type", "Fit to phone"))
         {
             var area = Area(button, window);
@@ -88,7 +88,7 @@ public sealed class PhoneWallLargestTextTests
         for (var width = Narrow; width <= Wide; width++)
         {
             var seen = At(width);
-            var arrow = row.Bounds.Width - word - 8 < 5.5 * name.FontSize;
+            var arrow = row.Bounds.Width - word - 8 < (5.5 * name.FontSize);
             Assert.True(arrow == seen < word - 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} the row is {row.Bounds.Width} and \"Back\" {seen}, its word {word}"));
             up.Add(seen);
         }
