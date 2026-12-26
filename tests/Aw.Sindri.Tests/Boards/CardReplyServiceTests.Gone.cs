@@ -1,3 +1,5 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
@@ -75,4 +77,49 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal(("resumed", "same"), (told.Value.Outcome, told.Value.Conversation));
     }
+
+    [Fact]
+    public async Task The_typed_text_is_not_delivered_until_the_agent_wrote_it_down_and_goes_into_the_next_start()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: Typed), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Running(asked));
+        _ = first.Transcripts.Without(EndedConversation);
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);   // the agent sits at Claude Code's trust question
+        var atTheQuestion = ((await w.Wakes.Find(First, Token)).Value!.State, await Replied(w, First));
+        first.Views.Launches[0] = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item };
+        var told = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal((CardWakeState.Waiting, false), atTheQuestion);
+        Assert.Equal("started", told.Value.Outcome);
+        Assert.EndsWith(Typed, (await Requests(w))[1].Say, StringComparison.Ordinal);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task The_typed_text_is_delivered_once_the_conversation_exists()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
+        first.Views.Launches.Add(Running(Assert.Single(await Requests(w))));
+        _ = first.Transcripts.Without(EndedConversation);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        _ = first.Transcripts.With(EndedConversation, KnownInstants.Epoch);   // the question is answered and the first message is in
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal((CardWakeState.Delivered, true), ((await w.Wakes.Find(First, Token)).Value!.State, await Replied(w, First)));
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    private static async Task<bool> Replied(World w, string request) =>
+        (await w.Ledger.ByKey($"{EventTypes.BoardCardReplied}:{_card.Value}:{request}", Token)).Value is not null;
 }

@@ -125,9 +125,15 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     private async ValueTask<Result<FirstTie?>> Tied((LaunchId Launch, bool Carried, bool Asked) found, CancellationToken cancellationToken)
     {
         var row = await views.Get<LaunchRow>(ViewNames.Launches, found.Launch.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError
-            ? row.Error
-            : new FirstTie(found.Launch, found.Carried, !found.Asked || row.Value?.State == LaunchState.Failed, row.Value?.StartedProcess == true);
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        // why: a started launch may sit at Claude Code's trust question; the agent has the first message only once it wrote its conversation
+        var silent = row.Value is { StartedProcess: true } started && proof.NoConversation(started);
+        var nobody = !found.Asked || row.Value?.State == LaunchState.Failed || (silent && row.Value is { } gone && proof.Over(gone));
+        return new FirstTie(found.Launch, found.Carried, nobody, row.Value?.StartedProcess == true && !silent);
     }
 
     /// <summary>Whether the launch a kept message asked for continues an ended conversation.</summary>

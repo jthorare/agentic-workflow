@@ -16,6 +16,7 @@ public sealed class FakeTranscripts : ITranscripts
     public FakeTranscripts With(string session, DateTimeOffset at)
     {
         _writes[session] = at;
+        _ = _missing.Remove(session);
         return this;
     }
 
