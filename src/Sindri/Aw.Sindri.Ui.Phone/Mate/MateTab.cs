@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using Avalonia.Controls;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -61,7 +60,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     }
 
     /// <inheritdoc />
-    public Control? Tools => ShowsTerminal ? Mate.Tools : null;
+    public object? Tools => ShowsTerminal ? Mate.Tools : null;
 
     /// <summary>Gets a value indicating whether the terminal shows. A Mate that doesn't run has none.</summary>
     public bool ShowsTerminal => _opened && Mate.IsRunning;
