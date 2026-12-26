@@ -149,8 +149,8 @@ U="$TMPDIR/up"
 mkdir -p "$U"
 AW_SINDRI_HOME="$U" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1; check "up exits 0" "$?" "0"
 contains "up writes a profile with a heartbeat" "$(cat "$U/profile/profile.yaml")" "heartbeat: { every: 5s }"
-check "up validates the profile (no approval: edits apply on save), then starts headless" "$(tr '\n' ';' < "$STUB_LOG")" \
-  "profile validate --json;--headless;"
+check "up validates the profile (no approval: edits apply on save), starts headless, then pauses the services that ask a model (#5650)" "$(tr '\n' ';' < "$STUB_LOG")" \
+  "profile validate --json;--headless;services pause context-map-refresh;services pause context-concept-scan;"
 # #2863: without `sessions up`, the control plane reads an empty tree in the temp home, never the box's /proc,
 # ~/.claude/sessions or $AW_STATE_DIR/launcher.json (all four collector overrides set, each under the home).
 E="$U/ui-fixture-no-sessions"
@@ -623,6 +623,11 @@ proj >/dev/null 2>&1; check "a resumed projects exits 0" "$?" "0"
 absent "a resumed projects does not attach again" "$(cat "$STUB_LOG")" "project add --linear"
 contains "a resumed projects adds the hand-made project" "$(cat "$STUB_LOG")" "project add --name Hiring loop"
 contains "a resumed projects hides" "$(cat "$STUB_LOG")" "project hide linear:project/fx-search"
+# The profile 'up' writes has a context: section of its own, with labeling off (#5650).
+printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\napi: { port: 0 }\ncontext:\n  labeling: { enabled: false }\n' > "$PJ/profile/profile.yaml"
+proj >/dev/null 2>&1; check "projects exits 0 on the profile up writes" "$?" "0"
+check "its sources go into that section, and labeling stays off" "$(sed -n '/^context:/,$p' "$PJ/profile/profile.yaml" | tr '\n' ';')" \
+  "context:;  sources:;    linear: { teams: [SPL] };    github: { repos: [acme/api, acme/web] };  labeling: { enabled: false };"
 printf 'schemaVersion: 1\nuser: fixture\ncontext:\n  docs: { globs: [x] }\n' > "$PJ/profile/profile.yaml"
 rm -f "$PJ"/ui-fixture-projects-owner-*
 out="$(proj 2>&1)"; check "projects refuses a profile with its own context: section (exit 2)" "$?" "2"
