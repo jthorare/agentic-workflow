@@ -204,7 +204,7 @@ Promises:
 | its run asks a question | `asking` | `reply` | `step` or `none` | false | null |
 | anything else that is not built | `ended` or `none` | `none`, `SND-WAKE-099` | `none` | | |
 
-A conversation is lost when its folder is gone, or when Claude Code holds no transcript of it. An agent closed before its first turn wrote none, for example at the trust question. Sindri does not look for a sandboxed launch's transcript, so it resumes that one.
+A conversation is lost when its folder is gone, or when Claude Code holds no transcript of it and no turn of it ever ended. An agent closed before its first turn wrote none, for example at the trust question. Sindri does not look for the transcript of a sandboxed launch or of one the T3 host ran, so it resumes that one.
 
 A wake of a card with no repo answers `SND-WAKE-017`, whatever the seat reads. `lastTerminal` is null for now: a screen keeps the last picture it drew itself.
 
