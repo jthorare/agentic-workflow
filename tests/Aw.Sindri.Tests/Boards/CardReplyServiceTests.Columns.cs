@@ -100,6 +100,35 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("cancelled", (await columns.Send(Champion(Entry), Token)).Value.Outcome);
     }
 
+    [Theory]
+    [InlineData(SessionEndReason.Exit)]
+    [InlineData(SessionEndReason.Lost)]
+    public async Task A_line_queued_for_an_agent_that_then_ends_resumes_it_and_is_typed(SessionEndReason reason)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        card.Views.Launches[0] = Ended(reason) with { Id = launch, Item = card.Views.Launches[0].Item };
+
+        // why: a lost agent whose session is still there is not proven gone, so nothing is asked for yet
+        card.Scan(reason == SessionEndReason.Lost ? launch : null);
+        _ = await card.Delivery.Pass(Token);
+        var early = (await Requests(w)).Count;
+        card.Scan(there: null);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        var requests = await Requests(w);
+        Assert.Equal((reason == SessionEndReason.Lost ? 1 : 2, 2), (early, requests.Count));
+        card.Views.Launches.Add(Running(requests[1]));
+        _ = w.Files.Reporting.Add(requests[1].Launch);
+        w.Files.EndTurn(requests[1].Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
     [Fact]
     public async Task A_line_waits_while_a_run_is_open_and_then_goes_to_the_cards_own_agent_only()
     {
