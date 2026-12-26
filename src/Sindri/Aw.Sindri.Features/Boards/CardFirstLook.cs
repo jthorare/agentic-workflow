@@ -158,7 +158,8 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
     internal static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
-    private static LaunchId Id(BoardCardId card, int attempt) =>
+    /// <summary>The id of the card's first launch number <paramref name="attempt"/>.</summary>
+    internal static LaunchId Id(BoardCardId card, int attempt) =>
         LaunchId.From("LCH-" + Hex(string.Create(CultureInfo.InvariantCulture, $"wake-first|{card.Value}|{attempt}")));
 
     internal static string Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];

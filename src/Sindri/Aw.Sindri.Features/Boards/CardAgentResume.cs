@@ -46,8 +46,40 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
-        var ours = await AllAsked(links.Where(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
+        var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
+        var ours = halfway.IsError ? halfway.Error : await AllAsked(links.Where(id => !halfway.Value.Contains(id) && !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
         return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last) : null);
+    }
+
+    // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
+    private async ValueTask<Result<IReadOnlySet<string>>> Halfway(BoardCardId card, LaunchRow last, CancellationToken cancellationToken)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var next = await Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsSuccess)
+        {
+            _ = names.Add(LaunchSessionName.For(next.Value.Launch));
+        }
+        else if (!CardAgentStarts.Lost(next.Error))
+        {
+            return next.Error;
+        }
+
+        for (var attempt = 0; ; attempt++)
+        {
+            var first = CardFirstLook.Id(card, attempt);
+            var asked = await ledger.ByKey(Key(first), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError)
+            {
+                return asked.Error;
+            }
+
+            if (asked.Value is null)
+            {
+                _ = names.Add(LaunchSessionName.For(first));
+                return names;
+            }
+        }
     }
 
     // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
