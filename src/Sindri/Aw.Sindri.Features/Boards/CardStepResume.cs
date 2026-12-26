@@ -58,7 +58,7 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
         launches.Where(l => l.StartedProcess && l.Step.Run is { } run && runs.Contains(run)).MaxBy(static l => l.Sequence);
 
     // why: a newer agent of the card's own has the card, also when it can't be resumed: an older step's agent never takes its place
-    private static bool OwnAfter(LaunchRow step, IReadOnlyList<LaunchRow> launches, IReadOnlySet<string> links) =>
+    private static bool OwnAfter(LaunchRow step, IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
         launches.Any(l => l.StartedProcess && string.IsNullOrEmpty(l.Step.Run) && l.Sequence > step.Sequence && CardSessionLinks.Names(l, links));
 
     // why: an open run may start its next step at any moment. Right after an idle end the run has only not closed yet, so a message waits for that
