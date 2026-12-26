@@ -33382,3 +33382,13 @@ Aw.Sindri.Core.Launches.SessionCheckouts
 Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
 Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Attachments.AttachmentFolder
+Aw.Sindri.Core.Attachments.AttachmentName
+Aw.Sindri.Core.Attachments.IAttachmentStore
+Aw.Sindri.Core.Attachments.IAttachmentStore.Folder(string! owner) -> Aw.Kernel.Result<string!>!
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Attachments.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Attachments.init -> void
+const Aw.Sindri.Core.Attachments.AttachmentFolder.MaxBytes = 20971520 -> int
+const Aw.Sindri.Core.Attachments.AttachmentFolder.NoCard = "mate" -> string!
+static Aw.Sindri.Core.Attachments.AttachmentFolder.OfLaunch(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Ids.BoardCardId? card) -> string!
+static Aw.Sindri.Core.Attachments.AttachmentName.Extension(System.ReadOnlySpan<byte> bytes, string? name) -> string!

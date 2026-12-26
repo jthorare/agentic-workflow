@@ -196,6 +196,10 @@ internal static partial class Labels
     internal const string RowFile = "file";
 
     /// <summary>The G-chord's first key (§8), as Home's strip hints it.</summary>
+    internal const string TerminalFileSending = "Sending the file…";
+    internal const string TerminalFileTooBig = "The file is over 20 MB. Nothing was sent.";
+    internal const string TerminalFileNotTyped = "The file is kept, but the terminal isn't connected. Paste it again.";
+    internal const string TerminalFileUnread = "The file couldn't be read. Nothing was sent.";
     internal const string GoKey = "G";
 
     /// <summary>The G-chord's key for Health (§8: G .).</summary>

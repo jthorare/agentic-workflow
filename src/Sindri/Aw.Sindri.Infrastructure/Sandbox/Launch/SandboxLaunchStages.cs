@@ -25,6 +25,9 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
     /// <summary>The repo's worktree root as the host resolves it ($AW_WORKTREE_ROOT, the profile's 'worktrees.root', the default), or null when there is none: the sandbox then trusts only the repo and '&lt;repo&gt;.clove'.</summary>
     public Func<string, CancellationToken, ValueTask<string?>> WorktreeRoot { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
 
+    /// <summary>The folder of the files a person gives this launch's agent, made on the host before the sandbox starts so a file kept later shows inside; null for none.</summary>
+    public Func<LaunchRequest, CancellationToken, ValueTask<string?>> Attachments { get; init; } = static (_, _) => ValueTask.FromResult<string?>(null);
+
     /// <inheritdoc/>
     public async ValueTask<Result<SandboxRequest>> Request(LaunchRequest request, SessionId? chosenSession, CancellationToken cancellationToken)
     {
@@ -62,6 +65,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             SkillEnvironment = skill,
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
+            Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false),
             GithubPushApproved = request.GithubPushApproved,
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),

@@ -5,11 +5,21 @@ using Aw.Sindri.Ui.Terminal;
 namespace Aw.Sindri.Ui.Testing;
 
 /// <summary>The in-memory terminal connector: replays the "out" lines of A8's fixture (tests/fixtures/terminal-ws/claude-session.jsonl) or a script, records what was sent, and can refuse or close with a code.</summary>
-internal sealed class FakeTerminalConnector : ITerminalConnector
+internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttachments
 {
+    private readonly List<(string Session, string Name, byte[] Bytes)> _kept = [];
     private readonly List<string> _sent = [];
     private readonly List<string> _connected = [];
     private readonly List<TerminalOpen> _opens = [];
+
+    /// <summary>Every file kept, in order.</summary>
+    public IReadOnlyList<(string Session, string Name, byte[] Bytes)> Kept => _kept;
+
+    /// <summary>The path a kept file answers.</summary>
+    public string StoredPath { get; set; } = "/home/x/.sindri/attachments/crd_1/att_1.png";
+
+    /// <summary>When set, Keep refuses with these words.</summary>
+    public string? Refusal { get; set; }
 
     /// <summary>The server messages to play, in order; defaults to the fixture's.</summary>
     public IReadOnlyList<string>? Script { get; set; }
@@ -56,6 +66,16 @@ internal sealed class FakeTerminalConnector : ITerminalConnector
         }
 
         return lines;
+    }
+
+    public Task<TerminalAttached> Keep(Uri api, string session, string name, byte[] bytes, CancellationToken cancellationToken)
+    {
+        if (Refusal is null)
+        {
+            _kept.Add((session, name, bytes));
+        }
+
+        return Task.FromResult(Refusal is { } why ? new TerminalAttached(Path: null, why) : new TerminalAttached(StoredPath, Refusal: null));
     }
 
     public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
