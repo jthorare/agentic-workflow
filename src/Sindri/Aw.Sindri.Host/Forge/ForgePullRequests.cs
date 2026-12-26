@@ -6,6 +6,7 @@ using Aw.Forge.Core.Refs;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
+using CheckExcerpt = Aw.Sindri.Core.Forge.CheckExcerpt;
 using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;

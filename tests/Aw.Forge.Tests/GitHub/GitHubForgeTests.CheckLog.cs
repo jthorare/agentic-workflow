@@ -21,19 +21,21 @@ public sealed partial class GitHubForgeTests
         string.Join('\n', Enumerable.Range(1, lines).Select(i => string.Create(CultureInfo.InvariantCulture, $"{word} {i}")));
 
     [Theory]
-    [InlineData("")]
-    [InlineData("2026-01-01T00:00:00.0000000Z ")]
-    public async Task CheckLog_of_a_real_CI_log_names_the_failed_test_with_what_it_expected_and_got(string stamp)
+    [InlineData("", "^[")]
+    [InlineData("2026-01-01T00:00:00.0000000Z ", "^[")]
+    [InlineData("2026-01-01T00:00:00.0000000Z ", "\u001b")]
+    public async Task CheckLog_of_a_real_CI_log_names_the_failed_test_with_what_it_expected_and_got(string stamp, string escape)
     {
         var real = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "GitHub", "Logs", "ci-failed-test.txt"), TestContext.Current.CancellationToken);
 
-        var excerpt = await LogOf(string.Join('\n', real.Split('\n').Select(line => stamp + line)));
+        var excerpt = await LogOf(string.Join('\n', real.Replace("^[", escape, StringComparison.Ordinal).Split('\n').Select(line => stamp + line)));
 
         Assert.Contains("PhoneTerminalKeyRowTests.A_swipe_that_starts_on_a_key_presses_nothing", excerpt, StringComparison.Ordinal);
         Assert.Contains("Expected: <generated>", excerpt, StringComparison.Ordinal);
         Assert.Contains("Actual:   List<string> []", excerpt, StringComparison.Ordinal);
         Assert.Contains("##[error]Process completed with exit code 2.", excerpt, StringComparison.Ordinal);
         Assert.DoesNotContain("\u001b", excerpt, StringComparison.Ordinal);
+        Assert.DoesNotContain("^[[", excerpt, StringComparison.Ordinal);
     }
 
     [Theory]

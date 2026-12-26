@@ -116,6 +116,7 @@ internal sealed partial class LogReader(IRedactor redactor)
         }
     }
 
-    [GeneratedRegex(@"\x1b\[[0-9;?]*[ -/]*[@-~]|^\d{4}-\d\d-\d\dT[\d:.]+Z ", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    // why: a log that went through a tool which shows the escape byte has "^[" in its place
+    [GeneratedRegex(@"(\x1b|\^\[)\[[0-9;?]*[ -/]*[@-~]|^\d{4}-\d\d-\d\dT[\d:.]+Z ", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Noise { get; }
 }
