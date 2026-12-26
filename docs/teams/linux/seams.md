@@ -1,7 +1,7 @@
 # Seams of the linux team
 
 Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
-**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read lists the agents that a card's own session links started.
+**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read and the board's session list hold the agents that a card's own session links started.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.

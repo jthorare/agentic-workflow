@@ -202,7 +202,7 @@ public sealed class BoardStartedAgentTests
         await Running(_first);
         await _h.Boards.CatchUp();
 
-        var scope = (await new ListSessionsBoardScope(_h.Boards.Views.Views).For(BoardCardsHarness.Work, Token)).Value!;
+        var scope = (await new ListSessionsBoardScope(_h.Boards.Views.Views, _h.Boards.Slice.Clock).For(BoardCardsHarness.Work, Token)).Value!;
 
         Assert.True(BoardSessionScope.Matches(Seen("ses-1", _first, SessionState.Running), scope.Board, scope.Linked, scope.Clones));
         Assert.False(BoardSessionScope.Matches(Seen("ses-2", _second, SessionState.Running), scope.Board, scope.Linked, scope.Clones));
