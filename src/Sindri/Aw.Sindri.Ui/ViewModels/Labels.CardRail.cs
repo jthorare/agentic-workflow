@@ -8,4 +8,25 @@ internal static partial class Labels
 
     /// <summary>The button that brings an ended agent's conversation back.</summary>
     internal const string RailResume = "Resume";
+
+    /// <summary>Heading of an empty terminal whose card never had an agent.</summary>
+    internal const string RailNoAgentTitle = "No agent on this card yet";
+
+    /// <summary>Heading of an empty terminal whose card's agent ended.</summary>
+    internal const string RailEndedTitle = "The agent on this card ended";
+
+    /// <summary>What Start does.</summary>
+    internal const string RailStartBody = "Start opens its terminal here.";
+
+    /// <summary>What Resume does.</summary>
+    internal const string RailResumeBody = "Resume goes on in the same conversation.";
+
+    /// <summary>Heading while the card's seat is read.</summary>
+    internal const string RailLooking = "Looking for the card's agent…";
+
+    /// <summary>Heading for an agent this panel has no terminal for.</summary>
+    internal const string RailAgentElsewhere = "The card's agent can't be shown here";
+
+    /// <summary>Above the list of repositories, for a card that has none.</summary>
+    internal const string RailRepoTitle = "Choose the card's repository, then press Start";
 }

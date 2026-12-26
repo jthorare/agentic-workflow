@@ -213,7 +213,7 @@ public sealed class BoardCardRailTests
     private void Answer(string outcome, string session) =>
         _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: session));
 
-    private static RouteAnswer SetupWithRepos(params string[] repos) => new(
+    internal static RouteAnswer SetupWithRepos(params string[] repos) => new(
         HttpStatusCode.OK,
         Encoding.UTF8.GetString(AwJson.Serialize(
             new SetupView([new SetupStepView("repo", "Add your repo", "done", "Added.", Detail: null, Error: null, Action: null, Progress: null, [.. repos.Select(static r => new SetupItemView(r, "done", Detail: null))])]),

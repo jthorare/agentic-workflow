@@ -135,8 +135,6 @@
                     AutomationProperties.Name="{Binding PeekName}">
               <TextBlock Text="{Binding PeekText}" />
             </Button>
-            <Button Classes="board-btn-primary" Content="{Binding StartText}" Click="OnStart" IsVisible="{Binding ShowStart}" Margin="0,0,6,4"
-                    AutomationProperties.Name="{Binding StartName}" />
           </WrapPanel>
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasDetailChat}" VerticalAlignment="Top">
@@ -157,7 +155,7 @@
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->
-      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
+      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
         <Border x:Name="DetailWaitingBanner" Grid.Row="0" Classes="board-detail-waiting" IsVisible="{Binding SelectedCard.HasWaitingQuestion}">
           <StackPanel Spacing="4">
             <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="⏳ WAITING FOR YOUR ANSWER" />
@@ -168,6 +166,30 @@
         <!-- No MinHeight here (#6533): a child taller than its row is drawn centred on it, so a 200 px floor drew the terminal over the status line when the header above was tall.
              The terminal takes the room that is left and fits its rows to it. -->
         <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
+        <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
+        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
+                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+              <TextBlock Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowRailButton}" />
+              <StackPanel Spacing="4" IsVisible="{Binding ShowRailRepo}">
+                <TextBlock Classes="caption" Text="{Binding RailRepoTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+                <ComboBox x:Name="DetailRailRepo" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailRepos}" SelectedItem="{Binding RailRepo, Mode=TwoWay}"
+                          AutomationProperties.Name="Repository" />
+              </StackPanel>
+              <Button x:Name="DetailRailButton" Classes="board-btn-primary" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"
+                      IsVisible="{Binding ShowRailButton}" IsEnabled="{Binding !SelectedCard.IsStarting}" AutomationProperties.Name="{Binding RailButtonText}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border x:Name="DetailRailBar" Grid.Row="3" IsVisible="{Binding ShowRailBar}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Content="{Binding RailButtonText}" Click="OnRail"
+                    IsEnabled="{Binding !SelectedCard.IsStarting}" AutomationProperties.Name="{Binding RailButtonText}" />
+          </Grid>
+        </Border>
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->

@@ -38,24 +38,23 @@ public sealed class BoardCardStartTests
     private void Answer(Result<CardWakeResult> answer) => _server.Wake = _ => Task.FromResult(answer);
 
     [Fact]
-    public async Task Start_wakes_the_card_with_the_typed_text_and_neither_moves_it_nor_makes_an_item()
+    public async Task Start_wakes_the_card_and_neither_moves_it_nor_makes_an_item()
     {
         var (hub, card) = await Selected();
         using var owned = hub;
-        hub.ReplyDraft = "  begin with the map  ";
 
         await card.Start(Token);
 
         var sent = Assert.Single(_server.Woken);
-        Assert.Equal(("crd_1", "begin with the map", "owner"), (sent.Card, sent.Text, sent.Source));
+        Assert.Equal(("crd_1", Labels.CardStartText, "owner"), (sent.Card, sent.Text, sent.Source));
         Assert.Null(sent.ExpectSeat);
         Assert.Empty(_server.Created);
         Assert.DoesNotContain(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
-        Assert.Equal(("To Do", "Agent started.", false, string.Empty, string.Empty), (card.Column, card.StartLine, card.ShowStart, card.NoteText, hub.ReplyDraft));
+        Assert.Equal(("To Do", "Agent started.", false, string.Empty), (card.Column, card.StartLine, card.ShowStart, card.NoteText));
     }
 
     [Fact]
-    public async Task With_nothing_typed_Start_sends_its_own_first_words_and_leaving_the_card_offers_Start_again()
+    public async Task Leaving_the_card_offers_Start_again()
     {
         var (hub, card) = await Selected();
         using var owned = hub;
@@ -63,25 +62,7 @@ public sealed class BoardCardStartTests
         await card.Start(Token);
         hub.CloseDetail();
 
-        Assert.Equal(Labels.CardStartText, Assert.Single(_server.Woken).Text);
         Assert.Equal((true, false), (card.ShowStart, card.HasStartLine));
-    }
-
-    [Fact]
-    public async Task The_reply_box_takes_text_for_the_agent_once_it_started()
-    {
-        var (hub, card) = await Selected();
-        using var owned = hub;
-        _server.Wake = body =>
-        {
-            _server.CardReplies = new CardReplyDetailView(Reply: new CardReplyStateView("ready", "terminal", "launch_1"));
-            return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
-        };
-
-        await card.Start(Token);
-        hub.ReplyDraft = "and add the elevation";
-
-        Assert.Equal((true, true), (hub.ShowReply, hub.CanSendReply));
     }
 
     [Fact]
@@ -107,28 +88,28 @@ public sealed class BoardCardStartTests
     {
         var (hub, card) = await Selected(repo: null);
         using var owned = hub;
-        hub.ReplyDraft = "begin";
         Answer(NotBuilt);
 
         await card.Start(Token);
 
-        Assert.Equal((Labels.CardStartNotBuilt, true, string.Empty, "begin", "To Do"), (card.NoteText, card.ShowStart, card.StartLine, hub.ReplyDraft, card.Column));
+        Assert.Equal((Labels.CardStartNotBuilt, true, string.Empty, "To Do"), (card.NoteText, card.ShowStart, card.StartLine, card.Column));
         Assert.Empty(_server.Created);
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("acme/app", false)]
-    public async Task A_refusal_on_a_card_without_a_repository_says_how_to_give_it_one(string? repo, bool asks)
+    [InlineData("SND-WAKE-017", true)]
+    [InlineData("SND-WAKE-009", false)]
+    public async Task Only_a_card_without_a_repository_is_offered_one(string code, bool offered)
     {
-        var (hub, card) = await Selected(repo);
+        var (hub, card) = await Selected(repo: null);
         using var owned = hub;
-        Answer(new Error("SND-WAKE-009", ErrorKind.Conflict, "That agent is not installed or not signed in"));
+        _server.SetupAnswer = BoardCardRailTests.SetupWithRepos("trailhead");
+        Answer(new Error(code, ErrorKind.Conflict, "Refused for this card"));
 
         await card.Start(Token);
 
-        Assert.Contains("not signed in", card.NoteText, StringComparison.Ordinal);
-        Assert.Equal(asks, card.NoteText.Contains(Labels.CardStartNeedsRepo(hasIssue: false), StringComparison.Ordinal));
+        Assert.Contains("Refused for this card", card.NoteText, StringComparison.Ordinal);
+        Assert.Equal(offered, hub.ShowRailRepo);
     }
 
     [Fact]

@@ -4,11 +4,13 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The Start of a card (<see cref="BoardHubViewModel"/>, continued): the wake call starts the card's agent with what was typed in the reply box. It makes no work item and moves no card (issue 6086).</summary>
+/// <summary>The Start of a card (<see cref="BoardHubViewModel"/>, continued): the wake call starts the card's agent, or resumes the conversation of the one that ended. It makes no work item and moves no card (issue 6086).</summary>
 internal sealed partial class BoardHubViewModel
 {
     // the outcomes that say Sindri has the text
     private static readonly string[] _takenOutcomes = ["started", "resumed", "answered", "delivered", "queued"];
+
+    private const string NeedsRepoCode = "SND-WAKE-017";
 
     // the refusals after which Sindri holds nothing under the id, whether or not they say so: a used id and a start that is not built
     private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099"];
@@ -46,22 +48,23 @@ internal sealed partial class BoardHubViewModel
 
     private CardWakeBody StartRequest(string card)
     {
-        var typed = _replyDrafts.GetValueOrDefault(card, string.Empty).Trim();
-        var text = typed.Length > 0 ? typed : Labels.CardStartText;
-        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Text, text, StringComparison.Ordinal)
+        var repo = _repoChoices.GetValueOrDefault(card);
+        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Repo, repo, StringComparison.Ordinal)
             ? sent
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, text, "owner");
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, Labels.CardStartText, "owner", Repo: repo);
     }
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
-    // refusal that says nothing was kept ends the id. A card with no way to a repository is also told how to get one.
+    // refusal that says nothing was kept ends the id
     private Error StartRefused(BoardCardViewModel card, CardWakeBody body, Error error)
     {
         Keep(body, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
-        var lacksRepo = string.IsNullOrEmpty(Repo) && card.PrimaryPr.Length == 0;
-        return lacksRepo && error.Code.StartsWith("SND-WAKE-", StringComparison.Ordinal) && !Labels.IsStartNotBuilt(error)
-            ? error with { Message = error.Message + " " + Labels.CardStartNeedsRepo(card.HasIssue) }
-            : error;
+        if (string.Equals(error.Code, NeedsRepoCode, StringComparison.Ordinal))
+        {
+            _ = OfferRepos(card.Id);
+        }
+
+        return error;
     }
 
     private void Keep(CardWakeBody body, bool unsure)
@@ -89,11 +92,11 @@ internal sealed partial class BoardHubViewModel
 
         var more = string.Join(' ', new[] { BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
         card.StartResult = string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0));
-        if (arrived && string.Equals(_replyDrafts.GetValueOrDefault(body.Card, string.Empty).Trim(), body.Text, StringComparison.Ordinal))
+        if (arrived)
         {
-            _replyDrafts[body.Card] = string.Empty;
-            AimOf(body.Card).Types(typed: false);
-            ReplyChanged();
+            AttachWoken(card, woke.Session);
         }
+
+        RailChanged();
     }
 }

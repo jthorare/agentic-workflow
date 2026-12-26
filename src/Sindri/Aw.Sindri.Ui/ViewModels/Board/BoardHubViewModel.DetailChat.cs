@@ -19,11 +19,11 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Draws a terminal picture into the side-rail Card Detail chat pane, or clears it with null, when wired by the view.</summary>
     internal Action<TerminalGrid?>? DrawDetailFrame { get; set; }
 
-    /// <summary>True when the selected card has a live terminal session to stream in the side rail.</summary>
-    public bool HasDetailChat => SelectedCard is { HasLiveChatSession: true };
+    /// <summary>True when the selected card's side rail has a Terminal tab: every stored card, and any card with a live session.</summary>
+    public bool HasDetailChat => SelectedCard is { } card && (IsStoredCard || card.HasLiveChatSession);
 
     // a terminal that takes typing: not one whose agent exited, whose session is gone or that can't be attached (issue 5956)
-    private bool HasLiveTerminal => HasDetailChat && DetailTerminal.State is not (TerminalState.Ended or TerminalState.Gone or TerminalState.CantAttach);
+    private bool HasLiveTerminal => DetailTerminal.Target is not null && DetailTerminal.State is not (TerminalState.Ended or TerminalState.Gone or TerminalState.CantAttach);
 
     /// <summary>True while the side rail displays the selected card's live interactive agent chat.</summary>
     public bool ShowDetailChat => HasDetailChat && !_showDetailProperties;
@@ -36,7 +36,7 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>Compact inline status bar text for the side-rail live chat pane.</summary>
     public string DetailChatStatusText =>
-        !HasDetailChat ? string.Empty
+        !HasDetailChat || DetailTerminal.Target is null ? string.Empty
         : DetailTerminal is { HasCard: true, CardBody.Length: > 0 } ? DetailTerminal.CardBody
         : DetailTerminal is { HasBanner: true, EndedText.Length: > 0 } ? DetailTerminal.EndedText
         : DetailTerminal.State switch
@@ -86,37 +86,80 @@ internal sealed partial class BoardHubViewModel
     private void SyncDetailChat(BoardCardViewModel? card)
     {
         Changed(nameof(ShowReply), nameof(HasReplyHistory));
-        if (card is null || !card.HasLiveChatSession || card.PrimarySessionId is not { Length: > 0 } sessionKey)
+        if (card is not null)
         {
-            if (_detailChatKey is not null || DetailTerminal.Target is not null)
-            {
-                _detailChatKey = null;
-                StopDetailSession();
-                DetailTerminal.Detach();
-            }
+            SyncRailTerminal(card);
+        }
+        else
+        {
+            DetachDetail();
+        }
 
-            Changed(nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+        DetailChatChanged();
+    }
+
+    // a live session streams; an ended one keeps its screen and no socket
+    private void SyncRailTerminal(BoardCardViewModel card)
+    {
+        var live = SessionOf(card);
+        var key = live ?? (IsStoredCard ? _railSessions.GetValueOrDefault(card.Id) : null);
+        if (key is null)
+        {
+            DetachDetail();
             return;
         }
 
-        var nextKey = $"{card.Id}|{sessionKey}";
-        if (string.Equals(_detailChatKey, nextKey, StringComparison.Ordinal))
+        var nextKey = $"{card.Id}|{key}";
+        if (!string.Equals(_detailChatKey, nextKey, StringComparison.Ordinal))
         {
-            Changed(nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
-            return;
+            OpenRailTerminal(card, nextKey, key, live is not null);
         }
+        else if (live is null && DetailTerminal.State is not (TerminalState.Attached or TerminalState.Ended))
+        {
+            EndRailTerminal();   // an attached socket says for itself when the agent is gone
+        }
+    }
 
-        _detailChatKey = nextKey;
+    private void OpenRailTerminal(BoardCardViewModel card, string chatKey, string session, bool live)
+    {
+        _detailChatKey = chatKey;
+        _railSessions[card.Id] = session;
         StopDetailSession();
-        var canStream = CanStreamPeek(card);
-        DetailTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Type);
-        DrawLastPicture(DetailTerminal, canStream ? sessionKey : null, DrawDetailFrame);
-        if (canStream)
+        var canStream = _connector is not null && _url is not null;
+        DetailTerminal.Open(BuildRailTarget(card, session, canStream), live ? TerminalOpenIntent.Type : TerminalOpenIntent.Look);
+        DrawLastPicture(DetailTerminal, canStream ? session : null, DrawDetailFrame);
+        if (!live)
         {
-            StartDetailSession(card);
+            DetailTerminal.SessionEnded();
+        }
+        else if (canStream)
+        {
+            StartDetailSession(session);
+        }
+    }
+
+    private void EndRailTerminal()
+    {
+        StopDetailSession();
+        DetailTerminal.SessionEnded();
+    }
+
+    private void DetachDetail()
+    {
+        if (_detailChatKey is null && DetailTerminal.Target is null)
+        {
+            return;
         }
 
+        _detailChatKey = null;
+        StopDetailSession();
+        DetailTerminal.Detach();
+    }
+
+    private void DetailChatChanged()
+    {
         Changed(nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+        RailChanged();
     }
 
     private void WireDetailTerminal()
@@ -130,12 +173,24 @@ internal sealed partial class BoardHubViewModel
         };
         DetailTerminal.SocketRequested += (_, _) =>
         {
-            if (SelectedCard is { HasLiveChatSession: true } card)
+            if (SelectedCard is { } card && SessionOf(card) is { } session)
             {
-                StartDetailSession(card);
+                StartDetailSession(session);
             }
         };
-        DetailTerminal.PropertyChanged += (_, _) => Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
+        DetailTerminal.PropertyChanged += (_, _) => OnDetailTerminalChanged();
+    }
+
+    private void OnDetailTerminalChanged()
+    {
+        if (DetailTerminal.State == TerminalState.Gone)
+        {
+            EndRailTerminal();   // a session that is gone has ended: its screen stays, with Resume
+            return;
+        }
+
+        Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
+        RailChanged();
     }
 
     /// <summary>Sends one typed keystroke into the live side-rail agent chat session.</summary>
@@ -173,20 +228,19 @@ internal sealed partial class BoardHubViewModel
             : Task.FromResult(false);
     }
 
-    private void StartDetailSession(BoardCardViewModel card)
+    private void StartDetailSession(string key)
     {
         StopDetailSession();
-        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(card.PrimarySessionId))
+        if (_connector is null || _url is not { } api)
         {
             return;
         }
 
-        var (provider, sessionId) = SplitSessionRef(card.PrimarySessionId);
+        var (provider, sessionId) = SplitSessionRef(key);
 #pragma warning disable CA2000 // StopDetailSession cancels and disposes _detailSessionEnds
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
         _detailSessionEnds = ends;
-        var key = card.PrimarySessionId;
         var session = new TerminalSession(_connector, DetailTerminal, grid => DrawLive(key, grid, DrawDetailFrame));
         _detailSession = session;
         SeedDetailSessionState(session);

@@ -17,9 +17,13 @@ internal sealed partial class BoardCardViewModel
             Set(ref field, value);
             OnChanged(nameof(StartLine));
             OnChanged(nameof(HasStartLine));
+            OnChanged(nameof(HasStartResult));
             OnChanged(nameof(ShowStart));
         }
     } = string.Empty;
+
+    /// <summary>True once Sindri took a Start.</summary>
+    public bool HasStartResult => StartResult.Length > 0;
 
     /// <summary>The panel's line about Start: that the agent is starting, or what became of it.</summary>
     public string StartLine => IsStarting ? Labels.BoardStartingAgent : StartResult;

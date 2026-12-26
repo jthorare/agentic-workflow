@@ -16,12 +16,15 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     {
         InitializeComponent();
         KeepPrFocus();
+        DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
         DetailChatTerminal.AddHandler(PointerPressedEvent, (_, _) => _ = DetailChatTerminal.Focus(NavigationMethod.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
         DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
     }
+
+    private void OnRail(object? sender, RoutedEventArgs e) => _ = Hub?.PressRail(CancellationToken.None);
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
@@ -62,6 +65,13 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
+        if (hub.ShowRailBar && string.Equals(name, "Enter", StringComparison.Ordinal))
+        {
+            e.Handled = true;
+            _ = hub.PressRail(CancellationToken.None);
+            return;
+        }
+
         switch (hub.DetailTerminal.Route(name))
         {
             case TerminalKeyRoute.Handled:
@@ -199,14 +209,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         if (CurrentCard is { } card)
         {
             _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-
-    private async void OnStart(object? sender, RoutedEventArgs e)
-    {
-        if (CurrentCard is { } card)
-        {
-            await card.Start(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

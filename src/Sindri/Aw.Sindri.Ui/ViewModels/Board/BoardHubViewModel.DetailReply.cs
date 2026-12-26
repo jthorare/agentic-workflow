@@ -23,8 +23,17 @@ internal sealed partial class BoardHubViewModel
     // why: only a decision whose buttons answer the very question asked takes the box away; any other leaves both
     private bool DecisionAnswersTheQuestion => HasReplyQuestion && _replyDetail?.Reply is { } reply && Decision.Answers(reply.Run, reply.Node);
 
-    /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && !DecisionAnswersTheQuestion && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    // the run's question, when no terminal can answer it: asked outside one, or its agent is gone (issue 5956)
+    private bool QuestionNeedsBox => HasReplyQuestion && (_replyDetail?.Reply?.InTerminal == false || !HasLiveTerminal);
+
+    // an agent that takes text and has no terminal here, a send to be released, or words the person has not sent
+    private bool UnshownAgentNeedsBox => !HasLiveTerminal && (CanReleaseReply || ReplyNote.Length > 0 || (_replyCard is { } card && HasDraft(card))
+        || Takes(_replyDetail?.Reply?.Availability));
+
+    private static bool Takes(string? availability) => string.Equals(availability, "ready", StringComparison.Ordinal) || string.Equals(availability, "busy", StringComparison.Ordinal);
+
+    /// <summary>True when the box is offered: a run's question no terminal answers, or a card's agent with no terminal to type into. A card without an agent has none (issue 6774).</summary>
+    public bool ShowReply => IsStoredCard && !DecisionAnswersTheQuestion && (QuestionNeedsBox || UnshownAgentNeedsBox);
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
@@ -274,6 +283,10 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
     }
 
-    private void ReplyChanged() => Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
+    private void ReplyChanged()
+    {
+        RailChanged();
+        Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
         nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
+    }
 }

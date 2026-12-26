@@ -1,0 +1,101 @@
+using Aw.Sindri.Ui.ViewModels.Agents;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>What the side rail offers where no agent runs (<see cref="BoardHubViewModel"/>, continued; issue 6774): Start in an empty terminal, or Resume under the last screen.</summary>
+internal sealed partial class BoardHubViewModel
+{
+    // the session a wake named, shown until the board's read says another one than it did at that moment
+    private readonly Dictionary<string, (string Session, string? Before)> _woken = new(StringComparer.Ordinal);
+
+    // the session each card showed last, so an ended one keeps its screen
+    private readonly Dictionary<string, string> _railSessions = new(StringComparer.Ordinal);
+
+    /// <summary>Raised when the rail attached to a session that a Start or a Resume named: the view gives the terminal the keys.</summary>
+    internal event EventHandler? RailTakesKeys;
+
+    private string? SeatState => _replyDetail?.Agent?.State;
+
+    private bool RailScreenEnded => DetailTerminal is { Target: not null, State: TerminalState.Ended };
+
+    // a read that failed offers the button too: Sindri decides then whether it starts or resumes
+    private bool SeatFree => _replyDetail is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : IsFree(SeatState);
+
+    /// <summary>True when the rail shows an empty terminal: no screen is known.</summary>
+    public bool ShowRailEmpty => IsStoredCard && DetailTerminal.Target is null;
+
+    /// <summary>True when the empty terminal has its button: no agent runs, and no Start of this card waits.</summary>
+    public bool ShowRailButton => SeatFree && SelectedCard is { HasStartResult: false };
+
+    /// <summary>True when the last screen of an ended agent shows with Resume under it.</summary>
+    public bool ShowRailBar => IsStoredCard && RailScreenEnded;
+
+    /// <summary>True when the agent of the card ended and can be brought back.</summary>
+    public bool RailResumes => RailScreenEnded || string.Equals(SeatState, "ended", StringComparison.Ordinal);
+
+    /// <summary>"Resume" for an ended agent, else "Start".</summary>
+    public string RailButtonText => RailResumes ? Labels.RailResume : Labels.RailStart;
+
+    /// <summary>The heading of the empty terminal.</summary>
+    public string RailTitle => SeatFree ? RailResumes ? Labels.RailEndedTitle : Labels.RailNoAgentTitle
+        : _replyDetail is null ? Labels.RailLooking
+        : BoardText.Clean(_replyDetail.Agent?.Refusal?.Detail ?? Labels.RailAgentElsewhere);
+
+    /// <summary>What the button does, under the heading.</summary>
+    public string RailBody => !SeatFree ? string.Empty : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
+
+#pragma warning disable CA1822, MA0041 // fixed words are a property because the view binds them
+    /// <summary>Above the list of repositories.</summary>
+    public string RailRepoTitle => Labels.RailRepoTitle;
+#pragma warning restore CA1822, MA0041
+
+    private static bool IsFree(string? state) =>
+        string.IsNullOrEmpty(state) || string.Equals(state, "none", StringComparison.Ordinal) || string.Equals(state, "ended", StringComparison.Ordinal);
+
+    // the target of the rail's terminal is the session asked for, which the card may not list yet
+    private static TerminalTarget BuildRailTarget(BoardCardViewModel card, string session, bool canStream) =>
+        BuildPeekTarget(card, canStream) with { Key = session, SocketKind = "tmux" };
+
+    private string? SessionOf(BoardCardViewModel card)
+    {
+        var listed = card.HasLiveChatSession ? card.PrimarySessionId : null;
+        if (!_woken.TryGetValue(card.Id, out var woken))
+        {
+            return listed;
+        }
+
+        if (string.Equals(card.PrimarySessionId, woken.Before, StringComparison.Ordinal))
+        {
+            return woken.Session;
+        }
+
+        _ = _woken.Remove(card.Id);
+        return listed;
+    }
+
+    // a wake that named its session: the rail attaches at once, without waiting for the board's next read
+    private void AttachWoken(BoardCardViewModel card, string? session)
+    {
+        if (string.IsNullOrWhiteSpace(session))
+        {
+            return;
+        }
+
+        _woken[card.Id] = (session, card.PrimarySessionId);
+        if (!ReferenceEquals(SelectedCard, card))
+        {
+            return;
+        }
+
+        _detailChatKey = null;
+        _showDetailProperties = false;
+        SyncDetailChat(card);
+        RailTakesKeys?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Starts or resumes the selected card's agent: one call, and one press at a time.</summary>
+    internal Task PressRail(CancellationToken cancellationToken) =>
+        SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken) : Task.CompletedTask;
+
+    private void RailChanged() => Changed(nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(ShowRailRepo), nameof(RailRepo));
+}

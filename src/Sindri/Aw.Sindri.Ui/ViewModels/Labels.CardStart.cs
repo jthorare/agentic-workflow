@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels;
 /// <summary>The words of a card's Start (issue 6086).</summary>
 internal static partial class Labels
 {
-    /// <summary>What the agent is told when nothing was typed.</summary>
+    /// <summary>What the agent is told.</summary>
     internal const string CardStartText = "Start on this card.";
 
     /// <summary>Sindri has no way yet to start the first agent of a card (SND-WAKE-099).</summary>
@@ -39,13 +39,6 @@ internal static partial class Labels
     // SND-UI-001 is not one of them: with no Sindri running, nothing was sent
     private static bool IsStartUnanswered(Error error) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
-
-    /// <summary>What to do for a card that has no repository.</summary>
-    /// <param name="hasIssue">Whether the card has an issue already, so the panel offers no box for one.</param>
-    /// <returns>The words.</returns>
-    internal static string CardStartNeedsRepo(bool hasIssue) => hasIssue
-        ? "Neither this card nor its board has a repository: choose one, then press Start again."
-        : "Neither this card nor its board has a repository: paste a GitHub issue link under Details, then press Start again.";
 
     /// <summary>What became of a Start that Sindri took.</summary>
     /// <param name="outcome">The wake call's outcome.</param>
