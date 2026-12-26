@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -22,6 +23,14 @@ public sealed class PressClicksTests
     public Task A_button_that_moves_under_the_finger_fails_the_check() => OnUi(static (window, button) =>
     {
         button.AddHandler(InputElement.PointerPressedEvent, (_, _) => button.Margin = new Thickness(0, 12, 0, 0), handledEventsToo: true);
+
+        _ = Assert.ThrowsAny<Xunit.Sdk.TrueException>(() => PressClicks.Assert(window, button, Middle(window, button)));
+    });
+
+    [Fact]
+    public Task A_button_that_shrinks_far_under_the_finger_fails_the_check() => OnUi(static (window, button) =>
+    {
+        button.AddHandler(InputElement.PointerPressedEvent, (_, _) => button.RenderTransform = new ScaleTransform(0.6, 0.6), handledEventsToo: true);
 
         _ = Assert.ThrowsAny<Xunit.Sdk.TrueException>(() => PressClicks.Assert(window, button, Middle(window, button)));
     });
