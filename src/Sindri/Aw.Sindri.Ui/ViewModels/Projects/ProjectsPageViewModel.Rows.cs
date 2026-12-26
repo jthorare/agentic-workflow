@@ -101,7 +101,7 @@ internal sealed partial class ProjectsPageViewModel
     public bool ShowsEmptyBlock => IsEmptyBlock && !IsTriageView;
 
     /// <summary>The footer's key hints.</summary>
-    public IReadOnlyList<ProjectKeyHint> KeyHints { get; private set => Set(ref field, value); } = [.. Labels.ProjectsKeyHints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
+    public IReadOnlyList<ProjectKeyHint> KeyHints { get; private set => Set(ref field, value); }
 
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     /// <summary>The Sort button's label.</summary>
@@ -230,7 +230,9 @@ internal sealed partial class ProjectsPageViewModel
     // The footer: the field's keys while it has focus, else the row keys, else (no row) the view keys.
     private void ShowKeyHints()
     {
-        var hints = _searchFocused ? Labels.ProjectsSearchKeyHints : IsViewEmpty || !HasRows ? Labels.ProjectsEmptyKeyHints : Labels.ProjectsKeyHints;
-        KeyHints = [.. hints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
+        var hints = _searchFocused ? Labels.ProjectsSearchKeyHints : IsViewEmpty || !HasRows ? Labels.ProjectsEmptyKeyHints(_paletteKey) : Labels.ProjectsKeyHints(_paletteKey);
+        KeyHints = Hints(hints);
     }
+
+    private static IReadOnlyList<ProjectKeyHint> Hints((string Key, string Word)[] hints) => [.. hints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
 }
