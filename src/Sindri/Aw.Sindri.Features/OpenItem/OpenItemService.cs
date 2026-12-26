@@ -53,7 +53,7 @@ internal sealed class OpenItemService(OpenChecks checks, OpenTarget target, Held
         }
 
         var launch = LaunchId.For(ids.NewId());
-        var requested = new ItemOpenRequested(launch, item.Id, request.Mode, decided.Value.Target, decided.Value.ChosenBy);
+        var requested = new ItemOpenRequested(launch, item.Id, request.Mode, decided.Value.Target, decided.Value.ChosenBy) { Card = admitted.Value.Card };
         var entry = events.Entry(EventTypes.ItemOpenRequested, requested, $"{EventTypes.ItemOpenRequested}:{launch.Value}", item.Id.Value);
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsSuccess)

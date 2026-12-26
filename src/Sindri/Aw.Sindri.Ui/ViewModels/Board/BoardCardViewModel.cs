@@ -32,7 +32,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     private IReadOnlyList<string> _worktrees = [];
     private bool _focusingRex;
     private bool _openingLink;
-    private bool _starting;
     private bool _moving;
     private bool _togglingHandsOff;
 

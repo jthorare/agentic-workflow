@@ -79,7 +79,7 @@ internal sealed partial class BoardCardViewModel
     public bool CanRunPrimaryQuickAction =>
         PrimaryQuickAction is { } action
         && !IsRunningQuickAction
-        && !(action.Kind == BoardCardQuickActionKind.Wake && (IsStarting || HasStartResult))
+        && !(action.Kind == BoardCardQuickActionKind.Wake && (!CanStart || HasStartResult))
         && (!IsHandsOff || action.Kind is BoardCardQuickActionKind.OpenLink or BoardCardQuickActionKind.Wake);
 
     /// <summary>True when the secondary Quick Action menu chevron can be opened right now.</summary>

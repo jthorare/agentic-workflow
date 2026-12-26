@@ -237,6 +237,11 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: steps.sln.outputs.run == 'true'
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: steps.sln.outputs.run == 'true'
         # tests/Aw.RemoteLink.Tests/Scripts run the commands the phone sends under sh, dash, bash, zsh (a Mac's login
@@ -426,6 +431,11 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: env.CHANGED == 'true'
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: env.CHANGED == 'true'
         # As in the job above: with CI set, tests/Aw.RemoteLink.Tests fail on a missing shell.

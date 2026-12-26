@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -130,7 +131,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             return next.Error;
         }
 
-        var trigger = await Bound(RerunTrigger.Build(request, source, inputs.Input, inputs.Continued), cancellationToken).ConfigureAwait(false);
+        var trigger = await SessionRunCard.Bound(RerunTrigger.Build(request, source, inputs.Input, inputs.Continued), callers, launches, runs, cancellationToken).ConfigureAwait(false);
         if (trigger.IsError)
         {
             return trigger.Error;
@@ -158,36 +159,6 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         return SindriErrors.GraphRunIdTaken.With("no free run number after 50 tries");
-    }
-
-    // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner, the Mate and an unbound session keep the source run's card.
-    private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
-    {
-        var json = trigger.ToJsonString();
-        if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
-        {
-            return json;
-        }
-
-        var launching = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
-        if (launching.IsError || launching.Value is not { } run)
-        {
-            return launching.IsError ? launching.Error : json;
-        }
-
-        var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        return parent.IsError ? parent.Error : ApplySessionCard(trigger, json, parent.Value);
-    }
-
-    private static Result<string> ApplySessionCard(JsonObject trigger, string json, WorkflowRun parent)
-    {
-        if (CardBoundRun.CardOf(parent.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
-        {
-            return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
-        }
-
-        CardBoundRun.Inherit(trigger, parent);
-        return trigger.ToJsonString();
     }
 
     // the owner's answer to the question a stopped step ended with; null from anyone else. The home Mate is an agent, though its actor reads as a person's

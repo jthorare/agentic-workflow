@@ -21,7 +21,9 @@ internal static class ActivityHeartbeat
         }
         finally
         {
+#pragma warning disable RS0030 // why: activity code, not workflow code: it runs on the thread pool anyway
             await stop.CancelAsync().ConfigureAwait(false);
+#pragma warning restore RS0030
             await heartbeats.ConfigureAwait(false);
         }
     }

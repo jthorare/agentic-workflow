@@ -34,7 +34,7 @@
         <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
           <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
           <Panel>
-            <v:WordRoom Word="Try again" />
+            <l:WordRoom Word="Try again" />
             <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
           </Panel>
         </Button>
