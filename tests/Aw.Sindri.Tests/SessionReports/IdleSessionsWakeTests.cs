@@ -163,7 +163,7 @@ public sealed class IdleSessionsWakeTests
 
     // issue 6086: a card's first agent is an open with no Step and no run; ended as idle it could not come back (issue 6752)
     [Fact]
-    public async Task A_cards_first_agent_whose_turn_ended_is_not_ended_as_idle()
+    public async Task A_started_agent_nobody_types_to_is_not_ended_while_its_terminal_is_open()
     {
         await _s.Started(mode: LaunchMode.Open);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
