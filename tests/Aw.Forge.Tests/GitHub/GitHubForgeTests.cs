@@ -296,7 +296,7 @@ public sealed class GitHubForgeTests
     {
         var token = "ghp_" + new string('a', 36);   // built so that no scanner reads it as a real one
         var log = "compiling\nerror CS1002: ; expected\ntoken " + token + "\n##[error]Process completed with exit code 1.\nPost job cleanup.\n" + new string('x', ForgeLimits.LogExcerptCharacters);
-        var http = Checks(ActionsRun("1", "success"), ActionsRun("2", "failure"))
+        var http = Checks(ActionsRun("1", "cancelled"), ActionsRun("2", "failure"))
             .OnRaw(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", System.Text.Encoding.UTF8.GetBytes(log));
         var (forge, _, _) = Build(http);
 

@@ -52,6 +52,20 @@ public sealed class PrFailedChecksBlockTests
     }
 
     [Fact]
+    public async Task Checks_that_failed_come_before_checks_that_were_only_cancelled()
+    {
+        var pull = Open();
+        var cancelled = Enumerable.Range(1, 10).Select(static i => string.Create(CultureInfo.InvariantCulture, $"job {i}")).ToList();
+        pull.Checks = new PullChecks(PullChecksState.Failing, "sha1", [.. cancelled, "unit"], Passed: 0, Pending: 0,
+            [.. cancelled.Select(static n => new PullCheckRun(n, "github-actions", "cancelled", "sha1", CompletedAt: null)),
+             new PullCheckRun("unit", "github-actions", "cancelled", "sha1", CompletedAt: null), new PullCheckRun("unit", "github-actions", "failure", "sha1", CompletedAt: null)]);
+
+        var first = Assert.IsType<JsonObject>((await Run())["failed"]!.AsArray()[0]);
+
+        Assert.Equal(("unit", "failure"), (first["check"]!.GetValue<string>(), first["conclusion"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task A_log_without_a_failure_word_answers_its_last_lines()
     {
         _ = Red("build", string.Join('\n', Enumerable.Range(1, 100).Select(static i => string.Create(CultureInfo.InvariantCulture, $"step {i}"))));
