@@ -78,7 +78,8 @@ internal sealed partial class MateDrawer : UserControl
 
     private async Task AttachOrKey(MateDrawerViewModel vm, string name, string? symbol)
     {
-        if (!await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        var version = vm.Terminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && vm.Terminal.TargetVersion == version)
         {
             _ = await vm.SendKey(name, symbol).ConfigureAwait(true);
         }

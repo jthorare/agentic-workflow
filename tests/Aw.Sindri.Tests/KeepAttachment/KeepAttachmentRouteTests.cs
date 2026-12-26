@@ -26,7 +26,8 @@ public sealed class KeepAttachmentRouteTests : IDisposable
         await app.StartAsync(Token);
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(10) };
 
-        using var kept = await Post(http, app, """{"session":"claude-code/hand-1","name":"shot.png","bytes":"iVBORw0K"}""");
+        // the app's own bytes: TerminalAttachTests holds the app to this file
+        using var kept = await Post(http, app, await File.ReadAllTextAsync(Fixture(), Token));
         using var empty = await Post(http, app, """{"session":"claude-code/hand-1"}""");
         var answer = await kept.Content.ReadAsStringAsync(Token);
 
@@ -42,4 +43,16 @@ public sealed class KeepAttachmentRouteTests : IDisposable
         request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         return await http.SendAsync(request, Token);
     }
+
+    private static string Fixture()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "AgenticWorkflow.slnx")))
+        {
+            folder = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("no AgenticWorkflow.slnx above the test binaries");
+        }
+
+        return Path.Combine(folder, "tests", "fixtures", "attachments", "app-request.json");
+    }
+
 }

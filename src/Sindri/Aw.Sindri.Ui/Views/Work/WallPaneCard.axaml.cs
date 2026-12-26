@@ -182,7 +182,8 @@ internal sealed partial class WallPaneCard : UserControl
     // A picture or a file on the clipboard goes to the agent; any other clipboard sends the key on as before.
     private async Task AttachOrKey(WallPaneCardViewModel pane, string name, string? symbol)
     {
-        if (!await TerminalFiles.TryAttach(pane.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        var version = pane.Terminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(pane.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && pane.Terminal.TargetVersion == version)
         {
             _ = await pane.SendKey(name, symbol).ConfigureAwait(true);
         }

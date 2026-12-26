@@ -90,4 +90,63 @@ public sealed class TerminalAttachTests
         Assert.Equal(Labels.TerminalFileSending, during);
         Assert.Empty(f.View.AttachLine);
     }
+
+    [Fact]
+    public async Task A_second_picture_pasted_while_the_first_uploads_is_typed_after_it()
+    {
+        var first = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (f, socket) = await Live(async view =>
+        {
+            var one = view.Attach([new TerminalFile("one.png", 4, _ => first.Task)], Token);
+            var two = view.Attach([Picture()], Token);
+            Assert.Equal(Labels.TerminalFileSending, view.AttachLine);
+            first.SetResult([1, 2]);
+            await Task.WhenAll(one, two);
+        });
+
+        Assert.Equal(["one.png", "shot.png"], socket.Kept.Select(static k => k.Name), StringComparer.Ordinal);
+        Assert.Equal(2, Pastes(socket).Count());
+        Assert.Empty(f.View.AttachLine);
+    }
+
+    [Fact]
+    public void A_held_path_is_read_off_the_answer()
+    {
+        var answer = TerminalAttachmentMessages.Answer(ok: true, 200, """{"id":"att_1","path":"/a/att_1.png","held":true}""");
+
+        Assert.True(answer.Held);
+    }
+
+    [Fact]
+    public async Task A_file_never_goes_to_the_session_shown_before()
+    {
+        var (f, socket) = await Live(static _ => Task.CompletedTask);
+
+        f.View.SwitchTo(TerminalFixture.Lane("qa"));
+        await f.View.Attach([Picture()], Token);
+
+        Assert.Empty(socket.Kept);
+        Assert.Equal(Labels.TerminalFileNoTerminal, f.View.AttachLine);
+    }
+
+    // why: the server's route test posts the same file, so the two sides can't drift apart
+    [Fact]
+    public void The_apps_request_body_is_the_one_the_server_test_posts()
+    {
+        var body = TerminalAttachmentMessages.Request("claude-code/hand-1", "shot.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+
+        Assert.Equal(File.ReadAllText(Fixture()).TrimEnd(), System.Text.Encoding.UTF8.GetString(body));
+    }
+
+    private static string Fixture()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "AgenticWorkflow.slnx")))
+        {
+            folder = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("no AgenticWorkflow.slnx above the test binaries");
+        }
+
+        return Path.Combine(folder, "tests", "fixtures", "attachments", "app-request.json");
+    }
+
 }

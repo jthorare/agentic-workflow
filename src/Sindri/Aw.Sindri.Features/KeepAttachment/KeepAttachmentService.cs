@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.KeepAttachment;
@@ -16,7 +17,7 @@ namespace Aw.Sindri.Features.KeepAttachment;
 /// Stores a person's file where the agent it is meant for can read it.
 /// Ported from Clawban, rust/apps/mac/src/screens/quick_task/files.rs at aba9edb. See NOTICE.md.
 /// </summary>
-internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoardCards cards, IViewReader views, IWorkflowRunStore runs, IAttachmentStore store)
+internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoardCards cards, IViewReader views, IWorkflowRunStore runs, IFleetStates fleet, IAgentScreen screen, IAttachmentStore store)
     : IService<KeepAttachmentRequest, KeepAttachmentResponse>
 {
     public async ValueTask<Result<KeepAttachmentResponse>> Handle(KeepAttachmentRequest request, CancellationToken cancellationToken)
@@ -39,7 +40,28 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         }
 
         var kept = await store.Keep(owner.Value, request.Bytes, request.Name, cancellationToken).ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new KeepAttachmentResponse(kept.Value.Id, kept.Value.Path);
+        if (kept.IsError)
+        {
+            return kept.Error;
+        }
+
+        // why: looked at last, when the file is here: a question can come up while it uploads
+        var held = request.Session is { } session && !await MayType(session, cancellationToken).ConfigureAwait(false);
+        return new KeepAttachmentResponse(kept.Value.Id, kept.Value.Path, held);
+    }
+
+    // why: a path pasted into a question would answer it
+    private async ValueTask<bool> MayType(string session, CancellationToken cancellationToken)
+    {
+        var at = session.IndexOf('/', StringComparison.Ordinal);
+        if (at <= 0 || !AgentId.TryFrom(session[..at], out var provider) || !SessionId.TryFrom(session[(at + 1)..], out var id))
+        {
+            return false;
+        }
+
+        var named = new SessionRef(provider, id);
+        var asking = fleet.Read([named], cancellationToken) is { IsSuccess: true } states && states.Value.Any(static s => s.State == HookState.Asking);
+        return !asking && await screen.TakesText(named, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<string>> Owner(KeepAttachmentRequest request, CancellationToken cancellationToken)
@@ -51,7 +73,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
 
         if (request.Card is { } named)
         {
-            if (!BoardCardId.TryFrom(named, out var card))
+            if (!BoardCardId.TryFrom(named, out var card) || !AttachmentFolder.IsCard(card))
             {
                 return SindriErrors.CardNotFound.With("No such card");
             }
@@ -76,7 +98,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         var ids = new HashSet<string>(StringComparer.Ordinal) { id };
         if (launches.Value.Where(l => LaunchReference.Names(l, ids)).MaxBy(static l => l.Sequence) is { } launch)
         {
-            return await OfLaunch(launch, cancellationToken).ConfigureAwait(false);
+            return await OfLaunch(launch, AttachmentConversation.First(launches.Value, launch.SessionId ?? launch.ReportedSessionId) ?? launch, cancellationToken).ConfigureAwait(false);
         }
 
         var links = await views.List<SessionLinkRow>(ViewNames.SessionLinks, cancellationToken).ConfigureAwait(false);
@@ -85,14 +107,37 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
             : links.Value.FirstOrDefault(l => string.Equals(l.Session.Value, id, StringComparison.Ordinal))?.Card is { } linked ? linked.Value : AttachmentFolder.NoCard;
     }
 
-    private async ValueTask<Result<string>> OfLaunch(LaunchRow launch, CancellationToken cancellationToken)
+    // The card of this launch's run, else of the run that began the conversation; else the folder of the launch that began it.
+    private async ValueTask<Result<string>> OfLaunch(LaunchRow launch, LaunchRow first, CancellationToken cancellationToken)
+    {
+        var card = await CardOf(launch, cancellationToken).ConfigureAwait(false);
+        if (card is { IsSuccess: true, Value: null })
+        {
+            card = await CardOf(first, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (card.IsError)
+        {
+            return card.Error;
+        }
+
+        if (card.Value is not { } named)
+        {
+            return AttachmentFolder.OfLaunch(first.Id, card: null);
+        }
+
+        var held = await cards.Get(named, cancellationToken).ConfigureAwait(false);
+        return held.IsError ? held.Error : AttachmentFolder.OfLaunch(first.Id, held.Value is null ? null : named);
+    }
+
+    private async ValueTask<Result<BoardCardId?>> CardOf(LaunchRow launch, CancellationToken cancellationToken)
     {
         if (!WorkflowRunId.TryFrom(launch.Step?.Run, out var run))
         {
-            return AttachmentFolder.OfLaunch(launch.Id, card: null);
+            return (BoardCardId?)null;
         }
 
         var read = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : AttachmentFolder.OfLaunch(launch.Id, CardBoundRun.CardOf(read.Value.Trigger));
+        return read.IsError ? read.Error : CardBoundRun.StampedCardOf(read.Value.Trigger);
     }
 }

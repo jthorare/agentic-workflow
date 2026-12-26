@@ -144,6 +144,7 @@ internal sealed partial class TerminalViewViewModel
     {
         TargetVersion++;
         AttachLine = string.Empty;
+        Uploads = null;   // the next socket sets its own: a file never goes to the session shown before
         Target = target;
         (_armedUntil, ControlLine, ActNote) = (null, string.Empty, string.Empty);
         State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;

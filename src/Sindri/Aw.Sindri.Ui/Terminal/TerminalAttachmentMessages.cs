@@ -29,7 +29,7 @@ internal static class TerminalAttachmentMessages
             var root = document.RootElement;
             if (ok && Text(root, "path") is { Length: > 0 } path)
             {
-                return new TerminalAttached(path, Refusal: null);
+                return new TerminalAttached(path, Refusal: null, Held: root.TryGetProperty("held", out var held) && held.ValueKind == JsonValueKind.True);
             }
 
             if (Text(root, "detail") is { Length: > 0 } detail)

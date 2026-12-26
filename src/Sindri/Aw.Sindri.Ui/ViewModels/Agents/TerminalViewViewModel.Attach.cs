@@ -9,7 +9,8 @@ internal sealed partial class TerminalViewViewModel
     // why: the same number as the server's; the Ui references no server project. Checked here so a large file is never read or sent
     private const long MaxFileBytes = 20 * 1024 * 1024;
 
-    private long? _attaching;
+    // why: a second paste while a file goes out waits its turn, so both paths land, in the order they were pasted
+    private (long Version, int Left, Task Last) _attaching = (-1, 0, Task.CompletedTask);
 
     /// <summary>How the open socket takes a file; null before a socket, or with a connector that can't send one.</summary>
     internal TerminalUploads? Uploads { get; set; }
@@ -28,39 +29,62 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>True when there is a line to show.</summary>
     public bool HasAttachLine => AttachLine.Length > 0;
 
-    /// <summary>Sends the files and pastes their paths into the terminal. All or none: one file that is refused types nothing.</summary>
+    /// <summary>Sends the files and pastes their paths into the terminal. All or none: one file that is refused types nothing. A later call waits for the one before it.</summary>
     /// <param name="files">The files, in order.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>When done.</returns>
-    internal async Task Attach(IReadOnlyList<TerminalFile> files, CancellationToken cancellationToken)
+    internal Task Attach(IReadOnlyList<TerminalFile> files, CancellationToken cancellationToken)
     {
         var version = TargetVersion;
-        if (files.Count == 0 || Uploads is not { } uploads || IsReadOnly || _attaching == version)
+        if (files.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
+        }
+
+        if (Uploads is not { } uploads || IsReadOnly || State != TerminalState.Attached)
+        {
+            AttachLine = Labels.TerminalFileNoTerminal;
+            return Task.CompletedTask;
         }
 
         if (files.Any(static f => f.Length > MaxFileBytes))
         {
             AttachLine = Labels.TerminalFileTooBig;
-            return;
+            return Task.CompletedTask;
         }
 
-        _attaching = version;
+        var (left, before) = _attaching.Version == version ? (_attaching.Left, _attaching.Last) : (0, Task.CompletedTask);
+        _attaching = (version, left + 1, Task.CompletedTask);
         AttachLine = Labels.TerminalFileSending;
+        var mine = After(before, files, uploads, version, cancellationToken);
+        if (_attaching.Version == version && _attaching.Left > 0)
+        {
+            _attaching.Last = mine;
+        }
+
+        return mine;
+    }
+
+    private async Task After(Task before, IReadOnlyList<TerminalFile> files, TerminalUploads uploads, long version, CancellationToken cancellationToken)
+    {
+        // why: the one before reports its own failure to its own caller; this one only waits for it to end
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        var line = string.Empty;
         try
         {
-            var line = await Send(files, uploads, version, cancellationToken).ConfigureAwait(true);
-            if (version == TargetVersion)
-            {
-                AttachLine = line;
-            }
+            line = version == TargetVersion ? await Send(files, uploads, version, cancellationToken).ConfigureAwait(true) : string.Empty;
         }
         finally
         {
-            if (_attaching == version)
+            if (_attaching.Version == version)
             {
-                _attaching = null;
+                _attaching.Left--;
+            }
+
+            // a line that says why one failed stays when a later one goes through
+            if (version == TargetVersion && (line.Length > 0 || (_attaching.Left == 0 && string.Equals(AttachLine, Labels.TerminalFileSending, StringComparison.Ordinal))))
+            {
+                AttachLine = line;
             }
         }
     }
@@ -69,6 +93,7 @@ internal sealed partial class TerminalViewViewModel
     private async Task<string> Send(IReadOnlyList<TerminalFile> files, TerminalUploads uploads, long version, CancellationToken cancellationToken)
     {
         var paths = new List<string>(files.Count);
+        var held = false;
         foreach (var file in files)
         {
             byte[] bytes;
@@ -92,12 +117,18 @@ internal sealed partial class TerminalViewViewModel
                 return kept.Refusal ?? Labels.TerminalFileUnread;
             }
 
-            paths.Add(path);
+            held |= kept.Held;
+            paths.Add(path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path);   // a home with a space in it must not split the path
         }
 
         if (version != TargetVersion)
         {
             return string.Empty;
+        }
+
+        if (held)
+        {
+            return Labels.TerminalFileHeld + string.Join(' ', paths);
         }
 
         var fate = await uploads.Paste(string.Join(' ', paths) + " ", cancellationToken).ConfigureAwait(true);
@@ -107,7 +138,7 @@ internal sealed partial class TerminalViewViewModel
     // A line that is over goes with the next key; one about a file still going out stays.
     private void ForgetAttachLine()
     {
-        if (_attaching != TargetVersion)
+        if (_attaching.Version != TargetVersion || _attaching.Left == 0)
         {
             AttachLine = string.Empty;
         }

@@ -200,6 +200,12 @@ internal static partial class Labels
     internal const string TerminalFileTooBig = "The file is over 20 MB. Nothing was sent.";
     internal const string TerminalFileNotTyped = "The file is kept, but the terminal isn't connected. Paste it again.";
     internal const string TerminalFileUnread = "The file couldn't be read. Nothing was sent.";
+
+    /// <summary>A file kept while the agent asks something; the paths follow.</summary>
+    internal const string TerminalFileHeld = "The agent is asking something. The file is kept; paste its path after you answered: ";
+
+    /// <summary>A file given to a terminal that is not connected.</summary>
+    internal const string TerminalFileNoTerminal = "This terminal can't take a file now. Nothing was sent.";
     internal const string GoKey = "G";
 
     /// <summary>The G-chord's key for Health (§8: G .).</summary>

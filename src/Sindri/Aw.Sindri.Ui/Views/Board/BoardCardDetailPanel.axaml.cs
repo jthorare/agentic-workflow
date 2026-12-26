@@ -98,7 +98,8 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private async Task AttachOrKeyAsync(BoardHubViewModel hub, string name, string? symbol)
     {
-        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        var version = hub.DetailTerminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && hub.DetailTerminal.TargetVersion == version)
         {
             _ = await hub.SendDetailKey(name, symbol).ConfigureAwait(true);
         }

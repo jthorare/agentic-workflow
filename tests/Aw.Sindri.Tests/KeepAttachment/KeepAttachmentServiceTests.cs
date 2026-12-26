@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Attachments;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -28,13 +29,15 @@ public sealed class KeepAttachmentServiceTests : IDisposable
     private readonly string _home = Directory.CreateTempSubdirectory("aw-attach-").FullName;
     private readonly InMemoryWorkflowRunStore _runs = new(new FakeTimeProvider());
     private readonly Views _views = new();
+    private readonly Fleet _fleet = new();
+    private readonly Screen _screen = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
     private KeepAttachmentService Service(CallerContextBuilder? caller = null) =>
-        new(new FixedCallerContextAccessor((caller ?? new CallerContextBuilder().Human()).Build()), new OneCard(), _views, _runs, new FileAttachmentStore(_home));
+        new(new FixedCallerContextAccessor((caller ?? new CallerContextBuilder().Human()).Build()), new OneCard("crd-7", "crd-9", "mate", "LCH-1"), _views, _runs, _fleet, _screen, new FileAttachmentStore(_home));
 
     private async Task<Result<KeepAttachmentResponse>> Keep(string? card = null, string? session = null, string? name = "shot.png", byte[]? bytes = null) =>
         await Service().Handle(new KeepAttachmentRequest(card, session, name, bytes ?? _png), Token);
@@ -101,7 +104,7 @@ public sealed class KeepAttachmentServiceTests : IDisposable
         var launch = LaunchId.From("LCH-" + new string('c', 32));
         var run = WorkflowRunId.Of(WorkflowSlug.From("card-flow"), 1, 1);
         var now = KnownInstants.Epoch;
-        _ = await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('d', 32)), 1, "{\"kind\":\"manual\",\"payload\":{\"cardId\":\"crd-9\"}}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, now, EndedAt: null), Token);
+        _ = await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('d', 32)), 1, "{\"kind\":\"board_binding\",\"boardCard\":\"crd-9\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, now, EndedAt: null), Token);
         _views.Launch = Row(launch, new LaunchStep { Run = run.Value });
 
         var kept = await Keep(session: "claude-code/snd-" + launch.Value);
@@ -118,6 +121,52 @@ public sealed class KeepAttachmentServiceTests : IDisposable
         var kept = await Keep(session: "claude-code/snd-" + launch.Value);
 
         Assert.Equal(Folder(launch.Value), Path.GetDirectoryName(kept.Value.Path), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"manual","payload":{"cardId":"crd-7"}}""")]
+    [InlineData("""{"kind":"manual","launchCard":"crd-7"}""")]
+    [InlineData("""{"kind":"manual","boardCard":"mate"}""")]
+    [InlineData("""{"kind":"manual","boardCard":"LCH-1"}""")]
+    [InlineData("""{"kind":"manual","boardCard":"crd-none"}""")]
+    public async Task A_run_Sindri_put_on_no_card_has_the_launchs_own_folder(string trigger)
+    {
+        var launch = LaunchId.From("LCH-" + new string('f', 32));
+        var run = WorkflowRunId.Of(WorkflowSlug.From("card-flow"), 1, 2);
+        _ = await _runs.Insert(new WorkflowRun(run, WorkflowId.From("WF-" + new string('d', 32)), 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null), Token);
+        _views.Launch = Row(launch, new LaunchStep { Run = run.Value });
+
+        var kept = await Keep(session: "claude-code/snd-" + launch.Value);
+
+        Assert.Equal(Folder(launch.Value), Path.GetDirectoryName(kept.Value.Path), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(HookState.Asking, true, true)]
+    [InlineData(HookState.Idle, false, true)]
+    [InlineData(HookState.Idle, true, false)]
+    public async Task A_file_for_an_agent_that_is_asking_is_kept_and_its_path_held(HookState state, bool takesText, bool held)
+    {
+        _fleet.State = state;
+        _screen.Takes = takesText;
+
+        var kept = await Keep(session: "claude-code/hand-1");
+
+        Assert.Equal(held, kept.Value.Held);
+        Assert.True(File.Exists(kept.Value.Path));
+    }
+
+    [Fact]
+    public async Task A_resumed_conversation_keeps_the_folder_of_the_launch_that_began_it()
+    {
+        var (began, resumed) = (LaunchId.From("LCH-" + new string('a', 32)), LaunchId.From("LCH-" + new string('b', 32)));
+        var conversation = SessionId.From("conv-1");
+        _views.Launch = Row(began, new LaunchStep()) with { SessionId = conversation };
+        _views.Resume = Row(resumed, new LaunchStep()) with { SessionId = conversation, Sequence = 2 };
+
+        var kept = await Keep(session: "claude-code/snd-" + resumed.Value);
+
+        Assert.Equal(Folder(began.Value), Path.GetDirectoryName(kept.Value.Path), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -138,10 +187,10 @@ public sealed class KeepAttachmentServiceTests : IDisposable
         TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, Ended: null,
         step, Sequence: 1);
 
-    private sealed class OneCard : IBoardCards
+    internal sealed class OneCard(params string[] held) : IBoardCards
     {
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success<BoardCardDetail?>(string.Equals(card.Value, Card, StringComparison.Ordinal)
+            ValueTask.FromResult(Results.Success<BoardCardDetail?>(held.Contains(card.Value, StringComparer.Ordinal)
                 ? new BoardCardDetail(new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch), [], [])
                 : null));
 
@@ -160,17 +209,38 @@ public sealed class KeepAttachmentServiceTests : IDisposable
         public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
+    private sealed class Screen : IAgentScreen
+    {
+        public bool Takes { get; set; } = true;
+
+        public ValueTask<bool> TakesText(SessionRef session, CancellationToken cancellationToken) => ValueTask.FromResult(Takes);
+    }
+
+    private sealed class Fleet : IFleetStates
+    {
+        public HookState? State { get; set; }
+
+        public Result<IReadOnlyList<FleetStateFile>> Read(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Result<IReadOnlyList<FleetStateFile>> Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken) =>
+            Results.Success<IReadOnlyList<FleetStateFile>>(State is { } state ? [.. sessions.Select(s => new FleetStateFile(s.Provider, s.Id, state, KnownInstants.Epoch))] : []);
+
+        public int Prune(IReadOnlyCollection<SessionRef> live, DateTimeOffset now) => throw new NotSupportedException();
+    }
+
     /// <summary>Views that hold at most one launch and one session link.</summary>
     private sealed class Views : IViewReader
     {
         public LaunchRow? Launch { get; set; }
+
+        public LaunchRow? Resume { get; set; }
 
         public SessionLinkRow? Link { get; set; }
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            object?[] rows = [Launch, Link];
+            object?[] rows = [Launch, Resume, Link];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. rows.OfType<TRow>()]));
         }
 
