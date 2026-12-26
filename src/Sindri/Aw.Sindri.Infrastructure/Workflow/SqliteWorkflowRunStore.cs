@@ -15,6 +15,8 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <param name="clock">The clock the end times come from.</param>
 internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, TimeProvider clock) : IWorkflowRunStore
 {
+    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);

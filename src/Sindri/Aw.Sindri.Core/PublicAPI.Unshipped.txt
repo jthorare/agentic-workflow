@@ -33382,3 +33382,24 @@ Aw.Sindri.Core.Launches.SessionCheckouts
 Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
 Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
+static readonly Aw.Sindri.Core.SindriErrors.GraphRequestIdReused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphInputsRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.GraphRunBusy -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Graph.Ids.CallRequestId
+Aw.Sindri.Core.Graph.Ids.CallRequestId.Equals(Aw.Sindri.Core.Graph.Ids.CallRequestId other) -> bool
+Aw.Sindri.Core.Graph.Ids.CallRequestId.Equals(Aw.Sindri.Core.Graph.Ids.CallRequestId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Graph.Ids.CallRequestId>! comparer) -> bool
+Aw.Sindri.Core.Graph.Ids.CallRequestId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Graph.Ids.CallRequestId.IsInitialized() -> bool
+Aw.Sindri.Core.Graph.Ids.CallRequestId.CallRequestId() -> void
+Aw.Sindri.Core.Graph.Ids.CallRequestId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Graph.Ids.CallRequestId.Value.get -> string!
+override Aw.Sindri.Core.Graph.Ids.CallRequestId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Ids.CallRequestId.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Ids.CallRequestId.ToString() -> string!
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.From(string! value) -> Aw.Sindri.Core.Graph.Ids.CallRequestId
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Graph.Ids.CallRequestId
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.TryFrom(string? value, out Aw.Sindri.Core.Graph.Ids.CallRequestId vo) -> bool
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Graph.Ids.CallRequestId result) -> bool
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.operator !=(Aw.Sindri.Core.Graph.Ids.CallRequestId left, Aw.Sindri.Core.Graph.Ids.CallRequestId right) -> bool
+static Aw.Sindri.Core.Graph.Ids.CallRequestId.operator ==(Aw.Sindri.Core.Graph.Ids.CallRequestId left, Aw.Sindri.Core.Graph.Ids.CallRequestId right) -> bool
