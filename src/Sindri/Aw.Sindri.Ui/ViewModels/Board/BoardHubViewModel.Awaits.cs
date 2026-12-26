@@ -10,6 +10,9 @@ internal sealed partial class BoardHubViewModel
     // by card: several can start at once, each from its own column card
     private readonly Dictionary<string, Awaited> _awaited = new(StringComparer.Ordinal);
 
+    // by card: when its Start or Resume was last pressed
+    private readonly Dictionary<string, DateTimeOffset> _pressedAt = new(StringComparer.Ordinal);
+
     // a session that a start named and that never ran, by card: the card may still list it
     private readonly Dictionary<string, string> _neverRan = new(StringComparer.Ordinal);
 
@@ -27,6 +30,14 @@ internal sealed partial class BoardHubViewModel
             : null;
 
     private bool Awaits => Waited is not null;
+
+    private bool PressedLately => SelectedCard is { } card && _pressedAt.TryGetValue(card.Id, out var at) && _clock.GetUtcNow() - at <= RailPatience;
+
+    private void NotePress(string card) => _pressedAt[card] = _clock.GetUtcNow();
+
+    // why: one early or wrong read must not stay: while the open card's rail shows no running agent, the seat is read again
+    private Task ReadSeatAgain() =>
+        IsStoredCard && DetailTerminal.State != TerminalState.Attached ? LoadReplies(CancellationToken.None) : Task.CompletedTask;
 
     private bool RailStuck => Waited is { Stuck: true };
 
@@ -71,12 +82,16 @@ internal sealed partial class BoardHubViewModel
         return true;
     }
 
+    // the rail's key when a read of the seat, not the terminal, ended it: a later read may take that back
+    private string? _endedBySeat;
+
     // the seat's read says the session the rail waits for has ended
     private void StopWaitingIfEnded()
     {
         if (SelectedCard is { } card && SeatEndedAwaited)
         {
             _ = _awaited.Remove(card.Id);
+            _endedBySeat = _detailChatKey;
             EndRailTerminal();
         }
     }
@@ -119,6 +134,11 @@ internal sealed partial class BoardHubViewModel
         if (Waited is { } awaited && SelectedCard is { } card)
         {
             _awaited[card.Id] = awaited with { Since = _clock.GetUtcNow(), Stuck = false };
+        }
+
+        if (SelectedCard is { } pressed)
+        {
+            NotePress(pressed.Id);
         }
 
         DetailTerminal.RetryNow();

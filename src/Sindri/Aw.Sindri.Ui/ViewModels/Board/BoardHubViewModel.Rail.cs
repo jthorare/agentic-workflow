@@ -193,7 +193,7 @@ internal sealed partial class BoardHubViewModel
         // why: after a resume the card lists the old session first, so the seat's word wins
         if (SelectedCard is { } card
             && Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State)
-            && !string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal))
+            && (!string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal) || string.Equals(_endedBySeat, $"{card.Id}|{seat.Session}", StringComparison.Ordinal)))
         {
             _woken[card.Id] = (seat.Session, card.PrimarySessionId);
             _ = _neverRan.Remove(card.Id);
@@ -202,8 +202,12 @@ internal sealed partial class BoardHubViewModel
                 Await(card.Id, seat.Session);
             }
 
-            _detailChatKey = null;
+            (_endedBySeat, _detailChatKey) = (null, null);
             SyncDetailChat(card);
+            if (PressedLately)
+            {
+                RailTakesKeys?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
@@ -251,12 +255,18 @@ internal sealed partial class BoardHubViewModel
         }
 
         var own = _detailChatKey?.StartsWith(card.Id + "|", StringComparison.Ordinal) == true;
+        // why: the terminal's own end is newer than a held seat that still says idle; a seat that names another session moves the rail first
+        if (own && RailScreenEnded)
+        {
+            return true;
+        }
+
         if ((SeatState is not null && !IsFree(SeatState)) || (own && DetailTerminal.State == TerminalState.Attached))
         {
             return false;
         }
 
-        return string.Equals(SeatState, "ended", StringComparison.Ordinal) || (own && RailScreenEnded) ? true : null;
+        return string.Equals(SeatState, "ended", StringComparison.Ordinal) ? true : null;
     }
 
     private void RailChanged()

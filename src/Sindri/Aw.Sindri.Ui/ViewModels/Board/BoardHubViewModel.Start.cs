@@ -36,6 +36,7 @@ internal sealed partial class BoardHubViewModel
 
         ShowDetailChatTab();
         var body = StartRequest(card.Id);
+        NotePress(card.Id);
         var press = string.Equals(_replyCard, card.Id, StringComparison.Ordinal)
             ? new RailPress(_showDetailProperties, _replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session)
             : new RailPress(_showDetailProperties, -1, Session: null);

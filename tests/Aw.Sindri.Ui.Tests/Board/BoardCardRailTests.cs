@@ -17,6 +17,7 @@ using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.Views.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -707,6 +708,62 @@ public sealed class BoardCardRailTests
         Assert.False(Named<Button>(panel, "DetailRailResume").IsEffectivelyVisible);
     });
 
+    [Fact]
+    public Task An_open_card_shows_an_agent_that_somebody_else_started() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.CardReplies = Seated("working", "claude-code/snd-other");
+
+        await hub.Refresh(_url, Token);   // the board reads the same as before
+
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        Assert.False(Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
+    });
+
+    [Theory]
+    [InlineData("claude-code/snd-1")]   // the conversation before this one: the rail gives the start up
+    [InlineData("claude-code/snd-2")]   // the new one, too early: the rail ends its terminal
+    public Task A_resume_that_was_read_as_ended_too_early_still_shows_the_agent(string tooEarly)
+    {
+        var clock = new FakeTimeProvider(BoardSamples.Noon);
+        return OnRail(Fresh, clock: clock, body: async (hub, panel, window) =>
+        {
+            hub.SetShown(shown: true);
+            NotThereYet();
+            Answer("resumed", "claude-code/snd-2");
+            Press(Named<Button>(panel, "DetailRailButton"));
+            await Until(window, () => _connector.Connected.Count == 1 && hub.DetailTerminal.State == TerminalState.Starting);
+            _server.CardReplies = Seated("ended", tooEarly);
+            hub.DetailTerminal.RetryNow();
+            await Until(window, () => hub.DetailTerminal.Target is null || hub.DetailTerminal.State == TerminalState.Ended);
+
+            There();
+            _server.CardReplies = Seated("working", "claude-code/snd-2");
+            clock.Advance(BoardHubViewModel.SessionReadEvery);
+
+            await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+            await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
+        });
+    }
+
+    [Fact]
+    public Task An_ended_screen_beats_a_seat_that_still_says_idle() => OnRail(Running, frame: null, async (hub, _, window) =>
+    {
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        _server.CardReplies = Seated("idle", Session);
+        await hub.LoadReplies(Token);
+
+        hub.DetailTerminal.SessionEnded();
+        Settle(window);
+        await Task.Delay(50, Token);
+        Settle(window);
+
+        var card = hub.SelectedCard!;
+        Assert.Equal((true, "Ended"), (card.AgentEnded, card.StatusWord));
+    });
+
+    private static CardReplyDetailView Seated(string state, string session) =>
+        FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: state, Route: "wake", Resumable: true, Session: session) };
+
     private static TerminalState Ticked(BoardHubViewModel hub)
     {
         hub.DetailTerminal.Tick();
@@ -754,12 +811,14 @@ public sealed class BoardCardRailTests
         Settle(window);
     }
 
-    private async Task OnRail(BoardCardView card, string? frame, Func<BoardHubViewModel, BoardCardDetailPanel, Window, Task> body, CardAgentSeatView? seat = null) =>
+    private Task OnRail(BoardCardView card, TimeProvider clock, Func<BoardHubViewModel, BoardCardDetailPanel, Window, Task> body) => OnRail(card, frame: null, body: body, seat: null, clock: clock);
+
+    private async Task OnRail(BoardCardView card, string? frame, Func<BoardHubViewModel, BoardCardDetailPanel, Window, Task> body, CardAgentSeatView? seat = null, TimeProvider? clock = null) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardRailTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
             _server.CardReplies = seat is null ? FakeSindriApi.NoAgentRead : FakeSindriApi.NoAgentRead with { Agent = seat };
-            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), _connector);
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), _connector, clock);
             await hub.Refresh(_url, Token);
             var panel = new BoardCardDetailPanel { DataContext = hub };
             var window = new Window { Content = panel, Width = 520, Height = 720 };
