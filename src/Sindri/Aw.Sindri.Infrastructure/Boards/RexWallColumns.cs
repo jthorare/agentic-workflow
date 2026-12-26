@@ -8,7 +8,7 @@ using Aw.Sindri.Infrastructure.Sessions;
 namespace Aw.Sindri.Infrastructure.Boards;
 
 /// <summary>
-/// The tmux columns of a Rex Wall. Each block is labelled with the tmux server and session it attaches to, because Rex does not say what a block runs:
+/// The tmux columns of a Rex Wall. Each block is labelled with the tmux server and session it attaches to, because Rex does not give a block's arguments (only the program's name):
 /// a later sync reads the labels and adds only the agents the Wall does not show. A failed step removes the Wall only when this call made it.
 /// </summary>
 internal sealed class RexWallColumns(RexCli cli)
