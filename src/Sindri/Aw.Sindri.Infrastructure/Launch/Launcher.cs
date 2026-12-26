@@ -234,7 +234,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         ViewerOutcome viewer;
         try
         {
-            viewer = request.Attended
+            viewer = request is { Attended: true, NoViewer: false }
                 ? await OpenViewer(new ViewerRequest(started.Value, host.AttachArgv(started.Value), $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = prepared.WorkDir }, cancellationToken).ConfigureAwait(false)
                 : await Background(cancellationToken).ConfigureAwait(false);
         }

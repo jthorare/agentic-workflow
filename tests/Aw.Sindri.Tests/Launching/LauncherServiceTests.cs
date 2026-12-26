@@ -58,6 +58,22 @@ public sealed class LauncherServiceTests
         Expect.Equal(_b, Assert.Single(_rig.Launcher.Requests).Launch);   // not the one that has an outcome, not the stale one
     }
 
+    // why: a card's Start and Resume show the terminal themselves; the launch is attended all the same
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_request_reaches_the_launcher_attended_and_with_its_own_word_on_the_window(bool noViewer)
+    {
+        await Boot();
+        using var caller = _rig.Caller();
+        await _rig.Append(EventTypes.ItemOpenRequested, new ItemOpenRequested(_a, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), "default") { NoViewer = noViewer }, "item.open-requested:" + _a.Value, A.FirstItemId);
+
+        Assert.True(await _rig.Launch(Assert.Single(await _rig.Tick())));
+
+        var asked = Assert.Single(_rig.Launcher.Requests);
+        Expect.Equal((true, noViewer), (asked.Attended, asked.NoViewer));
+    }
+
     [Fact]
     public async Task Claims_only_with_10s_left()
     {
