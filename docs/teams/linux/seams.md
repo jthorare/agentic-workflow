@@ -255,8 +255,13 @@ The step's node says what it waits for. A person ends the wait: finish or stop t
 hands-off card lets no step in.
 
 **One seat for each card.** A step also waits while another step's agent is starting, live or stopping: one of another run (its node names the workflow) or
-of its own run (its node names the step). A node's agent is stopped when the node closes, so the next one then starts. A run that was called, or started by
-a step's session, never waits for the agents of any run above it: they wait for it. An agent that doesn't start frees the seat.
+of its own run (its node names the step). A node's agent is stopped when the node closes, so the next one then starts. A run that was called waits for the live
+step agents of the runs above it, never for the one that asked for it. An agent that doesn't start frees the seat.
+
+**An agent's own run is its tool.** A run that an agent on the card asked for, and the runs it calls, work under that agent's seat while the agent runs: their
+steps don't wait for it and never stop it, and they take turns among themselves. The asking agent stays the card's agent: its terminal, Resume and messages
+go to it, not to a step's agent. A run by anyone else waits, also between the steps of the tool run. When the asking agent has ended, the rules above hold.
+Sindri records the asker when the run starts and never takes it from the payload.
 
 **The guard** is the card's lock in the one `serve` process, not a database constraint. The constraint comes when launches write `card_stage_session`. After
 a restart, a launch that is on record still counts, and one that was never recorded has no agent.

@@ -1600,7 +1600,9 @@ The command prints `delivered` or `queued` with the card and the request id. The
   It waits 10 minutes after a text whose turn has not begun, or one you typed in Sindri's terminal and did not submit. When the agent rests, Sindri stops it, keeps its conversation and writes `board.card.agent.stopped`. The step's
   node says what the step waits for. You can stop the agent or cancel the run.
 - A card has one seat. A second step waits for the first one's agent, also a step of the same run, and says which step or workflow it waits for. A run that a
-  step called or started doesn't wait for the runs above it.
+  step called waits for their step agents, never for the agent that asked for it.
+- A run that the card's agent asked for is its tool: its steps don't wait for that agent and never stop it, and messages still go to that agent. Runs by
+  anyone else wait while it goes on.
 - An agent that was started with no words counts as at rest after 10 minutes. A terminal that is open and not typed in for 30 minutes holds nothing.
 - A message that the terminal refused 5 times is not sent again. It stays on the card with its text, and it holds back no later message. Take it back and
   send it again.
