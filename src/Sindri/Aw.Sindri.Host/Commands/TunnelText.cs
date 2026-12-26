@@ -13,13 +13,14 @@ internal static class TunnelText
     /// <param name="status">The change.</param>
     /// <param name="json">Whether the output is JSON.</param>
     /// <returns>True when it is.</returns>
-    internal static bool Printed(TunnelStatus status, bool json) => !string.IsNullOrEmpty(status.Host) || json;
+    internal static bool Printed(TunnelStatus status, bool json) => !(json && status.SindriStarting);
 
     /// <summary>One change of a tunnel, as a line.</summary>
     /// <param name="status">The change.</param>
     /// <returns>The line, with its newline.</returns>
     internal static string Line(TunnelStatus status) => status.Phase switch
     {
+        TunnelPhase.Connecting when status.SindriStarting => $"Sindri on {status.Host} is still starting. This command tries again by itself.\n",
         TunnelPhase.Connecting => $"connecting to {status.Host}\n",
         TunnelPhase.Connected => string.Create(CultureInfo.InvariantCulture, $"connected: {status.Host} at http://127.0.0.1:{status.LocalPort} (Ctrl-C ends the tunnel; the host's Sindri keeps running)\n"),
         TunnelPhase.Reconnecting => $"reconnecting to {status.Host}: {status.Code} {status.Reason}\n",

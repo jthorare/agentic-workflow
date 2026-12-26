@@ -18,6 +18,7 @@ internal sealed class HostReporter(HostRecord record, ITunnelWatcher watcher, Ti
     private TunnelStatus? _told;
     private HostNews? _who;
     private int? _port;
+    private bool _saidStarting;
 
     /// <summary>Gets where the HTTP calls put who answered.</summary>
     internal ChannelWriter<HostNews> News => _news.Writer;
@@ -89,6 +90,13 @@ internal sealed class HostReporter(HostRecord record, ITunnelWatcher watcher, Ti
         }
 
         // The connect itself writes the end, with the fix, and it answers the first host key.
+        // once a run: the watcher hears why the connect takes long. The entry stays 'connecting'
+        if (state.IsSindriStarting && !_saidStarting)
+        {
+            _saidStarting = true;
+            return watcher.Tell(new TunnelStatus(record.Host.Value, TunnelPhase.Connecting, LocalPort: null, Code: null, Reason: null) { SindriStarting = true }, CancellationToken.None);
+        }
+
         return state.Phase is LinkPhase.Failed or LinkPhase.Idle or LinkPhase.CheckingHostKey ? ValueTask.CompletedTask : Tell(TunnelPhase.Connecting);
     }
 
