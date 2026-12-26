@@ -12,7 +12,7 @@ namespace Aw.Forge.Tests.GitHub;
 
 /// <summary>GitHubForge over a scripted HTTP handler: the transport, auth and error mapping, never the real API.</summary>
 [Trait("Lane", "unit")]
-public sealed class GitHubForgeTests
+public sealed partial class GitHubForgeTests
 {
     private const string Secret = "sekret-value-0001";
     private static readonly ForgeRepo _repo = new("github.com", "acme", "widgets");
