@@ -45,6 +45,9 @@ public static class LinkRules
     /// <summary>The cleaned text is cut to this many characters.</summary>
     public const int CleanLimit = 300;
 
+    /// <summary>The code Sindri gives a remote port that is closed only because it is still opening.</summary>
+    internal const string PortOpeningCode = "SND-REMOTE-024";
+
     private const int NotFoundExit = 127;
 
     /// <summary>The wait before a reconnect try: 1, 2, 4, 8, then 15 seconds.</summary>
@@ -68,7 +71,7 @@ public static class LinkRules
     /// <param name="attempt">The try that failed, from 1.</param>
     /// <returns>True to wait and try again.</returns>
     public static bool Retries(LinkFailure failure, int attempt) =>
-        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other or LinkFailure.SindriDataUnreadable || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
+        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other or LinkFailure.SindriDataUnreadable or LinkFailure.SindriStarting || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
 
     /// <summary>
     /// Makes text from a remote machine safe to show: drops every control character (C0 and C1, so no terminal escape survives), turns each run

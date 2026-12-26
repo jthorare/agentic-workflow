@@ -60,7 +60,7 @@ internal sealed class LinkScreens
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
-            _ => Connecting(computer, state.Phase),
+            _ => Connecting(computer, state),
         };
     }
 
@@ -86,10 +86,10 @@ internal sealed class LinkScreens
         return _home;
     }
 
-    private ConnectingViewModel Connecting(Computer computer, LinkPhase phase)
+    private ConnectingViewModel Connecting(Computer computer, LinkState state)
     {
         var view = Screen as ConnectingViewModel ?? new ConnectingViewModel(computer, _taps.Stop);
-        view.Follow(phase);
+        view.Follow(state);
         return view;
     }
 

@@ -175,7 +175,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         await (await Host()).Opened;
         Assert.Equal(HttpStatusCode.OK, (await Turn("off", Ct)).Status);
         var (binding, closing) = (new Hold(), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-        Listener.Opening = binding.Wait;
+        Listener.BeforeOpen = binding.Wait;
         var on = Turn("on", Ct);
         await binding.Reached;
         await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
@@ -276,7 +276,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
     {
         _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => _port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services => _ = services.AddHostedService<RemoteStart>().AddSingleton<IRemoteListener>(sp => Listener =
-                new HookedListener(new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), new RemoteListenerOptions(_port, Named: true))) { Opening = opening }));
+                new HookedListener(new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), new RemoteListenerOptions(_port, Named: true))) { BeforeOpen = opening }));
         _owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(60) };
         return _app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
     }
@@ -362,7 +362,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
 
     private sealed class HookedListener(RemoteListener inner) : IRemoteListener, IDisposable
     {
-        public Func<CancellationToken, Task>? Opening { get; set; }
+        public Func<CancellationToken, Task>? BeforeOpen { get; set; }
 
         public Func<CancellationToken, Task>? Closing { get; set; }
 
@@ -380,7 +380,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
 
         public async ValueTask<Result<Unit>> Open(CancellationToken cancellationToken)
         {
-            await (Opening?.Invoke(cancellationToken) ?? Task.CompletedTask);
+            await (BeforeOpen?.Invoke(cancellationToken) ?? Task.CompletedTask);
             return await inner.Open(cancellationToken);
         }
 

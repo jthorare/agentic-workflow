@@ -29,11 +29,14 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
             var state = await store.State(cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
+                _ = await listener.Close(cancellationToken).ConfigureAwait(false);   // the start is over: the port is not still opening
                 return state.Error;
             }
 
-            // why: an off that came before this start counts, also when it could not be recorded
-            return state.Value.Enabled && !connections.Off ? await Open(cancellationToken).ConfigureAwait(false) : Unit.Value;
+            // why: an off that came before this start counts, also when it could not be recorded. A port that stays closed is closed, so it isn't read as opening
+            return state.Value.Enabled && !connections.Off
+                ? await Open(cancellationToken).ConfigureAwait(false)
+                : await listener.Close(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

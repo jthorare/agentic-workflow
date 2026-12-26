@@ -275,3 +275,4 @@ The remote port and its paired devices (`docs/sindri/remote.md`). The port answe
 | `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
 | `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |
 | `SND-REMOTE-009` | Sindri can't read its data, so the remote port can't check the device. It answers 503. The device keeps its pairing. | Try again. If it stays, run `sindri doctor` on the host. |
+| `SND-REMOTE-024` | Sindri just started and the remote port is still opening. `sindri remote status --json` names it in `closedCode`, and `sindri remote pair` makes no code yet. | Run the command again in a moment. The phone app tries again by itself. |

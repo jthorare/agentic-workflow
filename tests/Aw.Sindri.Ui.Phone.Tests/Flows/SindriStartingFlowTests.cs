@@ -17,34 +17,38 @@ public sealed class SindriStartingFlowTests
     [Fact]
     public void An_opening_port_says_the_computer_is_starting_and_connects_without_a_tap() => Flow(async () =>
     {
-        var connecting = await Waiting();
+        var (connecting, tap) = await Waiting();
         var from = _rig.Clock.GetUtcNow();
-        Assert.Equal(1, Reads());
+        Assert.Equal((Line, 1), (connecting.Note, Reads()));
 
         Open();
         await _rig.Until(() => _rig.App.Screen is HomeViewModel, clock: true);
 
         Assert.InRange((_rig.Clock.GetUtcNow() - from).TotalSeconds, 10, 30);
         Assert.Equal(2, Reads());
-        Assert.Equal(Line, connecting.Note);
+        await tap;
     });
 
     [Fact]
     public void The_line_stays_while_the_next_try_is_on_its_way() => Flow(async () =>
     {
-        var connecting = await Waiting();
+        var (connecting, tap) = await Waiting();
 
         _rig.Gate.PauseAt(FakeStep.Open);
         var dialling = _rig.Gate.Reached(FakeStep.Open);
         await _rig.Until(() => dialling.IsCompleted, clock: true);
 
         Assert.Equal((Line, true), (connecting.Note, connecting.HasNote));
+        await connecting.Cancel.Run();
+        await tap;
     });
 
     [Fact]
     public void Cancel_ends_the_tries() => Flow(async () =>
     {
-        await (await Waiting()).Cancel.Run();
+        var (connecting, tap) = await Waiting();
+        await connecting.Cancel.Run();
+        await tap;
 
         await Pass(TimeSpan.FromMinutes(1));
 
@@ -55,7 +59,9 @@ public sealed class SindriStartingFlowTests
     [Fact]
     public void Picking_another_computer_ends_the_tries_for_the_first() => Flow(async () =>
     {
-        await (await Waiting()).Cancel.Run();
+        var (connecting, tap) = await Waiting();
+        await connecting.Cancel.Run();
+        await tap;
         Open();
         await _rig.Tap(1);
         _ = await _rig.Until<HomeViewModel>();
@@ -77,13 +83,14 @@ public sealed class SindriStartingFlowTests
         Assert.DoesNotContain("starting", failure.Title + string.Join(' ', failure.Lines), StringComparison.Ordinal);
     });
 
-    private async Task<ConnectingViewModel> Waiting()
+    // why: the tap ends only when its connect does, and that waits on the clock: a test holds it and awaits it at its end
+    private async Task<(ConnectingViewModel Screen, Task Tap)> Waiting()
     {
         (_rig.Machine.Listening, _rig.Machine.PortOpening) = (false, true);
-        await _rig.Tap();
+        var tap = _rig.Tap();
         var connecting = await _rig.Until<ConnectingViewModel>();
         await _rig.Until(() => connecting.HasNote);
-        return connecting;
+        return (connecting, tap);
     }
 
     private void Open() => (_rig.Machine.Listening, _rig.Machine.PortOpening) = (true, false);

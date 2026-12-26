@@ -26,6 +26,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Classes="phone-text" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
