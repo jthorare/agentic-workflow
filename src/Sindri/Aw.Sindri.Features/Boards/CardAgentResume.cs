@@ -39,7 +39,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var links = CardSessionLinks.Of(card);
-        var last = Last(CardSessionLinks.Follow(listed.Value, links));
+        var last = Last(listed.Value, links, proof);
         if (last is null)
         {
             return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
@@ -49,13 +49,6 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
         var ours = halfway.IsError ? halfway.Error : await AllAsked(Foreign(listed.Value, links).Where(id => !halfway.Value.Contains(id)), cancellationToken).ConfigureAwait(false);
         return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last, proof) : null);
-    }
-
-    // why: a step's agent is not the card's own. Once it is proven gone, the card's own conversation goes on (issue 6086)
-    private LaunchRow? Last(IEnumerable<LaunchRow> linked)
-    {
-        var started = linked.Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
-        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
     }
 
     // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
@@ -89,9 +82,15 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
-    /// <summary>The newest launch of the card's linked conversations that started an agent.</summary>
-    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
-        CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+    /// <summary>
+    /// The launch of the card's linked conversations that a resume would be about: a step's agent that is not proven gone, else the newest of the card's
+    /// own, else the newest. A step's agent is not the card's own: once it is gone, the card's own conversation goes on (issue 6086).
+    /// </summary>
+    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links, CardAgentProof proof)
+    {
+        var started = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
+        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
+    }
 
     /// <summary>The linked sessions that no launch names.</summary>
     internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
