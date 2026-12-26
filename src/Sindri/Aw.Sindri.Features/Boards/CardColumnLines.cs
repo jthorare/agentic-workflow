@@ -23,6 +23,10 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     internal ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken) =>
         starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Start(card, wake, cancellationToken);
 
+    /// <inheritdoc cref="CardAgentResume.Coming"/>
+    internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) =>
+        starts is null ? ValueTask.FromResult(Results.Success(value: false)) : starts.Coming(launch, cancellationToken);
+
     /// <summary>Takes a waiting line back when the card moved on; true when it did.</summary>
     internal async ValueTask<Result<bool>> Dropped(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {

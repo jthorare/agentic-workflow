@@ -68,6 +68,9 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
         first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
 
+    /// <inheritdoc cref="CardAgentResume.Coming"/>
+    internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => resume.Coming(launch, cancellationToken);
+
     /// <summary>
     /// A new agent in place of an ended one that can never go on. The message and the ones that still wait for the card go into its first message,
     /// in the order they were sent. <paramref name="why"/> when the card gets none.

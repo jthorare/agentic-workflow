@@ -52,4 +52,7 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
         var requested = await starts.Requested(wake, cancellationToken).ConfigureAwait(false);
         return requested.IsError ? requested.Error : !requested.Value;
     }
+
+    /// <inheritdoc cref="CardAgentResume.Coming"/>
+    internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => starts.Coming(launch, cancellationToken);
 }

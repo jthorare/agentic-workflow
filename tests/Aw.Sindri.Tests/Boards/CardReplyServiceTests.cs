@@ -403,8 +403,12 @@ public sealed partial class CardReplyServiceTests : IDisposable
             TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, Ended: null,
             new LaunchStep(), sequence);
 
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
+        public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            var listed = await List<LaunchRow>(view, cancellationToken).ConfigureAwait(false);
+            return Results.Success(listed.Value.FirstOrDefault(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)) as TRow);
+        }
 
         public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();

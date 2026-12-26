@@ -143,6 +143,25 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
+    /// <summary>Whether a session that goes on with this launch's conversation was asked for and is still to come or running.</summary>
+    internal async ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken)
+    {
+        var last = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        if (last.IsError || last.Value is null)
+        {
+            return last.IsError ? last.Error : false;
+        }
+
+        var next = await Next(last.Value, cancellationToken).ConfigureAwait(false);
+        if (next.IsError || !next.Value.Asked)
+        {
+            return next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : false;
+        }
+
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, next.Value.Launch.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is not { StartedProcess: true, Live: false };
+    }
+
     // whether the try was asked for, and its launch when it was refused
     private async ValueTask<Result<(bool Asked, LaunchRow? Refused)>> Tried(LaunchId launch, CancellationToken cancellationToken)
     {

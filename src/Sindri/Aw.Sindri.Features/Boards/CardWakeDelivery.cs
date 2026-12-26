@@ -213,9 +213,22 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return true;
         }
 
-        var over = await targets.Over(meant, cancellationToken).ConfigureAwait(false);
+        var over = await Gone(meant, cancellationToken).ConfigureAwait(false);
         var same = over.IsError || over.Value ? over : await InConversation(meant, launch, cancellationToken).ConfigureAwait(false);
         return same;
+    }
+
+    // why: an ended agent whose resume is on its way is not over: the message is for the session that goes on with its conversation
+    private async ValueTask<Result<bool>> Gone(string meant, CancellationToken cancellationToken)
+    {
+        var over = await targets.Over(meant, cancellationToken).ConfigureAwait(false);
+        if (over.IsError || !over.Value || columns is null)
+        {
+            return over;
+        }
+
+        var coming = await columns.Coming(meant, cancellationToken).ConfigureAwait(false);
+        return coming.IsError ? coming.Error : !coming.Value;
     }
 
     private async ValueTask<Result<bool>> InConversation(string meant, LaunchId launch, CancellationToken cancellationToken)
