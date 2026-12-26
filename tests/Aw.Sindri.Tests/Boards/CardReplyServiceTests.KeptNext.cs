@@ -76,6 +76,35 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
     }
 
+    [Fact]
+    public async Task A_kept_message_that_no_new_agent_can_take_is_taken_back_once_and_the_card_says_why()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w, boardRepo: null);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words") with { Repo = "web" }, Token);
+        var asked = Assert.Single(await Requests(w));
+        var ran = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item };
+        first.Views.Launches.Add(ran);
+        _ = await waker.Handle(Wake(Second, text: "second words"), Token);
+        var resume = (await Requests(w))[1].Launch;
+        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Message = Refusal, Ended = null, Sequence = 2 });
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        var passed = await first.Delivery.Pass(Token);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        var again = await first.Delivery.Pass(Token);
+
+        Assert.True(passed.IsSuccess, passed.IsError ? passed.Error.Message : null);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.NotEqual(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+        var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text);
+        _ = Assert.Single(said, static t => t.StartsWith("Not sent: second words", StringComparison.Ordinal));
+    }
+
     // a card's first agent ran and ended, a message asked for it back, a third text joined, and the launch was refused
     private static async Task<(Never First, LaunchId Resume)> RefusedResume(World w)
     {
