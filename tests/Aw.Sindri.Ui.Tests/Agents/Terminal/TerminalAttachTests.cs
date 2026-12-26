@@ -135,7 +135,7 @@ public sealed class TerminalAttachTests
     }
 
     [Fact]
-    public async Task A_held_path_is_not_shown_over_the_next_session()
+    public async Task A_held_path_is_not_shown_over_the_next_session_and_is_there_on_the_way_back()
     {
         var (f, _) = await Live(static _ => Task.CompletedTask, held: true);
         await f.View.Attach([Picture()], Token);
@@ -143,6 +143,10 @@ public sealed class TerminalAttachTests
         f.View.SwitchTo(TerminalFixture.Lane("qa"));
 
         Assert.Empty(f.View.HeldLine);
+
+        f.View.SwitchTo(TerminalFixture.Lane("ideas"));
+
+        Assert.Equal(Labels.TerminalFileHeld + "/home/x/.sindri/attachments/crd_1/att_1.png", f.View.HeldLine);
     }
 
     [Fact]
