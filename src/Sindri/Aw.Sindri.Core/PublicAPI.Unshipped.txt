@@ -33403,3 +33403,10 @@ static Aw.Sindri.Core.Graph.Ids.CallRequestId.TryFrom(string? value, out Aw.Sind
 static Aw.Sindri.Core.Graph.Ids.CallRequestId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Graph.Ids.CallRequestId result) -> bool
 static Aw.Sindri.Core.Graph.Ids.CallRequestId.operator !=(Aw.Sindri.Core.Graph.Ids.CallRequestId left, Aw.Sindri.Core.Graph.Ids.CallRequestId right) -> bool
 static Aw.Sindri.Core.Graph.Ids.CallRequestId.operator ==(Aw.Sindri.Core.Graph.Ids.CallRequestId left, Aw.Sindri.Core.Graph.Ids.CallRequestId right) -> bool
+Aw.Sindri.Core.Graph.GraphSpec.EndNodes() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Ids.NodeId>!
+Aw.Sindri.Core.Graph.GraphSpec.SingleResult() -> Aw.Sindri.Core.Graph.Ids.NodeId?
+Aw.Sindri.Core.Graph.WorkflowInputs
+Aw.Sindri.Core.Graph.Blocks.ManualBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
+static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?

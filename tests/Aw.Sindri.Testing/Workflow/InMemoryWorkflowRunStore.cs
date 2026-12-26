@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
@@ -26,7 +27,14 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
 
     /// <inheritdoc/>
-    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done<WorkflowRun?>(_runs.Find(r => r.Mode == WorkflowRunMode.Live && JsonNode.Parse(r.Trigger) is JsonObject trigger
+                && trigger["kind"]?.GetValue<string>() == WorkflowRunNumbers.Manual && trigger["call"]?["requestId"]?.GetValue<string>() == requestId.Value));
+        }
+    }
 
     /// <inheritdoc/>
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken)
