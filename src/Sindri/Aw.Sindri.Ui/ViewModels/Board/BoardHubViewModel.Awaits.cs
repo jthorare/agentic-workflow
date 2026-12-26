@@ -120,6 +120,27 @@ internal sealed partial class BoardHubViewModel
         DetailChatChanged();
     }
 
+    // why: a board may list a session while its launch is still starting, and the rail dials it before there is a terminal: it waits
+    // as for a press of its own, and opens the terminal again when it already gave it up as ended
+    private void AwaitListedStart()
+    {
+        if (SelectedCard is not { } card || Seat?.Agent is not { Session: { } session, State: "starting" }
+            || DetailTerminal.State == TerminalState.Attached
+            || string.Equals(Waited?.Session, session, StringComparison.Ordinal)
+            || !string.Equals(SessionOf(card), session, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Await(card.Id, session);
+        if (RailScreenEnded)
+        {
+            _detailChatKey = null;
+        }
+
+        SyncDetailChat(card);
+    }
+
     // the terminal dials the awaited session again: the reads from here on are late enough to trust
     private void NoteDialledAgain()
     {

@@ -199,6 +199,7 @@ internal sealed partial class BoardHubViewModel
     // an agent that runs on the seat and that the card does not list yet: the rail shows it, and takes no keys on its own
     private void AttachSeated()
     {
+        AwaitListedStart();
         // why: after a resume the card lists the old session first, so the seat's word wins
         if (SelectedCard is { } card
             && Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State)

@@ -804,6 +804,35 @@ public sealed class BoardCardRailTests
         Assert.Equal((true, false), (hub.ShowRailBar, hub.ShowReply));
     });
 
+    [Theory]
+    [InlineData(true)]    // the card is open when somebody else starts the agent, and the board lists its session at once
+    [InlineData(false)]   // the card is opened while the agent starts
+    public async Task A_starting_agent_that_the_card_already_lists_never_stays_ended(bool openBefore)
+    {
+        NotThereYet();
+        await OnRail(openBefore ? Fresh : Running, frame: null, seat: openBefore ? null : Seated("starting", Session).Agent, body: async (hub, _, window) =>
+        {
+            if (openBefore)
+            {
+                _server.CardReplies = Seated("starting", Session);
+                _server.SeedBoards(BoardSamples.Board([Running], [], leftBehind: 0, BoardSamples.Github));
+                await hub.Refresh(_url, Token);
+            }
+
+            await Until(window, () => _connector.Connected.Count >= 1 && hub.DetailTerminal.State == TerminalState.Starting);
+            var dials = _connector.Connected.Count;
+            await hub.LoadReplies(Token);   // another read of the same wait opens nothing again
+            Settle(window);
+            Assert.Equal((dials, TerminalState.Starting), (_connector.Connected.Count, hub.DetailTerminal.State));
+
+            There();
+            hub.DetailTerminal.RetryNow();
+
+            await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+            Assert.False(hub.SelectedCard!.AgentEnded);
+        });
+    }
+
     private static CardReplyDetailView Seated(string state, string session) =>
         FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: state, Route: "wake", Resumable: true, Session: session) };
 
