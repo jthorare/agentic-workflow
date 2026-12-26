@@ -22,7 +22,7 @@ internal static partial class Labels
     internal static string BoardAdvanceNotKnown(string pr, string column) => $"Sindri doesn't know if PR {pr} merged. {MoveQuestion(column)}";
 
     /// <summary>The button that moves the card.</summary>
-    internal static string BoardAdvanceConfirm(string column) => $"Move to {column}";
+    internal static string BoardAdvanceConfirm(string column) => $"Yes, move to {column}";
 
     /// <summary>The accessible name of the button that leaves the card where it is.</summary>
     internal static string BoardAdvanceKeepName(string column) => $"{Keep} the card in {column}";

@@ -30,12 +30,12 @@ public sealed class BoardCardAdvanceViewTests
     // In Review: a draft, and a PR with no known state. Done: a draft, a PR with no known state, a merged one with a session, and no PR.
     private static ComposedBoardView Served { get; } = BoardSamples.Board(
         [
-            Linked("crd_draft", "In Review", "Rate limit the export", BoardSamples.Pr(41, draft: true)),
-            Linked("crd_unknown", "In Review", "Add the audit log"),
+            Linked("crd_draft", "In Review", "Rate limit the export", BoardSamples.Pr(41, draft: true), sessions: 1),
+            Linked("crd_unknown", "In Review", "Add the audit log", sessions: 1),
             Linked("crd_done_draft", "Done", "Sort the invoices", BoardSamples.Pr(43, draft: true)),
             Linked("crd_done_unknown", "Done", "Tidy the settings page"),
             Linked("crd_done_merged", "Done", "Sign in with email links", sessions: 1) with { PrMerged = true },
-            BoardSamples.Card("crd_done_plain", "Done", "Order new chairs"),
+            BoardSamples.Card("crd_done_plain", "Done", "Order new chairs", sessions: 1),
         ],
         [],
         leftBehind: 0,
@@ -68,7 +68,7 @@ public sealed class BoardCardAdvanceViewTests
 
         await draft.RunPrimaryQuickActionAsync(Token);
         Settle(window);
-        Press(window, Answer(Face(window, "crd_draft"), "Move to Done"), PhysicalKey.Enter);
+        Press(window, Answer(Face(window, "crd_draft"), "Yes, move to Done"), PhysicalKey.Enter);
         Assert.Equal("Done", draft.Column);
         Assert.Same(Face(window, "crd_draft"), window.FocusManager?.GetFocusedElement());
     });
@@ -88,7 +88,7 @@ public sealed class BoardCardAdvanceViewTests
 
         await card.RunPrimaryQuickActionAsync(Token);
         Settle(window);
-        Press(window, Answer(panel, "Move to Done"), PhysicalKey.Enter);
+        Press(window, Answer(panel, "Yes, move to Done"), PhysicalKey.Enter);
         Assert.Equal("Done", card.Column);
         Assert.Same(Face(window, "crd_unknown"), window.FocusManager?.GetFocusedElement());
     });
@@ -99,11 +99,11 @@ public sealed class BoardCardAdvanceViewTests
         await Vm(hub, "crd_last").RunPrimaryQuickActionAsync(Token);
         Settle(window);
 
-        Press(window, Answer(Face(window, "crd_last"), "Move to Done"), PhysicalKey.Enter);
+        Press(window, Answer(Face(window, "crd_last"), "Yes, move to Done"), PhysicalKey.Enter);
 
         Assert.Same(Face(window, "crd_last"), window.FocusManager?.GetFocusedElement());
     }, board: BoardSamples.Board(
-        [.. Enumerable.Range(0, 60).Select(static i => BoardSamples.Card("crd_old_" + i.ToString(CultureInfo.InvariantCulture), "Done", "Finished work")), Linked("crd_last", "In Review", "Add the audit log")],
+        [.. Enumerable.Range(0, 60).Select(static i => BoardSamples.Card("crd_old_" + i.ToString(CultureInfo.InvariantCulture), "Done", "Finished work", sessions: 1)), Linked("crd_last", "In Review", "Add the audit log", sessions: 1)],
         [],
         leftBehind: 0,
         BoardSamples.Github));
@@ -156,8 +156,8 @@ public sealed class BoardCardAdvanceViewTests
 
         await draft.RunPrimaryQuickActionAsync(Token);
         Settle(window);
-        Assert.Equal(["Move to Done"], Filled(face), StringComparer.Ordinal);
-        Assert.Equal(["Move to Done"], Filled(panel), StringComparer.Ordinal);
+        Assert.Equal(["Yes, move to Done"], Filled(face), StringComparer.Ordinal);
+        Assert.Equal(["Yes, move to Done"], Filled(panel), StringComparer.Ordinal);
 
         draft.KeepColumn();
         Settle(window);
@@ -184,7 +184,7 @@ public sealed class BoardCardAdvanceViewTests
 
         var move = draft.MoveTo("In Progress", Token);
         Settle(window);
-        Assert.Equal((false, false), (Answer(Face(window, "crd_draft"), "Move to Done").IsEffectivelyEnabled, Answer(Face(window, "crd_draft"), "Keep the card in In Review").IsEffectivelyEnabled));
+        Assert.Equal((false, false), (Answer(Face(window, "crd_draft"), "Yes, move to Done").IsEffectivelyEnabled, Answer(Face(window, "crd_draft"), "Keep the card in In Review").IsEffectivelyEnabled));
 
         answered.SetResult();
         await move;
