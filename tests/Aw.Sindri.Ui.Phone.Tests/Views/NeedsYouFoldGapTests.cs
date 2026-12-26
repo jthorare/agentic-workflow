@@ -41,7 +41,9 @@ public sealed class NeedsYouFoldGapTests
     public Task A_selection_made_backwards_stays_backwards(double first) => OnUi(first, window =>
     {
         var box = Typed(window);
-        (box.SelectionStart, box.SelectionEnd, box.CaretIndex) = (12, 4, 4);
+        // why: the cursor first, as setting it drops a selection
+        (box.CaretIndex, box.SelectionStart, box.SelectionEnd) = (4, 12, 4);
+        Assert.Equal((4, 12, 4), (box.CaretIndex, box.SelectionStart, box.SelectionEnd));
 
         Resize(window, first < Open ? Open : Closed);
         Dispatcher.UIThread.RunJobs();
