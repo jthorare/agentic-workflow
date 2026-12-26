@@ -175,7 +175,13 @@ internal sealed partial class Launcher
             return built.Error;
         }
 
-        IReadOnlyList<string> argv = [.. built.Value, .. mcpArguments, .. PersonsHooks(request, entry)];
+        var card = await CardData(request, entry, workDir, cancellationToken).ConfigureAwait(false);
+        if (card.IsError)
+        {
+            return card.Error;
+        }
+
+        IReadOnlyList<string> argv = [.. built.Value, .. mcpArguments, .. PersonsHooks(request, entry), .. card.Value];
         return (argv, session, seed);
     }
 
@@ -233,7 +239,8 @@ internal sealed partial class Launcher
 
     /// <summary>The launch seed: a graph node has no ledger item in views.db, so it gets the step seed alone; every other launch keeps the item seed first.</summary>
     private static string SeedFor(LaunchRequest request, StepArgs? step) =>
-        request.Node is not null && step is not null ? StepSeed(step).TrimStart() : ArgvBuilder.Seed(request.Item) + StepSeed(step) + (request.Opening is { } first ? " " + first : string.Empty);
+        request.CardFile is not null ? request.Opening ?? string.Empty
+        : request.Node is not null && step is not null ? StepSeed(step).TrimStart() : ArgvBuilder.Seed(request.Item) + StepSeed(step) + (request.Opening is { } first ? " " + first : string.Empty);
 
     /// <summary>What an unattended launch adds to the seed: which Step it is, then the Step's brief when it has one (engine P8 F13).</summary>
     private static string StepSeed(StepArgs? step) =>

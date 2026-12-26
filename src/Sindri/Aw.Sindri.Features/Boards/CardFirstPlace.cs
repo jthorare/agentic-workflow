@@ -38,6 +38,15 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         return busy.IsError ? busy.Error : new FirstPlace(item, repo.Value, existing is not null);
     }
 
+    /// <summary>The repo alone, with no look at who works there.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    internal async ValueTask<Result<RepoName>> RepoOf(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var work = await Work(card, [], cancellationToken).ConfigureAwait(false);
+        return work.IsError ? work.Error : await Repo(card, work.Value, named: null, cancellationToken).ConfigureAwait(false);
+    }
+
     // the card's open work items: of an earlier try, of its Linear issue and of its runs
     private async ValueTask<Result<IReadOnlyList<ItemRow>>> Work(BoardCardDetail card, IReadOnlyList<ItemId> tried, CancellationToken cancellationToken)
     {
