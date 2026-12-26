@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/ui-checks/gh-1071-settings-skipped-width.sh — regression check for #1071 (Settings: a skipped setup step shows the same
 # tick as a Done step, and Settings is a narrow column).
-# At 1280x800: open Settings, wait for the "Connect your sources" step, then every setup step card must reach to within 64 px of
+# At 1280x800: open Settings, wait for the "Your settings" step, then every setup step card must reach to within 64 px of
 # the window's right edge (on main the cards were x=25 w=741 in a 1280 px window). The skipped step's own icon (a dash, never the
 # done tick) is checked by SetupViewModelTests.A_skipped_step_shows_a_dash_not_the_done_tick: since Onyx left (#1598) no step in
 # the real app can be skipped, so there is no skipped row to drive here.
@@ -89,7 +89,7 @@ bash "$ROOT/scripts/sindri-ui-app.sh" >"$OUT/app.log" 2>&1 &
 APP_WRAPPER_PID=$!
 "$DRIVER" ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
 
-sources_title="Connect your sources"
+sources_title="Your settings"   # the "Connect your sources" step is gone; any setup step card proves the page is up
 
 # 3. Settings at 1280x800, by the Ctrl+, chord.
 timeout 120 "$DRIVER" window --width 1280 --height 800 >/dev/null 2>&1 || setup_fail "could not size the window"

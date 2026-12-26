@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# tests/ui-checks/page-sheet-name.sh — proof check for the page sheet (#1724, P2b-2a) in the real app: inside a concept's Why drill
+# tests/ui-checks/page-sheet-name.sh — proof check for the page sheet (#1724, P2b-2a) in the real app: on a concept's Pages tab
 # the Pages and actions section's New page opens the page sheet on the shell's sheet with the concept ticked on its first action
 # (#1851); a name, that action's name and Save write the page, so the section lists it as the owner's
 # page ("Edit page"). Two clicks from the drill (New page, Save) and the typed names.
-# Expected: step 1 the Why drill shows "New page"; step 2 the sheet opens with a Name field and "Save"; step 3 Save
+# Expected: step 1 the Pages tab shows "New page"; step 2 the sheet opens with a Name field and "Save"; step 3 Save
 # closes the sheet and a row reads "Edit page: Week schedule". On main it FAILs at step 1
 # (no page sheet, no New page).
 # It drives the REAL sindri-ui (UI driver, docs/csharp/ui-driver.md) against a guarded fixture home (context-lib.sh: sindri-ui-fixture.sh
@@ -41,7 +41,7 @@ prop() { d search --type "$1" --name "$2" --limit 5 2>/dev/null | jq -r 'first(.
 
 bash "$FIXTURE" up >/dev/null 2>&1 || setup_fail "sindri-ui-fixture up"
 bash "$FIXTURE" context up >"$OUT/context-up.log" 2>&1 || setup_fail "sindri-ui-fixture context up (see $OUT/context-up.log)"
-bash "$FIXTURE" context whole concepts >"$OUT/concepts-up.log" 2>&1 || setup_fail "sindri-ui-fixture context whole concepts (see $OUT/concepts-up.log)"
+bash "$FIXTURE" context whole pages >"$OUT/pages-up.log" 2>&1 || setup_fail "sindri-ui-fixture context whole pages (see $OUT/pages-up.log)"
 if [ -z "${AW_SINDRI_UI:-}" ]; then
   dotnet build "$CTX_ROOT/src/Sindri/Aw.Sindri.Ui.Desktop" -nologo -v q >"$OUT/ui-build.log" 2>&1 || setup_fail "the sindri-ui build failed (see $OUT/ui-build.log)"
   export AW_SINDRI_UI="$CTX_ROOT/artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui"
@@ -53,14 +53,13 @@ d ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never a
 d window --width 1280 --height 900 >/dev/null 2>&1 || setup_fail "could not size the window"
 d click --type ListBoxItem --name Context >/dev/null 2>&1 || setup_fail "no Context tab"
 
-# Step 1: Self scheduling, then its Why drill: the Pages and actions section with its New page button (the fixture's map has no
-# page under this concept, so the section reads empty).
+# Step 1: Self scheduling, then its Pages tab: the Pages and actions section with its New page button. The fixture's "pages" map is
+# used because the tab of a concept with no page reads "Pages 0" and does not answer a click.
 d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-ms 60000 >/dev/null 2>&1 \
   || fail "step 1: the Context page did not open on the concept list (no 'Self scheduling' card)"
 click_card "Self scheduling" || fail "step 1: could not click the Self scheduling card"
-poll_vis Button "Open the Why band" || fail "step 1: no 'Open the Why band' button inside the concept"
-d click --type Button --name "Open the Why band" >/dev/null 2>&1 || fail "step 1: could not click 'Open the Why band'"
-poll_vis Button "New page" || fail "step 1: the Why drill shows no Pages and actions section with 'New page'"
+open_pages_tab || fail "step 1: no Pages tab with pages inside the concept"
+poll_vis Button "New page" || fail "step 1: the Pages tab shows no Pages and actions section with 'New page'"
 d screenshot --out "$OUT/1-pages-section.png" >/dev/null 2>&1 || true
 
 # Step 2 (click 1): New page opens the page sheet with an empty Name.
@@ -78,4 +77,4 @@ d click --type Button --name "Save" >/dev/null 2>&1 || fail "step 3: could not c
 poll_vis Button "Edit page: Week schedule" || fail "step 3: after Save there is no 'Edit page: Week schedule' row"
 vis Button "Save" && fail "step 3: the sheet is still open after Save"
 d screenshot --out "$OUT/3-saved.png" >/dev/null 2>&1 || true
-echo "PASS: Why drill -> New page -> name, one action (pre-ticked) -> Save (2 clicks) wrote the page ($OUT)"
+echo "PASS: Pages tab -> New page -> name, one action (pre-ticked) -> Save (2 clicks) wrote the page ($OUT)"

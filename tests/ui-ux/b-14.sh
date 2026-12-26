@@ -24,11 +24,11 @@ nid() {
 }
 
 d click --type ListBoxItem --name Agents >/dev/null || uxu_die "no Agents tab"
-d wait-for --name SessionRowRepo --state visible --wait-ms 30000 >/dev/null || uxu_die "no agent rows appeared"
+d wait-for --type SessionRow --state visible --wait-ms 30000 >/dev/null || uxu_die "no agent rows appeared"
 sleep 2
 
-# One SessionRowRepo cell per live row (the row frame carries a dynamic automation name).
-rows() { dt search --name SessionRowRepo --limit 200 | jq .total; }
+# One SessionRow per live row (its cells carry their own text as accessible names, and the Repo cell is dropped when no row has one).
+rows() { dt search --type SessionRow --limit 200 | jq '[.matches[] | select(.visible)] | length'; }
 head_text() { dt search --type Border --limit 200 | jq -r '[.matches[] | select((.name // "") | startswith("Agents, ") and contains(" asking you"))][0].name // ""'; }
 combo_prop() { local id; id="$(nid ComboBox "$1")" || return 1; dt props --node-id "$id" | grep -E "SelectedItem"; }
 press_down() { local id; id="$(nid ComboBox "$1")" || return 1; dt key --chord Down --node-id "$id" >/dev/null; }

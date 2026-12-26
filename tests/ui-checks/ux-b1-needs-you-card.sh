@@ -93,9 +93,9 @@ shot() { drv_to /dev/null screenshot --out "$OUT/$1.png" || true; }
 
 # 2. Home lists the seven decisions plus whatever setup rows Needs you also counts (e.g. "Turn on for your repos"): the header
 # is read once it shows a number and has held it for ~3 s; that number is N.
-summary_n() {
-  nodes "$OUT/summary.json" --type TextBlock --contains " need you · "
-  first_text "$OUT/summary.json" | sed -n 's/^\([0-9][0-9]*\) need you.*/\1/p'
+summary_n() {  # Home's one display number (#2780); nothing is drawn at zero
+  nodes "$OUT/summary.json" --type TextBlock --name NeedsYouNumber
+  first_text "$OUT/summary.json" | sed -n 's/^\([0-9][0-9]*\).*/\1/p'
 }
 summary_is() { [ "$(( $(summary_n) + 0 ))" -eq "$1" ]; }
 N=0
@@ -122,7 +122,7 @@ shot after-decide
 
 # 4. What the user sees: the count equals the rows (plus the overflow the "all N" link names), and the card still ends below its last row.
 nodes "$OUT/rows.json" --type NeedsYouRow
-nodes "$OUT/panel.json" --type Border --name "NEEDS YOU"
+nodes "$OUT/panel.json" --type Border --name "Needs you"
 n="$(summary_n)"
 r="$(visible_n "$OUT/rows.json")"
 [ "$(visible_n "$OUT/panel.json")" -ge 1 ] || setup_fail "no visible NEEDS YOU card in the tree"

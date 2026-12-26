@@ -52,6 +52,9 @@ command -v jq >/dev/null 2>&1 || setup_fail "jq is needed"
 
 bash "$FIXTURE" up >"$OUT/up.log" 2>&1 || setup_fail "sindri-ui-fixture up (see $OUT/up.log)"
 bash "$FIXTURE" items >"$OUT/items.log" 2>&1 || setup_fail "sindri-ui-fixture items (see $OUT/items.log)"
+# The Work page draws a group header, Closed too, only for a group with items: one item is closed so the Closed header exists.
+last="$(awk '/^ITM-/ { id = $1 } END { print id }' "$OUT/items.log")"
+bash "$FIXTURE" close "$last" --cancelled >"$OUT/close.log" 2>&1 || setup_fail "sindri-ui-fixture close $last (see $OUT/close.log)"
 
 if [ -z "${AW_SINDRI_UI:-}" ]; then
   dotnet build "$ROOT/src/Sindri/Aw.Sindri.Ui.Desktop" -nologo -v q >"$OUT/ui-build.log" 2>&1 \
@@ -73,7 +76,7 @@ arrows() { drv search --type TextBlock --text "$1" --limit 200 2>/dev/null | jq 
 
 group=""
 for _ in $(seq 1 60); do
-  group="$(toggles | grep -E '^(Queued|Waiting on you|Running|Working)' | head -1)"
+  group="$(toggles | grep -E '^(Queued|Waiting on you|Running|Working) [1-9]' | head -1)"
   [ -n "$group" ] && break
   sleep 0.5
 done

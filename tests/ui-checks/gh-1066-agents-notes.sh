@@ -68,16 +68,18 @@ timeout 120 "$DRIVER" ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the 
 timeout 120 "$DRIVER" click --type ListBoxItem --name Agents >"$OUT/nav.log" 2>&1 \
   || setup_fail "the Agents nav item was not clicked (driver: $(tr -d '\n' <"$OUT/nav.log" | cut -c1-160))"
 names() { timeout 120 "$DRIVER" search --type "$1" --limit 500 2>"$OUT/search-$1.err" | jq -r ".. | objects | select(has(\"name\")) | .name // empty" 2>/dev/null; }
-# The rows come from the fixture's /proc tree after the collector's first pass: poll for the pid-411 row.
-found=0
+# The rows come from the fixture's /proc tree after the collector's first pass: poll until they are all there. A session with no id of
+# its own (pid 411) is titled by a fallback word, not "pid-411-<ticks>", so no row is looked up by that id.
+rows=0
 for _ in $(seq 1 60); do
-  if names Button | grep -q "pid-411"; then found=1; break; fi
+  rows="$(timeout 120 "$DRIVER" search --type SessionRow --limit 100 2>"$OUT/search-SessionRow.err" | jq -r '[.matches[] | select(.visible)] | length')"
+  [ "${rows:-0}" -ge 6 ] && break
   sleep 1
 done
-[ "$found" = 1 ] || setup_fail "no row for the pid-411 session on the Agents page (see $OUT/app.log, $OUT/search-Button.err)"
+[ "${rows:-0}" -ge 6 ] || setup_fail "the Agents page shows ${rows:-0} session rows, want the fixture's sessions (see $OUT/app.log, $OUT/search-SessionRow.err)"
 
 # 4. Assert, in order: no dangling hyphen in a session name; no raw SND- code opening a problem line.
-dangling="$(names Button | grep -E "pid-[0-9]+-([^0-9A-Za-z]|$)" | head -1)"
+dangling="$(names Button | grep -E -- "-(, |$)" | head -1)"
 timeout 120 "$DRIVER" screenshot --out "$OUT/agents.png" >/dev/null 2>&1
 [ -z "$dangling" ] || fail "a session name ends in a dangling hyphen: \"$dangling\" (screenshot in $OUT)"
 raw="$(names Text | grep -E "^SND-[A-Z]+-[0-9]+ " | head -1)"

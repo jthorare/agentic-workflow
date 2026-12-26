@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# tests/ui-checks/concept-band.sh — proof check for the Context page's concept band (ui #1012): the page opens on the product's
-# concepts, a click opens the bands scoped to that concept, Back returns to the concepts. Part of #1281: inside a concept the map draws
-# Why on top, the product in the middle and the code below.
-# Expected: the concept list shows FIRST (a card per concept, no whole-map size line yet); a click on Self scheduling shows the
-# scoped map (size line, zoom canvas with the Why, Product and Code bands in that order and the decision in Why, "Concepts" and
-# "Self scheduling" crumbs, Back); Back shows the cards again; a click on Billing
-# shows its scoped map. On main (no concept band) it FAILs at step 1; on the branch it passes.
+# tests/ui-checks/concept-band.sh — proof check for an opened concept on the Context page (ui #1012, member list #3674): the page
+# opens on the product's concepts, a click opens that concept's members under one tab per kind, Back returns to the concepts.
+# Expected: the concept list shows FIRST (a card per concept, no size line yet); a click on Self scheduling shows the size line, the
+# tabs All, Code, Features and Records with their counts, the decision under Records, the "Concepts" and "Self scheduling" crumbs and
+# Back; Back shows the cards again; a click on Billing opens Billing.
 # It drives the REAL sindri-ui (UI driver, docs/csharp/ui-driver.md) against a guarded fixture home (context-lib.sh: sindri-ui-fixture.sh
 # up + context up, then `context whole concepts` for the concept map). Every driver call has `timeout 120`; a timeout is a setup failure.
 #   bash tests/ui-checks/concept-band.sh        exit 0 pass; 1 FAIL (one line on stderr); 2 the setup broke
@@ -53,20 +51,15 @@ d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-
 sleep 1
 [ -z "$(ctext --type TextBlock --contains "links")" ] || fail "step 1: the whole map's size line showed before a concept was opened"
 
-# Step 2: a click opens the bands scoped to the concept.
+# Step 2: a click opens the concept's members: the size line and one tab per kind, with its count (#3674).
 click_card "Self scheduling" || fail "step 2: could not click the Self scheduling card"
-d wait-for --type TextBlock --contains "links" --state visible --wait-ms 60000 >/dev/null 2>&1 || fail "step 2: no scoped map (no size line) after opening Self scheduling"
-canvas="$(d search --type ZoomBorder --limit 5 2>/dev/null | jq -c 'first(.matches[] | select(.visible and .width > 0 and .height > 0)) // empty')"
-[ -n "$canvas" ] || fail "step 2: the scoped map's canvas (the bands) is not drawn"
-# #1281: the three bands, Why on top, product in the middle, code below; the decision on Swaps is in the Why band. The canvas's
-# accessible name reads the bands top to bottom ("The whole map: Why (1 decision), Product (...), Code (...)").
-bands="$(jq -r '.name // empty' <<<"$canvas")"
-echo "$bands" >"$OUT/bands.txt"
-why="${bands%%Why (*}"; product="${bands%%Product (*}"; code="${bands%%Code (*}"
-[ "$why" != "$bands" ] && [ "$product" != "$bands" ] && [ "$code" != "$bands" ] \
-  || fail "step 2: the scoped map does not draw all three bands, Why, Product and Code (canvas: '$bands')"
-[ "${#why}" -lt "${#product}" ] && [ "${#product}" -lt "${#code}" ] || fail "step 2: the bands are not Why, then Product, then Code top to bottom (canvas: '$bands')"
-case "$bands" in *"Why (1 decision"*) ;; *) fail "step 2: the Why band does not hold the decision on Swaps (canvas: '$bands')" ;; esac
+d wait-for --type TextBlock --contains "links" --state visible --wait-ms 60000 >/dev/null 2>&1 || fail "step 2: no size line after opening Self scheduling"
+for tab in "All 4" "Code 1" "Features 2" "Records 1"; do
+  [ -n "$(card_id "$tab")" ] || fail "step 2: the opened concept has no '$tab' tab"
+done
+click_card "Records 1" || fail "step 2: could not click the Records tab"
+d wait-for --type TextBlock --contains "Swaps close a day before the shift" --state visible --wait-ms 30000 >/dev/null 2>&1 \
+  || fail "step 2: the Records tab does not list the decision on Swaps"
 
 # Step 3: the path and the way back are on screen; the cards are gone.
 # The crumb is a button whose label is a child TextBlock, so the driver reports no text on the button itself: it is found by its name.
@@ -79,9 +72,9 @@ d search --type Button --name "Concepts" --limit 20 2>/dev/null | jq -e 'any(.ma
 click_card "Back" || fail "step 4: could not click Back"
 d wait-for --type TextBlock --contains "Self scheduling" --state visible --wait-ms 30000 >/dev/null 2>&1 || fail "step 4: Back did not return to the concept list"
 sleep 1
-[ -z "$(ctext --type TextBlock --contains "links")" ] || fail "step 4: the scoped map's size line is still shown after Back"
+[ -z "$(ctext --type TextBlock --contains "links")" ] || fail "step 4: the concept's size line is still shown after Back"
 
-# Step 5: another concept opens its own scoped map.
+# Step 5: another concept opens its own list.
 click_card "Billing" || fail "step 5: could not click the Billing card"
 d wait-for --type TextBlock --contains "links" --state visible --wait-ms 60000 >/dev/null 2>&1 || fail "step 5: no scoped map after opening Billing"
-echo "PASS: the Context page opened on the concepts, a concept opened its scoped map, Back returned and another concept opened"
+echo "PASS: the Context page opened on the concepts, a concept opened its member list, Back returned and another concept opened"

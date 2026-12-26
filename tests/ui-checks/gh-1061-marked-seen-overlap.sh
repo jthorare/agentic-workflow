@@ -67,19 +67,25 @@ drv window --width 1280 --height 800 >"$OUT/window.log" 2>&1 || setup_fail "the 
 mark=(--type Button --name "Mark all seen")
 drv wait-for "${mark[@]}" --state visible --wait-ms 30000 >/dev/null 2>&1 || setup_fail "no visible Mark all seen button on Home"
 drv click "${mark[@]}" >"$OUT/mark.log" 2>&1 || setup_fail "Mark all seen was not clicked"
-drv wait-for --automation-id NeedsYouUndoText --state visible --wait-ms 10000 >/dev/null 2>&1 \
+drv wait-for --type TextBlock --name NeedsYouUndoText --state visible --wait-ms 10000 >/dev/null 2>&1 \
   || setup_fail "no marked-seen text after Mark all seen"
 sleep 1
 drv screenshot --out "$OUT/after-mark.png" >/dev/null 2>&1
 
-box() { drv search --automation-id "$1" --limit 5 2>"$OUT/$1.err" | jq -c '[.matches[] | select((.visible // .Visible) == true)][0] // empty'; }
-summary="$(box NeedsYouSummary)"; undo="$(box NeedsYouUndoText)"
-[ -n "$summary" ] || setup_fail "no visible NeedsYouSummary"
+# The summary line that ran under this text is gone: the count is its own line now (#2780). What can still collide is anything left
+# of "N marked seen" in the same header row, so every visible TextBlock in that row must end before it starts.
+box_by_name() { drv search --type TextBlock --name "$1" --limit 5 2>"$OUT/$1.err" | jq -c '[.matches[] | select((.visible // .Visible) == true)][0] // empty'; }
+undo="$(box_by_name NeedsYouUndoText)"
 [ -n "$undo" ] || setup_fail "no visible NeedsYouUndoText"
-s_right="$(jq -n --argjson b "$summary" '($b.x // $b.X) + ($b.width // $b.Width)')"
 u_left="$(jq -n --argjson b "$undo" '($b.x // $b.X)')"
-echo "summary right edge $s_right, marked-seen left edge $u_left" >"$OUT/boxes.log"
+s_right="$(drv search --type TextBlock --limit 500 2>"$OUT/row.err" | jq --argjson u "$undo" '
+  def v(a; b): .[a] // .[b];
+  ($u.x // $u.X) as $ux | ($u.y // $u.Y) as $uy | ($u.height // $u.Height) as $uh |
+  [.matches[] | select((.visible // .Visible) == true) | select(v("y";"Y") < $uy + $uh and v("y";"Y") + v("height";"Height") > $uy and v("x";"X") < $ux)
+   | v("x";"X") + v("width";"Width")] | max // empty')"
+[ -n "$s_right" ] || setup_fail "nothing visible left of the marked-seen text: the header row was not read"
+echo "header text right edge $s_right, marked-seen left edge $u_left" >"$OUT/boxes.log"
 jq -n -e --argjson r "$s_right" --argjson l "$u_left" '$r <= $l' >/dev/null \
-  || fail "the Home summary line ends at x=$s_right, past where the marked-seen text starts (x=$u_left) at 1280 px: they overlap (screenshot in $OUT)"
+  || fail "header text ends at x=$s_right, past where the marked-seen text starts (x=$u_left) at 1280 px: they overlap (screenshot in $OUT)"
 
-echo "PASS: the summary line and the marked-seen text do not overlap at 1280 px (screenshots in $OUT)"
+echo "PASS: nothing in the Needs-you header runs under the marked-seen text at 1280 px (screenshots in $OUT)"

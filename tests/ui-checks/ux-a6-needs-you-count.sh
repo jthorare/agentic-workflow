@@ -94,9 +94,9 @@ poll() {  # poll <seconds> <command...>: true as soon as the command succeeds
 shot() { drv_to /dev/null screenshot --out "$OUT/$1.png" || true; }
 
 
-summary_n() {
-  nodes "$OUT/summary.json" --type TextBlock --contains " need you · "
-  first_text "$OUT/summary.json" | sed -n 's/^\([0-9][0-9]*\) need you.*/\1/p'
+summary_n() {  # Home's one display number (#2780); nothing is drawn at zero
+  nodes "$OUT/summary.json" --type TextBlock --name NeedsYouNumber
+  first_text "$OUT/summary.json" | sed -n 's/^\([0-9][0-9]*\).*/\1/p'
 }
 summary_is() { [ "$(( $(summary_n) + 0 ))" -eq "$1" ]; }
 N=0

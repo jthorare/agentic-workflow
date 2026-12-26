@@ -90,7 +90,7 @@ bash "$ROOT/scripts/sindri-ui-app.sh" >"$OUT/app.log" 2>&1 &
 APP_WRAPPER_PID=$!
 "$DRIVER" ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
 
-sources_title="Connect your sources"
+sources_title="Your settings"   # the "Connect your sources" step is gone; any setup step card proves the page is up
 
 # Settings at 1280x800, by the Ctrl+, chord.
 timeout 120 "$DRIVER" window --width 1280 --height 800 >/dev/null 2>&1 || setup_fail "could not size the window"

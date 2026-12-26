@@ -8,7 +8,9 @@
 # on the server even while builds are paused, and the pause stops a rebuild from clearing it during the check.
 source "$(dirname "$0")/lib.sh"
 uxu_start up "sessions up" "context up"
-bash "$UXU_ROOT/scripts/sindri-prove.sh" human services pause code-index-main-move </dev/null >/dev/null 2>&1 || uxu_die "could not pause code-index-main-move"
+# A built-in service can be paused only when the profile names it (SND-SVC-404).
+bash "$UXU_ROOT/scripts/sindri-prove.sh" human profile set services.code-index-main-move.every 24h </dev/null >"$UXU_TMP/pause.log" 2>&1 || uxu_die "could not name code-index-main-move in the profile: $(tail -3 "$UXU_TMP/pause.log")"
+bash "$UXU_ROOT/scripts/sindri-prove.sh" human services pause code-index-main-move </dev/null >"$UXU_TMP/pause.log" 2>&1 || uxu_die "could not pause code-index-main-move: $(tail -3 "$UXU_TMP/pause.log")"
 uxu_fixture context publish stale >/dev/null 2>&1 || uxu_die "fixture 'context publish stale' failed"
 
 working="$($SINDRI agents --json | jq '[.sessions[] | select(.state == "running")] | length')"

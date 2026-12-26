@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/ui-checks/gh-1072-failure-states.sh — regression check for #1072 (failure and drift states).
 # At 1280x800, in the real sindri-ui on the guarded fixture:
-#   1. after `fixture drift`, Home's Needs-you list has a profile drift row (guards B-21; passes on main);
-#   2. after `fixture drift` again (the profile matches its approval) and `fixture fail` (a service 'broken' the build has no code for),
+#   1. (gone with profile approval, #2258: the profile drift row.)
+#   2. after `fixture fail` (a service 'broken' the build has no code for),
 #      Home has a failure row for it, and the row's title names the problem (the build has no service 'broken');
 #   3. the Health page (opened from the top-bar pill, "Degraded ...") lists its problems under ProblemLines with
 #      a. no raw ISO time in any line, and
@@ -87,17 +87,8 @@ find_name() {
   printf '%s' "$m"
 }
 
-# ---- Part 1: the profile drift row ---------------------------------------------------------------------------------------------
-bash "$FIXTURE" drift >"$OUT/fixture-drift.log" 2>&1 || setup_fail "sindri-ui-fixture drift (see $OUT/fixture-drift.log)"
-drift_row="$(find_name Border "profile:drift" 120)"
-"$DRIVER" screenshot --out "$OUT/part1.png" >/dev/null 2>&1
-if [ -z "$drift_row" ]; then
-  fail "no profile drift row in Needs you (screenshot in $OUT)"
-fi
-
 # ---- Part 2: the failure row names the problem ---------------------------------------------------------------------------------
-# The second drift toggles the cadence back, so the profile matches its approval again and only the failure remains.
-bash "$FIXTURE" drift >"$OUT/fixture-drift2.log" 2>&1 || setup_fail "sindri-ui-fixture drift, second (see $OUT/fixture-drift2.log)"
+# Part 1 (a profile drift row) is gone with profile approval: an edit to the profile applies on save (#2258).
 bash "$FIXTURE" fail >"$OUT/fixture-fail.log" 2>&1 || setup_fail "sindri-ui-fixture fail (see $OUT/fixture-fail.log)"
 fail_row="$(find_name Border "failure:service:broken" 180)"
 [ -n "$fail_row" ] || setup_fail "no failure:service:broken row on Home within 90 s"
@@ -145,7 +136,7 @@ for icon_id in $(jq -r "$lines"' | [.. | objects | select(.type == "StateIcon" a
 done
 
 if [ "$FAILED" = 0 ]; then
-  echo "PASS: the drift row shows, the failure row names the problem, and the Health page has no raw time or ✕ for a degraded problem (screenshots in $OUT)"
+  echo "PASS: the failure row names the problem, and the Health page has no raw time or ✕ for a degraded problem (screenshots in $OUT)"
   exit 0
 fi
 exit 1
