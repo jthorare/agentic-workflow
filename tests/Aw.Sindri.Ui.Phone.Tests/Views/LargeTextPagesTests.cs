@@ -162,6 +162,27 @@ public sealed class LargeTextPagesTests
         window.Close();
     });
 
+    // iOS changes the size in its Settings app, so the page lies hidden under the cover when the new size arrives
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public Task A_tabs_name_is_whole_after_the_text_size_changes_while_the_app_is_away(bool open, double from, double to) => OnUi(from, () =>
+    {
+        var (window, view) = Open(PhoneFixtures.Make("6-home"), open);
+
+        view.Cover.Content = new TextBlock();
+        Dispatcher.UIThread.RunJobs();
+        PhoneTextScale.Apply(Application.Current!.Resources, to);
+        Dispatcher.UIThread.RunJobs();
+        view.Cover.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        var changed = Labels(window);
+        var (fresh, _) = Open(PhoneFixtures.Make("6-home"), open);
+
+        Assert.Equal(Labels(fresh), changed);
+        fresh.Close();
+        window.Close();
+    });
+
     private static List<string> Labels(Window window) =>
     [
         .. Shown<TextBlock>(window)
