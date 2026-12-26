@@ -152,7 +152,7 @@ public static partial class SindriErrors
     /// <summary>SND-LAUNCH-006: there is no session to resume or attach to; the mode falls back to Open.</summary>
     public static readonly ErrorDefinition LaunchNoSession = new("SND-LAUNCH-006", ErrorKind.NotFound, "There is no session to resume or attach to");
 
-    /// <summary>SND-LAUNCH-007: the launch was interrupted (Sindri restarted mid-launch, or the request passed its 30 s deadline); it is never retried on its own.</summary>
+    /// <summary>SND-LAUNCH-007: the launch was interrupted (Sindri restarted mid-launch, or the request passed its 60 s deadline); it is never retried on its own.</summary>
     public static readonly ErrorDefinition LaunchInterrupted = new("SND-LAUNCH-007", ErrorKind.Unavailable, "The launch was interrupted");
 
     /// <summary>SND-LAUNCH-008: a launch is already in progress for the item.</summary>

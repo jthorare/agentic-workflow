@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.OpenItem;
 /// <summary>
 /// What must hold before an open is recorded (UI spec E-1), in this order: the item exists and the caller may see it (404), it is still open and at the
 /// version the human saw (SND-ITEM-409), no request for it is in flight (SND-LAUNCH-008), and an attach or resume has a session to address
-/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 30 s deadline.
+/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 60 s deadline.
 /// </summary>
 /// <param name="items">Resolves the item by id or alias.</param>
 /// <param name="launches">The 'launches' view.</param>
