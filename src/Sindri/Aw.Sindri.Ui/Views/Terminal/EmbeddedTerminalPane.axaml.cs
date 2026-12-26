@@ -33,6 +33,9 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     public EmbeddedTerminalPane()
     {
         InitializeComponent();
+        DragDrop.SetAllowDrop(this, value: true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, (_, e) => _ = Drop(e));
         Pane.FitChanged += (_, e) => FitChanged?.Invoke(this, e);
         PaneFrame.AddHandler(PointerPressedEvent, OnPanePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         PaneFrame.AddHandler(PointerWheelChangedEvent, OnPaneWheelChanged, RoutingStrategies.Tunnel);
@@ -244,5 +247,33 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
         Attention = now;
         AttentionChanged?.Invoke(this, new TerminalAttentionEventArgs(now));
+    }
+
+    // A file or a picture can be dropped on the pane; dropped text is not typed.
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = DataContext is TerminalViewViewModel { IsReadOnly: false, Uploads: not null } && (e.DataTransfer.Contains(DataFormat.File) || e.DataTransfer.Contains(DataFormat.Bitmap))
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async Task Drop(DragEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not TerminalViewViewModel view)
+        {
+            return;
+        }
+
+        try
+        {
+            var files = await TerminalFiles.Dropped(e.DataTransfer).ConfigureAwait(true);
+            await view.Attach(files, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OperationCanceledException or NotSupportedException or ArgumentException)
+        {
+            // the dropped thing couldn't be read: nothing is sent
+        }
     }
 }

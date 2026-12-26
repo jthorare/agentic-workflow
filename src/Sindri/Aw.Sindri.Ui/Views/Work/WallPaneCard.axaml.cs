@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Wall;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Work;
 
@@ -165,17 +166,25 @@ internal sealed partial class WallPaneCard : UserControl
             return;
         }
 
-        if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
+        var up = string.Equals(name, "Shift+PageUp", StringComparison.Ordinal);
+        if (up || string.Equals(name, "Shift+PageDown", StringComparison.Ordinal))
         {
-            _ = _bound.Scroll(1);
+            _ = _bound.Scroll(up ? 1 : -1);
+            return;
         }
-        else if (string.Equals(name, "Shift+PageDown", StringComparison.Ordinal))
+
+        _ = Typed(_bound, name, symbol);
+    }
+
+    private Task Typed(WallPaneCardViewModel pane, string name, string? symbol) =>
+        TerminalKeyNames.IsPaste(name) || TerminalKeyNames.IsPictureKey(name) ? AttachOrKey(pane, name, symbol) : pane.SendKey(name, symbol);
+
+    // A picture or a file on the clipboard goes to the agent; any other clipboard sends the key on as before.
+    private async Task AttachOrKey(WallPaneCardViewModel pane, string name, string? symbol)
+    {
+        if (!await TerminalFiles.TryAttach(pane.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
         {
-            _ = _bound.Scroll(-1);
-        }
-        else
-        {
-            _ = _bound.SendKey(name, symbol);
+            _ = await pane.SendKey(name, symbol).ConfigureAwait(true);
         }
     }
 }

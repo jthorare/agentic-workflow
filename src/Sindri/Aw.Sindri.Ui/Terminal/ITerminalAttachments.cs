@@ -1,4 +1,3 @@
-#pragma warning disable MA0182 // the connector implements it with the fix
 namespace Aw.Sindri.Ui.Terminal;
 
 /// <summary>Sends a file a person pasted or dropped into a terminal to the Sindri that runs the session (POST /sindri/attachments), as bytes: that may be another computer.</summary>

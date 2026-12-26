@@ -75,6 +75,11 @@
       </Border>
       <Grid Grid.Row="1">
         <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
+        <!-- A file a person gave the agent (issue 6083): that it is going out, or why it didn't. Over the screen, so the pane keeps its size. -->
+        <Border x:Name="AttachStrip" IsVisible="{Binding HasAttachLine}" VerticalAlignment="Top" Padding="12,6" Background="{StaticResource Brush.Surface3}"
+                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
+          <TextBlock x:Name="AttachText" Classes="caption" Text="{Binding AttachLine}" TextWrapping="Wrap" AutomationProperties.AutomationId="TerminalAttachLine" />
+        </Border>
         <Border x:Name="Card" Classes="terminal-card" IsVisible="{Binding HasCard}" Padding="16"
                 Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
           <StackPanel Spacing="4">
