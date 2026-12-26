@@ -41,7 +41,7 @@ internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer compos
             return joined.Error;
         }
 
-        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress, composer.Scan).ConfigureAwait(false);
+        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, new CardRunSources(runProgress, composer.LatestScan())).ConfigureAwait(false);
         if (withRuns.IsError)
         {
             return withRuns.Error;

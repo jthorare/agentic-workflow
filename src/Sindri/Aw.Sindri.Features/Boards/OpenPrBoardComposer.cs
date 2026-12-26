@@ -29,7 +29,7 @@ internal sealed class OpenPrBoardComposer(
     }
 
     /// <summary>The session collector's latest pass, which the composed sessions come from.</summary>
-    internal SessionSnapshot? Scan => sources.Sessions.Current;
+    internal SessionSnapshot? LatestScan() => sources.Sessions.Current;
 
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>

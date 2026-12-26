@@ -20,17 +20,16 @@ internal static class CardRuns
     /// <param name="views">The views reader.</param>
     /// <param name="launchFiles">The launch marker files used to tell whether a live skill session is currently sitting at its prompt waiting on the owner.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <param name="progress">Optional reader for node runs, workflow specs, and live launch heartbeats.</param>
-    /// <param name="scan">The session collector's latest pass, which names a launched agent's session.</param>
+    /// <param name="sources">The run progress reader and the session scan.</param>
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
     internal static async ValueTask<Result<ComposedBoard>> Join(
         ComposedBoard board,
         IViewReader views,
         ILaunchFiles? launchFiles,
         CancellationToken cancellationToken,
-        CardRunProgressReader? progress = null,
-        SessionSnapshot? scan = null)
+        CardRunSources sources)
     {
+        var progress = sources.Progress;
         if (board.Cards.Count == 0)
         {
             return board;
@@ -51,7 +50,7 @@ internal static class CardRuns
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
         var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
-        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent) { Scan = scan };
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent) { Scan = sources.Scan };
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
