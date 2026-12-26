@@ -54,7 +54,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
-            : listed;
+            : await CardStartFailure.Tell(views, card, listed, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues

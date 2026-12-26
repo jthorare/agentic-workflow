@@ -1526,7 +1526,7 @@
   },
   {
     "name": "card_agent_get",
-    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get.",
+    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get; route 'wake' with a refusal says why the last start failed, and a wake still works.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
