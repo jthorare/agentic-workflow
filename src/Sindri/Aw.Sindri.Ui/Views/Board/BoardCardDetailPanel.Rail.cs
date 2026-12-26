@@ -11,6 +11,7 @@ internal sealed partial class BoardCardDetailPanel
 {
     private BoardHubViewModel? _followed;
     private bool _offerKeys;
+    private IInputElement? _openedFrom;
 
     private void FollowRail()
     {
@@ -32,12 +33,13 @@ internal sealed partial class BoardCardDetailPanel
     private void OnRailTakesKeys(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = DetailChatTerminal.Focus(NavigationMethod.Tab), DispatcherPriority.Background);
 
-    // why: once per opened card, so a later read of the board never takes the keys away from where the person put them
+    // why: once per opened card, and only while the keys are still where they were when it opened: a person who moved them keeps them
     private void OnHubChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.SelectedCard), StringComparison.Ordinal))
         {
             _offerKeys = true;
+            _openedFrom = Focused;
             return;
         }
 
@@ -46,14 +48,19 @@ internal sealed partial class BoardCardDetailPanel
             return;
         }
 
-        if (hub.HasRailScreen && !hub.ShowRailBar)
-        {
-            _offerKeys = false;   // opened on a live terminal: an agent that ends later takes no keys from where they are
-        }
-        else if (RailAction(hub) is { } button)
+        if (RailAction(hub) is { } button)
         {
             _offerKeys = false;
-            Dispatcher.UIThread.Post(() => _ = button.Focus(NavigationMethod.Tab), DispatcherPriority.Background);
+            var from = _openedFrom;
+            Dispatcher.UIThread.Post(() => OfferKeys(button, from), DispatcherPriority.Background);
+        }
+    }
+
+    private void OfferKeys(Button button, IInputElement? from)
+    {
+        if (Focused is not { } now || ReferenceEquals(now, from))
+        {
+            _ = button.Focus(NavigationMethod.Tab);
         }
     }
 
@@ -72,6 +79,8 @@ internal sealed partial class BoardCardDetailPanel
             _ = button.Focus(NavigationMethod.Tab);
         }
     }
+
+    private IInputElement? Focused => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 
     private Button? RailAction(BoardHubViewModel hub) =>
         hub.ShowRailBar ? DetailRailResume

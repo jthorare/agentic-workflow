@@ -206,6 +206,14 @@ public sealed class BoardCardRailTests
         new CardAgentSeatView(State: "working", Session: Session));
 
     [Fact]
+    public Task A_card_whose_session_turns_out_ended_gives_resume_the_keys() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+
+        Assert.True(Named<Button>(panel, "DetailRailResume").IsFocused);
+    });
+
+    [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
         _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");
