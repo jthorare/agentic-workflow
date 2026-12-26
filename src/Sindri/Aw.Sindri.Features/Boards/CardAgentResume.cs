@@ -31,21 +31,28 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return listed.IsError ? listed.Error : runs.Error;
         }
 
+        var own = Own(card, listed.Value, runs.Value);
+        return own is null ? await new CardStepResume(views).Find(card, cancellationToken).ConfigureAwait(false) : Results.Success<CardConversation?>(own);
+    }
+
+    // the agent the card links itself, never a workflow step's
+    private static CardConversation? Own(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs)
+    {
         // why: a run that is open may start its next step at any moment; what waits beside it goes to the card's Mate, which is not built
-        if (runs.Value.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
+        if (runs.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
         {
-            return Results.Success<CardConversation?>(value: null);
+            return null;
         }
 
         var links = CardSessionLinks.Of(card);
-        var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
-        if (last is null)
+        var last = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        if (last is null || !string.IsNullOrEmpty(last.Step.Run))
         {
-            return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
+            return null;   // the card names no agent Sindri started, or a workflow step's
         }
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
-        return Results.Success(links.All(id => listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) ? Proven(last) : null);
+        return links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id]))) ? Proven(last) : null;
     }
 
     /// <summary>
@@ -86,6 +93,18 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
         using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
+        var already = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        if (already.IsError || already.Value is not null)
+        {
+            return already.IsError ? already.Error : Unit.Value;   // a wake and the delivery pass can want the same session at once
+        }
+
+        return await Ask(last, launch, grant, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: in the launcher's turn, so nothing starts between the look at the item's sessions and the request
+    private async ValueTask<Result<Unit>> Ask(LaunchRow last, LaunchId launch, LeaseGrant grant, CancellationToken cancellationToken)
+    {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
@@ -115,6 +134,35 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         return Unit.Value;
     }
 
+    /// <summary>
+    /// Brings back an idle-ended agent that a message still waits for, with nobody asking: the message was kept while its run closed, or while a
+    /// person had its terminal open. One try only; after a failed one the next wake tries again.
+    /// </summary>
+    internal async ValueTask<Result<Unit>> Return(BoardCardDetail card, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
+    {
+        var found = await Find(card, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return found.Value is { Gone: { Ended.Reason: SessionEndReason.Idle } last } conversation && waiting.Any(w => string.Equals(w.Launch, conversation.Seen, StringComparison.Ordinal))
+            ? await Once(last, cancellationToken).ConfigureAwait(false)
+            : Unit.Value;
+    }
+
+    private async ValueTask<Result<Unit>> Once(LaunchRow last, CancellationToken cancellationToken)
+    {
+        var next = await Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsError || next.Value.Asked || next.Value.Launch != Id(last.Id, 0))
+        {
+            return next.IsError && next.Error.Code != SindriErrors.LaunchNoSession.Code ? next.Error : Unit.Value;
+        }
+
+        var started = await Start(last, next.Value.Launch, cancellationToken).ConfigureAwait(false);
+        return started.IsError && started.Error.Code != SindriErrors.WakeAgentUnreachable.Code ? started.Error : Unit.Value;
+    }
+
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
     private static CardConversation? Proven(LaunchRow last)
@@ -124,7 +172,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal)
             ? null
             : new CardConversation(last.Id.Value, last);
     }

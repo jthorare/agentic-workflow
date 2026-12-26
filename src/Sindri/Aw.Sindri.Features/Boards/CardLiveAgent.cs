@@ -16,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber, CardAgentResume resume) : ICardLiveAgent
 {
     private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";
+    private const string Closing = "The card's run is closing. Your message goes in when the agent is back.";
     private const string Asking = "The card's run waits for the owner's answer. Your message goes in after that.";
 
     public async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
@@ -113,6 +114,12 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
         // why: a person's message is for the agent they saw, so it is aimed at it: only a launch that continues that conversation takes it
         var aimed = message with { Launch = conversation.Seen };
+        if (conversation.Closing)
+        {
+            var waits = await wakes.Add(aimed, cancellationToken).ConfigureAwait(false);
+            return waits.IsError ? waits.Error : await Answer(waits.Value.Wake, (Seat: null, Closing), cancellationToken).ConfigureAwait(false);
+        }
+
         if (conversation.Gone is not { } last)
         {
             var held = await wakes.Add(aimed, cancellationToken).ConfigureAwait(false);

@@ -125,6 +125,11 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return found.Error;
         }
 
+        if (found.Value is { Closing: true } closing)
+        {
+            return Empty("ended", refusal: null) with { Route = "wake", Resumable = true, Launch = closing.Seen };
+        }
+
         if (found.Value is { Gone: null })
         {
             return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal."));

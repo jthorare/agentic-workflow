@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock) : ICardWakeDelivery
+internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardAgentResume? resume = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -97,7 +97,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             }
         }
 
-        return Unit.Value;
+        // why: nothing runs that could take it: an agent that ended as idle is brought back for what waits for it (issue 6752)
+        return resume is null || detail.Card.HandsOff || detail.Card.Archived ? Unit.Value : await resume.Return(detail, waiting, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at)
@@ -126,9 +127,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         var person = CardWakeSentences.IsPerson(wake.Source);
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
+        // why: 'invalid input' is the target's "no agent to type into", which only keeps the message waiting
         if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
         {
-            return target.IsError ? target.Error : none;
+            return target.IsError && !string.Equals(target.Error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal) ? target.Error : none;
         }
 
         if (!person || wake.Launch is not { } meant)

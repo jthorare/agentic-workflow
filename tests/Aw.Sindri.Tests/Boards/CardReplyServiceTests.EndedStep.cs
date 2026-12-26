@@ -59,7 +59,7 @@ public sealed partial class CardReplyServiceTests
         views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         Assert.True((await delivery.Pass(Token)).IsSuccess);
-        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Contains(Line, Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);   // fenced unless the owner wrote it
     }
 
     [Theory]

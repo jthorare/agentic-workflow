@@ -14,6 +14,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -307,14 +308,15 @@ public sealed partial class CardReplyServiceTests
 
     private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null) => new(
         new CardWakePorts(w.Wakes, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held), new OneCard(), real ?? w.Files, w.Terminal),
-        new CardReplyTargets(views, null!, null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(w.Slice.Clock), w.Slice.Clock);
+        new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(w.Slice.Clock), w.Slice.Clock,
+        new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock));
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
     {
         var cards = card ?? new OneCard();
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
-        var targets = new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files);
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, w.Files);
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock);
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), resume);
         return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
