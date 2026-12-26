@@ -213,6 +213,25 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.Same(moved, window.FocusManager?.GetFocusedElement());
     });
 
+    [Fact]
+    public Task A_refused_Enter_in_the_terminal_leaves_the_keys_there() => OnRail(Running, open: true, async (window, shell) =>
+    {
+        var panel = Panel(window);
+        await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+        shell.Board.DetailTerminal.SessionEnded();
+        Settle(window);
+        _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => Server.Woken.Count == 1);
+
+        _answer.SetResult(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+        await Until(window, () => !shell.Board.SelectedCard!.IsStarting);
+        await Task.Delay(50, Token);
+        Settle(window);
+
+        Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+    });
+
     // one way into a start: the press is made and Sindri has not answered; the board is read again meanwhile
     private async Task Press(Window window, ShellViewModel shell, Way way)
     {

@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using Avalonia.Controls;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -71,7 +71,8 @@ internal sealed partial class BoardCardDetailPanel
     // the terminal takes them at once, before it has anything to type into
     private void OnRailPressed(object? sender, EventArgs e)
     {
-        _atPress = (Hub?.SelectedCard?.Id, _lastOutside);   // a pressed button is off by now and holds nothing
+        // why: a pressed button is off by now and holds nothing, so the last holder counts; a press made from the terminal stays in it
+        _atPress = (Hub?.SelectedCard?.Id, DetailChatTerminal.IsFocused ? null : _lastOutside);
         _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
     }
 

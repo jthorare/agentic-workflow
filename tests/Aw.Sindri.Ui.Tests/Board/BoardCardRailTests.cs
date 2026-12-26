@@ -159,7 +159,7 @@ public sealed class BoardCardRailTests
     [Fact]
     public Task Closing_and_opening_the_card_keeps_the_session() => OnRail(Running, frame: null, async (hub, panel, window) =>
     {
-        var card = hub.SelectedCard!;
+        var card = hub.SelectedCard;
         hub.CloseDetail();
         Settle(window);
         hub.SelectCard(card);
@@ -173,7 +173,7 @@ public sealed class BoardCardRailTests
     public Task An_ended_card_opened_again_still_shows_its_last_screen() => OnRail(Running, frame: null, async (hub, panel, window) =>
     {
         await EndAgent(hub, window);
-        var card = hub.SelectedCard!;
+        var card = hub.SelectedCard;
         var drawn = new List<object?>();
         hub.DrawDetailFrame = drawn.Add;
         hub.CloseDetail();
