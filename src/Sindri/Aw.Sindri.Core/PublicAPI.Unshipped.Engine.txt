@@ -365,6 +365,8 @@ Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
 Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.init -> void
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void
 const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
@@ -720,6 +722,13 @@ Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes
+Aw.Sindri.Core.Sessions.TerminalInputTimes.TerminalInputTimes(System.TimeProvider! time) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Typed(Aw.Sindri.Core.Sessions.SessionRef session) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef session) -> System.DateTimeOffset?
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Watch(Aw.Sindri.Core.Sessions.SessionRef session) -> System.IDisposable!
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Watched(Aw.Sindri.Core.Sessions.SessionRef session) -> bool
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Keeps(Aw.Sindri.Core.Sessions.SessionRef session, System.DateTimeOffset? turnEnded, System.TimeSpan atLeast) -> bool
 Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Unknown = 0 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalInput

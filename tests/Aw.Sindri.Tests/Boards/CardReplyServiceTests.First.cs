@@ -437,7 +437,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_first_agent_that_ended_as_idle_is_not_replaced_by_a_new_one()
+    public async Task A_first_agent_that_ended_as_idle_is_stopped_and_resumed()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -447,10 +447,11 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
 
-        var refused = await waker.Handle(Wake(Second), Token);
+        var told = await waker.Handle(Wake(Second), Token);
 
-        Assert.Equal("SND-WAKE-001", refused.Error.Code);
-        _ = Assert.Single(await Requests(w));
+        Assert.Equal("resumed", told.Value.Outcome);
+        Assert.Equal([asked.Launch], w.Launcher.Stops);
+        Assert.Equal(asked.Launch, (await Requests(w))[1].Resumes);
     }
 
     [Fact]
@@ -761,11 +762,11 @@ public sealed partial class CardReplyServiceTests
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
-                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
-            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
+                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
+            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = new CardWakeTurns(slice.Clock);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns, Views));
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;

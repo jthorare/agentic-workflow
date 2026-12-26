@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -12,4 +13,7 @@ internal sealed record FirstStart(LaunchId Launch, bool Asked, IReadOnlyList<Ite
 {
     /// <summary>The ids of this launch and of the ones before it.</summary>
     public IReadOnlyList<LaunchId> Ids { get; init; } = [];
+
+    /// <summary>The card's sessions that ended as idle: an idle end stops nothing, so each is stopped before this agent starts.</summary>
+    public IReadOnlyList<LaunchRow> Idle { get; init; } = [];
 }

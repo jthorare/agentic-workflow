@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -14,6 +15,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -38,6 +40,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
+        Assert.Empty(w.Launcher.Stops);
     }
 
     [Fact]
@@ -74,9 +77,73 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(asked.Launch.Value, (await w.Wakes.Find(First, Token)).Value!.Launch);
     }
 
+    [Fact]
+    public async Task An_agent_Sindri_ended_as_idle_is_stopped_and_then_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var told = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("resumed", told.Value.Outcome);
+        Assert.Equal([_launch], w.Launcher.Stops);
+        Assert.Equal((LaunchId?)_launch, Assert.Single(await Requests(w)).Resumes);
+    }
+
+    [Fact]
+    public async Task An_idle_agent_whose_old_session_cannot_be_stopped_is_not_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Launcher.StopError = SindriErrors.NotRunning.With("tmux did not answer");
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task An_idle_agent_that_is_open_in_a_terminal_is_left_alone()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var session = new HostSession(LaunchSessionName.For(_launch), _home.Path, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal));
+        w.Host.AttachClient((await w.Host.Start(session, TimeSpan.FromSeconds(1), Token)).Value);
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(w.Launcher.Stops);
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task Two_wakes_at_the_same_moment_start_one_agent_and_both_texts_reach_it()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Ended(SessionEndReason.Idle));
+        var waker = Waker(w, views);
+
+        var told = await Task.WhenAll(waker.Handle(Wake(First), Token).AsTask(), waker.Handle(Wake(Second, text: "and then this"), Token).AsTask());
+
+        Assert.All(told, static t => Assert.True(t.IsSuccess, t.IsError ? t.Error.Message : null));
+        var asked = Assert.Single(await Requests(w));
+        views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
+        var delivery = Delivery(w, views);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.Equal(["and then this", Line], w.Terminal.Sent.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Lost)]
-    [InlineData(SessionEndReason.Idle)]
     public async Task An_agent_with_no_proven_end_is_not_brought_back(SessionEndReason reason)
     {
         var w = await World.Start(_home.Path);
@@ -96,7 +163,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches(Ended(SessionEndReason.Exit));
         var detail = (await new OneCard().Get(_card, Token)).Value!;
         var card = detail with { Links = [.. detail.Links, detail.Links[0] with { Reference = "claude-code:11111111-1111-4111-8111-111111111111" }] };
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock));
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
 
         var found = await resume.Find(card, Token);
 
@@ -108,7 +175,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock)));
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 
@@ -222,23 +289,59 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
+    private sealed partial record World
+    {
+        public FakeLauncher Launcher { get; } = new();
+
+        public FakeSessionHost Host { get; } = new();
+
+        /// <summary>A real launcher over a real tmux, in place of the fakes.</summary>
+        public (ILauncher Launcher, ISessionHost Host)? Real { get; init; }
+
+        public CardOldSession Old => OldWith(new CardAgentProof(Slice.Clock));
+
+        public CardOldSession OldWith(CardAgentProof proof) => new(Real?.Launcher ?? Launcher, Real?.Host ?? Host, proof, Terminals);
+
+        public TerminalInputTimes Terminals => field ??= new TerminalInputTimes(Slice.Clock);
+    }
+
+    [Fact]
+    public async Task An_old_session_shown_in_a_terminal_of_the_app_is_not_stopped()
+    {
+        var w = await World.Start(_home.Path);
+        using var open = w.Terminals.Watch(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)));
+
+        var ended = await w.Old.End(Ended(SessionEndReason.Idle), TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.WakeAgentUnreachable.Code, ended.Error.Code);
+    }
+
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
         TabTitle: null, Viewer: null, Late: false, Attach: ["tmux", "attach"], CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
         new LaunchStep(), Sequence: 1);
 
-    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null) => new(
-        new CardWakePorts(w.Wakes, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held), new OneCard(), real ?? w.Files, w.Terminal),
-        new CardReplyTargets(views, null!, null!, null!, w.Terminal, real ?? w.Files), new CardWakeTurns(w.Slice.Clock), w.Slice.Clock);
+    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null, FakeCardAutomationGate? gate = null)
+    {
+        gate ??= new FakeCardAutomationGate();
+        gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, real ?? w.Files);
+        var turns = new CardWakeTurns(w.Slice.Clock);
+        var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
+        var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
+        return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, w.Terminal), targets, turns, w.Slice.Clock,
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
+    }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
     {
         var cards = card ?? new OneCard();
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
-        var targets = new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files);
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock));
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, w.Files);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()));
         return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
@@ -255,11 +358,25 @@ public sealed partial class CardReplyServiceTests
     {
         public List<LaunchRow> Rows { get; } = [.. rows];
 
-        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>()]));
+        public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
 
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success(Rows.Where(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)).OfType<TRow>().FirstOrDefault()));
+        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
+            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
+
+        /// <summary>Runs once, inside the next read of one row.</summary>
+        public Func<Task>? Reading { get; set; }
+
+        public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            if (Reading is { } reading)
+            {
+                Reading = null;
+                await reading().ConfigureAwait(false);
+            }
+
+            return Results.Success(Rows.Where(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)).OfType<TRow>().FirstOrDefault());
+        }
 
         public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();

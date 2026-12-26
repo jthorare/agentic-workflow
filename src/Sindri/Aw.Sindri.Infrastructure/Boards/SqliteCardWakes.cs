@@ -85,7 +85,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }, cancellationToken);
 
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) =>
-        Write("UPDATE card_wake SET launch=$value WHERE request_id=$request AND state='dispatched'", request, launch, cancellationToken);
+        Write("UPDATE card_wake SET launch=$value WHERE request_id=$request AND state IN ('waiting','dispatched')", request, launch, cancellationToken);
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) =>
         Write("UPDATE card_wake SET recorded=1 WHERE request_id=$request AND state=$value", request, "delivered", cancellationToken);
@@ -155,7 +155,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             await RecipeSessions.Execute(session, new SqlStatement("UPDATE card_wake SET state='uncertain' WHERE state='dispatched'", static _ => { }), ct)
                 .ConfigureAwait(false), cancellationToken);
 
-    private static async ValueTask<Result<CardWakeAdded>> Keep(ISqliteSession session, NewCardWake wake, CancellationToken ct)
+    private async ValueTask<Result<CardWakeAdded>> Keep(ISqliteSession session, NewCardWake wake, CancellationToken ct)
     {
         var keyed = await RecipeSessions.First(session, new SqlStatement(Columns + "WHERE card_id=$card AND event_key=$key",
             c => c.Bind("$card", wake.Card.Value).Bind("$key", wake.EventKey)), Mapper.Instance, ct).ConfigureAwait(false);   // no key matches no row
@@ -176,9 +176,10 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }
 
         var kept = await RecipeSessions.Execute(session, new SqlStatement(
-            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,launch,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,$launch,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,launch,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,$launch,$at)",
             c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
-                .Bind("$source", wake.Source).Bind("$actor", wake.Actor).Bind("$launch", wake.Launch)), ct)
+                .Bind("$source", wake.Source).Bind("$actor", wake.Actor).Bind("$launch", wake.Launch)
+                .Bind("$at", database.Clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))), ct)
             .ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source, Launch = wake.Launch }, Known: false);
     }

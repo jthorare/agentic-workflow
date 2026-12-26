@@ -18,7 +18,7 @@ internal sealed class CardAgentProof(
     TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
     ILaunchFiles? files = null, IViewReader? views = null)
 {
-    private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
+    private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted, SessionEndReason.Idle];
 
     // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261)
     private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment"];
@@ -29,8 +29,8 @@ internal sealed class CardAgentProof(
     internal DateTimeOffset Now => _clock.GetUtcNow();
 
     /// <summary>
-    /// True after an exit, a limit and a stop by Sindri, and after a loss once a later scan no longer has the session. An agent ended as idle
-    /// is not: bringing it back is issue 6752.
+    /// True after an exit, a limit, a stop by Sindri and an idle end, and after a loss once a later scan no longer has the session. An idle end
+    /// stops nothing, so whoever starts a session beside such an agent stops the old one first (<see cref="CardOldSession"/>).
     /// </summary>
     /// <param name="row">The agent's launch.</param>
     internal bool Over(LaunchRow row) =>

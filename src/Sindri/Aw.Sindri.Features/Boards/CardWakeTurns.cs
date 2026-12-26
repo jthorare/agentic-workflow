@@ -7,12 +7,15 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardWakeTurns(TimeProvider clock)
 {
     private static readonly TimeSpan _after = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _longest = TimeSpan.FromMinutes(30);
 
     private readonly Dictionary<LaunchId, DateTimeOffset> _sent = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _refused = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _delivered = [];
 
     private readonly Dictionary<string, DateTimeOffset> _askAgain = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
 
     private readonly Lock _gate = new();
 
@@ -29,7 +32,20 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     {
         lock (_gate)
         {
+            _ = _failures.Remove(request);
             _askAgain[request] = refused ? clock.GetUtcNow() + _after : DateTimeOffset.MaxValue;
+        }
+    }
+
+    /// <summary>A refused start: the next one comes later each time.</summary>
+    internal void Failed(string request)
+    {
+        lock (_gate)
+        {
+            var before = _failures.GetValueOrDefault(request);
+            _failures[request] = before + 1;
+            var pause = _after * Math.Pow(2, Math.Min(before, 10));
+            _askAgain[request] = clock.GetUtcNow() + (pause < _longest ? pause : _longest);
         }
     }
 

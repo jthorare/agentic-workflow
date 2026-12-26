@@ -77,6 +77,13 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return (false, Pick(own, run: null, detail.History, automatic: true)?.Id);
     }
 
+    /// <summary>Whether a launch is over: its session ran and ended, or it was refused.</summary>
+    internal async ValueTask<Result<bool>> Over(string launch, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is { State: LaunchState.Failed } or { StartedProcess: true, Live: false };
+    }
+
     internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 

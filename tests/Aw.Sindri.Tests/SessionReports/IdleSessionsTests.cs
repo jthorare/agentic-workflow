@@ -24,6 +24,8 @@ public sealed class IdleSessionsTests
     private readonly FakeHostedSessions _hosted = new();
     private readonly InstanceReads _instances = new();
     private readonly FakeSessionNudges _nudges = new();
+    private readonly FakeLauncher _launcher = new();
+    private readonly FakeSessionHost _host = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
     private static readonly InstanceAddress _step = InstanceAddress.From("ITM-1/step/1");
 
@@ -93,6 +95,62 @@ public sealed class IdleSessionsTests
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
 
         Expect.Equal(ended, await Sweeper().Sweep(Token));
+    }
+
+    // why: only the launch of a wake names the conversation it continues, so only that one is Sindri's to end (issue 6752)
+    private async Task<int> SweepWoken(bool failed = false, bool toolRuns = false, bool open = false)
+    {
+        await _s.Started(mode: LaunchMode.Resume, resumes: LaunchId.From("LCH-" + new string('e', 32)));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        if (failed)
+        {
+            _s.Files.FailTurn(A.FirstLaunchId, _s.Now);
+        }
+        else
+        {
+            _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        }
+
+        if (toolRuns)
+        {
+            _s.Files.SetToolRunning(A.FirstLaunchId, running: true);
+        }
+
+        if (open)
+        {
+            var session = new HostSession(LaunchSessionName.For(A.FirstLaunchId), "/", ["claude"], new Dictionary<string, string>(StringComparer.Ordinal));
+            _host.AttachClient((await _host.Start(session, TimeSpan.FromSeconds(1), Token)).Value);
+        }
+
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        return await Sweeper().Sweep(Token);
+    }
+
+    [Fact]
+    public async Task A_session_a_wake_resumed_ends_as_idle_and_its_session_is_stopped()
+    {
+        Expect.Equal(1, await SweepWoken());
+        Assert.Equal([A.FirstLaunchId], _launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_session_a_wake_resumed_stays_while_it_works_or_a_person_has_it_open(bool toolRuns, bool open)
+    {
+        Expect.Equal(0, await SweepWoken(toolRuns: toolRuns, open: open));
+        Assert.Empty(_launcher.Stops);
+    }
+
+    // why: the re-prompt tells a Step's agent to report to its workflow, and a resumed session has none
+    [Fact]
+    public async Task A_session_a_wake_resumed_is_never_typed_the_re_prompt_of_a_Step()
+    {
+        _ = await SweepWoken(failed: true);
+
+        Assert.Empty(_nudges.Sent);
+        _ = Assert.NotNull(_s.Files.NudgedAt(A.FirstLaunchId));
     }
 
     [Fact]
@@ -334,5 +392,5 @@ public sealed class IdleSessionsTests
         Expect.Equal((SessionState.Unknown, 0, 0), (read.Sessions[0].State, sent, _nudges.Sent.Count));
     }
 
-    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), _instances));
+    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), _instances, host: _host, launcher: _launcher));
 }

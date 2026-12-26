@@ -40,17 +40,43 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
 
             if (action == IdleAction.Nudge)
             {
-                _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
-                reads.Nudged(launch, now, inputs.BackgroundRunning);
+                await Nudge(launch, inputs, now, cancellationToken).ConfigureAwait(false);
             }
-            else if (await session.EndIfIdle(launch, ct => StillIdle(launch, ct), cancellationToken).ConfigureAwait(false))
+            else if (await End(launch, cancellationToken).ConfigureAwait(false))
             {
-                hosted.Forget(launch);
                 ended++;
             }
         }
 
         return ended;
+    }
+
+    // why: both texts send a Step's agent to its workflow, which a woken session has none of: it is only counted, and ends StalledAfter later
+    private async ValueTask Nudge(LaunchId launch, IdleInputs inputs, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!await takeovers.Woken(launch, cancellationToken).ConfigureAwait(false))
+        {
+            _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged
+        }
+
+        reads.Nudged(launch, now, inputs.BackgroundRunning);
+    }
+
+    private async ValueTask<bool> End(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var woken = await takeovers.Woken(launch, cancellationToken).ConfigureAwait(false);
+        if (!await session.EndIfIdle(launch, ct => StillIdle(launch, ct), cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        hosted.Forget(launch);
+        if (woken)
+        {
+            await takeovers.Stop(launch, cancellationToken).ConfigureAwait(false);   // no run ends it: this frees its memory
+        }
+
+        return true;
     }
 
     // why: the end is recorded seconds after the decision, and a message may have arrived or been kept meanwhile (issue 6030). The queue is read first: a message leaves it only after its

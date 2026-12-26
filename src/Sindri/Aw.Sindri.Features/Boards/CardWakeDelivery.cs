@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
+internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -90,7 +90,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         {
             var went = columns is not null && CardColumnLines.Is(wake)
                 ? await ColumnLine(columns, detail, wake, held, cancellationToken).ConfigureAwait(false)
-                : await Typed(detail, wake, cancellationToken).ConfigureAwait(false);
+                : await TypedOrBroughtBack(detail, wake, held, cancellationToken).ConfigureAwait(false);
             if (went.IsError)
             {
                 return went.Error;
@@ -103,6 +103,19 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         return Unit.Value;
+    }
+
+    // why: a message kept for an agent that has ended brings that agent back, by the same rule as a column's line (issue 6752)
+    private async ValueTask<Result<bool>> TypedOrBroughtBack(BoardCardDetail detail, CardWake wake, bool held, CancellationToken cancellationToken)
+    {
+        var typed = await Typed(detail, wake, cancellationToken).ConfigureAwait(false);
+        if (typed.IsError || typed.Value || columns is null || wake.Launch is null || detail.Card.HandsOff || detail.Card.Archived)
+        {
+            return typed;
+        }
+
+        var back = held ? await columns.Start(detail, wake, cancellationToken).ConfigureAwait(false) : await columns.Back(wake, cancellationToken).ConfigureAwait(false);
+        return back.IsError ? back.Error : false;
     }
 
     // why: a column's line is looked at again under the card's lock right before it is typed, so a card that moved on gets no old skill
@@ -192,18 +205,9 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return none;
         }
 
-        if (!person || wake.Launch is not { } meant)
-        {
-            return (launch, turn);
-        }
-
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
+        var meant = await Meant(wake, launch, cancellationToken).ConfigureAwait(false);
+        return meant.IsError ? meant.Error : meant.Value ? (launch, turn) : none;
     }
-
-    // why: no agent to type into is no fault of the pass: the message waits, and nothing is warned about every two seconds
-    private static Result<(LaunchId Launch, DateTimeOffset Turn)?> Unresolved(Error error) =>
-        string.Equals(error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal) ? Results.Success<(LaunchId, DateTimeOffset)?>(value: null) : error;
 
     private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, CancellationToken cancellationToken)
     {

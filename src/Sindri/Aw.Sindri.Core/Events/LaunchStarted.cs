@@ -45,7 +45,7 @@ public sealed record LaunchStarted(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Node { get; init; }
 
-    /// <summary>The folder a session the owner opened works in (a resume starts there); null for a Step's and for launches recorded before the field.</summary>
+    /// <summary>The folder the session works in (a resume starts there); null for a recipe's Step and for launches recorded before the field.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Folder { get; init; }
 
