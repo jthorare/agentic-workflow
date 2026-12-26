@@ -16,16 +16,28 @@ public sealed class TerminalAttachTests
 
     private static TerminalFile Picture(long? length = null) => new("shot.png", length ?? 4, static _ => Task.FromResult(new byte[] { 0x89, 0x50, 0x4E, 0x47 }));
 
-    // why: the view attaches only while its socket runs, so the act happens from the first frame drawn
-    private static async Task<(TerminalFixture F, FakeTerminalConnector Socket)> Live(Func<TerminalViewViewModel, Task> act, bool held = false)
+    // why: the view attaches only while its socket runs, so the act starts at the first frame drawn and the socket stays open until the act has ended
+    private static async Task<(TerminalFixture F, FakeTerminalConnector Socket)> Live(Func<TerminalViewViewModel, Task> act, bool held = false, string? refusal = null)
     {
         var f = new TerminalFixture();
         f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
-        var socket = new FakeTerminalConnector { Held = held };
-        Task? acting = null;
-        var session = new TerminalSession(socket, f.View, _ => acting ??= act(f.View));
-        await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
-        await (acting ?? Task.CompletedTask);
+        var socket = new FakeTerminalConnector { Held = held, Refusal = refusal, StaysOpen = true };
+        var started = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = true;
+        var session = new TerminalSession(socket, f.View, _ =>
+        {
+            if (first)
+            {
+                first = false;
+                started.SetResult(act(f.View));
+            }
+        });
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var running = session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), stop.Token);
+        await started.Task.Unwrap().WaitAsync(Token);
+        await stop.CancelAsync();
+        await running;
         return (f, socket);
     }
 
@@ -56,14 +68,7 @@ public sealed class TerminalAttachTests
     [Fact]
     public async Task A_refused_upload_shows_why_and_types_nothing()
     {
-        var f = new TerminalFixture();
-        f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
-        var socket = new FakeTerminalConnector { Refusal = "Only the owner may do this: giving an agent a file" };
-        Task? acting = null;
-        var session = new TerminalSession(socket, f.View, _ => acting ??= f.View.Attach([Picture()], Token));
-
-        await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
-        await (acting ?? Task.CompletedTask);
+        var (f, socket) = await Live(view => view.Attach([Picture()], Token), refusal: "Only the owner may do this: giving an agent a file");
 
         Assert.Empty(Pastes(socket));
         Assert.Contains("Only the owner", f.View.AttachLine, StringComparison.Ordinal);
