@@ -84,6 +84,64 @@ public sealed class PhoneWallNameRowTests
         window.Close();
     });
 
+    // why: an empty holder for the buttons must take no room, or the title leaves the middle
+    [Theory]
+    [InlineData(381)]
+    [InlineData(866)]
+    public Task A_title_without_buttons_stands_in_the_middle(int width) => WallScreen.OnUi(1, () =>
+    {
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make("6-home");
+        var window = new Window { Width = width, Height = 678, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var title = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && t.Classes.Contains("phone-title"));
+        Assert.InRange(Area(title, window).Center.X, (width / 2d) - 0.5, (width / 2d) + 0.5);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(381)]
+    [InlineData(866)]
+    public Task The_mate_s_buttons_come_back_when_its_terminal_opens_again(int width) => WallScreen.OnUi(1, async () =>
+    {
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make("9c-mate-terminal");
+        var window = new Window { Width = width, Height = 678, Content = view };
+        window.Show();
+        async Task Until(Func<bool> seen)
+        {
+            for (var i = 0; i < 500 && !seen(); i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(2, TestContext.Current.CancellationToken);
+            }
+
+            Assert.True(seen(), "it never showed");
+        }
+
+        await Until(() => Shown(window, "Type").Count == 1);
+        foreach (var label in (string[])[width > 700 ? "Hide terminal" : "Chat", "Terminal"])
+        {
+            var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && string.Equals(b.Content as string, label, StringComparison.Ordinal));
+            button.Command!.Execute(button.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+            if (string.Equals(label, "Terminal", StringComparison.Ordinal))
+            {
+                await Until(() => Shown(window, "Type") is [{ IsEffectivelyEnabled: true }] && Shown(window, "Fit to phone").Count == 1);
+            }
+            else
+            {
+                Assert.Empty(Shown(window, "Type"));
+                Assert.Empty(Shown(window, "Fit to phone"));
+            }
+        }
+
+        window.Close();
+    });
+
     // The closed phone with the keyboard up, which covers 270 of its 678: what is left for the terminal.
     [Theory]
     [InlineData(1, 160)]
