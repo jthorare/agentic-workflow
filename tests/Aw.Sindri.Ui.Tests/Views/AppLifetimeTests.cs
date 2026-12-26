@@ -453,5 +453,80 @@ public sealed class AppLifetimeTests
         }
     });
 
+    [Theory]
+    [InlineData(null, false, true, null)]
+    [InlineData("sindri://", false, true, null)]
+    [InlineData("sindri://item/ITM-42", false, true, "item/ITM-42")]
+    [InlineData("SINDRI://setup/", false, true, "setup")]
+    [InlineData("https://example.com/item/ITM-1", false, false, null)]
+    [InlineData(null, true, false, null)]
+    [InlineData("sindri://setup", true, false, null)]
+    public Task Activatable_lifetime_wired_through_Start_handles_reopen_protocol_quit_and_dispose(string? uri, bool afterQuit, bool expectedVisible, string? expectedDeepLink) => OnUi(() =>
+    {
+        var shell = new ShellViewModel(new InMemoryEndpointRecords(), new FakeSindriApi(), _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        var desktop = new ClassicDesktopStyleApplicationLifetime();
+        var activatable = new FakeActivationSource();
+        var (window, lifetime, _) = Start();
+        using (lifetime)
+        {
+            lifetime.Start(desktop, shell, activatable);
+            window.Hide();
+            if (afterQuit)
+            {
+                _tray.ClickQuit();
+            }
+
+            var args = uri is null ? new ActivatedEventArgs(ActivationKind.Reopen) : new ProtocolActivatedEventArgs(new Uri(uri));
+            activatable.Raise(args);
+
+            Assert.Equal(expectedVisible, window.IsVisible);
+            if (expectedDeepLink is null)
+            {
+                Assert.Empty(_navigated);
+            }
+            else
+            {
+                Assert.True(DeepLink.TryParse(expectedDeepLink, out var link));
+                Assert.Equal([link], _navigated);
+            }
+        }
+
+        // After Dispose, further activation events must not reach the disposed lifetime.
+        window.Hide();
+        _navigated.Clear();
+        activatable.Raise(new ActivatedEventArgs(ActivationKind.Reopen));
+        Assert.False(window.IsVisible);
+    });
+
+    [Fact]
+    public Task Cold_launch_sindri_uri_arg_navigates_and_brings_window_forward() => OnUi(() =>
+    {
+        var (window, lifetime, _) = Start();
+        using (lifetime)
+        {
+            window.Hide();
+
+            SindriApp.ApplyColdLaunchArgs(["sindri://item/ITM-77"], lifetime);
+
+            Assert.True(window.IsVisible);
+            Assert.Equal([new DeepLink(DeepLinkKind.Item, "ITM-77")], _navigated);
+        }
+    });
+
+    [Fact]
+    public Task ShellWindow_loads_the_embedded_desktop_icon() => OnUi(() =>
+    {
+        var window = new ShellWindow();
+
+        Assert.NotNull(window.Icon);
+    });
+
     private static NeedsYouFeed Feed(params NeedsYouEntry[] rows) => new(rows, "") { Counts = new HomeCounts(Running: 2, WithYou: 0, Queued: 1) };
+
+    private sealed class FakeActivationSource : IActivationSource
+    {
+        public event EventHandler<ActivatedEventArgs>? Activated;
+
+        public void Raise(ActivatedEventArgs args) => Activated?.Invoke(this, args);
+    }
 }

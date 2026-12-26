@@ -228,6 +228,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         card.RailSession = _railSessions.GetValueOrDefault(card.Id);
+        card.SeatSession = Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State) ? seat.Session : null;
         card.ConversationLost = ConversationLost;
         var known = KnownEnded(card);
         if (known == true)
