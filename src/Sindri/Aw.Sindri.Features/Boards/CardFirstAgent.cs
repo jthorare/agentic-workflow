@@ -41,7 +41,42 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>What a kept message did to the card's agent.</summary>
-    internal ValueTask<Result<(bool Started, bool Resumed)>> Began(CardWake wake, CancellationToken cancellationToken) => look.Began(wake, cancellationToken);
+    internal async ValueTask<Result<(bool Started, bool Resumed, string? Launch)>> Began(CardWake wake, CancellationToken cancellationToken)
+    {
+        var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
+        if (tie.IsError)
+        {
+            return tie.Error;
+        }
+
+        if (tie.Value is { Carried: true } carried)
+        {
+            return (true, false, carried.Launch.Value);
+        }
+
+        // why: a wake with no text is kept only to answer a repeat of it
+        var continues = wake.Payload.Length > 0 || wake.Launch is not { } launch ? Results.Success(value: false) : await look.Continues(launch, cancellationToken).ConfigureAwait(false);
+        return continues.IsError ? continues.Error : (false, continues.Value, null);
+    }
+
+    /// <summary>Whether the start a waiting message asked for failed or was never asked.</summary>
+    internal ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) =>
+        Waiting(wake, static tie => tie.Unstarted, cancellationToken);
+
+    /// <summary>Whether a waiting message is in the first message of a launch that has not failed.</summary>
+    internal ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) =>
+        Waiting(wake, static tie => tie is { Carried: true, Unstarted: false }, cancellationToken);
+
+    private async ValueTask<Result<bool>> Waiting(CardWake wake, Func<FirstTie, bool> holds, CancellationToken cancellationToken)
+    {
+        if (wake.State != CardWakeState.Waiting)
+        {
+            return false;
+        }
+
+        var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
+        return tie.IsError ? tie.Error : tie.Value is { } tied && holds(tied);
+    }
 
     /// <summary>The answer for an agent that starts or runs when there is nothing to tell it.</summary>
     internal static CardAgentTold Same(NewCardWake message, string launch) =>
@@ -64,33 +99,38 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     {
         var place = await places.Find(card, first.Tried, message.Repo, cancellationToken).ConfigureAwait(false);
         var brief = place.IsError ? place.Error : await readiness.Instructions(card, message, cancellationToken).ConfigureAwait(false);
-        if (brief.IsError)
+        var open = brief.IsError ? brief.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
         {
-            return brief.Error;
+            return open.Error;
         }
 
-        // why: a slash command must be the whole first message, so a column's line goes alone and the card's text goes beside it, as a file
-        var alone = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal);
-        var say = alone ? message.Payload : scrub(CardOpening.Of(card.Card, message.Payload, CardWakeSentences.IsPerson(message.Source), first.After));
-        var data = alone ? scrub(CardOpening.Of(card.Card, string.Empty, person: false, first.After)) : null;
-        var kept = await wakes.Add(message with { Payload = say }, cancellationToken).ConfigureAwait(false);
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;
         }
 
+        // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
+        var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request, data), scrub, cancellationToken).ConfigureAwait(false);
-        if (sent.IsError)
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
+        return sent.IsError
+            ? sent.Error
+            : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = true };
+    }
+
+    // why: a slash command must be the whole first message, so a column's line goes alone and the card's text goes beside it, as a file
+    private static (string Say, string? Data, IReadOnlyList<string> Requests) Words(BoardCardDetail card, NewCardWake message, IReadOnlyList<CardWake> open, FirstStart first, Func<string, string> scrub)
+    {
+        if (string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal))
         {
-            return sent.Error;
+            return (message.Payload, scrub(CardOpening.Of(card, string.Empty, first.After)), [message.Request]);
         }
 
-        // why: the message is the session's first one, so it is never typed into it again
-        var taken = await wakes.Sent(card.Card.Id, message.Request).ConfigureAwait(false);
-        return taken.IsError
-            ? taken.Error
-            : new CardAgentTold(kept.Value.Wake with { State = CardWakeState.Delivered }, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = true };
+        // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
+        var held = CardOpeningWords.Of(open, message, first.Ids, CardSessionLinks.Of(card));
+        return (scrub(CardOpening.Of(card, held.Typed, first.After)), null, held.Requests);
     }
 
     private async ValueTask<Result<Unit>> Link(BoardCardId card, LaunchId launch, CancellationToken cancellationToken)

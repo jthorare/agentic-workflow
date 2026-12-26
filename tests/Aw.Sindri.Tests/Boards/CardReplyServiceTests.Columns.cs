@@ -45,6 +45,39 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_repeat_after_a_failed_start_starts_again_with_the_line_alone()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        var again = await columns.Send(Champion(Entry), Token);
+
+        var next = (await Requests(w))[1];
+        Assert.Equal(("started", next.Launch.Value), (again.Value.Outcome, again.Value.Launch));
+        Assert.Equal(Line42, next.Say);
+    }
+
+    [Fact]
+    public async Task A_line_of_a_failed_start_stays_out_of_the_next_agents_prose_and_is_typed_to_it()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        _ = await card.Waker().Handle(Wake(Second, text: Typed), Token);
+        var next = (await Requests(w))[1];
+        card.Views.Launches.Add(Running(next));
+        w.Files.EndTurn(next.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.DoesNotContain(Line42, next.Say, StringComparison.Ordinal);
+        Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task A_line_waits_while_the_agent_asks_the_person_to_pick()
     {
         var (w, card, columns) = await Columns();
@@ -82,7 +115,7 @@ public sealed partial class CardReplyServiceTests
         }
 
         w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
-        Assert.True((await card.Delivery().Pass(Token)).IsSuccess);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
         var again = await columns.Send(Champion("column:Doing:1:1:2"), Token);
 
         Assert.Equal("queued", waits.Value.Outcome);

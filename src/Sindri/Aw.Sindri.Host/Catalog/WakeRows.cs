@@ -9,7 +9,7 @@ internal static class WakeRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =
     [
-        Row("WakeCardAgent", typeof(WakeCardAgentRequest), "/sindri/agents/wake", "sindri board card wake <card> [--text <text>] [--request-id <uuid>] [--json]"),
+        Row("WakeCardAgent", typeof(WakeCardAgentRequest), "/sindri/agents/wake", "sindri board card wake <card> [--text <text>] [--repo <repo>] [--request-id <uuid>] [--json]"),
         Row("CancelCardWake", typeof(CancelCardWakeRequest), "/sindri/agents/wake/cancel", "sindri board card wake --cancel <uuid> [--json]"),
     ];
 

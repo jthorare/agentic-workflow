@@ -96,7 +96,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches(Ended(SessionEndReason.Exit));
         var detail = (await new OneCard().Get(_card, Token)).Value!;
         var card = detail with { Links = [.. detail.Links, detail.Links[0] with { Reference = "claude-code:11111111-1111-4111-8111-111111111111" }] };
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Slice.Clock);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock));
 
         var found = await resume.Find(card, Token);
 
@@ -108,7 +108,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Slice.Clock));
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock)));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 
@@ -238,7 +238,7 @@ public sealed partial class CardReplyServiceTests
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
         var targets = new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files);
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Slice.Clock);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock));
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()));
         return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }

@@ -1,6 +1,7 @@
 # Seams of the linux team
 
 Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`.
 **New in version 10, for work (a column's skill, issue 6782):** 1 - "The skill of a column": the in-process call, its two ports, the refusals `SND-WAKE-018` and `-019`, the outcome `cancelled`.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
@@ -40,7 +41,7 @@ Request:
 | `repo` | a repo's name or `owner/name` | Optional. Used only when neither the card (pull request, issue, branch) nor its board nor its work item names a repo. It must be a repo added to Sindri, else `SND-WAKE-017`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
 
-Answer `200` (repeated requests too) or `202` while the agent starts:
+Answer `200`, for repeated requests and while the agent starts too:
 
 | Field | Values |
 |---|---|
@@ -62,6 +63,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
 - The same call again gives the first answer again.
+- A text in the first message of an agent that starts is sent: the call answers `SND-WAKE-013`. After a failed start it can be taken back.
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
@@ -116,7 +118,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
 
-It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first.
+It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. A start that fails keeps the line waiting: the same key starts again, and a later agent of the card gets the line typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, and its key stays used.
 
@@ -191,6 +193,7 @@ Promises:
 |---|---|---|---|---|---|
 | never had an agent | `none` | `wake` | `none` | false | null |
 | its first agent starts | `starting` | `wake` | `mate` | false | set |
+| its ended agent is being resumed | `starting` | `wake` | `mate` | false | set: the new one |
 | its agent runs | `working` or `idle` | `wake` | `mate`, or `step` | - | set |
 | its agent ended (exit, ended by a person, limit) and can go on | `ended` | `wake` | `none` | true | set: the ended one |
 | its own agent ended and its conversation is lost | `ended` | `wake` | `none` | false | set: the ended one. A wake starts a new agent |
@@ -211,6 +214,11 @@ The paired phone may call three routes: wake, take back and this read. `linux` a
 ## 3. The card's Mate
 
 The card's first agent (issue 6086) is the card's Mate of this file: one agent for each card, by a launch id made from the card. Nobody builds a second one. It is not the Mate you talk to (`snd-mate`). Today it is Claude Code only, whatever the repo's default agent is. It works in a worktree of its own, gets `ICardMateBrief`'s text as launch instructions, and may edit, commit, push and open a pull request there. The one-agent promise holds by the launch id and the card's lock; no `card_stage_session` row is written.
+
+- The first message holds the card and the caller's text. It stays `waiting` until the launch has started, then it is `delivered` and never typed. After a failed or lost start, the next start puts it into its own first message, and a repeat of the same id starts that next launch.
+- A card with a pull request or a branch link: the first message tells the agent to check it out before anything else. It never takes a branch away from another worktree.
+- An agent that ended by exit, its limit or a stop by Sindri (`interrupted`) goes on. A `lost` one goes on once a later finished scan no longer has its session, and reads `paused` until then. An `idle` one stays `paused`.
+- The public form of `item.open-requested` leaves out what the new session is told.
 
 Owner decisions: the panel shows the step agent's terminal while it runs; otherwise the same place takes typing and goes to the card's own Mate. It merges alone only where the owner allowed it for that board or card. It asks before deploying, deleting, extra spend or writing to people outside.
 
@@ -323,7 +331,7 @@ The same message has `resizable` (boolean). It comes from the same decision as t
 | `resizable` | When | The phone |
 |---|---|---|
 | `true` | a `size` message resizes the window: a tmux session on Sindri's own server | "Fit to phone" works |
-| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is off, with the line "This terminal keeps the size it has on your computer." |
+| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is not shown |
 | missing | an older Sindri | the button stays as before |
 
 ## 8. Shared files

@@ -34,4 +34,16 @@ public interface ICardLiveAgent
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>True when it is the card's.</returns>
     public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken);
+
+    /// <summary>Whether the start a waiting message asked for failed or was never asked, so the same call may start the next one.</summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it reached nobody.</returns>
+    public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken);
+
+    /// <summary>Whether a waiting message is in the first message of a launch that has not failed, so its agent gets it.</summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it is too late to take it back.</returns>
+    public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken);
 }

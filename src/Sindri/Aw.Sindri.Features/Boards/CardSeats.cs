@@ -18,6 +18,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     private const string Mate = "mate";
     private const string Wake = "wake";
     private const string Ended = "ended";
+    private const string Starting = "starting";
 
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
@@ -32,10 +33,16 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var waiting = new List<CardWaitingMessage>();
         foreach (var wake in open.Value.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched))
         {
-            var stays = await Stays(wake, seat.Value.Launch, cancellationToken).ConfigureAwait(false);
+            var stays = await Stays(wake, Known(seat.Value), cancellationToken).ConfigureAwait(false);
             if (stays.IsError)
             {
                 return stays.Error;
+            }
+
+            // why: a start or a resume with no text says nothing, so it is no message that waits
+            if (wake.Payload.Length == 0)
+            {
+                continue;
             }
 
             waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
@@ -49,6 +56,9 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
             : listed;
     }
+
+    // why: a launch that is asked for has no session yet, so nothing can be said about what it continues
+    private static string? Known(CardAgentSeat seat) => string.Equals(seat.State, Starting, StringComparison.Ordinal) ? null : seat.Launch;
 
     // a person's message goes only to the agent that person saw, or to one that continues its conversation (CardWakeDelivery.Ready), so the card says why it stays
     private async ValueTask<Result<string?>> Stays(CardWake wake, string? live, CancellationToken cancellationToken)
@@ -142,8 +152,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         if (found.Value is { } conversation)
         {
             return conversation.Gone is { } gone
-                ? Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value }
-                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal."));
+                ? await Gone(card, gone, cancellationToken).ConfigureAwait(false)
+                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
         }
 
         var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken).ConfigureAwait(false);
@@ -161,12 +171,46 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         return stopped is null ? Empty(None, refusal) : Empty(Ended, refusal) with { Resumable = true, Launch = stopped };
     }
 
+    // the ended agent: its resume is asked for, or a wake asks for one, or its conversation is lost
+    private async ValueTask<Result<CardAgentSeat>> Gone(BoardCardDetail card, LaunchRow gone, CancellationToken cancellationToken)
+    {
+        var next = await resume.Next(gone, cancellationToken).ConfigureAwait(false);
+        var ended = Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value };
+        if (next.IsSuccess)
+        {
+            return next.Value.Asked ? Coming(next.Value.Launch) : ended;
+        }
+
+        return CardAgentStarts.Lost(next.Error)
+            ? await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false)
+            : next.Error;
+    }
+
+    // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
+    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, CancellationToken cancellationToken)
+    {
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        if (own.Value is not { } agent)
+        {
+            return lost with { Route = None, Refusal = NotBuilt("The agent's conversation is lost, and starting a new one here is not built yet.", "Start the card's workflow.") };
+        }
+
+        return agent.Asked ? Coming(agent.Launch) : lost;
+    }
+
+    private static CardAgentSeat Coming(LaunchId launch) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value };
+
     // the card's own agent: it starts now, or a wake starts one
     private static CardAgentSeat Own(FirstStart agent)
     {
         if (agent.Asked)
         {
-            return Empty("starting", refusal: null) with { Route = Wake, Occupant = Mate, Launch = agent.Launch.Value };
+            return Coming(agent.Launch);
         }
 
         return agent.After is { } ended

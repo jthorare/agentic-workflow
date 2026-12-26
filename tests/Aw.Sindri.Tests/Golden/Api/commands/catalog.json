@@ -3603,7 +3603,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/agents/wake",
-      "cli": "sindri board card wake <card> [--text <text>] [--request-id <uuid>] [--json]",
+      "cli": "sindri board card wake <card> [--text <text>] [--repo <repo>] [--request-id <uuid>] [--json]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

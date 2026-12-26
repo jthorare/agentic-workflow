@@ -1505,16 +1505,17 @@
         },
         "text": {
           "type": "string",
-          "description": "What the agent is told, 1 to 4000 characters"
+          "description": "What the agent is told, up to 4000 characters; left out to only start or resume it"
+        },
+        "repo": {
+          "type": "string",
+          "description": "A repo's name or owner/name, for a card that names none (SND-WAKE-017)"
         },
         "requestId": {
           "type": "string",
           "description": "Optional lower-case UUID; repeat it to learn what became of a send"
         }
-      },
-      "required": [
-        "text"
-      ]
+      }
     },
     "annotations": {
       "readOnlyHint": false,

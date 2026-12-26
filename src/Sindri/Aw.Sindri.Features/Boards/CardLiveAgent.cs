@@ -63,10 +63,14 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         ArgumentNullException.ThrowIfNull(wake);
         var began = await starts.Began(wake, cancellationToken).ConfigureAwait(false);
         var told = began.IsError ? began.Error : await Answer(wake, (Seat: null, CardWakeSentences.Waiting), cancellationToken).ConfigureAwait(false);
-        return told.IsError ? told.Error : told.Value with { Started = began.Value.Started, Resumed = began.Value.Resumed };
+        return told.IsError ? told.Error : told.Value with { Started = began.Value.Started, Resumed = began.Value.Resumed, Launch = began.Value.Launch ?? told.Value.Launch };
     }
 
     public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => starts.Never(card, cancellationToken);
+
+    public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => starts.Unstarted(wake, cancellationToken);
+
+    public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => starts.Carried(wake, cancellationToken);
 
     // why: no text says nothing to an agent that is there, so the answer names it; without one only a first start has something to say
     private async ValueTask<Result<CardAgentTold>> Nothing(BoardCardDetail card, NewCardWake message, Result<CardReplyTarget> target, CancellationToken cancellationToken) =>

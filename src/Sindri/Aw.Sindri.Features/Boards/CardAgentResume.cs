@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, TimeProvider clock)
+internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardAgentProof proof)
 {
     private const string Agent = "claude-code";
 
@@ -98,8 +98,25 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
+    /// <summary>Refuses while another session of this agent starts or works on the item of the ended one.</summary>
+    internal async ValueTask<Result<Unit>> Free(LaunchRow last, bool hasText, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var ofItem = listed.Value.Where(l => l.Item == last.Item).ToList();
+        return ofItem.Exists(l => LaunchRules.InFlight(l, proof.Now) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null
+            ? SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it" + (hasText
+                ? ". Your message is kept (fix: write in that session, or take the message back)"
+                : " (fix: write in that session)"))
+            : Unit.Value;
+    }
+
     /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -108,16 +125,11 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
         using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
-        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var launch = next.Id;
+        var free = await Free(last, next.HasText, cancellationToken).ConfigureAwait(false);
+        if (free.IsError)
         {
-            return listed.Error;
-        }
-
-        var ofItem = listed.Value.Where(l => l.Item == last.Item).ToList();
-        if (ofItem.Exists(l => LaunchRules.InFlight(l, clock.GetUtcNow()) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null)
-        {
-            return SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it. Your message is kept (fix: write in that session, or take the message back)");
+            return free.Error;
         }
 
         // why: the card shows the sessions it links, and the new one is the card's agent now
@@ -140,9 +152,9 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
-    private static CardConversation? Proven(LaunchRow last)
+    private CardConversation? Proven(LaunchRow last)
     {
-        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit })
+        if (!proof.Over(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

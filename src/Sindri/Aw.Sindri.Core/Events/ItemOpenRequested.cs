@@ -30,4 +30,8 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CardFile { get; init; }
+
+    /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Carries { get; init; }
 }

@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -88,19 +89,193 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_message_during_a_start_is_not_lost()
+    public async Task Two_calls_with_one_id_at_the_same_moment_answer_the_same()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var waker = (await Never.Start(w)).Waker();
+
+        var both = await Task.WhenAll(
+            Task.Run(async () => await waker.Handle(Wake(First, text: Typed), Token), Token),
+            Task.Run(async () => await waker.Handle(Wake(First, text: Typed), Token), Token));
+
+        var asked = Assert.Single(await Requests(w));
+        Assert.All(both, one => Assert.Equal(("started", "new", asked.Launch.Value), (one.Value.Outcome, one.Value.Conversation, one.Value.Launch)));
+    }
+
+    [Fact]
+    public async Task A_message_during_a_start_is_not_lost()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
         _ = await waker.Handle(Wake(First, text: string.Empty), Token);
 
         var more = await waker.Handle(Wake(Second, text: Typed), Token);
-
         var asked = Assert.Single(await Requests(w));
-        var kept = (await w.Wakes.Find(Second, Token)).Value!;
-        Assert.Equal(("queued", CardWakeState.Waiting, asked.Launch.Value), (more.Value.Outcome, kept.State, kept.Launch));
+        first.Views.Launches.Add(Failed(asked));
+        _ = await waker.Handle(Wake(Third, text: string.Empty), Token);
+
+        Assert.Equal(("queued", asked.Launch.Value), (more.Value.Outcome, more.Value.Launch));
+        Assert.Contains(Typed, (await Requests(w))[1].Say, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_failed_first_launch_keeps_the_typed_text_for_the_next_one()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: Typed), Token);
+        var asked = Assert.Single(await Requests(w));
+        var whileStarting = (await w.Wakes.Find(First, Token)).Value!.State;
+        first.Views.Launches.Add(Failed(asked));
+
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal(CardWakeState.Waiting, whileStarting);
+        Assert.EndsWith(Typed, (await Requests(w))[1].Say, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_repeat_of_the_id_of_a_failed_start_starts_the_next_launch()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: Typed), Token);
+        first.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        var again = await waker.Handle(Wake(First, text: Typed), Token);
+
+        var next = (await Requests(w))[1];
+        Assert.Equal(("started", next.Launch.Value), (again.Value.Outcome, again.Value.Launch));
+        Assert.EndsWith(Typed, next.Say, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_message_kept_before_a_stop_that_lost_the_request_goes_into_the_next_opening()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var waker = (await Never.Start(w)).Waker();
+        var lost = "LCH-" + CardFirstLook.Hex($"wake-first|{_card.Value}|0");
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", "Words from before the stop.", "owner") { Launch = lost }, Token);
+
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Contains("Words from before the stop.", Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_opening_message_is_delivered_once_the_launch_has_started_and_is_never_typed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: Typed), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Running(asked));
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var again = await waker.Handle(Wake(First, text: Typed), Token);
+
+        Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
+        Assert.Equal(("started", asked.Launch.Value), (again.Value.Outcome, again.Value.Launch));
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Theory]
+    [InlineData(SessionEndReason.Interrupted, false, "resumed")]
+    [InlineData(SessionEndReason.Lost, false, "resumed")]
+    [InlineData(SessionEndReason.Lost, true, "SND-WAKE-001")]
+    public async Task An_agent_that_Sindri_stopped_or_lost_goes_on_when_its_session_is_gone(SessionEndReason reason, bool stillThere, string answer)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(reason) with { Id = asked.Launch, Item = asked.Item });
+        first.Scan(stillThere ? asked.Launch : null);
+
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal(answer, again.IsError ? again.Error.Code : again.Value.Outcome);
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(stillThere, string.Equals(seat.State, "paused", StringComparison.Ordinal));
+        if (stillThere)
+        {
+            Assert.Equal((asked.Launch.Value, "claude-code/" + LaunchSessionName.For(asked.Launch)), (seat.Launch, seat.Session));
+        }
+    }
+
+    [Fact]
+    public async Task A_refused_resume_with_no_text_stores_nothing()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        first.Views.Launches.Add(Running(asked) with { Id = LaunchId.From("LCH-" + new string('b', 32)), SessionId = SessionId.From(Third), Sequence = 2 });
+
+        var refused = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.Null((await w.Wakes.Find(Second, Token)).Value);
+        Assert.DoesNotContain("Your message is kept", refused.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("acme/app#4", null)]
+    [InlineData(null, "acme/app:fix/a-button")]
+    public async Task The_first_message_sends_the_agent_to_the_cards_own_work(string? pr, string? branch)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w, pr: pr);
+        if (branch is not null)
+        {
+            _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Branch, branch), Token);
+        }
+
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        var say = Assert.Single(await Requests(w)).Say;
+        Assert.Contains("Before anything else, check out", say, StringComparison.Ordinal);
+        Assert.Contains(pr ?? "fix/a-button", say, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_public_event_of_a_start_leaves_out_what_the_agent_is_told()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await (await Never.Start(w, notes: "Blue, please")).Waker().Handle(Wake(First, text: Typed), Token);
+        var row = (await w.Ledger.ReadAfter(0, 1000, Token)).Value.Single(static e => string.Equals(e.Envelope.Type, EventTypes.ItemOpenRequested, StringComparison.Ordinal));
+
+        var shown = PublicEvents.For(row, SindriJson.CreateOptions(), new PassThroughScrubber(), includeNonPublic: false).Value!;
+
+        var payload = shown.Payload.GetRawText();
+        Assert.Contains("launchId", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Blue, please", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"brief\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"say\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"carries\"", payload, StringComparison.Ordinal);
+    }
+
+    private static LaunchRow Failed(ItemOpenRequested asked) =>
+        Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, State = LaunchState.Failed, Code = "SND-LAUNCH-004", SessionId = null, Ended = null };
+
+    private static LaunchRow Running(ItemOpenRequested asked) => Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Ended = null };
 
     [Theory]
     [InlineData("acme/app#4", null, "app")]
@@ -289,7 +464,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task The_agent_has_the_sindri_tools_and_knows_its_card_and_may_commit_and_push()
+    public async Task The_agent_is_told_its_card_and_may_commit_and_push()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -300,6 +475,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("board card " + _card.Value, brief, StringComparison.Ordinal);
         Assert.Contains("board_card_get", brief, StringComparison.Ordinal);
         Assert.Contains("you may edit, commit, push and open a pull request", brief, StringComparison.Ordinal);
+        Assert.Contains("Push your branch under its own name.", brief, StringComparison.Ordinal);
         Assert.DoesNotContain("Write nothing", brief, StringComparison.Ordinal);
     }
 
@@ -335,6 +511,7 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData(SessionEndReason.Exit)]
     [InlineData(SessionEndReason.Limit)]
+    [InlineData(SessionEndReason.Interrupted)]
     public async Task A_card_whose_agent_ended_without_a_conversation_gets_a_new_one(SessionEndReason reason)
     {
         var w = await World.Start(_home.Path);
@@ -365,6 +542,7 @@ public sealed partial class CardReplyServiceTests
         _ = await waker.Handle(Wake(First, text: string.Empty), Token);
         var asked = Assert.Single(await Requests(w));
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
 
         var one = await waker.Handle(Wake(Second, text: string.Empty), Token);
         var two = await waker.Handle(Wake(Third, text: string.Empty), Token);
@@ -494,9 +672,29 @@ public sealed partial class CardReplyServiceTests
 
         private FakeCardAutomationGate Gate { get; } = new();
 
+        public CardWakeDelivery Delivery { get; private set; } = null!;
+
+        public CardSeats Seats { get; private set; } = null!;
+
+        private InMemorySessionSnapshot Snapshot { get; } = new();
+
         private World World { get; }
 
         private bool HandsOff { get; }
+
+        /// <summary>A finished scan of the sessions, with the session of one launch or none.</summary>
+        public void Scan(LaunchId? there) => Snapshot.Publish(new SessionSnapshot(
+            there is { } launch ? [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, World.Slice.Clock.GetUtcNow()) { LaunchId = launch }] : [],
+            [], [], World.Slice.Clock.GetUtcNow()));
+
+        /// <summary>A scan that could not see every session.</summary>
+        public void Broken(SessionProblem problem) => Snapshot.Publish(new SessionSnapshot([], [], [problem], World.Slice.Clock.GetUtcNow()));
+
+        public CancelCardWakeService Canceller() => new(World.Wakes, World.Slice.Callers, new FakeCardAutomationGate(), Live);
+
+        public CardLiveAgent Live { get; private set; } = null!;
+
+        public async Task<Result<CardAgentSeat>> Seat() => await Seats.Read((await Cards.Get(_card, Token)).Value!, Token);
 
         public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false, AgentId? agent = null)
         {
@@ -519,14 +717,6 @@ public sealed partial class CardReplyServiceTests
         }
 
         private CardColumnLines Lines() => new(Gate, new CardHistoryEntries(), World.Wakes, Cards);
-
-        public CardWakeDelivery Delivery()
-        {
-            var slice = World.Slice;
-            var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
-            return new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, Lines());
-        }
 
         public void Move(string column)
         {
@@ -553,14 +743,18 @@ public sealed partial class CardReplyServiceTests
             var opening = new OpenRequests(slice.Clock);
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var look = new CardFirstLook(Views, World.Ledger, slice.Events);
+            var proof = new CardAgentProof(slice.Clock, Snapshot);
+            var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
-            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, slice.Clock);
+            var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, Lines());
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock, new CardOpenedMessages(look, World.Wakes), Lines());
+            Delivery = delivery;
+            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
+            Live = live;
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live);
         }
     }

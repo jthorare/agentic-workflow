@@ -81,9 +81,10 @@ public sealed class PhoneTerminalTests
         scroll.Offset = new Vector(0, 10);
         Dispatcher.UIThread.RunJobs();
         // The font determines the cell height. Wait for all 80 rows at the same height as the first 60.
-        var cellHeight = scroll.Extent.Height / 60;
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+        var cellHeight = pane.Height / 60;
         link.Say(Screen(80, "newer"));
-        await Until(() => scroll.Extent.Height == 80 * cellHeight);
+        await Until(() => pane.Height == 80 * cellHeight && scroll.Extent.Height > pane.Height);
 
         Assert.Equal(new Vector(0, 10), scroll.Offset);
         window.Close();

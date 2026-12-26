@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -39,8 +40,7 @@ internal sealed class TerminalInput
         TextInputOptions.SetReturnKeyType(Box, TextInputReturnKeyType.Return);
         Box.AddHandler(InputElement.TextInputEvent, (_, e) => Typed(e), RoutingStrategies.Tunnel);
         Box.AddHandler(InputElement.KeyDownEvent, (_, e) => Pressed(e, paste), RoutingStrategies.Tunnel);
-        // why: star columns, not a UniformGrid: that rounds each column up, and the last key then hangs off the closed phone
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*") };
+        var bar = new KeyRow();
         Control[] keys =
         [
             Key("Esc", "Esc", () => Bare(TerminalSocketMessages.Key("Escape"))),
@@ -52,11 +52,7 @@ internal sealed class TerminalInput
             Key("→", "Right", () => Bare(TerminalSocketMessages.Key("Right"))),
             Key("Paste", "Paste", paste),
         ];
-        for (var i = 0; i < keys.Length; i++)
-        {
-            Grid.SetColumn(keys[i], i);
-            bar.Children.Add(keys[i]);
-        }
+        bar.Keys.AddRange(keys);
 
         bar.AddHandler(Button.ClickEvent, (_, _) => TakeKeyboard());
         Bar = bar;
