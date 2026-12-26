@@ -83,9 +83,15 @@ internal sealed partial class BoardCardDetailPanel : UserControl
                 break;
             case TerminalKeyRoute.Page:
             default:
+                e.Handled = IsTypedForTheAgent(hub, e);
                 break;
         }
     }
+
+    // why: a letter typed into a terminal that takes no typing yet goes nowhere, never to the app's shortcuts. Tab, Esc, F6 and chords still leave
+    private static bool IsTypedForTheAgent(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && e.Key is not (Key.Tab or Key.Escape or Key.F6)
+        && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None;
 
     private void DispatchChatKey(BoardHubViewModel hub, string name, string? symbol)
     {

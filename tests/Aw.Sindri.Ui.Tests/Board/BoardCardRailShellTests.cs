@@ -22,7 +22,20 @@ public sealed class BoardCardRailShellTests : FrameHost
     private const string Ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
     private const string Screen = """{"t":"frame","seq":1,"rows":["> "],"cursor":{"x":2,"y":0},"w":60,"h":1,"alt":0,"inMode":0,"dead":0,"back":0,"hist":0}""";
 
+    /// <summary>The ways a person starts or resumes an agent.</summary>
+    public enum Way
+    {
+        Rail,
+        RailByKey,
+        ColumnClosed,
+        ColumnOpen,
+        UnderTheScreen,
+        EmptyTerminal,
+    }
+
     private static BoardCardView Card => BoardSamples.Card("crd_1", "To Do", "Plan the route");
+
+    private static BoardCardView Running => BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1);
 
     // a source that isn't connected yet: the read that says it is moves the shell's focus
     private static BoardSourceView NotConnected => BoardSamples.Github with { Usable = false };
@@ -31,51 +44,144 @@ public sealed class BoardCardRailShellTests : FrameHost
     private readonly TaskCompletionSource<Result<CardWakeResult>> _answer = new();
 
     [Fact]
-    public Task A_slow_resume_gives_the_terminal_the_keys_after_the_app_moved_the_focus() => OnRail(async (window, panel, shell) =>
+    public Task The_letters_typed_here_are_app_shortcuts_on_the_page() => OnRail(Card, open: false, static async (window, shell) =>
     {
-        await Resume(window, shell);
-
-        await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
-        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
-        window.KeyTextInput("q");
-
-        await Until(window, () => _connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
+        Type(window, PhysicalKey.C, "c");
+        await Until(window, () => shell.Create.IsOpen);
     });
 
+    [Theory]
+    [InlineData(Way.Rail)]
+    [InlineData(Way.RailByKey)]
+    [InlineData(Way.ColumnClosed)]
+    [InlineData(Way.ColumnOpen)]
+    [InlineData(Way.UnderTheScreen)]
+    [InlineData(Way.EmptyTerminal)]
+    public Task Keys_typed_while_the_agent_starts_never_reach_the_app(Way way) =>
+        OnRail(way == Way.UnderTheScreen ? Running : Card, open: way != Way.ColumnClosed, async (window, shell) =>
+        {
+            await Press(window, shell, way);
+
+            Type(window, PhysicalKey.C, "c");
+            Type(window, PhysicalKey.G, "g");
+            Type(window, PhysicalKey.H, "h");
+            Assert.False(shell.Create.IsOpen);
+            Assert.True(shell.Board.IsBoard);
+            var panel = Panel(window);
+            Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+
+            Answer("resumed");
+            await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+            await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
+            // then the seat says starting again and idle, as it does while the agent comes up
+            foreach (var state in new[] { "starting", "idle" })
+            {
+                Server.CardReplies = Seated(state);
+                await shell.Board.LoadReplies(Token);
+                Settle(window);
+            }
+
+            Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+            Type(window, PhysicalKey.Q, "q");
+            await Until(window, () => _connector.Sent.Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
+            Assert.False(shell.Create.IsOpen);
+        });
+
     [Fact]
-    public Task A_person_who_moved_the_focus_during_a_slow_resume_keeps_it() => OnRail(async (window, panel, shell) =>
+    public Task A_person_who_moved_the_focus_during_a_slow_resume_keeps_it() => OnRail(Card, open: true, async (window, shell) =>
     {
-        await Resume(window, shell, meanwhile: () => window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None));
+        await Press(window, shell, Way.EmptyTerminal);
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        Settle(window);
+        Answer("resumed");
 
         await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
         await Task.Delay(50, Token);
         Settle(window);
 
-        Assert.False(panel.ChatTerminal.IsKeyboardFocusWithin);
+        Assert.False(Panel(window).ChatTerminal.IsKeyboardFocusWithin);
     });
 
-    // a press whose answer takes a while: the button goes off, a board read comes in, and then Sindri answers
-    private async Task Resume(Window window, ShellViewModel shell, Action? meanwhile = null)
+    [Fact]
+    public Task The_border_says_typing_goes_to_the_agent_only_while_the_terminal_has_the_focus() => OnRail(Running, open: true, async (window, shell) =>
     {
         var panel = Panel(window);
-        var button = Named<Button>(panel, "DetailRailButton");
+        await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+        var frame = panel.ChatTerminal.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("frame"));
+        _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+        Settle(window);
+        var focused = frame.BorderBrush;
+
+        _ = window.GetVisualDescendants().OfType<Border>().First(static b => b.Focusable && b.DataContext is BoardCardViewModel).Focus(NavigationMethod.Tab);
+        Settle(window);
+
+        Assert.True(shell.Board.DetailTerminal.IsPaneAccented);
+        Assert.NotEqual(focused, frame.BorderBrush);
+    });
+
+    // one way into a start: the press is made and Sindri has not answered; the board is read again meanwhile
+    private async Task Press(Window window, ShellViewModel shell, Way way)
+    {
+        if (way == Way.UnderTheScreen)
+        {
+            await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+            shell.Board.DetailTerminal.SessionEnded();
+            Settle(window);
+            Click(window, Named<Button>(Panel(window), "DetailRailResume"));
+        }
+        else if (way is Way.ColumnClosed or Way.ColumnOpen)
+        {
+            // the open rail covers part of the columns, so the press is made on the button itself, with the focus a click gives it
+            var start = window.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("board-qa-primary") && b.IsEffectivelyVisible && b.FindAncestorOfType<BoardCardDetailPanel>() is null);
+            _ = start.Focus(NavigationMethod.Pointer);
+            start.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        }
+        else if (way == Way.RailByKey)
+        {
+            _ = Named<Button>(Panel(window), "DetailRailButton").Focus(NavigationMethod.Tab);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        }
+        else
+        {
+            Click(window, Named<Button>(Panel(window), "DetailRailButton"));
+        }
+
+        await Until(window, () => Server.Woken.Count == 1);
+        Server.SeedBoards(BoardSamples.Board([way == Way.UnderTheScreen ? Running : Card], [], leftBehind: 0, BoardSamples.Github));
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+        Settle(window);
+    }
+
+    private void Answer(string outcome)
+    {
+        Server.CardReplies = Seated("starting");
+        _answer.SetResult(new CardWakeResult(Server.Woken[0].RequestId, outcome, Session: "claude-code/snd-9"));
+    }
+
+    private static CardReplyDetailView Seated(string state) =>
+        FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: state, Route: "wake", Session: "claude-code/snd-9") };
+
+    private static void Click(Window window, Button button)
+    {
         var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
-        await Until(window, () => Server.Woken.Count == 1);
-        Server.SeedBoards(BoardSamples.Board([Card], [], leftBehind: 0, BoardSamples.Github));
-        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+    }
+
+    private static void Type(Window window, PhysicalKey key, string text)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyTextInput(text);
         Settle(window);
-        meanwhile?.Invoke();
-        _answer.SetResult(new CardWakeResult(Server.Woken[0].RequestId, "resumed", Session: "claude-code/snd-9"));
     }
 
     private static BoardCardDetailPanel Panel(Window window) => window.GetVisualDescendants().OfType<BoardCardDetailPanel>().First(static p => p.IsEffectivelyVisible);
 
-    private Task OnRail(Func<Window, BoardCardDetailPanel, ShellViewModel, Task> body) => OnUi(async () =>
+    private Task OnRail(BoardCardView card, bool open, Func<Window, ShellViewModel, Task> body) => OnUi(async () =>
     {
         Terminal = _connector;
-        Server.SeedBoards(BoardSamples.Board([Card], [], leftBehind: 0, NotConnected));
+        Server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, NotConnected));
+        Server.CardReplies = FakeSindriApi.NoAgentRead;
         Server.Wake = _ => _answer.Task;
         var (window, shell) = await Connected(width: 1400, height: 900);
         _ = shell.OpenBoard();
@@ -84,9 +190,13 @@ public sealed class BoardCardRailShellTests : FrameHost
         // as a person opens it: the keys are on the card in its column
         _ = window.GetVisualDescendants().OfType<Border>().First(static b => b.Focusable && b.DataContext is BoardCardViewModel).Focus(NavigationMethod.Pointer);
         Settle(window);
-        shell.Board.SelectCard(shell.Board.Columns.SelectMany(static c => c.Cards).Single());
-        await shell.Board.LoadReplies(Token);
-        await Until(window, () => window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Any(static p => p.IsEffectivelyVisible));
-        await body(window, Panel(window), shell);
+        if (open)
+        {
+            shell.Board.SelectCard(shell.Board.Columns.SelectMany(static c => c.Cards).Single());
+            await shell.Board.LoadReplies(Token);
+            await Until(window, () => window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Any(static p => p.IsEffectivelyVisible));
+        }
+
+        await body(window, shell);
     });
 }

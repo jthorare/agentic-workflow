@@ -25,6 +25,10 @@
     <Style Selector="Border.frame.accent">
       <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
     </Style>
+    <!-- A host that moves the keys itself (the card's side rail): the accent says "typing goes here", so only while the keys are here. -->
+    <Style Selector=":is(UserControl).focus-bound:not(:focus-within) Border.frame.accent">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+    </Style>
     <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border (the terminal view's header buttons have the same style). -->
     <Style Selector="Button">
       <Setter Property="Height" Value="24" />

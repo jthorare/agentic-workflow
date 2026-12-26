@@ -1,10 +1,7 @@
 using System.ComponentModel;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
@@ -15,36 +12,14 @@ internal sealed partial class BoardCardDetailPanel
     private BoardHubViewModel? _followed;
     private bool _offerKeys;
     private IInputElement? _openedFrom;
-    private bool _personActed;   // a key or a click since the card opened or the last press
     private readonly Dictionary<string, IInputElement?> _pressedFrom = new(StringComparer.Ordinal);
-
-    private TopLevel? _watched;
-
-    /// <inheritdoc/>
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _watched = TopLevel.GetTopLevel(this);
-        _watched?.AddHandler(KeyDownEvent, OnPersonActed, RoutingStrategies.Tunnel, handledEventsToo: true);
-        _watched?.AddHandler(PointerPressedEvent, OnPersonActed, RoutingStrategies.Tunnel, handledEventsToo: true);
-    }
-
-    /// <inheritdoc/>
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        _watched?.RemoveHandler(KeyDownEvent, OnPersonActed);
-        _watched?.RemoveHandler(PointerPressedEvent, OnPersonActed);
-        _watched = null;
-    }
-
-    private void OnPersonActed(object? sender, RoutedEventArgs e) => _personActed = true;
 
     private void FollowRail()
     {
         if (_followed is { } old)
         {
             old.RailTakesKeys -= OnRailTakesKeys;
+            old.RailPressed -= OnRailPressed;
             old.PropertyChanged -= OnHubChanged;
         }
 
@@ -52,6 +27,7 @@ internal sealed partial class BoardCardDetailPanel
         if (_followed is { } hub)
         {
             hub.RailTakesKeys += OnRailTakesKeys;
+            hub.RailPressed += OnRailPressed;
             hub.PropertyChanged += OnHubChanged;
         }
     }
@@ -60,15 +36,16 @@ internal sealed partial class BoardCardDetailPanel
     private void OnRailTakesKeys(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(TakeKeys, DispatcherPriority.Background);
 
-    // why: only while the keys are where they were at the press, or nowhere: a person who types elsewhere by now keeps typing there.
-    // A button that goes off during a slow call drops the focus, and the shell then moves it to the page around this panel:
-    // that is the app's move, so the terminal still gets the keys unless the person pressed a key or clicked meanwhile.
+    // why: from the press on the keys must not be on the page, where the next letters are the app's shortcuts. The button goes off with the call, so
+    // the terminal takes them at once, before it has anything to type into
+    private void OnRailPressed(object? sender, EventArgs e) => _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
+
+    // why: only while the keys are where they were at the press, or nowhere: a person who types elsewhere by now keeps typing there
     private void TakeKeys()
     {
         // a Start on the column card opened the card with the keys still on that button
         var pressed = Hub?.SelectedCard is { } card ? _pressedFrom.GetValueOrDefault(card.Id) : null;
-        if (Focused is not { } now || ReferenceEquals(now, pressed) || ReferenceEquals(now, _openedFrom)
-            || (!_personActed && now is Visual around && around.IsVisualAncestorOf(this)))
+        if (Focused is not { } now || ReferenceEquals(now, pressed) || ReferenceEquals(now, _openedFrom))
         {
             _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
         }
@@ -81,7 +58,6 @@ internal sealed partial class BoardCardDetailPanel
         {
             _offerKeys = true;
             _openedFrom = Focused;
-            _personActed = false;
             return;
         }
 
@@ -113,9 +89,8 @@ internal sealed partial class BoardCardDetailPanel
         }
 
         _pressedFrom[card.Id] = Focused;
-        _personActed = false;
         await hub.PressRail(CancellationToken.None).ConfigureAwait(true);
-        if (had && button is { IsEffectivelyVisible: true } && Focused is null)
+        if (had && button is { IsEffectivelyVisible: true } && (Focused is null || DetailChatTerminal.IsFocused))
         {
             _ = button.Focus(NavigationMethod.Tab);
         }

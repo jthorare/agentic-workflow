@@ -34,7 +34,7 @@ internal sealed partial class BoardHubViewModel
             SelectCard(card);
         }
 
-        ShowDetailChatTab();
+        ShowTerminalForPress();
         var body = StartRequest(card.Id);
         NotePress(card.Id);
         var press = string.Equals(_replyCard, card.Id, StringComparison.Ordinal)

@@ -15,6 +15,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Raised when the rail attached to a session that a Start or a Resume named: the view gives the terminal the keys.</summary>
     internal event EventHandler? RailTakesKeys;
 
+    /// <summary>Raised when Start, Resume or Try again is pressed, wherever the press was.</summary>
+    internal event EventHandler? RailPressed;
+
     // why: until the replies of a newly opened card are asked for, the ones held are the last card's
     private CardReplyDetailView? Seat => string.Equals(_replyCard, SelectedCard?.Id, StringComparison.Ordinal) ? _replyDetail : null;
 
@@ -185,6 +188,12 @@ internal sealed partial class BoardHubViewModel
         {
             RailTakesKeys?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private void ShowTerminalForPress()
+    {
+        ShowDetailChatTab();
+        RailPressed?.Invoke(this, EventArgs.Empty);
     }
 
     // an agent that runs on the seat and that the card does not list yet: the rail shows it, and takes no keys on its own

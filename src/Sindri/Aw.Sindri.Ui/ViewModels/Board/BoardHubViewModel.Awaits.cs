@@ -143,7 +143,7 @@ internal sealed partial class BoardHubViewModel
 
         DetailTerminal.RetryNow();
         RailChanged();
-        RailTakesKeys?.Invoke(this, EventArgs.Empty);
+        RailPressed?.Invoke(this, EventArgs.Empty);
     }
 
     // whether the rail's terminal had ended at its last change, so the seat is read once per end
