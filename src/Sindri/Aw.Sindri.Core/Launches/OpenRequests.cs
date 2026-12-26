@@ -1,15 +1,15 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launches;
 
-namespace Aw.Sindri.Features.OpenItem;
+namespace Aw.Sindri.Core.Launches;
 
 /// <summary>
 /// The open requests this process has appended, for the one check the views can't answer yet: the 'launches' view is folded after the
 /// append, so a second open that arrives first would see no request in flight. Opens are taken one at a time (a person's clicks, not a
-/// stream), and a request counts as in flight here until the view shows it or its deadline passes.
+/// stream), and a request counts as in flight here until the view shows it or its deadline passes. A wake that resumes an agent takes the same turn.
 /// </summary>
-internal sealed class OpenRequests(TimeProvider clock) : IDisposable
+/// <param name="clock">The clock.</param>
+public sealed class OpenRequests(TimeProvider clock) : IDisposable
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
     private readonly Lock _gate = new();
@@ -59,6 +59,7 @@ internal sealed class OpenRequests(TimeProvider clock) : IDisposable
         }
     }
 
+    /// <inheritdoc/>
     public void Dispose() => _turn.Dispose();
 
     private sealed class Release(SemaphoreSlim turn) : IDisposable

@@ -61,6 +61,18 @@ public sealed class CardWakeVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_wake_sends_the_repo_named_for_a_card_that_has_none()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--repo", "acme/web");
+
+        Assert.Equal(0, code);
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal("acme/web", sent.RootElement.GetProperty("repo").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_wake_by_pull_request_sends_the_pull_and_no_card()
     {
         var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));

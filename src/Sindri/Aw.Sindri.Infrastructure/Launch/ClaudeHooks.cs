@@ -15,4 +15,10 @@ internal sealed record ClaudeHooks(
     [property: JsonPropertyName("UserPromptSubmit")] IReadOnlyList<ClaudeHookGroup> UserPromptSubmit,
     [property: JsonPropertyName("PreToolUse")] IReadOnlyList<ClaudeHookGroup> PreToolUse,
     [property: JsonPropertyName("PostToolUse")] IReadOnlyList<ClaudeHookGroup> PostToolUse,
-    [property: JsonPropertyName("PostToolUseFailure")] IReadOnlyList<ClaudeHookGroup> PostToolUseFailure);
+    [property: JsonPropertyName("PostToolUseFailure")] IReadOnlyList<ClaudeHookGroup> PostToolUseFailure)
+{
+    /// <summary>Runs when a session starts; only a resumed one needs it, and it has no turn to end before its first prompt.</summary>
+    [JsonPropertyName("SessionStart")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ClaudeHookGroup>? SessionStart { get; init; }
+}

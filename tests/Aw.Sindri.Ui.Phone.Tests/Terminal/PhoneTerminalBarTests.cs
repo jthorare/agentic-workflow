@@ -145,7 +145,7 @@ public sealed class PhoneTerminalBarTests
                 var window = Show(terminal);
                 window.Width = width;
                 link.Say(FakeTerminals.Frame);
-                var row = window.GetVisualDescendants().OfType<BesideOrUnder>().Single();
+                var row = window.GetVisualDescendants().OfType<BesideOrUnder>().First();   // the row above the terminal; the paste question is one too, under it
                 var (sentence, held) = ((TextBlock)row.Children[0], ((Panel)row.Children[1]).Children);
                 await Until(() => !sentence.IsVisible && held.Where(static b => b.IsVisible).Take(3).Count() == 2);   // the picture is live
                 (sentence.Text, sentence.IsVisible) = (said ? "Your computer didn't answer in time." : null, said);

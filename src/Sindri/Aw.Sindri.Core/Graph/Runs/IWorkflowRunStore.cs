@@ -7,6 +7,12 @@ namespace Aw.Sindri.Core.Graph.Runs;
 /// <summary>Where runs and node runs live (ledger.db, issue 2258, PR 6).</summary>
 public interface IWorkflowRunStore
 {
+    /// <summary>The live run a workflow_call with this request id started, or null. Only a run started by hand counts, never a re-run of it.</summary>
+    /// <param name="requestId">The caller's id, the trigger's 'call.requestId'.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The run, or null.</returns>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken);
+
     /// <summary>Records a new run.</summary>
     /// <param name="run">The run; its id is the primary key.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

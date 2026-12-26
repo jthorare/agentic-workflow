@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -37,11 +38,26 @@ public sealed partial class PhoneTerminalTypingTests
         var link = _terminals.Add();
         using var terminal = Open();
         var (window, box) = await Typing(terminal, link);
-        var output = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.IsEffectivelyVisible);
+        var output = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
 
         Touch(window, output.TranslatePoint(new Point(output.Bounds.Width / 2, output.Bounds.Height / 2), window)!.Value);
 
         Assert.True(box.IsFocused);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_tap_between_two_keys_keeps_the_keyboard() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var (window, box) = await Typing(terminal, link);
+        var up = Named<Button>(terminal, "Up");
+
+        Touch(window, up.TranslatePoint(new Point(-1, up.Bounds.Height / 2), window)!.Value);
+
+        Assert.True(box.IsFocused);
+        Assert.Empty(_terminals.Sent);
         window.Close();
     });
 

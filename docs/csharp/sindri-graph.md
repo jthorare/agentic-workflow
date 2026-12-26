@@ -332,6 +332,43 @@ An unknown slug is `SND-GRAPH-008` (404), an unknown run `SND-GRAPH-101`, a slug
 
 A failed node run of the run read carries `failure` (`code`, `step`, `sentence`, `fixLabel`, `fixCommand`, `secondaryLabel`, `detail`, `calledRun`). `calledRun` is the id of the run a `run_workflow` step called when the step failed because that run failed or was cancelled (`CalledRunFailures`), and null for any other failure. The app's "Open that run" button opens that id and reads no run id out of `detail` (#4672).
 
+### Running a workflow as a tool (`workflow_call`, issue 6774)
+
+MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one call for `workflow_run` and `workflow_wait`. It starts the same run through the same service, with the same checks and the same card binding, so a caller can do nothing more with it. There is no HTTP route and no CLI form: a shell uses `sindri wf run` and `sindri wf wait`.
+
+**Inputs.** A workflow declares them on its `manual` step: `"config": {"inputs": {"pr": "number", "note": "string?"}}`. The types are `string`, `number`, `boolean`, `object`, `array` and `any`, and `?` marks one that may be left out. The steps read them as `{{trigger.payload.pr}}`. A call with a wrong or missing name, or a wrong type, is `SND-GRAPH-148` before anything starts, and the message names the allowed inputs. A workflow that declares none takes none. `workflow_run` does not check the declaration. A Sindri from before this field reports a config finding on a `manual` step that has it.
+
+**One run for each caller and `requestId`** (1 to 128 characters). The run's trigger keeps it as `call.requestId`, so it holds after a restart. The same id again waits for that run and starts nothing, also when the workflow changed or was turned off since. The same id with another workflow or other inputs is `SND-GRAPH-147`. A busy `one-per-workflow` workflow is `SND-GRAPH-149`: nothing started, and the same id may try again.
+
+The caller is the run's `by` and the repo of the call (`call.repo`). Another caller's `requestId` starts its own run.
+
+| Caller | What tells it apart |
+|---|---|
+| A session whose calls name its launch (one that Sindri started) | Its launch. A launch that resumes the same agent conversation finds the run of the earlier one: both name one session id in the ledger. |
+| A session whose calls carry no launch: one that Sindri did not start, or a Cursor or unsandboxed Antigravity session | The repo only. All such sessions of one repo share the actor `session:mcp` or `session:http`, so their ids are shared. Make yours specific, for example `card-12-review-1`. |
+
+**The answer** is `{run, status, result, error}`, with `asks` or `outcome` when they apply.
+
+| `status` | Meaning |
+|---|---|
+| `succeeded` | The run ended well. `outcome` is set when its `run_outcome` step says the work was not done. |
+| `failed` | The run failed or was cancelled. `error` says why. |
+| `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. A person has to answer: stop calling, and call again with the same id after the answer. A repeated call while the question is open waits `waitSeconds` for the run to move before it answers `asks` again. |
+| `running` | The wait is over and the run goes on, or it waits in the queue. Call again with the same id. |
+
+**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object. When the only output of that node is named `result`, as for a `code` node, the answer is that value itself. A node with several outputs, or one with another name, gives its outputs object. A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
+
+A check is a `code` node at the end of the graph. This body answers `result.passed` and `result.reason`:
+
+```csharp
+var errors = input!["errors"]!.GetValue<int>();
+return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" };
+```
+
+`waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
+
+**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card. A card's own agent, started from the card, has none.
+
 ### The recovery of a step (teams seam 4)
 
 A node run of `GET /sindri/workflow-runs/{run}` and the run summary of a board card (`latestRun`) can carry `recovery`: how Sindri brings a step back after it lost the step's session (issue 6025). **Nothing recovers yet, so no answer holds the field today.** A step without a recovery has no `recovery` field, and a client reads a missing field as no recovery, also from a Sindri that is older than the field. The fields, their words and the text the screens show are in [seam 4](../teams/linux/seams.md#4-what-a-step-shows-after-a-restart). When `recovery` is there, every one of its fields is written; `conversation`, `nextAt` and `check` may be null. The type is `StepRecovery` (`Core/Graph/Runs`). The seat of a card gets the field with seam 2.

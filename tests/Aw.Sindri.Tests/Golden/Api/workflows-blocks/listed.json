@@ -351,7 +351,15 @@
           "type": "manual",
           "title": "When called",
           "isTrigger": true,
-          "config": [],
+          "config": [
+            {
+              "name": "inputs",
+              "type": "object",
+              "required": false,
+              "caption": "Inputs a call must give",
+              "advanced": true
+            }
+          ],
           "outputs": {
             "payload": "object?"
           },
@@ -3154,16 +3162,6 @@
                   "title": "{{trigger.payload.title}}",
                   "body": "{{build.summary}}"
                 }
-              },
-              {
-                "id": "link",
-                "type": "board_card_link",
-                "config": {
-                  "cardId": "{{trigger.payload.cardId}}",
-                  "kind": "pr",
-                  "reference": "{{publish.link}}",
-                  "primary": true
-                }
               }
             ],
             "edges": [
@@ -3174,10 +3172,6 @@
               {
                 "from": "build",
                 "to": "publish"
-              },
-              {
-                "from": "publish",
-                "to": "link"
               }
             ]
           }

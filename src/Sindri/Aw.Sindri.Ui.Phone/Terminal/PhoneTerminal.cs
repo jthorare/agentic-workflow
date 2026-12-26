@@ -19,7 +19,10 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal sealed class PhoneTerminal : IWallTerminal
 {
-    private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11 };
+    // why: the thin sideways scroll bar lies over the bottom 4 points of the view, and the tails of "p", "g" and "y"
+    // reach 2 points below their cell. With 1 point between them, the bar never crosses the last row's letters.
+    internal const double UnderLastRow = 7;
+    private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
@@ -37,6 +40,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TerminalHistory _history;
     private readonly Button _type;
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
+    private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
     {
@@ -99,7 +103,7 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private async Task Stream()
     {
-        (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, true, true);
+        (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, _resizable, true);
         Off();
         Say("Connecting…");
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
@@ -140,7 +144,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         Follow();
     }
 
-    private void Live(ITerminalLink? link)
+    private void Live(ITerminalLink? link, bool resizable)
     {
         if (link is not null && ReferenceEquals(link, _typing.Link))
         {
@@ -148,7 +152,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
 
         _typing.Use(link);
-        (_retry.IsVisible, _fit.IsVisible) = (false, true);
+        (_retry.IsVisible, _fit.IsVisible, _resizable) = (false, resizable, resizable);
         _type.IsEnabled = _fit.IsEnabled = link is not null;
         _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
         Say(link is null ? "View only. Type into this one on the computer." : null);
@@ -198,7 +202,7 @@ internal sealed class PhoneTerminal : IWallTerminal
             return;
         }
 
-        var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)(_scroll.Viewport.Height / cell.Height), 5, 200));
+        var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)((_scroll.Viewport.Height - UnderLastRow) / cell.Height), 5, 200));
 
         // why: the keyboard coming up only takes rows away, and a program on the computer redraws on every size. Rows that come back are asked for
         if (size.Cols != _fitted.Cols || size.Rows > _fitted.Rows)
@@ -272,7 +276,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
 
         var bottom = (grid.History + grid.CursorY + 1) * _pane.CellSize.Height;
-        return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
+        return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom + UnderLastRow - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
     }
 
     private static string Words(LiveEnd end) => end switch
