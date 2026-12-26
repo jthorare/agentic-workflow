@@ -128,7 +128,7 @@ public sealed partial class CardReplyServiceTests
 
     private static async Task<CardConversation?> FindStep(BoardCardDetail card, params object[] rows)
     {
-        var found = await new CardStepResume(new StepViews(rows)).Find(card, Token);
+        var found = await new CardStepResume(new StepViews(rows), new CardAgentProof(TimeProvider.System)).Find(card, Token);
         Assert.True(found.IsSuccess, found.IsError ? found.Error.Message : null);
         return found.Value;
     }

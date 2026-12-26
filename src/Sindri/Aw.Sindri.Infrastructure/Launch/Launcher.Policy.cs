@@ -16,10 +16,10 @@ internal sealed partial class Launcher
         _ => Results.Success<string?>(value: null),
     };
 
-    // why: a person's resumed session must report its turns, or a waiting message is typed in the middle of one (issue 6682)
+    // why: a person's resumed session and a card's first agent must report their turns, or a waiting message is typed in the middle of one (issues 6682, 6086)
     private string[] PersonsHooks(LaunchRequest request, AgentEntry entry)
     {
-        if (request is not { Attended: true, Mode: LaunchMode.Resume } || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
+        if (!request.Attended || (request.Mode != LaunchMode.Resume && request.Opening is null) || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
         {
             return [];
         }

@@ -200,7 +200,7 @@ public sealed partial class BoardTopLineViewTests
         menu.Hide();
 
         Assert.Equal(
-            ["BoardMenuConnect", "BoardMenuRadar", "BoardMenuWorkflows", "BoardMenuMakeRexWall", "BoardMenuRestoreRexWall", "BoardMenuSyncLinear", "BoardMenuRemoved"],
+            ["BoardMenuFilter", "BoardMenuConnect", "BoardMenuRadar", "BoardMenuWorkflows", "BoardMenuMakeRexWall", "BoardMenuRestoreRexWall", "BoardMenuSyncLinear", "BoardMenuRemoved"],
             names,
             StringComparer.Ordinal);
         return Task.CompletedTask;

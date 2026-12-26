@@ -7,8 +7,11 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The session of an ended conversation, which may still run: an idle end records the end and stops nothing.</summary>
-internal sealed class CardOldSession(ILauncher launcher, ISessionHost host)
+internal sealed class CardOldSession(ILauncher launcher, ISessionHost host, CardAgentProof proof)
 {
+    /// <summary>Whether an ended agent is really gone.</summary>
+    internal CardAgentProof Proof { get; } = proof;
+
     /// <summary>
     /// Stops the old session of a conversation that Sindri ended as idle, so no second agent starts beside it. SND-WAKE-001 when a terminal has
     /// it open, or when the stop fails. One that ended by exit or by a limit has none.

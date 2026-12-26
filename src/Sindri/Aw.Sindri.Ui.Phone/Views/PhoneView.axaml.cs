@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -141,7 +142,7 @@ internal sealed partial class PhoneView : UserControl
         _away?.Dispose();
     }
 
-    private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox) == true;
+    private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox or KeyRow) == true;   // a key row counts whole, with the gaps between its keys
 
     private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
 

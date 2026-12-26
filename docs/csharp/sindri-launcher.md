@@ -367,7 +367,7 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
 
 ## A resumed session's turn hooks
 
-A resume of a Claude Code session by a person (the Resume button, or a wake of a card) gets `--settings` with the turn hooks and no permission rule. Its `SessionStart` hook for `resume` marks the session as waiting at its prompt, so a message that waits for the card goes in then. The session is the person's own: the idle sweep never ends or nudges it.
+A resume of a Claude Code session by a person (the Resume button, or a wake of a card) gets `--settings` with the turn hooks and no permission rule. Its `SessionStart` hook for `resume` marks the session as waiting at its prompt, so a message that waits for the card goes in then. The session is the person's own: the idle sweep never ends or nudges it. A card's first agent gets the same turn hooks, and the idle sweep leaves every launch outside a Step and a workflow run alone.
 
 ## A launched Step's environment and pushes
 

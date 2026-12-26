@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The last workflow step's agent of a card (issue 6752, docs/teams/linux/seams.md section 1, step 7). Once the card's runs are over, its
 /// conversation goes on as a session of the card; the finished run stays as it is. Asked only after the card's own conversation gave nothing.
 /// </summary>
-internal sealed class CardStepResume(IViewReader views)
+internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 {
     private const string Agent = "claude-code";
 
@@ -50,9 +50,9 @@ internal sealed class CardStepResume(IViewReader views)
     private static CardConversation? Waiting(LaunchRow last, HashSet<string> open) =>
         last is { Ended.Reason: SessionEndReason.Idle, Step.Run: { } run } && open.Contains(run) ? new CardConversation(last.Id.Value, Gone: null) { Closing = true } : null;
 
-    private static CardConversation? Proven(LaunchRow last)
+    private CardConversation? Proven(LaunchRow last)
     {
-        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit or SessionEndReason.Idle })
+        if (!proof.Over(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

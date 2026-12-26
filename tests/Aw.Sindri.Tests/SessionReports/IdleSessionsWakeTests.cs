@@ -161,6 +161,19 @@ public sealed class IdleSessionsWakeTests
         Expect.Equal(A.FirstLaunchId, Assert.Single(_hosted.Forgotten));
     }
 
+    // issue 6086: a card's first agent is an open with no Step and no run; ended as idle it could not come back (issue 6752)
+    [Fact]
+    public async Task A_started_agent_nobody_types_to_is_not_ended_while_its_terminal_is_open()
+    {
+        await _s.Started(mode: LaunchMode.Open);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(0, await SweepAfter(121));
+        Expect.Equal(0, await SweepAfter(3600));
+        Expect.Equal(0, _nudges.Sent.Count);
+    }
+
     [Fact]
     public void The_rule_leaves_a_session_alone_for_IdleAfter_from_a_delivery()
     {

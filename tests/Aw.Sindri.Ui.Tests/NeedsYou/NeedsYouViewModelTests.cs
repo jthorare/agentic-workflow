@@ -280,14 +280,14 @@ public sealed class NeedsYouViewModelTests
     }
 
     [Fact]
-    public async Task A_cleared_selected_row_moves_to_the_next_and_announces_id_cleared()
+    public async Task A_cleared_selected_row_moves_to_the_next_and_announces_title_cleared()
     {
         var list = await List(NeedsYouRows.Park(), NeedsYouRows.Decision(), NeedsYouRows.Failure());
         list.Select("decision:DEC-1");
 
         list.Update(Feed(NeedsYouRows.Park(), NeedsYouRows.Failure()));
 
-        Assert.Equal(("failure:service:index", "REQ-01JD4 cleared"), (list.SelectedId, list.Announcement));
+        Assert.Equal(("failure:service:index", "Re-scope: drop the iOS head from this item cleared"), (list.SelectedId, list.Announcement));
     }
 
     [Fact]
@@ -310,6 +310,17 @@ public sealed class NeedsYouViewModelTests
         list.Update(Feed());
 
         Assert.Null(list.SelectedId);
+        Assert.Equal("Retry storm in outbox dispatcher cleared", list.Announcement);
+    }
+
+    [Fact]
+    public async Task A_cleared_row_with_no_title_falls_back_to_its_id()
+    {
+        var list = await List(NeedsYouRows.Park() with { Title = "" });
+        list.Select("park:ITM-01JC8");
+
+        list.Update(Feed());
+
         Assert.Equal("ITM-01JC8 cleared", list.Announcement);
     }
 

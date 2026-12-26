@@ -196,9 +196,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
-        // why: a failed request may still have arrived, and only the same id is never sent twice
         return sent.IsError
-            ? await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --reply-id {id})" }).ConfigureAwait(false)
+            ? await output.Error(sent.Error with { Message = sent.Error.Message + BoardCardReplyAdvice.For(sent.Error, id) }).ConfigureAwait(false)
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
     }
 

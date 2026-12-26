@@ -37,6 +37,14 @@ internal sealed partial class ShellViewModel
         Setup.ActionRequested += (_, _) => GoTo(PageId.Connections);   // only an OpensInApp action gets here
     }
 
+    // Settings at its setup checklist, for the ways in that name setup.
+    private bool OpenSetup()
+    {
+        Setup.AimAtChecklist();
+        GoTo(PageId.Settings);
+        return true;
+    }
+
     private void InitSetup()
     {
         InitSetupFixes();
@@ -49,9 +57,9 @@ internal sealed partial class ShellViewModel
                 _ = Setup.Refresh(url, CancellationToken.None);   // the checklist's page was opened: it is never older than the last setup event there
             }
         };
-        Health.SetupRequested += (_, _) => GoTo(PageId.Settings);
+        Health.SetupRequested += (_, _) => OpenSetup();
         Health.AgentsRequested += (_, _) => GoTo(PageId.Agents);   // the System page's Agents card link (#4012)
-        Setup.ChecklistRequested += (_, _) => GoTo(PageId.Settings);
+        Setup.ChecklistRequested += (_, _) => OpenSetup();
         Setup.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(SetupViewModel.IsHomeLineShown), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HomeStepId), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HasAnswered), StringComparison.Ordinal))

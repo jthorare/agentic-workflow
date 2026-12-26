@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="launcher">Stops a session; null in a test that has none.</param>
 internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null)
 {
-    /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance (attended) has no turn hooks.</summary>
+    /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance and no run (attended) is never touched.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>True when the session is to be left alone.</returns>
@@ -30,8 +30,9 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
             return true;
         }
 
-        // why: a resume outside a Step is a person's own session, ended and nudged by nobody (issue 6682). The one a wake started is nobody's, unless somebody has a terminal open on it
-        if (row.Value is { Mode: LaunchMode.Resume, Step: { Instance: null, Run: null } } resumed)
+        // why: a session outside a Step is a person's own, or a card's agent: it has no report to remind it of (issues 6682, 6086). The one a wake
+        // resumed is nobody's, unless somebody has a terminal open on it: it ends as idle like a step's (issue 6752)
+        if (row.Value is { Step: { Instance: null, Run: null } } resumed)
         {
             return resumed.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false);
         }

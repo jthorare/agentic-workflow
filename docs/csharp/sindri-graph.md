@@ -40,6 +40,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | `GRAPH-NODE-005` | `onFailure: skip-item` on a node that is not in a for_each body: outside every loop, on the `for_each` node, or on the `collect` itself. Only a body node has an item to drop. Put it on the body node that can fail, or write `stop` or `continue` |
 | `GRAPH-NODE-006` | an `effect` value other than `read`, `keyed`, `checked` or `once` (teams seam 5); write one of the four or remove `effect` |
 | `GRAPH-NODE-007` | an `effect` weaker than the block's own (`read` < `keyed` < `checked` < `once`); `command_gate` is the exception and takes any of the four |
+| `GRAPH-RERUN-001` | `rerunFrom` of an `ask_owner` names no step that runs before the question, or the question or that step is in a `for_each`. A wrong `rerunOn`, or only one of the two fields, is `GRAPH-CONFIG-001` |
 | `GRAPH-BUDGET-001` | a `budget` whose `tokens` is missing, 0 or less (#3805); write a whole number above 0 or remove `budget` |
 | `GRAPH-CONCURRENCY-001` | a `maxRuns` below 1, or set on a workflow whose `concurrency` is not `queue` (#6050) |
 | `GRAPH-RESULT-001` | the top-level `result` names no node of the graph; name the node whose output is the run's result, or clear `result` with `set_meta` and `"result": ""` (a `remove_node` of the result node needs that op in the same batch) (#3807) |
@@ -114,6 +115,7 @@ A run that ended can start again from one of its steps. The steps before it keep
 - **The input.** A step reads it as `{{trigger.input}}`. A run without one reads it as empty, so one template serves the first run and a re-run. A prompt gets it fenced as data.
 - **Re-running a skipped step.** Re-running from a step the source run skipped, on a branch it did not take, runs that step on purpose: the restored steps before it count as having taken their edges into it (`RerunPlan.WithChosen`, from the trigger's `fromNode`), because the owner asked for the step. That holds only while one parent of the chosen step ran. When every parent was skipped (graph: `c` says true to `a` and false to `p`, `p` -> `x`; `c` said true; re-run from `x`), `p` has no output and `{{p.*}}` would resolve empty, so the re-run is refused with `SND-GRAPH-127` (`RerunWorkflowRunService.BranchRefusal`). The refusal names the skipped parent to re-run from instead (`p`: it was skipped because the branch to it was not taken, and re-running from it runs that branch on purpose, since its own parent `c` ran). When the dead branch is nested (`p1` -> `p2` -> `x`, every one skipped), it names the first skipped ancestor whose parent ran (`p1`); when no single ancestor qualifies, the line stays generic: re-run from a step on the branch that ran.
 - **Restored rows in the run read (#4785).** `GET /sindri/workflow-runs/{run}` gives each node row `restored: true` when the run is a re-run and the step was copied, not run again (the field is left out when false). Nothing new is stored: the read takes the trigger's `of` and `fromNode`, reads the source run's rows and asks `RerunPlan.Restored` again (`RestoredSteps`). The run page shows "Reused from run #N" on those rows' chips, and the chip opens the source run.
+- **On an answer (#6370).** An `ask_owner` with `rerunOn` and `rerunFrom` starts this re-run itself ([page](../workflows/blocks/ask_owner.md)). The finish step asks `IAnswerReruns`, and `AnswerRerunHost` asks again for every run that succeeded in the last seven days. The start holds the command gate, as a hand re-run does, and calls the same service as the person who answered. Only the owner's or a paired phone's answer starts it; any other leaves the note. It writes no command audit row. A refused start writes `workflow.notify` for the run and the question node, and that ledger key stops a second try.
 - **Known limits.** A step inside a `for_each` body can't be the start: re-run from the `for_each` step. Restored steps write no `workflow.node.finished` events, so the Runs view's last-step field does not move for them.
 
 ## The `run_agent` block (PR 7)
@@ -196,6 +198,21 @@ One node run settles one card whose pull request merged; the page is [`board_set
 **Trust.** `BoardSettleAuthority` reads the run row, the workflow row and the ledger, never the node's config. The run must be live, its revision the active one, and the workflow's newest `workflow.activated` event must name that revision with a `human:` actor. Sindri records no binding between a workflow and a board yet (issue 5248). Until it does, `BoardSettleTrigger` ties the run to the card by its stored trigger: the `github.pr.merged` event of the card's own PR, or a manual start by the owner that names the card. Every other run is `SND-AUTH-002`.
 
 **Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
+
+## The `open_draft_pr` block (issue 6266)
+
+One node run pushes an agent step's branch and opens the card's draft pull request; the page is [`open_draft_pr`](../workflows/blocks/open_draft_pr.md). `OpenDraftPrBlock` (Core) reads `from` from the config as written, passes the item of a `for_each` and calls `IDraftPullPort`. `DraftPullPublisher` (Features) is the port:
+
+1. `StepBranches` names the step's branch (`NodeRunAddress.WorkBranch`): this run's first, then the runs that the trigger names (`of`, and `continue.origin` for a continued step). `IBranchTips` reads the commit in each checkout of the profile. Exactly one checkout must hold the first branch that exists.
+2. It refuses when `sandbox.repos.<repo>.allowPush` is not `true`.
+3. It looks for the card's pull request with `IPullRequests.Find`, by the head `sindri/<card id>` and the marker `sindri-card:<card id>`.
+4. Without a pull request it refuses a step that made no commit: `IBranchTips.OnRemoteBranch` says that origin's default branch already holds the commit.
+5. Before a push it runs `IPushScan` (Core; `PushedScan` in Features, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process. It counts a commit as sent only when a branch of `origin` holds it, and it reads each commit's message (`IOutgoingCommits.Message`) besides the added lines.
+6. It pushes with `IPullRequests.PushBranch` and a lease, then opens the draft with `IPullRequests.Open`. The title and the body pass `ITextScrubber` first; the title becomes one line and is cut after that.
+
+`GraphValidator.StepRead` checks `from` like a reference: the step exists, is upstream on every path, is an agent step, and is not in a `for_each` that this node is outside of.
+
+A test run goes through `GraphFence.DraftPull` and publishes nothing. `RunSkillStartGuard` lets only a person or an agent session start a workflow with this block. The block's effect is `checked` ([seam 5](../teams/linux/seams.md)): nothing acts on the word until the engine part of that seam is on main.
 
 ## The `board_card_wake` block (issue 5979)
 
@@ -314,6 +331,37 @@ The last three answer `timedOut: true`. The CLI waits out a restart inside its o
 An unknown slug is `SND-GRAPH-008` (404), an unknown run `SND-GRAPH-101`, a slug or run id of the wrong shape invalid input. "Who changed it last" is the `createdBy` of the newest revision (`owner` or `session:<id>`). Node payloads the store cut at its size limit come back as a string. `truncated: true` on the node run means its output was cut; a cut input alone leaves it false. Over MCP, names, descriptions, node titles and every string of a node config (prompts), failure text, trigger payloads, outputs and node inputs and outputs are fenced as untrusted; a session's HTTP read of a run uses the same plan as `workflow_run_get`. `IWorkflowRunStore.Recent` is the new store read behind the run list. The route's `offset` skips that many of the newest runs and `limit` caps the page at 50; a value that is not a whole number (offset 0 or more, limit 1 or more) is invalid input, not the first page. The app's runs list pages with it: Show older runs reads the page past every run shown so far (#3305).
 
 A failed node run of the run read carries `failure` (`code`, `step`, `sentence`, `fixLabel`, `fixCommand`, `secondaryLabel`, `detail`, `calledRun`). `calledRun` is the id of the run a `run_workflow` step called when the step failed because that run failed or was cancelled (`CalledRunFailures`), and null for any other failure. The app's "Open that run" button opens that id and reads no run id out of `detail` (#4672).
+
+### Running a workflow as a tool (`workflow_call`, issue 6774)
+
+MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one call for `workflow_run` and `workflow_wait`. It starts the same run through the same service, with the same checks and the same card binding, so a caller can do nothing more with it. There is no HTTP route and no CLI form: a shell uses `sindri wf run` and `sindri wf wait`.
+
+**Inputs.** A workflow declares them on its `manual` step: `"config": {"inputs": {"pr": "number", "note": "string?"}}`. The types are `string`, `number`, `boolean`, `object`, `array` and `any`, and `?` marks one that may be left out. The steps read them as `{{trigger.payload.pr}}`. A call with a wrong or missing name, or a wrong type, is `SND-GRAPH-148` before anything starts, and the message names the allowed inputs. A workflow that declares none takes none. `workflow_run` does not check the declaration. A Sindri from before this field reports a config finding on a `manual` step that has it.
+
+**One run for each `requestId`** (1 to 128 characters). The run's trigger keeps it as `call.requestId`, so it holds after a restart. The same id again waits for that run and starts nothing, also when the workflow changed or was turned off since. The same id with another workflow or other inputs is `SND-GRAPH-147`. Ids are shared by all callers, so make yours specific, for example `card-12-review-1`. A busy `one-per-workflow` workflow is `SND-GRAPH-149`: nothing started, and the same id may try again.
+
+**The answer** is `{run, status, result, error}`, with `asks` or `outcome` when they apply.
+
+| `status` | Meaning |
+|---|---|
+| `succeeded` | The run ended well. `outcome` is set when its `run_outcome` step says the work was not done. |
+| `failed` | The run failed or was cancelled. `error` says why. |
+| `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. Call again with the same id after the answer. |
+| `running` | The wait is over and the run goes on, or it waits in the queue. Call again with the same id. |
+
+**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object. When the only output of that node is named `result`, as for a `code` node, the answer is that value itself. A node with several outputs, or one with another name, gives its outputs object.
+
+A check is a `code` node at the end of the graph. This body answers `result.passed` and `result.reason`:
+
+```csharp
+var errors = input!["errors"]!.GetValue<int>();
+return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" };
+```
+ A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
+
+`waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
+
+**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run started by a session of a card-bound run also has `launchCard`.
 
 ### The recovery of a step (teams seam 4)
 

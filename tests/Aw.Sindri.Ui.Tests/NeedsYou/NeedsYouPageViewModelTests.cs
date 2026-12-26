@@ -121,7 +121,7 @@ public sealed class NeedsYouPageViewModelTests
         list.Update(new NeedsYouFeed([NeedsYouRows.Failure()], ""));
 
         Assert.Equal("failure:service:index", page.Selected?.Id);
-        Assert.Equal(("decision:DEC-1", true, "REQ-01JD4 cleared"), (page.Card?.Id, page.IsCleared, page.ClearedText));
+        Assert.Equal(("decision:DEC-1", true, "Re-scope: drop the iOS head from this item cleared", "REQ-01JD4"), (page.Card?.Id, page.IsCleared, page.ClearedText, page.Reference));
     }
 
     [Fact]

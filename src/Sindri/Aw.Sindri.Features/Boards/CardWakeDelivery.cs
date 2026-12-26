@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardAgentResume? resume = null) : ICardWakeDelivery
+internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardAgentResume? resume = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -51,7 +51,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
         foreach (var wake in missing.Value)
         {
-            var written = await ports.History.Record(wake, cancellationToken).ConfigureAwait(false);
+            // why: a wake with no text said nothing, so the card's history gets no empty line
+            var written = wake.Payload.Length == 0 ? Results.Success(Unit.Value) : await ports.History.Record(wake, cancellationToken).ConfigureAwait(false);
             var noted = written.IsError ? written : await ports.Wakes.Recorded(wake.Request, cancellationToken).ConfigureAwait(false);
             if (noted.IsError)
             {
@@ -76,7 +77,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return read.IsError ? read.Error : Unit.Value;
         }
 
-        return await Oldest(detail, open.Value, cancellationToken).ConfigureAwait(false);
+        var rest = openings is null ? Results.Success(open.Value) : await openings.Rest(open.Value, cancellationToken).ConfigureAwait(false);
+        return rest.IsError ? rest.Error : await Oldest(detail, rest.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
@@ -91,9 +93,21 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
                 return ready.Error;
             }
 
-            if (ready.Value is { } at)
+            if (ready.Value is not { } at)
             {
-                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+                continue;
+            }
+
+            if (wake.Tries >= CardWake.MaxTries)
+            {
+                return Unit.Value;
+            }
+
+            var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+            // why: a message with no text typed nothing, so the one behind it goes now
+            if (sent.IsError || wake.Payload.Length > 0)
+            {
+                return sent;
             }
         }
 
@@ -118,7 +132,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return back.IsError ? back.Error : aimed.Error;
         }
 
-        return await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
+        // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
+        return wake.Payload.Length == 0
+            ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
+            : await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
     }
 
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it

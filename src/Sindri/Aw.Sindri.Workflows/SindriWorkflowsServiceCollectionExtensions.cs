@@ -81,6 +81,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton<IGraphRunRecovery>(static provider => provider.GetRequiredService<GraphRunRecovery>())
             .AddSingleton(static provider => new GraphRunItemRepair(provider.GetService<IRunItemRepair>(), provider.GetRequiredService<ILogger<GraphRunItemRepair>>()))
             .AddSingleton(static provider => new GraphRunBoardOutcome(provider.GetService<IBoardRunOutcomes>(), provider.GetRequiredService<ILogger<GraphRunBoardOutcome>>()))
+            .AddSingleton(static provider => new GraphRunAnswerRerun(provider.GetService<IAnswerReruns>(), provider.GetRequiredService<ILogger<GraphRunAnswerRerun>>()))
             .AddSingleton<GraphRunAftermath>()
             .AddSingleton(static provider => new GraphRunBudget(provider.GetService<IRunBudgetSource>(), provider.GetService<IFrozenRunBudgets>()))
             .AddSingleton<GraphRunActivities>().AddSingleton<ViewsCatchUp>().AddSingleton<GraphBlockActivities>().AddSingleton<GraphActivities>();
@@ -101,6 +102,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.BoardWriteBlocks(GraphFence.BoardWrites(provider.GetRequiredService<IBoardWritePort>())),
              .. GraphBlockRegistry.BoardSettleBlocks(GraphFence.BoardSettle(provider.GetRequiredService<IBoardSettlePort>())),   // 'board_settle' (boards REQ-10): a test run records it
              .. GraphBlockRegistry.BoardWakeBlocks(GraphFence.BoardWake(provider.GetRequiredService<IBoardWakePort>())),   // 'board_card_wake' (issue 5979): a test run tells no agent
+             .. GraphBlockRegistry.DraftPullBlocks(GraphFence.DraftPull(provider.GetRequiredService<IDraftPullPort>())),   // 'open_draft_pr' (issue 6266): a test run pushes nothing and opens no pull request
              .. GraphBlockRegistry.TriageBlocks(GraphFence.TriageAnswer(provider.GetRequiredService<ITriageAnswerPort>())),   // 'triage_answer' (Boards PR 7): a test run answers nothing
              .. GraphBlockRegistry.SkillBlocks(provider.GetRequiredService<ISkillCatalogPort>()),   // 'skill_catalog' (issue 3787, piece 4): the toolkit's skills; read-only, so no fence
              .. GraphBlockRegistry.LinearStateBlocks(GraphFence.LinearState(provider.GetRequiredService<ILinearStatePort>())),   // 'linear_move_state' (boards REQ-9, REQ-10): behind the card's gate
@@ -121,7 +123,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<UsageFlush>(static provider => (launch, ct) => FlushScoped(provider, launch, ct))
         .AddSingleton<AgentTargetResolver>().AddSingleton<AgentLaunchRecorder>().AddSingleton(AgentRuntimeOptions.Default)
         .AddSingleton<AgentLaunchEnded>()
-        .AddSingleton(static p => new AgentLaunchStart(p.GetRequiredService<AgentLaunchWaiting>(), p.GetRequiredService<AgentLaunchRecorder>(), p.GetRequiredService<IRunDiff>(), p.GetRequiredService<AgentLaunchEnded>(), p.GetRequiredService<ModelPicker>()))
+        .AddSingleton(static p => new AgentLaunchStart(p.GetRequiredService<AgentLaunchWaiting>(), p.GetRequiredService<AgentLaunchRecorder>(), p.GetRequiredService<IRunDiff>(), p.GetRequiredService<AgentLaunchEnded>(), p.GetRequiredService<ModelPicker>(), standing: p.GetService<Core.Instructions.IStandingInstructions>()))
         .AddSingleton<AgentNodeReading>().AddSingleton<GraphResourceEnsurer>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSwitchSignals>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<ServeDowntime>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
         .AddSingleton(static p => new SkillNodeRuntime(
             new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,

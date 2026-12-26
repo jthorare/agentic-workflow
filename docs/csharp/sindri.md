@@ -26,7 +26,7 @@ One binary, `sindri`, is both the control plane and its CLI. It publishes framew
 | `sindri status [--json]` | The running control plane's status, through the API | 0; 1 when it isn't running (`SND-API-001`), `health.word` isn't `healthy`; the text adds `views: cursor N of M` (or `views: rebuilding (cursor N of M)`, `views: stalled at N (<type>): run sindri views rebuild`, or `views: can't be updated (<code>: <detail>): run sindri views rebuild` when the projector can't run, `sindri doctor` for a ledger cause) and `health: <word>` with one line per problem (a build that is not the installed one is `SND-BUILD-001`, "stale build", fix `sindri stop && sindri`); 2 on any other error (e.g. it didn't answer in time `SND-API-002`, answered an error without a code `SND-API-004`, failed inside `SND-API-005`, or the ledger can't be read `SND-LEDGER-002`) |
 | `sindri status --follow [--json]` | API P5: prints the status, then again each time it changes. It opens `GET /events?after=<head>`, re-reads `GET /status` (with `X-Sindri-After`) on each event (events within 250 ms count once) and prints only when the summary differs; a `: ping` or an event that changes nothing prints nothing. `--json` prints one status body per line. A 429 (`SND-API-012`) or an `error` frame (also one inside the 250 ms window) falls back to re-reading every 5 s; when the views can't catch up to the event (`SND-API-011`: stalled or rebuilding) it re-reads without `X-Sindri-After`, so the summary that names the stall prints. A read verb: it never starts the process | 0 on Ctrl-C or SIGTERM; 1 when it isn't running at the start or stops while followed (`not running`); 2 when the first read fails for another reason |
 | `sindri ledger [--after N] [--item X] [--type T] [--max N] [--json] [--no-start]` | API P5: pages the ledger through `GET /ledger`. One line per event, `<seq>  <time>  <type>  <actor>  [<item>]`, then `next: N` after a full page or while the read stopped short of the head (a `next` that leads to an empty page with no `next` is the end); `--json` is the raw body. A human sees the types outside the public ones too (such as `command.handled`); inside an agent session it runs as a session, public types of its repo only, and never starts the process | 0; 1 not running; 2 on an error (`--after` past the head or `--max` over 10,000 `SND-CLI-003`, no such item `SND-ITEM-404`) |
-| `sindri stop [--agents]` | Stops it: records the stop, removes `control.json`, stops the Temporal worker (waiting at most 5 s for it) and then the dev server (the CLI waits 10 s for the answer; a dev server slow to exit can push past that, and the stop still completes), releases the lease, shuts down. The agent sessions keep running, and the next start watches them again; `--agents` ends them all (`docs/csharp/sindri-launcher.md`, "Stop ends the session"). | 0; 1 when it isn't running (`SND-API-001`); 2 on any other error (e.g. the API refused this caller `SND-AUTH-002`, it didn't answer in time `SND-API-002`, the stop couldn't be recorded, or `control.json` couldn't be removed (the process still stops) `SND-LEDGER-002`, the dev server couldn't be stopped `SND-CLI-002`, answered an error without a code `SND-API-004`, or failed inside `SND-API-005`) |
+| `sindri stop [--agents]` | Stops it: records the stop, removes `control.json`, stops the Temporal worker (waiting at most 5 s for it) and then the dev server (the CLI waits 10 s for the answer; a dev server slow to exit can push past that, and the stop still completes), releases the lease, shuts down. The agent sessions keep running, and the next start watches them again; `--agents` ends them all (`docs/csharp/sindri-launcher.md`, "Stop ends the session"). | 0; 1 when it isn't running (`SND-API-001`), or when Sindri stopped but an agent session that the stop had to end still runs or couldn't be checked (the line names it); 2 on any other error (e.g. the API refused this caller `SND-AUTH-002`, it didn't answer in time `SND-API-002`, the stop couldn't be recorded, or `control.json` couldn't be removed (the process still stops) `SND-LEDGER-002`, the dev server couldn't be stopped `SND-CLI-002`, answered an error without a code `SND-API-004`, or failed inside `SND-API-005`) |
 | `sindri restart [--wait] [--timeout D]` | Restarts serve on the installed build (first-run spec decision 11). It sends `POST /sindri/restart`, takes the old pid from the 202 answer, and waits up to 30 s for that pid to exit and the port to go quiet. Then it starts serve. With runs open it prints `SND-SETUP-009` and names each one. An agent session that a stop keeps (it runs outside a sandbox, and `launch.keepOnStop` is not false) is not open: the restart goes on and the session keeps running. A session that a stop ends is open, and its line says why. A workflow run is open in every step, also in one whose agent session a stop keeps. `--wait` reads `GET /sindri/runs/open` every 5 s until the runs open at the call have ended, then asks again; it names a run that started meanwhile and waits for it too, until `--timeout` (`90s`, `30m`, `2h`; default `30m`). An installed build without `build-info` is `SND-SETUP-011` | 0 the new serve answers; 1 runs open, the timeout passed, or serve didn't come back (`SND-SETUP-012`); 2 refused (`SND-SETUP-011`) or a bad flag (`SND-CLI-001`) |
 | `sindri views rebuild [--no-start]` | Asks the running control plane to replay the ledger into `views.db` (the fix when the views stall; API spec `RebuildViews`): starts the control plane first unless `--no-start`, prints `views rebuild requested (sequence N)` and does not wait for the replay (watch `sindri status`) | 0 accepted; 1 when it isn't running and wasn't started (`SND-API-001`); 2 on any other error (e.g. the API refused this caller `SND-AUTH-002`; no lease `SND-LEASE-002`; the request couldn't be recorded `SND-LEDGER-002`; no answer in time `SND-API-002`, an API error without a code `SND-API-004` or from inside `SND-API-005`) |
 | `sindri queue [--json] [--no-start]` | API P3: the queue as groups (`waitingOnYou`, `withYou`, `running`, `queued`), one line per item (`ITM-…  <title>  [<repo>]  <state>  since <UTC time>`) or the group's empty sentence; `--json` is the response body as received. A client of `GET /queue`; starts the control plane first unless `--no-start` (never from an agent session) | 0; 1 while the views rebuild or stall (`asOf.rebuilding` or `asOf.stalled`: the rows may be partial) or when it isn't running (`SND-API-001`); 2 on any other error |
@@ -790,6 +790,24 @@ Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skil
 - **Stage.** `IProposalStore.Stage` is the write the stage step calls after a gate run. It updates the row only while it still has the state, attempts and `updated_at` the gate read, so a hold or reject that landed in between wins: the call returns `StageResult(Applied: false, <current row>)` and writes nothing. Only a proposed row, or a held one with attempts left (`ProposalStates.CanStage`), may be staged; anything else is `SND-CLI-003`.
 - **CLI.** `sindri proposals [--state S]`, `sindri proposal show <id>`, `sindri proposal reject <id>` and `sindri proposal release <id>`, each with `--json`. The reads never start the control plane; reject and release may. A proposal's text is model output over transcript text: it is escaped always and fenced as untrusted when stdout isn't a terminal, with `--json` too (override with `--fence` or `--no-fence`; a session gets the fence whatever it passes). Exit 0 ok, 1 not running, 2 refused or invalid.
 
+## Standing instructions
+
+You write a text of up to 4,000 characters for every agent: `instructions/all.txt` under Sindri's home.
+
+Sindri adds it after its own words.
+
+| Who | Gets |
+|---|---|
+| The Mate | the general text, at its next start |
+| A workflow step | the general text |
+| A workflow step that runs a skill | nothing: its one line would hand the text to the skill as arguments |
+
+A board's text is `instructions/board-<id>.txt`. No agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
+
+A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do. What Sindri itself says to the agent wins over it.
+
+A text file that can't be read, or that holds more than 4,000 characters, fails the start and names the folder.
+
 ## Daily digest
 
 Issue 5255. The digest is one summary a day of what failed, what recovered and what still needs an answer. It is off until the profile sets `digest.enabled: true` ([profile keys](sindri-profile.md#digest)). It stays on this machine.
@@ -1302,6 +1320,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-GRAPH-144` | The workflow was archived, paused, or replaced by another revision, or the run/node attempt changed; nothing was delivered and prior evidence was preserved (409; issue 5252) |
 | `SND-GRAPH-145` | Another client already claimed (`workflow.resume.requested`) or answered (`workflow.answered`) this question version; zero duplicate continuation (409; issue 5252) |
 | `SND-GRAPH-146` | Exact-once workflow resume is turned off via `AW_SINDRI_NO_WORKFLOW_RESUME=1`; existing cards, decisions and history are untouched (503; issue 5252) |
+| `SND-GRAPH-147` | A `workflow_call` gave a `requestId` that already started a run of another workflow or with other inputs; nothing was started (409; issue 6774) |
+| `SND-GRAPH-148` | The `inputs` of a `workflow_call` are not what the workflow's `manual` step declares; the message names the wrong or missing ones and the allowed ones (400; issue 6774) |
+| `SND-GRAPH-149` | A `workflow_call` found its `one-per-workflow` workflow busy; nothing was started and the same `requestId` may try again (409; issue 6774) |
 
 ### Workflow errors (`WorkflowErrors`)
 
@@ -1539,20 +1560,23 @@ first press only accepts the new destination.
 
 ## Waking a card's agent
 
-`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
+`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
 `POST /sindri/agents/wake` send text to the agent that runs for a card, a workflow step's agent too. The agent gets the text now or when its turn ends.
 The command prints `delivered` or `queued` with the card and the request id. The contract is `docs/teams/linux/seams.md`, section 1.
 
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
 - `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing.
-- When the card's agent has ended, a wake starts its conversation again and prints `resumed`. This works for a Claude Code session that ended
-  by exit, by a limit, or because Sindri ended it as idle: a session the card links, or the last workflow step's agent once the card's runs are over.
-  The step's agent goes on in the step's worktree, as a session of the card, and the finished run stays as it is. It can't go on when that worktree was removed.
-- An idle one is stopped first, with its processes. Sindri refuses with `SND-WAKE-001` and keeps the message when a terminal has that session open.
-  A message sent after an idle end and before the run closes prints `queued`, and Sindri resumes the agent once the run is closed.
+- A card that never had an agent gets one: Claude Code, in a worktree of its own, with the card and your text as its first message. Two calls at the same moment start one agent.
+- A card whose agent ended (exit, ended by a person, its limit, a stop by Sindri, as idle, or a loss that a later scan confirms) resumes the same conversation. When that conversation is gone, a new agent starts. While the resume starts, the card reads `starting`.
+- The last workflow step's agent goes on once the card's runs are over, in the step's worktree, as a session of the card. The finished run stays as it is. It can't go on when that worktree was removed.
+- An agent that ended as idle is stopped first, with its processes. Sindri refuses with `SND-WAKE-001` and keeps the message when a terminal has that session open.
+- A message sent after an idle end and before the run closes prints `queued`, and Sindri resumes the agent once the run is closed.
 - An agent that a wake resumed ends again when it is idle and no terminal is open on it, and its session is stopped.
-- A card with no agent that can go on is refused with `SND-WAKE-099`, and nothing is sent. Sindri does not start a new agent for a wake yet.
+- A text in the first message of an agent that starts is not taken back.
+- Sindri refuses with `SND-WAKE-017` when neither the card, its board nor the call names a repo of this computer, and with `SND-WAKE-009` when Claude Code is not installed or signed in.
+- A card with a pull request or a branch: a new agent is told to check it out first. `--repo` names the repo for a card that names none.
+- `--text` is required on the command line. The app and `POST /sindri/agents/wake` may leave the text empty, which only starts or resumes the agent.
 
 Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, look at the agent's terminal. Then the
 owner runs `sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.

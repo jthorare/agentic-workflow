@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, CardOldSession old, TimeProvider clock)
+internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
 {
     private const string Agent = "claude-code";
 
@@ -31,28 +32,81 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var own = Own(card, listed.Value, runs.Value);
-        return own is null ? await new CardStepResume(views).Find(card, cancellationToken).ConfigureAwait(false) : Results.Success<CardConversation?>(own);
+        var own = await Own(card, listed.Value, runs.Value, cancellationToken).ConfigureAwait(false);
+        return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, cancellationToken).ConfigureAwait(false);
     }
 
     // the agent the card links itself, never a workflow step's
-    private static CardConversation? Own(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs)
+    private async ValueTask<Result<CardConversation?>> Own(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs, CancellationToken cancellationToken)
     {
         // why: a run that is open may start its next step at any moment; what waits beside it goes to the card's Mate, which is not built
         if (runs.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
         {
-            return null;
+            return Results.Success<CardConversation?>(value: null);
         }
 
         var links = CardSessionLinks.Of(card);
         var last = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
         if (last is null || !string.IsNullOrEmpty(last.Step.Run))
         {
-            return null;   // the card names no agent Sindri started, or a workflow step's
+            return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started, or a workflow step's
         }
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
-        return links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id]))) ? Proven(last) : null;
+        var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
+        var ours = halfway.IsError ? halfway.Error : await AllAsked(links.Where(id => !halfway.Value.Contains(id) && !launches.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
+        return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last) : null);
+    }
+
+    // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
+    private async ValueTask<Result<IReadOnlySet<string>>> Halfway(BoardCardId card, LaunchRow last, CancellationToken cancellationToken)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var next = await Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsSuccess)
+        {
+            _ = names.Add(LaunchSessionName.For(next.Value.Launch));
+        }
+        else if (!CardAgentStarts.Lost(next.Error))
+        {
+            return next.Error;
+        }
+
+        for (var attempt = 0; ; attempt++)
+        {
+            var first = CardFirstLook.Id(card, attempt);
+            var asked = await ledger.ByKey(Key(first), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError)
+            {
+                return asked.Error;
+            }
+
+            if (asked.Value is null)
+            {
+                _ = names.Add(LaunchSessionName.For(first));
+                return names;
+            }
+        }
+    }
+
+    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
+    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                return false;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
+            {
+                return asked.IsError ? asked.Error : false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -83,27 +137,34 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
-    /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether a resume a message was kept for was never asked for: the message names the launch to ask for, or the ended one it continues.
+    /// </summary>
+    internal async ValueTask<Result<bool>> Unasked(LaunchId launch, CancellationToken cancellationToken)
     {
-        if (held.Current is not { } grant)
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
+        if (row.IsError)
         {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+            return row.Error;
         }
 
-        // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
-        using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
-        var already = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-        if (already.IsError || already.Value is not null)
+        if (row.Value is not { } ended)
         {
-            return already.IsError ? already.Error : Unit.Value;   // a wake and the delivery pass can want the same session at once
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            return asked.IsError ? asked.Error : asked.Value is null;
         }
 
-        return await Ask(last, launch, grant, cancellationToken).ConfigureAwait(false);
+        if (!ended.StartedProcess || ended.Live)
+        {
+            return false;
+        }
+
+        var next = await Next(ended, cancellationToken).ConfigureAwait(false);
+        return next.IsSuccess && !next.Value.Asked;
     }
 
-    // why: in the launcher's turn, so nothing starts between the look at the item's sessions and the request
-    private async ValueTask<Result<Unit>> Ask(LaunchRow last, LaunchId launch, LeaseGrant grant, CancellationToken cancellationToken)
+    /// <summary>Refuses while another session of this agent starts or works on the item of the ended one.</summary>
+    internal async ValueTask<Result<Unit>> Free(LaunchRow last, bool hasText, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -112,15 +173,54 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var ofItem = listed.Value.Where(l => l.Item == last.Item).ToList();
-        if (ofItem.Exists(l => LaunchRules.InFlight(l, clock.GetUtcNow()) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null)
+        return ofItem.Exists(l => LaunchRules.InFlight(l, old.Proof.Now) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null
+            ? SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it" + (hasText
+                ? ". Your message is kept (fix: write in that session, or take the message back)"
+                : " (fix: write in that session)"))
+            : Unit.Value;
+    }
+
+    /// <summary>Asks the launcher for the session.</summary>
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, CancellationToken cancellationToken)
+    {
+        if (held.Current is not { } grant)
         {
-            return SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it. Your message is kept (fix: write in that session, or take the message back)");
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
+        // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
+        using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
+        var launch = next.Id;
+        var already = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        if (already.IsError || already.Value is not null)
+        {
+            return already.IsError ? already.Error : Unit.Value;   // a wake and the delivery pass can want the same session at once
+        }
+
+        return await Ask(card, last, next, grant, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: in the launcher's turn, so nothing starts between the look at the item's sessions and the request
+    private async ValueTask<Result<Unit>> Ask(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var launch = next.Id;
+        var free = await Free(last, next.HasText, cancellationToken).ConfigureAwait(false);
+        if (free.IsError)
+        {
+            return free.Error;
         }
 
         var cleared = await old.End(last, cancellationToken).ConfigureAwait(false);
         if (cleared.IsError)
         {
             return cleared.Error;
+        }
+
+        // why: the card shows the sessions it links, and the new one is the card's agent now
+        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(launch)), cancellationToken).ConfigureAwait(false);
+        if (linked.IsError)
+        {
+            return linked.Error;
         }
 
         var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id };
@@ -147,11 +247,11 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         return found.Value is { Gone: { Ended.Reason: SessionEndReason.Idle } last } conversation && waiting.Any(w => string.Equals(w.Launch, conversation.Seen, StringComparison.Ordinal))
-            ? await Once(last, cancellationToken).ConfigureAwait(false)
+            ? await Once(card.Card.Id, last, cancellationToken).ConfigureAwait(false)
             : Unit.Value;
     }
 
-    private async ValueTask<Result<Unit>> Once(LaunchRow last, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Once(BoardCardId card, LaunchRow last, CancellationToken cancellationToken)
     {
         var next = await Next(last, cancellationToken).ConfigureAwait(false);
         if (next.IsError || next.Value.Asked || next.Value.Launch != Id(last.Id, 0))
@@ -159,15 +259,15 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return next.IsError && next.Error.Code != SindriErrors.LaunchNoSession.Code ? next.Error : Unit.Value;
         }
 
-        var started = await Start(last, next.Value.Launch, cancellationToken).ConfigureAwait(false);
+        var started = await Start(card, last, (next.Value.Launch, HasText: true), cancellationToken).ConfigureAwait(false);
         return started.IsError && started.Error.Code != SindriErrors.WakeAgentUnreachable.Code ? started.Error : Unit.Value;
     }
 
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
-    private static CardConversation? Proven(LaunchRow last)
+    private CardConversation? Proven(LaunchRow last)
     {
-        if (last.Live || last.Ended is not { Reason: SessionEndReason.Exit or SessionEndReason.Limit or SessionEndReason.Idle })
+        if (!old.Proof.Over(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

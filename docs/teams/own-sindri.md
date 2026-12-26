@@ -1,73 +1,46 @@
-# The team's own Sindri
+# The checkout and the Sindri we use
 
-Each team builds and runs its own Sindri, on all three computers. It has its own home, ports, state folder and terminals. The owner's Sindri stays on the build that the owner picks, and no team starts, stops or changes it.
+**Each team works from the owner's checkout and uses the installed Sindri** (owner decision, 2026-12-25). There is no clone for a team and no second Sindri for daily work. So a team sees what the owner sees, and a fault that would hit the owner hits the team first.
 
-**Never run these on a team's computer:** plain `sindri`, `scripts/install-cs.sh` without an option, `scripts/install-cs.sh --link`, or `./setup.sh`. The first one opens the owner's Sindri. Each of the others switches the owner's build. Only the owner runs `./setup.sh`, on a computer that never had the toolkit.
+The order of the work is in [One flow](https://github.com/jthorare/agentic-workflow/issues/6774). For priorities, reports and what counts as done, that issue wins over the pages in this folder.
 
-In the commands, write your team for `<team>`: `linux`, `mac` or `work`.
+## The checkout
 
-## Build
+The checkout is the folder in which the owner starts your session. Its main folder is the owner's:
 
-In the main folder of your clone, on the newest main. If that doesn't build, run `git checkout --detach origin/main-builds` first, and go back afterwards. Stop the team's Sindri first, if one runs.
+- It stays on the branch `main`. Bring it up to date with `git pull --ff-only`. If git refuses, change nothing and tell the owner.
+- Edit, build and commit nothing in it. Never stash, clean or delete a file there: the untracked files are the owner's.
+- **Each helper works in a worktree of this checkout**, made with `sindri worktree create <branch> --base <remote>/main --json`, which prints the path.
 
-```bash
-"$HOME/.agentic-workflow/bin-r1b/heavy" --expensive \
-  env AW_STATE_DIR="$HOME/.agentic-workflow/sindri-team-build" AW_SINDRI_HOME="$HOME/.agentic-workflow/sindri-team" \
-  scripts/install-cs.sh --publish
-```
+## The installed Sindri
 
-- `heavy` waits until no other big build runs on this computer. The script can't find it by itself, because it looks in its own folder. If that file is missing, use `scripts/heavy.sh`.
-- **Set `AW_STATE_DIR` behind `env` in this command, and nowhere else.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that runs in the home of `AW_SINDRI_HOME`. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
-- **Never export these variables in your session.** Hooks read some of them too.
+It is the one that plain `sindri` opens, on port 7410 with its home in `~/.agentic-workflow/sindri-app`. Its board for this repo is the team's board.
 
-## Start
+- **Do daily work in the app, with real clicks.** `aw-ui-driver` counts. The command line, MCP and the API don't count as use.
+- The app is signed in as the owner. So the history names the owner for what a team clicks. **A click by an agent is never the owner's yes** for a merge that asks, money, keys, a security rule or a deletion.
+- Touch only the board, cards, workflows and agents of this repo. Leave every other board, repo, connection and setting as it is.
+- On the work computer the same Sindri holds the owner's private work. Pictures and recordings show this repo's board only, and the check of [work/start.md](work/start.md) comes before each post.
 
-The last lines of the build name its folder, under `~/.agentic-workflow/sindri-team-build/bin/cs/`. After each build, write this small file. It leads every command to the team's Sindri and never to the owner's:
+## Bring it up to date
 
-```bash
-mkdir -p "$HOME/.agentic-workflow/teams/<team>"
-cat > "$HOME/.agentic-workflow/teams/<team>/sindri" <<'END'
-#!/usr/bin/env bash
-B="$HOME/.agentic-workflow/sindri-team-build/bin/cs/<build>"
-export DOTNET_ROOT="<the folder of dotnet, often $HOME/.dotnet>"
-export AW_SINDRI_HOME="$HOME/.agentic-workflow/sindri-team" AW_SINDRI_PORT=7491 AW_SINDRI_REMOTE_PORT=7492
-export AW_TOOLKIT="$HOME/sindri-<team>" AW_SINDRI_APP_NO_MCP=1
-export AW_SINDRI_JUDGE="$B/judge" AW_PACKETS_BIN="$B/aw-packets" AW_UI_EVIDENCE_BIN="$B/ui-evidence"
-export GIT_CONFIG_GLOBAL="$HOME/.agentic-workflow/teams/<team>/gitconfig"
-unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
-exec "$B/sindri" "$@"
-END
-chmod 700 "$HOME/.agentic-workflow/teams/<team>/sindri"
-F="$HOME/.agentic-workflow/teams/<team>/gitconfig"
-git config --file "$F" user.name jthorare
-git config --file "$F" user.email 60298547+jthorare@users.noreply.github.com
-git config --file "$F" commit.gpgsign false
-git config --file "$F" tag.gpgsign false
-git config --file "$F" credential.https://github.com.helper '!gh auth git-credential'
-```
+Only the team's lead does it, and only to a version that State of main calls `good`. One exception: when linux is gone, [work/start.md](work/start.md) ("What to build, in this order") says what takes its place.
 
-- **Every `sindri` command of the team goes through this file**, also `status`, `stop` and those of your helpers. Without an argument it starts Sindri and opens the app. With `--headless` it opens no app.
-- `AW_TOOLKIT` gives the team's Sindri the skills and scripts of your clone.
-- `AW_SINDRI_APP_NO_MCP=1` keeps it from registering itself in the owner's agents. It may still mark a worktree of a step as trusted in Claude Code's settings.
-- `GIT_CONFIG_GLOBAL` names the team's own git settings. Sindri takes the author of its commits from the global settings and not from the clone, so without this line they would carry the owner's address.
-- Its terminals have a server of their own, because Sindri names that server after its home.
-- After a start, `~/.agentic-workflow/sindri-team/control.json` names port 7491. If it doesn't, stop and look at the file above.
+1. Look for running agents and open runs. Wait for them, or choose another time. Never end an agent of the owner.
+2. In a clean worktree at the tag, run `scripts/install-cs.sh --publish`. It switches nothing yet, and it takes the build lock by itself.
+3. When the new version adds a ledger migration, there is no way back. Run `sindri stop`, then copy `ledger.db` and `views.db` to a folder that only you can read.
+4. In the same worktree, run `scripts/install-cs.sh --link`, then `sindri restart --wait`. If you stopped it in step 3, run `sindri --headless` instead.
+5. Open the app, look at the board, and run `sindri doctor`. Post the `commit=` line of `~/.agentic-workflow/bin/cs/current/build-info`.
 
-For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from a worktree, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Put them into a copy of that file, in place of its last line. Without its lines Sindri would use the owner's home, tools and git settings. Steps with C# code don't run that way.
+A start that fails is the first thing to repair. Never run `./setup.sh` without the owner's yes.
 
-## The first time: repo, GitHub and board
+## When a scratch Sindri is right
 
-```bash
-S="$HOME/.agentic-workflow/teams/<team>/sindri"
-"$S" profile init
-"$S" --headless
-"$S" repo add "$HOME/sindri-<team>" --name agentic-workflow
-curl -sS -X POST http://127.0.0.1:7491/sindri/setup/accounts/github \
-  -H 'Content-Type: application/json' -H 'X-Sindri-Caller: session' -d '{}'
-"$S" connection show github:gh
-"$S" board list
-```
+Use one for a change that isn't on main yet, and for a test that stops Sindri, breaks data or tries a migration. Give it a home and a port of its own, with `AW_SINDRI_HOME` and `AW_SINDRI_PORT`, and remove it afterwards. What it shows is a test. It doesn't tick a box in One flow.
 
-The `curl` line connects GitHub with the `gh` login of this computer. It answers `"state":"connected"`. It stores the command that reads the token and never the token. `board list` makes the team's board for this repo when it is missing, and shows its id.
+## Coming from a clone
 
-On linux and mac, run this too, because those computers have only Claude: `"$S" profile set workflow.agent.switchOnLimit off`.
+The clones `~/sindri-<team>` and the second Sindri in `~/.agentic-workflow/sindri-team` are no longer used.
+
+1. Push every branch of the clone. Move no worktree by hand: start again from the pushed branch.
+2. When the installed Sindri names the clone as its repo, add the checkout in the app. First try on a copy of its home that the board keeps its cards and that the workflows find the repo. Carry the repo's sandbox setting over, because it hangs on the repo's name.
+3. Stop the second Sindri. Delete neither it nor the clone. The owner decides that later.

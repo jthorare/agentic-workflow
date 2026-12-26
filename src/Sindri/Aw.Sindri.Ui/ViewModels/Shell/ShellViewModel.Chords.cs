@@ -67,6 +67,7 @@ internal sealed partial class ShellViewModel
         "T" => OpenTodoChord(),   // G T: Home with focus on the Todo panel (todo spec §3.3)
         "B" => OpenBoard(),       // G B: Work on the board (boards spec PR 4); nothing with the board hub's flag off
         "L" => OpenWall(),        // G L: Work on the live Wall (boards spec PR 12); keeps G U on Setup
+        "U" => OpenSetup(),       // G U: Settings at the setup checklist
         _ => null,
     };
 
@@ -141,7 +142,6 @@ internal sealed partial class ShellViewModel
         "M" => (PageId.Memory, HomeFilter.All),
         "W" => (PageId.Workflows, HomeFilter.All),
         "R" => (PageId.Resources, HomeFilter.All),
-        "U" => (PageId.Settings, HomeFilter.All),   // Settings, at the setup checklist (ShowPage reveals it)
         _ => null,
     };
 

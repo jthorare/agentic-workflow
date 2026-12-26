@@ -15,4 +15,16 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     /// <summary>The ended launch whose conversation this one continues (a wake of a card, issue 6030), or null: the item's newest one then.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
+
+    /// <summary>What the new session is told first, after the item seed (the first agent of a card, issue 6086), or null. Redacted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Say { get; init; }
+
+    /// <summary>The instructions of a card's first agent, said before <see cref="Say"/>, or null. Redacted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Brief { get; init; }
+
+    /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Carries { get; init; }
 }

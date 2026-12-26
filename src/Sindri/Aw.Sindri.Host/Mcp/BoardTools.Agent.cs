@@ -18,14 +18,15 @@ internal static partial class BoardTools
     private static Tool AgentWakeTool { get; } = new()
     {
         Name = AgentWake,
-        Description = "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. It never starts a second agent. A card where no agent runs is refused with SND-WAKE-099 and nothing is sent: starting or resuming one is not built yet.",
+        Description = "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. A card with no agent gets one ('started') and an ended agent goes on ('resumed') when you may start it; else the refusal says why. It never starts a second agent beside one.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
             ["pull"] = ContextTools.Property("string", "owner/name#42, in place of card"),
-            ["text"] = ContextTools.Property("string", "What the agent is told, 1 to 4000 characters"),
+            ["text"] = ContextTools.Property("string", "What the agent is told, up to 4000 characters; left out to only start or resume it"),
+            ["repo"] = ContextTools.Property("string", "A repo's name or owner/name, for a card that names none (SND-WAKE-017)"),
             ["requestId"] = ContextTools.Property("string", "Optional lower-case UUID; repeat it to learn what became of a send"),
-        }, required: ["text"]),
+        }),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };
 
@@ -39,18 +40,19 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallAgentWake(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(AgentWake, arguments, "card", "pull", "text", "requestId");
+        var refused = McpArguments.Only(AgentWake, arguments, "card", "pull", "text", "requestId", "repo");
+        var repo = McpArguments.OptionalString(AgentWake, arguments, "repo");
         var card = McpArguments.OptionalString(AgentWake, arguments, "card");
         var pull = McpArguments.OptionalString(AgentWake, arguments, "pull");
-        var text = McpArguments.RequiredString(AgentWake, arguments, "text", "The checks are red, look at them");
+        var text = McpArguments.OptionalString(AgentWake, arguments, "text");
         var requestId = McpArguments.OptionalString(AgentWake, arguments, "requestId");
-        if ((refused ?? McpArguments.Failed(card) ?? McpArguments.Failed(pull) ?? McpArguments.Failed(text) ?? McpArguments.Failed(requestId)) is { } error)
+        if ((refused ?? McpArguments.Failed(card) ?? McpArguments.Failed(pull) ?? McpArguments.Failed(text) ?? McpArguments.Failed(requestId) ?? McpArguments.Failed(repo)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
         var sent = await services.GetRequiredService<IService<WakeCardAgentRequest, WakeCardAgentResponse>>()
-            .Handle(new WakeCardAgentRequest(requestId.Value ?? Guid.NewGuid().ToString("D"), "mate", text.Value, card.Value, pull.Value), ct).ConfigureAwait(false);
+            .Handle(new WakeCardAgentRequest(requestId.Value ?? Guid.NewGuid().ToString("D"), "mate", text.Value ?? string.Empty, card.Value, pull.Value) { Repo = repo.Value }, ct).ConfigureAwait(false);
         return McpResults.From(services, sent, static r => $"{r.Outcome} {r.Card.Value}", FencePlan.BoardCard);
     }
 
