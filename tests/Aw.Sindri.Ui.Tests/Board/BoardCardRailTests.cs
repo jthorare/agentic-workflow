@@ -1,0 +1,293 @@
+using System.Net;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>Every stored card opens on its terminal: Start where no agent ran, the last screen with Resume where one ended (issue 6774, F8).</summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class BoardCardRailTests
+{
+    private const string Session = "ses_0";
+    private const string Ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
+    private const string Screen = """{"t":"frame","seq":1,"rows":["$ claude","All tests pass.","> "],"cursor":{"x":2,"y":2},"w":60,"h":3,"alt":0,"inMode":0,"dead":0,"back":0,"hist":0}""";
+    private const string Dead = """{"t":"frame","seq":2,"rows":["$ claude","All tests pass.","> "],"cursor":{"x":2,"y":2},"w":60,"h":3,"alt":0,"inMode":0,"dead":1,"back":0,"hist":0}""";
+
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+    private readonly FakeTerminalConnector _connector = new() { Script = [Ready, Screen], StaysOpen = true };
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static BoardCardView Fresh => BoardSamples.Card("crd_1", "To Do", "Plan the route");
+
+    private static BoardCardView Running => BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1);
+
+    private static BoardCardView Over => BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+
+    [Fact]
+    public Task A_card_without_an_agent_opens_on_the_terminal_tab() => OnRail(Fresh, "rail-never-started", static (hub, panel, _) =>
+    {
+        Assert.Equal((true, true, false), (hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.True(Named<Button>(panel, "DetailPropertiesTabButton").IsEffectivelyVisible);
+        Assert.False(Named<ScrollViewer>(panel, "DetailPropertiesSection").IsEffectivelyVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_card_without_an_agent_offers_start_in_the_rail() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var start = Named<Button>(panel, "DetailRailButton");
+        Assert.Equal((true, Labels.RailStart), (start.IsEffectivelyVisible, (string?)start.Content));
+        Assert.Single(Buttons(panel, Labels.RailStart));
+
+        Press(start);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        var sent = Assert.Single(_server.Woken);
+        Assert.Equal(("crd_1", "owner", (string?)null), (sent.Card, sent.Source, sent.Repo));
+    });
+
+    [Fact]
+    public Task No_reply_box_shows_on_a_card_without_an_agent() => OnRail(Fresh, frame: null, static (hub, panel, _) =>
+    {
+        Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task No_box_shows_under_the_terminal() => OnRail(Running, frame: null, static (_, panel, _) =>
+    {
+        Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
+        Assert.False(Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible);
+        Assert.False(Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task An_ended_card_keeps_its_last_screen_and_offers_resume() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+
+        Assert.True(panel.ChatTerminal.IsEffectivelyVisible);
+        Assert.NotEmpty(hub.DetailTerminal.Rows);
+        Assert.Equal((true, Labels.RailResume), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, (string?)Named<Button>(panel, "DetailRailButton", "DetailRailBar").Content));
+        Assert.False(Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible);
+        FrameFile.Save(window, "rail-ended");
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Resume_attaches_the_rail_to_the_same_conversation(bool byEnter) => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _connector.Script = [Ready, Screen];
+        Answer("resumed", Session);
+
+        if (byEnter)
+        {
+            _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        }
+        else
+        {
+            Press(Named<Button>(panel, "DetailRailButton", "DetailRailBar"));
+        }
+
+        await Until(window, () => _connector.Connected.Count == 2);
+
+        Assert.Equal(_connector.Connected[0], _connector.Connected[1]);
+        Assert.False(Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Two_presses_resume_once() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        var held = new TaskCompletionSource<Result<CardWakeResult>>();
+        _server.Wake = _ => held.Task;
+        var button = Named<Button>(panel, "DetailRailButton", "DetailRailBar");
+        var (words, width) = ((string?)button.Content, button.Bounds.Width);
+
+        Press(button);
+        Settle(window);
+        Press(button);
+        Settle(window);
+
+        Assert.Equal((words, width, false), ((string?)button.Content, button.Bounds.Width, button.IsEffectivelyEnabled));
+        Assert.Single(_server.Woken);
+        held.SetResult(new CardWakeResult(_server.Woken[0].RequestId, "resumed", Session: Session));
+    });
+
+    [Fact]
+    public Task The_rail_takes_typing_right_after_a_resume() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _connector.Script = [Ready, Screen];
+        Answer("resumed", Session);
+        var sent = _connector.Sent.Count;
+
+        Press(Named<Button>(panel, "DetailRailButton", "DetailRailBar"));
+        await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+        window.KeyTextInput("q");
+        await Until(window, () => _connector.Sent.Skip(sent).Any(static m => m.Contains("\"q\"", StringComparison.Ordinal)));
+
+        Assert.Contains(_connector.Sent.Skip(sent), static m => m.Contains("\"q\"", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task Closing_and_opening_the_card_keeps_the_session() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        Settle(window);
+        hub.SelectCard(card);
+        await Until(window, () => _connector.Connected.Count == 2);
+
+        Assert.Equal(_connector.Connected[0], _connector.Connected[1]);
+        Assert.Empty(_server.Woken);
+    });
+
+    [Fact]
+    public Task An_ended_card_opened_again_still_shows_its_last_screen() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        var card = hub.SelectedCard!;
+        hub.CloseDetail();
+        Settle(window);
+
+        hub.SelectCard(card);
+        Settle(window);
+
+        Assert.Equal((true, 1), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, _connector.Connected.Count));
+    });
+
+    [Fact]
+    public Task A_card_whose_agent_ended_before_the_app_opened_offers_resume() => OnRail(
+        Over,
+        "rail-ended-empty",
+        static (_, panel, _) =>
+        {
+            Assert.True(Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
+            Assert.Equal(Labels.RailResume, (string?)Named<Button>(panel, "DetailRailButton").Content);
+            return Task.CompletedTask;
+        },
+        new CardAgentSeatView(State: "ended", Resumable: true));
+
+    [Fact]
+    public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-017", ErrorKind.Conflict, "The card has no repository"));
+
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => Named<ComboBox>(panel, "DetailRailRepo").IsEffectivelyVisible);
+        FrameFile.Save(window, "rail-refused-repo");
+        Named<ComboBox>(panel, "DetailRailRepo").SelectedItem = "basecamp";
+        _server.Wake = null;
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _server.Woken.Count == 2);
+
+        Assert.Equal("basecamp", _server.Woken[1].Repo);
+    });
+
+    private void Answer(string outcome, string session) =>
+        _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: session));
+
+    private static RouteAnswer SetupWithRepos(params string[] repos) => new(
+        HttpStatusCode.OK,
+        Encoding.UTF8.GetString(AwJson.Serialize(
+            new SetupView([new SetupStepView("repo", "Add your repo", "done", "Added.", Detail: null, Error: null, Action: null, Progress: null, [.. repos.Select(static r => new SetupItemView(r, "done", Detail: null))])]),
+            SindriApiClient.Json)));
+
+    private async Task EndAgent(BoardHubViewModel hub, Window window)
+    {
+        await Until(window, () => hub.DetailTerminal.Rows.Count > 0);
+        _server.SeedBoards(BoardSamples.Board([Over], [], leftBehind: 0, BoardSamples.Github));
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(State: "ended", Resumable: true));
+        hub.DetailTerminal.SessionEnded();
+        await hub.Refresh(_url, Token);
+        await hub.LoadReplies(Token);
+        Settle(window);
+    }
+
+    private async Task OnRail(BoardCardView card, string? frame, Func<BoardHubViewModel, BoardCardDetailPanel, Window, Task> body, CardAgentSeatView? seat = null) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardRailTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
+            _server.CardReplies = new CardReplyDetailView(Agent: seat);
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), _connector);
+            await hub.Refresh(_url, Token);
+            var panel = new BoardCardDetailPanel { DataContext = hub };
+            var window = new Window { Content = panel, Width = 520, Height = 720 };
+            try
+            {
+                window.Show();
+                hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                await hub.LoadReplies(Token);
+                await Task.Delay(50, Token);
+                Settle(window);
+                if (frame is not null)
+                {
+                    FrameFile.Save(window, frame);
+                }
+
+                await body(hub, panel, window);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+
+    private static async Task Until(Window window, Func<bool> done)
+    {
+        for (var tries = 0; tries < 100 && !done(); tries++)
+        {
+            await Task.Delay(20, Token);
+            Settle(window);
+        }
+
+        Assert.True(done());
+    }
+
+    private static void Press(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+    private static IEnumerable<Button> Buttons(Control root, string words) =>
+        root.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, words, StringComparison.Ordinal));
+
+    private static T Named<T>(Control root, string name, string? within = null)
+        where T : Control =>
+        (within is null ? root : Named<Control>(root, within)).GetVisualDescendants().OfType<T>()
+            .Where(c => string.Equals(c.Name, name, StringComparison.Ordinal))
+            .OrderByDescending(static c => c.IsEffectivelyVisible).First();
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+}
