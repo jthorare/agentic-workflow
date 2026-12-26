@@ -85,7 +85,8 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         var said = ConfigValues.Text(context.Resolve(reviewer + ".verdict"));
         var seen = Texts(context.Resolve(reviewer + ".read")).ToHashSet(StringComparer.Ordinal);
         var unread = Texts(context.Config["files"]).Where(f => said is null || !seen.Contains(f)).ToList();
-        var whole = unread.Count == 0 && ConfigValues.Text(context.Config["unlisted"]) is null or "0";
+        var unlisted = ConfigValues.Text(context.Config["unlisted"]);
+        var whole = unread.Count == 0 && (unlisted is null || string.Equals(unlisted, "0", StringComparison.Ordinal));
         var verdict = said == "needsChanges" ? said : said == "pass" && whole ? said : CouldNotTell;
         var findings = (context.Resolve(reviewer + ".findings") as JsonArray ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
         return new JsonObject
