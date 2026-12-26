@@ -129,7 +129,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return held ? await Look(detail).ConfigureAwait(false) : await lines.Locked(wake, Look, cancellationToken).ConfigureAwait(false);
     }
 
-    // true when this message ends the pass for its card: it was sent, or it is given up and holds the ones behind it
+    // true when this message ends the pass for its card: its text was sent, or it is given up and holds the ones behind it
     private async ValueTask<Result<bool>> Typed(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
     {
         var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
@@ -144,7 +144,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
-        return sent.IsError ? sent.Error : true;
+        // why: a message with no text typed nothing, so the one behind it goes now
+        return sent.IsError ? sent.Error : wake.Payload.Length > 0;
     }
 
     private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at)
@@ -164,7 +165,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return back.IsError ? back.Error : aimed.Error;
         }
 
-        return await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
+        // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
+        return wake.Payload.Length == 0
+            ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
+            : await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
     }
 
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it

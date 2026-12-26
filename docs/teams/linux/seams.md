@@ -167,7 +167,7 @@ Promises:
 
 ## 2. Read the seat of a card
 
-`GET /sindri/boards/cards/{card}/agent` (MCP `card_agent_get`, `sindri board card agent <card> --json`). A read: it starts nothing. The same object is the field `agent` of `GET /sindri/board-cards/{card}`, so the panel needs no second call.
+`GET /sindri/boards/cards/{card}/agent` (MCP `card_agent_get`, `sindri board card agent <card> --json`). A read: it starts nothing. The same object is the field `agent` of `GET /sindri/board-cards/{card}`, so the panel needs no second call. `agent` is left out when the seat could not be read: a missing `agent` means "unknown", never "no agent", and a client shows it as unknown.
 
 | Field | Values |
 |---|---|

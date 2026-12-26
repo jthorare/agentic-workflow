@@ -251,6 +251,56 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(await Requests(w));
     }
 
+    [Theory]
+    [InlineData(true, "")]
+    [InlineData(true, Typed)]
+    [InlineData(false, "")]
+    [InlineData(false, Typed)]
+    public async Task The_same_id_after_a_stop_starts_what_was_not_asked_for(bool resume, string text)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = resume ? (await EndedOnce(w, first)).Waker : first.Waker();
+        var before = (await Requests(w)).Count;
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await waker.Handle(Wake(Second, text: text), Token));
+        first.Cards.Stops = false;
+
+        var again = await waker.Handle(Wake(Second, text: text), Token);
+
+        var asked = (await Requests(w))[before];
+        Assert.Equal((resume ? "resumed" : "started", asked.Launch.Value), again.IsError ? (again.Error.Code, again.Error.Message) : (again.Value.Outcome, again.Value.Launch));
+        Assert.Equal(before + 1, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_message_with_no_text_is_never_typed_and_holds_nothing_back()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var (waker, _) = await EndedOnce(w, first);
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await waker.Handle(Wake(Second, text: string.Empty), Token));
+        first.Cards.Stops = false;
+        _ = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Running(resumed) with { Mode = LaunchMode.Resume, Sequence = 2 });
+        w.Files.EndTurn(resumed.Launch, w.Slice.Clock.GetUtcNow());
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var typed = w.Terminal.Sent.Count;
+        var state = (await w.Wakes.Find(Second, Token)).Value!.State;
+        var told = await waker.Handle(Wake(Fourth, text: Typed), Token);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal((0, CardWakeState.Delivered), (typed, state));
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(Typed, Assert.Single(w.Terminal.Sent));
+        Assert.Null((await w.Ledger.ByKey($"{EventTypes.BoardCardReplied}:{_card.Value}:{Second}", Token)).Value);
+    }
+
     // what a stop between the two writes leaves behind
     private static async Task LinkOnly(Never first, LaunchId launch) =>
         Assert.True((await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch)), Token)).IsSuccess);
