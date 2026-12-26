@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Testing;
@@ -62,6 +63,8 @@ public sealed class SessionExitTests
 
     private sealed class LateRuns : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         private int _asked;
 
         public ValueTask<Result<string?>> ConversationOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);

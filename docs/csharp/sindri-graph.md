@@ -367,7 +367,7 @@ return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors
 
 `waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
 
-**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card. A card's own agent, started from the card, has none.
+**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card, or is a card's own agent: its first agent, or a resume of its agent by a wake. The `item.open-requested` of that launch names the card (`card`).
 
 #### Ready-made tools (issue 6774)
 
