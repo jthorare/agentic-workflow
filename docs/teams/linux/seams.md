@@ -1,7 +1,7 @@
 # Seams of the linux team
 
 Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
-**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read and the board's session list hold the agents that a card's own session links started.
+**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`. 3 - `repo` also wins over a repo that the card or its board names and that is not on this computer. 4 - the board read and the board's session list hold the agents that a card's own session links started. 5 - a card on the board read has `agentEnded`; left out means unknown, never that the agent runs.
 **New in version 10, for work (a column's skill, issue 6782):** 1 - "The skill of a column": the in-process call, its two ports, the refusals `SND-WAKE-018` and `-019`, the outcome `cancelled`.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
@@ -281,6 +281,8 @@ Promises:
 | anything else that is not built | `ended` or `none` | `none`, `SND-WAKE-099` | `none` | | |
 
 A conversation is lost when its folder is gone, or when Claude Code holds no transcript of it and no turn of it ever ended. An agent closed before its first turn wrote none, for example at the trust question. Sindri does not look for the transcript of a sandboxed launch or of one the T3 host ran, so it resumes that one.
+
+The board read's card has `agentEnded: true` when the board finds that the card's agent ended and can be resumed, so a column says Ended and offers Resume before the card is opened. It uses most of this read's checks and can differ from it; the card's own read is the stronger one. Left out means unknown, never that the agent runs or that it ended; an older server never sends it. It is also left out while the card has an open run or a resume that was just asked for, and for a lost conversation.
 
 A wake of a card with no repo answers `SND-WAKE-017`, whatever the seat reads. `lastTerminal` is null for now: a screen keeps the last picture it drew itself.
 
