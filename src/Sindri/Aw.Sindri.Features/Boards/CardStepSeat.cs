@@ -37,10 +37,15 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
             return detail.IsError ? detail.Error : Results.Success<string?>(value: null);
         }
 
-        var other = await holder.Other((by.Card, by.Run), cancellationToken).ConfigureAwait(false);
-        if (other.IsError || other.Value)
+        if (found.Card.HandsOff)
         {
-            return other.IsError ? other.Error : Results.Success<string?>(CardWaits.Other);
+            return Results.Success<string?>(CardWaits.HandsOff);   // why: hands-off cancels the runs, and a cancel may fail
+        }
+
+        var other = await holder.Other((by.Card, by.Run), cancellationToken).ConfigureAwait(false);
+        if (other.IsError || other.Value is not null)
+        {
+            return other.IsError ? other.Error : Results.Success<string?>(CardWaits.Other(other.Value!));   // why: not null on this branch
         }
 
         var own = await agents.Of(found, cancellationToken).ConfigureAwait(false);

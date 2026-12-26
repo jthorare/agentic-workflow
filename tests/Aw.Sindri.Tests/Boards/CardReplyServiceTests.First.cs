@@ -709,6 +709,9 @@ public sealed partial class CardReplyServiceTests
 
         public InMemoryWorkflowRunStore WorkflowRuns { get; private set; } = null!;
 
+        /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
+        public CardWakeTurns? Turns { get; private set; }
+
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
         public CardOwnAgents Own { get; private set; } = null!;
@@ -769,7 +772,7 @@ public sealed partial class CardReplyServiceTests
                 new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
-            var turns = new CardWakeTurns(slice.Clock);
+            var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns, Views));

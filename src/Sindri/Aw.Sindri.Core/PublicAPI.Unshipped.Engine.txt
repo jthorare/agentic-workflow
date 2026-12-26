@@ -653,8 +653,6 @@ Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Claim(Aw.Sindri.Core.Graph.Ids.Workflo
 Aw.Sindri.Core.Launch.CardWaits
 const Aw.Sindri.Core.Launch.CardWaits.Asking = "Waiting for the card's agent: it asks you something." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Background = "Waiting for the card's agent to finish its background work." -> string!
-const Aw.Sindri.Core.Launch.CardWaits.Held = "Waiting for the card's agent: you hold its terminal." -> string!
-const Aw.Sindri.Core.Launch.CardWaits.Other = "Waiting for the card's agent of another run to finish." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Sentence = "Waiting for the card's agent" -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Starting = "Waiting for the card's agent to finish starting." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Stopping = "Waiting for the card's agent to stop." -> string!
@@ -734,3 +732,14 @@ Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void
+const Aw.Sindri.Core.Launch.CardWaits.Held = "Waiting for the card's agent: a terminal is open on it." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.HandsOff = "Waiting for the card's agent: the card is hands-off." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Unsent = "Waiting for the card's agent: text typed in its terminal is not sent yet." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Unknown = "Waiting for the card's agent: Sindri can't tell yet whether it is working." -> string!
+static Aw.Sindri.Core.Launch.CardWaits.Other(string! workflow) -> string!
+const Aw.Sindri.Core.Graph.Runs.CardBoundRun.LaunchRunField = "launchRun" -> string!
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StartedBy(string? trigger) -> string?
+Aw.Sindri.Core.Sessions.TerminalInputTimes
+Aw.Sindri.Core.Sessions.TerminalInputTimes.TerminalInputTimes(System.TimeProvider! time) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Typed(Aw.Sindri.Core.Sessions.SessionRef session) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef session) -> System.DateTimeOffset?

@@ -24,12 +24,23 @@ public static class CardWaits
     /// <summary>The owner typed in the agent's terminal a short while ago.</summary>
     public const string Typing = Sentence + ": you typed in its terminal in the last 5 minutes.";
 
-    /// <summary>A person holds the agent's terminal.</summary>
-    public const string Held = Sentence + ": you hold its terminal.";
+    /// <summary>A person holds the agent's terminal, or has it open.</summary>
+    public const string Held = Sentence + ": a terminal is open on it.";
+
+    /// <summary>The card is hands-off.</summary>
+    public const string HandsOff = Sentence + ": the card is hands-off.";
+
+    /// <summary>Text typed in the agent's terminal is not sent yet.</summary>
+    public const string Unsent = Sentence + ": text typed in its terminal is not sent yet.";
+
+    /// <summary>Nothing says whether the agent works or rests.</summary>
+    public const string Unknown = Sentence + ": Sindri can't tell yet whether it is working.";
 
     /// <summary>The agent did not stop.</summary>
     public const string Stopping = Sentence + " to stop.";
 
     /// <summary>The agent of another run has the card.</summary>
-    public const string Other = Sentence + " of another run to finish.";
+    /// <param name="workflow">The other run's workflow.</param>
+    /// <returns>The sentence.</returns>
+    public static string Other(string workflow) => $"{Sentence} of the workflow '{workflow}' to finish.";
 }

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     [Fact]
-    public async Task A_text_typed_to_the_agent_keeps_it_until_its_turn_has_begun_however_long_that_takes()
+    public async Task A_text_typed_to_the_agent_keeps_it_for_minutes_while_its_turn_has_not_begun()
     {
         var (w, first, asked) = await Running();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -83,11 +83,44 @@ public sealed partial class CardReplyServiceTests
         var called = await StepSeat(w, first, new FakeLauncher(), sequence: 2,
             trigger: $$"""{"kind":"workflow_call","payload":{"cardId":"crd-1"},"{{field}}":"{{caller.Run.Value}}"}""");
         first.Views.Launches.Clear();
-        first.Views.Launches.Add(Running(asked) with { Step = new LaunchStep { Run = caller.Run.Value }, Sequence = 2 });
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Failed });
+        first.Views.Launches.Add(OfStep(Running(asked)) with { Step = new LaunchStep { Run = caller.Run.Value } });
 
         var claimed = await called.Claim();
 
         Assert.Null(claimed);
+    }
+
+    [Fact]
+    public async Task Text_typed_in_Sindris_terminal_and_not_sent_keeps_the_agent_for_ten_minutes()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var input = new TerminalInputTimes(w.Slice.Clock);
+        var seat = await StepSeat(w, first, launcher, input: input);
+        Rest(w, first, asked.Launch);
+        input.Typed(first.Snapshot.Current!.Sessions[0].Ref);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(9));
+        Scanned(w, first, asked.Launch, attached: 0);
+
+        var within = await seat.Claim();
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(2));
+        Scanned(w, first, asked.Launch, attached: 0);
+        var after = await seat.Claim();
+
+        Assert.Equal((CardWaits.Unsent, null), (within, after));
+        _ = Assert.Single(launcher.Stops);
+    }
+
+    [Fact]
+    public async Task A_step_says_that_Sindri_cant_tell_whether_the_agent_works()
+    {
+        var (w, first, _) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(CardWaits.Unknown, claimed);
     }
 
     private static void Scanned(World w, Never first, LaunchId launch, int attached) => first.Snapshot.Publish(new SessionSnapshot(

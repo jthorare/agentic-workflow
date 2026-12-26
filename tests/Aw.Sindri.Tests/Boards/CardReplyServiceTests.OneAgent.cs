@@ -60,7 +60,7 @@ public sealed partial class CardReplyServiceTests
         Rest(w, first, asked.Launch);
         var free = await seat.Claim();
 
-        Assert.Equal((CardWaits.Turn, null), (busy, free));
+        Assert.Equal((CardWaits.Unknown, null), (busy, free));
         Assert.Equal([asked.Launch], launcher.Stops);
         Assert.Equal(1, await w.Count(EventTypes.BoardCardAgentStopped));
     }
@@ -76,7 +76,7 @@ public sealed partial class CardReplyServiceTests
         w.Slice.Clock.Advance(TimeSpan.FromHours(2));
         var still = await seat.Claim();
 
-        Assert.Equal(CardWaits.Turn, still);
+        Assert.Equal(CardWaits.Unknown, still);
         Assert.Empty(launcher.Stops);
     }
 
@@ -86,7 +86,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData("typed", CardWaits.Typing)]
     [InlineData("message", CardWaits.Text)]
     [InlineData("tool", CardWaits.Turn)]
-    [InlineData("unscanned", CardWaits.Turn)]
+    [InlineData("unscanned", CardWaits.Unknown)]
     public async Task An_ended_turn_is_not_enough_to_stop_the_agent(string what, string waits)
     {
         var (w, first, asked) = await Running();
@@ -168,7 +168,7 @@ public sealed partial class CardReplyServiceTests
         var claims = await Task.WhenAll(one.Claim(), two.Claim());
         var same = await one.Claim(LaunchId.From("LCH-" + new string('6', 32)));
 
-        Assert.Equal([null, CardWaits.Other], claims);
+        Assert.Equal([null, CardWaits.Other("stage-in-review")], claims);
         Assert.Null(same);
     }
 
@@ -317,15 +317,15 @@ public sealed partial class CardReplyServiceTests
             [], [], w.Slice.Clock.GetUtcNow()));
     }
 
-    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true, int sequence = 1, string? trigger = null)
+    private static async Task<StepClaim> StepSeat(World w, Never first, FakeLauncher launcher, string mode = WorkflowRunMode.Live, bool onCard = true, int sequence = 1, string? trigger = null, TerminalInputTimes? input = null)
     {
         var runs = first.WorkflowRuns;
         trigger ??= onCard ? """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""" : """{"kind":"manual"}""";
         var run = new WorkflowRun(WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, sequence), WorkflowId.From("WF-00000000000000000000000000000003"), 1, trigger,
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode);
         var kept = (await runs.Insert(run, Token)).Value;
-        var stop = new CardOwnAgentStop(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, new CardWakeTurns(w.Slice.Clock)), launcher,
-            new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
+        var rest = new CardAgentRest(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, first.Turns!), input ?? new TerminalInputTimes(w.Slice.Clock));
+        var stop = new CardOwnAgentStop(first.Proof, rest, launcher, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
         var seat = new CardStepSeat(runs, first.Gate, first.Cards, first.Own, stop, first.Holder);
         return new StepClaim(seat, kept.Id);
     }

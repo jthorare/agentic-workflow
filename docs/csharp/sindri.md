@@ -1574,11 +1574,12 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - An agent that Sindri ended as idle is not brought back yet: the call is refused with `SND-WAKE-001`. The idle sweep leaves a session outside a workflow step alone.
 - A card with a pull request or a branch: a new agent is told to check it out first. `--repo` names the repo for a card that names none.
 - `--text` is required on the command line. The app and `POST /sindri/agents/wake` may leave the text empty, which only starts or resumes the agent.
-- A workflow step that starts on a card waits for the card's own agent. It never cuts a turn short. It also waits while the agent asks you something,
-  runs background work or has a message to take. The same applies for 5 minutes after you typed in its terminal, and while you hold that terminal.
-  When the agent rests, Sindri stops it, keeps its conversation and writes `board.card.agent.stopped`. The step's node says what the step waits for. You
-  can stop the agent or cancel the run.
-- Two runs on one card don't both have an agent: the second waits for the first.
+- A workflow step that starts on a card waits for the card's own agent, with no time limit. It never cuts a turn short. It also waits while the agent asks
+  you something, runs background work or has a message to take. It waits while a terminal is open on the agent, and for 5 minutes after you sent it a prompt.
+  It waits 10 minutes after a text whose turn has not begun, or one you typed in Sindri's terminal and did not submit. When the agent rests, Sindri stops it, keeps its conversation and writes `board.card.agent.stopped`. The step's
+  node says what the step waits for. You can stop the agent or cancel the run.
+- Two runs on one card don't both have an agent: the second waits for the first and names its workflow. Agents of one run work side by side. A run that a
+  step called or started doesn't wait for the run that started it.
 - A message that the terminal refused 5 times is not sent again. It stays on the card with its text, and it holds back no later message. Take it back and
   send it again.
 

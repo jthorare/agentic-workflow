@@ -1,0 +1,94 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>
+/// Whether a card's agent is at rest, so that a waiting step may end it: never in a turn, never while it asks or is asked something, never while a
+/// person is at its terminal. Whatever can't be told counts as not at rest.
+/// </summary>
+internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILaunchFiles files, ISessionSnapshot snapshot, ISessionMessages messages, TerminalInputTimes input)
+{
+    private static readonly TimeSpan _typed = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _unsent = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _fresh = TimeSpan.FromMinutes(1);
+
+    /// <summary>What the step waits for, or null when the agent rests.</summary>
+    internal async ValueTask<Result<string?>> Busy(BoardCardId card, LaunchRow row, CancellationToken cancellationToken)
+    {
+        if (files.TakenOver(row.Id))
+        {
+            return Results.Success<string?>(CardWaits.Held);
+        }
+
+        if (files.OwnerPromptedAt(row.Id) is { } typed && proof.Now - typed < _typed)
+        {
+            return Results.Success<string?>(CardWaits.Typing);
+        }
+
+        var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
+        {
+            return open.Error;
+        }
+
+        // why: a start with no words is kept too, and nothing of it is ever typed
+        if (open.Value.Any(static w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0)))
+        {
+            return Results.Success<string?>(CardWaits.Text);
+        }
+
+        return Results.Success<string?>(row.Live ? Working(row.Id) : null);
+    }
+
+    // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests
+    private string? Working(LaunchId launch)
+    {
+        if (files.BackgroundRunning(launch))
+        {
+            return CardWaits.Background;
+        }
+
+        var seen = snapshot.Current is { } current && proof.Now - current.ObservedAt <= _fresh ? current.Sessions.FirstOrDefault(s => s.LaunchId == launch) : null;
+        if (files.OwnerWaiting(launch) || seen?.State == SessionState.Asking)
+        {
+            return CardWaits.Asking;
+        }
+
+        return Person(launch, seen) ?? Turn(launch, seen);
+    }
+
+    private string? Person(LaunchId launch, ObservedSession? seen)
+    {
+        if (seen?.Host.Tmux?.AttachedClients > 0)
+        {
+            return CardWaits.Held;
+        }
+
+        var unsent = seen is not null && input.At(seen.Ref) is { } at && at > (files.OwnerPromptedAt(launch) ?? DateTimeOffset.MinValue) && proof.Now - at < _unsent;
+        return unsent ? CardWaits.Unsent : null;
+    }
+
+    private string? Turn(LaunchId launch, ObservedSession? seen)
+    {
+        if (AtRest(launch, seen))
+        {
+            return null;
+        }
+
+        var ended = files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch);
+        var works = seen?.State == SessionState.Running || files.ToolRunning(launch) || (ended is { } at && Typed(launch, at));
+        return works ? CardWaits.Turn : CardWaits.Unknown;
+    }
+
+    private bool AtRest(LaunchId launch, ObservedSession? seen) =>
+        seen is { State: SessionState.Idle, Estimated: false } && !files.ToolRunning(launch) && files.ReportsTurnEnds(launch)
+            && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is { } ended && !Typed(launch, ended);
+
+    // a message typed in after the turn ended starts another one; after a restart the time of the last one is the start, so it counts for a short while only
+    private bool Typed(LaunchId launch, DateTimeOffset ended) => messages.DeliveredAt(launch) is { } at && at >= ended && proof.Now - at < _unsent;
+}
