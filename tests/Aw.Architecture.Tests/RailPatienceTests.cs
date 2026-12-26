@@ -1,11 +1,10 @@
 using System.Reflection;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Architecture.Tests;
 
 /// <summary>The app sees no launch rules, so the two numbers are compared here.</summary>
-[Lane(TestLane.Unit)]
+[Trait("Lane", "integration")]
 public sealed class RailPatienceTests
 {
     [Fact]
