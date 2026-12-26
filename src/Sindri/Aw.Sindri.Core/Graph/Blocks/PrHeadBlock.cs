@@ -50,5 +50,18 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken) => throw new NotSupportedException($"{pulls}");
+    public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var found = await pulls.Fetch(PrWaitBlock.LinkOf(ConfigValues.Text(context.Config["pull"]) ?? string.Empty), cancellationToken).ConfigureAwait(false);
+        return found.IsError
+            ? found.Error
+            : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+            {
+                ["pull"] = found.Value.Pull,
+                ["repo"] = found.Value.Repo,
+                ["head"] = found.Value.Head,
+                ["base"] = found.Value.Base,
+            });
+    }
 }

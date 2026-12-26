@@ -5,7 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Features.PullReview;
+using Aw.Sindri.Features.PrCheckout;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing.Forge;
 

@@ -1,0 +1,24 @@
+# `pr_head`
+
+Pins the newest head of a pull request and brings it into the profile's checkout of its repository (issue 6774). A later agent step reads that exact commit with `git`, without a network. The block moves no local branch and writes nothing to the forge.
+
+## Config
+
+| Field | Type | Meaning |
+|---|---|---|
+| `pull` | text | The pull request: `owner/name#42` or its link. Takes `{{...}}` references. |
+
+## Outputs
+
+| Field | Type | Meaning |
+|---|---|---|
+| `pull` | string | The pull request's link. |
+| `repo` | string | The profile's name of the checkout, for a `run_agent` step. |
+| `head` | string | The head commit. |
+| `base` | string | The base branch. `origin/<base>` is current in the checkout. |
+
+The step fails when no repo of the profile has this repository as its `origin`, or when `origin` no longer holds the head. Call again in the second case.
+
+```json
+{"name":"head","type":"pr_head","config":{"pull":"{{trigger.payload.pull}}"}}
+```
