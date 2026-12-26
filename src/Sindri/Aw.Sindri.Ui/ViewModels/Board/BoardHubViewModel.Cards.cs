@@ -40,14 +40,7 @@ internal sealed partial class BoardHubViewModel
     }
 
     private BoardCardViewModel Card(BoardCardView served) =>
-        Drawn((0, served.Card.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card =>
-        {
-            card.Update(served);
-            if (card == SelectedCard)
-            {
-                TellCard();   // what the open card's own read says is stronger than the board's
-            }
-        });
+        Drawn((0, served.Card.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
 
     private BoardCardViewModel Card(BoardPrOnlyCardView served) =>
         Drawn((1, served.Pr.Pr), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));

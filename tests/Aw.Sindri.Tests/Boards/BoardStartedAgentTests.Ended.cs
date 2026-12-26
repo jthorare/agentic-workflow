@@ -93,7 +93,7 @@ public sealed partial class BoardStartedAgentTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Beside_a_session_Sindri_did_not_start_it_reads_as_the_cards_seat_does(bool reportsTurnEnds)
+    public async Task Beside_a_session_Sindri_did_not_start_it_does_not_read_as_ended(bool reportsTurnEnds)   // why: no wake resumes from there
     {
         await Stopped(SessionEndReason.Exit);
         _ = (await _h.Cards().Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, Agent + "/ses-other"), Token)).Value;
@@ -102,7 +102,26 @@ public sealed partial class BoardStartedAgentTests
             _ = _files.Reporting.Add(_first);
         }
 
-        Assert.Equal(reportsTurnEnds, await SaysEnded());
+        Assert.False(await SaysEnded());
+    }
+
+    [Fact]
+    public async Task A_workflow_steps_ended_agent_does_not_read_as_ended()   // why: no wake resumes a step's agent
+    {
+        await Stopped(SessionEndReason.Exit, run: "build@1:1");
+        _ = _files.Reporting.Add(_first);
+
+        Assert.False(await SaysEnded());
+    }
+
+    [Fact]
+    public async Task A_linked_launch_that_the_launches_view_does_not_show_yet_keeps_the_card_quiet()
+    {
+        await Stopped(SessionEndReason.Exit);
+        _ = (await _h.Cards().Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, Agent + "/snd-" + _second.Value), Token)).Value;
+        _ = _files.Reporting.Add(_first);
+
+        Assert.False(await SaysEnded());
     }
 
     [Fact]
@@ -126,7 +145,7 @@ public sealed partial class BoardStartedAgentTests
 
     [Theory]
     [InlineData(false)]
-    [InlineData(true)]   // why: beside a session Sindri did not start the board looks for a conversation that can come back
+    [InlineData(true)]   // beside a session Sindri did not start
     public async Task An_agent_that_never_wrote_a_conversation_does_not_read_as_ended(bool beside)
     {
         await Stopped(SessionEndReason.Exit);

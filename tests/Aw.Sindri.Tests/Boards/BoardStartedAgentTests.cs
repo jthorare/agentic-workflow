@@ -96,7 +96,7 @@ public sealed partial class BoardStartedAgentTests
         var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot)
         {
             Ended = new CardEndedAgents(
-                new CardAgentProof(_h.Boards.Slice.Clock, _snapshot, _transcripts, new AgentCatalog([AgentEntries.ClaudeCode]), _files, views), _files, new CardRunIndex(), _silent),
+                new CardAgentProof(_h.Boards.Slice.Clock, _snapshot, _transcripts, new AgentCatalog([AgentEntries.ClaudeCode]), _files, views), new CardRunIndex(), _silent),
         });
         using var human = _h.Boards.Human();
         var read = await new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock)).Read(BoardCardsHarness.Work, _h.Boards.Slice.Callers.Current!, Token);

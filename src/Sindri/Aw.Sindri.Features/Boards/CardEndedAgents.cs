@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
-internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, CardRunIndex runs, SilentLaunches silent)
+internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent)
 {
     public async ValueTask<Result<IReadOnlySet<BoardCardId>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
@@ -52,21 +52,8 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
             return null;
         }
 
-        var foreign = CardAgentResume.Foreign(launches, ids).ToList();
-
-        // why: a launch asked for a moment ago is linked before the launches view shows it
-        if (foreign.Exists(static id => id.StartsWith("snd-", StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
-        // why: the same order as the seat: the card's last agent when all links are Sindri's, else any linked conversation that can come back
-        if (foreign.Count == 0 && CardAgentResume.Proven(last, proof) is { } conversation)
-        {
-            return conversation.Gone is { } gone && NotAskedFor(launches, gone) ? gone : null;
-        }
-
-        return CardReplyTargets.NewestThatComesBack(launches, ids, files);
+        // why: only the card's last agent, with all links Sindri's, is what a wake resumes; elsewhere the seat offers no route
+        return !CardAgentResume.Foreign(launches, ids).Any() && CardAgentResume.Proven(last, proof) is { Gone: { } gone } && NotAskedFor(launches, gone) ? gone : null;
     }
 
     // false while a resume starts or runs, and once one found the conversation lost
