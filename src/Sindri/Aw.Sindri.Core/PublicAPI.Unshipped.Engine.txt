@@ -433,6 +433,8 @@ Aw.Sindri.Core.Boards.CardAgentTold.<Clone>$() -> Aw.Sindri.Core.Boards.CardAgen
 Aw.Sindri.Core.Boards.CardAgentTold.CardAgentTold(Aw.Sindri.Core.Boards.CardWake! Wake, string? Launch, string? Run, string? Node, string? Note) -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Deconstruct(out Aw.Sindri.Core.Boards.CardWake! Wake, out string? Launch, out string? Run, out string? Node, out string? Note) -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Equals(Aw.Sindri.Core.Boards.CardAgentTold? other) -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Resumed.get -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Resumed.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Wake.get -> Aw.Sindri.Core.Boards.CardWake!
 Aw.Sindri.Core.Boards.CardAgentTold.Wake.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Launch.get -> string?
@@ -456,6 +458,8 @@ Aw.Sindri.Core.Boards.CardWake.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardWake.At.init -> void
 Aw.Sindri.Core.Boards.ICardSeats
 Aw.Sindri.Core.Boards.ICardSeats.Read(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardAgentSeat!>!>
+Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.init -> void
 Aw.Sindri.Core.Events.LaunchReturned
 Aw.Sindri.Core.Events.LaunchReturned.<Clone>$() -> Aw.Sindri.Core.Events.LaunchReturned!
 Aw.Sindri.Core.Events.LaunchReturned.Equals(Aw.Sindri.Core.Events.LaunchReturned? other) -> bool
@@ -632,3 +636,9 @@ Aw.Sindri.Core.Profile.LaunchSettings.KeepOnStop.init -> void
 static Aw.Sindri.Core.Launches.LaunchRules.EndsOnStop(Aw.Sindri.Core.Launches.LaunchRow! row, bool agents, bool? keepOnStop) -> bool
 Aw.Sindri.Core.Launch.ILaunchShutdown.StopEvery(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Launch.LaunchId>! known, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(Aw.Sindri.Core.Launch.LaunchId Launch, bool Running)>!>
 Aw.Sindri.Core.Boards.ICardWakes.Next(Aw.Sindri.Core.Ids.BoardCardId card, string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
+Aw.Sindri.Core.Launches.OpenRequests
+Aw.Sindri.Core.Launches.OpenRequests.Dispose() -> void
+Aw.Sindri.Core.Launches.OpenRequests.Note(Aw.Sindri.Core.Ids.ItemId item, Aw.Sindri.Core.Launch.LaunchId launch) -> void
+Aw.Sindri.Core.Launches.OpenRequests.OpenRequests(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Launches.OpenRequests.Turn(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>
+Aw.Sindri.Core.Launches.OpenRequests.Unseen(Aw.Sindri.Core.Ids.ItemId item, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! seen) -> Aw.Sindri.Core.Launch.LaunchId?

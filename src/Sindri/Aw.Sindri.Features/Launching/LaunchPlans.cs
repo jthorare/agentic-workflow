@@ -73,7 +73,9 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        var ended = history.IsError ? null : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
+        var ended = history.IsError ? null
+            : request.Resumes is { } from ? history.Value.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
+            : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
         if (ended?.ResumableId is not { } found)
         {
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume
