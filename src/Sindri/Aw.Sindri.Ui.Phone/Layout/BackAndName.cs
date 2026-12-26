@@ -20,12 +20,14 @@ internal sealed class BackAndName : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         var (back, name) = ((Button)Children[0], (TextBlock)Children[1]);
-        back.Content = "Back";
+        // why: the face asks for the word's room whichever it shows, so this width is the word's and the choice cannot feed itself
         back.Measure(availableSize);
-        if (Classes.Contains("beside") && availableSize.Width - back.DesiredSize.Width - Gap < LeastName * name.FontSize)
+        var face = (BackFace)back.Content!;   // why: the screen's axaml puts the face in the button
+        face.Short = Classes.Contains("beside") && availableSize.Width - back.DesiredSize.Width - Gap < LeastName * name.FontSize;
+        if (face.Short)
         {
-            back.Content = "←";
-            back.Measure(availableSize);
+            var around = back.Padding.Left + back.Padding.Right + back.BorderThickness.Left + back.BorderThickness.Right;
+            back.Measure(availableSize.WithWidth(Math.Max(back.MinWidth, face.ArrowWidth + around)));
         }
 
         name.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - back.DesiredSize.Width - Gap)));

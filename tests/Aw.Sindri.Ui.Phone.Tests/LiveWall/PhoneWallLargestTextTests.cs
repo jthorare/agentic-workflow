@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -105,7 +106,7 @@ public sealed class PhoneWallLargestTextTests
     public Task Back_keeps_its_word_where_there_is_room_and_its_name_where_there_is_none() => WallScreen.OnUi(1, async () =>
     {
         var (window, _) = await Open("8d-card-terminal");
-        Assert.Equal("Back", Assert.Single(Buttons(window, "Back")).Content);
+        Assert.False(Assert.IsType<BackFace>(Assert.Single(Buttons(window, "Back")).Content).Short);
         window.Close();
     });
 

@@ -77,7 +77,7 @@ public sealed class PhoneWallNameRowTests
 
         if (fixture.StartsWith('8'))
         {
-            var back = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Back", StringComparison.Ordinal));
+            var back = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Back", StringComparison.Ordinal));
             Assert.InRange(Area(back, window).Center.Y, row.Center.Y - 6, row.Center.Y + 6);
         }
 
