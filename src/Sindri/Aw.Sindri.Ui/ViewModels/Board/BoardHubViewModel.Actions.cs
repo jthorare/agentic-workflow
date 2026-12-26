@@ -77,42 +77,94 @@ internal sealed partial class BoardHubViewModel
     /// <param name="column">The column receiving the new card.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when the card is added.</returns>
-    internal async Task SubmitAddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
+    internal Task SubmitAddCard(BoardColumnViewModel column, CancellationToken cancellationToken) => AddCard(column, start: false, cancellationToken);
+
+    /// <summary>Adds the card of the form and starts its agent with the message.</summary>
+    /// <param name="column">The column receiving the new card.</param>
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    /// <returns>A task that ends when the start call finishes.</returns>
+    internal async Task AddAndStartCard(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        if (await AddCard(column, start: true, cancellationToken).ConfigureAwait(true) is { } added && _cards.GetValueOrDefault((0, added)) is { } card)
+        {
+            await card.Start(cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    // the new card's id, when the server stored one
+    private async Task<string?> AddCard(BoardColumnViewModel column, bool start, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(column);
-        var title = BoardText.Clean(column.NewCardTitle);
-        if (title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
+        var message = NewCardMessage.Of(column.NewCardTitle, start);
+        if (message.Title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
         {
-            return;
+            return null;
         }
 
         try
         {
+            if (message.TooLong)
+            {
+                FailedText = Labels.BoardAddCardTooLong;
+                return null;
+            }
+
             if (_url is not { } url)
             {
-                CommitLocalCard(column, title);
-                return;
+                CommitLocalCard(column, message.Title);
+                return null;
             }
 
-            var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, title, column.Key, TitleMayNameIssue: true), cancellationToken).ConfigureAwait(true);
-            if (added.IsError)
-            {
-                if (added.Error.IsNotFound())
-                {
-                    CommitLocalCard(column, title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
-                    return;
-                }
-
-                FailedText = Labels.BoardActionFailed("add the card", added.Error);
-                return;
-            }
-
-            column.CancelAddCard();
-            await Refresh(url, cancellationToken).ConfigureAwait(true);
+            return await StoreCard(url, boardId, column, message, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
             _ = _addingCards.Remove(column.Key);
+        }
+    }
+
+    private async Task<string?> StoreCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
+    {
+        var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, message.Title, column.Key, TitleMayNameIssue: true), cancellationToken).ConfigureAwait(true);
+        if (added.IsError)
+        {
+            if (added.Error.IsNotFound())
+            {
+                CommitLocalCard(column, message.Title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
+                return null;
+            }
+
+            FailedText = Labels.BoardActionFailed("add the card", added.Error);
+            return null;
+        }
+
+        if (added.Value.Card is { } stored)
+        {
+            await KeepMessage(url, stored, message, cancellationToken).ConfigureAwait(true);
+        }
+
+        column.CancelAddCard();
+        await Refresh(url, cancellationToken).ConfigureAwait(true);
+        return added.Value.Card?.Id;
+    }
+
+    // why: notes a card already has are not replaced: a pasted issue key may answer a card that has them
+    private async Task KeepMessage(Uri url, BoardCardRowView stored, NewCardMessage message, CancellationToken cancellationToken)
+    {
+        var lost = false;
+        if (message.Notes is { } notes && string.IsNullOrEmpty(stored.Notes))
+        {
+            var kept = await _api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(stored.Id, notes, Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
+            if (kept.IsError)
+            {
+                FailedText = Labels.BoardActionFailed("add the notes", kept.Error);
+                lost = true;
+            }
+        }
+
+        if (message.Start || lost)
+        {
+            _firstWords[stored.Id] = message.Text;
         }
     }
 

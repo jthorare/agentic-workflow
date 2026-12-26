@@ -159,6 +159,15 @@ internal static partial class Labels
     /// <summary>Quick-add card title placeholder.</summary>
     internal const string BoardAddCardPrompt = "Title, issue key or link…";
 
+    /// <summary>The button that adds a card and starts its agent.</summary>
+    internal const string BoardAddAndStart = "Add and start";
+
+    /// <summary>Why a long message adds no card.</summary>
+    internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
+
+    /// <summary>What the agent is sent when the message is too long to send.</summary>
+    internal const string BoardReadTheNotes = "Do what the notes of this card say.";
+
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";
 

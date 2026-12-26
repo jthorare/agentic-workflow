@@ -152,6 +152,9 @@ internal sealed class BoardColumnViewModel : ObservableObject
 
     /// <summary>Placeholder for the inline quick-add input.</summary>
     public string AddCardPrompt => Labels.BoardAddCardPrompt;
+
+    /// <summary>The button under the input that also starts the card's agent.</summary>
+    public string AddAndStartText => Labels.BoardAddAndStart;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Every card of the column, whatever the filter.</summary>
