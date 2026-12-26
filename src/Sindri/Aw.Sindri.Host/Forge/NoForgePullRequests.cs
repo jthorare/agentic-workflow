@@ -31,6 +31,8 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken) => None<OpenedPull?>();
 
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken) => None<PullEnding>();
+
     public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken) => None<IReadOnlyList<OpenHead>>();
 
     public ValueTask<Result<OpenedPull>> Open(OpenPull request, CancellationToken cancellationToken) => None<OpenedPull>();

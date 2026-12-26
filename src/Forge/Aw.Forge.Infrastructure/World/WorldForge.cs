@@ -32,6 +32,12 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
     public ValueTask<Result<PullSnapshot>> GetPull(ForgeRef pull, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Read(pull, Snapshot));
 
+    public async ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken)
+    {
+        var read = await GetPullDigest([pull], cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : new PullEnd(read.Value[0].Status, At: null);
+    }
+
     public ValueTask<Result<IReadOnlyList<PullDigest>>> GetPullDigest(IReadOnlyList<ForgeRef> pulls, CancellationToken cancellationToken)
     {
         var digests = new List<PullDigest>();

@@ -17,6 +17,12 @@ public interface IPullRequests
     /// <returns>The pull request, or the error.</returns>
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken);
 
+    /// <summary>Whether one pull request is still open, in one request.</summary>
+    /// <param name="link">The pull request's link.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it stands, or the forge's error.</returns>
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken);
+
     /// <summary>Reads the lines of one check's log that explain its failure, capped and scrubbed by the forge port. The text is untrusted.</summary>
     /// <param name="link">The pull request's link.</param>
     /// <param name="check">The check's name, as <see cref="PullChecks.Failing"/> lists it.</param>

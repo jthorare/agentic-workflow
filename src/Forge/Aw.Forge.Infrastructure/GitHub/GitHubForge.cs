@@ -53,6 +53,24 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         return decision.IsError ? decision.Error : Snapshot(pull, json, checks.Value, decision.Value);
     }
 
+    public async ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken)
+    {
+        if (_api.Guard(pull.Host) is { } refused)
+        {
+            return refused;
+        }
+
+        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        if (state.IsError)
+        {
+            return state.Error;
+        }
+
+        var json = state.Value;
+        var status = json.Flag("merged") ? PullStatus.Merged : json.Str("state") == "closed" ? PullStatus.Closed : PullStatus.Open;
+        return new PullEnd(status, json.Time("merged_at") ?? json.Time("closed_at"));
+    }
+
     public async ValueTask<Result<IReadOnlyList<PullDigest>>> GetPullDigest(IReadOnlyList<ForgeRef> pulls, CancellationToken cancellationToken)
     {
         var digests = new List<PullDigest>();
