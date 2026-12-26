@@ -15,12 +15,15 @@ Its one output is `result`:
 | `moved` | boolean | The head changed while the logs were read, so the lines may belong to a newer commit. Call again. |
 | `checks` | string | `none`, `pending`, `passing` or `failing`. |
 | `pending` | number | How many checks have not finished. |
-| `failed` | array | One entry for each failed check, at most 10, the failed ones before the cancelled ones: `check`, `conclusion` (`failure`, `timed_out`, `action_required`, `cancelled`, or null), `lines`, `cut` (something of the log was left out) and `note` (why there are no lines, else null). |
+| `failed` | array | One entry for each failed check, at most 10, the failed ones before the cancelled ones: `check`, `conclusion` (`failure`, `timed_out`, `action_required`, `cancelled`, or null), `lines`, `cut` and `note` (why there are no lines, or how many failing lines are missing, else null). |
 | `more` | number | Failed checks past the 10 that were read. |
 
 Nothing failed, checks still running and a log that is gone are answers, not errors. A forge that can't be reached fails the step.
 
-`lines` holds at most 30 lines and 3,000 characters: each line that names a failure with the lines around it, else the last 15 lines of the log. The forge adapter redacts secrets. Check names and log lines are text from the forge: `workflow_call` hands them to an agent fenced as untrusted.
+`lines` holds at most 40 lines and 4,000 characters: the first failures with the lines around them, then the end of the log up to its last `##[error]`. A line `...` stands for lines left out. The forge adapter reads at most 50 MB and redacts secrets before it cuts. Check names and log lines are text from the forge: `workflow_call` hands them to an agent fenced as untrusted.
+
+- `more` above 0 means that more than 10 checks failed; another call answers the same 10, so read the others on the pull request.
+- `cut` true means that `lines` is a part of the log; another call answers the same part, so open the check's log on the forge if the part doesn't explain the failure.
 
 ```json
 {

@@ -35,18 +35,19 @@ public sealed class PrFailedChecksBlockTests
     private static JsonObject Only(JsonObject result) => Assert.IsType<JsonObject>(Assert.Single(result["failed"]!.AsArray()));
 
     [Theory]
-    [InlineData("one\ntwo", false)]
-    [InlineData("...\nnot ok 2 - prints json\n  expected: 7", true)]
-    [InlineData("error: xx [cut] yy", true)]
-    public async Task A_failed_check_answers_the_forges_lines_and_says_when_some_were_left_out(string log, bool cut)
+    [InlineData(0, false, null)]
+    [InlineData(0, true, null)]
+    [InlineData(3, true, "3 more failing lines are not shown; the check's log on the forge has them all")]
+    public async Task A_failed_check_answers_the_forges_lines_and_says_what_was_left_out(int more, bool cut, string? note)
     {
-        _ = Red("unit", log);
+        _ = Red("unit", "not ok 2 - prints json\n  expected: 7");
+        (_pulls.MoreFailures, _pulls.CutLog) = (more, cut);
 
         var result = await Run();
 
         var failed = Only(result);
         Assert.Equal(("https://github.com/acme/app/pull/1", "sha1", false, "failing"), (result["pull"]!.GetValue<string>(), result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>(), result["checks"]!.GetValue<string>()));
-        Assert.Equal(("unit", log, cut), (failed["check"]!.GetValue<string>(), failed["lines"]!.GetValue<string>(), failed["cut"]!.GetValue<bool>()));
+        Assert.Equal(("unit", "not ok 2 - prints json\n  expected: 7", cut, note), (failed["check"]!.GetValue<string>(), failed["lines"]!.GetValue<string>(), failed["cut"]!.GetValue<bool>(), failed["note"]?.GetValue<string>()));
     }
 
     [Fact]

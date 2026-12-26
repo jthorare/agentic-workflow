@@ -166,17 +166,23 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     private static PullView View(FakePull p) =>
         new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)));
 
+    /// <summary>What a log read says it left out.</summary>
+    public int MoreFailures { get; set; }
+
+    /// <summary>Whether a log read says it was cut.</summary>
+    public bool CutLog { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         Calls.Add("CheckLog");
         BeforeCheckLog?.Invoke();
         if (CheckLogFailure is { } failure)
         {
-            return ValueTask.FromResult<Result<string>>(failure);
+            return ValueTask.FromResult<Result<CheckExcerpt>>(failure);
         }
 
-        return Done(Locate(link).Map(_ => CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}"));
+        return Done(Locate(link).Map(_ => new CheckExcerpt(CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}", MoreFailures, CutLog)));
     }
 
     /// <inheritdoc />

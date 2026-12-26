@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Forge;
@@ -119,11 +120,15 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
         {
             return log.Error.Code == SindriErrors.ForgeNotFound.Code ? Check(check, string.Empty, cut: false, NoLog)
                 : log.Error.Code == SindriErrors.ForgeRepoRefused.Code ? Check(check, string.Empty, cut: false, "the forge refuses to give this log to Sindri's token")
+                : log.Error.Code == SindriErrors.ForgeUnavailable.Code ? Check(check, string.Empty, cut: false, "the log could not be read just now; call again")
                 : log.Error;
         }
 
-        var (lines, cut) = FailureLines.Pick(log.Value);
-        return Check(check, lines, cut, lines.Length == 0 ? NoLog : null);
+        var (lines, more, cut) = log.Value;
+        var note = lines.Length == 0 ? NoLog
+            : more > 0 ? string.Create(CultureInfo.InvariantCulture, $"{more} more failing lines are not shown; the check's log on the forge has them all")
+            : null;
+        return Check(check, lines, cut, note);
     }
 
     private static JsonObject Check(string check, string lines, bool cut, string? note) =>

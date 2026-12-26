@@ -279,8 +279,8 @@ public sealed partial class GitHubForgeTests
         var log = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
         var unknown = await forge.CheckLog(Pull(), "nope", TestContext.Current.CancellationToken);
 
-        Assert.True(log.Value.Length <= ForgeLimits.LogExcerptCharacters);
-        Assert.EndsWith("tail-line", log.Value, StringComparison.Ordinal);
+        Assert.True(log.Value.Lines.Length <= ForgeLimits.LogExcerptCharacters);
+        Assert.EndsWith("tail-line", log.Value.Lines, StringComparison.Ordinal);
         Assert.Equal(ForgeErrors.NotFound.Code, unknown.Error.Code);
     }
 
@@ -302,9 +302,9 @@ public sealed partial class GitHubForgeTests
 
         var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
 
-        Assert.StartsWith("compiling\nerror CS1002", excerpt.Value, StringComparison.Ordinal);
-        Assert.EndsWith("exit code 1.", excerpt.Value, StringComparison.Ordinal);
-        Assert.DoesNotContain(token, excerpt.Value, StringComparison.Ordinal);
+        Assert.StartsWith("compiling\nerror CS1002", excerpt.Value.Lines, StringComparison.Ordinal);
+        Assert.EndsWith("exit code 1.", excerpt.Value.Lines, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, excerpt.Value.Lines, StringComparison.Ordinal);
     }
 
     [Fact]

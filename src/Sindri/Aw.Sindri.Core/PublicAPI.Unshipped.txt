@@ -10626,7 +10626,7 @@ Aw.Sindri.Core.Forge.PullPushOutcome.Pushed = 1 -> Aw.Sindri.Core.Forge.PullPush
 Aw.Sindri.Core.Forge.PullPushOutcome.HeadMoved = 2 -> Aw.Sindri.Core.Forge.PullPushOutcome
 Aw.Sindri.Core.Forge.PullPushOutcome.Rejected = 3 -> Aw.Sindri.Core.Forge.PullPushOutcome
 Aw.Sindri.Core.Forge.IPullRequests
-Aw.Sindri.Core.Forge.IPullRequests.CheckLog(string! link, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Forge.IPullRequests.CheckLog(string! link, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.CheckExcerpt!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull?>!>
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
@@ -33422,3 +33422,19 @@ Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Example.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
 Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Forge.CheckExcerpt
+Aw.Sindri.Core.Forge.CheckExcerpt.CheckExcerpt(string! Lines, int MoreFailures, bool Cut) -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Cut.get -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.Cut.init -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Deconstruct(out string! Lines, out int MoreFailures, out bool Cut) -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Equals(Aw.Sindri.Core.Forge.CheckExcerpt? other) -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.Lines.get -> string!
+Aw.Sindri.Core.Forge.CheckExcerpt.Lines.init -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.MoreFailures.get -> int
+Aw.Sindri.Core.Forge.CheckExcerpt.MoreFailures.init -> void
+override Aw.Sindri.Core.Forge.CheckExcerpt.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.CheckExcerpt.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.CheckExcerpt.ToString() -> string!
+static Aw.Sindri.Core.Forge.CheckExcerpt.operator !=(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
+static Aw.Sindri.Core.Forge.CheckExcerpt.operator ==(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerpt!

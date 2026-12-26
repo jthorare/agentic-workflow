@@ -8,6 +8,8 @@ using Aw.Forge.Infrastructure.Git;
 using Aw.Kernel;
 using Aw.Redaction;
 
+using Aw.Forge.Infrastructure.Logs;
+
 namespace Aw.Forge.Infrastructure.World;
 
 /// <summary>
@@ -53,10 +55,10 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => Done(Results.Success(actingLogin));
 
-    public ValueTask<Result<string>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CheckExcerpt>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Read(pull, (_, p) => p.Logs.TryGetValue(check, out var log)
-            ? Results.Success(Excerpt(log))
-            : Results.Failure<string>(ForgeErrors.NotFound.With($"check '{check}' has no log"))));
+            ? Results.Success(LogReader.Of(log, redactor))
+            : Results.Failure<CheckExcerpt>(ForgeErrors.NotFound.With($"check '{check}' has no log"))));
 
     public ValueTask<Result<Delivery>> Reply(ReplyRequest request, CancellationToken cancellationToken)
     {

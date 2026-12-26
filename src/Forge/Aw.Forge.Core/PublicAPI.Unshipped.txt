@@ -18,7 +18,7 @@ Aw.Forge.Core.ForgeErrors
 Aw.Forge.Core.ForgeLimits
 Aw.Forge.Core.ForgeMarker
 Aw.Forge.Core.Ports.IForge
-Aw.Forge.Core.Ports.IForge.CheckLog(Aw.Forge.Core.Refs.ForgeRef! pull, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Forge.Core.Ports.IForge.CheckLog(Aw.Forge.Core.Refs.ForgeRef! pull, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.CheckExcerpt!>!>
 Aw.Forge.Core.Ports.IForge.DefaultBranch(Aw.Forge.Core.Refs.ForgeRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Forge.Core.Ports.IForge.FindPull(Aw.Forge.Core.Pulls.FindPullQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Refs.ForgeRef?>!>
 Aw.Forge.Core.Ports.IForge.GetPull(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullSnapshot!>!>
@@ -953,3 +953,19 @@ override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static readonly Aw.Forge.Core.ForgeErrors.SsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Forge.Core.Pulls.CheckExcerpt
+Aw.Forge.Core.Pulls.CheckExcerpt.CheckExcerpt(string! Lines, int MoreFailures, bool Cut) -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Cut.get -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.Cut.init -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Deconstruct(out string! Lines, out int MoreFailures, out bool Cut) -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Equals(Aw.Forge.Core.Pulls.CheckExcerpt? other) -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.Lines.get -> string!
+Aw.Forge.Core.Pulls.CheckExcerpt.Lines.init -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.MoreFailures.get -> int
+Aw.Forge.Core.Pulls.CheckExcerpt.MoreFailures.init -> void
+override Aw.Forge.Core.Pulls.CheckExcerpt.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.CheckExcerpt.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.CheckExcerpt.ToString() -> string!
+static Aw.Forge.Core.Pulls.CheckExcerpt.operator !=(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
+static Aw.Forge.Core.Pulls.CheckExcerpt.operator ==(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.<Clone>$() -> Aw.Forge.Core.Pulls.CheckExcerpt!

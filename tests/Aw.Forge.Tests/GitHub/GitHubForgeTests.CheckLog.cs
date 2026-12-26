@@ -13,8 +13,8 @@ public sealed partial class GitHubForgeTests
         var http = Checks(ActionsRun("2", "failure")).OnRaw(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", Encoding.UTF8.GetBytes(log));
         var (forge, _, _) = Build(http);
         var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
-        Assert.True(excerpt.Value.Length <= ForgeLimits.LogExcerptCharacters);
-        return excerpt.Value;
+        Assert.True(excerpt.Value.Lines.Length <= ForgeLimits.LogExcerptCharacters);
+        return excerpt.Value.Lines;
     }
 
     private static string Noise(int lines, string word = "restoring package") =>
