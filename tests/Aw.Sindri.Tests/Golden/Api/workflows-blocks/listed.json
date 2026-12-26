@@ -351,7 +351,15 @@
           "type": "manual",
           "title": "When called",
           "isTrigger": true,
-          "config": [],
+          "config": [
+            {
+              "name": "inputs",
+              "type": "object",
+              "required": false,
+              "caption": "Inputs a call must give",
+              "advanced": true
+            }
+          ],
           "outputs": {
             "payload": "object?"
           },
