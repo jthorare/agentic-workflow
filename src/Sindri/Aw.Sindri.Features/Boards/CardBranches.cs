@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -8,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The branches a card's work is on (issue 6750): the ones linked to the card, and the ones of the agents it links that Sindri started in a worktree of their own, by hand or for the card. Such an
-/// agent is on the branch its worktree was made on, or on the one it switched to. The default branch is never one.
+/// agent is on the branch its worktree was made on, or on the one it switched to. A card with any of these, or a run, also has the branch 'open_draft_pr' publishes it on.
 /// </summary>
 /// <param name="views">The card's history.</param>
 /// <param name="launches">The agents Sindri started.</param>
@@ -20,9 +21,10 @@ internal sealed class CardBranches(IViewReader views, ILaunchViews launches, Boa
 
     /// <summary>Names the card's branches.</summary>
     /// <param name="card">The card.</param>
+    /// <param name="boardRepo">The board's 'owner/name', or null when it names none.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The branches, each once; or the error of a read.</returns>
-    internal async ValueTask<Result<IReadOnlyList<CardBranch>>> Of(BoardCardRow card, CancellationToken cancellationToken)
+    internal async ValueTask<Result<IReadOnlyList<CardBranch>>> Of(BoardCardRow card, string? boardRepo, CancellationToken cancellationToken)
     {
         var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
@@ -43,8 +45,20 @@ internal sealed class CardBranches(IViewReader views, ILaunchViews launches, Boa
             branches.AddRange(seated.Value);
         }
 
+        // why only with a sign of work: every other card would cost a forge call on every tick
+        if (branches.Count > 0 || history.Value.Any(IsRun))
+        {
+            foreach (var repo in boardRepo is null ? branches.Select(static b => b.Repo).Distinct(StringComparer.OrdinalIgnoreCase).ToList() : [boardRepo])
+            {
+                branches.Add(new CardBranch(repo, OpenDraftPrBlock.BranchOf(card.Id)));
+            }
+        }
+
         return Results.Success<IReadOnlyList<CardBranch>>([.. branches.Distinct()]);
     }
+
+    private static bool IsRun(BoardCardHistoryRow line) =>
+        line is { Change: BoardCardChange.Linked, Target: { } target } && string.Equals(BoardCardTarget.Kind(target), "run", StringComparison.Ordinal);
 
     // 'branch:owner/name:the/branch'
     private static CardBranch? Linked(BoardCardHistoryRow line) =>
@@ -85,7 +99,7 @@ internal sealed class CardBranches(IViewReader views, ILaunchViews launches, Boa
         }
 
         List<CardBranch> branches = [new(repo, $"sindri/open/{name[Opened.Length..]}/work")];
-        if (await tips.Current(folder, cancellationToken).ConfigureAwait(false) is { } on && on is not ("main" or "master"))
+        if (await tips.Current(folder, cancellationToken).ConfigureAwait(false) is { } on)
         {
             branches.Add(new CardBranch(repo, on));
         }

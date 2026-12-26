@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -31,11 +32,12 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
         }
 
         var shownNow = 0;
+        var away = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Error? failed = null;
         foreach (var (card, repo) in waiting.Value)
         {
             // why the next card after an error: one repo's forge must not keep every other card without its pull request
-            var got = await One(card, repo, cancellationToken).ConfigureAwait(false);
+            var got = await One(card, repo, away, cancellationToken).ConfigureAwait(false);
             failed ??= got.IsError ? got.Error : null;
             shownNow += got is { IsSuccess: true, Value: true } ? 1 : 0;
         }
@@ -74,11 +76,11 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
         columns.TakeWhile(static c => !string.Equals(c, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
 
     // the branches to ask about: all of them for a card without a pull request, else only the one whose link still owes a move
-    private async ValueTask<Result<IReadOnlyList<CardBranch>>> Asked(BoardCardRow card, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyList<CardBranch>>> Asked(BoardCardRow card, string? boardRepo, CancellationToken cancellationToken)
     {
         if (card.PrimaryPr is not { } pr)
         {
-            return await branches.Of(card, cancellationToken).ConfigureAwait(false);
+            return await branches.Of(card, boardRepo, cancellationToken).ConfigureAwait(false);
         }
 
         var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
@@ -93,20 +95,28 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
             : []);
     }
 
-    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, CancellationToken cancellationToken)
     {
-        var named = await Asked(card, cancellationToken).ConfigureAwait(false);
+        var named = await Asked(card, boardRepo, cancellationToken).ConfigureAwait(false);
         if (named.IsError)
         {
             return named.Error;
         }
 
-        foreach (var branch in named.Value.Where(b => boardRepo is null || string.Equals(b.Repo, boardRepo, StringComparison.OrdinalIgnoreCase)))
+        foreach (var branch in named.Value.Where(b => !away.Contains(b.Repo) && (boardRepo is null || string.Equals(b.Repo, boardRepo, StringComparison.OrdinalIgnoreCase))))
         {
             var found = await finder.Of(branch, cancellationToken).ConfigureAwait(false);
             if (found.IsError)
             {
-                return found.Error;
+                if (!TurnsAway(found.Error))
+                {
+                    return found.Error;
+                }
+
+                // why once a pass: its other branches get the same answer
+                _ = away.Add(branch.Repo);
+                TurnedAway(log, branch.Repo, found.Error.Code);
+                continue;
             }
 
             if (found.Value is { } pull && await Offer(card.Id, pull, cancellationToken).ConfigureAwait(false))
@@ -129,6 +139,12 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         return done is { IsSuccess: true, Value: true };
     }
+
+    private static bool TurnsAway(Error error) =>
+        error.Code == SindriErrors.ForgeRepoRefused.Code || error.Code == SindriErrors.ForgeSsoRequired.Code;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The forge turned Sindri away from {Repo}; its cards were not asked about ({Code})")]
+    private static partial void TurnedAway(ILogger logger, string repo, string code);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The card {Card} did not get the pull request {Pr} ({Code})")]
     private static partial void Refused(ILogger logger, string card, string pr, string code);

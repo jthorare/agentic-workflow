@@ -37,7 +37,13 @@ After the pull request is open, Sindri shows it on the card:
 - With Auto-move off, the card stays. It says that its draft pull request is open.
 - A run that a column's binding started only links. The binding decides where the card goes.
 
-A pull request that the card's agent opened by hand also shows on the card. The `board-pr-sweep` service looks every 5 minutes. It asks the forge for the open pull request of the card's branch. It knows the branches that the card links, and the worktree of each agent that the card links. A draft goes to `Drafts`, any other pull request to `In Review`. A fork's pull request never counts. A card moves only for a pull request that was opened in the last 24 hours. For an older one the card links it, stays and says why. The sweep asks only in the board's repo, so a pull request from an agent in another repo is not found.
+A pull request that the card's agent opened by hand also shows on the card. The `board-pr-sweep` service looks every 5 minutes. It asks the forge for the open pull request of the card's branch.
+
+The sweep knows these branches: the ones that the card links, the worktree of each agent that the card links, and `sindri/<card id>` of this step. It asks only in the board's repo, so it does not find a pull request in another repo.
+
+A draft goes to `Drafts`, any other pull request to `In Review`. The card moves only for a pull request from the last 24 hours. For an older one the card links it, stays and says why.
+
+The sweep never takes a fork's pull request, nor one from the default branch, `main`, `master` or `develop`. A card keeps a pull request that somebody closed without a merge, so the sweep does not link the next one.
 
 A card that refuses the write (hands-off, removed, or the pull request belongs to other work) does not fail the step. The pull request stays open.
 

@@ -173,7 +173,7 @@ public sealed class CardBranchPullsTests
         await Tick();
 
         Assert.Null((await _rig.Row(card)).PrimaryPr);
-        Assert.Equal("acme/web#1", (await _rig.Row(other)).PrimaryPr);
+        Assert.Equal(BoardPr.Format("acme/web", web.Number), (await _rig.Row(other)).PrimaryPr);
         _ = Assert.Single(_log.Lines, static l => l.Contains("acme/api", StringComparison.Ordinal));
     }
 

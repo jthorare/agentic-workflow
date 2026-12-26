@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The open pull request of a branch, asked of the forge (issue 6750). Only one whose head is that branch in that repo counts, so a fork's never does. A repo that is in no checkout of the
-/// profile, or whose forge Sindri can't use, has none.
+/// profile, or for which Sindri has no forge, has none. The default branch and the shared ones never have one: their pull request is a release, not a card's work.
 /// </summary>
 /// <param name="repos">The 'owner/name' of each profile repo.</param>
 /// <param name="forges">The forge repository of a checkout.</param>
@@ -15,6 +15,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="time">Says how old a pull request is.</param>
 internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullRequests pulls, TimeProvider time)
 {
+    // why beside the forge's default branch: the port does not say which branches are protected
+    private static readonly string[] _shared = ["main", "master", "develop"];
+
     // why: an update of Sindri finds the pull requests of old cards too, and must not move them or start a column's workflow
     private static readonly TimeSpan _moves = TimeSpan.FromHours(24);
 
@@ -54,6 +57,13 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
             return found.IsError ? found.Error : Results.Success<CardPull?>(value: null);
         }
 
+        // why after the find: a branch without a pull request costs one forge call, not two
+        var shared = await Shared(forge, branch.Branch, cancellationToken).ConfigureAwait(false);
+        if (shared is not { IsSuccess: true, Value: false })
+        {
+            return shared.IsError ? shared.Error : Results.Success<CardPull?>(value: null);
+        }
+
         var view = await pulls.Get(open.Link, cancellationToken).ConfigureAwait(false);
         if (view.IsError)
         {
@@ -64,6 +74,12 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
         return view.Value.State == PullState.Open && WorktreeTrackingRules.IsBranchHead(repo, view.Value.HeadRepo, view.Value.HeadRef, branch.Repo, branch.Branch)
             ? new CardPull(BoardPr.Format(repo, open.Number), view.Value.Draft, CardPull.OfBranch + branch.Branch) { Old = view.Value.OpenedAt is not { } at || time.GetUtcNow() - at > _moves }
             : Results.Success<CardPull?>(value: null);
+    }
+
+    private async ValueTask<Result<bool>> Shared(PullRepo forge, string branch, CancellationToken cancellationToken)
+    {
+        var usual = await pulls.DefaultBranch(forge, cancellationToken).ConfigureAwait(false);
+        return usual.IsError ? usual.Error : _shared.Contains(branch, StringComparer.Ordinal) || string.Equals(branch, usual.Value, StringComparison.Ordinal);
     }
 
     // no forge configured, or one that turns this repo away: not a fault of the sweep, and it would repeat every five minutes
