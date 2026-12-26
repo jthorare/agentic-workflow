@@ -37,7 +37,7 @@ public sealed class BoardStartedAgentRouteTests
         using var doc = JsonDocument.Parse(read.Body);
         var shown = doc.RootElement.GetProperty("board").GetProperty("cards")[0];
         Assert.Equal([session], shown.GetProperty("sessions").EnumerateArray().Select(static s => s.GetString()), StringComparer.Ordinal);
-        Assert.Equal((1, "running"), (shown.GetProperty("workingSessions").GetInt32(), shown.GetProperty("status").GetProperty("word").GetString()));
+        Assert.Equal((1, "Running"), (shown.GetProperty("workingSessions").GetInt32(), shown.GetProperty("status").GetProperty("word").GetString()));
     }
 
     private static async Task<string> Id(GoldenHost host, string path, string body, string of, (string Name, string Value)[] caller, CancellationToken ct)
