@@ -154,6 +154,23 @@ public sealed class SessionWrapLeaseTests : IDisposable
         Assert.Contains("no Sindri answered for 30 minutes: the agent is ended", _errors.ToString(), StringComparison.Ordinal);
     }
 
+    // why: a sandboxed wrap's home is a read-only session home; only its 'launches' link takes a write
+    [Fact]
+    public async Task A_note_goes_beside_the_launches_files_when_the_home_takes_no_folder()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_home.Path, "launch"), "a file where the folder belongs", TestContext.Current.CancellationToken);
+        var launches = Directory.CreateDirectory(Path.Combine(_home.Path, "launches"));
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(31));
+        _ = await Ended(run);
+
+        var note = await File.ReadAllTextAsync(Path.Combine(launches.FullName, $"{A.FirstLaunchId.Value}.wrap.log"), TestContext.Current.CancellationToken);
+        Assert.Contains("the control plane went away", note, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, _errors.ToString().Replace("no Sindri answered for 30 minutes: the agent is ended", string.Empty, StringComparison.Ordinal).Trim(), StringComparer.Ordinal);
+    }
+
     // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works
     [Fact]
     public async Task A_refusal_from_a_control_plane_that_answers_is_contact()
