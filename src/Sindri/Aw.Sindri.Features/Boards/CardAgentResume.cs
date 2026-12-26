@@ -197,7 +197,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return linked.Error;
         }
 
-        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id };
+        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card };
         var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {

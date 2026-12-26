@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -172,18 +174,39 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         var launching = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
         if (launching.IsError || launching.Value is not { } run)
         {
-            return launching.IsError ? launching.Error : json;
+            return launching.IsError ? launching.Error : await BoundToOwnCard(launches, trigger, json, launch, cancellationToken).ConfigureAwait(false);
         }
 
         var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         return parent.IsError ? parent.Error : ApplySessionCard(trigger, json, parent.Value);
     }
 
+    // why: a card's own agent takes its card too; no graph run launched it
+    private static async ValueTask<Result<string>> BoundToOwnCard(IGraphLaunchRuns launches, JsonObject trigger, string json, LaunchId launch, CancellationToken cancellationToken)
+    {
+        var card = await launches.CardOf(launch, cancellationToken).ConfigureAwait(false);
+        if (card.IsError || card.Value is not { } own)
+        {
+            return card.IsError ? card.Error : json;
+        }
+
+        if (CardBoundRun.CardOf(json) is { } asked && asked != own)
+        {
+            return AnotherCard(own, asked);
+        }
+
+        CardBoundRun.Bind(trigger, own);
+        return trigger.ToJsonString();
+    }
+
+    private static Error AnotherCard(BoardCardId own, BoardCardId asked) =>
+        SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
+
     private static Result<string> ApplySessionCard(JsonObject trigger, string json, WorkflowRun parent)
     {
         if (CardBoundRun.CardOf(parent.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
         {
-            return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
+            return AnotherCard(own, asked);
         }
 
         CardBoundRun.Inherit(trigger, parent);

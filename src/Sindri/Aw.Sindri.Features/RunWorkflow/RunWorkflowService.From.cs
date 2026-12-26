@@ -1,0 +1,42 @@
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.RunWorkflow;
+
+// Where a session's run comes from, and so which board card holds it.
+internal sealed partial class RunWorkflowService
+{
+    // The graph run that launched the caller, else the card whose own agent it is. Both null for the owner, the Mate, a service and every other launch; a run of this same workflow is refused.
+    private async ValueTask<Result<Origin>> From(WorkflowSlug slug, CancellationToken cancellationToken)
+    {
+        if (callers.Current is { IsMate: true } || callers.Current?.Launch is not { } launch)
+        {
+            return new Origin(Run: null, Card: null);
+        }
+
+        var parent = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
+        if (parent.IsError)
+        {
+            return parent.Error;
+        }
+
+        if (parent.Value is { } run)
+        {
+            return WorkflowLoopRule.Decide(run, slug) is { } loop ? loop : new Origin(run, Card: null);
+        }
+
+        var card = await launches.CardOf(launch, cancellationToken).ConfigureAwait(false);
+        return card.Map(static own => new Origin(Run: null, own));
+    }
+
+    private static Error? AnotherCard(JsonObject trigger, BoardCardId own) =>
+        CardBoundRun.CardOf(trigger.ToJsonString()) is { } asked && asked != own
+            ? SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot start a run for another card ({asked.Value}).")
+            : null;
+
+    private sealed record Origin(WorkflowRunId? Run, BoardCardId? Card);
+}

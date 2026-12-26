@@ -33431,3 +33431,4 @@ Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.
 Aw.Sindri.Core.Events.ItemOpenRequested.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.Events.ItemOpenRequested.Card.init -> void
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.CardOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.Bind(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Ids.BoardCardId card) -> void

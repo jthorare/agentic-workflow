@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Graph.Runs;
 /// <summary>
 /// Which board card a run is bound to (boards spec REQ-9), with no I/O: the card its trigger's payload names in 'cardId', as the board templates read it
 /// ('{{trigger.payload.cardId}}'), else the card it inherited (<see cref="Inherit"/>): from the run that called it ('cardId' beside 'parentRun'), or from the run whose agent
-/// session started it ('launchCard'). A re-run keeps both fields.
+/// session started it, or from the card whose own agent started it ('launchCard'). A re-run keeps both fields.
 /// The run starter and the hands-off cancel both ask here, so a run the gate checked is a run hands-off finds.
 /// </summary>
 public static class CardBoundRun
@@ -57,6 +57,15 @@ public static class CardBoundRun
         {
             trigger[trigger[ParentField] is JsonValue ? Field : LaunchField] = card.Value;
         }
+    }
+
+    /// <summary>Binds a new run to <paramref name="card"/>, the card of the agent session that starts it.</summary>
+    /// <param name="trigger">The new run's trigger; the card wins over a card its payload names.</param>
+    /// <param name="card">The card.</param>
+    public static void Bind(JsonObject trigger, BoardCardId card)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        trigger[LaunchField] = card.Value;
     }
 
     private static BoardCardId? Named(JsonObject? holder, string field = Field) =>

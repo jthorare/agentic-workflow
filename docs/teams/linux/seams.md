@@ -156,7 +156,7 @@ Promises:
 
 **No `wake` route before it works.** A Sindri serves `route: "wake"` only for a case in which the wake call reaches an agent. What a card reads:
 
-| The card | `state` | `route` | `occupant` | `resumable` | `launch`, `session` |
+| The card | `launchCard` is set when a graph run of a card started the calling session, or when the session is a card's own agent: the first agent of the card, or a resume of its agent by a wake. The calls must name the launch (Cursor's and an unsandboxed Antigravity's don't). A link alone (`agent_bind`, `board_card_link`) gives no `launchCard`. Such a run for another card, or for a hands-off or removed card, is refused (`SND-BOARD-003`). |
 |---|---|---|---|---|---|
 | never had an agent | `none` | `wake` | `none` | false | null |
 | its first agent starts | `starting` | `wake` | `mate` | false | set |

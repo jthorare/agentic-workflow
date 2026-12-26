@@ -47,7 +47,17 @@ internal sealed class LedgerGraphLaunchRuns(ILedgerReader ledger, EventFactory e
             : (WorkflowRunId?)null;
     }
 
-    public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+    public async ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken)
+    {
+        // why: only what asked for the launch names its card; a card's session link can be written by any session (agent_bind)
+        var asked = await ledger.ByKey($"{EventTypes.ItemOpenRequested}:{launch.Value}", cancellationToken).ConfigureAwait(false);
+        if (asked.IsError || asked.Value is not { } request)
+        {
+            return asked.IsError ? asked.Error : Results.Success<BoardCardId?>(value: null);
+        }
+
+        return events.Payload<ItemOpenRequested>(request).Map(static opened => opened.Card);
+    }
 
     public async ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)
     {
