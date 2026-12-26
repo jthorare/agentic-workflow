@@ -56,6 +56,7 @@ internal sealed class WorktreeLab : IDisposable
         _ = Directory.CreateDirectory(Repo);
         _ = Directory.CreateDirectory(Root);
         Git(Repo, "init", "--quiet");
+        Git(Repo, "config", "maintenance.auto", "false");   // why: since git 2.47 a fetch or commit leaves a detached 'git maintenance run --auto' behind, and its prune can delete the folder that the next worktree add is just making
         Git(Repo, "remote", "add", "origin", Origin);
         await File.WriteAllTextAsync(Path.Combine(Repo, "main.txt"), "main", TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(Repo, ".gitignore"), "bin/\n", TestContext.Current.CancellationToken);
