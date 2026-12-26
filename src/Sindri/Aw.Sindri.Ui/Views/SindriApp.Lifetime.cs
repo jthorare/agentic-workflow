@@ -23,7 +23,7 @@ public sealed partial class SindriApp
         var lifetime = new AppLifetime(window, platform.Tray, shell.Navigate, () => End(desktop, 0), () => Settle(window, preferences, shell), clock, platform.DockBadge);
 #pragma warning restore CA2000
         lifetime.Quitting += (_, _) => platform.Instance.Retire();
-        lifetime.Start(desktop, shell);
+        lifetime.Start(desktop, shell, this.TryGetFeature<IActivatableLifetime>());
         _listener?.Deliver(lifetime.Receive);
         desktop.Exit += (_, _) => lifetime.Dispose();
         WatchForFreezes(desktop, window, shell, platform, clock);

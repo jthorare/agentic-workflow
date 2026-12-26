@@ -63,6 +63,21 @@ public sealed class SindriStarterTests
         Assert.Equal((StartOutcome.AlreadyStarted, StartOutcome.Started, 2), (inFlight.Value, again.Value, process.Launches.Count));
     }
 
+    [Fact]
+    public void Inside_a_macos_app_bundle_it_finds_the_sibling_sindri_next_to_the_bundle()
+    {
+        var buildDir = Path.Combine(Path.GetTempPath(), "sindri-build-abc");
+        var bundleMacOs = Path.Combine(buildDir, "Sindri.app", "Contents", "MacOS");
+        var sibling = Path.Combine(buildDir, "sindri");
+        var process = new FakeProcessStarter();
+        var starter = new SindriStarter(process, path => string.Equals(path, sibling, StringComparison.Ordinal), bundleMacOs, _home);
+
+        var result = starter.Start();
+
+        Assert.Equal(StartOutcome.Started, result.Value);
+        Assert.Equal(sibling, Assert.Single(process.Launches).Executable);
+    }
+
     private sealed class FakeProcessStarter : IProcessStarter
     {
         public event EventHandler<SindriExitedEventArgs>? Exited { add { } remove { } }

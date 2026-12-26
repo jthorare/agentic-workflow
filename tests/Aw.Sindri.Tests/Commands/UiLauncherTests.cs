@@ -13,6 +13,22 @@ public sealed class UiLauncherTests
         Assert.Equal("/elsewhere/sindri-ui", UiLauncher.Locate(n => n == UiLauncher.Variable ? "/elsewhere/sindri-ui" : null, "/opt/aw"));
 
     [Fact, Trait("Lane", "unit")]
+    public void On_macos_the_sibling_app_bundle_executable_wins_over_bare_sindri_ui()
+    {
+        var bundled = Path.Combine("/opt/aw", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+
+        Assert.Equal(bundled, UiLauncher.Locate(_ => null, "/opt/aw", isMacOs: true, path => string.Equals(path, bundled, StringComparison.Ordinal)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void On_linux_the_bare_sindri_ui_is_chosen_even_if_an_app_bundle_exists() =>
+        Assert.Equal(Path.Combine("/opt/aw", "sindri-ui"), UiLauncher.Locate(_ => null, "/opt/aw", isMacOs: false, _ => true));
+
+    [Fact, Trait("Lane", "unit")]
+    public void AW_SINDRI_UI_still_wins_over_a_sibling_app_bundle_on_macos() =>
+        Assert.Equal("/custom/sindri-ui", UiLauncher.Locate(n => n == UiLauncher.Variable ? "/custom/sindri-ui" : null, "/opt/aw", isMacOs: true, _ => true));
+
+    [Fact, Trait("Lane", "unit")]
     public void A_missing_app_says_where_it_looked_and_the_fix()
     {
         var line = UiLauncher.Open("/nonexistent/sindri-ui");

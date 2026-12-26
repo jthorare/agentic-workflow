@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tileBg" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c1d20" />
+      <stop offset="48%" stop-color="#0e0f11" />
+      <stop offset="100%" stop-color="#08090a" />
+    </linearGradient>
+    <radialGradient id="brandGlow" cx="512" cy="470" r="428" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5e6ad2" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#5e6ad2" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="diamondFill" x1="512" y1="254" x2="512" y2="770" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7a87f5" />
+      <stop offset="52%" stop-color="#5e6ad2" />
+      <stop offset="100%" stop-color="#4c57be" />
+    </linearGradient>
+    <linearGradient id="upperFacet" x1="512" y1="254" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="rimStroke" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06" />
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#tileBg)" />
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#brandGlow)" />
+  <polygon points="512,254 770,512 512,770 254,512" fill="url(#diamondFill)" />
+  <polygon points="512,254 770,512 254,512" fill="url(#upperFacet)" />
+  <rect x="102" y="102" width="820" height="820" rx="183" ry="183" fill="none" stroke="url(#rimStroke)" stroke-width="3" />
+</svg>

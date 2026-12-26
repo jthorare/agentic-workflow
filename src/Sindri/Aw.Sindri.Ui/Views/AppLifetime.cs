@@ -30,7 +30,10 @@ internal sealed class AppLifetime : IDisposable
         remove => _onQuitting -= value;
     }
 
+    private const string UriScheme = "sindri://";
+
     private IClassicDesktopStyleApplicationLifetime? _desktop;
+    private IActivatableLifetime? _activatable;
     private EventHandler? _onQuitting;
     private bool _quitting;
 
@@ -54,16 +57,58 @@ internal sealed class AppLifetime : IDisposable
 
     /// <summary>
     /// Starts the app's life on a desktop: the app ends only on Quit or when the OS ends it (each first writing the
-    /// preferences), and the tray follows the shell's state.
+    /// preferences), the tray follows the shell's state, and macOS Dock reopen or 'sindri://' links bring the window back.
     /// </summary>
     /// <param name="desktop">The desktop lifetime.</param>
     /// <param name="shell">The shell the window shows.</param>
-    internal void Start(IClassicDesktopStyleApplicationLifetime desktop, ShellViewModel shell)
+    /// <param name="activatable">The OS activation hook (macOS Dock reopen and protocol links), or null when the platform has none.</param>
+    internal void Start(IClassicDesktopStyleApplicationLifetime desktop, ShellViewModel shell, IActivatableLifetime? activatable = null)
     {
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _desktop = desktop;
         desktop.ShutdownRequested += OnShutdownRequested;
+        if (activatable is not null)
+        {
+            _activatable = activatable;
+            _activatable.Activated += OnActivated;
+        }
+
         Follow(shell);
+    }
+
+    /// <summary>Handles an OS activation event: a Dock/Spotlight reopen shows the window; a 'sindri://' link also navigates.</summary>
+    /// <param name="e">The activation event.</param>
+    internal void HandleActivation(ActivatedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (_quitting)
+        {
+            return;
+        }
+
+        if (e.Kind == ActivationKind.Reopen)
+        {
+            BringForward();
+            return;
+        }
+
+        if (e is ProtocolActivatedEventArgs { Uri: { } uri })
+        {
+            var raw = uri.OriginalString;
+            if (!raw.StartsWith(UriScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var target = raw[UriScheme.Length..].TrimEnd('/');
+            if (target.Length == 0)
+            {
+                BringForward();
+                return;
+            }
+
+            Receive(target);
+        }
     }
 
     /// <summary>Shows what the needs-you rows add up to in the tray and on the dock or taskbar badge.</summary>
@@ -112,11 +157,14 @@ internal sealed class AppLifetime : IDisposable
     public void Dispose()
     {
         _desktop?.ShutdownRequested -= OnShutdownRequested;
+        _activatable?.Activated -= OnActivated;
         _window.Closing -= OnClosing;
         _tray.OpenRequested -= OnOpen;
         _tray.QuitRequested -= OnQuit;
         _tray.RowRequested -= OnRow;
     }
+
+    private void OnActivated(object? sender, ActivatedEventArgs e) => HandleActivation(e);
 
     private void BringForward()
     {

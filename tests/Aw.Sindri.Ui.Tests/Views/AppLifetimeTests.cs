@@ -453,5 +453,47 @@ public sealed class AppLifetimeTests
         }
     });
 
+    [Theory]
+    [InlineData(null, false, true, null)]
+    [InlineData("sindri://", false, true, null)]
+    [InlineData("sindri://item/ITM-42", false, true, "item/ITM-42")]
+    [InlineData("https://example.com/item/ITM-1", false, false, null)]
+    [InlineData(null, true, false, null)]
+    [InlineData("sindri://setup", true, false, null)]
+    public Task Activation_events_reopen_navigate_or_ignore_by_kind_and_state(string? uri, bool afterQuit, bool expectedVisible, string? expectedDeepLink) => OnUi(() =>
+    {
+        var (window, lifetime, _) = Start();
+        using (lifetime)
+        {
+            window.Hide();
+            if (afterQuit)
+            {
+                _tray.ClickQuit();
+            }
+
+            var args = uri is null ? new ActivatedEventArgs(ActivationKind.Reopen) : new ProtocolActivatedEventArgs(new Uri(uri));
+            lifetime.HandleActivation(args);
+
+            Assert.Equal(expectedVisible, window.IsVisible);
+            if (expectedDeepLink is null)
+            {
+                Assert.Empty(_navigated);
+            }
+            else
+            {
+                Assert.True(DeepLink.TryParse(expectedDeepLink, out var link));
+                Assert.Equal([link], _navigated);
+            }
+        }
+    });
+
+    [Fact]
+    public Task ShellWindow_loads_the_embedded_desktop_icon() => OnUi(() =>
+    {
+        var window = new ShellWindow();
+
+        Assert.NotNull(window.Icon);
+    });
+
     private static NeedsYouFeed Feed(params NeedsYouEntry[] rows) => new(rows, "") { Counts = new HomeCounts(Running: 2, WithYou: 0, Queued: 1) };
 }
