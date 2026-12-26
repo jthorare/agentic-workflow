@@ -668,7 +668,7 @@ Exit codes: 0 posted or already posted, 1 serve not running, 2 refused or bad ar
 
 ## Giving an agent a file
 
-A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key. In a card's terminal, a paste after the agent has ended keeps and sends nothing, and one line says that Resume brings the agent back.
+A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key. In a card's terminal, a paste after the agent has ended keeps and sends nothing, and one line says that no agent runs here and nothing was sent.
 
 The request is `{card?, session?, name?, bytes}` and the answer is `{id, path, held}`. A file is 20 MB at most. Only the owner at this computer may call it: an agent session, the home Mate and a paired device are refused. An app that is connected as a paired device can't send files.
 
