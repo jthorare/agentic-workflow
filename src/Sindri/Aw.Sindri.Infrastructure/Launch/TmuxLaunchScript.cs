@@ -98,6 +98,8 @@ internal static class TmuxLaunchScript
             _ = script.Append("export COLORTERM=truecolor\n");
         }
 
+        // why: the server keeps the environment of whoever started it, so this can name a Rex pane this agent does not run in
+        _ = script.Append("unset REX_BLOCK\n");
         foreach (var (key, value) in session.Env)
         {
             _ = script.Append("export ").Append(key).Append('=').Append(Quote(SafeValue(key, value))).Append('\n');
