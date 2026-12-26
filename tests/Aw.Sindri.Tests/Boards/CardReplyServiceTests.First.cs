@@ -303,6 +303,17 @@ public sealed partial class CardReplyServiceTests
         Assert.DoesNotContain("Write nothing", brief, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_card_agent_is_claude_code_whatever_the_default_is()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await (await Never.Start(w, agent: AgentId.From("codex"))).Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.Equal("claude-code", Assert.Single(await Requests(w)).Target.Value);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -482,9 +493,12 @@ public sealed partial class CardReplyServiceTests
 
         private bool HandsOff { get; }
 
-        public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false)
+        public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false, AgentId? agent = null)
         {
-            var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("app", "/src/app"), new RepoEntry("web", "/src/web")])).Value;
+            var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("app", "/src/app"), new RepoEntry("web", "/src/web")])
+            {
+                Workflow = agent is { } chosen ? new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: chosen)) : null,
+            }).Value;
             _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
             var card = new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", title, IssueKey: null, pr, handsOff, Version: 1, KnownInstants.Epoch) { Notes = notes };
             var views = new NeverViews(new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], boardRepo, KnownInstants.Epoch));
