@@ -28,10 +28,10 @@ internal static class McpToolTable
         WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release);
 
     /// <summary>
-    /// The eight tools the compact surface lists (Executor MCP layer, PR 2): the ones an agent uses every session. Every other tool stays callable by name, so Executor's lazy
+    /// The nine tools the compact surface lists (Executor MCP layer, PR 2): the ones an agent uses every session. Every other tool stays callable by name, so Executor's lazy
     /// discovery (or a prompt that names a tool) still works; only the schema weight of tools/list shrinks.
     /// </summary>
-    private static readonly string[] _compactNames = [SindriTools.Status, SindriTools.Queue, SindriTools.Item, SindriTools.Request, SindriTools.Handoff, BindAgentTool.Name, WorktreeTools.Create, WorkflowTools.Run];
+    private static readonly string[] _compactNames = [SindriTools.Status, SindriTools.Queue, SindriTools.Item, SindriTools.Request, SindriTools.Handoff, BindAgentTool.Name, WorktreeTools.Create, WorkflowTools.Run, WorkflowCallTool.Name];
 
     private static readonly Lazy<IReadOnlyList<Tool>> _compact = new(static () => [.. _compactNames.Select(name => _tools.Single(t => t.Name == name))]);
 

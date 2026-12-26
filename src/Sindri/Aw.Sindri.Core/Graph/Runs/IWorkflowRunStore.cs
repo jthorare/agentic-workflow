@@ -11,7 +11,7 @@ public interface IWorkflowRunStore
     /// <param name="requestId">The caller's id, the trigger's 'call.requestId'.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The run, or null.</returns>
-    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken);
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken);
 
     /// <summary>Records a new run.</summary>
     /// <param name="run">The run; its id is the primary key.</param>
