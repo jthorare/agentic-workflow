@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// <summary>
 /// The request id of a workflow_call (issue 6774): one run per caller and id. The caller's earlier run of the id is answered again, whatever the workflow became since, and another workflow
 /// or other inputs under that id are SND-GRAPH-147. The id is kept in the run's trigger ('call.requestId', with the caller's repo beside it and the caller in 'by'), so it holds after a restart.
-/// The caller is the actor and its repo. A launch that resumes a conversation is the same caller. Sessions Sindri did not start share one actor, so it can't tell them apart.
+/// The caller is the actor and its repo. A launch that resumes a conversation is the same caller. Sessions whose calls carry no launch (ones Sindri did not start, and Cursor and unsandboxed Antigravity sessions) share one actor, so it can't tell them apart.
 /// </summary>
 internal readonly record struct WorkflowCalls(IWorkflowStore Workflows, IWorkflowRunStore Runs, IGraphLaunchRuns Launches, RepoName? Repo)
 {

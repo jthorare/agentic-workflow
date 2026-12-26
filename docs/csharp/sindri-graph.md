@@ -344,8 +344,8 @@ The caller is the run's `by` and the repo of the call (`call.repo`). Another cal
 
 | Caller | What tells it apart |
 |---|---|
-| A session that Sindri started | Its launch. A launch that resumes the same agent conversation finds the run of the earlier one: both name one session id in the ledger. |
-| A session that Sindri did not start | The repo only. All such sessions of one repo share the actor `session:mcp` or `session:http`, so their ids are shared. Make yours specific, for example `card-12-review-1`. |
+| A session whose calls name its launch (one that Sindri started) | Its launch. A launch that resumes the same agent conversation finds the run of the earlier one: both name one session id in the ledger. |
+| A session whose calls carry no launch: one that Sindri did not start, or a Cursor or unsandboxed Antigravity session | The repo only. All such sessions of one repo share the actor `session:mcp` or `session:http`, so their ids are shared. Make yours specific, for example `card-12-review-1`. |
 
 **The answer** is `{run, status, result, error}`, with `asks` or `outcome` when they apply.
 
