@@ -52,4 +52,46 @@ public sealed class ResumeStepFolderTests
         var request = Assert.Single(_rig.Launcher.Requests);
         Assert.Equal((Worktree, "/work/demo", _session, true), (request.Worktree, request.RepoPath, request.Resume, request.Attended));
     }
+
+    // why: the resumed launch belongs to no step, so the second resume must find the repo in the folder the first one recorded
+    [Theory]
+    [InlineData(false)]   // a step's agent of a run with no item
+    [InlineData(true)]    // a card's own agent in its worktree
+    public async Task A_conversation_brought_back_three_times_stays_in_its_worktree(bool own)
+    {
+        await _rig.Boot();
+        if (own)
+        {
+            await _rig.Item();
+        }
+
+        _rig.Launcher.OpenedFolder = Worktree;
+        _rig.Launcher.PreChosenSession = _session;
+        _ = await _rig.Tick();
+        using var caller = _rig.Caller();
+        var started = new LaunchStarted(
+            _step, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
+            ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: own ? null : "build")
+        {
+            Run = own ? null : "dev@3:1",
+            Node = own ? null : "build",
+            Folder = Worktree,
+        };
+        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + _step.Value, A.FirstItemId);
+
+        var previous = _step;
+        for (var time = 1; time <= 3; time++)
+        {
+            await _rig.Append(EventTypes.SessionEnded, new SessionEnded(previous, SessionEndReason.Exit, 0), "session.ended:" + previous.Value, A.FirstItemId);
+            var next = LaunchId.From("LCH-" + new string((char)('a' + time), 32));
+            var asked = new ItemOpenRequested(next, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "default") { Resumes = previous };
+            await _rig.Append(EventTypes.ItemOpenRequested, asked, "item.open-requested:" + next.Value, A.FirstItemId);
+            _ = await _rig.Launch(Assert.Single(await _rig.Tick(), p => p.Request.Launch == next));
+            previous = next;
+        }
+
+        Assert.Empty(_rig.Failures.Select(static f => f.Message));
+        Assert.Equal(3, _rig.Launcher.Requests.Count);
+        Assert.All(_rig.Launcher.Requests, static r => Assert.Equal((Worktree, "/work/demo", _session), (r.Worktree, r.RepoPath, r.Resume)));
+    }
 }
