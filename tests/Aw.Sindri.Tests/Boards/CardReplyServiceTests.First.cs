@@ -749,7 +749,7 @@ public sealed partial class CardReplyServiceTests
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
             var turns = new CardWakeTurns(slice.Clock);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns, Views));
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;

@@ -117,7 +117,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             }
 
             var typed = await Typed(now, wake, cancellationToken).ConfigureAwait(false);
-            if (typed.IsError || typed.Value || wake.Launch is not null)
+            if (typed.IsError || typed.Value)
             {
                 return typed;
             }

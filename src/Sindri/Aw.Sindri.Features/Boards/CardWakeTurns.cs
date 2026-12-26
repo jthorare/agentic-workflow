@@ -12,16 +12,24 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     private readonly Dictionary<LaunchId, DateTimeOffset> _refused = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _delivered = [];
 
-    private readonly HashSet<string> _asked = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _askAgain = new(StringComparer.Ordinal);
 
     private readonly Lock _gate = new();
 
-    // why: the delivery asks for an agent once per line, so a start that fails is not asked again every two seconds
-    internal bool FirstAsk(string request)
+    // why: the delivery asks for an agent once per line, so a start that fails later is not asked again every two seconds
+    internal bool MayAsk(string request)
     {
         lock (_gate)
         {
-            return _asked.Add(request);
+            return !_askAgain.TryGetValue(request, out var at) || clock.GetUtcNow() >= at;
+        }
+    }
+
+    internal void Asked(string request, bool refused)
+    {
+        lock (_gate)
+        {
+            _askAgain[request] = refused ? clock.GetUtcNow() + _after : DateTimeOffset.MaxValue;
         }
     }
 
