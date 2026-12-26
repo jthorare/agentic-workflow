@@ -56,6 +56,7 @@ internal sealed class KeyRow : ScrollViewer
             }
 
             var share = Room / Children.Count;
+            // why: a share may be under 44 (43 on the closed Wall), as in the approved picture: eight keys in one row, none to swipe to
             _each = widest <= share ? share : Room / (Math.Max(1, Math.Floor((Room / Math.Max(widest, Least)) - 0.5)) + 0.5);
             return new Size(_each * Children.Count, height);
         }

@@ -101,6 +101,26 @@ public sealed class PhoneTerminalFitTests
         window.Close();
     });
 
+    // why: "Retry" starts a new stream, which must not offer the button before the computer has spoken again
+    [Fact]
+    public Task Fit_stays_hidden_when_a_person_asks_for_the_session_again() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        _ = _terminals.Add();
+        using var terminal = Open();
+        link.Say("""{"t":"ready","resizable":false}""");
+        var (window, _, _) = await Drawn(terminal, link, 678);
+        link.Close(4016);
+        var retry = terminal.View.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
+        await Until(() => retry.IsVisible);
+
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => _terminals.Opened.Count == 2);
+
+        Assert.DoesNotContain(terminal.View.GetVisualDescendants().OfType<Button>(), static b => b.IsVisible && string.Equals(b.Content as string, "Fit to phone", StringComparison.Ordinal));
+        window.Close();
+    });
+
     [Fact]
     public Task A_session_that_stops_being_resizable_hides_Fit_and_is_sent_no_more_sizes() => OnUi(async () =>
     {

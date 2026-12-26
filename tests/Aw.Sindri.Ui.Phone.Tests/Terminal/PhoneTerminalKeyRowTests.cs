@@ -29,6 +29,7 @@ public sealed class PhoneTerminalKeyRowTests
     // 433 is one of the two panes of the open phone
     [Theory]
     [InlineData("closed", 381, 1.0)]
+    [InlineData("wall", 360, 1.0)]   // the closed phone's Wall: a key is narrower than 44, and all eight still show
     [InlineData("pane", 433, 1.0)]
     [InlineData("open", 866, 1.0)]
     [InlineData("open-large", 866, 1.5)]
@@ -129,6 +130,33 @@ public sealed class PhoneTerminalKeyRowTests
     });
 
     private static Point Middle(Button key, Window window) => key.TranslatePoint(new Point(key.Bounds.Width / 2, key.Bounds.Height / 2), window)!.Value;
+
+    [Fact]
+    public Task Opening_and_closing_the_phone_leaves_no_gap_and_cuts_no_key() => OnUi(1.5, async () =>
+    {
+        var (terminal, link) = Open();
+        using var shown = terminal;
+        var window = await Live(terminal, link, 381);
+        var keys = Keys(window);
+        var row = Row(keys);
+        row.Offset = new Vector(row.Extent.Width, 0);
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = 866;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.InRange(Left(keys[0], row), 0, 1);
+        Assert.InRange(Left(keys[^1], row) + keys[^1].Bounds.Width, 864, 866);
+        Assert.True(row.Extent.Width <= row.Viewport.Width + 0.5, string.Create(CultureInfo.InvariantCulture, $"the row is {row.Extent.Width} in {row.Viewport.Width}"));
+
+        window.Width = 381;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(row.Extent.Width > row.Viewport.Width, "nothing to swipe to");
+        Assert.InRange(row.Offset.X, 0, row.Extent.Width - row.Viewport.Width);
+        Assert.All(keys, static k => Assert.True(k.Bounds.Width >= 44 && k.Bounds.Height >= 44, k.Bounds.Size.ToString()));
+        window.Close();
+    });
 
     private (PhoneTerminal, FakeTerminals.FakeLink) Open()
     {
