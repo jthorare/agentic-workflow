@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -47,14 +48,19 @@ public static class SessionRunCard
             return refused;
         }
 
-        CardBoundRun.Inherit(trigger, parent.Value);
-        if (CardBoundRun.CardOf(parent.Value.Trigger) is not null)
+        Under(trigger, parent.Value, run, launch);
+        return trigger.ToJsonString();
+    }
+
+    private static void Under(JsonObject trigger, WorkflowRun parent, WorkflowRunId run, LaunchId launch)
+    {
+        CardBoundRun.Inherit(trigger, parent);
+        if (CardBoundRun.CardOf(parent.Trigger) is not null)
         {
             trigger[CardBoundRun.AskedByField] = launch.Value;
         }
 
         trigger[CardBoundRun.LaunchRunField] = run.Value;   // why: the asking step waits for this run, so this run does not wait for it for the card
-        return trigger.ToJsonString();
     }
 
     private static async ValueTask<Result<string>> OwnCard(JsonObject trigger, IGraphLaunchRuns launches, LaunchId launch, CancellationToken cancellationToken)

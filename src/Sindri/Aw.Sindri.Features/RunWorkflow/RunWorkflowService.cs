@@ -217,13 +217,7 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
                 return refused;
             }
 
-            CardBoundRun.Inherit(trigger.Json, parent.Value);
-            if (asker is not null && CardBoundRun.CardOf(parent.Value.Trigger) is not null)
-            {
-                trigger.Json[CardBoundRun.AskedByField] = asker.Value.Value;
-            }
-
-            trigger.Json[CardBoundRun.LaunchRunField] = launching.Value;
+            Under(trigger.Json, parent.Value, asker);
         }
         else if (trigger.From.Card is { } card)
         {
@@ -233,10 +227,7 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
             }
 
             CardBoundRun.Bind(trigger.Json, card);
-            if (asker is not null)
-            {
-                trigger.Json[CardBoundRun.AskedByField] = asker.Value.Value;
-            }
+            AskedBy(trigger.Json, asker);
         }
 
         return trigger.Json.ToJsonString();

@@ -32,20 +32,22 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return Results.Success<string?>(CardWaits.Typing);
         }
 
-        var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
-        if (open.IsError)
+        var waiting = await TextWaits(card, cancellationToken).ConfigureAwait(false);
+        if (waiting.IsError || waiting.Value)
         {
-            return open.Error;
-        }
-
-        // why: a start with no words is kept too, and nothing of it is ever typed
-        if (open.Value.Any(static w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0)))
-        {
-            return Results.Success<string?>(CardWaits.Text);
+            return waiting.IsError ? waiting.Error : Results.Success<string?>(CardWaits.Text);
         }
 
         // why: a row that is not live may still have its session, unless a fresh scan shows none
         return Results.Success(row.Live || !Gone(row) ? Working(row) : null);
+    }
+
+    // why: a start with no words is kept too, and nothing of it is ever typed
+    private async ValueTask<Result<bool>> TextWaits(BoardCardId card, CancellationToken cancellationToken)
+    {
+        var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
+        return open.IsError ? open.Error
+            : open.Value.Any(static w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0));
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests

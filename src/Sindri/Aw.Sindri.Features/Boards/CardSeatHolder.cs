@@ -18,7 +18,7 @@ internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWo
 
     /// <summary>
     /// What the step waits for when another step's agent has the card: one of another run, or one of its own run (one seat for each card). Null when none
-    /// has it, and then <c>Tool</c> says that the step's run is a tool of an agent of the card. A run waits for no run above it, but for the live agents
+    /// has it, and then the second value says that the step's run is a tool of an agent of the card. A run waits for no run above it, but for the live agents
     /// of those runs' steps, except the one that asked for it.
     /// </summary>
     internal async ValueTask<Result<(string? Waits, bool Tool)>> Other((BoardCardId Card, WorkflowRunId Run) by, LaunchId step, CancellationToken cancellationToken)
