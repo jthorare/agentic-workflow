@@ -55,6 +55,52 @@ public sealed class PhoneWallLargestTextTests
         FrameFile.Save(wall.Window, "phone-largest-wall-long-name");
     });
 
+    // why: a face chosen from the width of the face before it can flip on every pass and never rest
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    [InlineData(Largest)]
+    public Task Back_s_face_settles_at_every_width(double text) => WallScreen.OnUi(text, async () =>
+    {
+        const int Narrow = 250;
+        const int Wide = 700;
+        var (window, _) = await Open("8d-card-terminal");
+        var back = Assert.Single(Buttons(window, "Back"));
+        var row = (Control)back.GetVisualParent()!;
+        var name = row.GetVisualChildren().OfType<TextBlock>().Single();
+        double At(int width)
+        {
+            window.Width = width;
+            Dispatcher.UIThread.RunJobs();
+            var first = back.Bounds.Width;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                row.InvalidateMeasure();
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(Math.Abs(back.Bounds.Width - first) < 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} \"Back\" was {first} wide and then {back.Bounds.Width}"));
+            }
+
+            return first;
+        }
+
+        var word = At(Wide);
+        var up = new List<double>();
+        for (var width = Narrow; width <= Wide; width++)
+        {
+            var seen = At(width);
+            var arrow = row.Bounds.Width - word - 8 < 5.5 * name.FontSize;
+            Assert.True(arrow == seen < word - 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} the row is {row.Bounds.Width} and \"Back\" {seen}, its word {word}"));
+            up.Add(seen);
+        }
+
+        for (var width = Wide; width >= Narrow; width--)
+        {
+            Assert.Equal(up[width - Narrow], At(width), 0.5);
+        }
+
+        window.Close();
+    });
+
     [Fact]
     public Task Back_keeps_its_word_where_there_is_room_and_its_name_where_there_is_none() => WallScreen.OnUi(1, async () =>
     {
