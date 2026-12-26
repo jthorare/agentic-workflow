@@ -10,6 +10,12 @@ public interface IBranchTips
     /// <returns>The full commit id, or null when the checkout has no such branch or can't be read.</returns>
     public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken);
 
+    /// <summary>Reads the branch a checkout is on (issue 6750): an agent may leave the branch its worktree started on. A checkout that can't be read, or one on no branch, has none.</summary>
+    /// <param name="checkout">The checkout's folder.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The branch name without 'refs/heads/', or null.</returns>
+    public ValueTask<string?> Current(string checkout, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
     /// <summary>Whether a commit contains another one in its history.</summary>
     /// <param name="checkout">The checkout's folder.</param>
     /// <param name="tip">The newer commit.</param>

@@ -59,6 +59,9 @@ public sealed class LedgerGraphLaunchRunsTests : GraphLaunchRunsContract
         Assert.Null((await subject.RunOf(A.FirstLaunchId, Token)).Value);
     }
 
+    protected override ValueTask Converse(IGraphLaunchRuns subject, LaunchId launch, string session) =>
+        Append(EventTypes.LaunchStarted, Started(launch) with { SessionId = Core.Ids.SessionId.From(session) }, $"launch.outcome:{launch.Value}");
+
     private static LaunchStarted Started(LaunchId launch) =>
         new(launch, A.FirstItemId, LaunchMode.Open, _agent, SessionId: null, "sindri", new LaunchViewer("warp", "Warp", ViewerOutcomeKind.Opened, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:abc");
 
