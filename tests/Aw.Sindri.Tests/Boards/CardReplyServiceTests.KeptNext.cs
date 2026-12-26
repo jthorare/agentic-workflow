@@ -1,10 +1,12 @@
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
@@ -311,9 +313,9 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(said, static t => t.StartsWith("Not sent: second words", StringComparison.Ordinal));
     }
 
-    // why: the person can put the repo back in the profile, and then the same conversation goes on
+    // why: the person can put the repo back in the settings, and then the same conversation goes on; until then nothing is asked, linked or counted
     [Fact]
-    public async Task A_resume_refused_for_a_missing_repo_path_starts_no_new_agent_and_keeps_the_message()
+    public async Task A_resume_of_a_repo_that_is_not_in_the_settings_waits_without_a_request()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -321,24 +323,32 @@ public sealed partial class CardReplyServiceTests
         var waker = first.Waker();
         _ = await waker.Handle(Wake(First, text: "first words"), Token);
         var asked = Assert.Single(await Requests(w));
-        var ran = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item };
-        first.Views.Launches.Add(ran);
-        _ = await waker.Handle(Wake(Second, text: "second words"), Token);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app") });
+        await Repos(w, "web");
 
+        var told = await waker.Handle(Wake(Second, text: "second words"), Token);
         for (var turn = 0; turn < 5; turn++)
         {
-            var latest = (await Requests(w))[^1].Launch;
-            if (first.Views.Launches.TrueForAll(l => l.Id != latest))
-            {
-                first.Views.Launches.Add(ran with { Id = latest, Mode = LaunchMode.Resume, Resumes = asked.Launch, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Ended = null, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = turn + 2 });
-            }
-
-            w.Slice.Clock.Advance(TimeSpan.FromHours(1));
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
             Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
         }
 
-        Assert.All((await Requests(w)).Skip(1), r => Assert.NotNull(r.Resumes));
-        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
+        _ = Assert.Single(first.Cards.Linked);
+        var waiting = Assert.Single((await first.Seat()).Value.Waiting);
+        Assert.Contains("isn't in Sindri's settings", waiting.Note, StringComparison.Ordinal);
+
+        await Repos(w, "app", "web");
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal((LaunchId?)asked.Launch, (await Requests(w))[^1].Resumes);
+    }
+
+    private static async Task Repos(World w, params string[] names)
+    {
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [.. names.Select(static n => new RepoEntry(n, "/src/" + n))])).Value;
+        _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
     }
 
     // a card's first agent ran and ended, a message asked for it back, a third text joined, and the launch was refused

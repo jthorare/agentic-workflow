@@ -329,11 +329,14 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((LaunchId?)asked.Launch, (await Requests(w))[^1].Resumes);
     }
 
-    [Fact]
-    public async Task An_old_session_shown_in_a_terminal_of_the_app_is_not_stopped()
+    // the app opens a card's terminal by the launch's session name, other places by the agent's own id
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_old_session_shown_in_a_terminal_of_the_app_is_not_stopped(bool byName)
     {
         var w = await World.Start(_home.Path);
-        using var open = w.Terminals.Watch(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)));
+        using var open = w.Terminals.Watch(new SessionRef(AgentId.From("claude-code"), SessionId.From(byName ? LaunchSessionName.For(_launch) : EndedConversation)));
 
         var ended = await w.Old.End(Ended(SessionEndReason.Idle), TestContext.Current.CancellationToken);
 

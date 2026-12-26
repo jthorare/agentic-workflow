@@ -127,7 +127,44 @@ public sealed partial class CardReplyServiceTests
         // why: a person's message went with the first agent's opening, so no pass starts another for it
         Assert.Equal(line ? 2 : 1, (await Requests(w)).Count);
         var waiting = Assert.Single((await card.Seat()).Value.Waiting);
-        Assert.Contains("trust", waiting.Note, StringComparison.Ordinal);
+        Assert.Contains("Send a message or press Resume", waiting.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_first_agent_that_has_had_no_turn_yet_shows_its_message_as_waiting_with_where_to_answer()
+    {
+        var (w, card, _) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await card.Waker().Handle(Wake(Second, text: Typed), Token);
+        _ = card.Transcripts.Without(EndedConversation);
+        card.Views.Launches.Add(Running(Assert.Single(await Requests(w))));
+
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        var waiting = Assert.Single((await card.Seat()).Value.Waiting);
+        Assert.Contains("answer it in the terminal", waiting.Note, StringComparison.Ordinal);
+    }
+
+    // why: what the card says after such an agent ended must be true: both ways really start a new one
+    [Theory]
+    [InlineData("go on")]
+    [InlineData("")]
+    public async Task After_an_agent_that_never_had_a_turn_ended_a_message_or_Resume_starts_a_new_one(string text)
+    {
+        var (w, card, _) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var waker = card.Waker();
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = card.Transcripts.Without(EndedConversation);
+        var asked = Assert.Single(await Requests(w));
+        card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+
+        var told = await waker.Handle(Wake(Extra, text: text), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        var requests = await Requests(w);
+        Assert.Equal(2, requests.Count);
+        Assert.Null(requests[1].Resumes);
     }
 
     [Fact]
