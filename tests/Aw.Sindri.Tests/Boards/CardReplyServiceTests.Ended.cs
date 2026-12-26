@@ -272,7 +272,10 @@ public sealed partial class CardReplyServiceTests
 
         public FakeSessionHost Host { get; } = new();
 
-        public CardOldSession Old => new(Launcher, Host);
+        /// <summary>A real launcher over a real tmux, in place of the fakes.</summary>
+        public (ILauncher Launcher, ISessionHost Host)? Real { get; init; }
+
+        public CardOldSession Old => new(Real?.Launcher ?? Launcher, Real?.Host ?? Host);
     }
 
     private static LaunchRow Ended(SessionEndReason reason) => new(
