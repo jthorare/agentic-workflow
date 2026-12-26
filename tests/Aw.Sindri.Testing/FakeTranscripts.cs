@@ -19,6 +19,20 @@ public sealed class FakeTranscripts : ITranscripts
         return this;
     }
 
+    private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
+
+    /// <summary>Says that a session has no transcript.</summary>
+    /// <param name="session">The session id.</param>
+    /// <returns>These transcripts.</returns>
+    public FakeTranscripts Without(string session)
+    {
+        _ = _missing.Add(session);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public bool Missing(AgentEntry agent, SessionId session) => _missing.Contains(session.Value);
+
     /// <inheritdoc/>
     public DateTimeOffset? LastWrite(AgentEntry agent, SessionId? session, string? hinted) =>
         session is { } id && _writes.TryGetValue(id.Value, out var at) ? at : null;

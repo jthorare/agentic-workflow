@@ -10,11 +10,11 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// </summary>
 /// <param name="home">What '~' means in a catalog glob.</param>
 /// <param name="agentHomes">'~/.claude' or '~/.codex' to the separate agent home that stands in for it: a launch that used its own login wrote there, so a glob under that prefix is tried under the home too.</param>
-internal sealed class TranscriptFiles(string home, IReadOnlyDictionary<string, string> agentHomes) : ITranscripts
+internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValuePair<string, string>> agentHomes) : ITranscripts
 {
     private const int MaxMatches = 32;
 
-    public TranscriptFiles(string home) : this(home, new Dictionary<string, string>(StringComparer.Ordinal))
+    public TranscriptFiles(string home) : this(home, [])
     {
     }
 
@@ -32,19 +32,58 @@ internal sealed class TranscriptFiles(string home, IReadOnlyDictionary<string, s
             return null;
         }
 
-        var pattern = glob.Replace("{sessionId}", id.Value, StringComparison.Ordinal);
-        var patterns = new List<string> { pattern.StartsWith('~') ? home + pattern[1..] : pattern };
-        patterns.AddRange(agentHomes.Where(h => pattern.StartsWith(h.Key, StringComparison.Ordinal)).Select(h => h.Value + pattern[h.Key.Length..]));
-        return patterns.SelectMany(static p => Expand(p).Take(MaxMatches)).Select(Stat).OfType<DateTimeOffset>().OrderDescending().Cast<DateTimeOffset?>().FirstOrDefault();
+        return Patterns(glob, id).SelectMany(static p => Expand(p).Take(MaxMatches)).Select(Stat).OfType<DateTimeOffset>().OrderDescending().Cast<DateTimeOffset?>().FirstOrDefault();
     }
 
-    internal static IEnumerable<string> Expand(string pattern)
+    public bool Missing(AgentEntry agent, SessionId session)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        if (agent.Transcripts is not { } glob)
+        {
+            return false;
+        }
+
+        var patterns = Patterns(glob, session);
+        try
+        {
+            // why: every folder, unlike LastWrite: one past a cap would read as a conversation that was never written
+            return patterns.Exists(static p => Directory.Exists(Root(p))) && !patterns.Exists(static p => Every(p).Any(File.Exists));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // the glob for this session: under the owner's home, then under each home that stands in for it
+    private List<string> Patterns(string glob, SessionId session)
+    {
+        var pattern = glob.Replace("{sessionId}", session.Value, StringComparison.Ordinal);
+        var patterns = new List<string> { pattern.StartsWith('~') ? home + pattern[1..] : pattern };
+        patterns.AddRange(agentHomes.Where(h => pattern.StartsWith(h.Key, StringComparison.Ordinal)).Select(h => h.Value + pattern[h.Key.Length..]));
+        return patterns;
+    }
+
+    // the folder before the first wildcard: without it nothing was ever written there
+    private static string Root(string pattern)
+    {
+        var wild = pattern.AsSpan().IndexOfAny('*', '?');
+        return Path.GetDirectoryName(wild < 0 ? pattern : pattern[..wild]) ?? "/";
+    }
+
+    internal static IEnumerable<string> Expand(string pattern) => Walk(pattern, Children);
+
+    // every match, and an unreadable folder throws rather than looking empty
+    private static IEnumerable<string> Every(string pattern) =>
+        Walk(pattern, static (dir, segment) => Directory.Exists(dir) ? Directory.EnumerateFileSystemEntries(dir, segment) : []);
+
+    private static IEnumerable<string> Walk(string pattern, Func<string, string, IEnumerable<string>> children)
     {
         IEnumerable<string> level = ["/"];
         foreach (var segment in pattern.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             level = segment.Contains('*', StringComparison.Ordinal) || segment.Contains('?', StringComparison.Ordinal)
-                ? level.SelectMany(dir => Children(dir, segment))
+                ? level.SelectMany(dir => children(dir, segment))
                 : level.Select(dir => Path.Combine(dir, segment));
         }
 

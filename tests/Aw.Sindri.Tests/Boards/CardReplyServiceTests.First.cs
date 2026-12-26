@@ -685,6 +685,8 @@ public sealed partial class CardReplyServiceTests
 
         public CardSeats Seats { get; private set; } = null!;
 
+        public FakeTranscripts Transcripts { get; } = new();
+
         private InMemorySessionSnapshot Snapshot { get; } = new();
 
         private World World { get; }
@@ -750,10 +752,11 @@ public sealed partial class CardReplyServiceTests
             var opening = new OpenRequests(slice.Clock);
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var proof = new CardAgentProof(slice.Clock, Snapshot);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+            var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
             var turns = new CardWakeTurns(slice.Clock);

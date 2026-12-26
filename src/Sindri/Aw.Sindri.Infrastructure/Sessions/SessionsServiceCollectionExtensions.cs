@@ -38,11 +38,7 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<IPaneReader>(static provider => provider.GetRequiredService<TmuxCli>())
             .AddSingleton<ITeamNames>(new TeamNameFiles(settings.StateDirectory))
             .AddSingleton<ITerminalNames>(TerminalProcessNames.Embedded())
-            .AddSingleton<ITranscripts>(new TranscriptFiles(home, new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["~/.claude"] = AgentHomes.For(settings.Home, AgentId.From("claude-code")),
-                ["~/.codex"] = AgentHomes.For(settings.Home, AgentId.From("codex")),
-            }))
+            .AddSingleton<ITranscripts>(new TranscriptFiles(home, TranscriptHomes(environment, settings)))
             .AddSingleton<IMateRexHost>(_ => new RexMateHost(new ProcessToolRunner(), environment, label: MateSession.RexLabel + HomeScope.Suffix(settings.Home, HomeScope.DefaultIn(settings.StateDirectory))))   // the Centralized Mate's Rex host: registered here so Launch needn't name Sessions
             .AddSingleton<IMateTerminal>(sp => new MateTerminal(sp.GetRequiredService<TmuxSessionHost>(), new RexCli(new ProcessToolRunner(), environment), sp.GetRequiredService<IProcessTable>(), sp.GetRequiredService<TimeProvider>()))   // the owner's messages to the Mate (issue 5668)
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
@@ -50,5 +46,21 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<ITerminalPaneSource, DualTerminalPaneSource>()   // dual-source live wall: tmux + Rex (boards spec PR 12)
             .AddSingleton<ISessionSnapshot, SessionSnapshotStore>()
             .AddSingleton<Core.Gateway.IGatewayTokens, Gateway.InMemoryGatewayTokens>();   // the gateway endpoint's short-lived tokens
+    }
+
+    // the homes a session may have written under instead of '~': a separate login's, and where CLAUDE_CONFIG_DIR points
+    private static List<KeyValuePair<string, string>> TranscriptHomes(Func<string, string?> environment, SindriSettings settings)
+    {
+        List<KeyValuePair<string, string>> homes =
+        [
+            KeyValuePair.Create("~/.claude", AgentHomes.For(settings.Home, AgentId.From("claude-code"))),
+            KeyValuePair.Create("~/.codex", AgentHomes.For(settings.Home, AgentId.From("codex"))),
+        ];
+        if (LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) is { } config)
+        {
+            homes.Add(KeyValuePair.Create("~/.claude", config));
+        }
+
+        return homes;
     }
 }

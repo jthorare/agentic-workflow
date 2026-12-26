@@ -33532,3 +33532,4 @@ static Aw.Sindri.Core.Attachments.AttachmentFolder.IsCard(Aw.Sindri.Core.Ids.Boa
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.Attachments.AttachmentCard
 static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool

@@ -1,5 +1,6 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 
@@ -8,7 +9,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Whether a card's ended agent is really gone, so another session may continue its work or take its place (issue 6774).</summary>
 /// <param name="clock">The clock.</param>
 /// <param name="snapshot">The last finished scan of the sessions; without one a lost agent is never proven gone.</param>
-internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snapshot = null)
+/// <param name="transcripts">The agents' transcript files; without them a conversation is never known to be missing.</param>
+/// <param name="catalog">Where each agent keeps them.</param>
+internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null)
 {
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 
@@ -27,6 +30,14 @@ internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snaps
     /// <param name="row">The agent's launch.</param>
     internal bool Over(LaunchRow row) =>
         !row.Live && row.Ended is { } end && (_stopped.Contains(end.Reason) || (end.Reason == SessionEndReason.Lost && NotScanned(row, end.At)));
+
+    /// <summary>
+    /// True when the launch's conversation was never written or is deleted, so a resume would find none (an agent closed at Claude Code's trust
+    /// question). A sandboxed launch is not judged: where it wrote is its own.
+    /// </summary>
+    /// <param name="row">The agent's launch.</param>
+    internal bool NoConversation(LaunchRow row) =>
+        row.Sandbox is null && row.ResumableId is { } session && catalog?.Resolve(row.Target) is { } agent && transcripts?.Missing(agent, session) == true;
 
     private bool NotScanned(LaunchRow row, DateTimeOffset since) =>
         snapshot?.Current is { } pass && pass.ObservedAt >= since && !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));
