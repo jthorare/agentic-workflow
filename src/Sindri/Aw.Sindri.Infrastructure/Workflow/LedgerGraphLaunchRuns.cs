@@ -46,6 +46,40 @@ internal sealed class LedgerGraphLaunchRuns(ILedgerReader ledger, EventFactory e
             : (WorkflowRunId?)null;
     }
 
+    public async ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var outcome = await ledger.ByKey($"launch.outcome:{launch.Value}", cancellationToken).ConfigureAwait(false);
+        if (outcome.IsError)
+        {
+            return outcome.Error;
+        }
+
+        if (outcome.Value is not { } recorded || !string.Equals(recorded.Envelope.Type, EventTypes.LaunchStarted, StringComparison.Ordinal))
+        {
+            return (string?)null;
+        }
+
+        var started = events.Payload<LaunchStarted>(recorded);
+        if (started.IsError)
+        {
+            return started.Error;
+        }
+
+        if (started.Value.SessionId is { } known)
+        {
+            return $"{started.Value.Target.Value}/{known.Value}";
+        }
+
+        // why: an agent that chooses its own session id says it after the start
+        var said = await ledger.ByKey($"{EventTypes.LaunchSessionReported}:{launch.Value}", cancellationToken).ConfigureAwait(false);
+        if (said.IsError || said.Value is not { } report)
+        {
+            return said.IsError ? said.Error : (string?)null;
+        }
+
+        return events.Payload<LaunchSessionReported>(report).Map(reported => (string?)$"{started.Value.Target.Value}/{reported.SessionId.Value}");
+    }
+
     private Result<WorkflowRunId?> Started(LedgerEvent recorded)
     {
         var started = events.Payload<LaunchStarted>(recorded);
