@@ -145,6 +145,74 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
     });
 
+    [Theory]
+    [InlineData(PhysicalKey.Tab, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.Tab, RawInputModifiers.Shift)]
+    [InlineData(PhysicalKey.Escape, RawInputModifiers.None)]
+    public Task Tab_and_Escape_leave_a_terminal_whose_agent_still_starts(PhysicalKey key, RawInputModifiers modifiers)
+    {
+        (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([], null, true);   // the socket is open and says nothing yet
+        return OnRail(Card, open: true, async (window, shell) =>
+        {
+            await Press(window, shell, Way.Rail);
+            Answer("started");
+            await Until(window, () => _connector.Connected.Count == 1 && shell.Board.DetailTerminal.IsPaneAccented);
+            var panel = Panel(window);
+            Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+
+            window.KeyPressQwerty(key, modifiers);
+            Settle(window);
+
+            Assert.False(panel.ChatTerminal.IsKeyboardFocusWithin);
+        });
+    }
+
+    [Theory]
+    [InlineData(PhysicalKey.Space)]
+    [InlineData(PhysicalKey.Enter)]
+    public Task A_button_inside_a_terminal_that_is_not_attached_takes_Space_and_Enter(PhysicalKey key)
+    {
+        (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([Ready], 4001, false);
+        return OnRail(Running, open: true, async (window, shell) =>
+        {
+            await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.TakenOver);
+            var button = Panel(window).ChatTerminal.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("card-button") && b.IsEffectivelyVisible);
+            _ = button.Focus(NavigationMethod.Tab);
+            var dials = _connector.Connected.Count;
+
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+
+            await Until(window, () => _connector.Connected.Count > dials);
+        });
+    }
+
+    [Theory]
+    [InlineData(Way.ColumnClosed)]
+    [InlineData(Way.ColumnOpen)]
+    public Task A_refused_column_start_gives_the_keys_back_to_its_button(Way way) => OnRail(Card, open: way != Way.ColumnClosed, async (window, shell) =>
+    {
+        await Press(window, shell, way);
+        _answer.SetResult(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+
+        await Until(window, () => window.FocusManager?.GetFocusedElement() is Button b && b.Classes.Contains("board-qa-primary") && b.FindAncestorOfType<BoardCardDetailPanel>() is null);
+    });
+
+    [Fact]
+    public Task A_refused_column_start_leaves_a_person_who_moved_on_alone() => OnRail(Card, open: true, async (window, shell) =>
+    {
+        await Press(window, shell, Way.ColumnOpen);
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+        Settle(window);
+        var moved = window.FocusManager?.GetFocusedElement();
+        _answer.SetResult(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+        await Until(window, () => !shell.Board.SelectedCard!.IsStarting);
+        await Task.Delay(50, Token);
+        Settle(window);
+
+        Assert.Same(moved, window.FocusManager?.GetFocusedElement());
+    });
+
     // one way into a start: the press is made and Sindri has not answered; the board is read again meanwhile
     private async Task Press(Window window, ShellViewModel shell, Way way)
     {

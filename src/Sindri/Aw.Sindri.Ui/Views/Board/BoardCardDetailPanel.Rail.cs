@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -13,6 +15,33 @@ internal sealed partial class BoardCardDetailPanel
     private bool _offerKeys;
     private IInputElement? _openedFrom;
     private readonly Dictionary<string, IInputElement?> _pressedFrom = new(StringComparer.Ordinal);
+    private TopLevel? _watched;
+    private IInputElement? _lastOutside;   // the last element outside the terminal that had the keys
+    private (string? Card, IInputElement? Keys) _atPress;
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _watched = TopLevel.GetTopLevel(this);
+        _watched?.AddHandler(GotFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _watched?.RemoveHandler(GotFocusEvent, OnFocusMoved);
+        _watched = null;
+    }
+
+    private void OnFocusMoved(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is IInputElement held && !ReferenceEquals(held, DetailChatTerminal))
+        {
+            _lastOutside = held;
+        }
+    }
 
     private void FollowRail()
     {
@@ -20,6 +49,7 @@ internal sealed partial class BoardCardDetailPanel
         {
             old.RailTakesKeys -= OnRailTakesKeys;
             old.RailPressed -= OnRailPressed;
+            old.RailRefused -= OnRailRefused;
             old.PropertyChanged -= OnHubChanged;
         }
 
@@ -28,6 +58,7 @@ internal sealed partial class BoardCardDetailPanel
         {
             hub.RailTakesKeys += OnRailTakesKeys;
             hub.RailPressed += OnRailPressed;
+            hub.RailRefused += OnRailRefused;
             hub.PropertyChanged += OnHubChanged;
         }
     }
@@ -38,7 +69,23 @@ internal sealed partial class BoardCardDetailPanel
 
     // why: from the press on the keys must not be on the page, where the next letters are the app's shortcuts. The button goes off with the call, so
     // the terminal takes them at once, before it has anything to type into
-    private void OnRailPressed(object? sender, EventArgs e) => _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
+    private void OnRailPressed(object? sender, EventArgs e)
+    {
+        _atPress = (Hub?.SelectedCard?.Id, _lastOutside);   // a pressed button is off by now and holds nothing
+        _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
+    }
+
+    // why: the empty terminal's panel covers it, so keys left there show nowhere: they go back once the button is on again
+    private void OnRailRefused(object? sender, EventArgs e) => Dispatcher.UIThread.Post(GiveKeysBack, DispatcherPriority.Background);
+
+    private void GiveKeysBack()
+    {
+        if (DetailChatTerminal.IsFocused && string.Equals(Hub?.SelectedCard?.Id, _atPress.Card, StringComparison.Ordinal)
+            && _atPress.Keys is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } held)
+        {
+            _ = held.Focus(NavigationMethod.Tab);
+        }
+    }
 
     // why: only while the keys are where they were at the press, or nowhere: a person who types elsewhere by now keeps typing there
     private void TakeKeys()

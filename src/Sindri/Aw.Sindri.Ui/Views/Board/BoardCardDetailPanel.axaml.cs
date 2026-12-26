@@ -59,7 +59,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnChatKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Hub is not { ShowDetailChat: true } hub)
+        if (Hub is not { ShowDetailChat: true } hub || IsNotForTheTerminal(hub, e))
         {
             return;
         }
@@ -87,6 +87,10 @@ internal sealed partial class BoardCardDetailPanel : UserControl
                 break;
         }
     }
+
+    // why: until the agent is attached there is nothing to type to: a button inside the pane keeps its own keys, and Tab and Esc leave
+    private static bool IsNotForTheTerminal(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && (e.Source is Button || (hub.DetailTerminal.IsPaneAccented && e.Key is Key.Tab or Key.Escape));
 
     // why: a letter typed into a terminal that takes no typing yet goes nowhere, never to the app's shortcuts. Tab, Esc, F6 and chords still leave
     private static bool IsTypedForTheAgent(BoardHubViewModel hub, KeyEventArgs e) =>

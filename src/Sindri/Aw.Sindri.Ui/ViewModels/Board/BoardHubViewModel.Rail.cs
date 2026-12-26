@@ -18,6 +18,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Raised when Start, Resume or Try again is pressed, wherever the press was.</summary>
     internal event EventHandler? RailPressed;
 
+    /// <summary>Raised when a press started no agent and Start stays.</summary>
+    internal event EventHandler? RailRefused;
+
     // why: until the replies of a newly opened card are asked for, the ones held are the last card's
     private CardReplyDetailView? Seat => string.Equals(_replyCard, SelectedCard?.Id, StringComparison.Ordinal) ? _replyDetail : null;
 

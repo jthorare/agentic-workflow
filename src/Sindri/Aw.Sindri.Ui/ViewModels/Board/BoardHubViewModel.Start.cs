@@ -73,6 +73,7 @@ internal sealed partial class BoardHubViewModel
     // refusal that says nothing was kept ends the id
     private Error StartRefused(BoardCardViewModel card, CardWakeBody body, RailPress press, Error error)
     {
+        RailRefused?.Invoke(this, EventArgs.Empty);
         Keep(body, press, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
         if (string.Equals(error.Code, NeedsRepoCode, StringComparison.Ordinal))
         {
