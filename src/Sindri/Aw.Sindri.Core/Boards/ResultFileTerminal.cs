@@ -15,7 +15,7 @@ namespace Aw.Sindri.Core.Boards;
 public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader ledger, EventFactory events) : ICardReplyTerminal
 {
     /// <inheritdoc/>
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => inner.Ready(launch, cancellationToken);
+    public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => inner.Input(launch, cancellationToken);
 
     /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)

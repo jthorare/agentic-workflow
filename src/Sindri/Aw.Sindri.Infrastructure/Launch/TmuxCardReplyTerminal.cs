@@ -9,8 +9,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="home">Sindri's home, where a wrap writes down that its agent has ended (<see cref="LaunchEndFile"/>).</param>
 internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux, string home) : ICardReplyTerminal
 {
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) =>
-        Ended(launch) ? ValueTask.FromResult(false) : tmux.AcceptsInput(Host(launch), cancellationToken);
+    public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) =>
+        Ended(launch) ? ValueTask.FromResult(TerminalInput.Unknown) : tmux.Input(Host(launch), cancellationToken);
 
     public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) =>
         Ended(launch) ? ValueTask.FromResult(CardReplySend.Refused) : tmux.SendReply(Host(launch), line, cancellationToken);
