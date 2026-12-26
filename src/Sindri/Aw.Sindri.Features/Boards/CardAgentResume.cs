@@ -39,7 +39,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var links = CardSessionLinks.Of(card);
-        var last = CardSessionLinks.Follow(listed.Value, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = Last(listed.Value, links);
         if (last is null)
         {
             return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
@@ -47,8 +47,8 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
         var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
-        var ours = halfway.IsError ? halfway.Error : await AllAsked(links.Where(id => !halfway.Value.Contains(id) && !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))), cancellationToken).ConfigureAwait(false);
-        return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last) : null);
+        var ours = halfway.IsError ? halfway.Error : await AllAsked(Foreign(listed.Value, links).Where(id => !halfway.Value.Contains(id)), cancellationToken).ConfigureAwait(false);
+        return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last, proof) : null);
     }
 
     // why: a session is linked before it is asked for, so a stop between the two leaves a link to the card's next launch, and the next press asks for that one
@@ -81,6 +81,14 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             }
         }
     }
+
+    /// <summary>The newest launch of the card's linked conversations that started an agent.</summary>
+    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
+        CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+
+    /// <summary>The linked sessions that no launch names.</summary>
+    internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
+        links.Where(id => !launches.Any(l => CardSessionLinks.Names(l, [id])));
 
     // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
     private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
@@ -118,14 +126,14 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             }
 
             var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
-            if (row.IsError || row.Value?.State != LaunchState.Failed)
+            if (row.IsError)
             {
-                return row.IsError ? row.Error : (launch, true);
+                return row.Error;
             }
 
-            if (string.Equals(row.Value.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal))
+            if (Asked(launch, row.Value) is { } answer)
             {
-                return SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {row.Value.Message}");
+                return answer;
             }
         }
     }
@@ -160,6 +168,19 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         var next = await Next(ended, cancellationToken).ConfigureAwait(false);
         return next.IsSuccess && !next.Value.Asked;
+    }
+
+    /// <summary>What a launch that was asked for says: it is the one, or the conversation is lost. Null when it failed and the next attempt counts.</summary>
+    internal static Result<(LaunchId Launch, bool Asked)>? Asked(LaunchId launch, LaunchRow? row)
+    {
+        if (row?.State != LaunchState.Failed)
+        {
+            return Results.Success((launch, true));
+        }
+
+        return string.Equals(row.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal)
+            ? SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {row.Message}")
+            : (Result<(LaunchId Launch, bool Asked)>?)null;
     }
 
     /// <summary>Refuses while another session of this agent starts or works on the item of the ended one.</summary>
@@ -216,19 +237,18 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
-    private CardConversation? Proven(LaunchRow last)
+    /// <summary>The card's last agent: not proven gone, gone and able to go on, or null when it can't.</summary>
+    internal static CardConversation? Proven(LaunchRow last, CardAgentProof proof)
     {
         if (!proof.Over(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return GoesOn(last) ? new CardConversation(last.Id.Value, last) : null;
+        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+            ? null
+            : new CardConversation(last.Id.Value, last);
     }
-
-    /// <summary>Whether this launch's conversation can go on in a new one: Claude Code, with a session id, and no workflow step.</summary>
-    internal static bool GoesOn(LaunchRow last) =>
-        last.ResumableId is not null && string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) && string.IsNullOrEmpty(last.Step.Run);
 
     /// <summary>The id of the launch that continues <paramref name="from"/> on this attempt.</summary>
     internal static LaunchId Id(LaunchId from, int attempt) =>

@@ -41,7 +41,7 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadAgent { get; init; }
 
-    /// <summary>True when the card's agent ended and can be resumed; left out when it did not, or when that is not known.</summary>
+    /// <summary>True when the card's agent ended and can be resumed (the seat says 'ended' and resumable). Left out means unknown, never ended.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AgentEnded { get; init; }
 

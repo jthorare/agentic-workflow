@@ -124,10 +124,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return running.IsError ? running.Error : listed.Error;
         }
 
-        var sessions = Sessions(detail);
-        var last = running.Value ? null : listed.Value
-            .Where(l => CanComeBack(l, sessions))
-            .OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = running.Value ? null : NewestThatComesBack(listed.Value, Sessions(detail), files);
         return last is null ? none : (last.Id, Token("wait", "launch:" + last.Id.Value, 0));
     }
 
@@ -147,12 +144,11 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
     internal static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
         launches.SelectMany(static l => new[] { l.SessionId?.Value, l.ReportedSessionId?.Value }).OfType<string>();
 
-    // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever
-    private bool CanComeBack(LaunchRow launch, HashSet<string> sessions) =>
-        CanGoOn(launch) && Of(launch, sessions) && files.ReportsTurnEnds(launch.Id);
-
-    /// <summary>Whether the launch ended with a Claude Code conversation that can be resumed.</summary>
-    internal static bool CanGoOn(LaunchRow launch) => launch.Resumable && string.Equals(launch.Target.Value, "claude-code", StringComparison.Ordinal);
+    /// <summary>The newest ended Claude Code launch among the linked sessions that a message can wait for.</summary>
+    internal static LaunchRow? NewestThatComesBack(IReadOnlyList<LaunchRow> launches, HashSet<string> sessions, ILaunchFiles files) =>
+        // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever
+        launches.Where(l => l.Resumable && string.Equals(l.Target.Value, "claude-code", StringComparison.Ordinal) && Of(l, sessions) && files.ReportsTurnEnds(l.Id))
+            .OrderByDescending(static l => l.Sequence).FirstOrDefault();
 
     private static HashSet<string> Sessions(BoardCardDetail detail) =>
         detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))

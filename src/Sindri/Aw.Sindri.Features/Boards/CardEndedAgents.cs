@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
@@ -9,8 +8,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It answers as the card's seat does (<see cref="CardSeats"/>),
-/// from what the board read already holds: no read per card. When in doubt a card is left out.
+/// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks the questions of the card's seat (<see cref="CardSeats"/>)
+/// about what the board read already holds: no read per card. When in doubt a card is left out.
 /// </summary>
 internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, CardRunIndex runs)
 {
@@ -36,13 +35,13 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
     private bool Ended(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
     {
         var followed = CardSessionLinks.Follow(launches, ids);
-        var last = followed.Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = CardAgentResume.Last(launches, ids);
         if (last is null || followed.Any(l => CardLaunches.Alive(l, proof.Now)))
         {
             return false;
         }
 
-        var foreign = ids.Where(id => !launches.Any(l => CardSessionLinks.Names(l, [id]))).ToList();
+        var foreign = CardAgentResume.Foreign(launches, ids).ToList();
 
         // why: a launch asked for a moment ago is linked before the launches view shows it
         if (foreign.Exists(static id => id.StartsWith("snd-", StringComparison.Ordinal)))
@@ -51,20 +50,12 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
         }
 
         // why: the same order as the seat: the card's last agent when all links are Sindri's, else any linked conversation that can come back
-        if (foreign.Count == 0)
+        if (foreign.Count == 0 && CardAgentResume.Proven(last, proof) is { } conversation)
         {
-            if (!proof.Over(last))
-            {
-                return false;
-            }
-
-            if (CardAgentResume.GoesOn(last))
-            {
-                return NotAskedFor(launches, last);
-            }
+            return conversation.Gone is { } gone && NotAskedFor(launches, gone);
         }
 
-        return launches.Any(l => CardReplyTargets.CanGoOn(l) && CardSessionLinks.Names(l, ids) && files.ReportsTurnEnds(l.Id));
+        return CardReplyTargets.NewestThatComesBack(launches, ids, files) is not null;
     }
 
     // false while a resume starts or runs, and once one found the conversation lost
@@ -79,7 +70,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
                 return true;
             }
 
-            if (row.State != LaunchState.Failed || string.Equals(row.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal))
+            if (CardAgentResume.Asked(launch, row) is not null)
             {
                 return false;
             }
