@@ -269,7 +269,7 @@ The same message has `resizable` (boolean). It comes from the same decision as t
 | `resizable` | When | The phone |
 |---|---|---|
 | `true` | a `size` message resizes the window: a tmux session on Sindri's own server | "Fit to phone" works |
-| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is off, with the line "This terminal keeps the size it has on your computer." |
+| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is not shown |
 | missing | an older Sindri | the button stays as before |
 
 ## 8. Shared files
