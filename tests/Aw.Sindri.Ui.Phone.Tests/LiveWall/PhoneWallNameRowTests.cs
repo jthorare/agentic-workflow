@@ -111,7 +111,7 @@ public sealed class PhoneWallNameRowTests
         view.Slot.Content = PhoneFixtures.Make("9c-mate-terminal");
         var window = new Window { Width = width, Height = 678, Content = view };
         window.Show();
-        async Task Until(Func<bool> seen)
+        static async Task Until(Func<bool> seen)
         {
             for (var i = 0; i < 500 && !seen(); i++)
             {
