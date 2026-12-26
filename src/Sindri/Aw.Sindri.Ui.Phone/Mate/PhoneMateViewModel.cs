@@ -67,7 +67,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     public Control? Pane { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the terminal's two buttons, or null before there was one.</summary>
-    public Control? Tools { get; private set => Set(ref field, value); }
+    public object? Tools { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the line that says why there is no live terminal; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
