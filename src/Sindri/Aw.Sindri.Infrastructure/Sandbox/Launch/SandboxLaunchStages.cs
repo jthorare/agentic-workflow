@@ -65,12 +65,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             SkillEnvironment = skill,
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
-            Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false),
             GithubPushApproved = request.GithubPushApproved,
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
-        return WithTask(built, request.Task);
+        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request.Task);
     }
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).

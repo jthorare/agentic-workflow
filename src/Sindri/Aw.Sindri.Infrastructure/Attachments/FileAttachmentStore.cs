@@ -1,12 +1,11 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Attachments;
-using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Infrastructure.Attachments;
 
-/// <summary><see cref="IAttachmentStore"/> on disk: <c>&lt;home&gt;/attachments/&lt;owner&gt;/att_….&lt;ext&gt;</c>. The home is masked in a sandbox, so an agent there reads only the folder its plan binds.</summary>
+/// <summary><see cref="IAttachmentStore"/> on disk, one folder per owner under the home's attachments folder. The home is masked in a sandbox, so an agent there reads only the folder its plan binds.</summary>
 internal sealed class FileAttachmentStore(string home) : IAttachmentStore
 {
     private const string Folders = "attachments";
@@ -14,7 +13,7 @@ internal sealed class FileAttachmentStore(string home) : IAttachmentStore
     public Result<string> Folder(string owner)
     {
         // why: the owner becomes a folder name; a card id may hold '.' and ':' but never a separator or '..', and nothing else is asked for here
-        if (string.IsNullOrEmpty(owner) || owner is "." || owner.Contains("..", StringComparison.Ordinal) || owner.AsSpan().ContainsAny('/', '\\', '\0'))
+        if (string.IsNullOrEmpty(owner) || string.Equals(owner, ".", StringComparison.Ordinal) || owner.Contains("..", StringComparison.Ordinal) || owner.AsSpan().ContainsAny('/', '\\', '\0'))
         {
             return SindriErrors.InvalidInput.With("That is no owner of attachments");
         }

@@ -4,16 +4,18 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Attachments;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Features.KeepAttachment;
 
-/// <summary>Stores a person's file where the agent it is meant for can read it.</summary>
+/// <summary>
+/// Stores a person's file where the agent it is meant for can read it.
+/// Ported from Clawban, rust/apps/mac/src/screens/quick_task/files.rs at aba9edb. See NOTICE.md.
+/// </summary>
 internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoardCards cards, IViewReader views, IWorkflowRunStore runs, IAttachmentStore store)
     : IService<KeepAttachmentRequest, KeepAttachmentResponse>
 {
@@ -64,7 +66,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
     // A session Sindri started has the folder its sandbox was planned with: its run's card, else its own. Any other has the folder of the card it is linked to.
     private async ValueTask<Result<string>> OfSession(string session, CancellationToken cancellationToken)
     {
-        var id = CardSessionLinks.Id(session);
+        var id = LaunchReference.Session(session);
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (launches.IsError)
         {
@@ -72,7 +74,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal) { id };
-        if (launches.Value.Where(l => CardSessionLinks.Names(l, ids)).MaxBy(static l => l.Sequence) is { } launch)
+        if (launches.Value.Where(l => LaunchReference.Names(l, ids)).MaxBy(static l => l.Sequence) is { } launch)
         {
             return await OfLaunch(launch, cancellationToken).ConfigureAwait(false);
         }

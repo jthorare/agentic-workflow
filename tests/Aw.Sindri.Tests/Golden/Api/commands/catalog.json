@@ -1248,6 +1248,23 @@
       "confirm": null
     },
     {
+      "action": "KeepAttachment",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/attachments",
+      "cli": "sindri",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "KeepTodo",
       "class": "request",
       "allowedCallers": [

@@ -6,7 +6,7 @@ using Vogen;
 
 namespace Aw.Sindri.Core.Ids;
 
-/// <summary>A kept file's id (issue 6083): <c>att_</c> and 32 hex digits.</summary>
+/// <summary>A kept file's id (issue 6083): att_ and 32 hex digits.</summary>
 [ValueObject<string>(comparison: ComparisonGeneration.Omit)]
 [JsonConverter(typeof(StringIdJsonConverter<AttachmentId>))]
 public readonly partial struct AttachmentId : ITypedId<AttachmentId, string>
