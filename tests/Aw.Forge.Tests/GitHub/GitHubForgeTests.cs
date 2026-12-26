@@ -12,7 +12,7 @@ namespace Aw.Forge.Tests.GitHub;
 
 /// <summary>GitHubForge over a scripted HTTP handler: the transport, auth and error mapping, never the real API.</summary>
 [Trait("Lane", "unit")]
-public sealed class GitHubForgeTests
+public sealed partial class GitHubForgeTests
 {
     private const string Secret = "sekret-value-0001";
     private static readonly ForgeRepo _repo = new("github.com", "acme", "widgets");
@@ -280,9 +280,43 @@ public sealed class GitHubForgeTests
         var log = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
         var unknown = await forge.CheckLog(Pull(), "nope", TestContext.Current.CancellationToken);
 
-        Assert.True(log.Value.Length <= ForgeLimits.LogExcerptCharacters);
-        Assert.EndsWith("tail-line", log.Value, StringComparison.Ordinal);
+        Assert.True(log.Value.Lines.Length <= ForgeLimits.LogExcerptCharacters);
+        Assert.EndsWith("tail-line", log.Value.Lines, StringComparison.Ordinal);
         Assert.Equal(ForgeErrors.NotFound.Code, unknown.Error.Code);
+    }
+
+    private static StubHandler Checks(params string[] runs) => new StubHandler()
+        .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7", HttpStatusCode.OK, """{"state":"open","head":{"ref":"f","sha":"abc"},"base":{"ref":"main"}}""")
+        .On(HttpMethod.Get, "/repos/acme/widgets/commits/abc/check-runs", HttpStatusCode.OK, "{\"check_runs\":[" + string.Join(',', runs) + "]}");
+
+    private static string ActionsRun(string id, string conclusion) =>
+        $$$"""{"id":{{{id}}},"name":"build","status":"completed","conclusion":"{{{conclusion}}}","app":{"slug":"github-actions"},"output":{"title":"","summary":"","text":""}}""";
+
+    [Fact]
+    public async Task CheckLog_of_a_GitHub_Actions_run_is_the_failed_jobs_log_up_to_its_last_error()
+    {
+        var token = "ghp_" + new string('a', 36);   // built so that no scanner reads it as a real one
+        var log = "compiling\nerror CS1002: ; expected\ntoken " + token + "\n##[error]Process completed with exit code 1.\nPost job cleanup.\n" + new string('x', ForgeLimits.LogExcerptCharacters);
+        var http = Checks(ActionsRun("1", "cancelled"), ActionsRun("2", "failure"))
+            .OnRaw(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", System.Text.Encoding.UTF8.GetBytes(log));
+        var (forge, _, _) = Build(http);
+
+        var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("compiling\nerror CS1002", excerpt.Value.Lines, StringComparison.Ordinal);
+        Assert.EndsWith("exit code 1.", excerpt.Value.Lines, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, excerpt.Value.Lines, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckLog_of_a_job_whose_log_is_gone_is_AW_FORGE_004()
+    {
+        var http = Checks(ActionsRun("2", "failure")).On(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", HttpStatusCode.Gone, """{"message":"Gone"}""");
+        var (forge, _, _) = Build(http);
+
+        var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ForgeErrors.NotFound.Code, excerpt.Error.Code);
     }
 
     [Fact]
