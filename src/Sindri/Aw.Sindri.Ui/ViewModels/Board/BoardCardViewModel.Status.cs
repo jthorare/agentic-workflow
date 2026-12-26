@@ -23,7 +23,12 @@ internal sealed partial class BoardCardViewModel
     {
         get
         {
-            if (SaysEnded || _status is not { } served)
+            if (SaysEnded && _status is not null)
+            {
+                return Labels.BoardSessionEnded;
+            }
+
+            if (_status is not { } served)
             {
                 return string.Empty;
             }

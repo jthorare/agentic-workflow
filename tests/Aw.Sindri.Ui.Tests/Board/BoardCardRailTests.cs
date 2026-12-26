@@ -226,6 +226,19 @@ public sealed class BoardCardRailTests
     });
 
     [Fact]
+    public Task An_ended_card_that_the_server_still_calls_idle_says_ended() => OnRail(
+        Running with { Status = new CardStatusView("Idle", "quiet", "Idle") },
+        frame: null,
+        async (hub, _, window) =>
+        {
+            await Until(window, () => hub.DetailTerminal.Rows.Count > 0);
+            hub.DetailTerminal.SessionEnded();
+            Settle(window);
+
+            Assert.Equal(("Ended", "Ended"), (hub.SelectedCard!.CardLine, hub.SelectedCard.StatusWord));
+        });
+
+    [Fact]
     public Task The_ended_rail_says_when_and_what_on_one_line() => OnRail(Running, frame: null, async (hub, panel, window) =>
     {
         await EndAgent(hub, window);
