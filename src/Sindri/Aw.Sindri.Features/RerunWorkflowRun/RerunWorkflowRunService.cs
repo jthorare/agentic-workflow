@@ -163,6 +163,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
     // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner, the Mate and an unbound session keep the source run's card.
     private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
     {
+        _ = trigger.Remove(CardBoundRun.LaunchRunField);   // why: the source's caller does not wait for this run
         var json = trigger.ToJsonString();
         if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
         {
@@ -187,6 +188,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         }
 
         CardBoundRun.Inherit(trigger, parent);
+        trigger[CardBoundRun.LaunchRunField] = parent.Id.Value;
         return trigger.ToJsonString();
     }
 

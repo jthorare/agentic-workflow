@@ -13,8 +13,13 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate gate, IBoardCards cards, CardOwnAgents agents, CardOwnAgentStop stop, CardSeatHolder holder)
     : ICardStepSeat
 {
-    public async ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken)
+    public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => Claim((run, step), held: false, cancellationToken);
+
+    public ValueTask<Result<string?>> ClaimHeld(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => Claim((run, step), held: true, cancellationToken);
+
+    private async ValueTask<Result<string?>> Claim((WorkflowRunId Run, LaunchId Step) asked, bool held, CancellationToken cancellationToken)
     {
+        var (run, step) = asked;
         var read = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
@@ -26,7 +31,9 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
             return Results.Success<string?>(value: null);
         }
 
-        return await gate.Owner(card, ct => Held((card, step, run), ct), cancellationToken).ConfigureAwait(false);
+        return held
+            ? await Held((card, step, run), cancellationToken).ConfigureAwait(false)
+            : await gate.Owner(card, ct => Held((card, step, run), ct), cancellationToken).ConfigureAwait(false);
     }
 
     public void Release(LaunchId step) => holder.Release(step);

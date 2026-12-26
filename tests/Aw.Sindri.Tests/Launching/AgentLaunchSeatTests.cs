@@ -59,6 +59,8 @@ public sealed class AgentLaunchSeatTests
     {
         public List<LaunchId> Released { get; } = [];
 
+        public ValueTask<Result<string?>> ClaimHeld(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => Claim(run, step, cancellationToken);
+
         public void Release(LaunchId step) => Released.Add(step);
 
         public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) =>

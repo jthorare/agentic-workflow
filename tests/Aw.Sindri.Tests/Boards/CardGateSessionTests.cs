@@ -168,7 +168,10 @@ public sealed class CardGateSessionTests
 
         var again = await Rerun(rig, source);
 
-        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+        var trigger = await Trigger(rig, again.Value.Run);
+        Assert.Equal(card, CardBoundRun.CardOf(trigger));
+        var caller = (await _launches.RunOf(A.FirstLaunchId, Token)).Value;
+        Assert.Equal(caller!.Value.Value, CardBoundRun.StartedBy(trigger));
     }
 
     [Fact, Trait("Lane", "unit")]

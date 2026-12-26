@@ -23,7 +23,7 @@ public static class CardBoundRun
     /// <summary>The field that names the run whose agent session started a run.</summary>
     public const string LaunchRunField = "launchRun";
 
-    /// <summary>The run that started a run: the one that called it, else the one whose agent session started it.</summary>
+    /// <summary>The run that started a run: the one whose agent session started or ran it again, else the one that called it.</summary>
     /// <param name="trigger">The run's trigger as JSON.</param>
     /// <returns>The run's id, or null when no run started it or the trigger is not a JSON object.</returns>
     public static string? StartedBy(string? trigger)
@@ -36,7 +36,7 @@ public static class CardBoundRun
         try
         {
             var parsed = JsonNode.Parse(trigger) as JsonObject;
-            return (parsed?[ParentField] ?? parsed?[LaunchRunField]) is JsonValue value && value.TryGetValue<string>(out var run) ? run : null;
+            return (parsed?[LaunchRunField] ?? parsed?[ParentField]) is JsonValue value && value.TryGetValue<string>(out var run) ? run : null;
         }
         catch (JsonException)   // boundary: a stored trigger that is not JSON names no run
         {

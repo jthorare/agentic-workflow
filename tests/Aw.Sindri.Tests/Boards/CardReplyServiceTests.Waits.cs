@@ -192,6 +192,23 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWaits.OtherStep(onRecord ? "build" : null), second);
     }
 
+    [Fact]
+    public async Task Two_steps_of_one_run_side_by_side_both_get_the_seat_one_after_the_other()
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Failed });
+        var other = LaunchId.From("LCH-" + new string('6', 32));
+        var one = await seat.Claim();
+        var waits = await seat.Claim(other);
+        first.Views.Launches.Add(OfStep(Running(asked)) with { Step = new LaunchStep { Run = seat.Run.Value, Node = "build" }, State = LaunchState.Failed });
+
+        var then = await seat.Claim(other);
+
+        Assert.Equal((null, CardWaits.OtherStep(step: null), null), (one, waits, then));
+    }
+
     private static void Scanned(World w, Never first, LaunchId launch, int attached) => first.Snapshot.Publish(new SessionSnapshot(
         [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, w.Slice.Clock.GetUtcNow())
             { LaunchId = launch, Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts(Socket: null, "default", "s", "%1") { AttachedClients = attached } } }],

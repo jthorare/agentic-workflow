@@ -30,7 +30,8 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
             }
 
             await recorder.Waiting(request, failed, cancellationToken).ConfigureAwait(false);   // idempotent: the first wait is the one recorded
-            if (waited + options.SlotRetry > options.SlotSlice)
+            // why: a resume holds the card's lock here, so it does not wait for the seat under it; the workflow waits and asks again
+            if (waited + options.SlotRetry > options.SlotSlice || (request.Mode == LaunchMode.Resume && failed.Error.Message.StartsWith(CardWaits.Sentence, StringComparison.Ordinal)))
             {
                 return result;
             }
@@ -39,12 +40,14 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
         }
     }
 
-    // why: a resume is asked for under the card's lock already, and its run has been open all along, so no card agent started meanwhile
+    // why: a timer's resume is asked for under the card's lock already, so its claim does not take it
     private async Task<LaunchResult?> Seated(LaunchRequest request, CancellationToken cancellationToken)
     {
-        if (seat is not null && request is { Node: { } node, Mode: not LaunchMode.Resume })
+        if (seat is not null && request.Node is { } node)
         {
-            var claimed = await seat.Claim(node.Run, request.Launch, cancellationToken).ConfigureAwait(false);
+            var claimed = request.Mode == LaunchMode.Resume
+                ? await seat.ClaimHeld(node.Run, request.Launch, cancellationToken).ConfigureAwait(false)
+                : await seat.Claim(node.Run, request.Launch, cancellationToken).ConfigureAwait(false);
             if (claimed.IsError)
             {
                 throw new InvalidOperationException($"{claimed.Error.Code}: {claimed.Error.Message}");   // the activity retries

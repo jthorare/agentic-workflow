@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Temporalio.Workflows;
@@ -51,7 +52,7 @@ internal sealed partial class GraphAgentLoop
     }
 
     // The node's session ended with a timer pending: wait for one to fire (or for a report), then start the agent again.
-    private async Task<Parked> Park(AgentWait wait, AgentNodeRef reference)
+    private async Task<Parked> Park(AgentWait wait, AgentNodeRef reference, NodeAgentRecorder events)
     {
         while (true)
         {
@@ -68,7 +69,7 @@ internal sealed partial class GraphAgentLoop
             // why: the wait names the follow-up before it is launched, so a cancel closes the session being started and not the ended one
             var ended = wait.Launch;
             wait.Launch = NodeRunAddress.Of(_run, wait.Node, wait.ItemIndex).FollowUp(WorkflowTimerId.From(timer)).Value;
-            var resumed = await Resume(wait, reference, timer, ended).ConfigureAwait(true);
+            var resumed = await Resume(wait, reference, (timer, ended), events).ConfigureAwait(true);
             if (resumed.Launched.Launched.Failure is not { } failure)
             {
                 await KeepHeld(wait).ConfigureAwait(true);
@@ -83,14 +84,22 @@ internal sealed partial class GraphAgentLoop
         }
     }
 
-    private static async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, string timer, string ended)
+    private static readonly TimeSpan _seatRetry = TimeSpan.FromSeconds(5);
+
+    private static async Task<TimerResumed> Resume(AgentWait wait, AgentNodeRef reference, (string Timer, string Ended) from, NodeAgentRecorder events)
     {
         TimerResumed resumed;
         do
         {
             await Workflow.WaitConditionAsync(() => !wait.TakenOver).ConfigureAwait(true);   // a takeover while the session cap is full holds the next try
-            resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, timer, ended), _agentLaunch).ConfigureAwait(true);
+            resumed = await Workflow.ExecuteActivityAsync((AgentTimerActivities a) => a.ResumeAsync(reference, from.Timer, from.Ended), _agentLaunch).ConfigureAwait(true);
             Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: as for a launch, the catch in Run closes the session
+            // why: the card's agent is in the way; nothing paces this loop but this, and only this wait is new to a run's history
+            if (resumed.Launched.Launched is { Waiting: true, WaitText: { } waits } && waits.StartsWith(CardWaits.Sentence, StringComparison.Ordinal))
+            {
+                await events.Record(NodeAgentStates.WaitingForSlot, waits).ConfigureAwait(true);
+                await Workflow.DelayAsync(_seatRetry).ConfigureAwait(true);
+            }
         }
         while (resumed.Launched.Launched.Waiting);
 
