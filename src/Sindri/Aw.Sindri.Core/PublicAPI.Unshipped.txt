@@ -6673,6 +6673,7 @@ Aw.Sindri.Core.Launches.LaunchRow.Ended.get -> Aw.Sindri.Core.Launches.LaunchEnd
 Aw.Sindri.Core.Launches.LaunchRow.Mode.init -> void
 Aw.Sindri.Core.Launches.LaunchEnd
 static Aw.Sindri.Core.Launches.LaunchRules.Deadline.get -> System.TimeSpan
+static Aw.Sindri.Core.Launches.LaunchRules.StopGrace.get -> System.TimeSpan
 Aw.Sindri.Core.Launches.LaunchRow.Late.get -> bool
 Aw.Sindri.Core.Launches.LaunchRow.SessionId.get -> Aw.Sindri.Core.Ids.SessionId?
 Aw.Sindri.Core.Launches.LaunchState
@@ -32463,7 +32464,7 @@ Aw.Sindri.Core.Boards.ICardReplyAttempt.Confirm(string! text, bool unconfirmed, 
 Aw.Sindri.Core.Boards.ICardReplyAttempt.Reject(string! code, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
 Aw.Sindri.Core.Boards.ICardReplyAttempt.Release(string! by, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
 Aw.Sindri.Core.Boards.ICardReplyTerminal
-Aw.Sindri.Core.Boards.ICardReplyTerminal.Ready(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ICardReplyTerminal.Input(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.TerminalInput>
 Aw.Sindri.Core.Boards.ICardReplyTerminal.Send(Aw.Sindri.Core.Launch.LaunchId launch, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.CardReplySend>
 Aw.Sindri.Core.Boards.CardReplySend
 Aw.Sindri.Core.Boards.CardReplySend.Refused = 1 -> Aw.Sindri.Core.Boards.CardReplySend
@@ -32905,7 +32906,7 @@ override Aw.Sindri.Core.Skills.SkillQuestionTarget.ToString() -> string!
 static Aw.Sindri.Core.Skills.SkillQuestionTarget.operator !=(Aw.Sindri.Core.Skills.SkillQuestionTarget? left, Aw.Sindri.Core.Skills.SkillQuestionTarget? right) -> bool
 static Aw.Sindri.Core.Skills.SkillQuestionTarget.operator ==(Aw.Sindri.Core.Skills.SkillQuestionTarget? left, Aw.Sindri.Core.Skills.SkillQuestionTarget? right) -> bool
 Aw.Sindri.Core.Boards.ResultFileTerminal
-Aw.Sindri.Core.Boards.ResultFileTerminal.Ready(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ResultFileTerminal.Input(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.TerminalInput>
 Aw.Sindri.Core.Boards.ResultFileTerminal.ResultFileTerminal(Aw.Sindri.Core.Boards.ICardReplyTerminal! inner, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events) -> void
 Aw.Sindri.Core.Boards.ResultFileTerminal.Send(Aw.Sindri.Core.Launch.LaunchId launch, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.CardReplySend>
 Aw.Sindri.Core.Graph.Blocks.IQuestionPort.Close(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int? item, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
@@ -33433,8 +33434,12 @@ Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
 Aw.Sindri.Core.Boards.NewCardWake.Repo.get -> string?
 Aw.Sindri.Core.Boards.NewCardWake.Repo.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.NoViewer.get -> bool
+Aw.Sindri.Core.Events.ItemOpenRequested.NoViewer.init -> void
 Aw.Sindri.Core.Events.ItemOpenRequested.Say.get -> string?
 Aw.Sindri.Core.Events.ItemOpenRequested.Say.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.NoViewer.get -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.NoViewer.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Opening.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Opening.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.WakeNoRepo -> Aw.Kernel.ErrorDefinition!

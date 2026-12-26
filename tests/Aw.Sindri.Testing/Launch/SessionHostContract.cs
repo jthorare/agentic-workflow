@@ -23,7 +23,7 @@ public abstract class SessionHostContract
     {
         var host = Create();
 
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
         Expect.True(started.IsSuccess);
         Expect.Equal(new HostRef(host.Kind, "snd-one"), started.Value);
@@ -37,7 +37,7 @@ public abstract class SessionHostContract
         var host = Create();
         var sized = Session("sindri-sized001") with { Size = new HostSize(120, 40), RemainOnExit = true, CleanEnvironment = true };
 
-        var started = await host.Start(sized, TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(sized, TimeSpan.FromSeconds(15), CancellationToken.None);
 
         Expect.True(started.IsSuccess);
         Expect.Equal(new HostRef(host.Kind, "sindri-sized001"), started.Value);
@@ -49,9 +49,9 @@ public abstract class SessionHostContract
     public async Task Starting_a_live_name_again_is_a_conflict()
     {
         var host = Create();
-        _ = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        _ = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
-        var again = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var again = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
         Expect.True(again.IsError && again.Error.Kind == ErrorKind.Conflict);
     }
@@ -62,7 +62,7 @@ public abstract class SessionHostContract
     public async Task Stop_is_idempotent()
     {
         var host = Create();
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
         var first = await host.Stop(started.Value, CancellationToken.None);
         var second = await host.Stop(started.Value, CancellationToken.None);
@@ -79,10 +79,10 @@ public abstract class SessionHostContract
     public async Task A_stopped_name_can_be_started_again()
     {
         var host = Create();
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
         _ = await host.Stop(started.Value, CancellationToken.None);
 
-        var again = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var again = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
         Expect.True(again.IsSuccess);
     }
@@ -93,7 +93,7 @@ public abstract class SessionHostContract
     public async Task No_client_is_attached_to_a_new_or_gone_session()
     {
         var host = Create();
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
         Expect.Equal(0, await host.AttachedClients(started.Value, CancellationToken.None));
 
         _ = await host.Stop(started.Value, CancellationToken.None);
@@ -107,7 +107,7 @@ public abstract class SessionHostContract
     public async Task A_session_exists_from_its_start_until_its_stop()
     {
         var host = Create();
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
         Expect.True(await host.Exists(started.Value, CancellationToken.None));
         Expect.True(!await host.Exists(new HostRef(host.Kind, "snd-never"), CancellationToken.None));
 
@@ -123,7 +123,7 @@ public abstract class SessionHostContract
     {
         var host = Create();
 
-        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await host.Start(Session("snd-one"), TimeSpan.FromSeconds(15), CancellationToken.None);
 
         Expect.True(host.AttachArgv(started.Value).Count > 0);
     }

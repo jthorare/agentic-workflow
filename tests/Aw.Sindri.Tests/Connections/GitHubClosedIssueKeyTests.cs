@@ -88,6 +88,6 @@ public sealed class GitHubClosedIssueKeyTests
 
     private sealed class NoProfile : IApprovedProfile
     {
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(Results.Success<LoadedProfile?>(value: null));
+        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LoadedProfile?>(value: null));
     }
 }

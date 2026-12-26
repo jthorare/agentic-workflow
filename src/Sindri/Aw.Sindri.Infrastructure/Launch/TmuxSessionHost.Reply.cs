@@ -15,22 +15,32 @@ internal sealed partial class TmuxSessionHost
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _typing = new(StringComparer.Ordinal);
 
     // The session's command is exec'ed (TmuxLaunchScript), so no shell is behind the agent: when it exits, the pane is dead and takes no input.
-    internal async ValueTask<bool> AcceptsInput(HostRef host, CancellationToken cancellationToken)
+    internal async ValueTask<TerminalInput> Input(HostRef host, CancellationToken cancellationToken)
     {
         try
         {
             var asked = await Run(["display-message", "-p", "-t", OptionTarget(host), "#{pane_in_mode} #{pane_dead}"], cancellationToken, _callBudget).ConfigureAwait(false);
-            return asked.ExitCode == 0 && string.Equals(asked.Output.Trim(), "0 0", StringComparison.Ordinal);
+            return asked.ExitCode == 0 ? Said(asked.Output.Trim()) : TerminalInput.Unknown;
         }
         catch (Win32Exception)
         {
-            return false;
+            return TerminalInput.Unknown;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return TerminalInput.Unknown;
         }
     }
+
+    // "in a mode" and "dead"; tmux answers with empty fields and exit code 0 when the session does not exist
+    private static TerminalInput Said(string fields) => fields.Split(' ') switch
+    {
+        [""] => TerminalInput.Missing,
+        [_, "1"] => TerminalInput.Ended,
+        ["0", "0"] => TerminalInput.Ready,
+        [_, "0"] => TerminalInput.Scrolled,
+        _ => TerminalInput.Unknown,
+    };
 
     /// <summary>Whether a line is being typed into the session now.</summary>
     /// <param name="host">The session.</param>
@@ -54,7 +64,7 @@ internal sealed partial class TmuxSessionHost
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null)
     {
         using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
-        if (!await AcceptsInput(host, cancellationToken).ConfigureAwait(false))
+        if (await Input(host, cancellationToken).ConfigureAwait(false) != TerminalInput.Ready)
         {
             return CardReplySend.Refused;
         }

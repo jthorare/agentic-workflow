@@ -778,6 +778,21 @@ public sealed partial class CardReplyServiceTests
         }
     }
 
+    [Fact]
+    public async Task A_card_asks_for_no_window_at_its_first_start_and_at_a_resume()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal([(LaunchMode.Open, true), (LaunchMode.Resume, true)], (await Requests(w)).Select(static r => (r.Mode, r.NoViewer)));
+    }
+
     private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs
     {
         public ValueTask<Result<string?>> Find(BoardCardId card, string output, CancellationToken cancellationToken) =>

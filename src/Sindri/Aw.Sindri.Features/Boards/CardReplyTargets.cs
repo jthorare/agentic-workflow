@@ -84,7 +84,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return row.IsError ? row.Error : row.Value is { State: LaunchState.Failed } or { StartedProcess: true, Live: false };
     }
 
-    internal ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) => terminal.Ready(launch, cancellationToken);
+    internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
+        await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
@@ -276,9 +277,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
                 : "No agent of this card is running.");
         }
 
-        if (!await terminal.Ready(launch.Id, cancellationToken).ConfigureAwait(false))
+        if (await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
         {
-            return Unavailable("The agent's terminal takes no input (ended, in scroll mode or not a tmux session).");
+            return Unavailable(TerminalInputWords.Of(input, launch.Attach));
         }
 
         var canonical = "launch:" + launch.Id.Value;

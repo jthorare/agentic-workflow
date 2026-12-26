@@ -98,7 +98,7 @@ internal static class BoardWriteScenarios
 
     internal sealed class OpenTerminal(CardReplySend sends) : ICardReplyTerminal
     {
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TerminalInput.Ready);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(sends);
     }

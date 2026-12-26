@@ -729,3 +729,9 @@ Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef
 Aw.Sindri.Core.Sessions.TerminalInputTimes.Watch(Aw.Sindri.Core.Sessions.SessionRef session) -> System.IDisposable!
 Aw.Sindri.Core.Sessions.TerminalInputTimes.Watched(Aw.Sindri.Core.Sessions.SessionRef session) -> bool
 Aw.Sindri.Core.Sessions.TerminalInputTimes.Keeps(Aw.Sindri.Core.Sessions.SessionRef session, System.DateTimeOffset? turnEnded, System.TimeSpan atLeast) -> bool
+Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Unknown = 0 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput

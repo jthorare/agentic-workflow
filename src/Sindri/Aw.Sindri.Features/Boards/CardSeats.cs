@@ -152,7 +152,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
 
         if (runs.Value)
         {
-            return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, "Write in the agent's terminal.")) with { Occupant = Step };
+            // why: the reason already says what to do
+            return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, string.Empty)) with { Occupant = Step };
         }
 
         return await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);

@@ -668,7 +668,7 @@ Exit codes: 0 posted or already posted, 1 serve not running, 2 refused or bad ar
 
 ## Giving an agent a file
 
-A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key.
+A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key. In a card's terminal, a paste after the agent has ended keeps and sends nothing, and one line says that no agent runs here and nothing was sent.
 
 The request is `{card?, session?, name?, bytes}` and the answer is `{id, path, held}`. A file is 20 MB at most. Only the owner at this computer may call it: an agent session, the home Mate and a paired device are refused. An app that is connected as a paired device can't send files.
 
@@ -681,7 +681,7 @@ Sindri names the file `att_<32 hex>.<ext>`. The extension comes from the first b
 | A session started by hand and linked to a card | the card id | the launches of that card |
 | The home Mate, and every other session | `mate` | none |
 
-A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and shows the path on its own line, which stays until the person presses Done or opens another session. An agent whose screen has no input box like Claude Code's is always held.
+A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and names the file on its own line above the screen, so the question stays in sight. Copy gives the full path. The line stays until the person presses Done, and it is hidden while another session shows. An agent whose screen has no input box like Claude Code's is always held.
 
 A sandbox hides Sindri's home and shows only its own folder, read-only. The call with `card` and no `session` puts the file in that card's folder.
 
@@ -1261,9 +1261,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-003` | The agent CLI isn't on the login `PATH`, or the target isn't in the catalog (`detail: not-in-catalog`) (404; API P10a) |
 | `SND-LAUNCH-004` | The item's repo isn't on disk (404; API P10a) |
 | `SND-LAUNCH-006` | No session to resume or attach to; the mode falls back to Open (404; API P10a). `-005` is unassigned and stays unused |
-| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 30 s deadline; never retried on its own (503; API P10a) |
+| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 60 s deadline; never retried on its own (503; API P10a) |
 | `SND-LAUNCH-008` | A launch is already in progress for the item (409; API P10a) |
-| `SND-LAUNCH-009` | The launch timed out: the 4 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 10 s backstop (`stage: backstop`) (504; API P10a) |
+| `SND-LAUNCH-009` | The launch timed out: the 15 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 30 s backstop (`stage: backstop`) (504; API P10a) |
 | `SND-LAUNCH-010` | The target's spend today reached its `dailyBudget`, or a `dailyBudget` is set on a target with `usage: none` (`detail: no-usage-reader`) (429; API P10a). The budget states on `GET /launch/targets` are `none`, `ok`, `soft`, `hard`, `no-usage-reader` and `counting`: `counting` means a budget is set and the agent's first spend read of the day hasn't landed, so the list answers at once and refuses nothing; an open still waits on the real read (#3418). |
 | `SND-QUOTA-001` | A stream's worst-case cost plus what is spent and held would pass the daily cap, so it does not start (`QuotaLedger.Reserve`). A held reservation is released only by a settle, or by an abort after its lease ran out |
 | `SND-QUOTA-002` | A usage reader could not say how much of an allotment is used. The billing governor fails closed: it never moves to extra usage on a read it could not make |
