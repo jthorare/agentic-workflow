@@ -25,14 +25,14 @@ public sealed class PrReviewBlocksTests
         _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
     }
 
-    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000)
+    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000, string files = """["src/a.cs","src/b.cs"]""")
     {
         var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["review.verdict"] = verdict, ["review.findings"] = JsonNode.Parse(findings) };
         var config = new JsonObject
         {
             ["pull"] = "https://github.com/acme/app/pull/1",
             ["head"] = "sha1",
-            ["files"] = new JsonArray("src/a.cs", "src/b.cs"),
+            ["files"] = JsonNode.Parse(files),
             ["unlisted"] = unlisted,
             ["unread"] = JsonNode.Parse(unread),
             ["diffSize"] = diffSize,
@@ -53,6 +53,14 @@ public sealed class PrReviewBlocksTests
         Assert.Equal(("https://github.com/acme/app/pull/1", "sha1", false, "needsChanges", 0),
             (result["pull"]!.GetValue<string>(), result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>(), result["verdict"]!.GetValue<string>(), result["more"]!.GetValue<int>()));
         Assert.Equal("""{"path":"src/a.cs","line":3,"severity":"issue","text":"reads ***"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_pass_on_a_pull_request_that_changes_no_file_is_no_pass()
+    {
+        var result = ResultOf(await Report("pass", "[]", files: "[]"));
+
+        Assert.Equal("couldNotTell", result["verdict"]!.GetValue<string>());
     }
 
     [Fact]

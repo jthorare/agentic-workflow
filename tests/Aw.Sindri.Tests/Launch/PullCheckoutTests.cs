@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -6,6 +7,7 @@ using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.PrCheckout;
@@ -58,6 +60,8 @@ public sealed class PullCheckoutTests : IDisposable
     }
 
     private PullCheckoutPort Port(PullRepo origin, params string[] card) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead(), new Card(card), new Mask());
+
+    private PullCheckoutPort Port(IPrHead heads, ITextScrubber scrubber) => new(new Approved(_checkout), new Origins(_repo), _pulls, heads, new Card([]), scrubber);
 
     private static ValueTask<Result<PullCheckout>> Fetch(PullCheckoutPort port, string? pull = "https://github.com/acme/app/pull/1") => port.Fetch(pull, WorkflowRunId.From("review@1:1"), Token);
 
@@ -145,6 +149,46 @@ public sealed class PullCheckoutTests : IDisposable
         Assert.Equal("would have: fetch the head of https://github.com/acme/app/pull/1 into its checkout", Assert.Single(lines));
         Assert.Equal(refs, Git(_checkout, "for-each-ref"));
         _ = Assert.Throws<InvalidOperationException>(() => Git(_checkout, "cat-file", "-e", _head + "^{commit}"));
+    }
+
+    // the redactor's two ways to take out more than a word: a key block's lines, and the whole text when a rule runs out of time
+    [Theory]
+    [InlineData("@@ -0,0 +1,3 @@\n+BEGIN\n+run();\n+END\n", "@@ -0,0 +1,3 @@\n+[REDACTED]\n")]
+    [InlineData("@@ -0,0 +1 @@\n+run();\n", "[REDACTED:blocked]")]
+    public async Task A_file_whose_lines_the_redaction_took_out_counts_as_not_read(string diff, string scrubbed)
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+
+        var found = await Fetch(Port(new Heads([new PrFile("a.cs", diff)]), new Turns(diff, scrubbed)));
+
+        Assert.Equal(["a.cs"], found.Value.Unread, StringComparer.Ordinal);
+        Assert.Empty(found.Value.Diff);
+    }
+
+    [Fact]
+    public async Task Many_long_paths_beside_a_long_description_still_fit_one_step_output()
+    {
+        var pull = _pulls.Add(_repo, 1, "feat/x", _head);
+        (pull.Title, pull.Body) = (new string('\u00e9', 200), new string('\u00e9', 4000));
+        List<PrFile> files = [.. Enumerable.Range(0, 300).Select(static i => new PrFile(new string('p', 200) + i.ToString(CultureInfo.InvariantCulture), string.Empty))];
+
+        var found = await Fetch(Port(new Heads(files), new Mask()));
+
+        var stored = PrDiff.Stored(found.Value.Title) + PrDiff.Stored(found.Value.Text) + found.Value.Files.Concat(found.Value.Unread).Sum(static p => PrDiff.Stored(p) + 1);
+        Assert.InRange(stored, 1, PrDiff.OutputRoom);
+        Assert.Equal(300, found.Value.Files.Count + found.Value.Unlisted);
+    }
+
+    private sealed class Heads(IReadOnlyList<PrFile> files) : IPrHead
+    {
+        public ValueTask<Result<PrHeadState>> Read(string repoPath, int number, string commit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<PrFile>>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(files));
+    }
+
+    private sealed class Turns(string from, string to) : ITextScrubber
+    {
+        public string Scrub(string text) => string.Equals(text, from, StringComparison.Ordinal) ? to : text;
     }
 
     private sealed class Card(IReadOnlyList<string> pulls) : ICardPullNames
