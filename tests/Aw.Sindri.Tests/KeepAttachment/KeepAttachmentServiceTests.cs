@@ -235,7 +235,7 @@ public sealed class KeepAttachmentServiceTests : IDisposable
     internal sealed class OneCard(params string[] held) : IBoardCards
     {
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success<BoardCardDetail?>(held.Contains(card.Value, StringComparer.Ordinal)
+            ValueTask.FromResult(Results.Success(held.Contains(card.Value, StringComparer.Ordinal)
                 ? new BoardCardDetail(new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch), [], [])
                 : null));
 
