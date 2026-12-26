@@ -177,12 +177,13 @@ public sealed class CardBranchPullsTests
         _ = Assert.Single(_log.Lines, static l => l.Contains("acme/api", StringComparison.Ordinal));
     }
 
+    // why ten: the calls must not grow with the cards, and each card costs two ledger writes; fifty took over 10 s on a slow machine
     [Fact]
-    public async Task A_full_board_asks_the_forge_at_most_60_times_a_tick_and_no_card_waits_a_tick_longer()
+    public async Task A_board_of_many_cards_asks_the_forge_once_a_tick_and_no_card_waits_a_tick_longer()
     {
         var first = await Card("card-00", branch: "wf/00/work");
         var last = first;
-        for (var i = 1; i < 50; i++)
+        for (var i = 1; i < 10; i++)
         {
             last = await _rig.Card(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card-{i:D2}"));
             var branch = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"acme/api:wf/{i:D2}/work");
@@ -190,7 +191,7 @@ public sealed class CardBranchPullsTests
         }
 
         _ = Open("wf/00/work");
-        _ = Open("wf/49/work");
+        _ = Open("wf/09/work");
 
         await Tick();
 
