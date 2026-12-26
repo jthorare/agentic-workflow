@@ -233,6 +233,11 @@ PY
 )"
 ok "its transcript holds each line as typed, each with an answer" "$(printf 'you as typed\nanswers 6 of 6')" "$said"
 ok "nothing typed was run" no "$([ -e "$TMP/ran" ] && echo yes || echo no)"
+# Each answer is followed by the stop a real agent reports, or the Mate stays on "Working..." (issue 6247).
+events="$(grep -o '"hook_event_name":"[A-Za-z]*"' "$TMP/hook/payloads" 2> /dev/null | cut -d'"' -f4 | tr '\n' ' ')"
+# turns <lines typed>: what one run of the stand-in reports.
+turns() { printf 'SessionStart UserPromptSubmit Stop '; local n; for ((n = 0; n < $1; n++)); do printf 'UserPromptSubmit Stop '; done; }
+ok "it reports a stop when it starts to wait, and after each answer" "$(turns 5)$(turns 1)" "$events"
 has "the hook is told the conversation's id" "\"session_id\":\"$ID\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
 has "and where its transcript is" "\"transcript_path\":\"$TRANSCRIPT\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
 
