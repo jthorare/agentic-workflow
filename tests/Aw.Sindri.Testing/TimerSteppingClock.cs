@@ -53,21 +53,23 @@ public sealed class TimerSteppingClock(DateTimeOffset start) : FakeTimeProvider(
     }
 
     /// <summary>
-    /// Moves the clock from one armed timer to the next until <paramref name="done"/> ends or <paramref name="span"/> has passed, and never while no timer is armed.
-    /// For a subject that waits on one timer at a time over a long stretch: it costs a step per wait, not one per second.
+    /// Moves the clock from one armed <paramref name="wait"/> timer to the next until <paramref name="done"/> ends or <paramref name="span"/> has passed, and never while none is armed.
+    /// For a subject that waits the same time over and over for a long stretch: it costs a step per wait, not one per second. Timers armed for another time are passed over, so the
+    /// caller first brings the subject to that wait, and no other timer it needs may be due before it ends.
     /// </summary>
     /// <param name="done">The work that ends the run.</param>
+    /// <param name="wait">The due time of the timers the clock moves to.</param>
     /// <param name="span">The furthest the clock moves.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>A task that ends when <paramref name="done"/> has, or the clock has moved by <paramref name="span"/>.</returns>
-    public async Task RunUntil(Task done, TimeSpan span, CancellationToken cancellationToken)
+    public async Task RunUntil(Task done, TimeSpan wait, TimeSpan span, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(done);
         var end = GetUtcNow() + span;
         while (!done.IsCompleted && GetUtcNow() < end)
         {
             var now = GetUtcNow();
-            if (NextDue(now) is { } due)
+            if (NextDue(now, wait) is { } due)
             {
                 Advance(due < end ? due - now : end - now);
             }
@@ -89,14 +91,14 @@ public sealed class TimerSteppingClock(DateTimeOffset start) : FakeTimeProvider(
         while (Volatile.Read(ref _created) != seen);
     }
 
-    private DateTimeOffset? NextDue(DateTimeOffset now)
+    private DateTimeOffset? NextDue(DateTimeOffset now, TimeSpan? armedFor = null)
     {
         lock (_gate)
         {
             DateTimeOffset? next = null;
             foreach (var timer in _timers)
             {
-                if (timer.DueAfter(now) is { } due && (next is null || due < next))
+                if ((armedFor is null || timer.DueTime == armedFor) && timer.DueAfter(now) is { } due && (next is null || due < next))
                 {
                     next = due;
                 }
@@ -117,13 +119,14 @@ public sealed class TimerSteppingClock(DateTimeOffset start) : FakeTimeProvider(
     private sealed class Tracked(TimerSteppingClock owner, ITimer inner, DateTimeOffset at, TimeSpan dueTime, TimeSpan period) : ITimer
     {
         private DateTimeOffset _at = at;
-        private TimeSpan _dueTime = dueTime;
         private TimeSpan _period = period;
+
+        public TimeSpan DueTime { get; private set; } = dueTime;
 
         public bool Change(TimeSpan newDueTime, TimeSpan newPeriod)
         {
             _at = owner.GetUtcNow();
-            _dueTime = newDueTime;
+            DueTime = newDueTime;
             _period = newPeriod;
             return inner.Change(newDueTime, newPeriod);
         }
@@ -143,12 +146,12 @@ public sealed class TimerSteppingClock(DateTimeOffset start) : FakeTimeProvider(
         /// <summary>The next instant after <paramref name="now"/> this timer fires, or null when it won't.</summary>
         public DateTimeOffset? DueAfter(DateTimeOffset now)
         {
-            if (_dueTime == Timeout.InfiniteTimeSpan)
+            if (DueTime == Timeout.InfiniteTimeSpan)
             {
                 return null;
             }
 
-            var first = _at + _dueTime;
+            var first = _at + DueTime;
             if (first > now)
             {
                 return first;
