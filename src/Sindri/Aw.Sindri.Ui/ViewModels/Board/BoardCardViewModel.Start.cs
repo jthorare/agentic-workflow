@@ -31,6 +31,22 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when there is a line about Start.</summary>
     public bool HasStartLine => StartLine.Length > 0;
 
+    /// <summary>False while a Start call, or the reads after it, still run: a press then does nothing.</summary>
+    public bool CanStart
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(CanRunPrimaryQuickAction));
+        }
+    } = true;
+
     /// <summary>Says that the request was taken back; Start stays.</summary>
     internal void SayStartCancelled() => NoteText = Labels.CardStartCancelled;
 
@@ -43,12 +59,12 @@ internal sealed partial class BoardCardViewModel
     /// <returns>A task that ends when the start call finishes.</returns>
     internal async Task Start(CancellationToken cancellationToken, bool resumes = false)
     {
-        if (_starting || !IsDraggable || _ports.StartCard is null)
+        if (!CanStart || !IsDraggable || _ports.StartCard is null)
         {
             return;
         }
 
-        _starting = true;
+        CanStart = false;
         IsStarting = true;
         try
         {
@@ -61,7 +77,7 @@ internal sealed partial class BoardCardViewModel
         }
         finally
         {
-            _starting = false;
+            CanStart = true;
             IsStarting = false;
         }
     }
