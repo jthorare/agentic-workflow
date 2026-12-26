@@ -25,6 +25,8 @@ internal sealed class SetItemFailingRunStore(IWorkflowRunStore inner) : IWorkflo
         return Fail ? ValueTask.FromResult<Result<WorkflowRun>>(SindriErrors.LedgerUnavailable.With("runs.db: database or disk is full")) : inner.SetItem(id, item, cancellationToken);
     }
 
+    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) => inner.ByRequest(requestId, cancellationToken);
+
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken) => inner.Insert(run, cancellationToken);
 
     public ValueTask<Result<GraphStartKind>> Admit(WorkflowRun run, GraphConcurrency mode, CancellationToken cancellationToken) => inner.Admit(run, mode, cancellationToken);
