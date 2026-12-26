@@ -234,6 +234,21 @@ public abstract class ForgeContract : ForgeObserveContract
         Expect.That(twice.Status == MergeStatus.Blocked, "a merged pull request cannot merge again");
     }
 
+    /// <summary>The list of open pull requests names each head, and a merged one leaves it.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Open_heads_leave_out_a_merged_pull_request()
+    {
+        var (run, merged) = await Open();
+        var open = Expect.Ok(await run.Forge.OpenPull(new OpenPullRequest(run.Repo, "feature/plain", "main", Sha('a'), "T", "B", Draft: true), Ct), "OpenPull a draft");
+        _ = Expect.Ok(await run.Forge.Merge(new MergeRequest(merged, MergeMethod.Squash, Sha('a')), Ct), "Merge");
+
+        var head = Expect.Ok(await run.Forge.ListOpenHeads(run.Repo, Ct), "ListOpenHeads").Single();
+
+        Expect.That(head.Ref == open && head.HeadRef == "feature/plain" && head.Draft, "the open draft and its head branch");
+        Expect.That(head.HeadRepo == $"{run.Repo.Owner}/{run.Repo.Name}" && head.OpenedAt is not null, "its head repository and when it was opened");
+    }
+
     /// <summary>A foreign push (AdvanceHead) moves the head and clears the checks, so a merge on the old head is HeadMoved.</summary>
     /// <returns>A task.</returns>
     [Fact]
