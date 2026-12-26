@@ -132,13 +132,13 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
         if (message.Payload.Length == 0)
         {
-            return SindriErrors.WakeAgentUnreachable.With($"{why.Message} Nothing starts beside it (fix: write in the agent's terminal)");
+            return SindriErrors.WakeAgentUnreachable.With($"{why.Message} Nothing starts beside it");
         }
 
         var kept = await wakes.Add(message with { Launch = seen.Value }, cancellationToken).ConfigureAwait(false);
         return kept.IsError
             ? kept.Error
-            : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: write in the agent's terminal, or take the message back)");
+            : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: wait, or take the message back)");
     }
 
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch

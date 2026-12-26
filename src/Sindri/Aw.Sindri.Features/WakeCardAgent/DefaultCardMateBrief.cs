@@ -32,7 +32,7 @@ internal sealed class DefaultCardMateBrief(IBoardCards cards, IStandingInstructi
         }
 
         return new CardMateBrief(
-            texts.Value.Appended($"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request if it has one. Work in this worktree: you may edit, commit, push and open a pull request. Push your branch under its own name. Never remove this card."),
+            texts.Value.Appended($"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request if it has one. Work in this worktree: you may edit, commit, push and open a pull request. If the repository has a pull request template, fill it in, every heading. Push your branch under its own name. Never remove this card."),
             cause.Text, _tools, Worktree: null, AllowPush: true, Provider: null, Model: null);
     }
 }
