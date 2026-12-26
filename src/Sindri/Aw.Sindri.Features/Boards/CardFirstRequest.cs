@@ -37,7 +37,7 @@ internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events,
         var made = place.Exists
             ? null
             : await ledger.Append(events.Entry(EventTypes.ItemCreated, created, $"{EventTypes.ItemCreated}:{item.Value}", item.Value), grant, cancellationToken).ConfigureAwait(false);
-        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(Agent), "default") { Say = words.Say, Brief = scrub(words.Brief), CardFile = words.Card, Carries = words.Carries };
+        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(Agent), "default") { Say = words.Say, Brief = scrub(words.Brief), CardFile = words.Card, Carries = words.Carries, NoViewer = true };
         var appended = made is { IsError: true } failed ? failed : await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, CardFirstLook.Key(launch), item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
