@@ -62,6 +62,8 @@ internal sealed class CountedForge(IForge inner) : IForge
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => inner.Self(cancellationToken);
 
+    public ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken) => inner.GetPullEnd(pull, cancellationToken);
+
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken) => inner.DefaultBranch(repo, cancellationToken);
 
     public ValueTask<Result<PullFiles>> Files(ForgeRef pull, CancellationToken cancellationToken) => inner.Files(pull, cancellationToken);

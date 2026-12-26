@@ -23,7 +23,10 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
     /// <summary>Runs one pass.</summary>
     /// <param name="cancellationToken">Cancels the reads and the writes.</param>
     /// <returns>How many cards got their pull request, or the first error of a read or of the forge.</returns>
-    internal async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
+    internal ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    // why the list is passed in: the merge check after this reads the same repos, and a repo is listed once a tick
+    internal async ValueTask<Result<int>> Run(Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var waiting = await Waiting(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
@@ -33,7 +36,6 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         var shownNow = 0;
         var away = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var read = new Dictionary<string, Result<RepoHeads?>>(StringComparer.OrdinalIgnoreCase);
         Error? failed = null;
         foreach (var (card, repo) in waiting.Value)
         {

@@ -38,6 +38,18 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, new PullChecks(Checks(s.Checks.State), s.Checks.Sha, s.Checks.Failing, s.Checks.Passed, s.Checks.Pending, s.Checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList()), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
     }
 
+    public async ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+    {
+        var pull = forge.Parse(link);
+        if (pull.IsError)
+        {
+            return PullErrors.From(pull.Error);
+        }
+
+        var read = await forge.GetPullEnd(pull.Value, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? PullErrors.From(read.Error) : new PullEnding(State(read.Value.Status), read.Value.At);
+    }
+
     public async ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
