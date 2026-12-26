@@ -4,6 +4,16 @@ You lead the **linux** team on the owner's Linux computer. You build the engine,
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## The owner sent you here: that is the start
+
+The owner starts this team with one line: "Read docs/teams/linux/start.md and go". That line, typed in your session, starts the team, also when your handoff note or an issue says that it stood down. Do "At every start", then "The first hour", then build in this order:
+
+1. F2, F3 and F19 of [One flow](https://github.com/jthorare/agentic-workflow/issues/6774), all at the same time.
+2. F4.
+3. F5 and F7.
+
+A broken main goes before all of them. `work` builds F1 and F8.
+
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
