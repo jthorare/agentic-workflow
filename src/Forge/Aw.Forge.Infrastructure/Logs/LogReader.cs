@@ -87,7 +87,13 @@ internal sealed partial class LogReader(IRedactor redactor)
 
         _ = _line.Clear();
         _long = false;
-        _ = _chunk.Append(Noise.Replace(line, string.Empty)).Append('\n');
+        line = Noise.Replace(line, string.Empty);
+        if (Chatter.IsMatch(line))
+        {
+            return;
+        }
+
+        _ = _chunk.Append(line).Append('\n');
         if (_chunk.Length >= Chunk && (_chunk.Length >= 2 * Chunk || !OpensAKey()))
         {
             Flush();
@@ -119,4 +125,8 @@ internal sealed partial class LogReader(IRedactor redactor)
     // why: a log that went through a tool which shows the escape byte has "^[" in its place
     [GeneratedRegex(@"(\x1b|\^\[)\[[0-9;?]*[ -/]*[@-~]|^\d{4}-\d\d-\d\dT[\d:.]+Z ", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Noise { get; }
+
+    // why: a test run says each project that passed, and our CI says its temp space; neither explains a failure
+    [GeneratedRegex(@"\.dll \(net[^)]*\) passed \(|^shm-tmp: ", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Chatter { get; }
 }
