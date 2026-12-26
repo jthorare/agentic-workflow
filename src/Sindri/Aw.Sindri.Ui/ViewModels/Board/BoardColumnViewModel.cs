@@ -170,9 +170,13 @@ internal sealed class BoardColumnViewModel : ObservableObject
         IsAddingCard = true;
     }
 
+    /// <summary>The card an add stored while the box kept its message; the next press goes on with it.</summary>
+    internal (string Title, BoardCardRowView Card)? Unfinished { get; set; }
+
     /// <summary>Cancels inline quick-add and clears draft text.</summary>
     internal void CancelAddCard()
     {
+        Unfinished = null;
         NewCardTitle = string.Empty;
         IsAddingCard = false;
     }

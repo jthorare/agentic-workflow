@@ -278,6 +278,12 @@ internal static partial class Labels
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");
 
+    internal const string BoardNothingStarted = "Nothing was started.";
+
+    internal const string BoardCardHasNotes = "That card has notes already, so the message wasn't saved. Press \"Add and start\" to send it.";
+
+    internal const string BoardCardHasNotesTooLong = "That card has notes already, and the message is too long to send. " + BoardNothingStarted;
+
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);
 }

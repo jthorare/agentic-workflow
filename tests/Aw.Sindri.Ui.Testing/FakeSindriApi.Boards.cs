@@ -30,6 +30,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
+    /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
+    public Error? DetailsError { get; set; }
+
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
     public Error? SyncLinearError { get; set; }
 
@@ -487,7 +490,7 @@ internal sealed partial class FakeSindriApi
             DetailSaves.Add(body);
         }
 
-        return BoardWriteError is { } refused
+        return (DetailsError ?? BoardWriteError) is { } refused
             ? Held<BoardCardChangedResult>(call, refused)
             : Held<BoardCardChangedResult>(call, new BoardCardChangedResult(new BoardCardRowView(body.Card, "Todo", "saved")));
     }

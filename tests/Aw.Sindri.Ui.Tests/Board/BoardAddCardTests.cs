@@ -126,6 +126,74 @@ public sealed class BoardAddCardTests
     });
 
     [Fact]
+    public Task A_card_that_has_notes_keeps_a_message_too_long_to_send_in_the_box() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        var text = "AW-12\n" + new string('x', 5_000);
+        var box = Draft(window, hub, text, column);
+
+        AddAndStart(window);
+        await Until(window, () => hub.FailedText.Length > 0);
+
+        Assert.Empty(_server.Woken);
+        Assert.Empty(_server.DetailSaves);
+        Assert.Equal((true, text), (column.IsAddingCard, box.Text));
+        Assert.Equal("That card has notes already, and the message is too long to send. Nothing was started.", hub.FailedText);
+    });
+
+    [Fact]
+    public Task A_card_that_has_notes_keeps_the_lines_that_Enter_would_drop() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        var box = Draft(window, hub, "AW-12\nplease look", column);
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => hub.FailedText.Length > 0);
+
+        Assert.Equal((true, "AW-12\nplease look"), (column.IsAddingCard, box.Text));
+        Assert.Contains("has notes already", hub.FailedText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task Notes_that_are_not_saved_start_nothing_and_the_next_press_adds_no_second_card() => OnBoard(async (window, hub) =>
+    {
+        _server.DetailsError = new Error("SND-BOARD-001", ErrorKind.Conflict, "busy");
+        var column = hub.Columns[0];
+        var text = "Fix the gate\n" + new string('x', 5_000);
+        var box = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => hub.FailedText.Length > 0);
+
+        Assert.Empty(_server.Woken);
+        Assert.Equal((true, text), (column.IsAddingCard, box.Text));
+        Assert.StartsWith("Couldn't add the notes.", hub.FailedText, StringComparison.Ordinal);
+        Assert.EndsWith("Nothing was started.", hub.FailedText, StringComparison.Ordinal);
+
+        _server.DetailsError = null;
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        _ = Assert.Single(_server.AddedCards);
+        Assert.Equal("Do what the notes of this card say.", _server.Woken[0].Text);
+        Assert.False(column.IsAddingCard);
+    });
+
+    [Fact]
+    public Task Notes_that_are_not_saved_still_send_a_short_message_whole() => OnBoard(async (window, hub) =>
+    {
+        _server.DetailsError = new Error("SND-BOARD-001", ErrorKind.Conflict, "busy");
+        _ = Draft(window, hub, Message);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(Sent, _server.Woken[0].Text);
+    });
+
+    [Fact]
     public Task A_long_first_line_is_cut_at_a_word_and_stays_whole_in_the_notes() => OnBoard(async (window, hub) =>
     {
         var line = string.Join(' ', Enumerable.Repeat("gate", 80));
