@@ -28,6 +28,13 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Brief { get; init; }
 
+    /// <summary>
+    /// The card's title and notes as data, for a first agent whose whole first message is <see cref="Say"/> (a column's skill line, issue 6782): the
+    /// launcher writes it to a file in the worktree and names it, with <see cref="Brief"/>, in the system prompt. Redacted.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CardFile { get; init; }
+
     /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Carries { get; init; }

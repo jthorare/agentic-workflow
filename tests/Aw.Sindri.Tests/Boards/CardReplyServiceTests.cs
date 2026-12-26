@@ -86,8 +86,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
         _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), w.Slice.Held.Current!, Token)).Value;
 
         _ = await terminal.Send(launch, Line, Token);
+        _ = await terminal.Send(launch, Line42, Token);
 
-        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key."], typed.Sent);
+        // why: what follows a slash command is its argument, so it goes alone (issue 6782)
+        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key.", Line42], typed.Sent);
     }
 
     [Fact]

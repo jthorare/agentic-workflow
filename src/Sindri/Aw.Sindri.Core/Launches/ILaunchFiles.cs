@@ -76,6 +76,13 @@ public interface ILaunchFiles
     /// <returns>When it was, or null.</returns>
     public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => PromptedAt(launch);
 
+    /// <summary>Says which line Sindri types into the session by itself, before it types it: the prompt hook then marks no prompt of the owner.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="line">The line.</param>
+    public void SindriTypes(LaunchId launch, string line)
+    {
+    }
+
     /// <summary>Whether a tool call is running in the launch's session: the PreToolUse hook's file, deleted when the call returns or fails and when the turn ends.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>

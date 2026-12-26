@@ -34,6 +34,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
 
+    /// <summary>The lines Sindri said it types by itself, in order.</summary>
+    public IList<(LaunchId Launch, string Line)> SindriLines { get; } = [];
+
+    /// <inheritdoc/>
+    public void SindriTypes(LaunchId launch, string line) => SindriLines.Add((launch, line));
+
     /// <summary>The launches whose session reports the end of a turn.</summary>
     public ISet<LaunchId> Reporting { get; } = new HashSet<LaunchId>();
 

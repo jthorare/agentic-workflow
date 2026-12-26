@@ -12,6 +12,10 @@ internal static class CardOpening
     private const int Most = 6000;
     private const string Source = "sindri:board";
 
+    /// <summary>Whether the card names work of its own, a pull request or a branch, that its agent checks out first.</summary>
+    internal static bool OwnWork(BoardCardDetail detail) =>
+        !string.IsNullOrWhiteSpace(detail.Card.PrimaryPr) || detail.Links.Any(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Branch), StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(l.Reference));
+
     internal static string Of(BoardCardDetail detail, string typed, LaunchId? after)
     {
         var card = detail.Card;
@@ -28,7 +32,7 @@ internal static class CardOpening
         }
 
         // why: the worktree starts at the commit of the person's checkout, so an agent that goes straight on would work beside the card's own work
-        if (!string.IsNullOrWhiteSpace(card.PrimaryPr) || !string.IsNullOrWhiteSpace(branch))
+        if (OwnWork(detail))
         {
             _ = text.Append(" Before anything else, check out the pull request or the branch named above in this worktree. If another worktree has it checked out, leave it there, work on a new branch that starts from it, and say so.");
         }

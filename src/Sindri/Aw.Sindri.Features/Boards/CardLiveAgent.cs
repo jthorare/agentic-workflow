@@ -23,6 +23,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(message);
         var clean = message with { Payload = scrubber.Scrub(message.Payload) };
+        if (string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal))
+        {
+            return await Column(card, clean, cancellationToken).ConfigureAwait(false);
+        }
+
         var target = await targets.Resolve(card, automatic: !FromPerson(message.Source), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
@@ -40,13 +45,27 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return SindriErrors.WakeNotBuilt.With("The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')");
         }
 
-        return await Keep(card, clean, target.Value, cancellationToken).ConfigureAwait(false);
+        return await Keep(card, clean, target.Value.Terminal, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a run's step agent never gets a column's line: it waits for the run to end, then goes to the card's own agent
+    private async ValueTask<Result<CardAgentTold>> Column(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var own = await targets.Own(card, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        return own.Value is { RunOpen: false, Launch: null }
+            ? await starts.Tell(card, message, cancellationToken).ConfigureAwait(false)
+            : await Keep(card, message, own.Value.Launch, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a person's message goes only to the agent that person saw, so the launch is kept with it
-    private async ValueTask<Result<CardAgentTold>> Keep(BoardCardDetail card, NewCardWake message, CardReplyTarget target, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentTold>> Keep(BoardCardDetail card, NewCardWake message, LaunchId? terminal, CancellationToken cancellationToken)
     {
-        var kept = await wakes.Add(message with { Launch = target.Terminal?.Value }, cancellationToken).ConfigureAwait(false);
+        var kept = await wakes.Add(message with { Launch = terminal?.Value }, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;
@@ -54,8 +73,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
         var sent = kept.Value.Known ? Unit.Value : await delivery.Card(card.Card.Id, cancellationToken).ConfigureAwait(false);
         var now = sent.IsError ? sent.Error : await wakes.Find(kept.Value.Wake.Request, cancellationToken).ConfigureAwait(false);
-        var waits = target.Terminal is null ? Asking : CardWakeSentences.Waiting;
-        return now.IsError ? now.Error : await Answer(now.Value ?? kept.Value.Wake, (target.Terminal, waits), cancellationToken).ConfigureAwait(false);
+        var waits = terminal is null ? Asking : CardWakeSentences.Waiting;
+        return now.IsError ? now.Error : await Answer(now.Value ?? kept.Value.Wake, (terminal, waits), cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken)

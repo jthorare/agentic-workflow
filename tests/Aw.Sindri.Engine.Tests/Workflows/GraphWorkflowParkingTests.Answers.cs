@@ -30,16 +30,6 @@ public sealed partial class GraphWorkflowParkingTests
     }
 
     // why: waits for the 'timeout' branch to be taken; the timer may start after the first skip, so skip until the node after the question runs
-    private static async Task SkipUntilRunning(GraphRig rig, WorkflowRunId run, string node, TimeSpan step)
-    {
-        using var limit = Limit();
-        while (!(await rig.NodeStatuses(run)).TryGetValue(node, out var status) || status != NodeRunStatus.Running)
-        {
-            await rig.Environment.DelayAsync(step);
-            await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
-        }
-    }
-
     private static async Task WaitUntilAsked(GraphRig rig)
     {
         using var limit = Limit();
@@ -133,6 +123,7 @@ public sealed partial class GraphWorkflowParkingTests
         var workflow = await rig.Define(AskSpec());
         var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
 
+        await WaitUntilTimerStarted(rig, started.RunId.Value);   // the question is parked: what comes next is only the answer and the time-out, together
         var accepted = TryAnswer(rig, started.RunId, new GraphAnswerInput("ask", Text: null, Choice: "yes", "owner"));
         await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(61));
         var answered = await accepted;

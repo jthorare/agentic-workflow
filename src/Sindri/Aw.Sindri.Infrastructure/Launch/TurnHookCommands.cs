@@ -18,6 +18,8 @@ internal static class TurnHookCommands
     private const string Since = Prefix + LaunchFiles.BackgroundSinceSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
+    private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
+    private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
 
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
@@ -66,6 +68,9 @@ internal static class TurnHookCommands
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
     private const string Automatic = "printf '%s' \"$body\" | grep -E '\"prompt\": ?\"(<(task-notification|cross-session-message|agent-message|teammate-message|system-reminder)|Another Claude session sent a message|\\[Cross-session (idle|delivery) notice\\])' >/dev/null 2>&1";
 
+    // why: a line Sindri types by itself (a column's skill, issue 6782) is nobody's prompt. It holds no quote or backslash, so the hook's JSON has it as it is
+    private const string Sindris = "[ -e " + SindriLine + " ] && line=$(cat " + SindriLine + ") && printf '%s' \"$body\" | grep -qF -e \"\\\"prompt\\\":\\\"$line\\\"\" -e \"\\\"prompt\\\": \\\"$line\\\"\"";
+
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
     private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
 
@@ -82,7 +87,7 @@ internal static class TurnHookCommands
     /// <returns>The command.</returns>
     internal static string Prompt(bool markers) =>
         Run(markers
-            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
             : "rm -f " + Ended + "; rm -f " + Failed);
 
     /// <summary>

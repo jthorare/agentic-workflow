@@ -26,7 +26,8 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
             return CardReplySend.Refused;
         }
 
-        if (waited.Value is not { } recorded)
+        // why: a slash command is typed alone: what follows it would be its argument
+        if (waited.Value is not { } recorded || line.StartsWith('/'))
         {
             return await inner.Send(launch, line, cancellationToken).ConfigureAwait(false);
         }
