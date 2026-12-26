@@ -747,3 +747,9 @@ Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.ClaimHeld(Aw.Sindri.Core.Graph.Ids.Wor
 Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Release(Aw.Sindri.Core.Launch.LaunchId step) -> void
 static Aw.Sindri.Core.Launch.CardWaits.OtherStep(string? step) -> string!
 Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef seen, Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Unknown = 0 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput

@@ -4,7 +4,6 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -26,6 +25,8 @@ internal sealed partial class PhoneWallView : UserControl
         WallPane.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, _) => Measured();
         DataContextChanged += (_, _) => Measured();
+        DataContextChanged += (_, _) => Hear(DataContext as PhoneWallViewModel);
+        WallPane.AddHandler(GotFocusEvent, OnKeyboard);
     }
 
     public static IValueConverter IsOk { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Ok);
@@ -44,8 +45,7 @@ internal sealed partial class PhoneWallView : UserControl
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         var pan = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollViewer>().FirstOrDefault();
-        // why: the keys are there to be swiped, and a change of session would send the next key to another terminal
-        _from = pan is KeyRow ? null : e.GetPosition(this);
+        _from = e.GetPosition(this);
         _moreRight = pan is not null && pan.Offset.X < pan.Extent.Width - pan.Viewport.Width - 1;
         _moreLeft = pan is not null && pan.Offset.X > 1;
     }

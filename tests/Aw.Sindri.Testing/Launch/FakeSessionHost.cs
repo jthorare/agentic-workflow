@@ -14,7 +14,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     private Error? _nextStartFailure;
 
     /// <inheritdoc/>
-    public HostKind Kind => HostKind.Tmux;
+    public HostKind Kind { get; set; } = HostKind.Tmux;
 
     /// <summary>Every session Start accepted, in order (a Stop does not remove it).</summary>
     public IReadOnlyList<HostSession> Started => _started;
@@ -70,7 +70,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         _clients[session.Name] = 0;
         _panes[session.Name] = "%" + _started.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _started.Add(session);
-        return ValueTask.FromResult<Result<HostRef>>(new HostRef(HostKind.Tmux, session.Name));
+        return ValueTask.FromResult<Result<HostRef>>(new HostRef(Kind, session.Name));
     }
 
     /// <inheritdoc/>

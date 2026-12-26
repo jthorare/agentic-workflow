@@ -18,9 +18,12 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">Moves and archives the cards.</param>
 /// <param name="gate">The per-card lock.</param>
 /// <param name="resting">Which finished cards can go.</param>
-internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting)
+/// <param name="merged">Which cards' pull requests merged (issue 6811).</param>
+internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
 {
-    public async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
+    public ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    public async ValueTask<Result<int>> Run(Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
@@ -46,9 +49,20 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return closed.Error;
         }
 
-        var finished = candidates.Value.Where(c => IsFinished(c, closed.Value)).Select(static c => c.Card).ToList();
+        var judged = merged is null
+            ? Results.Success(new MergedVerdict(new HashSet<BoardCardId>(), new HashSet<BoardCardId>(), Failed: null))
+            : await merged.Judge([.. candidates.Value.Select(static c => (c.Card, c.Board))], closed.Value, local.Value, read, cancellationToken).ConfigureAwait(false);
+        if (judged.IsError)
+        {
+            return judged.Error;
+        }
+
+        HashSet<BoardCardId> over = [.. closed.Value.Except(judged.Value.Held), .. judged.Value.Done];
+        var finished = candidates.Value.Where(c => IsFinished(c, over)).Select(static c => c.Card).ToList();
         var rested = await resting.Find(finished, local.Value, ran.Value, cancellationToken).ConfigureAwait(false);
-        return rested.IsError ? rested.Error : await Clear(candidates.Value, closed.Value, rested.Value, cancellationToken).ConfigureAwait(false);
+        var cleared = rested.IsError ? rested.Error : await Clear(candidates.Value, over, rested.Value, cancellationToken).ConfigureAwait(false);
+        // why after the writes: one card's pull request that can't be read is reported, and the other cards still moved
+        return cleared.IsSuccess && judged.Value.Failed is { } failed ? failed : cleared;
     }
 
     private static string? Key(BoardCardRow card) => string.IsNullOrWhiteSpace(card.IssueKey) ? null : card.IssueKey.Trim();
@@ -120,6 +134,17 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
                 continue;
             }
 
+            var held = await TakenOut(candidate, next.Archive, cancellationToken).ConfigureAwait(false);
+            if (held.IsError || held.Value)
+            {
+                if (held.IsError)
+                {
+                    return held.Error;
+                }
+
+                continue;
+            }
+
             var moved = await Write(candidate.Card, next.Column, next.Archive, cancellationToken).ConfigureAwait(false);
             if (moved.IsError && !IsLater(moved.Error))
             {
@@ -130,6 +155,18 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
         }
 
         return cleared;
+    }
+
+    // whether a card about to go to Done was taken out of it before; the history is read only for those
+    private async ValueTask<Result<bool>> TakenOut(Candidate candidate, bool archive, CancellationToken cancellationToken)
+    {
+        if (archive)
+        {
+            return false;
+        }
+
+        var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, candidate.Card.Id.Value, cancellationToken).ConfigureAwait(false);
+        return history.IsError ? history.Error : SentToDone.AndTakenOut(history.Value, candidate.Board.Columns);
     }
 
     // why: the decision is about the card as it was read. A details edit keeps the version, so the time counts too; the next tick decides again

@@ -18,7 +18,7 @@ internal sealed class NoCardReplies : ICardReplyStore, ICardReplyTerminal
 
     public Result<ICardReplyAttempt> Open(BoardCardReplyRequested request) => SindriErrors.InvalidInput.With("this board takes no replies");
 
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+    public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TerminalInput.Missing);
 
     public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(CardReplySend.Refused);
 }

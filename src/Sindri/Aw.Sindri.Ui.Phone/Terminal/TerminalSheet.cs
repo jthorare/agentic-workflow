@@ -18,6 +18,9 @@ internal sealed class TerminalSheet(Func<IWallTerminal> open) : ObservableObject
     public Control? View => _terminal?.View;
 
     /// <inheritdoc />
+    public Control? Tools { get; private set; }
+
+    /// <inheritdoc />
     public void Shown(bool on)
     {
         if (on == (_terminal is not null))
@@ -27,7 +30,9 @@ internal sealed class TerminalSheet(Func<IWallTerminal> open) : ObservableObject
 
         var closed = _terminal;
         _terminal = on ? open() : null;
+        Tools = _terminal?.TakeTools();
         OnChanged(nameof(View));
+        OnChanged(nameof(Tools));
         closed?.Dispose();
     }
 
