@@ -930,6 +930,32 @@ public sealed class BoardCardRailTests
         Assert.False(Named<TextBlock>(panel, "DetailStartLine").IsEffectivelyVisible);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]    // the card is closed and opened again after the other one is all that is left
+    public Task An_ended_agent_gives_way_to_another_one_on_the_card(bool reopen) => OnRail(Running, frame: null, async (hub, _, window) =>
+    {
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        _server.SeedBoards(BoardSamples.Board([Running with { Sessions = ["ses_b", Session] }], [], leftBehind: 0, BoardSamples.Github));   // a second agent, listed first
+        await hub.Refresh(_url, Token);
+        await Until(window, () => string.Equals(hub.DetailTerminal.Target?.Key, Session, StringComparison.Ordinal));
+
+        hub.DetailTerminal.SessionEnded();
+        if (reopen)
+        {
+            hub.CloseDetail();
+        }
+
+        _server.SeedBoards(BoardSamples.Board([Running with { Sessions = ["ses_b"] }], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        if (reopen)
+        {
+            hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+        }
+
+        await Until(window, () => string.Equals(hub.DetailTerminal.Target?.Key, "ses_b", StringComparison.Ordinal));
+    });
+
     private static CardReplyDetailView Asking(string question) =>
         FakeSindriApi.NoAgentRead with { Reply = new CardReplyStateView("ready", Route: "question", Question: question, Choices: ["north", "south"]) };
 

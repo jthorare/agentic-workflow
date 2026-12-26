@@ -86,8 +86,7 @@ internal sealed partial class BoardHubViewModel
     {
         if (Stays(card) is { } shown)
         {
-            _woken[card.Id] = (shown, card.PrimarySessionId);
-            return shown;
+            return shown;   // and nothing is remembered: once that agent ends, the card's list counts again
         }
 
         var listed = card.HasLiveChatSession && !string.Equals(card.PrimarySessionId, _neverRan.GetValueOrDefault(card.Id), StringComparison.Ordinal) ? card.PrimarySessionId : null;
