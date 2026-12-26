@@ -1,0 +1,68 @@
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>The card's Start button (<see cref="BoardCardViewModel"/>, continued): one press asks for one agent and says what became of it (issue 6086).</summary>
+internal sealed partial class BoardCardViewModel
+{
+    /// <summary>What Sindri said to the last Start that it took; empty before one, after a refusal and once the panel leaves the card.</summary>
+    public string StartResult
+    {
+        get;
+        set
+        {
+            if (string.Equals(field, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(StartLine));
+            OnChanged(nameof(HasStartLine));
+            OnChanged(nameof(HasStartResult));
+            OnChanged(nameof(CanRunPrimaryQuickAction));
+        }
+    } = string.Empty;
+
+    /// <summary>True once Sindri took a Start.</summary>
+    public bool HasStartResult => StartResult.Length > 0;
+
+    /// <summary>The panel's line about Start: that the agent is starting, or what became of it.</summary>
+    public string StartLine => IsStarting ? Labels.BoardStartingAgent : StartResult;
+
+    /// <summary>True when there is a line about Start.</summary>
+    public bool HasStartLine => StartLine.Length > 0;
+
+    /// <summary>Says that the request was taken back; Start stays.</summary>
+    internal void SayStartCancelled() => NoteText = Labels.CardStartCancelled;
+
+    /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
+    internal void FinishStarting() => IsStarting = false;
+
+    /// <summary>Asks for an agent on this card; a second press while the first is in flight does nothing.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="resumes">Whether the person pressed Resume, so a failure says that.</param>
+    /// <returns>A task that ends when the start call finishes.</returns>
+    internal async Task Start(CancellationToken cancellationToken, bool resumes = false)
+    {
+        if (_starting || !IsDraggable || _ports.StartCard is null)
+        {
+            return;
+        }
+
+        _starting = true;
+        IsStarting = true;
+        try
+        {
+            NoteText = string.Empty;
+            StartResult = string.Empty;
+            if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
+            {
+                NoteText = Labels.CardStartFailed(failed, resumes);
+            }
+        }
+        finally
+        {
+            _starting = false;
+            IsStarting = false;
+        }
+    }
+}

@@ -54,6 +54,9 @@ internal static partial class Labels
     /// <summary>Badge on an idle live-session card.</summary>
     internal const string BoardSessionIdle = "Idle";
 
+    /// <summary>The word of a card whose agent ended.</summary>
+    internal const string BoardSessionEnded = "Ended";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 

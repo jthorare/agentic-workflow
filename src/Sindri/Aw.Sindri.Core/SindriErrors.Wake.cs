@@ -53,12 +53,15 @@ public static partial class SindriErrors
     /// <summary>SND-WAKE-016: an attachment is unknown or belongs to another card.</summary>
     public static readonly ErrorDefinition WakeAttachmentUnknown = new("SND-WAKE-016", ErrorKind.NotFound, "That attachment is unknown or belongs to another card");
 
+    /// <summary>SND-WAKE-017: neither the card, its board nor the request names a repo of this computer, so no first agent can start.</summary>
+    public static readonly ErrorDefinition WakeNoRepo = new("SND-WAKE-017", ErrorKind.Conflict, "No repo of this computer is named for the card's agent");
+
     /// <summary>SND-WAKE-099: the contract is on main and the engine is not; the last part of issue 6030 removes this code.</summary>
     public static readonly ErrorDefinition WakeNotBuilt = new("SND-WAKE-099", ErrorKind.Unavailable, "Waking a card's agent is not built yet; nothing was sent or started");
 
     private static ErrorDefinition[] EveryWake() =>
     [
         WakeAgentUnreachable, WakeNoCardForPull, WakeManyCardsForPull, WakeSeatChanged, WakeRequestIdReused, WakeQueueFull, WakeNotYourCard, WakeUncertainEarlier,
-        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNotBuilt,
+        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNoRepo, WakeNotBuilt,
     ];
 }

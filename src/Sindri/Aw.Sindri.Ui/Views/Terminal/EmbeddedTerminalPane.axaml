@@ -14,6 +14,9 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <Style Selector=":is(UserControl).one-line-end Panel#BannerHost">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="Border.frame">
       <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -21,6 +24,10 @@
     </Style>
     <Style Selector="Border.frame.accent">
       <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+    </Style>
+    <!-- A host that moves the keys itself (the card's side rail): the accent says "typing goes here", so only while the keys are here. -->
+    <Style Selector=":is(UserControl).focus-bound:not(:focus-within) Border.frame.accent">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
     </Style>
     <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border (the terminal view's header buttons have the same style). -->
     <Style Selector="Button">
@@ -90,16 +97,19 @@
             <TextBlock x:Name="CardNote" Classes="caption attention" TextWrapping="Wrap" Text="{Binding ActNote}" />
           </StackPanel>
         </Border>
-        <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
-                Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
-          <StackPanel Spacing="8">
-            <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
-            <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            </ItemsControl>
-            <TextBlock x:Name="BannerNote" Classes="caption attention" TextWrapping="Wrap" Text="{Binding ActNote}" />
-          </StackPanel>
-        </Border>
+        <!-- a host that says the end in its own line hides this block (class one-line-end) -->
+        <Panel x:Name="BannerHost" VerticalAlignment="Bottom">
+          <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
+                  Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
+              <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <TextBlock x:Name="BannerNote" Classes="caption attention" TextWrapping="Wrap" Text="{Binding ActNote}" />
+            </StackPanel>
+          </Border>
+        </Panel>
       </Grid>
     </Grid>
   </Border>

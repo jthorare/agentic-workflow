@@ -165,12 +165,6 @@ internal static partial class Labels
     /// <summary>Column expand button tooltip.</summary>
     internal const string BoardExpandColumn = "Expand column";
 
-    /// <summary>Card Start action button label.</summary>
-    internal const string BoardStartCard = "▶ Start";
-
-    /// <summary>Card Start action accessible name.</summary>
-    internal const string BoardStartCardName = "Start";
-
     /// <summary>Card Review button label for one PR.</summary>
     internal const string BoardReviewPr = "Review";
 
@@ -188,6 +182,7 @@ internal static partial class Labels
 
     /// <summary>Card quick action chevron menu accessible name.</summary>
     internal const string BoardQuickActionMenuName = "More quick actions";
+    internal const string BoardQuickActionMore = "More";
 
     /// <summary>Card quick action chevron menu tooltip.</summary>
     internal const string BoardQuickActionMenuTip = "Quick actions for this card";
