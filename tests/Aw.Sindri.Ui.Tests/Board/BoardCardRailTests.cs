@@ -194,6 +194,18 @@ public sealed class BoardCardRailTests
         new CardAgentSeatView(State: "ended", Resumable: true));
 
     [Fact]
+    public Task A_running_agent_that_only_the_seat_names_shows_its_terminal() => OnRail(
+        Over,
+        frame: null,
+        async (_, panel, window) =>
+        {
+            await Until(window, () => _connector.Connected.Count == 1);
+
+            Assert.False(Named<Border>(panel, "DetailRailEmpty").IsEffectivelyVisible);
+        },
+        new CardAgentSeatView(State: "working", Session: Session));
+
+    [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
         _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");

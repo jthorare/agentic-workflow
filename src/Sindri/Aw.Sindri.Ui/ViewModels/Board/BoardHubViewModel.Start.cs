@@ -51,7 +51,7 @@ internal sealed partial class BoardHubViewModel
         var repo = _repoChoices.GetValueOrDefault(card);
         return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Repo, repo, StringComparison.Ordinal)
             ? sent
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, Labels.CardStartText, "owner", Repo: repo);
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner", Repo: repo);
     }
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a

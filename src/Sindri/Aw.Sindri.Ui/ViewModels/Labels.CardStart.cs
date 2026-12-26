@@ -6,9 +6,6 @@ namespace Aw.Sindri.Ui.ViewModels;
 /// <summary>The words of a card's Start (issue 6086).</summary>
 internal static partial class Labels
 {
-    /// <summary>What the agent is told.</summary>
-    internal const string CardStartText = "Start on this card.";
-
     /// <summary>Sindri has no way yet to start the first agent of a card (SND-WAKE-099).</summary>
     internal const string CardStartNotBuilt = "Couldn't start an agent: Sindri can't start one from this button yet. Start the card's workflow instead.";
 

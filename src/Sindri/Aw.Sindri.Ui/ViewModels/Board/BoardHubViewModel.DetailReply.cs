@@ -285,6 +285,7 @@ internal sealed partial class BoardHubViewModel
 
     private void ReplyChanged()
     {
+        AttachSeated();
         RailChanged();
         Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
         nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));

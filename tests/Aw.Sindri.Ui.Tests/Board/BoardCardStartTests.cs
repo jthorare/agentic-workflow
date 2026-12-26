@@ -46,7 +46,7 @@ public sealed class BoardCardStartTests
         await card.Start(Token);
 
         var sent = Assert.Single(_server.Woken);
-        Assert.Equal(("crd_1", Labels.CardStartText, "owner"), (sent.Card, sent.Text, sent.Source));
+        Assert.Equal(("crd_1", string.Empty, "owner"), (sent.Card, sent.Text, sent.Source));   // nothing is typed into the agent
         Assert.Null(sent.ExpectSeat);
         Assert.Empty(_server.Created);
         Assert.DoesNotContain(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));

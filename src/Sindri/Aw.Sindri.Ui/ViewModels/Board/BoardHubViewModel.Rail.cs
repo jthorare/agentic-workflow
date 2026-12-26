@@ -100,6 +100,19 @@ internal sealed partial class BoardHubViewModel
         RailTakesKeys?.Invoke(this, EventArgs.Empty);
     }
 
+    // an agent that runs on the seat and that the card does not list yet: the rail shows it, and takes no keys on its own
+    private void AttachSeated()
+    {
+        if (SelectedCard is { HasLiveChatSession: false } card
+            && Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State)
+            && !string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal))
+        {
+            _woken[card.Id] = (seat.Session, card.PrimarySessionId);
+            _detailChatKey = null;
+            SyncDetailChat(card);
+        }
+    }
+
     /// <summary>Starts or resumes the selected card's agent: one call, and one press at a time.</summary>
     internal Task PressRail(CancellationToken cancellationToken) =>
         SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken, RailResumes) : Task.CompletedTask;
