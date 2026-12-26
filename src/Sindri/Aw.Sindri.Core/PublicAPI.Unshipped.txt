@@ -33478,6 +33478,7 @@ Aw.Sindri.Core.Attachments.IAgentScreen
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedField = "boardCard" -> string!
 Aw.Sindri.Core.Attachments.IAgentScreen.TakesText(Aw.Sindri.Core.Sessions.SessionRef session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 static Aw.Sindri.Core.Attachments.AttachmentConversation.First(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launches.LaunchRow!>! launches, Aw.Sindri.Core.Ids.SessionId? conversation) -> Aw.Sindri.Core.Launches.LaunchRow?
+static Aw.Sindri.Core.Attachments.AttachmentConversation.Latest(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launches.LaunchRow!>! launches, System.Collections.Generic.IReadOnlySet<string!>! names) -> Aw.Sindri.Core.Launches.LaunchRow?
 static Aw.Sindri.Core.Attachments.AttachmentFolder.IsCard(Aw.Sindri.Core.Ids.BoardCardId card) -> bool
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 Aw.Sindri.Core.Attachments.AttachmentCard

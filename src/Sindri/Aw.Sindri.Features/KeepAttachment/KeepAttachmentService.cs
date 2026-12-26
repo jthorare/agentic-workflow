@@ -51,7 +51,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         return new KeepAttachmentResponse(kept.Value.Id, kept.Value.Path, held);
     }
 
-    // why: a path pasted into a question would answer it
+    // why: a path pasted into a question would answer it. The app names a launched session by the name Sindri gave it; its state file has the agent's own id.
     private async ValueTask<bool> MayType(string session, CancellationToken cancellationToken)
     {
         var at = session.IndexOf('/', StringComparison.Ordinal);
@@ -61,7 +61,11 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         }
 
         var named = new SessionRef(provider, id);
-        var asking = fleet.Read([named], cancellationToken) is { IsSuccess: true } states && states.Value.Any(static s => s.State == HookState.Asking);
+        var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        var launch = launches.IsError ? null : AttachmentConversation.Latest(launches.Value, new HashSet<string>(StringComparer.Ordinal) { id.Value });
+        SessionId?[] own = [id, launch?.SessionId, launch?.ReportedSessionId];
+        SessionRef[] all = [.. own.OfType<SessionId>().Select(i => new SessionRef(provider, i))];
+        var asking = fleet.Read(all, cancellationToken) is { IsSuccess: true } states && states.Value.Any(static s => s.State == HookState.Asking);
         return !asking && await screen.TakesText(named, cancellationToken).ConfigureAwait(false);
     }
 
@@ -97,7 +101,7 @@ internal sealed class KeepAttachmentService(ICallerContextAccessor callers, IBoa
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal) { id };
-        if (launches.Value.Where(l => LaunchReference.Names(l, ids)).MaxBy(static l => l.Sequence) is { } launch)
+        if (AttachmentConversation.Latest(launches.Value, ids) is { } launch)
         {
             return await OfLaunch(launch, AttachmentConversation.First(launches.Value, launch.SessionId ?? launch.ReportedSessionId) ?? launch, cancellationToken).ConfigureAwait(false);
         }

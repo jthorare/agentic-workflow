@@ -170,12 +170,44 @@ public sealed class KeepAttachmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_path_stays_readable_through_attach_and_two_resumes_with_and_without_a_sandbox()
+    {
+        var conversation = SessionId.From("conv-2");
+        LaunchRow Launched(char id, LaunchMode mode, int asked, long changed) => Row(LaunchId.From("LCH-" + new string(id, 32)), new LaunchStep()) with
+        {
+            Mode = mode,
+            SessionId = conversation,
+            RequestedAt = KnownInstants.Epoch.AddMinutes(asked),
+            Sequence = changed,
+        };
+
+        var began = Launched('1', LaunchMode.Open, 0, 30);
+        _views.Launch = began;
+        var pasted = (await Keep(session: "claude-code/snd-" + began.Id.Value)).Value.Path;   // without a sandbox the agent opens this path as it is
+
+        _views.Attached = Launched('2', LaunchMode.Attach, 1, 20);
+        foreach (var (id, asked) in new[] { ('3', 2), ('4', 3) })
+        {
+            var resume = Launched(id, LaunchMode.Resume, asked, 25);
+            _views.Resume = resume;
+            var again = (await Keep(session: "claude-code/snd-" + resume.Id.Value)).Value.Path;
+            Assert.Equal(Path.GetDirectoryName(pasted), Path.GetDirectoryName(again), StringComparer.Ordinal);
+
+            var mounted = await LaunchAttachments.Folder(
+                new LaunchAttachmentSources(new FileAttachmentStore(_home), _runs, _views, new OneCard()),
+                new LaunchRequest(resume.Id, A.FirstItemId, AgentId.From("claude-code"), LaunchMode.Resume, Attended: true, _home, Instance: null, Worktree: null, Step: null, Run: null, conversation),
+                Token);
+            Assert.Equal(Path.GetDirectoryName(pasted), mounted, StringComparer.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task A_resumed_conversation_keeps_the_folder_of_the_launch_that_began_it()
     {
         var (began, resumed) = (LaunchId.From("LCH-" + new string('a', 32)), LaunchId.From("LCH-" + new string('b', 32)));
         var conversation = SessionId.From("conv-1");
         _views.Launch = Row(began, new LaunchStep()) with { SessionId = conversation };
-        _views.Resume = Row(resumed, new LaunchStep()) with { SessionId = conversation, Sequence = 2 };
+        _views.Resume = Row(resumed, new LaunchStep()) with { SessionId = conversation, RequestedAt = KnownInstants.Epoch.AddMinutes(1), Sequence = 2 };
 
         var kept = await Keep(session: "claude-code/snd-" + resumed.Value);
 
@@ -251,12 +283,14 @@ public sealed class KeepAttachmentServiceTests : IDisposable
 
         public LaunchRow? Resume { get; set; }
 
+        public LaunchRow? Attached { get; set; }
+
         public SessionLinkRow? Link { get; set; }
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            object?[] rows = [Launch, Resume, Link];
+            object?[] rows = [Attached, Launch, Resume, Link];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. rows.OfType<TRow>()]));
         }
 
