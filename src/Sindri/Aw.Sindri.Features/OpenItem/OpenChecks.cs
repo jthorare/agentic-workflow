@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.OpenItem;
 /// <summary>
 /// What must hold before an open is recorded (UI spec E-1), in this order: the item exists and the caller may see it (404), it is still open and at the
 /// version the human saw (SND-ITEM-409), no request for it is in flight (SND-LAUNCH-008), and an attach or resume has a session to address
-/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 30 s deadline.
+/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 60 s deadline.
 /// </summary>
 /// <param name="items">Resolves the item by id or alias.</param>
 /// <param name="launches">The 'launches' view.</param>
@@ -59,12 +59,12 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         if (history.Value.FirstOrDefault(row => LaunchRules.InFlight(row, clock.GetUtcNow())) is { } inFlight)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         if (requests.Unseen(item.Id, history.Value) is { } unseen)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         var session = SessionFor(request, history.Value);

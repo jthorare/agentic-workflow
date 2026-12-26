@@ -1261,9 +1261,9 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-003` | The agent CLI isn't on the login `PATH`, or the target isn't in the catalog (`detail: not-in-catalog`) (404; API P10a) |
 | `SND-LAUNCH-004` | The item's repo isn't on disk (404; API P10a) |
 | `SND-LAUNCH-006` | No session to resume or attach to; the mode falls back to Open (404; API P10a). `-005` is unassigned and stays unused |
-| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 30 s deadline; never retried on its own (503; API P10a) |
+| `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 60 s deadline; never retried on its own (503; API P10a) |
 | `SND-LAUNCH-008` | A launch is already in progress for the item (409; API P10a) |
-| `SND-LAUNCH-009` | The launch timed out: the 4 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 10 s backstop (`stage: backstop`) (504; API P10a) |
+| `SND-LAUNCH-009` | The launch timed out: the 15 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 30 s backstop (`stage: backstop`) (504; API P10a) |
 | `SND-LAUNCH-010` | The target's spend today reached its `dailyBudget`, or a `dailyBudget` is set on a target with `usage: none` (`detail: no-usage-reader`) (429; API P10a). The budget states on `GET /launch/targets` are `none`, `ok`, `soft`, `hard`, `no-usage-reader` and `counting`: `counting` means a budget is set and the agent's first spend read of the day hasn't landed, so the list answers at once and refuses nothing; an open still waits on the real read (#3418). |
 | `SND-QUOTA-001` | A stream's worst-case cost plus what is spent and held would pass the daily cap, so it does not start (`QuotaLedger.Reserve`). A held reservation is released only by a settle, or by an abort after its lease ran out |
 | `SND-QUOTA-002` | A usage reader could not say how much of an allotment is used. The billing governor fails closed: it never moves to extra usage on a read it could not make |
