@@ -30,7 +30,7 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
         [
             $"""printf '%s\n' "$*" >> '{Log}'""",
             """case " $* " in""",
-            $"""  *" display-message "*) echo '{answer}'; exit {exit};;""",
+            $"""  *" display-message "*) echo '{answer}' >&{(string.Equals(exit, "0", StringComparison.Ordinal) ? "1" : "2")}; exit {exit};;""",
             "esac",
             "",
         ];
@@ -68,13 +68,16 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
         Assert.Contains("display-message", await File.ReadAllTextAsync(Log, Token), StringComparison.Ordinal);
     }
 
-    // the answers of tmux 3.4: fields are empty, with exit code 0, when the session does not exist
+    // the answers of tmux 3.4: fields are empty, with exit code 0, when the session does not exist; with no server at all it complains and exits with 1
     [Theory]
     [InlineData("1 0", "0", TerminalInput.Scrolled)]
     [InlineData("0 1", "0", TerminalInput.Ended)]
     [InlineData("1 1", "0", TerminalInput.Ended)]
     [InlineData(" ", "0", TerminalInput.Missing)]
-    [InlineData("no server running", "1", TerminalInput.Unknown)]
+    [InlineData("no server running on /tmp/tmux-1000/sindri-launch", "1", TerminalInput.Missing)]
+    [InlineData("error connecting to /tmp/tmux-1000/sindri-launch (No such file or directory)", "1", TerminalInput.Missing)]
+    [InlineData("error connecting to /tmp/tmux-1000/sindri-launch (Permission denied)", "1", TerminalInput.Unknown)]
+    [InlineData("server exited unexpectedly", "1", TerminalInput.Unknown)]
     public async Task A_terminal_that_takes_no_line_says_why(string answer, string exit, TerminalInput expected) =>
         Assert.Equal(expected, await Terminal(answer, exit).Input(A.FirstLaunchId, Token));
 }
