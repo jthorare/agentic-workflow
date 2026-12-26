@@ -90,7 +90,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         return Results.Success<IReadOnlySet<string>>(stranded);
     }
 
-    // why: the agent that has the card got this message in its first one and takes it once it is ready; a person who took it back would lose it
+    // why: the agent that has the card got this message in its first one and takes it once it is ready, so it was not written for another agent
     private async ValueTask<Result<bool>> Coming(CardWake wake, LaunchId agent, CancellationToken cancellationToken)
     {
         if (first is null)

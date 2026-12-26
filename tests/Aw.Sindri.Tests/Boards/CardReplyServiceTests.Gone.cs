@@ -151,7 +151,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Terminal.Sent);
     }
 
-    // why: the new agent gets the text once the question is answered, so a person who takes it back would lose it
+    // why: the new agent gets the text once the question is answered, so it must not read as written for another agent
     [Fact]
     public async Task A_text_the_new_agent_will_get_reads_as_waiting_for_it_not_as_stranded()
     {
