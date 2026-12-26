@@ -33,6 +33,8 @@ public sealed class BoardCardRailShellTests : FrameHost
         EmptyTerminal,
     }
 
+    private static readonly string[] _comingUp = ["starting", "idle"];
+
     private static BoardCardView Card => BoardSamples.Card("crd_1", "To Do", "Plan the route");
 
     private static BoardCardView Running => BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1);
@@ -74,7 +76,7 @@ public sealed class BoardCardRailShellTests : FrameHost
             await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
             await Until(window, () => panel.ChatTerminal.IsKeyboardFocusWithin);
             // then the seat says starting again and idle, as it does while the agent comes up
-            foreach (var state in new[] { "starting", "idle" })
+            foreach (var state in _comingUp)
             {
                 Server.CardReplies = Seated(state);
                 await shell.Board.LoadReplies(Token);
