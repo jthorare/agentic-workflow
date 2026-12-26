@@ -1,10 +1,10 @@
-using Aw.Sindri.Ui.Phone.Views;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
