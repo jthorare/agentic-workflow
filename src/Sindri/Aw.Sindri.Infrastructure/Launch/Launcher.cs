@@ -234,7 +234,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         ViewerOutcome viewer;
         try
         {
-            viewer = request is { Attended: true, NoViewer: false }
+            viewer = request.Attended && !(request.NoViewer && host.Kind == HostKind.Tmux)   // a card can show a tmux session only
                 ? await OpenViewer(new ViewerRequest(started.Value, host.AttachArgv(started.Value), $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = prepared.WorkDir }, cancellationToken).ConfigureAwait(false)
                 : await Background(cancellationToken).ConfigureAwait(false);
         }

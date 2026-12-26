@@ -33,6 +33,16 @@ public sealed class LauncherNoViewerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_host_the_card_cannot_show_still_opens_its_viewer()
+    {
+        _host.Kind = HostKind.T3;
+
+        _ = Assert.IsType<StartedLaunch>(await Start().Launch(Request(LaunchMode.Open) with { NoViewer = true }, TestContext.Current.CancellationToken));
+
+        _ = Assert.Single(_viewer.Requests);
+    }
+
+    [Fact]
     public async Task An_ordinary_attended_launch_still_opens_its_viewer()
     {
         _ = Assert.IsType<StartedLaunch>(await Start().Launch(Request(LaunchMode.Open), TestContext.Current.CancellationToken));

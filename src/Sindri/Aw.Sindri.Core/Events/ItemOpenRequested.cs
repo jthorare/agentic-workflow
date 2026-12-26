@@ -35,7 +35,7 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Carries { get; init; }
 
-    /// <summary>True when no window opens for the session: a card asked for it and shows its terminal itself.</summary>
+    /// <summary>True when no window opens for a tmux session: a card asked for it and shows its terminal itself.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NoViewer { get; init; }
 }
