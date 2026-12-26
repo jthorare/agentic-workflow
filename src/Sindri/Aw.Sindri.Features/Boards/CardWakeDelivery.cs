@@ -116,7 +116,14 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
                 return dropped.IsError ? dropped.Error : false;
             }
 
-            return await Typed(now, wake, cancellationToken).ConfigureAwait(false);
+            var typed = await Typed(now, wake, cancellationToken).ConfigureAwait(false);
+            if (typed.IsError || typed.Value || wake.Launch is not null)
+            {
+                return typed;
+            }
+
+            var started = await lines.Start(now, wake, cancellationToken).ConfigureAwait(false);
+            return started.IsError ? started.Error : false;
         }
 
         return held ? await Look(detail).ConfigureAwait(false) : await lines.Locked(wake, Look, cancellationToken).ConfigureAwait(false);
@@ -165,6 +172,11 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         var person = CardWakeSentences.IsPerson(wake.Source);
+        if (CardColumnLines.Is(wake))
+        {
+            return await OwnReady(detail, cancellationToken).ConfigureAwait(false);
+        }
+
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
         if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
         {
@@ -178,6 +190,18 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
         var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
         return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
+    }
+
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
+        var own = await targets.Own(detail, cancellationToken).ConfigureAwait(false);
+        if (own.IsError || own.Value.Launch is not { } launch || !await targets.Takes(launch, cancellationToken).ConfigureAwait(false))
+        {
+            return own.IsError ? own.Error : none;
+        }
+
+        return EndedTurn(launch) is { } turn ? (launch, turn) : none;
     }
 
     // the turn that takes a message now, or null: a session a person holds is left alone

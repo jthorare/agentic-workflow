@@ -43,11 +43,11 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         // why: a line the redaction would change is not the card's value any more
         return line is not null && string.Equals(scrubber.Scrub(line), line, StringComparison.Ordinal)
             ? line
-            : SindriErrors.WakeSkillValue.With($"The card {card.Card.Id.Value} has no usable {Named(skill)}: a value is one word with no leading dash, quote or backslash; nothing was sent");
+            : SindriErrors.WakeSkillValue.With($"The card {card.Card.Id.Value} has no usable {Named(skill)}: a value is one word with no leading dash or @, quote or backslash; nothing was sent");
     }
 
     // why: no space, line break, control or format character, quote or backslash, so the line is one word after the name and the same inside the prompt hook's JSON
-    [GeneratedRegex("""^[^-\s\p{C}"'\\][^\s\p{C}"'\\]{0,999}\z""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""^[^-@\s\p{C}"'\\][^\s\p{C}"'\\]{0,999}\z""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Argument { get; }
 
     [GeneratedRegex("""^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99})?\z""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
@@ -91,7 +91,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return listed.Error;
         }
 
-        var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
         if (last is { Live: true } && !string.Equals(last.Target.Value, Claude, StringComparison.Ordinal))
         {
             return SindriErrors.WakeSkillMissing.With($"The card's agent is {last.Target.Value}; a column sends a skill to Claude Code only, so nothing was sent");

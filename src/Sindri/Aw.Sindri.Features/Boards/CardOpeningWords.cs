@@ -11,6 +11,13 @@ internal sealed record CardOpeningWords(string Typed, IReadOnlyList<string> Requ
 {
     private const string Owner = "The owner adds: ";
 
+    /// <summary>Whether words of an earlier agent or start of the card still wait, beside this request.</summary>
+    internal static bool Earlier(IReadOnlyList<CardWake> open, string request, IReadOnlyList<LaunchId> ids, IReadOnlySet<string> linked)
+    {
+        var own = ids.Select(static i => i.Value).ToHashSet(StringComparer.Ordinal);
+        return open.Any(w => w.State == CardWakeState.Waiting && !string.Equals(w.Request, request, StringComparison.Ordinal) && w.Payload.Length > 0 && Held(w, own, linked));
+    }
+
     /// <summary>This message among the waiting ones written for an earlier agent or start of the card.</summary>
     /// <param name="open">The card's open messages, oldest first.</param>
     /// <param name="message">The message.</param>

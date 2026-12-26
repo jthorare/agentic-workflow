@@ -12,7 +12,18 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     private readonly Dictionary<LaunchId, DateTimeOffset> _refused = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _delivered = [];
 
+    private readonly HashSet<string> _asked = new(StringComparer.Ordinal);
+
     private readonly Lock _gate = new();
+
+    // why: the delivery asks for an agent once per line, so a start that fails is not asked again every two seconds
+    internal bool FirstAsk(string request)
+    {
+        lock (_gate)
+        {
+            return _asked.Add(request);
+        }
+    }
 
     /// <summary>Since when it remembers. What the process before typed is not known here.</summary>
     internal DateTimeOffset Since { get; } = clock.GetUtcNow();

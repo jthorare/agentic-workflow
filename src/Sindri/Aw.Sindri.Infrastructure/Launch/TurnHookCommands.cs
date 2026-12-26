@@ -19,6 +19,7 @@ internal static class TurnHookCommands
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
     private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
+    private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
 
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
@@ -86,7 +87,7 @@ internal static class TurnHookCommands
     /// <returns>The command.</returns>
     internal static string Prompt(bool markers) =>
         Run(markers
-            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
             : "rm -f " + Ended + "; rm -f " + Failed);
 
     /// <summary>

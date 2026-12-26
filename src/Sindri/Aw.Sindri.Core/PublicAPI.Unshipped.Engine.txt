@@ -698,6 +698,7 @@ Aw.Sindri.Core.Events.ItemOpenRequested.CardFile.get -> string?
 Aw.Sindri.Core.Events.ItemOpenRequested.CardFile.init -> void
 Aw.Sindri.Core.Launches.ILaunchFiles.SindriTypes(Aw.Sindri.Core.Launch.LaunchId launch, string! line) -> void
 const Aw.Sindri.Core.Launch.LaunchFiles.SindriLineSuffix = ".sindri-line" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.SindriPromptedSuffix = ".sindri-prompted" -> string!
 override Aw.Sindri.Core.Boards.CardColumnEntry.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.CardColumnEntry.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.CardColumnEntry.ToString() -> string!

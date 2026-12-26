@@ -55,6 +55,30 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return await Terminal(detail, run, automatic, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Who a column's line may reach (issue 6782): the card's own agent, never a workflow step's. While a run of the card is open its step agents
+    /// have the seat, and the line waits.
+    /// </summary>
+    internal async ValueTask<Result<(bool RunOpen, LaunchId? Launch)>> Own(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        var index = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (index.IsError || listed.IsError)
+        {
+            return index.IsError ? index.Error : listed.Error;
+        }
+
+        if (LiveRun(index.Value, detail.Card.Id) is not null)
+        {
+            return (true, null);
+        }
+
+        var own = listed.Value.Where(static l => string.IsNullOrEmpty(l.Step.Run)).ToList();
+        return (false, Pick(own, run: null, detail.History, automatic: true)?.Id);
+    }
+
+    internal ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) => terminal.Ready(launch, cancellationToken);
+
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
     {

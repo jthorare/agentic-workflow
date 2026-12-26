@@ -23,7 +23,7 @@ public sealed class CardDataFileTests : IDisposable
     }
 
     [Fact]
-    public async Task The_card_file_is_written_new_over_a_link_that_lies_there()
+    public async Task The_card_file_is_always_written_new()
     {
         var worktree = Worktree();
         var other = Path.Combine(_root, "other.txt");
@@ -40,7 +40,7 @@ public sealed class CardDataFileTests : IDisposable
     }
 
     [Fact]
-    public async Task Nothing_is_written_into_a_folder_that_is_a_link_or_no_worktree()
+    public async Task The_card_file_is_written_into_the_worktree_itself_only()
     {
         var worktree = Worktree();
         var link = Path.Combine(_root, "link");
