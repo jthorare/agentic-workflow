@@ -80,6 +80,30 @@ public sealed class PromptHookTests : IDisposable
         Assert.True(Marked(LaunchFiles.OwnerPromptedSuffix));
     }
 
+    // why: a column's skill line is typed by Sindri (issue 6782), so it is no prompt of the owner and answers no question
+    [Theory]
+    [InlineData("""{"prompt":"/prChampion 42"}""")]
+    [InlineData("""{"session_id":"s", "prompt": "/prChampion 42"}""")]
+    public async Task The_line_sindri_typed_itself_is_not_the_owners(string stdin)
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));
+        await File.WriteAllTextAsync(Path.Combine(_home, LaunchFiles.Directory, A.FirstLaunchId.Value + LaunchFiles.SindriLineSuffix), "/prChampion 42", Token);
+
+        Assert.Empty(await Prompt(Asks, stdin));
+        Assert.Equal((true, false), (Marked(LaunchFiles.PromptedSuffix), Marked(LaunchFiles.OwnerPromptedSuffix)));
+        Assert.False(Marked(LaunchFiles.SindriLineSuffix));
+    }
+
+    [Fact]
+    public async Task Another_prompt_than_the_line_sindri_typed_is_the_owners()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));
+        await File.WriteAllTextAsync(Path.Combine(_home, LaunchFiles.Directory, A.FirstLaunchId.Value + LaunchFiles.SindriLineSuffix), "/prChampion 42", Token);
+
+        Assert.NotEmpty(await Prompt(Asks, """{"prompt":"/prChampion 421"}"""));
+        Assert.True(Marked(LaunchFiles.OwnerPromptedSuffix));
+    }
+
     // why: a reply sent from the CLI or MCP already names the file in the typed line, so the hook says it no second time
     [Fact]
     public async Task It_says_nothing_when_the_prompt_already_names_the_result_file_or_the_session_is_no_skill_step()

@@ -489,6 +489,11 @@ public sealed partial class CardReplyServiceTests
 
         public FakeStartChecks Checks { get; } = new();
 
+        /// <summary>The outputs the card's skills reported.</summary>
+        public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
+
+        private FakeCardAutomationGate Gate { get; } = new();
+
         private World World { get; }
 
         private bool HandsOff { get; }
@@ -505,10 +510,37 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
+        public ColumnSkills Columns()
+        {
+            _ = (World, new Skills());
+            return new ColumnSkills();
+        }
+
+        public CardWakeDelivery Delivery()
+        {
+            var slice = World.Slice;
+            var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
+            return new CardWakeDelivery(
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+        }
+
+        public void Move(string column)
+        {
+            Cards.Card = Cards.Card with { Column = column };
+            Cards.Moves.Add(new BoardCardHistoryRow(Cards.Card.Id, Cards.Card.Board, 100 + Cards.Moves.Count, KnownInstants.Epoch, "human:thor", BoardCardChange.Moved) { Column = column });
+            Gate.Put(Cards.Card);
+        }
+
+        public void HandOff()
+        {
+            Cards.Card = Cards.Card with { HandsOff = true };
+            Gate.Put(Cards.Card);
+        }
+
         public WakeCardAgentService Waker()
         {
-            var gate = new FakeCardAutomationGate();
-            gate.Put(Cards.Card with { HandsOff = HandsOff });
+            var gate = Gate;
+            gate.Put(Cards.Card with { HandsOff = HandsOff || Cards.Card.HandsOff });
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
             var targets = new CardReplyTargets(Views, new InMemoryWorkflowRunStore(slice.Clock), null!, slice.Events, World.Terminal, World.Files);
@@ -529,14 +561,16 @@ public sealed partial class CardReplyServiceTests
     /// <summary>The one card; a link it is given shows on it at the next read.</summary>
     private sealed class NeverCards(BoardCardRow card) : IBoardCards
     {
-        public BoardCardRow Card { get; } = card;
+        public BoardCardRow Card { get; set; } = card;
+
+        public List<BoardCardHistoryRow> Moves { get; } = [];
 
         public List<BoardCardLinking> Linked { get; } = [];
 
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId id, CancellationToken cancellationToken)
         {
             var lines = Linked.Select((l, i) => new BoardCardHistoryRow(Card.Id, Card.Board, i + 1, KnownInstants.Epoch, "human:thor", BoardCardChange.Linked, BoardCardTarget.Of(l.Kind, l.Reference)));
-            return ValueTask.FromResult(Results.Success<BoardCardDetail?>(BoardCardDetail.Of(Card, lines)));
+            return ValueTask.FromResult(Results.Success<BoardCardDetail?>(BoardCardDetail.Of(Card, lines.Concat(Moves))));
         }
 
         public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken)
