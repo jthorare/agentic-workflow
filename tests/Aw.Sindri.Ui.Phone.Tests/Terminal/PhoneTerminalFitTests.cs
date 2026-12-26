@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
@@ -25,6 +27,16 @@ public sealed class PhoneTerminalFitTests
     private static readonly string _screen = """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Repeat('"' + new string('g', 80) + '"', Rows))
         + """],"cursor":{"x":0,"y":39},"w":80,"h":40,"inMode":0,"alt":0,"dead":0}""";
 
+    // only the last of the rows has ink, all of it letters with tails
+    private static string Tails
+    {
+        get
+        {
+            var rows = JsonSerializer.Serialize(Enumerable.Repeat("", Rows - 1).Append(string.Concat(Enumerable.Repeat("pgy ", 20))));
+            return $$"""{"t":"frame","seq":1,"rows":{{rows}},"cursor":{"x":0,"y":39},"w":80,"h":40,"inMode":0,"alt":0,"dead":0}""";
+        }
+    }
+
     private readonly FakeTerminals _terminals = new();
 
     [Fact]
@@ -38,9 +50,41 @@ public sealed class PhoneTerminalFitTests
         await Until(() => scroll.Offset.Y > 0 && Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
         var clear = scroll.Bounds.Height - pane.TranslatePoint(new Point(0, pane.Bounds.Height), scroll)!.Value.Y;
 
-        Assert.True(clear >= 3.9, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
+        Assert.True(clear >= PhoneTerminal.UnderLastRow - 0.1, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
         FrameFile.Save(window, "phone-terminal-last-row");
         window.Close();
+    });
+
+    // why: a "p", a "g" and a "y" reach below their row's cell, so the pixels are read, not the cell's box
+    [Theory]
+    [InlineData(1)]
+    [InlineData(53d / 17)]
+    public Task The_tails_of_the_last_row_end_above_the_scroll_bar(double text) => OnUi(async () =>
+    {
+        Assert.SkipUnless(string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal), "pixels are drawn only with AW_UI_FRAMES=1");
+        PhoneTextScale.Apply(Application.Current!.Resources, text);
+        try
+        {
+            var link = _terminals.Add();
+            using var terminal = Open();
+            var (window, scroll, _) = await Drawn(terminal, link, 500, Tails);
+            await Until(() => scroll.Offset.Y > 0 && Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
+            var thumb = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(static b => b.Orientation == Avalonia.Layout.Orientation.Horizontal)
+                .GetVisualDescendants().OfType<Thumb>().Single();
+            var bar = new Rect(thumb.Bounds.Size).TransformToAABB(thumb.TransformToVisual(window)!.Value);
+            FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-terminal-tails-{text:0}"));
+
+            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;   // the ink alone, where the bar would lie over it
+            Dispatcher.UIThread.RunJobs();
+            var ink = InkBottom(window, new Rect(scroll.TranslatePoint(default, window)!.Value, scroll.Bounds.Size));
+
+            Assert.True(ink <= bar.Top, string.Create(CultureInfo.InvariantCulture, $"the ink ends at {ink}, the bar is drawn from {bar.Top}"));
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, 1);
+        }
     });
 
     // why: five heights in a row, so that some leave less under a whole number of rows than the space kept there
@@ -61,7 +105,7 @@ public sealed class PhoneTerminalFitTests
         fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         var asked = JsonDocument.Parse(Assert.Single(_terminals.Sent)).RootElement.GetProperty("rows").GetInt32();
-        Assert.True((asked * pane.CellSize.Height) + 4 <= scroll.Viewport.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"{asked} rows of {pane.CellSize.Height} in {scroll.Viewport.Height}"));
+        Assert.True((asked * pane.CellSize.Height) + PhoneTerminal.UnderLastRow <= scroll.Viewport.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"{asked} rows of {pane.CellSize.Height} in {scroll.Viewport.Height}"));
         window.Close();
     });
 
@@ -146,14 +190,39 @@ public sealed class PhoneTerminalFitTests
         window.Close();
     });
 
+    // The first empty pixel row under the lowest thing drawn in the area, which has nothing near 40 points above its bottom.
+    private static int InkBottom(Window window, Rect area)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        int At(int x, int y) => Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
+        var empty = At((int)area.Left + 1, (int)area.Bottom - 40);
+        for (var y = (int)area.Bottom - 1; y > area.Bottom - 30; y--)
+        {
+            for (var x = (int)area.Left; x < (int)area.Right - 16; x++)
+            {
+                if (Differs(At(x, y), empty))
+                {
+                    return y + 1;
+                }
+            }
+        }
+
+        Assert.Fail("no ink at the bottom of the terminal");
+        return 0;
+    }
+
+    // why: an edge's faint smoothing is not ink
+    private static bool Differs(int one, int other) => Enumerable.Range(0, 3).Any(c => Math.Abs(((one >> (8 * c)) & 255) - ((other >> (8 * c)) & 255)) > 24);
+
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
-    private static async Task<(Window Window, ScrollViewer Scroll, TerminalPaneControl Pane)> Drawn(PhoneTerminal terminal, FakeTerminals.FakeLink link, int height)
+    private static async Task<(Window Window, ScrollViewer Scroll, TerminalPaneControl Pane)> Drawn(PhoneTerminal terminal, FakeTerminals.FakeLink link, int height, string? screen = null)
     {
         var window = new Window { Width = 381, Height = height, Content = terminal.View };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        link.Say(_screen);
+        link.Say(screen ?? _screen);
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         await Until(() => pane.Bounds.Height > 400);
         return (window, pane.FindAncestorOfType<ScrollViewer>()!, pane);
