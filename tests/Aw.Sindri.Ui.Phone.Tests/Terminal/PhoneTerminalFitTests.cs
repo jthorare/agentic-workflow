@@ -50,7 +50,8 @@ public sealed class PhoneTerminalFitTests
         await Until(() => scroll.Offset.Y > 0 && Math.Abs(scroll.Offset.Y + scroll.Viewport.Height - scroll.Extent.Height) < 1);
         var clear = scroll.Bounds.Height - pane.TranslatePoint(new Point(0, pane.Bounds.Height), scroll)!.Value.Y;
 
-        Assert.True(clear >= PhoneTerminal.UnderLastRow - 0.1, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
+        // why: the bar's 4, the tails' 2 and 1 between, as numbers: the pixel test below runs only with frames
+        Assert.True(clear >= 6.9, string.Create(CultureInfo.InvariantCulture, $"{clear} under the last row"));
         FrameFile.Save(window, "phone-terminal-last-row");
         window.Close();
     });
