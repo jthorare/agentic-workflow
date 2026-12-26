@@ -10,7 +10,7 @@ The checkout is the folder in which the owner starts your session. Its main fold
 
 - It stays on the branch `main`. Bring it up to date with `git pull --ff-only`. If git refuses, change nothing and tell the owner.
 - Edit, build and commit nothing in it. Never stash, clean or delete a file there: the untracked files are the owner's.
-- **Each helper works in a worktree of this checkout**, at the path that `bash skills/_shared/worktree-path.sh <name>` prints.
+- **Each helper works in a worktree of this checkout**, made with `sindri worktree create <branch> --base <remote>/main --json`, which prints the path.
 
 ## The installed Sindri
 
@@ -23,7 +23,7 @@ It is the one that plain `sindri` opens, on port 7410 with its home in `~/.agent
 
 ## Bring it up to date
 
-Only the team's lead does it, and only to a version that State of main calls `good`.
+Only the team's lead does it, and only to a version that State of main calls `good`. One exception: when linux is gone, [work/start.md](work/start.md) ("What to build, in this order") says what takes its place.
 
 1. Look for running agents and open runs. Wait for them, or choose another time. Never end an agent of the owner.
 2. In a clean worktree at the tag, run `scripts/install-cs.sh --publish`. It switches nothing yet, and it takes the build lock by itself.
