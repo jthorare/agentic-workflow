@@ -233,6 +233,11 @@ internal sealed partial class BoardHubViewModel
         ReplyChanged();
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;
+        if (!released.IsError)
+        {
+            _ = _unsureStarts.Remove(card);   // released: the next Start is a new request
+        }
+
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         NoteRelease(released);
         ReplyChanged();
@@ -285,6 +290,8 @@ internal sealed partial class BoardHubViewModel
 
     private void ReplyChanged()
     {
+        DropSeenStarts();
+        StopWaitingIfEnded();
         AttachSeated();
         RailChanged();
         Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),

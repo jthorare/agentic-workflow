@@ -29,4 +29,13 @@ internal static partial class Labels
 
     /// <summary>Above the list of repositories, for a card that has none.</summary>
     internal const string RailRepoTitle = "Choose the card's repository, then press Start";
+
+    /// <summary>The body and the bar of an ended agent whose conversation is gone.</summary>
+    internal const string RailLostBody = "The old conversation is lost. Start begins a new one.";
+
+    /// <summary>A started session that did not appear.</summary>
+    internal const string RailNoTerminal = "The agent's terminal hasn't appeared.";
+
+    /// <summary>Dials the started session again.</summary>
+    internal const string RailTryAgain = "Try again";
 }

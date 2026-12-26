@@ -50,7 +50,7 @@ public sealed class BoardCardStartTests
         Assert.Null(sent.ExpectSeat);
         Assert.Empty(_server.Created);
         Assert.DoesNotContain(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
-        Assert.Equal(("To Do", "Agent started.", false, string.Empty), (card.Column, card.StartLine, card.ShowStart, card.NoteText));
+        Assert.Equal(("To Do", "Agent started.", string.Empty), (card.Column, card.StartLine, card.NoteText));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class BoardCardStartTests
         await card.Start(Token);
         hub.CloseDetail();
 
-        Assert.Equal((true, false), (card.ShowStart, card.HasStartLine));
+        Assert.False(card.HasStartLine);
     }
 
     [Fact]
@@ -75,11 +75,11 @@ public sealed class BoardCardStartTests
 
         var first = card.Start(Token);
         await card.Start(Token);
-        var during = (card.IsStarting, card.StartLine, card.ShowStart, _server.Woken.Count);
+        var during = (card.IsStarting, card.StartLine, _server.Woken.Count);
         held.SetResult(new CardWakeResult(_server.Woken[0].RequestId, "started"));
         await first;
 
-        Assert.Equal((true, Labels.BoardStartingAgent, false, 1), during);
+        Assert.Equal((true, Labels.BoardStartingAgent, 1), during);
         Assert.False(card.IsStarting);
     }
 
@@ -92,7 +92,7 @@ public sealed class BoardCardStartTests
 
         await card.Start(Token);
 
-        Assert.Equal((Labels.CardStartNotBuilt, true, string.Empty, "To Do"), (card.NoteText, card.ShowStart, card.StartLine, card.Column));
+        Assert.Equal((Labels.CardStartNotBuilt, string.Empty, "To Do"), (card.NoteText, card.StartLine, card.Column));
         Assert.Empty(_server.Created);
     }
 
@@ -127,7 +127,41 @@ public sealed class BoardCardStartTests
         Assert.Equal(_server.Woken[0], _server.Woken[1]);
     }
 
+    [Fact]
+    public async Task A_press_after_the_seat_shows_the_agent_asks_anew()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(SindriUiErrors.BadStatus.With("/sindri/agents/wake answered 502"));
+        await card.Start(Token);
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(Generation: 1, State: "ended", Resumable: true, Session: "claude-code/snd-1"));
+        await hub.LoadReplies(Token);
+        _server.Wake = null;
+
+        await card.Start(Token);
+
+        Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_press_after_a_release_asks_anew()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(new CardWakeResult("r", "uncertain"));
+        _server.CardReplies = new CardReplyDetailView(Reply: new CardReplyStateView(Availability: "uncertain", PendingReplyId: "req_1"));
+        await card.Start(Token);
+        await hub.LoadReplies(Token);
+        await hub.ReleaseReply(Token);
+        _server.Wake = null;
+
+        await card.Start(Token);
+
+        Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
+    }
+
     [Theory]
+    [InlineData("SND-BOARD-013", null, false)]
     [InlineData("SND-WAKE-001", true, true)]
     [InlineData("SND-JOB-001", null, true)]
     [InlineData("SND-WAKE-009", false, false)]
@@ -156,7 +190,7 @@ public sealed class BoardCardStartTests
 
         await card.Start(Token);
 
-        Assert.Equal((Labels.CardStartNoAnswer, true), (card.NoteText, card.ShowStart));
+        Assert.Equal(Labels.CardStartNoAnswer, card.NoteText);
     }
 
     [Fact]
@@ -180,10 +214,10 @@ public sealed class BoardCardStartTests
         Answer(new CardWakeResult("earlier", "cancelled"));
 
         await card.Start(Token);
-        var said = (card.NoteText, card.StartLine, card.ShowStart);
+        var said = (card.NoteText, card.StartLine);
         await card.Start(Token);
 
-        Assert.Equal((Labels.CardStartCancelled, string.Empty, true), said);
+        Assert.Equal((Labels.CardStartCancelled, string.Empty), said);
         Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
     }
 }

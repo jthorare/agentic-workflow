@@ -15,7 +15,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
-        nameof(ShowStart), nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
+        nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
@@ -183,9 +183,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
             RaiseComputed();
         }
     }
-
-    /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
-    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !ShowsPr && !IsStarting && StartResult.Length == 0;
 
     /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
     private bool TmuxBacked { get; set; }

@@ -34,13 +34,12 @@ public sealed class BoardCardLinkedPrViewTests
     });
 
     [Fact]
-    public Task The_panel_shows_the_linked_pull_request_and_offers_no_Start() => OnBoard(static hub => new BoardCardDetailPanel { DataContext = hub }, selects: true, "linked-pr-panel", static panel =>
+    public Task The_panel_shows_the_linked_pull_request() => OnBoard(static hub => new BoardCardDetailPanel { DataContext = hub }, selects: true, "linked-pr-panel", static panel =>
     {
         var texts = Texts(panel);
         Assert.Contains("#42", texts, StringComparer.Ordinal);
         Assert.Contains(Unknown, texts, StringComparer.Ordinal);
         Assert.Contains(Buttons(panel), static b => string.Equals(b.Content as string, Labels.BoardDetailOpen, StringComparison.Ordinal) && b.IsEffectivelyEnabled);
-        Assert.DoesNotContain(Buttons(panel), static b => string.Equals(b.Content as string, Labels.BoardStartCard, StringComparison.Ordinal));
     });
 
     private static List<string?> Texts(Control root) => [.. root.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text)];

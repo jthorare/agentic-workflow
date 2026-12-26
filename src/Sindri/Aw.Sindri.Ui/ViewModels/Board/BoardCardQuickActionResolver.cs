@@ -28,7 +28,9 @@ internal static class BoardCardQuickActionResolver
         // why: an agent that ended is brought back before the work moves anywhere (issue 6774)
         if (card.AgentEnded)
         {
-            return new BoardCardQuickAction(BoardCardQuickActionKind.ResumeAgent, Labels.RailResume, Labels.RailResumeBody);
+            return card.ConversationLost
+                ? new BoardCardQuickAction(BoardCardQuickActionKind.ResumeAgent, Labels.RailStart, Labels.RailLostBody)
+                : new BoardCardQuickAction(BoardCardQuickActionKind.ResumeAgent, Labels.RailResume, Labels.RailResumeBody);
         }
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);

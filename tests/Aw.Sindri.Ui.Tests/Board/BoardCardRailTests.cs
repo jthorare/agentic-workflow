@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.Views.Board;
 
@@ -172,13 +173,17 @@ public sealed class BoardCardRailTests
     {
         await EndAgent(hub, window);
         var card = hub.SelectedCard!;
+        var drawn = new List<object?>();
+        hub.DrawDetailFrame = drawn.Add;
         hub.CloseDetail();
         Settle(window);
+        drawn.Clear();
 
         hub.SelectCard(card);
         Settle(window);
 
         Assert.Equal((true, 1), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, _connector.Connected.Count));
+        Assert.NotNull(Assert.Single(drawn));
     });
 
     [Fact]
@@ -297,6 +302,98 @@ public sealed class BoardCardRailTests
             Assert.Contains("snd-new", _connector.Connected[^1], StringComparison.Ordinal);
         },
         new CardAgentSeatView(State: "working", Session: "claude-code/snd-new"));
+
+    [Fact]
+    public Task A_started_agent_that_is_not_there_yet_is_dialled_again() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        NotThereYet();
+        Answer("started", Session);
+
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _connector.Connected.Count == 1);
+        Settle(window);
+
+        Assert.Equal((false, Labels.BoardStartingAgent), (Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible, hub.DetailChatStatusText));
+        FrameFile.Save(window, "rail-not-there-yet");
+        There();
+        await Until(
+            window,
+            () =>
+            {
+                hub.DetailTerminal.Tick();
+                return hub.DetailTerminal.State == TerminalState.Attached;
+            });
+        Assert.Equal(2, _connector.Connected.Count);
+    });
+
+    [Fact]
+    public Task An_agent_that_never_appears_says_so_and_offers_to_try_again() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        hub.RailPatience = TimeSpan.Zero;
+        NotThereYet();
+        Answer("started", Session);
+
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible);
+
+        FrameFile.Save(window, "rail-never-appeared");
+        var button = Named<Button>(panel, "DetailRailResume");
+        Assert.Equal((Labels.RailTryAgain, Labels.RailNoTerminal), ((string?)button.Content, hub.RailBarText));
+        There();
+        Press(button);
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+        _ = Assert.Single(_server.Woken);
+    });
+
+    [Fact]
+    public Task A_resume_answer_leaves_the_keys_and_the_tab_where_the_person_put_them() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        var held = new TaskCompletionSource<Result<CardWakeResult>>();
+        _server.Wake = _ => held.Task;
+        Press(Named<Button>(panel, "DetailRailResume"));
+        hub.ShowDetailPropertiesTab();
+        Settle(window);
+        var notes = Named<TextBox>(panel, "DetailNotesBox");
+        _ = notes.Focus();
+
+        held.SetResult(new CardWakeResult(_server.Woken[0].RequestId, "resumed", Session: "claude-code/snd-2"));
+        await Until(window, () => _connector.Connected.Count == 2);
+        Settle(window);
+
+        Assert.Equal((true, true), (hub.ShowDetailProperties, notes.IsFocused));
+    });
+
+    [Fact]
+    public Task A_lost_conversation_offers_start_and_says_so() => OnRail(
+        Over,
+        "rail-lost-conversation",
+        static (hub, panel, _) =>
+        {
+            var button = Named<Button>(panel, "DetailRailButton");
+
+            Assert.Equal((Labels.RailStart, Labels.RailLostBody), ((string?)button.Content, hub.RailBody));
+            Assert.Equal(Labels.RailStart, hub.SelectedCard!.PrimaryQuickActionLabel);
+            return Task.CompletedTask;
+        },
+        new CardAgentSeatView(State: "ended", Resumable: false));
+
+    [Fact]
+    public Task The_started_line_goes_when_that_agent_ends() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        Answer("started", Session);
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.DetailTerminal.State == TerminalState.Attached);
+
+        hub.DetailTerminal.SessionEnded();
+        Settle(window);
+
+        Assert.False(hub.SelectedCard!.HasStartLine);
+    });
+
+    private void NotThereYet() => (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([], 4016, false);
+
+    private void There() => (_connector.Script, _connector.EndsWith, _connector.StaysOpen) = ([Ready, Screen], null, true);
 
     [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>

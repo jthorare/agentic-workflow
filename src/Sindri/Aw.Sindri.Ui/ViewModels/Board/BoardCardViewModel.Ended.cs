@@ -22,6 +22,20 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    /// <summary>True when the ended agent's conversation is lost, so the card offers Start and not Resume.</summary>
+    public bool ConversationLost
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                Set(ref field, value);
+                RefreshQuickAction();
+            }
+        }
+    }
+
     /// <summary>True while the rail's empty terminal has its own Start, so the panel's header offers no second one.</summary>
     public bool RailOffersStart
     {

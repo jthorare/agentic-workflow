@@ -18,7 +18,6 @@ internal sealed partial class BoardCardViewModel
             OnChanged(nameof(StartLine));
             OnChanged(nameof(HasStartLine));
             OnChanged(nameof(HasStartResult));
-            OnChanged(nameof(ShowStart));
         }
     } = string.Empty;
 

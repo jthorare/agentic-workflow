@@ -35,24 +35,39 @@ internal sealed partial class BoardHubViewModel
     public bool ShowRailButton => SeatFree && SelectedCard is { HasStartResult: false };
 
     /// <summary>True when the last screen of an ended agent shows with Resume under it.</summary>
-    public bool ShowRailBar => IsStoredCard && RailScreenEnded;
+    public bool ShowRailBar => IsStoredCard && (RailScreenEnded || RailStuck);
 
     /// <summary>True when the agent of the card ended and can be brought back.</summary>
-    public bool RailResumes => RailScreenEnded || string.Equals(SeatState, "ended", StringComparison.Ordinal);
+    public bool RailResumes => !ConversationLost && (RailScreenEnded || string.Equals(SeatState, "ended", StringComparison.Ordinal));
 
-    /// <summary>The one line under an ended screen: when it ended, and what Resume does.</summary>
-    public string RailBarText => DetailTerminal.EndedText.Length > 0 ? $"{DetailTerminal.EndedText}. {Labels.RailResumeBody}" : Labels.RailResumeBody;
+    /// <summary>The one line under an ended screen: when it ended, and what the button does.</summary>
+    public string RailBarText
+    {
+        get
+        {
+            if (RailStuck)
+            {
+                return Labels.RailNoTerminal;
+            }
 
-    /// <summary>"Resume" for an ended agent, else "Start".</summary>
-    public string RailButtonText => RailResumes ? Labels.RailResume : Labels.RailStart;
+            var does = ConversationLost ? Labels.RailLostBody : Labels.RailResumeBody;
+            return DetailTerminal.EndedText.Length > 0 ? $"{DetailTerminal.EndedText}. {does}" : does;
+        }
+    }
+
+    // its agent ended and nothing of the conversation is left: a wake begins a new one
+    private bool ConversationLost => Seat?.Agent is { Resumable: false } seat && string.Equals(seat.State, "ended", StringComparison.Ordinal);
+
+    /// <summary>"Resume" for an ended agent, else "Start"; "Try again" while a started session doesn't appear.</summary>
+    public string RailButtonText => RailStuck ? Labels.RailTryAgain : RailResumes ? Labels.RailResume : Labels.RailStart;
 
     /// <summary>The heading of the empty terminal.</summary>
-    public string RailTitle => SeatFree ? RailResumes ? Labels.RailEndedTitle : Labels.RailNoAgentTitle
+    public string RailTitle => SeatFree ? RailResumes || ConversationLost ? Labels.RailEndedTitle : Labels.RailNoAgentTitle
         : Seat is not { } seat ? Labels.RailLooking
         : BoardText.Clean(seat.Agent?.Refusal?.Detail ?? Labels.RailAgentElsewhere);
 
     /// <summary>What the button does, under the heading.</summary>
-    public string RailBody => !SeatFree ? string.Empty : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
+    public string RailBody => !SeatFree ? string.Empty : ConversationLost ? Labels.RailLostBody : RailResumes ? Labels.RailResumeBody : Labels.RailStartBody;
 
 #pragma warning disable CA1822, MA0041 // fixed words are a property because the view binds them
     /// <summary>Above the list of repositories.</summary>
@@ -92,15 +107,24 @@ internal sealed partial class BoardHubViewModel
         }
 
         _woken[card.Id] = (session, card.PrimarySessionId);
+        Await(session);
         if (!ReferenceEquals(SelectedCard, card))
         {
             return;
         }
 
         _detailChatKey = null;
-        _showDetailProperties = false;
+        // why: a tab the person changed while the call ran stays
+        if (_showDetailProperties == _tabAtPress)
+        {
+            _showDetailProperties = false;
+        }
+
         SyncDetailChat(card);
-        RailTakesKeys?.Invoke(this, EventArgs.Empty);
+        if (!_showDetailProperties)
+        {
+            RailTakesKeys?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     // an agent that runs on the seat and that the card does not list yet: the rail shows it, and takes no keys on its own
@@ -112,14 +136,27 @@ internal sealed partial class BoardHubViewModel
             && !string.Equals(SessionOf(card), seat.Session, StringComparison.Ordinal))
         {
             _woken[card.Id] = (seat.Session, card.PrimarySessionId);
+            if (string.Equals(seat.State, "starting", StringComparison.Ordinal))
+            {
+                Await(seat.Session);
+            }
+
             _detailChatKey = null;
             SyncDetailChat(card);
         }
     }
 
     /// <summary>Starts or resumes the selected card's agent: one call, and one press at a time.</summary>
-    internal Task PressRail(CancellationToken cancellationToken) =>
-        SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken, RailResumes) : Task.CompletedTask;
+    internal Task PressRail(CancellationToken cancellationToken)
+    {
+        if (RailStuck)
+        {
+            TryRailAgain();
+            return Task.CompletedTask;
+        }
+
+        return SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken, RailResumes) : Task.CompletedTask;
+    }
 
     // what the rail learnt goes to the card, so the board says it too; a card nobody opened says what the board's read says
     private void TellCard()
@@ -130,7 +167,14 @@ internal sealed partial class BoardHubViewModel
         }
 
         card.RailOffersStart = ShowDetailChat && ShowRailEmpty && ShowRailButton;
-        if (KnownEnded(card) is { } ended && card.AgentEnded != ended)
+        card.ConversationLost = ConversationLost;
+        var known = KnownEnded(card);
+        if (known == true)
+        {
+            card.StartResult = string.Empty;   // "Agent started." was about the one that ended
+        }
+
+        if (known is { } ended && card.AgentEnded != ended)
         {
             card.AgentEnded = ended;
             RebuildSidebarAgents([.. Columns.SelectMany(static c => c.Cards)]);
@@ -140,6 +184,11 @@ internal sealed partial class BoardHubViewModel
     // null while neither the seat nor the rail's own terminal can say
     private bool? KnownEnded(BoardCardViewModel card)
     {
+        if (Awaits)
+        {
+            return false;
+        }
+
         var own = _detailChatKey?.StartsWith(card.Id + "|", StringComparison.Ordinal) == true;
         if ((SeatState is not null && !IsFree(SeatState)) || (own && DetailTerminal.State == TerminalState.Attached))
         {

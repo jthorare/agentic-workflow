@@ -13,10 +13,12 @@ internal sealed partial class BoardHubViewModel
     private const string NeedsRepoCode = "SND-WAKE-017";
 
     // the refusals after which Sindri holds nothing under the id, whether or not they say so: a used id and a start that is not built
-    private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099"];
+    private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099", "SND-BOARD-013"];
 
     // a start that Sindri may hold, by card: the next press sends the same request, so Sindri starts no second agent
-    private readonly Dictionary<string, CardWakeBody> _unsureStarts = new(StringComparer.Ordinal);
+    private (long Generation, string? Session) _pressSeat;
+    private bool _tabAtPress;
+    private readonly Dictionary<string, (CardWakeBody Body, long Generation, string? Session)> _unsureStarts = new(StringComparer.Ordinal);
 
     private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
     {
@@ -26,6 +28,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         var body = StartRequest(card.Id);
+        _tabAtPress = _showDetailProperties;
+        _pressSeat = string.Equals(_replyCard, card.Id, StringComparison.Ordinal) ? (_replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session) : (-1, null);
         try
         {
             var woke = await _api.WakeCardAgent(url, body, cancellationToken).ConfigureAwait(true);
@@ -49,8 +53,8 @@ internal sealed partial class BoardHubViewModel
     private CardWakeBody StartRequest(string card)
     {
         var repo = _repoChoices.GetValueOrDefault(card);
-        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Repo, repo, StringComparison.Ordinal)
-            ? sent
+        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal)
+            ? sent.Body
             : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner", Repo: repo);
     }
 
@@ -67,11 +71,22 @@ internal sealed partial class BoardHubViewModel
         return error;
     }
 
+    // why: once the seat shows a launch the press didn't see, the kept id has become something: asked again, it only repeats the old answer
+    private void DropSeenStarts()
+    {
+        if (_replyCard is { } card && _unsureStarts.TryGetValue(card, out var sent) && _replyDetail?.Agent is { } seat
+            && ((seat.Session is { } session && !string.Equals(session, sent.Session, StringComparison.Ordinal))
+                || (sent.Generation >= 0 && seat.Generation > sent.Generation)))
+        {
+            _ = _unsureStarts.Remove(card);
+        }
+    }
+
     private void Keep(CardWakeBody body, bool unsure)
     {
         if (unsure)
         {
-            _unsureStarts[body.Card] = body;
+            _unsureStarts[body.Card] = (body, _pressSeat.Generation, _pressSeat.Session);
         }
         else
         {

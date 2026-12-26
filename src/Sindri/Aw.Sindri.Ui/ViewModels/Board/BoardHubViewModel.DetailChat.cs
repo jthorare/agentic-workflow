@@ -37,6 +37,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Compact inline status bar text for the side-rail live chat pane.</summary>
     public string DetailChatStatusText =>
         !HasDetailChat || DetailTerminal.Target is null ? string.Empty
+        : Awaits && DetailTerminal.State != TerminalState.Attached ? Labels.BoardStartingAgent
         : DetailTerminal is { HasCard: true, CardBody.Length: > 0 } ? DetailTerminal.CardBody
         : DetailTerminal is { HasBanner: true, EndedText.Length: > 0 } ? DetailTerminal.EndedText
         : DetailTerminal.State switch
@@ -175,6 +176,11 @@ internal sealed partial class BoardHubViewModel
         };
         DetailTerminal.SocketRequested += (_, _) =>
         {
+            if (Awaits)
+            {
+                _ = LoadReplies(CancellationToken.None);   // the seat may say by now that the agent ended
+            }
+
             if (SelectedCard is { } card && SessionOf(card) is { } session)
             {
                 StartDetailSession(session);
@@ -185,7 +191,7 @@ internal sealed partial class BoardHubViewModel
 
     private void OnDetailTerminalChanged()
     {
-        if (DetailTerminal.State == TerminalState.Gone)
+        if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
         {
             EndRailTerminal();   // a session that is gone has ended: its screen stays, with Resume
             return;

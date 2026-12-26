@@ -12,6 +12,7 @@ internal sealed partial class BoardCardDetailPanel
     private BoardHubViewModel? _followed;
     private bool _offerKeys;
     private IInputElement? _openedFrom;
+    private IInputElement? _pressedFrom;
 
     private void FollowRail()
     {
@@ -31,7 +32,16 @@ internal sealed partial class BoardCardDetailPanel
 
     // the terminal shows only after this layout pass, so the focus is asked for once it did
     private void OnRailTakesKeys(object? sender, EventArgs e) =>
-        Dispatcher.UIThread.Post(() => _ = DetailChatTerminal.Focus(NavigationMethod.Tab), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(TakeKeys, DispatcherPriority.Background);
+
+    // why: only while the keys are where they were at the press, or nowhere: a person who types elsewhere by now keeps typing there
+    private void TakeKeys()
+    {
+        if (Focused is not { } now || ReferenceEquals(now, _pressedFrom))
+        {
+            _ = DetailChatTerminal.Focus(NavigationMethod.Tab);
+        }
+    }
 
     // why: once per opened card, and only while the keys are still where they were when it opened: a person who moved them keeps them
     private void OnHubChanged(object? sender, PropertyChangedEventArgs e)
@@ -65,13 +75,14 @@ internal sealed partial class BoardCardDetailPanel
     private async Task PressRail(Button? button)
     {
         var had = button?.IsFocused == true;
+        _pressedFrom = Focused;
         if (Hub is not { } hub)
         {
             return;
         }
 
         await hub.PressRail(CancellationToken.None).ConfigureAwait(true);
-        if (had && button is { IsEffectivelyVisible: true })
+        if (had && button is { IsEffectivelyVisible: true } && Focused is null)
         {
             _ = button.Focus(NavigationMethod.Tab);
         }

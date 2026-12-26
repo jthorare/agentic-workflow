@@ -127,7 +127,7 @@ internal sealed partial class BoardCardViewModel
     internal Task RunPrimaryQuickActionAsync(CancellationToken cancellationToken) =>
         CanRunPrimaryQuickAction && PrimaryQuickAction is { } action
             // why: not ExecuteQuickActionAsync, whose button says "Running…": a busy Resume keeps its word
-            ? action.Kind == BoardCardQuickActionKind.ResumeAgent ? Start(cancellationToken, resumes: true) : ExecuteQuickActionAsync(action, cancellationToken)
+            ? action.Kind == BoardCardQuickActionKind.ResumeAgent ? Start(cancellationToken, resumes: !ConversationLost) : ExecuteQuickActionAsync(action, cancellationToken)
             : Task.CompletedTask;
 
     /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error. A move into a done column may ask first.</summary>

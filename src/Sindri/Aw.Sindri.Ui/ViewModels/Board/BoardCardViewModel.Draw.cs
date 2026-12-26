@@ -199,12 +199,6 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The popover's link button.</summary>
     public string OpenLinkText => Labels.BoardOpenOnGithub;
 
-    /// <summary>The Start button label.</summary>
-    public string StartText => Labels.BoardStartCard;
-
-    /// <summary>The Start button accessible name.</summary>
-    public string StartName => Labels.BoardStartCardName;
-
     /// <summary>The Peek button label.</summary>
     public string PeekText => Labels.BoardPeek;
 

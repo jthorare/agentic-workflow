@@ -182,7 +182,7 @@ internal sealed partial class TerminalViewViewModel
             FlashCount++;
         }
 
-        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
+        if (_retryAt is { } due && due <= now && State is TerminalState.Starting or TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
         {
             _attempt++;
             var stuck = IsStuck;
@@ -196,6 +196,15 @@ internal sealed partial class TerminalViewViewModel
             State = LostState(now) == TerminalState.CantReachSindri ? TerminalState.CantReachSindri : State;
         }
 
+        Refresh();
+    }
+
+    /// <summary>The session a start named is not there yet: it shows as starting, and with <paramref name="again"/> a new socket is asked after the next retry delay.</summary>
+    /// <param name="again">Whether to dial again.</param>
+    internal void NotThereYet(bool again)
+    {
+        _retryAt = again ? Clock.GetUtcNow() + _retryDelays[Math.Min(_attempt, _retryDelays.Length - 1)] : null;
+        (State, IsDimmed) = (TerminalState.Starting, false);
         Refresh();
     }
 
