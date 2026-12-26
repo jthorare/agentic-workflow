@@ -284,6 +284,40 @@ public sealed class GitHubForgeTests
         Assert.Equal(ForgeErrors.NotFound.Code, unknown.Error.Code);
     }
 
+    private static StubHandler Checks(params string[] runs) => new StubHandler()
+        .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7", HttpStatusCode.OK, """{"state":"open","head":{"ref":"f","sha":"abc"},"base":{"ref":"main"}}""")
+        .On(HttpMethod.Get, "/repos/acme/widgets/commits/abc/check-runs", HttpStatusCode.OK, "{\"check_runs\":[" + string.Join(',', runs) + "]}");
+
+    private static string ActionsRun(string id, string conclusion) =>
+        $$$"""{"id":{{{id}}},"name":"build","status":"completed","conclusion":"{{{conclusion}}}","app":{"slug":"github-actions"},"output":{"title":"","summary":"","text":""}}""";
+
+    [Fact]
+    public async Task CheckLog_of_a_GitHub_Actions_run_is_the_failed_jobs_log_up_to_its_last_error()
+    {
+        var token = "ghp_" + new string('a', 36);   // built so that no scanner reads it as a real one
+        var log = "compiling\nerror CS1002: ; expected\ntoken " + token + "\n##[error]Process completed with exit code 1.\nPost job cleanup.\n" + new string('x', ForgeLimits.LogExcerptCharacters);
+        var http = Checks(ActionsRun("1", "success"), ActionsRun("2", "failure"))
+            .OnRaw(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", System.Text.Encoding.UTF8.GetBytes(log));
+        var (forge, _, _) = Build(http);
+
+        var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("compiling\nerror CS1002", excerpt.Value, StringComparison.Ordinal);
+        Assert.EndsWith("exit code 1.", excerpt.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, excerpt.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckLog_of_a_job_whose_log_is_gone_is_AW_FORGE_004()
+    {
+        var http = Checks(ActionsRun("2", "failure")).On(HttpMethod.Get, "/repos/acme/widgets/actions/jobs/2/logs", HttpStatusCode.Gone, """{"message":"Gone"}""");
+        var (forge, _, _) = Build(http);
+
+        var excerpt = await forge.CheckLog(Pull(), "build", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ForgeErrors.NotFound.Code, excerpt.Error.Code);
+    }
+
     [Fact]
     public async Task Push_refuses_a_remote_that_is_not_https_or_carries_credentials_and_one_outside_the_hosts()
     {
