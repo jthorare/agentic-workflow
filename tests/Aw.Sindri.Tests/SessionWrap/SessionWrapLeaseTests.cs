@@ -33,6 +33,11 @@ public sealed class SessionWrapLeaseTests : IDisposable
 
     private string EndFile => LaunchEndFile.PathFor(_home.Path, A.FirstLaunchId);
 
+    // Where a wrap notes what it can't tell the control plane, beside the other files of the launch
+    private string NotesFile => Path.Combine(_home.Path, "launch", "wraps", $"{A.FirstLaunchId.Value}.log");
+
+    private async Task<string> Notes() => File.Exists(NotesFile) ? await File.ReadAllTextAsync(NotesFile, TestContext.Current.CancellationToken) : string.Empty;
+
     private Task<int> Start(TextWriter? errors = null, bool confined = false)
     {
         var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
@@ -83,18 +88,70 @@ public sealed class SessionWrapLeaseTests : IDisposable
         Expect.True(_children.Child!.Killed && File.Exists(EndFile));
     }
 
+    // why: the agent draws its whole screen on that terminal, and a stop that leaves agents running is a normal event (issue 6707)
     [Fact]
-    public async Task A_refused_heartbeat_is_said_once()
+    public async Task While_no_Sindri_answers_the_terminal_of_the_agent_stays_clean_and_the_refusal_is_noted_once()
     {
         _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
         var run = Start();
 
         await Pass(TimeSpan.FromMinutes(5));
+        var seen = _errors.ToString();
         _calls.Refuse = null;   // the exit report would retry on the fake clock, which nobody moves any more
         _children.Child!.Exit(0);
         _ = await Ended(run);
 
-        Expect.Equal(2, _errors.ToString().Split("heartbeat refused: ").Length);
+        Expect.Equal(string.Empty, seen);
+        var notes = await Notes();
+        Expect.Equal(2, notes.Split("heartbeat refused: ").Length);
+        Assert.Contains("the control plane went away", notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_absence_is_noted_again()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+        await Pass(TimeSpan.FromMinutes(2));
+        _calls.Refuse = null;
+        await Pass(TimeSpan.FromMinutes(2));
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        await Pass(TimeSpan.FromMinutes(2));
+
+        _calls.Refuse = null;
+        _children.Child!.Exit(0);
+        _ = await Ended(run);
+
+        Expect.Equal(3, (await Notes()).Split("heartbeat refused: ").Length);
+    }
+
+    [Fact]
+    public async Task A_heartbeat_that_throws_is_noted_and_not_written_to_the_terminal()
+    {
+        _calls.ThrowOnBeat = new UnauthorizedAccessException("the control file is unreadable");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(1));
+        _children.Child!.Exit(0);
+        _ = await Ended(run);
+
+        Expect.Equal(string.Empty, _errors.ToString());
+        Assert.Contains("heartbeat failed: the control file is unreadable", await Notes(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Notes_that_cannot_be_written_stop_neither_the_agent_nor_the_lease()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_home.Path, "launch"), "a file where the folder belongs", TestContext.Current.CancellationToken);
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(29));
+        Expect.True(!_children.Child!.Killed && _errors.ToString().Length == 0);
+        await Pass(TimeSpan.FromMinutes(1.5));
+
+        Expect.Equal(137, await Ended(run));
+        Assert.Contains("no Sindri answered for 30 minutes: the agent is ended", _errors.ToString(), StringComparison.Ordinal);
     }
 
     // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works

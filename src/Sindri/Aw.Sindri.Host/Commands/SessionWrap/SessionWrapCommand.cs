@@ -233,7 +233,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
 
     private async Task Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(cancellationToken).ConfigureAwait(false))
+        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
         {
             return;   // reported, or a Sindri that answers refused it three times: the 120 s silence timer ends the session
         }
@@ -251,7 +251,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
                 return;   // the session was ended from outside (its terminal closed, or a stop of all agents): nobody waits for this report
             }
 
-            if (await ServeAnswers(cancellationToken).ConfigureAwait(false))
+            if (await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
             {
                 _ = await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false);
                 return;
