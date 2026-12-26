@@ -54,7 +54,8 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
     // why: both texts send a Step's agent to its workflow, which a woken session has none of: it is only counted, and ends StalledAfter later
     private async ValueTask Nudge(LaunchId launch, IdleInputs inputs, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (!await takeovers.Woken(launch, cancellationToken).ConfigureAwait(false))
+        // why: only a finished or failed turn shows that the agent reads what is typed; without one a line and its Enter could answer whatever it asks
+        if ((inputs.TurnEnded ?? inputs.TurnFailed) is not null && !await takeovers.Woken(launch, cancellationToken).ConfigureAwait(false))
         {
             _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged
         }

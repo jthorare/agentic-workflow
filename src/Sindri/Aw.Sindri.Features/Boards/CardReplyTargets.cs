@@ -84,6 +84,10 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return row.IsError ? row.Error : row.Value is { State: LaunchState.Failed } or { StartedProcess: true, Live: false };
     }
 
+    /// <summary>Whether the agent in the launch's terminal is known to have ended, also before its end is recorded.</summary>
+    internal async ValueTask<bool> Ended(LaunchId launch, CancellationToken cancellationToken) =>
+        await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
+
     internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 

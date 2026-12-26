@@ -7,6 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 internal static class CardWakeSentences
 {
     internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
+    internal const string ComesBack = "The agent has ended. It comes back with your message once Sindri has recorded the end.";
     internal const string AtTrust = "Claude Code asks in the terminal whether to trust the folder. Answer it there; your message waits.";
 
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";

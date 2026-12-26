@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using SessionId = Aw.Sindri.Core.Ids.SessionId;
 using SessionRef = Aw.Sindri.Core.Sessions.SessionRef;
 using TerminalInputTimes = Aw.Sindri.Core.Sessions.TerminalInputTimes;
 
@@ -27,7 +28,7 @@ internal sealed class CardOldSession(ILauncher launcher, ISessionHost host, Card
 
         // why: stopping it would close the terminal under the person who looks at it or types in it
         var session = new HostRef(HostKind.Tmux, LaunchSessionName.For(last.Id));
-        var shown = last.ResumableId is { } conversation && terminals?.Watched(new SessionRef(last.Target, conversation)) == true;
+        var shown = last.ResumableId is { } conversation && terminals is not null && (terminals.Watched(new SessionRef(last.Target, conversation)) || terminals.Watched(new SessionRef(last.Target, SessionId.From(LaunchSessionName.For(last.Id)))));
         if (shown || await host.AttachedClients(session, cancellationToken).ConfigureAwait(false) > 0)
         {
             return SindriErrors.WakeAgentUnreachable.With("The old session of the card's agent is open in a terminal, so nothing starts beside it. Your message is kept (fix: write in that terminal, or close it and send again)");
