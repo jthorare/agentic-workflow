@@ -1,0 +1,94 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A kept message goes to the card's newest agent of its own, and a refused start never leaves it waiting for ever (issue 6752).</summary>
+public sealed partial class CardReplyServiceTests
+{
+    private const string Extra = "44444444-4444-4444-8444-444444444444";
+
+    private const string Refusal = "the repo's folder is gone";
+
+    [Fact]
+    public async Task A_refused_resume_gives_the_card_a_new_agent_with_the_waiting_texts_in_order()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, resume) = await RefusedResume(w);
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        var requests = await Requests(w);
+        Assert.Equal(3, requests.Count);
+        Assert.Equal((LaunchMode.Open, null), (requests[2].Mode, requests[2].Resumes));
+        Assert.NotEqual(resume, requests[2].Launch);
+        var say = requests[2].Say!;
+        Assert.InRange(say.IndexOf("second words", StringComparison.Ordinal), 0, say.IndexOf("third words", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_older_steps_agent_is_not_brought_back_in_place_of_a_newer_agent_that_can_not_be_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var step = Step(_runLaunch, sequence: 1);
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Sequence = 2 };
+
+        _ = await Waker(w, new Launches(step, own) { Runs = [Run(StepRun, "succeeded")] }).Handle(Wake(First), Token);
+
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_message_for_an_agent_that_is_over_goes_to_the_agent_the_card_has_now()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var next = Ended(SessionEndReason.Exit) with { Id = _runLaunch, Ended = null, SessionId = SessionId.From("11111111-1111-4111-8111-111111111111"), Sequence = 2 };
+        var views = new Launches(Ended(SessionEndReason.Exit), next);
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", Line, "owner") { Launch = _launch.Value }, Token);
+        var delivery = Delivery(w, views);
+
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_columns_line_never_brings_back_a_steps_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Step(_runLaunch, sequence: 1)) { Runs = [Run(StepRun, "succeeded")] };
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
+
+        _ = await new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()).Tell(await StepCard(), new NewCardWake(_card, First, "h", "/review", "column") { MayStart = true }, Token);
+
+        Assert.Empty(await Requests(w));
+    }
+
+    // a card's first agent ran and ended, a message asked for it back, a third text joined, and the launch was refused
+    private static async Task<(Never First, LaunchId Resume)> RefusedResume(World w)
+    {
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        var asked = Assert.Single(await Requests(w));
+        var ran = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item };
+        first.Views.Launches.Add(ran);
+        _ = await waker.Handle(Wake(Second, text: "second words"), Token);
+        var resume = (await Requests(w))[1].Launch;
+        _ = await waker.Handle(Wake(Extra, text: "third words"), Token);
+        first.Views.Launches.Add(ran with { Id = resume, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = "SND-LAUNCH-004", Message = Refusal, Ended = null, Sequence = 2 });
+        return (first, resume);
+    }
+}
