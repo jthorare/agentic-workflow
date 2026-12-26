@@ -21,8 +21,8 @@ internal sealed class ContextClosedIssueIndex(IApprovedProfile approvals, IConte
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
-        var githubIssues = issues.Where(static i => i.Key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase)).ToList();
-        var linearIssues = issues.Where(static i => !i.Key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase)).ToList();
+        var githubIssues = issues.Where(static i => i.TryGitHub(out _, out _)).ToList();
+        var linearIssues = issues.Where(static i => !i.TryGitHub(out _, out _)).ToList();
         var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (github is not null && githubIssues.Count > 0)
