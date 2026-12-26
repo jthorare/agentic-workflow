@@ -47,14 +47,14 @@ public sealed class TemporalDevServerPortTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var rival = Occupy();
-        var picks = 0;
-        var server = new TemporalDevServer(ChildEnvironment.Start, () => Interlocked.Increment(ref picks) % 3 == 1 ? PortOf(rival) : FreePort());   // the frontend pick of every attempt loses
+        var picks = new PortPicks(PortOf(rival), FreePort);
+        var server = new TemporalDevServer(ChildEnvironment.Start, picks.Pick);   // the frontend pick of every attempt loses
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             server.StartAsync(new TemporalServerStart(PinnedTemporal.Path(), _home.Path), ct));
 
         Assert.Contains("address already in use", failure.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(TemporalDevServer.MaxPortAttempts * 3, picks);
+        Assert.Equal(TemporalDevServer.MaxPortAttempts * 3, picks.Picked);
         Assert.Empty(server.Find(_home.Path));
     }
 
