@@ -67,6 +67,20 @@ public sealed class RemoteStartTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task While_the_start_opens_the_port_status_names_it_opening_and_no_longer_once_it_is_open()
+    {
+        var hold = new Hold();
+        var start = await Host(opening: hold.Wait);
+        await hold.Reached;
+
+        var early = await OpeningCode();
+        hold.Release();
+        await start.Opened;
+
+        Assert.Equal(("SND-REMOTE-024", null), (early, await OpeningCode()));
+    }
+
+    [Fact]
     public async Task Off_while_the_start_is_opening_the_port_leaves_it_closed()
     {
         var hold = new Hold();
@@ -297,6 +311,12 @@ public sealed class RemoteStartTests : IAsyncLifetime
         return (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean());
     }
 
+    private async Task<string?> OpeningCode()
+    {
+        var status = JsonDocument.Parse((await _owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
+        return status.TryGetProperty("closedCode", out var code) ? code.GetString() : null;
+    }
+
     // For a loop that looks while the port closes: a connect that waits in the listener's queue at that moment is reset, which says a listener was there, so look again.
     private async Task<bool> StillTakesConnects()
     {
@@ -353,6 +373,8 @@ public sealed class RemoteStartTests : IAsyncLifetime
         public string SshTarget => inner.SshTarget;
 
         public string? ClosedReason => inner.ClosedReason;
+
+        public bool Opening => inner.Opening;
 
         public void Dispose() => inner.Dispose();
 

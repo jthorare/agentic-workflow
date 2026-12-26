@@ -42,6 +42,8 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
     public string? ClosedReason { get; private set; }
 
+    public bool Opening => false;
+
     private string Url => string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{_port}");
 
     public void Dispose() => _gate.Dispose();

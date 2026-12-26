@@ -30756,6 +30756,7 @@ static readonly Aw.Sindri.Core.Remote.RemoteSecrets.CodeLife -> System.TimeSpan
 static readonly Aw.Sindri.Core.SindriErrors.RemoteDaemonUnavailable -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteDeviceNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteOff -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.RemoteOpening -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemoteOriginRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemotePairRateLimited -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.RemotePairRefused -> Aw.Kernel.ErrorDefinition!
@@ -31157,6 +31158,7 @@ const Aw.Sindri.Core.Remote.RemoteRequestRules.TicketProtocolPrefix = "sindri.ti
 static readonly Aw.Sindri.Core.Remote.RemoteSecrets.DeviceIdle -> System.TimeSpan
 static readonly Aw.Sindri.Core.Remote.RemoteSecrets.TicketLife -> System.TimeSpan
 Aw.Sindri.Core.Remote.IRemoteListener.ClosedReason.get -> string?
+Aw.Sindri.Core.Remote.IRemoteListener.Opening.get -> bool
 static Aw.Sindri.Core.Remote.RemotePorts.Named(System.Func<string!, string?>! environment) -> bool
 Aw.Sindri.Core.Profile.RemoteSettings
 Aw.Sindri.Core.Profile.RemoteSettings.<Clone>$() -> Aw.Sindri.Core.Profile.RemoteSettings!

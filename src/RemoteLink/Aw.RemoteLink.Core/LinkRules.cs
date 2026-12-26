@@ -30,6 +30,9 @@ public static class LinkRules
     /// <summary>The wait between two status reads while a started Sindri comes up.</summary>
     public static readonly TimeSpan StartPollEvery = TimeSpan.FromSeconds(1);
 
+    /// <summary>The wait before the next try at a Sindri whose remote port is still opening.</summary>
+    public static readonly TimeSpan StartingRetry = TimeSpan.FromSeconds(10);
+
     /// <summary>Failed probes in a row that make a connected link a dropped one (a phone that slept keeps a dead session for a while).</summary>
     public const int ProbeFailures = 2;
 

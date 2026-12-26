@@ -30,6 +30,12 @@ internal sealed class ConnectingViewModel : ObservableObject
         Step(4, PhoneLabels.PairingPhone, PhoneLabels.PairingPhone),
     ];
 
+    /// <summary>Gets the line under the steps, or null.</summary>
+    public string? Note => null;
+
+    /// <summary>Gets a value indicating whether there is a line under the steps.</summary>
+    public bool HasNote => Note is not null;
+
     /// <summary>Gets what Cancel does.</summary>
     public PhoneCommand Cancel { get; }
 
