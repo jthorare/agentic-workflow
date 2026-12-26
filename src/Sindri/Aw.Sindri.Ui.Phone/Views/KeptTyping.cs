@@ -30,13 +30,17 @@ internal static class KeptTyping
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!(box.IsAttachedToVisualTree() && box.IsEffectivelyVisible) && Drawn(view, id) is { } now && now.Focus())
+                // why: a box tapped meanwhile is the one the person types in now
+                if (!(box.IsAttachedToVisualTree() && box.IsEffectivelyVisible) && !IsInAnother(view, box) && Drawn(view, id) is { } now && now.Focus())
                 {
                     (now.CaretIndex, now.SelectionStart, now.SelectionEnd) = (caret, from, to);
                 }
             },
             DispatcherPriority.Background);
     }
+
+    private static bool IsInAnother(Control view, TextBox box) =>
+        TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() is TextBox other && other != box;
 
     private static TextBox? Drawn(Control view, string id)
     {
