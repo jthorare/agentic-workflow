@@ -110,13 +110,15 @@ public sealed class CardSendTests
     });
 
     // why: opened after the closed phone showed it, so that Needs You has its card beside the list too
-    // why: the bar takes its width only while there is something to scroll
     [Fact]
-    public Task A_short_draft_keeps_the_whole_width() => OnUi(1, () =>
+    public Task A_one_line_box_keeps_its_whole_width() => OnUi(1, () =>
     {
-        var (window, box, _) = Shown("6c-card|Reply to the agent|Send", Closed);
-        box.Text = "Yes.";
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make("2-add-computer");
+        var window = new Window { Width = Closed, Height = 678, Content = view };
+        window.Show();
         Dispatcher.UIThread.RunJobs();
+        var box = window.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible);
         var scroll = box.GetVisualDescendants().OfType<ScrollViewer>().Single();
         var words = box.GetVisualDescendants().OfType<TextPresenter>().Single();
 
