@@ -298,6 +298,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((0, CardWakeState.Delivered), (typed, state));
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(Typed, Assert.Single(w.Terminal.Sent));
+        Assert.Null((await w.Ledger.ByKey($"{EventTypes.BoardCardReplied}:{_card.Value}:{Second}", Token)).Value);
     }
 
     // what a stop between the two writes leaves behind
