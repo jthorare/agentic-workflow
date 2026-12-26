@@ -1,0 +1,120 @@
+using System.Diagnostics;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features.PullReview;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing.Forge;
+
+namespace Aw.Sindri.Tests.Launch;
+
+/// <summary>Issue 6774, F7: a pull request's head and base reach the profile's checkout of its repository, from a bare origin that keeps 'refs/pull/1/head' as GitHub does.</summary>
+[Lane(TestLane.Integration)]
+public sealed class PullCheckoutTests : IDisposable
+{
+    private static readonly PullRepo _repo = new("github.com", "acme", "app");
+
+    private readonly string _root = Directory.CreateTempSubdirectory("aw-checkout-").FullName;
+    private readonly FakePullRequests _pulls = new(["github.com"]);
+    private readonly string _checkout;
+    private readonly string _head;
+    private readonly string _base;
+
+    public PullCheckoutTests()
+    {
+        var origin = Path.Combine(_root, "origin.git");
+        var author = Path.Combine(_root, "author");
+        _checkout = Path.Combine(_root, "checkout");
+        _ = Git(_root, "init", "--quiet", "--bare", "--initial-branch=main", origin);
+        _ = Git(_root, "clone", "--quiet", origin, author);
+        _ = Git(author, "checkout", "--quiet", "-B", "main");
+        _ = Commit(author, "first");
+        _ = Git(author, "push", "--quiet", "origin", "main");
+        _ = Git(_root, "clone", "--quiet", origin, _checkout);
+
+        // why after the clone: the checkout has neither the new base commit nor the pull request's head
+        _base = Commit(author, "second");
+        _ = Git(author, "push", "--quiet", "origin", "main");
+        _head = Commit(author, "change");
+        _ = Git(author, "push", "--quiet", "origin", _head + ":refs/pull/1/head");
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private PullCheckoutPort Port(PullRepo origin) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead());
+
+    [Fact]
+    public async Task The_head_and_the_base_are_in_the_checkout_and_no_local_branch_moved()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+        var before = Git(_checkout, "rev-parse", "HEAD");
+
+        var found = await Port(_repo).Fetch("https://github.com/acme/app/pull/1", Token);
+
+        Assert.Equal(new PullCheckout("https://github.com/acme/app/pull/1", "app", _head, "main"), found.Value);
+        Assert.Equal((_head, _base, before), (Git(_checkout, "rev-parse", _head + "^{commit}"), Git(_checkout, "rev-parse", "origin/main"), Git(_checkout, "rev-parse", "HEAD")));
+    }
+
+    [Fact]
+    public async Task A_head_that_origin_does_not_have_is_an_error()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", new string('a', 40));
+
+        var found = await Port(_repo).Fetch("https://github.com/acme/app/pull/1", Token);
+
+        Assert.Equal(SindriErrors.SkillPrFetchFailed.Code, found.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_pull_request_of_a_repository_outside_the_profile_is_refused()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+
+        var found = await Port(new PullRepo("github.com", "acme", "other")).Fetch("https://github.com/acme/app/pull/1", Token);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, found.Error.Code);
+        Assert.Contains("sindri repo add", found.Error.Message, StringComparison.Ordinal);
+    }
+
+    private static string Commit(string directory, string message)
+    {
+        File.WriteAllText(Path.Combine(directory, message), message);
+        _ = Git(directory, "add", "-A");
+        _ = Git(directory, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message);
+        return Git(directory, "rev-parse", "HEAD");
+    }
+
+    private static string Git(string directory, params string[] args)
+    {
+        var start = new ProcessStartInfo("git", ["-C", directory, .. args]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0 ? output.Trim() : throw new InvalidOperationException(error);
+    }
+
+    private sealed class Approved(string checkout) : IApprovedProfile
+    {
+        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken)
+            => ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(new SindriProfile(1, "t", Repos: [new RepoEntry("app", checkout)]), ProfileHash.From(new string('a', 64)), "/p.yaml"));
+    }
+
+    private sealed class Origins(PullRepo repo) : IForgeRepos
+    {
+        public ValueTask<Result<PullRepo>> OfWorkspace(string workspace, CancellationToken cancellationToken) => ValueTask.FromResult<Result<PullRepo>>(repo);
+    }
+}

@@ -36,6 +36,8 @@ internal sealed class GitPrHead : IPrHead
         return new PrHeadState(head, ancestor.Exit == 0 || await HasChange(repoPath, head, commit, cancellationToken).ConfigureAwait(false));
     }
 
+    public ValueTask<Result<bool>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     // Applying the fix to the head changes nothing: it got there rebased, squashed or force-pushed. A conflict or a different tree says it didn't.
     private static async ValueTask<bool> HasChange(string repoPath, string head, string commit, CancellationToken cancellationToken)
     {
