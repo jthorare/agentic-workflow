@@ -18,7 +18,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
         nameof(ShowTakeItBack), nameof(HintText), nameof(EndedText), nameof(CanRemoveWorktree), nameof(CanDiscardSession),
         nameof(CanCopyResume), nameof(CanJump), nameof(CardReason), nameof(CardTail), nameof(IsCardAccented), nameof(CardButtons),
         nameof(FocusedButton), nameof(ShowStop), nameof(CardButtonItems), nameof(HasCard), nameof(HasBanner), nameof(CardTitle), nameof(CardBody), nameof(CanStop), nameof(CanInterrupt), nameof(IsStopArmed), nameof(StopLabel), nameof(StopAutomationId),
-        nameof(HeaderStateWord), nameof(IsStateAttention), nameof(IsStateError), nameof(IsStateEnded), nameof(HasCardTail), nameof(FooterParts),
+        nameof(HeaderStateWord), nameof(IsStateAttention), nameof(IsStateError), nameof(IsStateEnded), nameof(IsAttached), nameof(HasCardTail), nameof(FooterParts),
         nameof(IsReadOnly), nameof(ReadOnlyText), nameof(CanOpenInRex),
     ];
 
@@ -87,6 +87,9 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
 
     /// <summary>True when the state dot is grey (DG2: Ended).</summary>
     public bool IsStateEnded => State == TerminalState.Ended;
+
+    /// <summary>True while the live screen is connected.</summary>
+    public bool IsAttached => State == TerminalState.Attached;
 
     /// <summary>True when the card has a tail block to show.</summary>
     public bool HasCardTail => !string.IsNullOrEmpty(CardTail);
