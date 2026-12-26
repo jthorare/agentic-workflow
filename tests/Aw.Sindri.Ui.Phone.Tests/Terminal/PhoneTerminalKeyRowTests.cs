@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -87,10 +88,11 @@ public sealed class PhoneTerminalKeyRowTests
 
     // the finger starts on a key and moves the row away from the end it is at: Esc and Ctrl at the start, Paste at the far end
     [Theory]
-    [InlineData(0, -100)]
-    [InlineData(2, -100)]
-    [InlineData(7, 100)]
-    public Task A_swipe_that_starts_on_a_key_presses_nothing_and_leaves_the_keyboard_up(int start, int by) => OnUi(1.5, async () =>
+    [InlineData(0, -100, false)]
+    [InlineData(2, -100, false)]
+    [InlineData(7, 100, false)]
+    [InlineData(7, 100, true)]   // a slow machine: time passes between the swipe and the tap
+    public Task A_swipe_that_starts_on_a_key_presses_nothing_and_leaves_the_keyboard_up(int start, int by, bool later) => OnUi(1.5, async () =>
     {
         var (terminal, link) = Open();
         using var shown = terminal;
@@ -103,21 +105,14 @@ public sealed class PhoneTerminalKeyRowTests
         row.Offset = new Vector(by > 0 ? row.Extent.Width : 0, 0);
         Dispatcher.UIThread.RunJobs();
         var before = row.Offset.X;
-        var from = Middle(keys[start], window);
-
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(by * step / 20d, 0));
-        }
-
-        window.TouchEnd(finger, from + new Point(by, 0));
-        Dispatcher.UIThread.RunJobs();
+        await Fingers.Swipe(window, row, Middle(keys[start], window), new Vector(by, 0));
 
         Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}"));
         Assert.Empty(_terminals.Sent);
         Assert.False(((ToggleButton)keys[2]).IsChecked);
         Assert.True(box.IsFocused, "the keyboard closed");
+        // what a loaded machine does between two lines of a test
+        RealTime.Sleep(TimeSpan.FromMilliseconds(later ? 150 : 0));
 
         // a tap still presses; Up is on screen wherever the row stands
         var up = Middle(keys[4], window);

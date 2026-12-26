@@ -1,0 +1,14 @@
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>A skill a column sends to its card's agent (issue 6782; docs/teams/linux/seams.md, "The skill of a column"). It holds no free text.</summary>
+/// <param name="Card">The card that entered the column.</param>
+/// <param name="Skill">The name of an installed skill, such as 'prChampion' or 'plugin:name'.</param>
+/// <param name="Input">Which value of the card is the skill's argument.</param>
+/// <param name="EventKey">One key wakes the card's agent once: 'column:&lt;column id&gt;:&lt;entry&gt;:&lt;try&gt;:&lt;position of the skill&gt;'.</param>
+public sealed record ColumnSkill(BoardCardId Card, string Skill, ColumnSkillInput Input, string EventKey)
+{
+    /// <summary>With <see cref="ColumnSkillInput.Path"/> only: the name of the output an earlier skill reported.</summary>
+    public string? Output { get; init; }
+}

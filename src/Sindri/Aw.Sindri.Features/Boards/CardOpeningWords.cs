@@ -11,6 +11,13 @@ internal sealed record CardOpeningWords(string Typed, IReadOnlyList<string> Requ
 {
     private const string Owner = "The owner adds: ";
 
+    /// <summary>Whether words of an earlier agent or start of the card still wait, beside this request.</summary>
+    internal static bool Earlier(IReadOnlyList<CardWake> open, string request, IReadOnlyList<LaunchId> ids, IReadOnlySet<string> linked)
+    {
+        var own = ids.Select(static i => i.Value).ToHashSet(StringComparer.Ordinal);
+        return open.Any(w => w.State == CardWakeState.Waiting && !string.Equals(w.Request, request, StringComparison.Ordinal) && w.Payload.Length > 0 && Held(w, own, linked));
+    }
+
     /// <summary>This message among the waiting ones written for an earlier agent or start of the card.</summary>
     /// <param name="open">The card's open messages, oldest first.</param>
     /// <param name="message">The message.</param>
@@ -41,7 +48,7 @@ internal sealed record CardOpeningWords(string Typed, IReadOnlyList<string> Requ
         return new(typed.ToString(), [.. all.Select(static m => m.Request)]);
     }
 
-    // written for one of the card's own starts, or for an agent the card links
+    // why: a column's line runs only as a whole message, so it never goes into prose
     private static bool Held(CardWake wake, HashSet<string> own, IReadOnlySet<string> linked) =>
-        wake.Launch is { } aimed && (own.Contains(aimed) || linked.Contains(LaunchSessionName.For(LaunchId.From(aimed))));
+        wake.Source != CardColumnLines.Source && wake.Launch is { } aimed && (own.Contains(aimed) || linked.Contains(LaunchSessionName.For(LaunchId.From(aimed))));
 }

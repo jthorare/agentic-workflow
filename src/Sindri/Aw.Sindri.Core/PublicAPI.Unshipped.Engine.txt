@@ -661,3 +661,76 @@ const Aw.Sindri.Core.Launch.CardWaits.Stopping = "Waiting for the card's agent t
 const Aw.Sindri.Core.Launch.CardWaits.Text = "Waiting for the card's agent to take your message." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Turn = "Waiting for the card's agent to finish its turn." -> string!
 const Aw.Sindri.Core.Launch.CardWaits.Typing = "Waiting for the card's agent: you typed in its terminal in the last 5 minutes." -> string!
+Aw.Sindri.Core.Boards.CardColumnEntry
+Aw.Sindri.Core.Boards.CardColumnEntry.<Clone>$() -> Aw.Sindri.Core.Boards.CardColumnEntry!
+Aw.Sindri.Core.Boards.CardColumnEntry.CardColumnEntry(string! Column, long Entry) -> void
+Aw.Sindri.Core.Boards.CardColumnEntry.Column.get -> string!
+Aw.Sindri.Core.Boards.CardColumnEntry.Column.init -> void
+Aw.Sindri.Core.Boards.CardColumnEntry.Deconstruct(out string! Column, out long Entry) -> void
+Aw.Sindri.Core.Boards.CardColumnEntry.Entry.get -> long
+Aw.Sindri.Core.Boards.CardColumnEntry.Entry.init -> void
+Aw.Sindri.Core.Boards.CardColumnEntry.Equals(Aw.Sindri.Core.Boards.CardColumnEntry? other) -> bool
+Aw.Sindri.Core.Boards.ColumnSkill
+Aw.Sindri.Core.Boards.ColumnSkill.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkill!
+Aw.Sindri.Core.Boards.ColumnSkill.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.ColumnSkill.Card.init -> void
+Aw.Sindri.Core.Boards.ColumnSkill.ColumnSkill(Aw.Sindri.Core.Ids.BoardCardId Card, string! Skill, Aw.Sindri.Core.Boards.ColumnSkillInput Input, string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Skill, out Aw.Sindri.Core.Boards.ColumnSkillInput Input, out string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Equals(Aw.Sindri.Core.Boards.ColumnSkill? other) -> bool
+Aw.Sindri.Core.Boards.ColumnSkill.EventKey.get -> string!
+Aw.Sindri.Core.Boards.ColumnSkill.EventKey.init -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Input.get -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkill.Input.init -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Output.get -> string?
+Aw.Sindri.Core.Boards.ColumnSkill.Output.init -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Skill.get -> string!
+Aw.Sindri.Core.Boards.ColumnSkill.Skill.init -> void
+Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillInput.Branch = 3 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillInput.None = 0 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillInput.Path = 4 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillInput.Pull = 1 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillInput.Ticket = 2 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkillSent
+Aw.Sindri.Core.Boards.ColumnSkillSent.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkillSent!
+Aw.Sindri.Core.Boards.ColumnSkillSent.ColumnSkillSent(string! Outcome, string? Launch) -> void
+Aw.Sindri.Core.Boards.ColumnSkillSent.Deconstruct(out string! Outcome, out string? Launch) -> void
+Aw.Sindri.Core.Boards.ColumnSkillSent.Equals(Aw.Sindri.Core.Boards.ColumnSkillSent? other) -> bool
+Aw.Sindri.Core.Boards.ColumnSkillSent.Launch.get -> string?
+Aw.Sindri.Core.Boards.ColumnSkillSent.Launch.init -> void
+Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.get -> string!
+Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.init -> void
+Aw.Sindri.Core.Boards.IAgentSkills
+Aw.Sindri.Core.Boards.IAgentSkills.Installed(string! skill, System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> bool
+Aw.Sindri.Core.Boards.ICardColumnEntry
+Aw.Sindri.Core.Boards.ICardColumnEntry.Current(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardColumnEntry!>!>
+Aw.Sindri.Core.Boards.ICardSkillOutputs
+Aw.Sindri.Core.Boards.ICardSkillOutputs.Find(Aw.Sindri.Core.Ids.BoardCardId card, string! output, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Boards.IColumnSkills
+Aw.Sindri.Core.Boards.IColumnSkills.Send(Aw.Sindri.Core.Boards.ColumnSkill! skill, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.ColumnSkillSent!>!>
+Aw.Sindri.Core.Events.ItemOpenRequested.CardFile.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.CardFile.init -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.SindriTypes(Aw.Sindri.Core.Launch.LaunchId launch, string! line) -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.SindriLineSuffix = ".sindri-line" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.SindriPromptedSuffix = ".sindri-prompted" -> string!
+override Aw.Sindri.Core.Boards.CardColumnEntry.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardColumnEntry.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardColumnEntry.ToString() -> string!
+override Aw.Sindri.Core.Boards.ColumnSkill.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.ColumnSkill.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.ColumnSkill.ToString() -> string!
+override Aw.Sindri.Core.Boards.ColumnSkillSent.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.ColumnSkillSent.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.ColumnSkillSent.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardColumnEntry.operator !=(Aw.Sindri.Core.Boards.CardColumnEntry? left, Aw.Sindri.Core.Boards.CardColumnEntry? right) -> bool
+static Aw.Sindri.Core.Boards.CardColumnEntry.operator ==(Aw.Sindri.Core.Boards.CardColumnEntry? left, Aw.Sindri.Core.Boards.CardColumnEntry? right) -> bool
+static Aw.Sindri.Core.Boards.ColumnSkill.operator !=(Aw.Sindri.Core.Boards.ColumnSkill? left, Aw.Sindri.Core.Boards.ColumnSkill? right) -> bool
+static Aw.Sindri.Core.Boards.ColumnSkill.operator ==(Aw.Sindri.Core.Boards.ColumnSkill? left, Aw.Sindri.Core.Boards.ColumnSkill? right) -> bool
+static Aw.Sindri.Core.Boards.ColumnSkillSent.operator !=(Aw.Sindri.Core.Boards.ColumnSkillSent? left, Aw.Sindri.Core.Boards.ColumnSkillSent? right) -> bool
+static Aw.Sindri.Core.Boards.ColumnSkillSent.operator ==(Aw.Sindri.Core.Boards.ColumnSkillSent? left, Aw.Sindri.Core.Boards.ColumnSkillSent? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WakeSkillMissing -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeSkillValue -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void

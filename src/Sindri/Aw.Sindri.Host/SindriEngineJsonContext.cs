@@ -37,4 +37,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.WakeCardAgent.WakeCardAgentRequest)), JsonSerializable(typeof(Features.WakeCardAgent.WakeCardAgentResponse)), JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeRequest)), JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeResponse)), JsonSerializable(typeof(Core.Boards.CardAgentSeat))]   // wake a card's agent (issue 6030)
 [JsonSerializable(typeof(WaitForWorkflowRunRequest)), JsonSerializable(typeof(WaitForWorkflowRunResponse))]   // issue 6379: workflow_wait
 [JsonSerializable(typeof(Mcp.WorkflowCallAnswer))]   // issue 6774: workflow_call
+[JsonSerializable(typeof(BoardCardAgentStopped))]   // issue 6086: the card's agent stopped for a workflow step
 internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;

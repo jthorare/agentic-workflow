@@ -9,7 +9,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
-using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -18,6 +17,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -53,7 +53,7 @@ public sealed class MateLargestTextTests
         {
             var button = Named(window, words);
             button.BringIntoView();
-            Draw(window);
+            Fingers.Draw(window);
             var area = Area(button, window);
             var hit = window.InputHitTest(area.Center) as Visual;
             Assert.True(hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"{words} is at {area}, and a finger there finds {hit}");
@@ -356,7 +356,7 @@ public sealed class MateLargestTextTests
         Dispatcher.UIThread.RunJobs();
         // why: as somebody reading further up has it, where the chat holds the line at its top still, not its end
         page.Offset = new Vector(page.Offset.X, Math.Max(0, page.Offset.Y + Area(button, window).Top - Area(page, window).Top));
-        Draw(window);
+        Fingers.Draw(window);
 
         var area = Area(button, window);
         // why: a large button may be taller than what shows of the chat, so the finger takes the part that shows
@@ -442,26 +442,12 @@ public sealed class MateLargestTextTests
 
     private static void Tap(Window window, Control control)
     {
-        Draw(window);
+        Fingers.Draw(window);
         var spot = Area(control, window).Center;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         window.MouseUp(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-    }
-
-    // A hit test, a press and a release read the last frame drawn. One tick may draw a frame that was already waiting, from before the last
-    // layout or scroll, so this waits until what is on the screen now has been drawn.
-    private static void Draw(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        var frame = ElementComposition.GetElementVisual(window)!.Compositor.RequestCompositionBatchCommitAsync();
-        for (var tick = 0; !frame.Rendered.IsCompleted; tick++)
-        {
-            Assert.True(tick < 10, "the window's frame was not drawn in 10 ticks of the render timer");
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-        }
     }
 
     // What iOS does: it says where its keyboard is, and PhoneView fits the page to it.

@@ -34,7 +34,7 @@ public sealed partial class GraphWorkflowParkingTests
         var workflow = await rig.Define(WaitInLoopSpec());
 
         var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, TwoItems);
-        await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(16));
+        await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(16), $"{started.RunId.Value}/each/1");   // the item's wait is the batch workflow's timer
         var run = await rig.Final(started.RunId);
         var batch = await rig.Client.GetWorkflowHandle($"{started.RunId.Value}/each/1").FetchHistoryAsync();
         var holds = await rig.ItemRuns(started.RunId, "hold");

@@ -16,6 +16,12 @@ internal sealed class WakeRights(ICallerContextAccessor callers, ICardLiveAgent 
             return SindriErrors.AuthRefused.With("a wake needs a caller");
         }
 
+        // why: a column's line is built by Sindri and typed with nothing in front (issue 6782), so no request from outside names it
+        if (string.Equals(request.Source, "column", StringComparison.Ordinal))
+        {
+            return SindriErrors.WakeOwnerOnly.With("Only Sindri itself sends a column's skill; nothing was sent (fix: send 'source' mate)");
+        }
+
         // why: an event's key is taken by the first wake that names it, so only Sindri's own services speak for an event or a workflow
         if (caller.Class != CallerClass.Service && (WakeAsk.IsServiceWord(request.Source) || request.EventKey is not null))
         {
