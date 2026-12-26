@@ -33415,3 +33415,24 @@ Aw.Sindri.Core.Graph.Blocks.ManualBlock.CheckConfig(System.Text.Json.Nodes.JsonO
 const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
+Aw.Sindri.Core.Forge.OpenHead
+Aw.Sindri.Core.Forge.OpenHead.<Clone>$() -> Aw.Sindri.Core.Forge.OpenHead!
+Aw.Sindri.Core.Forge.OpenHead.Deconstruct(out int Number, out string! HeadRef, out string? HeadRepo, out bool Draft, out System.DateTimeOffset? OpenedAt) -> void
+Aw.Sindri.Core.Forge.OpenHead.Equals(Aw.Sindri.Core.Forge.OpenHead? other) -> bool
+Aw.Sindri.Core.Forge.OpenHead.OpenHead(int Number, string! HeadRef, string? HeadRepo, bool Draft, System.DateTimeOffset? OpenedAt) -> void
+override Aw.Sindri.Core.Forge.OpenHead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.OpenHead.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.OpenHead.ToString() -> string!
+static Aw.Sindri.Core.Forge.OpenHead.operator !=(Aw.Sindri.Core.Forge.OpenHead? left, Aw.Sindri.Core.Forge.OpenHead? right) -> bool
+static Aw.Sindri.Core.Forge.OpenHead.operator ==(Aw.Sindri.Core.Forge.OpenHead? left, Aw.Sindri.Core.Forge.OpenHead? right) -> bool
+Aw.Sindri.Core.Forge.OpenHead.Number.get -> int
+Aw.Sindri.Core.Forge.OpenHead.Number.init -> void
+Aw.Sindri.Core.Forge.OpenHead.HeadRef.get -> string!
+Aw.Sindri.Core.Forge.OpenHead.HeadRef.init -> void
+Aw.Sindri.Core.Forge.OpenHead.HeadRepo.get -> string?
+Aw.Sindri.Core.Forge.OpenHead.HeadRepo.init -> void
+Aw.Sindri.Core.Forge.OpenHead.Draft.get -> bool
+Aw.Sindri.Core.Forge.OpenHead.Draft.init -> void
+Aw.Sindri.Core.Forge.OpenHead.OpenedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Forge.OpenHead.OpenedAt.init -> void
+Aw.Sindri.Core.Forge.IPullRequests.OpenHeads(Aw.Sindri.Core.Forge.PullRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.OpenHead!>!>!>

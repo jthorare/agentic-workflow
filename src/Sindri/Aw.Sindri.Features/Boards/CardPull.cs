@@ -11,6 +11,9 @@ internal sealed record CardPull(string Pr, bool Draft, string From)
     /// <summary>How <see cref="From"/> starts when the card's branch found it.</summary>
     public const string OfBranch = "branch ";
 
+    /// <summary>How the link's 'From' ends when the card had nowhere to go, so no pass owes it a move.</summary>
+    public const string NoMove = ", no move needed";
+
     /// <summary>The run that opened it, or null.</summary>
     public WorkflowRunId? Run { get; init; }
 

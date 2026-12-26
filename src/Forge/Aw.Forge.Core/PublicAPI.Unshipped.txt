@@ -955,3 +955,24 @@ static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pull
 static readonly Aw.Forge.Core.ForgeErrors.SsoRequired -> Aw.Kernel.ErrorDefinition!
 Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.get -> System.DateTimeOffset?
 Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.init -> void
+Aw.Forge.Core.Pulls.OpenHead
+Aw.Forge.Core.Pulls.OpenHead.<Clone>$() -> Aw.Forge.Core.Pulls.OpenHead!
+Aw.Forge.Core.Pulls.OpenHead.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Ref, out string! HeadRef, out string? HeadRepo, out bool Draft, out System.DateTimeOffset? OpenedAt) -> void
+Aw.Forge.Core.Pulls.OpenHead.Equals(Aw.Forge.Core.Pulls.OpenHead? other) -> bool
+Aw.Forge.Core.Pulls.OpenHead.OpenHead(Aw.Forge.Core.Refs.ForgeRef! Ref, string! HeadRef, string? HeadRepo, bool Draft, System.DateTimeOffset? OpenedAt) -> void
+override Aw.Forge.Core.Pulls.OpenHead.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.OpenHead.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.OpenHead.ToString() -> string!
+static Aw.Forge.Core.Pulls.OpenHead.operator !=(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+static Aw.Forge.Core.Pulls.OpenHead.operator ==(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+Aw.Forge.Core.Pulls.OpenHead.Ref.get -> Aw.Forge.Core.Refs.ForgeRef!
+Aw.Forge.Core.Pulls.OpenHead.Ref.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.get -> string!
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.get -> string?
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.init -> void
+Aw.Forge.Core.Pulls.OpenHead.Draft.get -> bool
+Aw.Forge.Core.Pulls.OpenHead.Draft.init -> void
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.init -> void
+Aw.Forge.Core.Ports.IForge.ListOpenHeads(Aw.Forge.Core.Refs.ForgeRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.OpenHead!>!>!>

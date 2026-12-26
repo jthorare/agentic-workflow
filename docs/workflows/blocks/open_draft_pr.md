@@ -37,7 +37,7 @@ After the pull request is open, Sindri shows it on the card:
 - With Auto-move off, the card stays. It says that its draft pull request is open.
 - A run that a column's binding started only links. The binding decides where the card goes.
 
-A pull request that the card's agent opened by hand also shows on the card. The `board-pr-sweep` service looks every 5 minutes. It asks the forge for the open pull request of the card's branch.
+A pull request that the card's agent opened by hand also shows on the card. The `board-pr-sweep` service looks every 5 minutes. It asks the forge once for each repo for its open pull requests. Then it looks for the card's branch in that list.
 
 The sweep knows these branches: the ones that the card links, the worktree of each agent that the card links, and `sindri/<card id>` of this step. It asks only in the board's repo, so it does not find a pull request in another repo.
 

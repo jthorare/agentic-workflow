@@ -33,11 +33,12 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         var shownNow = 0;
         var away = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var read = new Dictionary<string, Result<RepoHeads?>>(StringComparer.OrdinalIgnoreCase);
         Error? failed = null;
         foreach (var (card, repo) in waiting.Value)
         {
             // why the next card after an error: one repo's forge must not keep every other card without its pull request
-            var got = await One(card, repo, away, cancellationToken).ConfigureAwait(false);
+            var got = await One(card, repo, away, read, cancellationToken).ConfigureAwait(false);
             failed ??= got.IsError ? got.Error : null;
             shownNow += got is { IsSuccess: true, Value: true } ? 1 : 0;
         }
@@ -95,7 +96,7 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
             : []);
     }
 
-    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var named = await Asked(card, boardRepo, cancellationToken).ConfigureAwait(false);
         if (named.IsError)
@@ -105,7 +106,7 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         foreach (var branch in named.Value.Where(b => !away.Contains(b.Repo) && (boardRepo is null || string.Equals(b.Repo, boardRepo, StringComparison.OrdinalIgnoreCase))))
         {
-            var found = await finder.Of(branch, cancellationToken).ConfigureAwait(false);
+            var found = await finder.Of(branch, read, cancellationToken).ConfigureAwait(false);
             if (found.IsError)
             {
                 if (!TurnsAway(found.Error))

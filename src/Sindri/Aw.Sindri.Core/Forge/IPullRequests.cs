@@ -81,6 +81,12 @@ public interface IPullRequests
     /// <returns>The pull request, a success with null when there is none, or the error.</returns>
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken);
 
+    /// <summary>Lists a repository's open pull requests with their head branches, so a caller with many branches asks once.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The open pull requests.</returns>
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken);
+
     /// <summary>Opens a pull request. The head branch must already be on the remote at the head sha. A marker is added to the body, so Find can recognise the pull request later.</summary>
     /// <param name="request">The pull request to open.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

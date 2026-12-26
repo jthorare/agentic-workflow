@@ -77,6 +77,11 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
                 && (query.Marker is null || ForgeMarker.IsIn(p.Body, query.Marker)))
             .Select(p => new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number))
             .FirstOrDefault()))));
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> ListOpenHeads(ForgeRepo repo, CancellationToken cancellationToken) =>
+        Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state => (IReadOnlyList<OpenHead>)[.. state.Pulls
+            .Where(p => p.Status == PullStatus.Open && Same(p, repo))
+            .Select(p => new OpenHead(new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number), p.HeadRef, p.Fork ? null : $"{p.Owner}/{p.Repo}", p.Draft, p.OpenedAt))]))));
+
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken) =>
         Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state =>
             state.Repos.FirstOrDefault(r => r.Key == repo.Key)?.DefaultBranch ?? "main"))));

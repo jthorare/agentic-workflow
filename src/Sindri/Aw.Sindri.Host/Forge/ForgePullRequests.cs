@@ -7,6 +7,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Results = Aw.Kernel.Results;
+using OpenHead = Aw.Sindri.Core.Forge.OpenHead;
 
 namespace Aw.Sindri.Host.Forge;
 
@@ -146,6 +147,14 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return threads.IsError
             ? PullErrors.From(threads.Error)
             : Results.Success<IReadOnlyList<PullThread>>([.. threads.Value.Select(static t => new PullThread(t.Key, Kind(t.Kind), t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body, t.Markers, t.CreatedAt, t.Line, t.EditedAt, t.Url))]);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        var listed = await forge.ListOpenHeads(Repo(repo), cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? PullErrors.From(listed.Error)
+            : Results.Success<IReadOnlyList<OpenHead>>([.. listed.Value.Select(static h => new OpenHead(h.Ref.Number, h.HeadRef, h.HeadRepo, h.Draft, h.OpenedAt))]);
     }
 
     public async ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken)
