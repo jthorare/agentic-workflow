@@ -76,12 +76,13 @@ public sealed class PhoneTerminalTests
         link.Say(Screen(60, "newest"));   // the cursor moves below the fold after the first picture
         await Until(() => scroll.Offset.Y > 0 && AtBottom(scroll));
 
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+        var openSize = pane.TerminalFontSize;
         (window.Width, window.Height) = (381, 400);
-        await Until(() => AtBottom(scroll));
+        await Until(() => pane.TerminalFontSize < openSize && AtBottom(scroll));   // the text is smaller on the closed phone
         scroll.Offset = new Vector(0, 10);
         Dispatcher.UIThread.RunJobs();
         // The font determines the cell height. Wait for all 80 rows at the same height as the first 60.
-        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         var cellHeight = pane.Height / 60;
         link.Say(Screen(80, "newer"));
         await Until(() => pane.Height == 80 * cellHeight && scroll.Extent.Height > pane.Height);

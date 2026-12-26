@@ -66,6 +66,9 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     /// <summary>Gets the terminal's screen, or null before there was one.</summary>
     public Control? Pane { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the terminal's two buttons, or null before there was one.</summary>
+    public Control? Tools { get; private set => Set(ref field, value); }
+
     /// <summary>Gets the line that says why there is no live terminal; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -233,7 +236,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         {
             IsAsking = false; // the question was about the state that just went
             Detach();
-            Pane = Is(status, "running") ? Pane : null;
+            (Pane, Tools) = Is(status, "running") ? (Pane, Tools) : (null, null);
         }
 
         Relabel();
@@ -264,7 +267,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         }
 
         _terminal = _open(new WallTarget(RouteProvider, status.Session));
-        Pane = _terminal.View;
+        (Tools, Pane) = (_terminal.TakeTools(), _terminal.View);
     }
 
     private void Detach()

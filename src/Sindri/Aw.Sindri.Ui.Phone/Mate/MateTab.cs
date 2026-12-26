@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Avalonia.Controls;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -58,6 +59,9 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
             Follow();
         }
     }
+
+    /// <inheritdoc />
+    public Control? Tools => ShowsTerminal ? Mate.Tools : null;
 
     /// <summary>Gets a value indicating whether the terminal shows. A Mate that doesn't run has none.</summary>
     public bool ShowsTerminal => _opened && Mate.IsRunning;
@@ -254,7 +258,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads)])
         {
             OnChanged(name);
         }
