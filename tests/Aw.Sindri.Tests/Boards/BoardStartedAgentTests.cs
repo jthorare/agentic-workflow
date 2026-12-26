@@ -2,6 +2,8 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -57,10 +59,14 @@ public sealed class BoardStartedAgentTests
         await _h.Record(EventTypes.ItemOpenRequested, asked, "asked:" + launch.Value);
     }
 
-    private Task Started(LaunchId launch) => _h.Record(
+    private Task Started(LaunchId launch, string? run = null) => _h.Record(
         EventTypes.LaunchStarted,
         new LaunchStarted(launch, _item, LaunchMode.Open, AgentId.From(Agent), SessionId.From("conversation"), "tab",
-            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:" + new string('a', 64)),
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:" + new string('a', 64))
+        {
+            Run = run,
+            Node = run is null ? null : "build",
+        },
         "started:" + launch.Value);
 
     private Task Ended(LaunchId launch) => _h.Record(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), "ended:" + launch.Value);
@@ -193,6 +199,25 @@ public sealed class BoardStartedAgentTests
 
         Assert.Empty(board.Cards.Single(c => c.Card.Id == other).Sessions);
         Assert.Equal([Block], board.Cards.Single(c => c.Card.Id == _card).RexBlocks!, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "claude-code/ses-1")]
+    [InlineData(false, null)]
+    public async Task A_runs_agent_shows_once_and_first(bool scanned, string? seenAs)
+    {
+        await Start();
+        await _h.Record(EventTypes.SessionLinked, new SessionLinked(SessionId.From("ses-old"), ProjectId: null, IssueKey: null, PrimaryPr: null, _card), "bound");
+        var run = WorkflowRunId.From("build@1:1");
+        var trigger = $$$"""{"kind":"board_binding","payload":{"cardId":"{{{_card.Value}}}"}}""";
+        await _h.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, WorkflowId.From("WF-" + new string('a', 32)), 1, trigger, "owner", WorkflowRunMode.Live), "run");
+        await Ask(_first);
+        await Started(_first, run.Value);
+        Publish(scanned ? [Seen("ses-1", _first, SessionState.Running)] : []);
+
+        var shown = await Shown();
+
+        Assert.Equal([seenAs ?? Named(_first), "ses-old"], shown.Sessions, StringComparer.Ordinal);
     }
 
     [Fact]

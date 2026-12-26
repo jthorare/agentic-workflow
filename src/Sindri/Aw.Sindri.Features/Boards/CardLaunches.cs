@@ -84,15 +84,20 @@ internal sealed class CardLaunches
     // why: the session a scan saw goes by the ref the session list has; before that, by the ref the card's link and seat have
     private static Agent Of(LaunchRow launch, SessionSnapshot? scan, DateTimeOffset now, HashSet<string> starting)
     {
-        var name = LaunchSessionName.For(launch.Id);
         var seen = scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id);
         if (seen is null && now - (launch.OutcomeAt ?? launch.RequestedAt) < LaunchRules.LostAfter)
         {
-            _ = starting.Add(name);
+            _ = starting.Add(LaunchSessionName.For(launch.Id));
         }
 
-        string?[] names = [name, seen?.Ref.Id.Value, launch.SessionId?.Value, launch.ReportedSessionId?.Value];
-        return new Agent(seen?.Ref.ToString() ?? $"{launch.Target.Value}/{name}", [.. names.OfType<string>()]);
+        return new Agent(seen?.Ref.ToString() ?? $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}", NamesOf(launch, seen));
+    }
+
+    /// <summary>Every name one launch's agent goes by, as a bare id.</summary>
+    internal static IReadOnlyList<string> NamesOf(LaunchRow launch, ObservedSession? seen)
+    {
+        string?[] names = [LaunchSessionName.For(launch.Id), seen?.Ref.Id.Value, launch.SessionId?.Value, launch.ReportedSessionId?.Value];
+        return [.. names.OfType<string>()];
     }
 
     private sealed record Agent(string Ref, IReadOnlyList<string> Names);

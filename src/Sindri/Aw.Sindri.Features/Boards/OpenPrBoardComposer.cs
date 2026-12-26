@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -26,6 +27,9 @@ internal sealed class OpenPrBoardComposer(
         : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
     {
     }
+
+    /// <summary>The session collector's latest pass, which the composed sessions come from.</summary>
+    internal SessionSnapshot? Scan => sources.Sessions.Current;
 
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
