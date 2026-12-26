@@ -36,6 +36,21 @@ public sealed class GitHubClosedIssueKeyTests
     }
 
     [Fact]
+    public async Task Two_spellings_of_one_issue_are_one_request_and_both_closed()
+    {
+        var store = new InMemoryConnectionStore();
+        _ = (await store.Insert(GhRows.Row(), Token)).Value;
+        using var handler = new Closed();
+        using var http = new HttpClient(handler);
+        var reader = new GitHubClosedIssueReader(store, http, new ConnectionCredentials(store, new FakeConnectionSecrets(), new FakeSecretWriter(), new GhRows.Commands(signedIn: true)), new FakeTimeProvider());
+
+        var closed = (await reader.Closed([new BoardIssueRef("#6288", "acme/api"), new BoardIssueRef("GH-6288", "acme/api")], Token)).Value;
+
+        Assert.Equal(["#6288", "GH-6288"], closed.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(1, handler.Requests);
+    }
+
+    [Fact]
     public async Task Every_GitHub_key_goes_to_GitHub_and_not_to_Linear()
     {
         var github = new Recording();
@@ -50,9 +65,12 @@ public sealed class GitHubClosedIssueKeyTests
     {
         public string? Asked { get; private set; }
 
+        public int Requests { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Asked = request.RequestUri!.ToString();
+            Requests++;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"state":"closed"}""") });
         }
     }
