@@ -8,8 +8,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks the questions of the card's seat (<see cref="CardSeats"/>)
-/// about what the board read already holds: no read per card. When in doubt a card is left out.
+/// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
+/// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
 internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, CardRunIndex runs, SilentLaunches silent)
 {
