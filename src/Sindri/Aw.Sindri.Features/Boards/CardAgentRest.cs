@@ -44,7 +44,7 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return Results.Success<string?>(CardWaits.Text);
         }
 
-        return Results.Success<string?>(row.Live ? Working(row) : null);
+        return Results.Success(row.Live ? Working(row) : null);
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests
