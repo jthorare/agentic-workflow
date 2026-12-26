@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -78,11 +79,13 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         }
 
         var wanted = OfCard(card) ?? board.Value?.Repo ?? work.Select(static i => i.Repo?.Value).FirstOrDefault(static r => r is not null) ?? named;
-        string? Here(string? repo) => read.Value.Where(r => repo is not null && Is(r.Checkout.Name, r.Repo, repo)).Select(static r => r.Checkout.Name).FirstOrDefault();
         // why: the rail offers a choice after SND-WAKE-017, so a choice must work when the card's own repo is not on this computer
-        var found = Here(wanted) ?? Here(named);
+        var found = Checkout(read.Value, wanted) ?? Checkout(read.Value, named);
         return found is null ? NoRepo(card, wanted) : RepoName.From(found);
     }
+
+    private static string? Checkout(IReadOnlyList<(RepoEntry Checkout, string? Repo)> repos, string? wanted) =>
+        repos.Where(r => wanted is not null && Is(r.Checkout.Name, r.Repo, wanted)).Select(static r => r.Checkout.Name).FirstOrDefault();
 
     private static bool Is(string name, string? slug, string wanted) => string.Equals(slug, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(name, wanted, StringComparison.Ordinal);
 
