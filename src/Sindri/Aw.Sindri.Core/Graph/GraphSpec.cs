@@ -37,4 +37,16 @@ public sealed record GraphSpec(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodeId? Result { get; init; }
+
+    /// <summary>The nodes no edge leaves, in spec order: the run's result when <see cref="Result"/> names none.</summary>
+    /// <returns>The ids.</returns>
+    public IReadOnlyList<NodeId> EndNodes()
+    {
+        var left = Edges.Select(static e => e.From).ToHashSet();
+        return [.. Nodes.Where(n => !left.Contains(n.Id)).Select(static n => n.Id)];
+    }
+
+    /// <summary>The one node whose output is a run's result: <see cref="Result"/>, else the only end node.</summary>
+    /// <returns>The id, or null when the graph ends in several nodes and names none.</returns>
+    public NodeId? SingleResult() => Result ?? (EndNodes() is [var only] ? only : null);
 }
