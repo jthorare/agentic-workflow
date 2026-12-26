@@ -55,7 +55,7 @@ public sealed class BoardCardRailHeightTests : FrameHost
         var rail = Named<Border>(panel, "BoardCardDetailRoot");
         var terminal = TerminalOf(panel, agent);
         Assert.True(terminal.Bounds.Height > rail.Bounds.Height / 2, string.Create(CultureInfo.InvariantCulture, $"terminal {terminal.Bounds.Height} of a rail of {rail.Bounds.Height}"));
-        Assert.Equal(run is Run.Running or Run.Failed ? 1 : 0, Pills(panel).Count);
+        Assert.Equal(run is Run.Running ? 1 : 0, Pills(panel).Count);
         AssertStatusLineWhole(panel, window, terminal, agent);
         return Task.CompletedTask;
     });
@@ -84,7 +84,25 @@ public sealed class BoardCardRailHeightTests : FrameHost
 
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
-        Assert.Equal(run is Run.Running or Run.Failed ? 1 : 0, Pills(panel).Count);
+        Assert.Equal(run is Run.Running ? 1 : 0, Pills(panel).Count);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(true, 1280, 800, 348)]
+    [InlineData(false, 1280, 800, 344)]
+    [InlineData(true, 1600, 1000, 548)]
+    [InlineData(false, 1600, 1000, 544)]
+    public Task A_failed_runs_error_shows_without_scrolling(bool agent, int width, int height, int floor) => OnCard(Run.Failed, agent, width, height, (window, shell, panel) =>
+    {
+        var reason = Named<SelectableTextBlock>(panel, "DetailStopReason");
+        var scroll = reason.FindAncestorOfType<ScrollViewer>()!;
+        var error = reason.Text!.IndexOf("Error: ", StringComparison.Ordinal);
+        var bottom = reason.TextLayout.HitTestTextPosition(error).Bottom;
+
+        Assert.True(error > 0 && bottom <= scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"the Error line ends at {bottom} in a box of {scroll.Viewport.Height}"));
+        var terminal = TerminalOf(panel, agent).Bounds.Height;
+        Assert.True(terminal >= floor, string.Create(CultureInfo.InvariantCulture, $"terminal {terminal}"));
         return Task.CompletedTask;
     });
 
@@ -121,7 +139,7 @@ public sealed class BoardCardRailHeightTests : FrameHost
 
         return run == Run.Running
             ? Ended("running", 9, error: null) with { EndedAt = null }
-            : Ended("failed", 9, "The delivery list could not be printed: the printer refused the job three times in a row. Check the paper and the cable, then run the step again.");
+            : Ended("failed", 9, "node 'step_9' failed: exit: the agent exited with code 1; the printer refused the delivery list three times, check the paper and the cable");
     }
 
     // every step before the current one is done; a current one past the last means all are

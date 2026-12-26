@@ -51,7 +51,7 @@
 
           <SelectableTextBlock x:Name="DetailOutcome" Classes="caption" Text="{Binding OutcomeText}" IsVisible="{Binding HasOutcomeText}" TextWrapping="Wrap" />
           <!-- a long reason scrolls here, so it never takes the terminal's height (issue 6809) -->
-          <ScrollViewer MaxHeight="36" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStopDetail}">
+          <ScrollViewer MaxHeight="76" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStopDetail}">
             <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" TextWrapping="Wrap" />
           </ScrollViewer>
 

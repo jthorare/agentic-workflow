@@ -16,7 +16,7 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>The steps drawn now: all of them while open, else only where a running or failed run stands.</summary>
+    /// <summary>The steps drawn now: all of them while open, else only where a running or waiting run stands (a failed one is named by its chip).</summary>
     public IReadOnlyList<BoardRunStepViewModel> ShownRunSteps { get; private set => Set(ref field, value); } = [];
 
     /// <summary>True when the rail has a step to draw.</summary>
@@ -34,7 +34,7 @@ internal sealed partial class BoardCardViewModel
     private void RefreshShownSteps()
     {
         var next = StepsOpen ? RunSteps
-            : HasActiveRun || IsRunFailed ? [.. RunSteps.Where(static s => s.IsRunning || s.IsStale || s.IsWaiting || s.IsFailed)]
+            : HasActiveRun ? [.. RunSteps.Where(static s => s.IsRunning || s.IsStale || s.IsWaiting || s.IsFailed)]
             : [];
         if (!next.SequenceEqual(ShownRunSteps))
         {
