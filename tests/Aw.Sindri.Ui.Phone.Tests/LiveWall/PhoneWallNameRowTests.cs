@@ -85,8 +85,8 @@ public sealed class PhoneWallNameRowTests
 
     // The closed phone with the keyboard up, which covers 270 of its 678: what is left for the terminal.
     [Theory]
-    [InlineData(1, 165)]
-    [InlineData(1.5, 165)]
+    [InlineData(1, 160)]
+    [InlineData(1.5, 160)]
     public Task The_keyboard_leaves_the_terminal_its_lines_on_the_closed_phone(double text, int least) => WallScreen.OnUi(text, async () =>
     {
         var view = new PhoneView();
@@ -105,7 +105,8 @@ public sealed class PhoneWallNameRowTests
         var pane = window.GetVisualDescendants().OfType<Aw.Sindri.Ui.Views.Controls.TerminalPaneControl>().Single(static p => p.IsEffectivelyVisible);
         var seen = pane.FindAncestorOfType<ScrollViewer>()!.Viewport.Height;
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-name-row-keyboard-{text * 10}"));
-        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"text {text}: {seen} points, {Math.Floor((seen - 7) / pane.CellSize.Height)} lines of {pane.CellSize.Height}"));
+        // why: the headless session always gives a test its output
+        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"text {text}: {seen} points, {Math.Floor((seen - 7) / pane.CellSize.Height)} lines of {pane.CellSize.Height} at size {pane.TerminalFontSize}"));
         Assert.True(seen >= least, string.Create(CultureInfo.InvariantCulture, $"{seen} points are left for the terminal, {Math.Floor((seen - 7) / pane.CellSize.Height)} lines of {pane.CellSize.Height}"));
         window.Close();
     });

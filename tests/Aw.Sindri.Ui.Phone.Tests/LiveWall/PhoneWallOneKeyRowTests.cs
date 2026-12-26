@@ -57,16 +57,18 @@ public sealed class PhoneWallOneKeyRowTests
         Assert.Equal((0, 2), Sent(wall));
     });
 
-    // why: the row must say the same as the keyboard, however the pane was picked
+    // why: the row moves with the pill, so the keyboard must not stay on the other pane
     [Fact]
-    public Task Picking_a_session_s_pill_takes_the_keyboard_with_the_row() => WallScreen.OnUi(1, async () =>
+    public Task Picking_a_session_s_pill_leaves_the_keyboard_on_no_other_pane() => WallScreen.OnUi(1, async () =>
     {
         using var wall = await WallScreen.Show(40, 866);
         Tap(wall, wall.Buttons("Type")[0]);
 
         Tap(wall, wall.Window.GetVisualDescendants().OfType<Button>().Last(static b => b.Classes.Contains("pill")));
 
-        Assert.Equal((1, 1), Typed(wall));
+        Assert.Equal((1, -1), Typed(wall));
+        Press(wall);
+        Assert.Equal((0, 1), Sent(wall));
     });
 
     [Theory]

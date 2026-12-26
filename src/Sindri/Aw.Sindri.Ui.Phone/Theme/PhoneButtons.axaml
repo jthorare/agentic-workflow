@@ -38,7 +38,7 @@
   </Style>
   <!-- The live terminal's buttons keep Fluent's look, which puts their words at the top of a button as high as a finger needs. Their words grow
        with the phone's text and stop where the banner's do: over them is the terminal. -->
-  <Style Selector="DockPanel.terminal :is(Button)">
+  <Style Selector="DockPanel.terminal :is(Button), :is(Panel).terminal-tools :is(Button)">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />

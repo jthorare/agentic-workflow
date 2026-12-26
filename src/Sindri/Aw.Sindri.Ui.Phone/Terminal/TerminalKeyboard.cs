@@ -1,7 +1,9 @@
 using Avalonia.Automation;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
@@ -14,6 +16,21 @@ internal sealed class TerminalKeyboard
     private readonly TextBox _box;
     private readonly TextBlock _open = new() { Text = "Type", HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _hide = new() { Text = "Hide keyboard", HorizontalAlignment = HorizontalAlignment.Center };
+    // the drawing of the app's "Hide keyboard", for a row too narrow for the words
+    private readonly Avalonia.Controls.Shapes.Path _away = new()
+    {
+        Width = 24,
+        Height = 20,
+        Stretch = Stretch.Uniform,
+        StrokeThickness = 1.8,
+        StrokeJoin = PenLineJoin.Round,
+        StrokeLineCap = PenLineCap.Round,
+        Data = Geometry.Parse("M2,3 H22 V15 H2 Z M6,7 H7 M11,7 H13 M17,7 H18 M8,11 H16 M9,19 L12,22 L15,19"),
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsVisible = false,
+    };
+
     private IInputPane? _watched;
     private InputPaneState? _pane;   // what the phone has said since the box got its focus
 
@@ -24,7 +41,8 @@ internal sealed class TerminalKeyboard
 
         // why: both words lie in it and one is seen, so it is as wide either way and nothing beside it moves.
         // It takes no focus: that would put the keyboard away before the tap asked which way to go
-        Button = new Button { Content = new Panel { Children = { _open, _hide } }, Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, Focusable = false };
+        Button = new Button { Content = new Panel { Children = { _open, _hide, _away } }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
+        _ = _away.Bind(Shape.StrokeProperty, _away.GetResourceObservable("Brush.Ink"));
         Button.Click += (_, _) => Tapped();
         Button.AttachedToVisualTree += (_, _) => Watch(TopLevel.GetTopLevel(Button)?.InputPane);
         Button.DetachedFromVisualTree += (_, _) => Watch(pane: null);
@@ -41,6 +59,12 @@ internal sealed class TerminalKeyboard
 
     /// <summary>Gets the button.</summary>
     internal Button Button { get; }
+
+    /// <summary>Sets a value indicating whether the button shows a drawing in place of "Hide keyboard", for a narrow row.</summary>
+    internal bool Short
+    {
+        set => (_hide.IsVisible, _away.IsVisible) = (!value, value);
+    }
 
     private bool Up => IsUp(_box.IsFocused, _pane);
 
@@ -86,6 +110,7 @@ internal sealed class TerminalKeyboard
     private void Name()
     {
         (_open.Opacity, _hide.Opacity) = Up ? (0, 1) : (1, 0);
+        _away.Opacity = _hide.Opacity;
         AutomationProperties.SetName(Button, (Up ? _hide : _open).Text);
     }
 

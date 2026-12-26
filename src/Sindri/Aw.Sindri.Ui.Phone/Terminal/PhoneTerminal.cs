@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -17,7 +16,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// The live terminal of one session. It is drawn at the computer's own width and panned, so the phone opening, closing or turning keeps the place and
 /// changes nothing on the computer, until a person taps "Fit to phone". A swipe past the top looks at older lines. Keys go out as they are pressed, only while the picture is live; none is kept for later.
 /// </summary>
-internal sealed class PhoneTerminal : IWallTerminal
+internal sealed partial class PhoneTerminal : IWallTerminal
 {
     // why: the thin sideways scroll bar lies over the bottom 4 points of the view, and the tails of "p", "g" and "y"
     // reach 2 points below their cell. With 1 point between them, the bar never crosses the last row's letters.
@@ -25,7 +24,6 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -39,6 +37,10 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
     private readonly Button _type;
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
+    private readonly WrapPanel _buttons;
+    private readonly BesideOrUnder _bar;
+    private readonly Panel _keys = new();
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
     private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
 
@@ -46,19 +48,21 @@ internal sealed class PhoneTerminal : IWallTerminal
     {
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
         _typing = new TerminalTyping(Say, GoLive, _closed.Token);
-        AutomationProperties.SetName(_fit, "Fit to phone");
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
+        AutomationProperties.SetName(_fit, "Fit to phone");
         _fit.Click += (_, _) => FitTapped();
-        var buttons = new WrapPanel { Children = { _retry, _type, _fit } };
-        var bar = new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, buttons } };   // as far from the top as a pane's session name; "Type" brings 8 of the 16 at the right
-        DockPanel.SetDock(bar, Dock.Top);
+        // why: the two buttons lie here until a screen takes them to the row of the session's name, which leaves the terminal this room
+        _buttons = new WrapPanel { Children = { _retry, _type, _fit } };
+        _bar = new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, _buttons } };
+        DockPanel.SetDock(_bar, Dock.Top);
         _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
         _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);
         var layout = new DockPanel { Classes = { "terminal" } };   // the theme centers the words of every button in here
-        layout.Children.Add(bar);
-        DockPanel.SetDock(_typing.Input.Bar, Dock.Bottom);
-        layout.Children.Add(_typing.Input.Bar);
+        layout.Children.Add(_bar);
+        _keys.Children.Add(_typing.Input.Bar);
+        DockPanel.SetDock(_keys, Dock.Bottom);
+        layout.Children.Add(_keys);
         DockPanel.SetDock(_typing.Question, Dock.Bottom);
         layout.Children.Add(_typing.Question);
         var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
@@ -78,6 +82,22 @@ internal sealed class PhoneTerminal : IWallTerminal
     }
 
     public Control View { get; }
+
+    /// <inheritdoc />
+    public Control TakeTools()
+    {
+        _ = _buttons.Children.Remove(_type);
+        _ = _buttons.Children.Remove(_fit);
+        Bar();
+        return new TerminalTools(Keyboard, _fit);
+    }
+
+    /// <inheritdoc />
+    public Control TakeKeys()
+    {
+        _ = _keys.Children.Remove(_typing.Input.Bar);
+        return _typing.Input.Bar;
+    }
 
     /// <summary>Gets what knows whether the keyboard is up.</summary>
     internal TerminalKeyboard Keyboard { get; }
@@ -113,7 +133,7 @@ internal sealed class PhoneTerminal : IWallTerminal
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
             TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
             var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Unanswered, _clock), stream.Token).ConfigureAwait(true);
-            Ended(Words(end), retry: end != LiveEnd.AccessEnded);
+            Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
         {
@@ -131,6 +151,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         Off();
         Say(words);
         (_retry.Content, _retry.IsVisible) = ("Retry", retry);
+        Bar();
         _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now, and the message needs the width
     }
 
@@ -161,8 +182,9 @@ internal sealed class PhoneTerminal : IWallTerminal
     // The stream goes on asking by itself; the button asks now. The last picture stays.
     private void Unanswered()
     {
-        Say(Words(LiveEnd.NoAnswer));
+        Say(LiveEnd.NoAnswer.Words());
         (_retry.Content, _retry.IsVisible) = ("Try again", true);
+        Bar();
         _type.IsVisible = _fit.IsVisible = false;   // as after an end: the words need the width
     }
 
@@ -184,6 +206,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     {
         if (_fit.IsChecked == true)
         {
+            Fit();   // the text goes to 11 before the cells are counted
             Resize();
             return;
         }
@@ -219,75 +242,15 @@ internal sealed class PhoneTerminal : IWallTerminal
         Say("Connecting…");
     }
 
-    private void Say(string? words) => (_status.Text, _status.IsVisible) = (words, words is not null);
+    private void Say(string? words)
+    {
+        (_status.Text, _status.IsVisible) = (words, words is not null);
+        Bar();
+    }
+
+    // why: a bar with nothing in it would still keep its distance from the top
+    private void Bar() => _bar.IsVisible = _status.IsVisible || _retry.IsVisible || _buttons.Children.Contains(_type);
 
     // why: these words take the place of the sentence that the terminal is view only, and that stays true
     private void SayOfHistory(string? words) => Say(words is not null && _typing.Link is null ? "View only. " + words : words);
-
-    private void Fit()
-    {
-        _pane.Draw(_grid);
-        if (_grid is { } grid && _pane.CellSize.Width > 0)
-        {
-            (_pane.Width, _pane.Height) = (grid.Width * _pane.CellSize.Width, grid.Rows * _pane.CellSize.Height);
-        }
-    }
-
-    private void Scrolled(ScrollChangedEventArgs e)
-    {
-        if (e.ViewportDelta != default)
-        {
-            Resize();
-            Follow();
-        }
-        else if (e.OffsetDelta.Y != 0 && e.ExtentDelta == default)
-        {
-            _follow = CursorOffset() == _scroll.Offset.Y;
-        }
-    }
-
-    // why: posted, never done here: this is called while a layout pass reports a scroll, and laying out again from there never returns
-    private void Follow()
-    {
-        if (_followPosted)
-        {
-            return;
-        }
-
-        _followPosted = true;
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                _followPosted = false;
-                if (_follow && !_history.Away)
-                {
-                    _scroll.Offset = _scroll.Offset.WithY(CursorOffset());
-                }
-            },
-            DispatcherPriority.Background);   // after the layout the new size or picture asked for
-    }
-
-    // The offset nearest to the present one that shows the whole cursor line.
-    private double CursorOffset()
-    {
-        if (_grid is not { } grid)
-        {
-            return _scroll.Offset.Y;
-        }
-
-        var bottom = (grid.History + grid.CursorY + 1) * _pane.CellSize.Height;
-        return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom + UnderLastRow - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
-    }
-
-    private static string Words(LiveEnd end) => end switch
-    {
-        LiveEnd.Gone => "This session ended.",
-        LiveEnd.NoAnswer => "Your computer didn't answer in time.",
-        LiveEnd.NoTerminal => "This session has no terminal to show.",
-        LiveEnd.AccessEnded => "This phone's access ended. Pair it again on the computer.",
-        LiveEnd.RemoteOff => "Remote access is off on the computer.",
-        LiveEnd.TooMany => "The computer has too many terminals open. Close one there.",
-        LiveEnd.Dropped => "The live view stopped.",
-        _ => "The live view stopped.",
-    };
 }
