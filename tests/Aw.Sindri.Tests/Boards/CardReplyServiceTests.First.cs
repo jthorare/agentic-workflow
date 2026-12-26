@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
@@ -11,7 +12,6 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host;
@@ -250,7 +250,7 @@ public sealed partial class CardReplyServiceTests
 
         _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
 
-        var say = Assert.Single(await Requests(w)).Say!;
+        var say = Assert.Single(await Requests(w)).Say;
         Assert.Contains("Before anything else, check out", say, StringComparison.Ordinal);
         Assert.Contains(pr ?? "fix/a-button", say, StringComparison.Ordinal);
     }
@@ -472,7 +472,7 @@ public sealed partial class CardReplyServiceTests
 
         _ = await (await Never.Start(w)).Waker().Handle(Wake(First, text: string.Empty), Token);
 
-        var brief = Assert.Single(await Requests(w)).Brief!;
+        var brief = Assert.Single(await Requests(w)).Brief;
         Assert.Contains("board card " + _card.Value, brief, StringComparison.Ordinal);
         Assert.Contains("board_card_get", brief, StringComparison.Ordinal);
         Assert.Contains("you may edit, commit, push and open a pull request", brief, StringComparison.Ordinal);
