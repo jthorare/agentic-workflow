@@ -182,7 +182,7 @@ public sealed class BoardStartedAgentTests
     {
         await Start();
         await Ask(_first);
-        _h.Boards.Slice.Clock.Advance(LaunchRules.Deadline);
+        _h.Boards.Slice.Clock.Advance(LaunchRules.Deadline + LaunchRules.StopGrace);
 
         await Expect(0, CardStatusWord.Idle);
     }
