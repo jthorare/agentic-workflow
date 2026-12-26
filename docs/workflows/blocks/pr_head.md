@@ -24,5 +24,13 @@ Pins the newest head of a pull request and brings it into the profile's checkout
 The step fails when no repo of the profile has this repository as its `origin`, or when `origin` no longer holds the head. Call again in the second case.
 
 ```json
-{"name":"head","type":"pr_head","config":{"pull":"owner/name#42"}}
+{
+  "version": 1, "name": "Fetch a pull request's head", "concurrency": "unlimited",
+  "nodes": [
+    { "id": "start", "type": "manual", "config": { "inputs": { "pull": "string?" } } },
+    { "id": "head", "type": "pr_head", "config": {} }
+  ],
+  "edges": [ { "from": "start", "to": "head" } ],
+  "result": "head"
+}
 ```

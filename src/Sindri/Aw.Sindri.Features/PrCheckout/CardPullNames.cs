@@ -31,7 +31,8 @@ internal sealed class CardPullNames(IWorkflowRunStore runs, IViewReader views) :
             return history.Error;
         }
 
-        var linked = history.Value.Where(static l => l.IsHold() && BoardCardTarget.Kind(l.Target!) == "pr").Select(static l => BoardCardTarget.Reference(l.Target!));
+        var linked = history.Value.Where(static l => l.IsHold()).Select(static l => l.Target).OfType<string>()
+            .Where(static t => string.Equals(BoardCardTarget.Kind(t), "pr", StringComparison.Ordinal)).Select(BoardCardTarget.Reference);
         return Results.Success<IReadOnlyList<string>>([.. linked.Prepend(row.Value?.PrimaryPr).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)]);
     }
 }

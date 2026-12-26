@@ -47,19 +47,27 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
         var link = new Uri(view.Value.Link);
         var parts = link.AbsolutePath.Trim('/').Split('/');
         var target = new PullRepo(link.Host, parts[0], parts[1]);
-        foreach (var repo in latest.Value?.Profile.Repos ?? [])
+        if (await Holder(latest.Value?.Profile, target, cancellationToken).ConfigureAwait(false) is not { } repo)
         {
-            var origin = await forges.OfWorkspace(repo.Path, cancellationToken).ConfigureAwait(false);
-            if (origin.IsError || !Same(origin.Value, target))
-            {
-                continue;
-            }
-
-            var fetched = await heads.Fetch(repo.Path, int.Parse(parts[^1], CultureInfo.InvariantCulture), view.Value.HeadSha, view.Value.Base, cancellationToken).ConfigureAwait(false);
-            return fetched.IsError ? fetched.Error : Found(view.Value, repo.Name, fetched.Value);
+            return SindriErrors.GraphBlockFailed.With($"no repo of the profile is the checkout of {target.Owner}/{target.Name} (fix: add it with 'sindri repo add <path>')");
         }
 
-        return SindriErrors.GraphBlockFailed.With($"no repo of the profile is the checkout of {target.Owner}/{target.Name} (fix: add it with 'sindri repo add <path>')");
+        var fetched = await heads.Fetch(repo.Path, int.Parse(parts[^1], CultureInfo.InvariantCulture), view.Value.HeadSha, view.Value.Base, cancellationToken).ConfigureAwait(false);
+        return fetched.IsError ? fetched.Error : Found(view.Value, repo.Name, fetched.Value);
+    }
+
+    private async ValueTask<RepoEntry?> Holder(SindriProfile? profile, PullRepo target, CancellationToken cancellationToken)
+    {
+        foreach (var repo in profile?.Repos ?? [])
+        {
+            var origin = await forges.OfWorkspace(repo.Path, cancellationToken).ConfigureAwait(false);
+            if (origin.IsSuccess && Same(origin.Value, target))
+            {
+                return repo;
+            }
+        }
+
+        return null;
     }
 
     private async ValueTask<Result<string>> OfCard(WorkflowRunId run, CancellationToken cancellationToken)

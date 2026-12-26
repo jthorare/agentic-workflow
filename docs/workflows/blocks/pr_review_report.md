@@ -32,5 +32,15 @@ Secrets are redacted from the findings. The text is a model's, about a diff that
 The block posts nothing. A later step can post the review to the pull request; that step must ask a person first.
 
 ```json
-{"name":"report","type":"pr_review_report","config":{"pull":"{{head.pull}}","head":"{{head.head}}","files":"{{head.files}}","unlisted":"{{head.unlisted}}","reviewer":"review"}}
+{
+  "version": 1, "name": "Review of a pull request", "concurrency": "unlimited",
+  "nodes": [
+    { "id": "start", "type": "manual", "config": { "inputs": { "pull": "string?" } } },
+    { "id": "head", "type": "pr_head", "config": {} },
+    { "id": "review", "type": "run_agent", "onFailure": "continue", "config": { "repo": "{{head.repo}}", "prompt": "Review origin/{{head.base}}...{{head.head}}. Change nothing.", "outputs": { "verdict": "string", "findings": "array", "read": "array" }, "timeout": "30m" } },
+    { "id": "report", "type": "pr_review_report", "config": { "pull": "{{head.pull}}", "head": "{{head.head}}", "files": "{{head.files}}", "unlisted": "{{head.unlisted}}", "reviewer": "review" } }
+  ],
+  "edges": [ { "from": "start", "to": "head" }, { "from": "head", "to": "review" }, { "from": "review", "to": "report" } ],
+  "result": "report"
+}
 ```

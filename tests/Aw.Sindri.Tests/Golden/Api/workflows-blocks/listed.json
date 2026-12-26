@@ -530,6 +530,64 @@
           }
         },
         {
+          "type": "pr_head",
+          "title": "Fetch a PR's head",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pull",
+              "type": "text",
+              "required": false,
+              "caption": "Pull request",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "pull": "string",
+            "repo": "string",
+            "head": "string",
+            "base": "string",
+            "title": "string",
+            "text": "string",
+            "files": "array",
+            "unlisted": "number"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "pull": "owner/name#42"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Fetch a pull request's head",
+            "concurrency": "unlimited",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {
+                  "inputs": {
+                    "pull": "string?"
+                  }
+                }
+              },
+              {
+                "id": "head",
+                "type": "pr_head",
+                "config": {}
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "head"
+              }
+            ],
+            "result": "head"
+          }
+        },
+        {
           "type": "http",
           "title": "HTTP request",
           "isTrigger": false,
@@ -710,6 +768,123 @@
                 "to": "tell"
               }
             ]
+          }
+        },
+        {
+          "type": "pr_review_report",
+          "title": "Report a PR review",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pull",
+              "type": "text",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            },
+            {
+              "name": "head",
+              "type": "text",
+              "required": true,
+              "caption": "Reviewed commit",
+              "advanced": false
+            },
+            {
+              "name": "files",
+              "type": "text",
+              "required": true,
+              "caption": "Changed files",
+              "advanced": false
+            },
+            {
+              "name": "unlisted",
+              "type": "text",
+              "required": false,
+              "caption": "Changed files not listed",
+              "advanced": false
+            },
+            {
+              "name": "reviewer",
+              "type": "text",
+              "required": true,
+              "caption": "Reviewing step",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "result": "object"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "pull": "{{head.pull}}",
+            "head": "{{head.head}}",
+            "files": "{{head.files}}",
+            "unlisted": "{{head.unlisted}}",
+            "reviewer": "review"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Review of a pull request",
+            "concurrency": "unlimited",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {
+                  "inputs": {
+                    "pull": "string?"
+                  }
+                }
+              },
+              {
+                "id": "head",
+                "type": "pr_head",
+                "config": {}
+              },
+              {
+                "id": "review",
+                "type": "run_agent",
+                "onFailure": "continue",
+                "config": {
+                  "repo": "{{head.repo}}",
+                  "prompt": "Review origin/{{head.base}}...{{head.head}}. Change nothing.",
+                  "outputs": {
+                    "verdict": "string",
+                    "findings": "array",
+                    "read": "array"
+                  },
+                  "timeout": "30m"
+                }
+              },
+              {
+                "id": "report",
+                "type": "pr_review_report",
+                "config": {
+                  "pull": "{{head.pull}}",
+                  "head": "{{head.head}}",
+                  "files": "{{head.files}}",
+                  "unlisted": "{{head.unlisted}}",
+                  "reviewer": "review"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "head"
+              },
+              {
+                "from": "head",
+                "to": "review"
+              },
+              {
+                "from": "review",
+                "to": "report"
+              }
+            ],
+            "result": "report"
           }
         },
         {

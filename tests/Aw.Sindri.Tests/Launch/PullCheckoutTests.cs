@@ -59,7 +59,7 @@ public sealed class PullCheckoutTests : IDisposable
 
     private PullCheckoutPort Port(PullRepo origin, params string[] card) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead(), new Card(card), new Plain());
 
-    private ValueTask<Result<PullCheckout>> Fetch(PullCheckoutPort port, string? pull = "https://github.com/acme/app/pull/1") => port.Fetch(pull, WorkflowRunId.From("wfr_1"), Token);
+    private static ValueTask<Result<PullCheckout>> Fetch(PullCheckoutPort port, string? pull = "https://github.com/acme/app/pull/1") => port.Fetch(pull, WorkflowRunId.From("review@1:1"), Token);
 
     [Fact]
     public async Task The_head_and_the_base_are_in_the_checkout_and_no_local_branch_moved()
