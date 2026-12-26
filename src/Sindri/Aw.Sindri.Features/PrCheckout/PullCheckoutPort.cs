@@ -104,17 +104,14 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
         var room = PrDiff.OutputRoom - PrDiff.Stored(title) - PrDiff.Stored(text);
         List<PrFile> listed = [.. files.Take(MaxFiles).TakeWhile(f => (room -= 2 * (PrDiff.Stored(f.Path) + 1)) >= 0)];
         room = Math.Max(0, room);
-        // why before the cut to size: redacting can change a length; a file that can't fit is left out whole and is not worth scrubbing
+        // why a file that can't fit is not scrubbed: it is left out whole anyway
         var (diff, unread, size) = PrDiff.Fit([.. listed.Select(f => f.Diff.Length > room ? f : Scrubbed(f))], room);
         return new(view.Link, repo, view.HeadSha, view.Base, title, text, [.. listed.Select(static f => f.Path)], files.Count - listed.Count, diff, unread, size, room);
     }
 
-    // why: the redaction can take out whole lines (a key block, or all of it when a rule runs out of time); code could hide there, so such a file is not read
-    private PrFile Scrubbed(PrFile file)
-    {
-        var clean = scrubber.Scrub(file.Diff);
-        return file with { Diff = clean.AsSpan().Count('\n') == file.Diff.AsSpan().Count('\n') ? clean : string.Empty };
-    }
+    // why any change drops the file: the model would judge a text that is not the change, and what was taken out may be code
+    private PrFile Scrubbed(PrFile file) =>
+        string.Equals(scrubber.Scrub(file.Diff), file.Diff, StringComparison.Ordinal) ? file : file with { Diff = string.Empty };
 
     private string Short(string text, int most)
     {

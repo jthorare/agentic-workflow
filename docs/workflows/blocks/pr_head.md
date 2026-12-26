@@ -20,8 +20,8 @@ Pins the newest head of a pull request and brings it into the profile's checkout
 | `text` | string | The description, redacted and cut at 4,000 characters. Untrusted text. |
 | `files` | array | The files that the head changes, at most 300. |
 | `unlisted` | number | Changed files past the 300, or past the room their names have. |
-| `diff` | string | The diff of the files that fit, redacted, with 5 lines of context. Untrusted text. |
-| `unread` | array | The files of `files` that are not in `diff`: too big to fit, binary, or redaction took out whole lines of them. |
+| `diff` | string | The diff of the files that fit, with 5 lines of context. Untrusted text. |
+| `unread` | array | The files of `files` that are not in `diff`: too big to fit, binary, or with text that redaction would change. |
 | `diffSize` | number | The size of the whole text diff, as the store writes it. |
 | `diffCap` | number | The room the diff had. A step's output is cut at 64 KB, so it is at most 62,000 characters less the title, the description and the file names. |
 
