@@ -118,8 +118,8 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
 
         var (size, cap) = (Number(config["diffSize"]), Number(config["diffCap"]));
         var why = size > cap
-            ? string.Create(CultureInfo.InvariantCulture, $"the diff is too big: {size} characters of it and at most {cap} fit, so {left} changed files were not read")
-            : string.Create(CultureInfo.InvariantCulture, $"{left} changed files were not read: they are binary or have no text diff");
+            ? string.Create(CultureInfo.InvariantCulture, $"the diff is too big: {size} characters of it and at most {cap} fit; changed files not read: {left}")
+            : string.Create(CultureInfo.InvariantCulture, $"changed files not read: {left} (binary, or no text diff)");
         return unlisted is null ? why : $"{why}; {unlisted} more files past the first 300 are not listed";
     }
 

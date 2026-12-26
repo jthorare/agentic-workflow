@@ -122,6 +122,14 @@ public sealed class PrReviewBlocksTests
     }
 
     [Fact]
+    public async Task A_pass_with_a_blocking_finding_needs_changes()
+    {
+        var result = ResultOf(await Report("pass", """[{"severity":"blocking","text":"t"}]"""));
+
+        Assert.Equal("needsChanges", result["verdict"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_step_that_gave_no_answer_leaves_every_file_unread()
     {
         var result = ResultOf(await Report(verdict: null, "[]"));
