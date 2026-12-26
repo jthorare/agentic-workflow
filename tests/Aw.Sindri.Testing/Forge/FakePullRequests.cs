@@ -57,6 +57,12 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets the log CheckLog answers for a check by name; a check not listed answers "log of NAME".</summary>
     public IDictionary<string, string> CheckLogs { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets an error that <see cref="CheckLog"/> answers when set.</summary>
+    public Error? CheckLogFailure { get; set; }
+
+    /// <summary>Gets or sets what runs before <see cref="CheckLog"/> answers, such as a push that moves the head meanwhile.</summary>
+    public Action? BeforeCheckLog { get; set; }
+
     /// <summary>Gets the merges asked for, in order.</summary>
     public IList<PullMerge> Merges { get; } = [];
 
@@ -164,6 +170,12 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         Calls.Add("CheckLog");
+        BeforeCheckLog?.Invoke();
+        if (CheckLogFailure is { } failure)
+        {
+            return ValueTask.FromResult<Result<string>>(failure);
+        }
+
         return Done(Locate(link).Map(_ => CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}"));
     }
 

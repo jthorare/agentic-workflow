@@ -33410,3 +33410,15 @@ Aw.Sindri.Core.Graph.Blocks.ManualBlock.CheckConfig(System.Text.Json.Nodes.JsonO
 const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock
+const Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.TypeName = "pr_failed_checks" -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.PrFailedChecksBlock(Aw.Sindri.Core.Forge.IPullRequests! pulls) -> void
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
