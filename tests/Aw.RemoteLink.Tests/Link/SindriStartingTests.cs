@@ -127,7 +127,7 @@ public sealed class SindriStartingTests
         _ = await f.Link.Disconnect();
     }
 
-    private static async Task<(LinkFixture Fixture, Task<Aw.Kernel.Result<LinkState>> Connecting)> Waiting(CancellationToken cancellationToken)
+    private static async Task<(LinkFixture Fixture, Task<Result<LinkState>> Connecting)> Waiting(CancellationToken cancellationToken)
     {
         var f = new LinkFixture();
         await f.Known();
