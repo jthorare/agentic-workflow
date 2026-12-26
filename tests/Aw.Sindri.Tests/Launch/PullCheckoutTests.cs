@@ -81,6 +81,21 @@ public sealed class PullCheckoutTests : IDisposable
     }
 
     [Fact]
+    public async Task A_binary_file_counts_as_not_read()
+    {
+        var author = Path.Combine(_root, "author");
+        File.WriteAllBytes(Path.Combine(author, "image.bin"), [1, 0, 2, 0]);
+        var head = Commit(author, "picture");
+        _ = Git(author, "push", "--quiet", "origin", head + ":refs/pull/1/head");
+        _ = _pulls.Add(_repo, 1, "feat/x", head);
+
+        var found = await Fetch(Port(_repo));
+
+        Assert.Equal(["image.bin"], found.Value.Unread, StringComparer.Ordinal);
+        Assert.DoesNotContain("image.bin", found.Value.Diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_title_and_the_description_are_redacted()
     {
         var pull = _pulls.Add(_repo, 1, "feat/x", _head);
