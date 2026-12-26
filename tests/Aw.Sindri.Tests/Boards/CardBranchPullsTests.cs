@@ -39,7 +39,7 @@ public sealed class CardBranchPullsTests
     public async Task The_pull_request_of_a_steps_branch_shows_on_its_card(bool draft, string column)
     {
         var card = await Card("a", branch: "wf/build/work");
-        _forge.Add(_repo, "wf/build/work", _sha).Draft = draft;
+        Open("wf/build/work").Draft = draft;
 
         await Tick();
         await Tick();
@@ -57,7 +57,7 @@ public sealed class CardBranchPullsTests
         var card = await Card("a");
         await Seat(card);
         _tips.On = "fix/opened-by-hand";
-        _ = _forge.Add(_repo, head, _sha);
+        _ = Open(head);
 
         await Tick();
 
@@ -68,7 +68,7 @@ public sealed class CardBranchPullsTests
     public async Task With_auto_move_off_the_card_says_why_it_stays()
     {
         var card = await Card("a", branch: "wf/build/work", autoMove: false);
-        _ = _forge.Add(_repo, "wf/build/work", _sha);
+        _ = Open("wf/build/work");
 
         await Tick();
 
@@ -78,13 +78,61 @@ public sealed class CardBranchPullsTests
     }
 
     [Theory]
+    [InlineData(23.0, "In Review", null)]
+    [InlineData(25.0, "Backlog", "Auto-move left this card here: its pull request was opened more than a day ago, so it didn't go to In Review.")]
+    [InlineData(null, "Backlog", "Auto-move left this card here: its pull request was opened more than a day ago, so it didn't go to In Review.")]
+    public async Task Only_a_pull_request_opened_within_a_day_moves_its_card(double? hoursAgo, string column, string? why)
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        _ = Open("wf/build/work", hoursAgo);
+
+        await Tick();
+        await Tick();
+
+        var row = await _rig.Row(card);
+        Assert.Equal(("acme/api#1", column), (row.PrimaryPr, row.Column));
+        Assert.Equal(why, row.AutoMove?.Text);
+    }
+
+    [Fact]
+    public async Task A_restart_between_the_link_and_the_move_still_moves_the_card_once()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        _ = Open("wf/build/work");
+        _ = await Assert.ThrowsAsync<IOException>(() => Tick(dies: true));
+        await _rig.H.Boards.CatchUp();
+        Assert.Equal(("acme/api#1", "Backlog"), ((await _rig.Row(card)).PrimaryPr, (await _rig.Row(card)).Column));
+
+        await Tick();
+        await Tick();
+
+        Assert.Equal("In Review", (await _rig.Row(card)).Column);
+        Assert.Equal(1, _rig.H.Count(EventTypes.BoardCardMoved));
+        Assert.Equal(1, _rig.H.Count(EventTypes.BoardCardPrBound));
+    }
+
+    [Fact]
+    public async Task A_card_moved_by_hand_after_the_link_is_not_moved_again()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        _ = Open("wf/build/work");
+        _ = await Assert.ThrowsAsync<IOException>(() => Tick(dies: true));
+        await _rig.H.Boards.CatchUp();
+        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, "To Do", (await _rig.Row(card)).Version), Token)).Value;
+
+        await Tick();
+
+        Assert.Equal("To Do", (await _rig.Row(card)).Column);
+    }
+
+    [Theory]
     [InlineData("stranger/api", "wf/build/work")]
     [InlineData(null, "wf/build/work")]
     [InlineData("acme/api", "another-branch")]
     public async Task A_fork_or_another_branch_is_never_linked(string? headRepo, string head)
     {
         var card = await Card("a", branch: "wf/build/work");
-        var pull = _forge.Add(_repo, head, _sha);
+        var pull = Open(head);
         pull.HeadRepo = headRepo;
         pull.HeadUnknown = headRepo is null;
 
@@ -99,7 +147,7 @@ public sealed class CardBranchPullsTests
         var card = await Card("a", branch: "wf/build/work");
         var holder = await _rig.Card("b");
         _ = (await _rig.H.Cards().Link(new BoardCardLinking(holder, BoardCardLinkKind.Pr, "acme/api#1", Primary: true), Token)).Value;
-        _ = _forge.Add(_repo, "wf/build/work", _sha);
+        _ = Open("wf/build/work");
 
         await Tick();
 
@@ -111,7 +159,7 @@ public sealed class CardBranchPullsTests
     public async Task A_link_that_was_replaced_does_not_come_back()
     {
         var card = await Card("a", branch: "wf/build/work");
-        _ = _forge.Add(_repo, "wf/build/work", _sha);
+        _ = Open("wf/build/work");
         await Tick();
         await _rig.H.Record(EventTypes.BoardCardPrBound, new BoardCardPrBound(card, PrimaryPr: null, (await _rig.Row(card)).Version + 1), "test.unbound");
         await _rig.H.Boards.CatchUp();
@@ -127,7 +175,7 @@ public sealed class CardBranchPullsTests
         var card = await Card("a", branch: "wf/build/work");
         await _rig.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(CardGateRig.Run(1), CardGateRig.Workflow, 1, CardGateRig.Trigger(card), "human:cli", WorkflowRunMode.Live), "test.run");
         await _rig.H.Boards.CatchUp();
-        _ = _forge.Add(_repo, "wf/build/work", _sha);
+        _ = Open("wf/build/work");
 
         await Tick();
 
@@ -140,12 +188,20 @@ public sealed class CardBranchPullsTests
         var card = await Card("a", branch: "wf/build/work");
         await _rig.H.Record(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(card, HandsOff: true, (await _rig.Row(card)).Version + 1), "test.hands-off");
         await _rig.H.Boards.CatchUp();
-        _ = _forge.Add(_repo, "wf/build/work", _sha);
+        _ = Open("wf/build/work");
 
         await Tick();
 
         Assert.Null((await _rig.Row(card)).PrimaryPr);
         Assert.Empty(_forge.Calls);
+    }
+
+    // a pull request on the forge, opened an hour before the sweep unless said otherwise
+    private FakePull Open(string head, double? hoursAgo = 1)
+    {
+        var pull = _forge.Add(_repo, head, _sha);
+        pull.OpenedAt = hoursAgo is { } hours ? _rig.H.Boards.Slice.Clock.GetUtcNow().AddHours(-hours) : null;
+        return pull;
     }
 
     private async Task<BoardCardId> Card(string key, string? branch = null, bool autoMove = true)
@@ -170,7 +226,7 @@ public sealed class CardBranchPullsTests
         _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(_launch)), Token)).Value;
     }
 
-    private async Task Tick()
+    private async Task Tick(bool dies = false)
     {
         await _rig.H.Boards.CatchUp();
         var slice = _rig.H.Boards.Slice;
@@ -179,10 +235,30 @@ public sealed class CardBranchPullsTests
         var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
         var pulls = new CardBranchPulls(
             views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo), _forge), _rig.Gate,
-            new CardPullShown(store, _rig.H.Cards(_rig.Gate), slice.Clock), NullLogger<CardBranchPulls>.Instance);
+            new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), NullLogger<CardBranchPulls>.Instance);
         var ran = await pulls.Run(Token);
         Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
         await _rig.H.Boards.CatchUp();
+    }
+
+    // the process ends after the link is written and before the move
+    private sealed class DiesOnMove(IBoardCards cards) : IBoardCards
+    {
+        public ValueTask<Result<BoardCardWritten>> Move(BoardCardMoving move, CancellationToken cancellationToken) => throw new IOException("the process ended");
+
+        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => cards.Link(link, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken) => cards.Upsert(upsert, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> Reopen(BoardCardReopening reopen, CancellationToken cancellationToken) => cards.Reopen(reopen, cancellationToken);
+
+        public ValueTask<Result<IReadOnlyList<BoardCardWritten>>> ReopenReverted(string revertedPr, string revertPr, CancellationToken cancellationToken) => cards.ReopenReverted(revertedPr, revertPr, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> SetHandsOff(BoardCardFlagging flag, CancellationToken cancellationToken) => cards.SetHandsOff(flag, cancellationToken);
+
+        public ValueTask<Result<BoardCardWritten>> SetRemoved(BoardCardArchiving archiving, CancellationToken cancellationToken) => cards.SetRemoved(archiving, cancellationToken);
+
+        public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken) => cards.Get(card, cancellationToken);
     }
 
     private sealed class Tips : IBranchTips

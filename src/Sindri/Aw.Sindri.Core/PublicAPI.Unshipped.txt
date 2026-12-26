@@ -33384,3 +33384,5 @@ Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToke
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOpen = "pull-request-open" -> string!
 Aw.Sindri.Core.Forge.IBranchTips.Current(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Forge.PullView.OpenedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Forge.PullView.OpenedAt.init -> void
