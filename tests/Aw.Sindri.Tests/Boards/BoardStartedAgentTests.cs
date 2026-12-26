@@ -12,6 +12,7 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.ListSessions;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 
@@ -31,6 +32,8 @@ public sealed partial class BoardStartedAgentTests
     private readonly InMemorySessionSnapshot _snapshot = new();
     private BoardCardsHarness _h = null!;
     private readonly FakeLaunchFiles _files = new();
+    private readonly FakeTranscripts _transcripts = new();
+    private readonly SilentLaunches _silent = new();
     private BoardCardId _card;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -92,7 +95,8 @@ public sealed partial class BoardStartedAgentTests
         _ = facts.With(new ReviewFactsSnapshot([], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
         var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot)
         {
-            Ended = new CardEndedAgents(new CardAgentProof(_h.Boards.Slice.Clock, _snapshot), _files, new CardRunIndex()),
+            Ended = new CardEndedAgents(
+                new CardAgentProof(_h.Boards.Slice.Clock, _snapshot, _transcripts, new AgentCatalog([AgentEntries.ClaudeCode]), _files, views), _files, new CardRunIndex(), _silent),
         });
         using var human = _h.Boards.Human();
         var read = await new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock)).Read(BoardCardsHarness.Work, _h.Boards.Slice.Callers.Current!, Token);

@@ -123,4 +123,32 @@ public sealed partial class BoardStartedAgentTests
 
         Assert.False(await SaysEnded());
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // why: beside a session Sindri did not start the board looks for a conversation that can come back
+    public async Task An_agent_that_never_wrote_a_conversation_does_not_read_as_ended(bool beside)
+    {
+        await Stopped(SessionEndReason.Exit);
+        _ = _transcripts.Without("conversation");
+        if (beside)
+        {
+            _ = (await _h.Cards().Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, Agent + "/ses-other"), Token)).Value;
+            _ = _files.Reporting.Add(_first);
+        }
+
+        Assert.False(await SaysEnded());
+    }
+
+    [Fact]
+    public async Task A_missing_conversation_is_looked_for_once_per_launch()
+    {
+        await Stopped(SessionEndReason.Exit);
+        _ = _transcripts.Without("conversation");
+        Assert.False(await SaysEnded());
+
+        _ = _transcripts.With("conversation", Now);
+
+        Assert.False(await SaysEnded());
+    }
 }

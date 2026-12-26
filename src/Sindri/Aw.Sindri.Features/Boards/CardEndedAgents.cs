@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds: no read per card. When in doubt a card is left out.
 /// </summary>
-internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, CardRunIndex runs)
+internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, CardRunIndex runs, SilentLaunches silent)
 {
     public async ValueTask<Result<IReadOnlySet<BoardCardId>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
@@ -27,18 +27,29 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
             return listed.Error;
         }
 
-        // why: an open run may start its next step at any moment
-        return linked.Where(c => !listed.Value.Of(c.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)) && Ended(launched.Launches, launched.Links[c.Id]))
-            .Select(static c => c.Id).ToHashSet();
+        var ended = new HashSet<BoardCardId>();
+        foreach (var card in linked)
+        {
+            // why: an open run may start its next step at any moment
+            if (!listed.Value.Of(card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status))
+                && Resumes(launched.Launches, launched.Links[card.Id]) is { } gone
+                && !await silent.Is(gone, proof, cancellationToken).ConfigureAwait(false))   // why: an agent that wrote no conversation has nothing to resume
+            {
+                _ = ended.Add(card.Id);
+            }
+        }
+
+        return ended;
     }
 
-    private bool Ended(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
+    // the ended launch whose conversation the card's seat would offer to resume, or null
+    private LaunchRow? Resumes(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
     {
         var followed = CardSessionLinks.Follow(launches, ids);
         var last = CardAgentResume.Last(launches, ids);
         if (last is null || followed.Any(l => CardLaunches.Alive(l, proof.Now)))
         {
-            return false;
+            return null;
         }
 
         var foreign = CardAgentResume.Foreign(launches, ids).ToList();
@@ -46,16 +57,16 @@ internal sealed class CardEndedAgents(CardAgentProof proof, ILaunchFiles files, 
         // why: a launch asked for a moment ago is linked before the launches view shows it
         if (foreign.Exists(static id => id.StartsWith("snd-", StringComparison.Ordinal)))
         {
-            return false;
+            return null;
         }
 
         // why: the same order as the seat: the card's last agent when all links are Sindri's, else any linked conversation that can come back
         if (foreign.Count == 0 && CardAgentResume.Proven(last, proof) is { } conversation)
         {
-            return conversation.Gone is { } gone && NotAskedFor(launches, gone);
+            return conversation.Gone is { } gone && NotAskedFor(launches, gone) ? gone : null;
         }
 
-        return CardReplyTargets.NewestThatComesBack(launches, ids, files) is not null;
+        return CardReplyTargets.NewestThatComesBack(launches, ids, files);
     }
 
     // false while a resume starts or runs, and once one found the conversation lost
