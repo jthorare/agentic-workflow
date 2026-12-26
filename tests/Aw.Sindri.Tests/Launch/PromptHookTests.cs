@@ -94,6 +94,20 @@ public sealed class PromptHookTests : IDisposable
         Assert.False(Marked(LaunchFiles.SindriLineSuffix));
     }
 
+    // why: with no prompt of the owner yet, the turn's own mark must not stand in for one (a resumed session)
+    [Fact]
+    public async Task The_line_sindri_typed_first_is_no_prompt_the_owner_made()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));
+        await File.WriteAllTextAsync(Path.Combine(_home, LaunchFiles.Directory, A.FirstLaunchId.Value + LaunchFiles.SindriLineSuffix), "/prChampion 42", Token);
+
+        _ = await Prompt(Asks, """{"prompt":"/prChampion 42"}""");
+
+        var files = new LaunchFileStore(new LauncherOptions(_home));
+        _ = Assert.NotNull(files.PromptedAt(A.FirstLaunchId));
+        Assert.Null(files.OwnerPromptedAt(A.FirstLaunchId));
+    }
+
     [Fact]
     public async Task Another_prompt_than_the_line_sindri_typed_is_the_owners()
     {

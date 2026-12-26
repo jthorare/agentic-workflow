@@ -1,6 +1,9 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -98,6 +101,97 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_line_waits_while_a_run_is_open_and_then_goes_to_the_cards_own_agent_only()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var own = await Running(w, card, columns, turnEnded: true);
+        var reviewer = OpenRun(w, card);
+
+        var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        var held = w.Terminal.Sent.Count;
+        card.Views.Runs.Clear();
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(("queued", 0), (sent.Value.Outcome, held));
+        Assert.Equal([Line42], w.Terminal.Sent);
+        Assert.Equal(own, Assert.Single(w.Files.SindriLines).Launch);
+        Assert.NotEqual(reviewer, own);
+    }
+
+    [Fact]
+    public async Task A_line_held_by_a_run_of_a_card_with_no_agent_starts_one_when_the_run_is_over()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = OpenRun(w, card);
+
+        var sent = await columns.Send(Champion(Entry), Token);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        var held = (await Requests(w)).Count;
+        card.Views.Runs.Clear();
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(("queued", 0), (sent.Value.Outcome, held));
+        Assert.Equal(Line42, Assert.Single(await Requests(w)).Say);
+    }
+
+    [Fact]
+    public async Task A_line_dropped_while_a_run_held_it_is_said_on_the_card()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await Running(w, card, columns, turnEnded: true);
+        _ = OpenRun(w, card);
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+
+        card.Move("Review");
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Empty(w.Terminal.Sent);
+        var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text);
+        Assert.Contains(said, static t => t.StartsWith("Not sent: " + Line42, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_owners_message_left_by_a_failed_start_goes_first_and_the_line_after_that_turn()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await card.Waker().Handle(Wake(First, text: Typed), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        var sent = await columns.Send(Champion(Entry), Token);
+        var next = (await Requests(w))[1];
+        card.Views.Launches.Add(Running(next));
+        w.Files.EndTurn(next.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal("queued", sent.Value.Outcome);
+        Assert.EndsWith(Typed, next.Say, StringComparison.Ordinal);
+        Assert.DoesNotContain(Line42, next.Say, StringComparison.Ordinal);
+        Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
+    // a workflow run of the card with its own live Codex step
+    private static LaunchId OpenRun(World w, Never card)
+    {
+        const string Run = "nightly@3:1";
+        card.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From(Run), WorkflowId.From("WF-00000000000000000000000000000001"), 3,
+            """{"kind":"manual","payload":{"cardId":"crd-1"}}""", "running", Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: null, ItemId: null, Sequence: 1));
+        var row = Ended(SessionEndReason.Exit);
+        var step = row with { Id = LaunchId.From("LCH-" + new string('9', 32)), Ended = null, Target = AgentId.From("codex"), SessionId = null, Step = row.Step with { Run = Run }, Sequence = 99 };
+        card.Views.Launches.Add(step);
+        _ = w.Files.Reporting.Add(step.Id);
+        w.Files.EndTurn(step.Id, w.Slice.Clock.GetUtcNow());
+        return step.Id;
+    }
+
+    [Fact]
     public async Task A_line_waits_while_the_agent_asks_the_person_to_pick()
     {
         var (w, card, columns) = await Columns();
@@ -170,6 +264,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData("two words")]
     [InlineData("a\nb")]
     [InlineData("say\"so")]
+    [InlineData("@notes")]
     public async Task A_malformed_value_is_refused(string value)
     {
         var (w, card, columns) = await Columns();
