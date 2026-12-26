@@ -1,14 +1,22 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Whether a card's ended agent is really gone, so another session may continue its work or take its place (issue 6774).</summary>
 /// <param name="clock">The clock.</param>
 /// <param name="snapshot">The last finished scan of the sessions; without one a lost agent is never proven gone.</param>
-internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snapshot = null)
+/// <param name="transcripts">The agents' transcript files; without them a conversation is never known to be missing.</param>
+/// <param name="catalog">Where each agent keeps them.</param>
+/// <param name="files">The turns the launches' hooks reported.</param>
+/// <param name="views">The other launches of a conversation.</param>
+internal sealed class CardAgentProof(
+    TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
+    ILaunchFiles? files = null, IViewReader? views = null)
 {
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted, SessionEndReason.Idle];
 
@@ -27,6 +35,41 @@ internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snaps
     /// <param name="row">The agent's launch.</param>
     internal bool Over(LaunchRow row) =>
         !row.Live && row.Ended is { } end && (_stopped.Contains(end.Reason) || (end.Reason == SessionEndReason.Lost && NotScanned(row, end.At)));
+
+    /// <summary>True when the agent is gone and left no conversation, so a resume would find none.</summary>
+    /// <param name="row">The agent's launch.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    internal async ValueTask<bool> NoConversation(LaunchRow row, CancellationToken cancellationToken)
+    {
+        if (!Over(row) || !Unwritten(row))
+        {
+            return false;
+        }
+
+        if (views is null)
+        {
+            return true;
+        }
+
+        // why: a resume that ended silent wrote nothing of its own, but an earlier launch of the same conversation may have had a turn
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        return listed.IsSuccess && !listed.Value.Any(l => l.SessionId == row.SessionId && files?.HadTurn(l.Id) == true);
+    }
+
+    /// <summary>
+    /// True when Claude Code is known to have written no conversation for the launch (it may still sit at its trust question). Only a session id
+    /// Sindri chose and handed to Claude itself, outside a sandbox, is looked for: for any other, where it wrote is not known. A finished turn
+    /// proves the conversation, wherever it was written.
+    /// </summary>
+    /// <param name="row">The agent's launch.</param>
+    internal bool Unwritten(LaunchRow row) =>
+        row.Sandbox is null && row.SessionId is { } session && string.Equals(row.Target.Value, "claude-code", StringComparison.Ordinal)
+        && RanByArgv(row) && files?.HadTurn(row.Id) != true
+        && catalog?.Resolve(row.Target) is { } agent && transcripts?.Missing(agent, session) == true;
+
+    // why: the T3 host runs Claude itself, so the chosen session id never reaches it; the attach command says which host ran this launch
+    private static bool RanByArgv(LaunchRow row) =>
+        row.Attach is { Count: > 0 } attach && !attach.Any(static a => a.StartsWith("t3code:", StringComparison.Ordinal));
 
     private bool NotScanned(LaunchRow row, DateTimeOffset since) =>
         snapshot?.Current is { } pass && pass.ObservedAt >= since && !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));

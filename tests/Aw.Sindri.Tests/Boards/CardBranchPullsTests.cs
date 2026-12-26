@@ -177,6 +177,140 @@ public sealed class CardBranchPullsTests
         _ = Assert.Single(_log.Lines, static l => l.Contains("acme/api", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_full_board_asks_the_forge_at_most_60_times_a_tick_and_no_card_waits_a_tick_longer()
+    {
+        var first = await Card("card-00", branch: "wf/00/work");
+        var last = first;
+        for (var i = 1; i < 50; i++)
+        {
+            last = await _rig.Card(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card-{i:D2}"));
+            var branch = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"acme/api:wf/{i:D2}/work");
+            _ = (await _rig.H.Cards().Link(new BoardCardLinking(last, BoardCardLinkKind.Branch, branch), Token)).Value;
+        }
+
+        _ = Open("wf/00/work");
+        _ = Open("wf/49/work");
+
+        await Tick();
+
+        Assert.Equal(("In Review", "In Review"), ((await _rig.Row(first)).Column, (await _rig.Row(last)).Column));
+        Assert.Equal(["OpenHeads", "DefaultBranch"], _forge.Calls, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(48)]
+    public async Task A_draft_marked_ready_moves_its_card_from_Drafts_to_In_Review_once(int hoursAgo)
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var pull = Open("wf/build/work", hoursAgo: 1);
+        pull.Draft = true;
+        await Tick();
+        Assert.Equal("Drafts", (await _rig.Row(card)).Column);
+        _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(hoursAgo));
+        pull.Draft = false;
+
+        await Tick();
+        var version = (await _rig.Row(card)).Version;
+        await Tick();
+
+        Assert.Equal(("In Review", version), ((await _rig.Row(card)).Column, (await _rig.Row(card)).Version));
+    }
+
+    [Fact]
+    public async Task A_draft_found_for_a_card_already_in_Drafts_moves_it_when_it_is_marked_ready()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        await ByHand(card, "Drafts");
+        var pull = Open("wf/build/work", hoursAgo: 48);
+        pull.Draft = true;
+        await Tick();
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(("acme/api#1", "In Review"), ((await _rig.Row(card)).PrimaryPr, (await _rig.Row(card)).Column));
+    }
+
+    [Theory]
+    [InlineData("Backlog")]
+    [InlineData("Backlog", "Drafts")]
+    public async Task A_card_that_a_person_moved_stays_when_its_draft_is_marked_ready(params string[] moves)
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var pull = Open("wf/build/work");
+        pull.Draft = true;
+        await Tick();
+        foreach (var column in moves)
+        {
+            await ByHand(card, column);
+        }
+
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(moves[^1], (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
+    public async Task A_draft_of_a_run_that_a_binding_started_never_moves_its_card_from_the_sweep()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var run = CardGateRig.Run(1);
+        var trigger = "{\"kind\":\"board_binding\",\"cardId\":\"" + card.Value + "\",\"bindingId\":\"bnd_1\",\"bindingRevision\":1,\"cardVersion\":1}";
+        await _rig.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "service:host", WorkflowRunMode.Live), "test.run");
+        await _rig.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "failed", Error: null, "service:host", WorkflowRunMode.Live), "test.run-finished");
+        await _rig.H.Boards.CatchUp();
+        var pull = Open("wf/build/work");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#1", Primary: true, "run " + run.Value), Token)).Value;
+        var column = (await _rig.Row(card)).Column;
+        pull.Draft = true;
+        await Tick();
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(column, (await _rig.Row(card)).Column);
+    }
+
+    [Fact]
+    public async Task A_forge_that_is_unavailable_is_asked_once_a_tick_and_fails_the_pass()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        // why not the helper: it starts a new rig
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(await _rig.Card("b"), BoardCardLinkKind.Branch, "acme/api:wf/other/work"), Token)).Value;
+        _ = Open("wf/build/work");
+        _forge.GetFailuresByRepo["acme/api"] = SindriErrors.ForgeUnavailable.With("rate limit");
+
+        await Tick(fails: true);
+
+        Assert.Null((await _rig.Row(card)).PrimaryPr);
+        Assert.Equal(["OpenHeads"], _forge.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_draft_of_a_run_that_a_person_started_moves_its_card_when_it_is_marked_ready()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var run = CardGateRig.Run(1);
+        var trigger = "{\"kind\":\"manual\"}";
+        await _rig.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "service:host", WorkflowRunMode.Live), "test.run");
+        await _rig.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "failed", Error: null, "service:host", WorkflowRunMode.Live), "test.run-finished");
+        await _rig.H.Boards.CatchUp();
+        var pull = Open("wf/build/work");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#1", Primary: true, "run " + run.Value), Token)).Value;
+        pull.Draft = true;
+        await Tick();
+        var drafted = (await _rig.Row(card)).Column;
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(("Drafts", "In Review"), (drafted, (await _rig.Row(card)).Column));
+    }
+
     [Theory]
     [InlineData("stranger/api", "wf/build/work")]
     [InlineData(null, "wf/build/work")]
@@ -278,7 +412,13 @@ public sealed class CardBranchPullsTests
         _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(_launch)), Token)).Value;
     }
 
-    private async Task Tick(bool dies = false)
+    private async Task ByHand(BoardCardId card, string column)
+    {
+        using var person = _rig.H.Boards.Human();
+        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, column, (await _rig.Row(card)).Version), Token)).Value;
+    }
+
+    private async Task Tick(bool dies = false, bool fails = false)
     {
         await _rig.H.Boards.CatchUp();
         var slice = _rig.H.Boards.Slice;
@@ -289,7 +429,7 @@ public sealed class CardBranchPullsTests
             views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo).Put(Web, new PullRepo("github.com", "acme", "web")), _forge, slice.Clock), _rig.Gate,
             new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), _log);
         var ran = await pulls.Run(Token);
-        Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
+        Assert.True(ran.IsError == fails, ran.IsError ? ran.Error.Message : "no error");
         await _rig.H.Boards.CatchUp();
     }
 

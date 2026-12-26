@@ -127,7 +127,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             var tried = await Tried(launch, cancellationToken).ConfigureAwait(false);
             if (tried.IsError || !tried.Value.Asked)
             {
-                return tried.IsError ? tried.Error : (launch, false);
+                return tried.IsError ? tried.Error : await Unstartable(last, launch, cancellationToken).ConfigureAwait(false);
             }
 
             if (tried.Value.Refused is not { } refused)
@@ -159,6 +159,12 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     // no conversation to go on with, or no folder to go on in
     private static bool RefusedForGood(LaunchRow refused) =>
         refused.Code == SindriErrors.LaunchNoSession.Code || refused.Code == SindriErrors.LaunchRepoMissing.Code;
+
+    // why: Sindri picks Claude Code's session id itself, so a launch has one even when Claude wrote no conversation; a resume of it would only end
+    private async ValueTask<Result<(LaunchId Launch, bool Asked)>> Unstartable(LaunchRow last, LaunchId next, CancellationToken cancellationToken) =>
+        await old.Proof.NoConversation(last, cancellationToken).ConfigureAwait(false)
+            ? SindriErrors.LaunchNoSession.With("The card's agent ended before it wrote a conversation, so there is nothing to resume")
+            : (next, false);
 
     /// <summary>
     /// Whether a resume a message was kept for was never asked for: the message names the launch to ask for, or the ended one it continues.

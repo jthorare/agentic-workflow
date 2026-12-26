@@ -41,10 +41,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
     public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
 
-    public DateTimeOffset? TurnEndedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnEndedName(launch));
-
-    public DateTimeOffset? TurnFailedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnFailedName(launch));
-
     public DateTimeOffset? TurnLimitAt(LaunchId launch)
     {
         var name = LaunchFiles.TurnFailedName(launch);
@@ -257,6 +253,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     internal static void DeleteFlat(LauncherOptions options, LaunchId launch)
     {
+        NoteTurnBeforeDelete(options, launch);
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.CaptureName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.SessionIdName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnEndedName(launch)));

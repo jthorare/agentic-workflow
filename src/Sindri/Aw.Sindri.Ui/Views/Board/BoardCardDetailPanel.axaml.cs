@@ -111,12 +111,28 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             return;
         }
 
-        _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub) : hub.SendDetailKey(name, symbol);
+        _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub)
+            : TerminalKeyNames.IsPictureKey(name) ? AttachOrKeyAsync(hub, name, symbol)
+            : hub.SendDetailKey(name, symbol);
+    }
+
+    private async Task AttachOrKeyAsync(BoardHubViewModel hub, string name, string? symbol)
+    {
+        var version = hub.DetailTerminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && hub.DetailTerminal.TargetVersion == version)
+        {
+            _ = await hub.SendDetailKey(name, symbol).ConfigureAwait(true);
+        }
     }
 
     private async Task PasteIntoChatAsync(BoardHubViewModel hub)
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        if (await TerminalFiles.TryAttach(hub.DetailTerminal, clipboard).ConfigureAwait(true))
         {
             return;
         }

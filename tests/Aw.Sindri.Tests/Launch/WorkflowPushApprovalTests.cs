@@ -214,6 +214,8 @@ public sealed class WorkflowPushApprovalTests
 
     private sealed class StubPullRequests(PullView? view) : IPullRequests
     {
+        public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view ?? throw new InvalidOperationException("Unexpected forge lookup for " + link)));
 
         public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();

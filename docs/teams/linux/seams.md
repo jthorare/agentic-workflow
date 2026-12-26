@@ -204,6 +204,8 @@ Promises:
 | its run asks a question | `asking` | `reply` | `step` or `none` | false | null |
 | anything else that is not built | `ended` or `none` | `none`, `SND-WAKE-099` | `none` | | |
 
+A conversation is lost when its folder is gone, or when Claude Code holds no transcript of it and no turn of it ever ended. An agent closed before its first turn wrote none, for example at the trust question. Sindri does not look for the transcript of a sandboxed launch or of one the T3 host ran, so it resumes that one.
+
 A wake of a card with no repo answers `SND-WAKE-017`, whatever the seat reads. `lastTerminal` is null for now: a screen keeps the last picture it drew itself.
 
 While a question is open and no agent runs (an `ask_owner` step), typed text for the card's Mate is not built: the buttons call `reply` with the question's id.

@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
-internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes)
+internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes, CardFirstLook? first = null)
 {
     internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {
@@ -70,13 +70,36 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 return same.Error;
             }
 
-            if (!same.Value.Contains(now.Value))
+            if (same.Value.Contains(now.Value))
+            {
+                continue;
+            }
+
+            var coming = await Coming(wake, now, cancellationToken).ConfigureAwait(false);
+            if (coming.IsError)
+            {
+                return coming.Error;
+            }
+
+            if (!coming.Value)
             {
                 _ = stranded.Add(wake.Request);
             }
         }
 
         return Results.Success<IReadOnlySet<string>>(stranded);
+    }
+
+    // why: the agent that has the card got this message in its first one and takes it once it is ready, so it was not written for another agent
+    private async ValueTask<Result<bool>> Coming(CardWake wake, LaunchId agent, CancellationToken cancellationToken)
+    {
+        if (first is null)
+        {
+            return false;
+        }
+
+        var tie = await first.Tie(wake, cancellationToken).ConfigureAwait(false);
+        return tie.IsError ? tie.Error : tie.Value is { Carried: true } carried && carried.Launch == agent;
     }
 
     // nothing runs, and a session of the card can come back: the reply box stays, and what is sent waits

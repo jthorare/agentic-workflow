@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
+internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -195,46 +195,18 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
-        // why: 'invalid input' is the target's "no agent to type into", which only keeps the message waiting
-        if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        if (target.IsError)
         {
-            return target.IsError && !string.Equals(target.Error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal) ? target.Error : none;
+            return Unresolved(target.Error);
+        }
+
+        if (target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        {
+            return none;
         }
 
         var meant = await Meant(wake, launch, cancellationToken).ConfigureAwait(false);
         return meant.IsError ? meant.Error : meant.Value ? (launch, turn) : none;
-    }
-
-    // why: a person's message is for the agent they saw, so only its own conversation takes it. Once that agent is over, the card's next one does
-    private async ValueTask<Result<bool>> Meant(CardWake wake, LaunchId launch, CancellationToken cancellationToken)
-    {
-        if (!CardWakeSentences.IsPerson(wake.Source) || wake.Launch is not { } meant)
-        {
-            return true;
-        }
-
-        var over = await Gone(meant, cancellationToken).ConfigureAwait(false);
-        var same = over.IsError || over.Value ? over : await InConversation(meant, launch, cancellationToken).ConfigureAwait(false);
-        return same;
-    }
-
-    // why: an ended agent whose resume is on its way is not over: the message is for the session that goes on with its conversation
-    private async ValueTask<Result<bool>> Gone(string meant, CancellationToken cancellationToken)
-    {
-        var over = await targets.Over(meant, cancellationToken).ConfigureAwait(false);
-        if (over.IsError || !over.Value || columns is null)
-        {
-            return over;
-        }
-
-        var coming = await columns.Coming(meant, cancellationToken).ConfigureAwait(false);
-        return coming.IsError ? coming.Error : !coming.Value;
-    }
-
-    private async ValueTask<Result<bool>> InConversation(string meant, LaunchId launch, CancellationToken cancellationToken)
-    {
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(launch.Value);
     }
 
     private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, CancellationToken cancellationToken)

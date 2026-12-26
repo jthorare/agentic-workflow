@@ -4,6 +4,8 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Graph.Expressions;
 
+using Aw.Sindri.Core.Graph.Runs;
+
 namespace Aw.Sindri.Features.PollConnections;
 
 /// <summary>Decides whether a trigger wants an event, and builds the trigger JSON of the run it starts.</summary>
@@ -42,6 +44,7 @@ internal static class TriggerMatch
         }
 
         // why: written last so a provider field named 'event' or 'deliveryId' can't replace the trigger's own
+        _ = json.Remove(CardBoundRun.StampedField);   // why: only Sindri says which card a run is for
         json["kind"] = Kind;
         json["connection"] = connection.ToString();
         json["event"] = polled.Kind.Key;
