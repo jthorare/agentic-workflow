@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -84,9 +85,7 @@ public sealed class UiLauncherTests
         try
         {
             var macOs = Directory.CreateDirectory(Path.Combine(temp.FullName, "Sindri.app", "Contents", "MacOS")).FullName;
-            var exe = Path.Combine(macOs, "sindri-ui");
-            File.WriteAllText(exe, "#!/bin/sh\nexit 0\n");
-            File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            _ = ExecutableScript.Write(Path.Combine(macOs, "sindri-ui"), "exit 0\n");
 
             var line = UiLauncher.Open(Path.Combine(temp.FullName, "Sindri.app") + Path.DirectorySeparatorChar);
 
