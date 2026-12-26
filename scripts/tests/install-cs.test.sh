@@ -33,6 +33,7 @@ trap cleanup EXIT
 
 export AW_STATE_DIR="$WORK/state" CLAUDE_LOCAL_BIN="$WORK/localbin" TMPDIR="$WORK/tmp" AW_CS_SKIP_DOWNLOADS=1
 export DOTNET_ROOT="$WORK/dotnet-root" AW_SINDRI_HOME="$WORK/sindri-home"
+export AW_SINDRI_APP_DIR="$WORK/apps" XDG_DATA_HOME="$WORK/xdg-data" AW_CS_SKIP_DESKTOP_REGISTER=1
 unset AW_SINDRI_JUDGE AW_PACKETS_BIN AW_UI_EVIDENCE_BIN AW_JUDGE_PROVIDERS
 mkdir -p "$TMPDIR" "$CLAUDE_LOCAL_BIN" "$WORK/fakebin" "$DOTNET_ROOT"
 export FAKE_SDK="10.0.100" FAKE_LOG="$WORK/publishes.log" FAKE_CALLS="$WORK/calls.log" FAKE_BIN="$WORK/fake-bin.sh"
@@ -134,7 +135,7 @@ export PATH="$WORK/fakebin:$PATH"
 REPO="$WORK/repo"
 mkdir -p "$REPO/scripts/lib" "$REPO/skills/formal-verify/scripts" "$REPO/src/Sindri/Aw.Sindri.Host" "$REPO/src/Judge"
 cp "$DIR/install-cs.sh" "$REPO/scripts/"
-cp "$DIR/lib/sindri-build-inputs.sh" "$DIR/lib/sindri-open-runs.sh" "$REPO/scripts/lib/"
+cp "$DIR/lib/sindri-build-inputs.sh" "$DIR/lib/sindri-open-runs.sh" "$DIR/lib/install-desktop-app.sh" "$REPO/scripts/lib/"
 printf '#!/usr/bin/env bash\n[ "${1:-}" = --expensive ] && shift\nexec "$@"\n' > "$REPO/scripts/heavy.sh"; chmod +x "$REPO/scripts/heavy.sh"
 printf '#!/bin/sh\necho "reserve-stub $*"\n' > "$REPO/scripts/meta-gate-reserve.sh"; chmod +x "$REPO/scripts/meta-gate-reserve.sh"
 printf '#!/usr/bin/env python3\nprint("evolution")\n' > "$REPO/scripts/aw-evolution.py"
@@ -317,6 +318,20 @@ check "with DOTNET_ROOT unset, the wrapper's default is the bare path (no litera
 envline="$(AW_PACKETS_BIN=/custom/packets "$CLAUDE_LOCAL_BIN/sindri" env)"
 has "a caller's AW_PACKETS_BIN wins" "$envline" "packets=/custom/packets "
 check "the ui-evidence wrapper runs the build" "$("$CLAUDE_LOCAL_BIN/ui-evidence" version | cut -d' ' -f1)" "ui-evidence"
+# End-to-end desktop app guards through scripts/install-cs.sh --link (#6829).
+none_wd="$WORK/link-none-wd"; mkdir -p "$none_wd"
+none_out="$(cd "$none_wd" && AW_SINDRI_APP_DIR=none bash "$INSTALL" --link 2>&1)"; none_rc=$?
+check "--link with AW_SINDRI_APP_DIR=none exits 0" "$none_rc" "0"
+check "--link with AW_SINDRI_APP_DIR=none installs no desktop app" "$(printf '%s\n' "$none_out" | grep -c 'desktop app ->\|desktop entry ->')" "0"
+check "--link with AW_SINDRI_APP_DIR=none writes nothing into cwd" "$(ls -A "$none_wd" | wc -l | tr -d ' ')" "0"
+iso_out="$(AW_SINDRI_APP_DIR="" XDG_DATA_HOME="$WORK/ambient-xdg" bash "$INSTALL" --link 2>&1)"; iso_rc=$?
+check "--link with custom AW_STATE_DIR and unset AW_SINDRI_APP_DIR exits 0" "$iso_rc" "0"
+if [ "$(uname -s)" = Darwin ]; then
+  check "--link isolates Sindri.app under custom AW_STATE_DIR/Applications" "$([ -d "$AW_STATE_DIR/Applications/Sindri.app" ] && echo yes || echo no)" "yes"
+else
+  check "--link isolates dev.sindri.app.desktop under custom AW_STATE_DIR/share" "$([ -f "$AW_STATE_DIR/share/applications/dev.sindri.app.desktop" ] && echo yes || echo no)" "yes"
+  check "--link does not touch ambient XDG_DATA_HOME under custom AW_STATE_DIR" "$([ -e "$WORK/ambient-xdg" ] && echo yes || echo no)" "no"
+fi
 "$CLAUDE_LOCAL_BIN/aw-packets" > /dev/null 2>&1; check "a wrapper passes the exit code through" "$?" "2"
 check "--link skipped the browser download" "$(grep -c '^browser$' "$FAKE_CALLS")" "0"
 AW_CS_SKIP_DOWNLOADS=0 bash "$INSTALL" --link > /dev/null 2>&1; check "--link with downloads on still exits 0" "$?" "0"

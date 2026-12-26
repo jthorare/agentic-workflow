@@ -70,6 +70,24 @@ public sealed class OpenPrBoardRexBlocksTests
         Assert.Equal(["blk_3"], card.RexBlocks);
     }
 
+    // why: Open in Rex, Peek and the rail take the first one; links come by id, ended ones too
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_lists_a_running_session_before_an_ended_one()
+    {
+        await Board(BoardPulls.Open(7));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Radar", IssueKey: null, PrimaryPr: null));
+        await Link("ses_1", pr: null, _card);
+        await Link("ses_2", pr: null, _card);
+        await Link("ses_3", Pr(7), card: null);
+        await Link("ses_4", Pr(7), card: null);
+        Running("ses_2", "ses_4");
+
+        var board = await Compose();
+
+        Assert.Equal(["ses_2", "ses_1"], Assert.Single(board.Cards).Sessions);
+        Assert.Equal(["ses_4", "ses_3"], Assert.Single(board.PrOnly).Sessions);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_pr_only_card_serves_the_rex_block_of_its_live_session_and_not_of_an_ended_one()
     {
