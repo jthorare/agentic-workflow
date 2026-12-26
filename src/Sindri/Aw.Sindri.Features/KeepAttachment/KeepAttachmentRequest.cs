@@ -7,4 +7,4 @@ namespace Aw.Sindri.Features.KeepAttachment;
 /// <param name="Session">The session whose terminal takes the path, '&lt;provider&gt;/&lt;id&gt;', or null.</param>
 /// <param name="Name">The name the file had where it came from, or null; only its extension is used.</param>
 /// <param name="Bytes">The file, at most 20 MB (base64 in JSON).</param>
-public sealed record KeepAttachmentRequest(string? Card, string? Session, string? Name, ReadOnlyMemory<byte> Bytes) : ICommand<KeepAttachmentResponse>;
+public sealed record KeepAttachmentRequest(string? Card = null, string? Session = null, string? Name = null, ReadOnlyMemory<byte> Bytes = default) : ICommand<KeepAttachmentResponse>;

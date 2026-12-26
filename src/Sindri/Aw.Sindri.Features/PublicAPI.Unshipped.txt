@@ -7172,7 +7172,6 @@ Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Card.get -> string?
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Card.init -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Deconstruct(out string? Card, out string? Session, out string? Name, out System.ReadOnlyMemory<byte> Bytes) -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Equals(Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? other) -> bool
-Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.KeepAttachmentRequest(string? Card, string? Session, string? Name, System.ReadOnlyMemory<byte> Bytes) -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Name.get -> string?
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Name.init -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.Session.get -> string?
@@ -7196,3 +7195,4 @@ static Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.operator !=(Aw.Si
 static Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.operator ==(Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest? right) -> bool
 static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator !=(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
 static Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.operator ==(Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? left, Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse? right) -> bool
+Aw.Sindri.Features.KeepAttachment.KeepAttachmentRequest.KeepAttachmentRequest(string? Card = null, string? Session = null, string? Name = null, System.ReadOnlyMemory<byte> Bytes = default(System.ReadOnlyMemory<byte>)) -> void
