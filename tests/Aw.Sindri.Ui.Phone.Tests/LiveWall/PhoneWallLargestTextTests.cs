@@ -8,8 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
@@ -42,6 +42,17 @@ public sealed class PhoneWallLargestTextTests
 
         FrameFile.Save(window, $"phone-largest-{screen}");
         window.Close();
+    });
+
+    // 296 is the closed phone without its status column
+    [Fact]
+    public Task A_long_name_on_the_wall_shows_its_first_letters() => WallScreen.OnUi(Largest, async () =>
+    {
+        using var wall = await WallScreen.Show(40, 296);
+        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("name"));
+        var needs = new FormattedText("the samp…", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(label.FontFamily, label.FontStyle, label.FontWeight), label.FontSize, Brushes.White).Width;
+        Assert.True(label.Bounds.Width >= needs - 0.5, string.Create(CultureInfo.InvariantCulture, $"the name needs {needs} points and has {label.Bounds.Width}"));
+        FrameFile.Save(wall.Window, "phone-largest-wall-long-name");
     });
 
     [Fact]
