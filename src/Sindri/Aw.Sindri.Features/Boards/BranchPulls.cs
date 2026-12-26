@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Forge;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The open pull request of a branch, asked of the forge (issue 6750). Only one whose head is that branch in that repo counts, so a fork's never does. A repo that is in no checkout of the
+/// The open pull request of a branch, looked up in the repo's list of open ones (issue 6750). Only one whose head is that branch in that repo counts, so a fork's never does. A repo that is in no checkout of the
 /// profile, or for which Sindri has no forge, has none. The default branch and the shared ones never have one: their pull request is a release, not a card's work.
 /// </summary>
 /// <param name="repos">The 'owner/name' of each profile repo.</param>
@@ -21,20 +21,78 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
     // why: an update of Sindri finds the pull requests of old cards too, and must not move them or start a column's workflow
     private static readonly TimeSpan _moves = TimeSpan.FromHours(24);
 
-    /// <summary>Finds the branch's open pull request.</summary>
+    /// <summary>Finds the branch's open pull request in the repo's list, which is read once a pass.</summary>
     /// <param name="branch">The branch.</param>
+    /// <param name="read">What the pass has read so far, by repo.</param>
     /// <param name="cancellationToken">Cancels the calls.</param>
     /// <returns>The pull request, a success with null when there is none, or the forge's error.</returns>
-    internal async ValueTask<Result<CardPull?>> Of(CardBranch branch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardPull?>> Of(CardBranch branch, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
-        var none = Results.Success<CardPull?>(value: null);
+        var listed = await Listed(branch.Repo, read, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        return Results.Success(listed.Value is { } repo ? Among(repo, branch) : null);
+    }
+
+    /// <summary>The pull request a card already shows, when the repo's list still has it open.</summary>
+    /// <param name="pr">The card's pull request, 'owner/name#number'.</param>
+    /// <param name="from">Who linked it.</param>
+    /// <param name="read">What the pass has read so far, by repo.</param>
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    /// <returns>The pull request, a success with null when it is closed or unknown, or the forge's error.</returns>
+    internal async ValueTask<Result<CardPull?>> Shown(string pr, string from, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        if (!BoardPr.TryParse(pr, out var slug, out var number))
+        {
+            return Results.Success<CardPull?>(value: null);
+        }
+
+        var listed = await Listed(slug, read, cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? listed.Error
+            : Results.Success(listed.Value?.Heads.FirstOrDefault(h => h.Number == number) is { } head ? Pull(pr, head, from) : null);
+    }
+
+    private async ValueTask<Result<RepoHeads?>> Listed(string slug, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        if (!read.TryGetValue(slug, out var listed))
+        {
+            listed = await Read(slug, cancellationToken).ConfigureAwait(false);
+            read[slug] = listed;
+        }
+
+        return listed;
+    }
+
+    private CardPull Pull(string pr, OpenHead head, string from) =>
+        new(pr, head.Draft, from) { Old = head.OpenedAt is not { } at || time.GetUtcNow() - at > _moves };
+
+    private CardPull? Among(RepoHeads repo, CardBranch branch)
+    {
+        if (_shared.Contains(branch.Branch, StringComparer.Ordinal) || string.Equals(branch.Branch, repo.Usual, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var head = repo.Heads.FirstOrDefault(h => WorktreeTrackingRules.IsBranchHead(repo.Repo, h.HeadRepo, h.HeadRef, branch.Repo, branch.Branch));
+        return head is null
+            ? null
+            : Pull(BoardPr.Format(repo.Repo, head.Number), head, CardPull.OfBranch + branch.Branch);
+    }
+
+    private async ValueTask<Result<RepoHeads?>> Read(string slug, CancellationToken cancellationToken)
+    {
+        var none = Results.Success<RepoHeads?>(value: null);
         var profile = await repos.Read(cancellationToken).ConfigureAwait(false);
         if (profile.IsError)
         {
             return profile.Error;
         }
 
-        if (profile.Value.FirstOrDefault(r => string.Equals(r.Repo, branch.Repo, StringComparison.OrdinalIgnoreCase)).Checkout is not { } checkout)
+        if (profile.Value.FirstOrDefault(r => string.Equals(r.Repo, slug, StringComparison.OrdinalIgnoreCase)).Checkout is not { } checkout)
         {
             return none;
         }
@@ -45,41 +103,21 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
             return Unusable(forge.Error) ? none : forge.Error;
         }
 
-        var found = await Open(forge.Value, branch, cancellationToken).ConfigureAwait(false);
-        return found.IsError && Unusable(found.Error) ? none : found;
+        var listed = await List(forge.Value, cancellationToken).ConfigureAwait(false);
+        return listed.IsError && Unusable(listed.Error) ? none : listed;
     }
 
-    private async ValueTask<Result<CardPull?>> Open(PullRepo forge, CardBranch branch, CancellationToken cancellationToken)
+    private async ValueTask<Result<RepoHeads?>> List(PullRepo forge, CancellationToken cancellationToken)
     {
-        var found = await pulls.Find(new FindPull(forge, branch.Branch, Marker: null), cancellationToken).ConfigureAwait(false);
-        if (found.IsError || found.Value is not { } open)
-        {
-            return found.IsError ? found.Error : Results.Success<CardPull?>(value: null);
-        }
-
-        // why after the find: a branch without a pull request costs one forge call, not two
-        var shared = await Shared(forge, branch.Branch, cancellationToken).ConfigureAwait(false);
-        if (shared is not { IsSuccess: true, Value: false })
-        {
-            return shared.IsError ? shared.Error : Results.Success<CardPull?>(value: null);
-        }
-
-        var view = await pulls.Get(open.Link, cancellationToken).ConfigureAwait(false);
-        if (view.IsError)
-        {
-            return view.Error;
-        }
-
         var repo = forge.Owner + "/" + forge.Name;
-        return view.Value.State == PullState.Open && WorktreeTrackingRules.IsBranchHead(repo, view.Value.HeadRepo, view.Value.HeadRef, branch.Repo, branch.Branch)
-            ? new CardPull(BoardPr.Format(repo, open.Number), view.Value.Draft, CardPull.OfBranch + branch.Branch) { Old = view.Value.OpenedAt is not { } at || time.GetUtcNow() - at > _moves }
-            : Results.Success<CardPull?>(value: null);
-    }
+        var heads = await pulls.OpenHeads(forge, cancellationToken).ConfigureAwait(false);
+        if (heads.IsError || heads.Value.Count == 0)
+        {
+            return heads.IsError ? heads.Error : new RepoHeads(repo, Usual: null, heads.Value);
+        }
 
-    private async ValueTask<Result<bool>> Shared(PullRepo forge, string branch, CancellationToken cancellationToken)
-    {
         var usual = await pulls.DefaultBranch(forge, cancellationToken).ConfigureAwait(false);
-        return usual.IsError ? usual.Error : _shared.Contains(branch, StringComparer.Ordinal) || string.Equals(branch, usual.Value, StringComparison.Ordinal);
+        return usual.IsError ? usual.Error : new RepoHeads(repo, usual.Value, heads.Value);
     }
 
     // no forge configured, or one that turns this repo away: not a fault of the sweep, and it would repeat every five minutes

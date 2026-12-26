@@ -49,6 +49,28 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
         Expect.Equal((false, false, false, true), (File.Exists(LaunchSecrets.PathFor(Options.SecretsDirectory, A.FirstLaunchId)), File.Exists(capture), File.Exists(id), File.Exists(other)));
     }
 
+    // why: the session's end deletes the hook's file and so does the next prompt; a later press must still know the conversation exists
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_turn_once_seen_is_still_known_after_its_file_is_gone(bool sessionEnded)
+    {
+        var files = Create();
+        Open(files, A.FirstLaunchId, "p-1");
+        var turn = Seed(LaunchFiles.TurnEndedName(A.FirstLaunchId), KnownInstants.Epoch);
+        if (sessionEnded)
+        {
+            files.Forget(A.FirstLaunchId);
+        }
+        else
+        {
+            _ = files.TurnEndedAt(A.FirstLaunchId);
+            File.Delete(turn);
+        }
+
+        Expect.Equal((true, false, false), (files.HadTurn(A.FirstLaunchId), File.Exists(turn), files.HadTurn(Second)));
+    }
+
     [Fact]
     public void TurnEndedAt_is_when_the_stop_hook_touched_its_file_and_null_without_it()
     {

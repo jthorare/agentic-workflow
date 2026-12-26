@@ -21,6 +21,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
 {
     private readonly ISessionProcesses _processes = processes ?? new OsSessionProcesses();
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _versionBudget = TimeSpan.FromSeconds(15);   // a start waits on 'tmux -V': a slow answer must not read as "not installed"
     private static readonly (int Major, int Minor) _minimum = (3, 2);
 
     /// <inheritdoc/>
@@ -41,8 +42,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         }
 
         var name = new HostRef(HostKind.Tmux, session.Name);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(timeout);   // one deadline over the whole start: the version check and new-session share it
+        using var limit = new CancellationTokenSource(timeout, clock ?? TimeProvider.System);   // one deadline over the whole start: the version check and new-session share it
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {
             return await HostProblem(deadline.Token).ConfigureAwait(false) is { } problem
@@ -161,7 +162,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     {
         try
         {
-            var banner = await Exec(["-V"], socket: false, _callBudget, cancellationToken).ConfigureAwait(false);
+            var banner = await Exec(["-V"], socket: false, _versionBudget, cancellationToken).ConfigureAwait(false);
             var match = VersionPattern.Match(banner.Output);
             if (banner.ExitCode != 0 || !match.Success)
             {

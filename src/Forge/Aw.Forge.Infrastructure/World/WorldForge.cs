@@ -5,6 +5,7 @@ using Aw.Forge.Core.Ports;
 using Aw.Forge.Core.Pulls;
 using Aw.Forge.Core.Refs;
 using Aw.Forge.Infrastructure.Git;
+using Aw.Forge.Infrastructure.Logs;
 using Aw.Kernel;
 using Aw.Redaction;
 
@@ -53,10 +54,10 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => Done(Results.Success(actingLogin));
 
-    public ValueTask<Result<string>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CheckExcerpt>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Read(pull, (_, p) => p.Logs.TryGetValue(check, out var log)
-            ? Results.Success(Excerpt(log))
-            : Results.Failure<string>(ForgeErrors.NotFound.With($"check '{check}' has no log"))));
+            ? Results.Success(LogReader.Of(log, redactor))
+            : Results.Failure<CheckExcerpt>(ForgeErrors.NotFound.With($"check '{check}' has no log"))));
 
     public ValueTask<Result<Delivery>> Reply(ReplyRequest request, CancellationToken cancellationToken)
     {
@@ -77,6 +78,11 @@ internal partial class WorldForge(ForgeKind kind, ForgeHosts hosts, IWorldStore 
                 && (query.Marker is null || ForgeMarker.IsIn(p.Body, query.Marker)))
             .Select(p => new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number))
             .FirstOrDefault()))));
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> ListOpenHeads(ForgeRepo repo, CancellationToken cancellationToken) =>
+        Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state => (IReadOnlyList<OpenHead>)[.. state.Pulls
+            .Where(p => p.Status == PullStatus.Open && Same(p, repo))
+            .Select(p => new OpenHead(new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number), p.HeadRef, p.Fork ? null : $"{p.Owner}/{p.Repo}", p.Draft, p.OpenedAt))]))));
+
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken) =>
         Done(Guard(repo.Host) ?? Count(() => Results.Success(store.Read(state =>
             state.Repos.FirstOrDefault(r => r.Key == repo.Key)?.DefaultBranch ?? "main"))));

@@ -80,6 +80,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/messages/conversations/{id}/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
+        ["POST /sindri/attachments"] = "writes a file under Sindri's home for the owner only and writes no ledger event (KeepAttachmentService.cs)",
         ["POST /sindri/artifacts/attach"] = "posts a forge comment and writes no ledger event (AttachArtifactService.cs)",
         ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
         ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",

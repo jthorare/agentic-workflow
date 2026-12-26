@@ -40,7 +40,7 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return candidates.Error;
         }
 
-        var closed = await ClosedKeys(candidates.Value, cancellationToken).ConfigureAwait(false);
+        var closed = await ClosedCards(candidates.Value, cancellationToken).ConfigureAwait(false);
         if (closed.IsError)
         {
             return closed.Error;
@@ -53,15 +53,15 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
 
     private static string? Key(BoardCardRow card) => string.IsNullOrWhiteSpace(card.IssueKey) ? null : card.IssueKey.Trim();
 
-    private static bool IsClosed(BoardCardRow card, IReadOnlySet<string> closed) => Key(card) is { } key && closed.Contains(key);
+    private static bool IsClosed(BoardCardRow card, IReadOnlySet<BoardCardId> closed) => closed.Contains(card.Id);
 
     // why: a board's last column may have any name, so there only a closed issue says the card is finished
-    private static bool IsFinished(Candidate candidate, IReadOnlySet<string> closed) =>
+    private static bool IsFinished(Candidate candidate, IReadOnlySet<BoardCardId> closed) =>
         BoardDoneColumn.Is(candidate.Card.Column)
         || (IsClosed(candidate.Card, closed) && string.Equals(candidate.Card.Column, BoardDoneColumn.Of(candidate.Board.Columns), StringComparison.OrdinalIgnoreCase));
 
     // where a card goes now and whether it is archived there; null when it stays as it is
-    private static (string Column, bool Archive)? Next(Candidate candidate, IReadOnlySet<string> closed, IReadOnlySet<BoardCardId> rested)
+    private static (string Column, bool Archive)? Next(Candidate candidate, IReadOnlySet<BoardCardId> closed, IReadOnlySet<BoardCardId> rested)
     {
         var (card, board) = candidate;
         var done = BoardDoneColumn.Of(board.Columns);
@@ -89,23 +89,28 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             .ToList();
     }
 
-    private async ValueTask<Result<IReadOnlySet<string>>> ClosedKeys(List<Candidate> candidates, CancellationToken cancellationToken)
+    // the cards whose issue is closed. Asked one repo at a time: '#5' of one repo says nothing about '#5' of another
+    private async ValueTask<Result<IReadOnlySet<BoardCardId>>> ClosedCards(List<Candidate> candidates, CancellationToken cancellationToken)
     {
+        var found = new HashSet<BoardCardId>();
         // why: a card in Done is finished whatever its issue says, so the tracker is asked only about the others
-        List<BoardIssueRef> refs =
-        [
-            .. candidates
-                .Where(static c => !BoardDoneColumn.Is(c.Card.Column))
-                .Select(static c => Key(c.Card) is { } key ? new BoardIssueRef(key, c.Board.Repo) : null)
-                .OfType<BoardIssueRef>()
-                .Distinct(),
-        ];
-        return refs.Count == 0
-            ? Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal))
-            : await issues.Closed(refs, cancellationToken).ConfigureAwait(false);
+        foreach (var repo in candidates.Where(static c => !BoardDoneColumn.Is(c.Card.Column) && Key(c.Card) is not null).GroupBy(static c => c.Board.Repo, StringComparer.OrdinalIgnoreCase))
+        {
+            // why: the group holds only cards that have a key
+            var closed = await issues.Closed([.. repo.Select(static c => new BoardIssueRef(Key(c.Card)!, c.Board.Repo)).Distinct()], cancellationToken).ConfigureAwait(false);
+            if (closed.IsError)
+            {
+                return closed.Error;
+            }
+
+            // why: the same cards, so each still has its key
+            found.UnionWith(repo.Where(c => closed.Value.Contains(Key(c.Card)!)).Select(static c => c.Card.Id));
+        }
+
+        return found;
     }
 
-    private async ValueTask<Result<int>> Clear(List<Candidate> candidates, IReadOnlySet<string> closed, IReadOnlySet<BoardCardId> rested, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> Clear(List<Candidate> candidates, IReadOnlySet<BoardCardId> closed, IReadOnlySet<BoardCardId> rested, CancellationToken cancellationToken)
     {
         var cleared = 0;
         foreach (var candidate in candidates)

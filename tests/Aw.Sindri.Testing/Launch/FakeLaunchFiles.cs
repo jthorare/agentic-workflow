@@ -15,6 +15,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
+    private readonly HashSet<LaunchId> _hadTurn = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _reminded = [];
@@ -66,6 +67,9 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <summary>Gives the launch a session home and nothing else (no capture rule or id file), as a live Seatbelt launch has before its first report.</summary>
     /// <param name="launch">The launch.</param>
     public void OpenSessionHome(LaunchId launch) => _homes.Add(launch);
+
+    /// <inheritdoc/>
+    public bool HadTurn(LaunchId launch) => _hadTurn.Contains(launch) || _turns.ContainsKey(launch) || _failed.ContainsKey(launch);
 
     /// <summary>Says <paramref name="launch"/>'s turn ended at <paramref name="at"/> (the Stop hook touched its file).</summary>
     /// <param name="launch">The launch.</param>
@@ -246,6 +250,11 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <inheritdoc/>
     public void Forget(LaunchId launch)
     {
+        if (HadTurn(launch))
+        {
+            _ = _hadTurn.Add(launch);
+        }
+
         _ = _open.Remove(launch);
         _ = _turns.Remove(launch);
         _ = _failed.Remove(launch);

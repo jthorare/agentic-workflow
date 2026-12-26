@@ -720,3 +720,9 @@ Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void
+Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Unknown = 0 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput

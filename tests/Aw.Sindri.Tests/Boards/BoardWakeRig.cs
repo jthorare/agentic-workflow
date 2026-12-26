@@ -194,7 +194,7 @@ internal sealed class BoardWakeRig : IDisposable
     {
         internal bool TakesInput { get; set; } = true;
 
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TakesInput);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TakesInput ? TerminalInput.Ready : TerminalInput.Unknown);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => throw new NotSupportedException();
     }

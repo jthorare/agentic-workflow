@@ -96,6 +96,22 @@ public sealed class BoardCardRailTests
     });
 
     [Theory]
+    [InlineData(RawInputModifiers.Control)]
+    [InlineData(RawInputModifiers.Control | RawInputModifiers.Shift)]
+    public Task A_paste_after_the_agent_ended_says_that_no_agent_runs(RawInputModifiers keys) => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _ = panel.ChatTerminal.Focus(NavigationMethod.Tab);
+        var sent = _connector.Sent.Count;
+
+        window.KeyPressQwerty(PhysicalKey.V, keys);
+        Settle(window);
+
+        Assert.Equal(Labels.TerminalFileNoAgent, hub.DetailTerminal.AttachLine);
+        Assert.Equal((0, sent), (_connector.Kept.Count, _connector.Sent.Count));
+    });
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task Resume_attaches_the_rail_to_the_same_conversation(bool byEnter) => OnRail(Running, frame: null, async (hub, panel, window) =>

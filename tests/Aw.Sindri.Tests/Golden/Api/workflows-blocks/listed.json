@@ -477,6 +477,59 @@
           }
         },
         {
+          "type": "pr_failed_checks",
+          "title": "Failed checks of a PR",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "pull",
+              "type": "text",
+              "required": true,
+              "caption": "Pull request",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "result": "object"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "pull": "{{trigger.payload.pull}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Failed checks of a pull request",
+            "concurrency": "unlimited",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {
+                  "inputs": {
+                    "pull": "string"
+                  }
+                }
+              },
+              {
+                "id": "failed",
+                "type": "pr_failed_checks",
+                "config": {
+                  "pull": "{{trigger.payload.pull}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "failed"
+              }
+            ],
+            "result": "failed"
+          }
+        },
+        {
           "type": "http",
           "title": "HTTP request",
           "isTrigger": false,

@@ -324,12 +324,29 @@ public sealed class SessionWrapTests : IDisposable
         _calls.Refuse = SindriErrors.NotRunning.With("no Sindri answers (fixture)");
         var run = Command().Run(Args, TestContext.Current.CancellationToken);
         await Until(() => _children.Child is not null);
+        var from = _clock.GetUtcNow();
         _children.Child!.Exit(7);
 
-        var finishing = Run(LaunchRules.Lease + TimeSpan.FromMinutes(1));
+        // why: first in one-second steps, over the three tries of the exit call, until the wrap says that it waits
+        var limit = TimeProvider.System.GetTimestamp();
+        while (!_errors.ToString().Contains("waiting up to", StringComparison.Ordinal))
+        {
+            Assert.True(TimeProvider.System.GetElapsedTime(limit) < _deadline, "the wrap never said that it waits");
+            await Run(TimeSpan.FromSeconds(1));
+        }
+
+        var pingsAtExit = _calls.Pings;
+
+        // why: 30 minutes of one-second steps cost 1800 real pauses, so the clock moves from retry to retry. Only the 5 s retry timers: each ping also arms its own 30 s limit,
+        // and a clock that jumped to that would leave a sixth of the retries.
+        var finishing = _clock.RunUntil(run, TimeSpan.FromSeconds(5), LaunchRules.Lease + TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
         var code = await run.WaitAsync(_deadline, TimeProvider.System, TestContext.Current.CancellationToken);
         await finishing;
 
+        Assert.True(_clock.GetUtcNow() - from >= LaunchRules.Lease);
+        Assert.True(_calls.Pings - pingsAtExit >= 360, "it kept asking every 5 s for the whole lease");
+        Expect.Equal(3, _calls.Exits.Count);   // the three tries before the wait; no Sindri, so none during it
+        Assert.DoesNotContain("the agent is ended", _errors.ToString(), StringComparison.Ordinal);
         Expect.Equal(7, code);   // no Sindri came back in 30 minutes: the wrap ends, and the next start calls the launch lost
     }
 }

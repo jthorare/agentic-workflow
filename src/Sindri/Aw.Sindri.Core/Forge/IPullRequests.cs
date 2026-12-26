@@ -17,12 +17,12 @@ public interface IPullRequests
     /// <returns>The pull request, or the error.</returns>
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken);
 
-    /// <summary>Reads the tail of one check's log, capped and scrubbed by the forge port. The text is untrusted.</summary>
+    /// <summary>Reads the lines of one check's log that explain its failure, capped and scrubbed by the forge port. The text is untrusted.</summary>
     /// <param name="link">The pull request's link.</param>
     /// <param name="check">The check's name, as <see cref="PullChecks.Failing"/> lists it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The excerpt, or the error.</returns>
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken);
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken);
 
     /// <summary>Pushes a workspace commit to the pull request's head branch, with a lease on the tip the caller saw. Never rebases, never forces past the lease, never pushes to a fork.</summary>
     /// <param name="push">The push.</param>
@@ -80,6 +80,12 @@ public interface IPullRequests
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The pull request, a success with null when there is none, or the error.</returns>
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken);
+
+    /// <summary>Lists a repository's open pull requests with their head branches, so a caller with many branches asks once.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The open pull requests.</returns>
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken);
 
     /// <summary>Opens a pull request. The head branch must already be on the remote at the head sha. A marker is added to the body, so Find can recognise the pull request later.</summary>
     /// <param name="request">The pull request to open.</param>

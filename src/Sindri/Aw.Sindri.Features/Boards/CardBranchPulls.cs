@@ -33,11 +33,12 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         var shownNow = 0;
         var away = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var read = new Dictionary<string, Result<RepoHeads?>>(StringComparer.OrdinalIgnoreCase);
         Error? failed = null;
         foreach (var (card, repo) in waiting.Value)
         {
             // why the next card after an error: one repo's forge must not keep every other card without its pull request
-            var got = await One(card, repo, away, cancellationToken).ConfigureAwait(false);
+            var got = await One(card, repo, away, read, cancellationToken).ConfigureAwait(false);
             failed ??= got.IsError ? got.Error : null;
             shownNow += got is { IsSuccess: true, Value: true } ? 1 : 0;
         }
@@ -75,29 +76,56 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
     private static bool BeforeReview(string column, IReadOnlyList<string> columns) =>
         columns.TakeWhile(static c => !string.Equals(c, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
 
-    // the branches to ask about: all of them for a card without a pull request, else only the one whose link still owes a move
-    private async ValueTask<Result<IReadOnlyList<CardBranch>>> Asked(BoardCardRow card, string? boardRepo, CancellationToken cancellationToken)
+    // a card that shows a pull request and still owes a move: that one, looked up by its number
+    private async ValueTask<Result<bool>> Again(BoardCardRow card, string pr, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
-        if (card.PrimaryPr is not { } pr)
-        {
-            return await branches.Of(card, boardRepo, cancellationToken).ConfigureAwait(false);
-        }
-
         var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
         {
             return history.Error;
         }
 
-        var from = CardPullShown.Owed(history.Value, pr);
-        return Results.Success<IReadOnlyList<CardBranch>>(from is not null && from.StartsWith(CardPull.OfBranch, StringComparison.Ordinal) && BoardPr.TryParse(pr, out var repo, out _)
-            ? [new CardBranch(repo, from[CardPull.OfBranch.Length..])]
-            : []);
+        // why only Sindri's own links: a pull request that a person linked does not move the card
+        if (CardPullShown.Owed(history.Value, pr) is not { } from || !CardPull.BySindri(from) || !BoardPr.TryParse(pr, out var repo, out _) || away.Contains(repo))
+        {
+            return false;
+        }
+
+        var bound = await Bound(from, cancellationToken).ConfigureAwait(false);
+        if (bound is not { IsSuccess: true, Value: false })
+        {
+            return bound.IsError ? bound.Error : false;
+        }
+
+        var found = await finder.Shown(pr, from, read, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return Away(repo, found.Error, away);
+        }
+
+        return found.Value is { } pull && await Offer(card.Id, pull, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, CancellationToken cancellationToken)
+    // why: a run that a column's binding started only links; the binding decides where its card goes. A run that can't be read counts as one
+    private async ValueTask<Result<bool>> Bound(string from, CancellationToken cancellationToken)
     {
-        var named = await Asked(card, boardRepo, cancellationToken).ConfigureAwait(false);
+        if (!from.StartsWith(CardPull.OfRun, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var run = await views.Get<WorkflowRunRow>(ViewNames.WorkflowRuns, from[CardPull.OfRun.Length..], cancellationToken).ConfigureAwait(false);
+        return run.IsError ? run.Error : run.Value is not { } started || BoardRunTrigger.Parse(started.Trigger) is not null;
+    }
+
+    private async ValueTask<Result<bool>> One(BoardCardRow card, string? boardRepo, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        if (card.PrimaryPr is { } shownPr)
+        {
+            return await Again(card, shownPr, away, read, cancellationToken).ConfigureAwait(false);
+        }
+
+        var named = await branches.Of(card, boardRepo, cancellationToken).ConfigureAwait(false);
         if (named.IsError)
         {
             return named.Error;
@@ -105,17 +133,15 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         foreach (var branch in named.Value.Where(b => !away.Contains(b.Repo) && (boardRepo is null || string.Equals(b.Repo, boardRepo, StringComparison.OrdinalIgnoreCase))))
         {
-            var found = await finder.Of(branch, cancellationToken).ConfigureAwait(false);
+            var found = await finder.Of(branch, read, cancellationToken).ConfigureAwait(false);
             if (found.IsError)
             {
-                if (!TurnsAway(found.Error))
+                var gone = Away(branch.Repo, found.Error, away);
+                if (gone.IsError)
                 {
-                    return found.Error;
+                    return gone;
                 }
 
-                // why once a pass: its other branches get the same answer
-                _ = away.Add(branch.Repo);
-                TurnedAway(log, branch.Repo, found.Error.Code);
                 continue;
             }
 
@@ -125,6 +151,19 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
             }
         }
 
+        return false;
+    }
+
+    // a repo that turns Sindri away is said once a pass, not an error: its other branches get the same answer
+    private Result<bool> Away(string repo, Error error, HashSet<string> away)
+    {
+        if (!TurnsAway(error))
+        {
+            return error;
+        }
+
+        _ = away.Add(repo);
+        TurnedAway(log, repo, error.Code);
         return false;
     }
 

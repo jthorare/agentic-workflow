@@ -155,6 +155,7 @@ internal sealed partial class TerminalViewViewModel
     /// <returns>Sent now, queued until `ready`, or dropped.</returns>
     public TerminalKeyFate SendKey(string key)
     {
+        ForgetAttachLine();
         switch (State)
         {
             case TerminalState.Attached or TerminalState.Starting:

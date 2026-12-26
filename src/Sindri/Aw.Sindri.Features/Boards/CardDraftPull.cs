@@ -31,7 +31,7 @@ internal sealed partial class CardDraftPull(IDraftPullPort pulls, IWorkflowRunSt
         {
             var run = await runs.Get(ask.Run, cancellationToken).ConfigureAwait(false);
             var bound = run is { IsSuccess: true, Value: { } started } && BoardRunTrigger.Parse(started.Trigger) is not null;
-            var pull = new CardPull(NameOf(made.Value), Draft: true, "run " + ask.Run.Value) { Run = ask.Run, Moves = !bound };
+            var pull = new CardPull(NameOf(made.Value), Draft: true, CardPull.OfRun + ask.Run.Value) { Run = ask.Run, Moves = !bound };
             var done = run.IsError ? run.Error : await gate.Automated(ask.Card, (card, ct) => shown.Show(card, pull, ct), cancellationToken).ConfigureAwait(false);
             if (done.IsError)
             {
