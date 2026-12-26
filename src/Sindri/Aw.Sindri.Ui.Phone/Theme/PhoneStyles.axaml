@@ -252,5 +252,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
   </Style>
+  <!-- The scroll bar lies over the box's right edge, so the words of a box that wraps keep clear of its 16 points. The room is always kept: a
+       bar that took its place only when needed would wrap the words anew after the cursor had been put in view. A one-line box has no such bar. -->
+  <Style Selector="TextBox.phone[TextWrapping=Wrap] /template/ ScrollViewer#PART_ScrollViewer">
+    <Setter Property="Padding" Value="0,0,16,0" />
+  </Style>
   <StyleInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneButtons.axaml" />
 </Styles>
