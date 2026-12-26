@@ -23,8 +23,8 @@ internal static class WallFixtures
 
     /// <summary>A card's terminal, over the tabs.</summary>
     /// <param name="title">The card's title.</param>
-#pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     /// <param name="columns">How wide the computer's window is.</param>
+#pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     internal static PhonePage Sheet(string title, int columns = 40) => new(
         title, new TerminalSheet(() => new PhoneTerminal(new CannedTerminals(older: false, columns), static () => new Uri("http://127.0.0.1:7415"), new WallTarget("claude-code", "api"))), static () => new TerminalSheetView());
 #pragma warning restore CA2000

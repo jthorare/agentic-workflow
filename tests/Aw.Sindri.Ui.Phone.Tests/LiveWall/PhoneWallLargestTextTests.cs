@@ -8,7 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Tests.Views;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -60,13 +60,13 @@ public sealed class PhoneWallLargestTextTests
     {
         var (window, _) = await Open("8d-card-terminal");
         var button = Assert.Single(Buttons(window, "Type"));
-        Assert.DoesNotContain("Hide keyboard", Read(button));
+        Assert.DoesNotContain("Hide keyboard", Read(button), StringComparer.Ordinal);
 
         _ = window.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Hide keyboard", AutomationProperties.GetName(button));
-        Assert.DoesNotContain("Type", Read(button));
+        Assert.DoesNotContain("Type", Read(button), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -78,7 +78,7 @@ public sealed class PhoneWallLargestTextTests
         var scroll = pane.FindAncestorOfType<ScrollViewer>()!;
 
         Assert.Equal(11, pane.TerminalFontSize);
-        Assert.True(scroll.Extent.Width > scroll.Viewport.Width, $"{scroll.Extent.Width} in {scroll.Viewport.Width}");
+        Assert.True(scroll.Extent.Width > scroll.Viewport.Width, string.Create(CultureInfo.InvariantCulture, $"{scroll.Extent.Width} in {scroll.Viewport.Width}"));
         FrameFile.Save(window, "phone-eighty-columns");
         window.Close();
     });
