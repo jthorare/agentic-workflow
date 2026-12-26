@@ -14,6 +14,11 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
     /// <summary>The block's type name.</summary>
     public const string TypeName = "pr_failed_checks";
 
+    /// <summary>The most failed checks whose logs are read; 'more' counts the rest.</summary>
+    private const int MaxChecks = 10;
+
+    private const string NoLog = "no log: it is gone, or the check wrote none";
+
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal) { ["result"] = "object" });
 
     /// <inheritdoc />
@@ -45,5 +50,70 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken) => throw new NotSupportedException($"{pulls}");
+    public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (ConfigValues.Text(context.Config["pull"]) is not { Length: > 0 } pull)
+        {
+            return SindriErrors.GraphBlockFailed.With("pr_failed_checks needs a 'pull': owner/name#42 or the pull request's link");
+        }
+
+        var link = PrWaitBlock.LinkOf(pull);
+        var read = await pulls.Get(link, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        var report = await Report(read.Value, cancellationToken).ConfigureAwait(false);
+        return report.IsError ? report.Error : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["result"] = report.Value });
+    }
+
+    private async ValueTask<Result<JsonObject>> Report(PullView view, CancellationToken cancellationToken)
+    {
+        var failing = view.Checks.Failing.Distinct(StringComparer.Ordinal).ToList();
+        var failed = new JsonArray();
+        foreach (var check in failing.Take(MaxChecks))
+        {
+            var one = await One(view.Link, check, cancellationToken).ConfigureAwait(false);
+            if (one.IsError)
+            {
+                return one.Error;
+            }
+
+            failed.Add((JsonNode)one.Value);
+        }
+
+        // why: the logs are read by check name on whatever the head is by then, so a push meanwhile has to be said
+        var again = failed.Count == 0 ? view : await pulls.Get(view.Link, cancellationToken).ConfigureAwait(false);
+        return again.IsError
+            ? again.Error
+            : new JsonObject
+            {
+                ["pull"] = view.Link,
+                ["head"] = view.HeadSha,
+                ["moved"] = !string.Equals(again.Value.HeadSha, view.HeadSha, StringComparison.Ordinal),
+                ["checks"] = view.Checks.State.ToString().ToLowerInvariant(),
+                ["pending"] = view.Checks.Pending,
+                ["more"] = Math.Max(0, failing.Count - MaxChecks),
+                ["failed"] = failed,
+            };
+    }
+
+    private async ValueTask<Result<JsonObject>> One(string link, string check, CancellationToken cancellationToken)
+    {
+        var log = await pulls.CheckLog(link, check, cancellationToken).ConfigureAwait(false);
+        if (log.IsError)
+        {
+            return log.Error.Code == SindriErrors.ForgeNotFound.Code ? Check(check, string.Empty, cut: false, NoLog)
+                : log.Error.Code == SindriErrors.ForgeRepoRefused.Code ? Check(check, string.Empty, cut: false, "the forge refuses to give this log to Sindri's token")
+                : log.Error;
+        }
+
+        var (lines, cut) = FailureLines.Pick(log.Value);
+        return Check(check, lines, cut, lines.Length == 0 ? NoLog : null);
+    }
+
+    private static JsonObject Check(string check, string lines, bool cut, string? note) =>
+        new() { ["check"] = check, ["lines"] = lines, ["cut"] = cut, ["note"] = note };
 }
