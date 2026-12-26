@@ -33388,7 +33388,6 @@ Aw.Sindri.Core.Forge.IBranchTips.Current(string! checkout, System.Threading.Canc
 Aw.Sindri.Core.Forge.PullView.OpenedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Forge.PullView.OpenedAt.init -> void
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOld = "pull-request-old" -> string!
-Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
 static readonly Aw.Sindri.Core.SindriErrors.GraphRequestIdReused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GraphInputsRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GraphRunBusy -> Aw.Kernel.ErrorDefinition!
