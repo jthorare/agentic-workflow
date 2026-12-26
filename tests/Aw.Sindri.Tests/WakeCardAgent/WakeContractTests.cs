@@ -31,6 +31,15 @@ public sealed class WakeContractTests
         Assert.Equal(["board_card_get"], brief.Tools);
     }
 
+    // Issue 6836: "gh pr create --body" never shows the template, so the agent has to be told to look for one, in any repository.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Plain_brief_asks_for_the_repositorys_pull_request_template()
+    {
+        var brief = (await new DefaultCardMateBrief(new OneCard("A card")).For(_card, new CardWakeCause("owner", EventKey: null, "go"), Token)).Value;
+
+        Assert.Contains("If the repository has a pull request template, fill it in, every heading.", brief.Instructions, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Plain_brief_refuses_a_card_that_is_not_there()
     {

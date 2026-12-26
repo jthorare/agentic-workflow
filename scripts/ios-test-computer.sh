@@ -247,18 +247,24 @@ if [ -t 0 ]; then
     transcript="\$home/.claude/projects/stand-in/\$id.jsonl"
   fi
   : >> "\$transcript"
-  for event in SessionStart UserPromptSubmit; do
-    printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$event" "\$PWD" "\$transcript" |
+  report() {
+    printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$1" "\$PWD" "\$transcript" |
       HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
-  done
+  }
+  # It answers nothing on its own, so it stops at once and waits for a line. Without a stop, the Mate reads "Working..." for ever.
+  report SessionStart; report UserPromptSubmit; report Stop
+else
+  report() { :; }
 fi
 echo "stand-in $p: type a line"
 # For claude in a terminal, read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
 edit=""
 [ $p != claude ] || [ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
 while IFS= read -r \$edit line; do
+  [ -z "\$line" ] || report UserPromptSubmit
   [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
     $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
+  [ -z "\$line" ] || report Stop
   echo "stand-in $p got: \$line"
 done
 STUB

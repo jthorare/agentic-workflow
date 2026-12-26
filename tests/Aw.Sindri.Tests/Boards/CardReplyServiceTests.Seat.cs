@@ -72,6 +72,28 @@ public sealed partial class CardReplyServiceTests
         Assert.True(typo.IsError);
     }
 
+    [Theory]
+    [InlineData(TerminalInput.Ended, "The agent has ended, but Sindri has not recorded that yet. Wait a moment, then look at the card again.")]
+    [InlineData(TerminalInput.Missing, "The agent has ended, but Sindri has not recorded that yet. Wait a moment, then look at the card again.")]
+    [InlineData(TerminalInput.Scrolled, "The agent's terminal is scrolled up in another window. Press q in that window to go back to the live screen.")]
+    [InlineData(TerminalInput.Unknown, "Sindri can't read the agent's terminal now. Try again in a moment.")]
+    public async Task A_terminal_that_takes_no_line_gives_one_cause_and_what_to_do(TerminalInput now, string says)
+    {
+        var w = await World.Start(_home.Path);
+        w.Terminal.Now = now;
+
+        var seat = (await Seat(w)).Value;
+
+        // why: the card shows the two one after the other, so a second advice would contradict the first
+        Assert.Equal(("paused", "SND-WAKE-001", says, string.Empty), (seat.State, seat.Refusal!.Code, seat.Refusal.Detail, seat.Refusal.Fix));
+    }
+
+    [Theory]
+    [InlineData("tmux -L sindri-launch attach -t =a", "The agent has ended")]
+    [InlineData("xdg-open t3://thread", "This agent runs in another app")]
+    public void A_missing_session_is_an_ended_agent_only_when_it_ran_in_tmux(string attach, string starts) =>
+        Assert.StartsWith(starts, TerminalInputWords.Of(TerminalInput.Missing, attach.Split(' ')), StringComparison.Ordinal);
+
     private static async Task<Result<CardAgentSeat>> Seat(World w, bool live = true) =>
         await new GetCardAgentService(new OneCard(), Seats(w, live)).Handle(new GetCardAgentRequest(_card.Value), Token);
 
