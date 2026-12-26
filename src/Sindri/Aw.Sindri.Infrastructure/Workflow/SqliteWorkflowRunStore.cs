@@ -15,10 +15,9 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <param name="clock">The clock the end times come from.</param>
 internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, TimeProvider clock) : IWorkflowRunStore
 {
-    public ValueTask<Result<WorkflowRun?>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) =>
-        RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, empty: null,
-            async (session, token) => (await RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectByRequest, c => c.Bind("$request", requestId.Value)), WorkflowRunMapper.Instance, token).ConfigureAwait(false))
-                .Map(static rows => rows.Count == 0 ? null : rows[0]), cancellationToken);
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, empty: [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectByRequest, c => c.Bind("$request", requestId.Value)), WorkflowRunMapper.Instance, token), cancellationToken);
 
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken)
     {

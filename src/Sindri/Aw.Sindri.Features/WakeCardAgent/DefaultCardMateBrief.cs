@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Instructions;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
-/// <summary>The plain brief until the work team's own: the Mate reads the card and its pull request and writes nothing. The card's title stays out of the instructions, since it is untrusted text.</summary>
+/// <summary>The plain brief until the work team's own: the Mate reads the card and its pull request and may change, push and open a pull request in its worktree. The card's title stays out of the instructions, since it is untrusted text.</summary>
 internal sealed class DefaultCardMateBrief(IBoardCards cards, IStandingInstructions? standing = null) : ICardMateBrief
 {
     private static readonly string[] _tools = ["board_card_get"];
@@ -32,7 +32,7 @@ internal sealed class DefaultCardMateBrief(IBoardCards cards, IStandingInstructi
         }
 
         return new CardMateBrief(
-            texts.Value.Appended($"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request. Write nothing: no file change, commit, push or comment."),
-            cause.Text, _tools, Worktree: null, AllowPush: false, Provider: null, Model: null);
+            texts.Value.Appended($"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request if it has one. Work in this worktree: you may edit, commit, push and open a pull request. Push your branch under its own name. Never remove this card."),
+            cause.Text, _tools, Worktree: null, AllowPush: true, Provider: null, Model: null);
     }
 }

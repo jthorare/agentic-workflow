@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 internal static class MateCardFolds
 {
     // the reasons with no text of their own that are still known words
-    private static readonly string[] _quietReasons = [BoardAutoMoveReasons.AutoMoveOff, BoardAutoMoveReasons.CardGone, BoardAutoMoveReasons.AlreadyThere];
+    private static readonly string[] _quietReasons = [BoardAutoMoveReasons.AutoMoveOff, BoardAutoMoveReasons.PullRequestOpen, BoardAutoMoveReasons.PullRequestOld, BoardAutoMoveReasons.CardGone, BoardAutoMoveReasons.AlreadyThere];
 
     // why: a card holds every pull request it was added with, bound to or linked to, a replaced one too, as its history shows (BoardCardHistoryRow.IsHold)
     internal static Error? Added(MateScanFold fold) => fold.With<BoardCardAdded>(static (p, f) =>

@@ -730,3 +730,34 @@ static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator !=(Aw.Sindri.Core.
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator ==(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core.Projects.ProjectAttachedRow? project, Aw.Sindri.Core.Projects.ProjectEdit! edit) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.CardAgentSeat.Session.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Session.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.Brief.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.Brief.init -> void
+static Aw.Sindri.Core.Launch.LaunchFolders.Branch(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Boards.ICardLiveAgent.Unstarted(Aw.Sindri.Core.Boards.CardWake! wake, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.ICardLiveAgent.Carried(Aw.Sindri.Core.Boards.CardWake! wake, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Events.ItemOpenRequested.Carries.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Events.ItemOpenRequested.Carries.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.<Clone>$() -> Aw.Sindri.Core.Events.ItemOpenRequestedPublic!
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.ChosenBy.get -> string!
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.ChosenBy.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out Aw.Sindri.Core.Launch.LaunchMode Mode, out Aw.Sindri.Core.Launch.AgentId Target, out string! ChosenBy) -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Equals(Aw.Sindri.Core.Events.ItemOpenRequestedPublic? other) -> bool
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Item.get -> Aw.Sindri.Core.Ids.ItemId
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Item.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.ItemOpenRequestedPublic(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, Aw.Sindri.Core.Launch.LaunchMode Mode, Aw.Sindri.Core.Launch.AgentId Target, string! ChosenBy) -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Launch.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Mode.get -> Aw.Sindri.Core.Launch.LaunchMode
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Mode.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Resumes.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Target.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Target.init -> void
+override Aw.Sindri.Core.Events.ItemOpenRequestedPublic.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.ItemOpenRequestedPublic.GetHashCode() -> int
+override Aw.Sindri.Core.Events.ItemOpenRequestedPublic.ToString() -> string!
+static Aw.Sindri.Core.Events.ItemOpenRequestedPublic.operator !=(Aw.Sindri.Core.Events.ItemOpenRequestedPublic? left, Aw.Sindri.Core.Events.ItemOpenRequestedPublic? right) -> bool
+static Aw.Sindri.Core.Events.ItemOpenRequestedPublic.operator ==(Aw.Sindri.Core.Events.ItemOpenRequestedPublic? left, Aw.Sindri.Core.Events.ItemOpenRequestedPublic? right) -> bool

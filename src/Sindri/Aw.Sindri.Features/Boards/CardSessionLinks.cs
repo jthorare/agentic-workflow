@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
@@ -19,6 +20,21 @@ internal static class CardSessionLinks
 
     /// <summary>Whether an actor is Sindri itself, such as a workflow.</summary>
     internal static bool ByService(string actor) => actor.StartsWith("service:", StringComparison.Ordinal);
+
+    /// <summary>A launch's session as a card links it and the terminal route takes it.</summary>
+    internal static string RefOf(LaunchId launch) => "claude-code/" + LaunchSessionName.For(launch);
+
+    /// <summary>The ids of the sessions the card links.</summary>
+    internal static HashSet<string> Of(BoardCardDetail card) =>
+        card.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
+            .Select(static l => Id(l.Reference)).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The launches the links name, and every launch that continues one of their conversations.</summary>
+    internal static IReadOnlyList<LaunchRow> Follow(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
+    {
+        var conversations = launches.Where(l => Names(l, ids)).Select(static l => l.ResumableId?.Value).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return [.. launches.Where(l => Names(l, ids) || (l.ResumableId is { } session && conversations.Contains(session.Value)))];
+    }
 
     internal static bool Names(LaunchRow launch, HashSet<string> ids) => LaunchReference.Names(launch, ids);
 }

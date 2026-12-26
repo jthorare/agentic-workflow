@@ -36,6 +36,7 @@ public sealed class WorkflowCallToolTests : IDisposable
     private readonly Starter _starter;
     private readonly Waits _waits;
     private readonly SequentialIdGenerator _ids = new();
+    private readonly NoLaunches _launches = new();
     private readonly AsyncLocalCallerContextAccessor _callers;
     private readonly ServiceProvider _services;
 
@@ -207,6 +208,71 @@ public sealed class WorkflowCallToolTests : IDisposable
         Assert.Contains("person", answer["asks"]!["answeredBy"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_repeat_while_a_question_is_open_waits_for_the_run_to_move_before_it_answers_asks_again()
+    {
+        await Create(Spec());
+        _waits.Asks = Question;
+        _ = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+        _waits.Asked.Clear();
+
+        var again = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }), ("waitSeconds", 30));
+
+        Assert.Equal("asks", Text(again, "status"));
+        Assert.Contains(_waits.Asked, static w => w.After == 7 && w.TimeoutSeconds == 30);
+    }
+
+    [Fact]
+    public async Task A_repeat_answers_how_the_run_ended_when_the_question_is_answered_during_the_wait()
+    {
+        await Create(Spec());
+        _waits.Asks = Question;
+        _ = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+        _waits.Moves = (WorkflowRunStatus.Succeeded, "{\"sum\":{\"total\":3}}", null);
+
+        var again = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+
+        Assert.Equal("succeeded", Text(again, "status"));
+    }
+
+    [Theory]
+    [InlineData("session:launch:LCH-0000000000000000000000000000000a", "session:launch:LCH-0000000000000000000000000000000b")]
+    [InlineData("session:mcp", "session:http")]
+    public async Task Another_session_with_the_same_id_and_inputs_gets_its_own_run(string first, string second)
+    {
+        await Create(Spec(concurrency: "unlimited"));
+
+        var mine = await As(first, repo: null, ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+        var theirs = await As(second, repo: null, ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 9, b = 2 }));
+
+        Assert.NotEqual(Text(mine, "run"), Text(theirs, "run"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sessions_of_two_repositories_with_the_same_id_get_their_own_runs()
+    {
+        await Create(Spec(concurrency: "unlimited"));
+
+        var mine = await As("session:mcp", "one", ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+        var theirs = await As("session:mcp", "two", ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+
+        Assert.NotEqual(Text(mine, "run"), Text(theirs, "run"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_resume_of_the_same_conversation_finds_its_run_again()
+    {
+        await Create(Spec(concurrency: "unlimited"));
+        _launches.Conversations["LCH-0000000000000000000000000000000a"] = "claude-code/c1";
+        _launches.Conversations["LCH-0000000000000000000000000000000b"] = "claude-code/c1";
+
+        var before = await As("session:launch:LCH-0000000000000000000000000000000a", repo: null, ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+        var after = await As("session:launch:LCH-0000000000000000000000000000000b", repo: null, ("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+
+        Assert.Equal(Text(before, "run"), Text(after, "run"));
+        _ = Assert.Single(_starter.Requests);
+    }
+
     [Theory]
     [InlineData("workflow")]
     [InlineData("requestId")]
@@ -233,9 +299,15 @@ public sealed class WorkflowCallToolTests : IDisposable
 
     private Task<JsonNode> Call(params (string Name, object Value)[] pairs) => Call(_services, pairs);
 
-    private async Task<JsonNode> Call(ServiceProvider services, params (string Name, object Value)[] pairs)
+    private Task<JsonNode> Call(ServiceProvider services, params (string Name, object Value)[] pairs) => Call(services, "session:s1", repo: null, pairs);
+
+    private Task<JsonNode> As(string actor, string? repo, params (string Name, object Value)[] pairs) => Call(_services, actor, repo, pairs);
+
+    private async Task<JsonNode> Call(ServiceProvider services, string actor, string? repo, (string Name, object Value)[] pairs)
     {
-        using var caller = _callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
+        var launch = actor.StartsWith("session:launch:", StringComparison.Ordinal) ? LaunchId.From(actor["session:launch:".Length..]) : (LaunchId?)null;
+        var scope = repo is null ? (RepoName?)null : RepoName.From(repo);
+        using var caller = _callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, actor, _ids.New<CommandId>(), _ids.New<CorrelationId>(), scope, launch));
         var result = await WorkflowCallTool.Call(services, Arguments(pairs), Token);
         return JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
     }
@@ -243,7 +315,7 @@ public sealed class WorkflowCallToolTests : IDisposable
     // a new one stands for Sindri after a restart: new services over the same stores
     private ServiceProvider Build() => new ServiceCollection().AddSingleton(SindriJson.CreateOptions())
         .AddSingleton<ICallerContextAccessor>(_callers)
-        .AddSingleton<IService<RunWorkflowRequest, RunWorkflowResponse>>(new RunWorkflowService(_workflows, _runs, _starter, new NoLaunches(), _callers, _clock, new FixtureChecker()))
+        .AddSingleton<IService<RunWorkflowRequest, RunWorkflowResponse>>(new RunWorkflowService(_workflows, _runs, _starter, _launches, _callers, _clock, new FixtureChecker()))
         .AddSingleton<IService<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse>>(_waits)
         .BuildServiceProvider();
 
@@ -255,6 +327,14 @@ public sealed class WorkflowCallToolTests : IDisposable
 
     private sealed class NoLaunches : IGraphLaunchRuns
     {
+        public Dictionary<string, string> Conversations { get; } = new(StringComparer.Ordinal);
+
+        public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(Results.Success(Conversations.GetValueOrDefault(launch.Value)));
+        }
+
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkflowRunId?>>((WorkflowRunId?)null);
     }
 
@@ -286,19 +366,28 @@ public sealed class WorkflowCallToolTests : IDisposable
 
         public string? Asks { get; set; }
 
+        // how the run ends once a caller waits past the open question
+        public (WorkflowRunStatus Status, string? Outputs, string? Error)? Moves { get; set; }
+
         public List<WaitForWorkflowRunRequest> Asked { get; } = [];
 
         public async ValueTask<Result<WaitForWorkflowRunResponse>> Handle(WaitForWorkflowRunRequest request, CancellationToken cancellationToken)
         {
             Asked.Add(request);
             _ = (await runs.Get(request.Run, cancellationToken)).Value;
+            if (request.After is not null)
+            {
+                End = Moves;
+                Asks = Moves is null ? Asks : null;
+            }
+
             if (End is { } end)
             {
                 var status = end.Status == WorkflowRunStatus.Succeeded ? "succeeded" : "failed";
                 return new WaitForWorkflowRunResponse(request.Run, status, [], end.Outputs is null ? null : JsonNode.Parse(end.Outputs), end.Error, TimedOut: false, WaitForWorkflowRunResponse.Ended, 0);
             }
 
-            return Asks is { } question
+            return Asks is { } question && request.After is not >= 7
                 ? new WaitForWorkflowRunResponse(request.Run, "waiting", [new WaitedQuestion(request.Run, NodeId.From("sum"), Item: null, 7, question, ["yes"], Observed: null, Recommended: null, FreeText: false)], Outputs: null, Error: null, TimedOut: false, WaitForWorkflowRunResponse.Question, 0)
                 : new WaitForWorkflowRunResponse(request.Run, "running", [], Outputs: null, Error: null, TimedOut: true, WaitForWorkflowRunResponse.Timeout, 1);
         }

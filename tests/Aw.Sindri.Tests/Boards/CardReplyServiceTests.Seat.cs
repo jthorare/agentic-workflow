@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
@@ -25,7 +26,7 @@ public sealed partial class CardReplyServiceTests
         w.EndTurn();
         var idle = (await Seat(w)).Value;
 
-        Assert.Equal(("step", "working", "wake", _launch.Value, "claude-code"), (working.Occupant, working.State, working.Route, working.Launch, working.Provider));
+        Assert.Equal(("mate", "working", "wake", _launch.Value, "claude-code"), (working.Occupant, working.State, working.Route, working.Launch, working.Provider));
         Assert.Equal(new[] { (First, Line, "owner"), (Second, "and then this", "owner") }, working.Waiting.Select(static m => (m.Request, m.Text, m.Source)).ToArray());
         Assert.Equal(2, working.Queued);
         Assert.All(working.Waiting, static m => Assert.True(m.At > DateTimeOffset.UnixEpoch));
@@ -76,5 +77,5 @@ public sealed partial class CardReplyServiceTests
 
     // why: a card with no agent never reaches the run store, the ledger or the event factory
     private static CardSeats Seats(World w, bool live) =>
-        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live), w.Files);
+        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live), w.Files, new CardAgentResume(new OneLaunch(live), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), new CardAgentProof(w.Slice.Clock)));
 }

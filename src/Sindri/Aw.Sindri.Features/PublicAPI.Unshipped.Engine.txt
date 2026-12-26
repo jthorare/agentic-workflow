@@ -44,7 +44,7 @@ override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.GetHashCode() -> 
 override Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Equals(object? obj) -> bool
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Equals(Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest? other) -> bool
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.<Clone>$() -> Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest!
-Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Deconstruct(out string! Request, out string! Source, out string? Text, out string? Card, out string? Pull, out string? EventKey, out long? ExpectSeat, out string? Provider, out string? Model, out string? Effort, out string? When, out System.Collections.Generic.IReadOnlyList<string!>? Attachments) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Deconstruct(out string! Request, out string! Source, out string? Text, out string? Card, out string? Pull, out string? EventKey, out long? ExpectSeat, out string? Provider, out string? Model, out string? Effort, out string? When, out System.Collections.Generic.IReadOnlyList<string!>? Attachments, out string? Repo) -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Request.get -> string!
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Request.init -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Text.get -> string?
@@ -101,7 +101,7 @@ Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Warning.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Note.init -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Warning.init -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.WakeCardAgentResponse(string! Request, Aw.Sindri.Core.Ids.BoardCardId Card, string! Outcome, long Generation, string? Occupant = null, string? Launch = null, string? Run = null, string? Node = null, string? Conversation = null, string? Note = null, string? Warning = null) -> void
-Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.WakeCardAgentRequest(string! Request, string! Source, string? Text = null, string? Card = null, string? Pull = null, string? EventKey = null, long? ExpectSeat = null, string? Provider = null, string? Model = null, string? Effort = null, string? When = null, System.Collections.Generic.IReadOnlyList<string!>? Attachments = null) -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.WakeCardAgentRequest(string! Request, string! Source, string? Text = null, string? Card = null, string? Pull = null, string? EventKey = null, long? ExpectSeat = null, string? Provider = null, string? Model = null, string? Effort = null, string? When = null, System.Collections.Generic.IReadOnlyList<string!>? Attachments = null, string? Repo = null) -> void
 Aw.Sindri.Features.WakeCardAgent.GetCardAgentRequest.GetCardAgentRequest(string! Card) -> void
 Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.CancelCardWakeResponse(string! Request, Aw.Sindri.Core.Ids.BoardCardId Card, string! Outcome) -> void
 Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.CancelCardWakeRequest(string! Request) -> void
@@ -131,3 +131,9 @@ Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.get -> bool
 Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.init -> void
 Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.get -> string?
 Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.init -> void
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.Delivered.get -> System.DateTimeOffset?
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.Delivered.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.init -> void
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.get -> string?
+Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.init -> void
