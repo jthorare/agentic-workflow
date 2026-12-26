@@ -58,11 +58,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <summary>Runs <paramref name="type"/> under the card's lock, with the card as it is now, unless the line is dropped first. True when it typed.</summary>
     internal async ValueTask<Result<bool>> Locked(CardWake wake, Func<BoardCardDetail, ValueTask<Result<bool>>> type, CancellationToken cancellationToken)
     {
-        var typed = await gate.Automated(wake.Card, async (_, ct) =>
-        {
-            var read = await cards.Get(wake.Card, ct).ConfigureAwait(false);
-            return read.IsError || read.Value is not { } now ? (read.IsError ? read.Error : Results.Success(value: false)) : await type(now).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        var typed = await Under(wake, type, cancellationToken).ConfigureAwait(false);
 
         // why: the gate refuses a hands-off or removed card before it looks, and that drops the line
         if (typed.IsError && string.Equals(typed.Error.Code, Core.SindriErrors.CardHandsOff.Code, StringComparison.Ordinal))
@@ -72,6 +68,28 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         }
 
         return typed;
+    }
+
+    // the card's lock, then the card as it is now; the gate answers 'hands-off' for one that automation must leave
+    private ValueTask<Result<bool>> Under(CardWake wake, Func<BoardCardDetail, ValueTask<Result<bool>>> act, CancellationToken cancellationToken) =>
+        gate.Automated(wake.Card, async (_, ct) =>
+        {
+            var read = await cards.Get(wake.Card, ct).ConfigureAwait(false);
+            return read.IsError || read.Value is not { } now ? (read.IsError ? read.Error : Results.Success(value: false)) : await act(now).ConfigureAwait(false);
+        }, cancellationToken);
+
+    /// <summary>
+    /// <see cref="Start"/> under the card's lock, so no run opens between the look for an agent and the start. A message of a card that automation
+    /// must leave alone stays in the queue.
+    /// </summary>
+    internal async ValueTask<Result<Unit>> Back(CardWake wake, CancellationToken cancellationToken)
+    {
+        var started = await Under(wake, async now =>
+        {
+            var back = now.Card.HandsOff || now.Card.Archived ? Results.Success(Unit.Value) : await Start(now, wake, cancellationToken).ConfigureAwait(false);
+            return back.IsError ? back.Error : true;
+        }, cancellationToken).ConfigureAwait(false);
+        return !started.IsError || string.Equals(started.Error.Code, Core.SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) ? Unit.Value : started.Error;
     }
 
     private async ValueTask<Result<bool>> Drop(CardWake wake, string why, CancellationToken cancellationToken)

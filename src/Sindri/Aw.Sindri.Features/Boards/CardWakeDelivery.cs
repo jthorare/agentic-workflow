@@ -90,7 +90,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         {
             var went = columns is not null && CardColumnLines.Is(wake)
                 ? await ColumnLine(columns, detail, wake, held, cancellationToken).ConfigureAwait(false)
-                : await TypedOrBroughtBack(detail, wake, cancellationToken).ConfigureAwait(false);
+                : await TypedOrBroughtBack(detail, wake, held, cancellationToken).ConfigureAwait(false);
             if (went.IsError)
             {
                 return went.Error;
@@ -106,7 +106,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
     }
 
     // why: a message kept for an agent that has ended brings that agent back, by the same rule as a column's line (issue 6752)
-    private async ValueTask<Result<bool>> TypedOrBroughtBack(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> TypedOrBroughtBack(BoardCardDetail detail, CardWake wake, bool held, CancellationToken cancellationToken)
     {
         var typed = await Typed(detail, wake, cancellationToken).ConfigureAwait(false);
         if (typed.IsError || typed.Value || columns is null || wake.Launch is null || detail.Card.HandsOff || detail.Card.Archived)
@@ -114,7 +114,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return typed;
         }
 
-        var back = await columns.Start(detail, wake, cancellationToken).ConfigureAwait(false);
+        var back = held ? await columns.Start(detail, wake, cancellationToken).ConfigureAwait(false) : await columns.Back(wake, cancellationToken).ConfigureAwait(false);
         return back.IsError ? back.Error : false;
     }
 
