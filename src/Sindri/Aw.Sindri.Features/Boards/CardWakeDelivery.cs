@@ -182,9 +182,14 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
-        if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        if (target.IsError)
         {
-            return target.IsError ? target.Error : none;
+            return Unresolved(target.Error);
+        }
+
+        if (target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        {
+            return none;
         }
 
         if (!person || wake.Launch is not { } meant)
@@ -195,6 +200,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
         return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
     }
+
+    // why: no agent to type into is no fault of the pass: the message waits, and nothing is warned about every two seconds
+    private static Result<(LaunchId Launch, DateTimeOffset Turn)?> Unresolved(Error error) =>
+        string.Equals(error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal) ? Results.Success<(LaunchId, DateTimeOffset)?>(value: null) : error;
 
     private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, CancellationToken cancellationToken)
     {

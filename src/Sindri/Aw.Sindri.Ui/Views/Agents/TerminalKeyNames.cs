@@ -18,6 +18,11 @@ internal static class TerminalKeyNames
         [Key.OemTilde] = "OemTilde",   // the backtick key: also Oem3, which Key.ToString() may answer instead
     };
 
+    /// <summary>True for Ctrl+V, the agent's own key, which takes a picture or a file when the clipboard holds one.</summary>
+    /// <param name="name">A route name from <see cref="From"/>.</param>
+    /// <returns>True for Ctrl+V.</returns>
+    internal static bool IsPictureKey(string name) => string.Equals(name, "Ctrl+V", StringComparison.Ordinal);
+
     /// <summary>True for a paste: Ctrl+Shift+V, Shift+Insert and Cmd+V. Plain Ctrl+V is not one: Claude Code pastes images on it and vim reads it as literal-next, so it goes to the agent as a key.</summary>
     /// <param name="name">A route name from <see cref="From"/>.</param>
     /// <returns>True when the key pastes.</returns>

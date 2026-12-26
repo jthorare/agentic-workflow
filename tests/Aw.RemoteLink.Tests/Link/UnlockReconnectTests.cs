@@ -29,6 +29,11 @@ public sealed class UnlockReconnectTests
         var f = await Unlocked(static f => f.Machine.Reachable = false);
         await using var link = f.Link;
         var from = f.Rig.Observer.States.Count - 1;
+        // why: the dial at the unlock leaves its 2 s gap wait on the clock. Until takes that for the wait before the first try, and steps past a
+        // keeper that has none yet. So both waits are there before the first second goes by, and again before the one that ends the gap.
+        await LinkFixture.Eventually(() => f.Clock.Waits == 2);
+        await f.Clock.Step(TimeSpan.FromSeconds(1));
+        await LinkFixture.Eventually(() => f.Clock.Waits == 2);
 
         await f.Until(() => f.Link.State.Attempt == 6);
 

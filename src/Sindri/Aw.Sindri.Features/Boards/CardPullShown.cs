@@ -32,13 +32,19 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
         if (string.Equals(card.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase))
         {
             return pull.Moves && string.Equals(Owed(history.Value, pull.Pr), pull.From, StringComparison.Ordinal)
-                ? await Arrive(card, pull, card.Version, cancellationToken).ConfigureAwait(false)
+                ? await Resume(card, pull, cancellationToken).ConfigureAwait(false)
                 : false;
         }
 
-        if (Held(history.Value, pull.Pr))
+        return Held(history.Value, pull.Pr) ? false : await LinkAndArrive(card, pull, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> LinkAndArrive(BoardCardRow card, CardPull pull, CancellationToken cancellationToken)
+    {
+        var ahead = await Ahead(card, pull, cancellationToken).ConfigureAwait(false);
+        if (ahead.IsError)
         {
-            return false;
+            return ahead.Error;
         }
 
         var link = new BoardCardLinking(card.Id, BoardCardLinkKind.Pr, pull.Pr, Primary: true, pull.From);
@@ -48,22 +54,31 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
             return linked.Error;
         }
 
-        var arrived = pull.Moves ? await Arrive(card, pull, linked.Value.Card.Version, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
+        var arrived = pull.Moves && ahead.Value is { } to ? await Arrive(card, pull, to, linked.Value.Card.Version, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
         return arrived.IsError ? arrived.Error : true;
     }
 
-    /// <summary>Who linked the card's pull request and has not yet moved the card or said why not.</summary>
+    /// <summary>
+    /// Who linked the card's pull request and has not yet moved the card to 'In Review' or said why not. The sweep's own move to 'Drafts' leaves it owed, so a draft that is marked ready moves on;
+    /// a move by a person, or to another column, ends it.
+    /// </summary>
     /// <param name="history">The card's history.</param>
     /// <param name="pr">The pull request the card shows.</param>
-    /// <returns>The 'From' of the link; null when nothing is owed, such as after a move by anyone.</returns>
+    /// <returns>The 'From' of the link; null when nothing is owed.</returns>
     internal static string? Owed(IReadOnlyList<BoardCardHistoryRow> history, string pr)
     {
         var target = BoardCardTarget.OfPr(pr);
         var linked = history.Where(l => l.Change == BoardCardChange.Linked && string.Equals(l.Target, target, StringComparison.OrdinalIgnoreCase)).MaxBy(static l => l.Sequence);
-        return linked is null || history.Any(l => l.Sequence > linked.Sequence && l.Change is BoardCardChange.Moved or BoardCardChange.AutoMove or BoardCardChange.Reopened)
+        return linked is null || history.Any(l => l.Sequence > linked.Sequence && Ends(l))
             ? null
             : linked.From;
     }
+
+    private static bool Ends(BoardCardHistoryRow line) =>
+        line.Change is BoardCardChange.AutoMove or BoardCardChange.Reopened
+        || (line.Change == BoardCardChange.Moved && (BoardAutoChain.IsPerson(line.Actor) || !InDrafts(line.Column)));
+
+    private static bool InDrafts(string? column) => string.Equals(column, BoardPrOnlyCard.Drafts, StringComparison.OrdinalIgnoreCase);
 
     // a conflict is not a hold: once the other card lets the pull request go, this one gets it
     private static bool Held(IReadOnlyList<BoardCardHistoryRow> history, string pr)
@@ -72,8 +87,18 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
         return history.Any(l => (l.IsHold() && string.Equals(l.Target, target, StringComparison.OrdinalIgnoreCase)) || string.Equals(l.Replaced, pr, StringComparison.OrdinalIgnoreCase));
     }
 
-    // the card goes to the pull request's column, or says why it doesn't; one that is there or further right stays. True when something was written
-    private async ValueTask<Result<bool>> Arrive(BoardCardRow card, CardPull pull, long version, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Resume(BoardCardRow card, CardPull pull, CancellationToken cancellationToken)
+    {
+        // why: the 24 hours are for finding a pull request; one that was marked ready while its card waits in 'Drafts' is news
+        var now = InDrafts(card.Column) ? pull with { Old = false } : pull;
+        var ahead = await Ahead(card, now, cancellationToken).ConfigureAwait(false);
+        return ahead is { IsSuccess: true, Value: { } to }
+            ? await Arrive(card, now, to, card.Version, cancellationToken).ConfigureAwait(false)
+            : ahead.IsError ? ahead.Error : false;
+    }
+
+    // the pull request's column when the card is left of it, with whether the board moves cards
+    private async ValueTask<Result<(string Column, bool AutoMove)?>> Ahead(BoardCardRow card, CardPull pull, CancellationToken cancellationToken)
     {
         var board = await store.Views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
         if (board.IsError)
@@ -82,14 +107,18 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
         }
 
         var wanted = pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview;
-        if (board.Value is not { } found || BoardCardRules.Column(found.Columns, wanted) is not { } column || !LeftOf(found.Columns, card.Column, column))
-        {
-            return false;
-        }
+        return board.Value is { } found && BoardCardRules.Column(found.Columns, wanted) is { } column && LeftOf(found.Columns, card.Column, column)
+            ? (column, found.AutoMove)
+            : Results.Success<(string Column, bool AutoMove)?>(value: null);
+    }
 
-        if (!found.AutoMove || pull.Old)
+    // the card goes to the column, or says why it doesn't. True when something was written
+    private async ValueTask<Result<bool>> Arrive(BoardCardRow card, CardPull pull, (string Column, bool AutoMove) to, long version, CancellationToken cancellationToken)
+    {
+        var (column, autoMove) = to;
+        if (!autoMove || pull.Old)
         {
-            var why = found.AutoMove ? BoardAutoMoveReasons.PullRequestOld : BoardAutoMoveReasons.PullRequestOpen;
+            var why = autoMove ? BoardAutoMoveReasons.PullRequestOld : BoardAutoMoveReasons.PullRequestOpen;
             return await Say(card, pull, column, why, cancellationToken).ConfigureAwait(false);
         }
 

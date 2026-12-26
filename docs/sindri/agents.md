@@ -26,6 +26,8 @@ Serve reads the next message while it still types the one before. When the clien
 
 Each paste goes through a tmux buffer of its own, `sindri-paste-<12 random hex digits>`, so two pastes on one tmux server never mix, also when two sockets paste into one pane. tmux deletes the buffer when the paste went through. When the paste fails or is cancelled, Serve deletes it.
 
+A picture or a file that a person pastes or drops is not sent on this socket. The app keeps it with `POST /sindri/attachments` and then pastes its path here ([Giving an agent a file](../csharp/sindri.md#giving-an-agent-a-file)).
+
 A client message with a `t` outside this table, or text that is not JSON, is ignored: the socket stays open and nothing is echoed. A newer client can send a message an older Serve does not know without dropping to Reconnecting.
 
 ## Rex blocks

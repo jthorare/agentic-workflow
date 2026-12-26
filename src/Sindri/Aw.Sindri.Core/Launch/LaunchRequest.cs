@@ -61,6 +61,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Instructions { get; init; }
 
+    /// <summary>True when an attended launch on tmux opens no viewer window, because the card that asked for it shows the terminal. Another host still opens its viewer. Everything else an attended launch gets, it still gets. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NoViewer { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

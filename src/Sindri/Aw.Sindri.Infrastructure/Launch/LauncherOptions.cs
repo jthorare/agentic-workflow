@@ -17,8 +17,8 @@ internal sealed record LauncherOptions(string Home)
     /// <summary>Resolved Sindri home for agent runs. Only a standalone launcher without the app may omit it.</summary>
     public string? SindriHome { get; init; }
 
-    /// <summary>The host start bound (launcher spec §3: 4 s).</summary>
-    public TimeSpan HostDeadline { get; init; } = TimeSpan.FromSeconds(4);
+    /// <summary>The host start bound: 15 s, since tmux took more than 4 s on a busy Mac. It leaves half of a launch's 30 s for the worktree and the viewer.</summary>
+    public TimeSpan HostDeadline { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The viewer observation window (launcher spec §3: 3 s).</summary>
     public TimeSpan ViewerWindow { get; init; } = TimeSpan.FromSeconds(3);

@@ -177,6 +177,28 @@ public sealed partial class GitHubForgeTests
     }
 
     [Fact]
+    public async Task ListOpenHeads_reads_every_page_of_the_open_heads()
+    {
+        const string first = """[{"number":7,"draft":true,"created_at":"2026-12-01T09:00:00Z","head":{"ref":"feature","repo":{"full_name":"acme/widgets"}}},{"number":8,"draft":false,"head":{"ref":"feature","repo":{"full_name":"stranger/widgets"}}}]""";
+        const string second = """[{"number":9,"draft":false,"head":{"ref":"gone","repo":null}}]""";
+        var http = new StubHandler()
+            .On(HttpMethod.Get, "/repos/acme/widgets/pulls?state=open&per_page=100&page=2", HttpStatusCode.OK, second)
+            .On(HttpMethod.Get, "/repos/acme/widgets/pulls", HttpStatusCode.OK, first, ("Link", "<https://api.github.com/repos/acme/widgets/pulls?state=open&per_page=100&page=2>; rel=\"next\""));
+        var (forge, _, _) = Build(http);
+
+        var result = await forge.ListOpenHeads(_repo, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                new OpenHead(Pull(), "feature", "acme/widgets", Draft: true, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)),
+                new OpenHead(Pull() with { Number = 8 }, "feature", "stranger/widgets", Draft: false, OpenedAt: null),
+                new OpenHead(Pull() with { Number = 9 }, "gone", HeadRepo: null, Draft: false, OpenedAt: null),
+            ],
+            result.Value);
+        Assert.Equal(2, http.Seen.Count);
+    }
+
+    [Fact]
     public async Task GetPull_reads_the_pull_its_check_runs_and_the_latest_review_decision()
     {
         const string pull = """{"html_url":"https://github.com/acme/widgets/pull/7","title":"T","created_at":"2026-12-01T09:00:00Z","state":"open","draft":false,"merged":false,"mergeable":true,"user":{"login":"ada"},"base":{"ref":"main","sha":"b","repo":{"full_name":"acme/widgets","default_branch":"main"}},"head":{"ref":"feature","sha":"abc123","repo":{"full_name":"acme/widgets"}}}""";

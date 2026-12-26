@@ -188,6 +188,9 @@ public sealed class BoardCardRunProgressTests
         hub.SelectCard(hub.Columns[1].Cards.Single());
         Settle(window);
 
+        window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "DetailRunStepsToggle", StringComparison.Ordinal)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
         var strip = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "DetailRunProgressStrip", StringComparison.Ordinal));
         var header = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailRunProgressHeader", StringComparison.Ordinal));
         var activity = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailRunActivityText", StringComparison.Ordinal));
