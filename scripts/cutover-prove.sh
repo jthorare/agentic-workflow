@@ -76,7 +76,7 @@ guard_vars() {
   local pair name value r
   for pair in "AW_STATE_DIR=$STATE" "CLAUDE_LOCAL_BIN=$LBIN" "AW_LAUNCH_AGENTS_DIR=$LAUNCH" "GIT_CONFIG_GLOBAL=$GITCFG" \
     "CLAUDE_DIR=$CLAUDE_D" "CODEX_HOME=$CODEX_D" "CURSOR_DIR=$CURSOR_D" "AW_HOOKS_DIR=$STATE/hooks" "PLAYWRIGHT_BROWSERS_PATH=$WORK/pw" \
-    "AW_SINDRI_HOME=$STATE/sindri-app"; do
+    "AW_SINDRI_HOME=$STATE/sindri-app" "AW_SINDRI_APP_DIR=$WORK/apps" "XDG_DATA_HOME=$WORK/xdg-data"; do
     name="${pair%%=*}"; value="${pair#*=}"
     r="$(real "$value")" || die "$name=$value can't be resolved"
     inside "$r" "$WORK" || die "$name=$value resolves outside the scratch box ($r)"
@@ -160,7 +160,7 @@ mkdir -p "$STATE" "$LBIN" "$LAUNCH" "$CLAUDE_D" "$CODEX_D" "$CURSOR_D" "$STUBS" 
 export TMPDIR="$WORK/tmp"
 export AW_STATE_DIR="$STATE" AW_STATE_ROOT="$STATE" CLAUDE_LOCAL_BIN="$LBIN" AW_LAUNCH_AGENTS_DIR="$LAUNCH" GIT_CONFIG_GLOBAL="$GITCFG"
 export CLAUDE_DIR="$CLAUDE_D" CLAUDE_CONFIG_DIR="$CLAUDE_D" CODEX_HOME="$CODEX_D" CURSOR_DIR="$CURSOR_D" AW_HOOKS_DIR="$STATE/hooks"
-export PLAYWRIGHT_BROWSERS_PATH="$WORK/pw" AW_SINDRI_HOME="$STATE/sindri-app" AW_SINDRI_PORT=0 AW_NO_SYSTEM_INSTALL=1
+export PLAYWRIGHT_BROWSERS_PATH="$WORK/pw" AW_SINDRI_HOME="$STATE/sindri-app" AW_SINDRI_APP_DIR="$WORK/apps" XDG_DATA_HOME="$WORK/xdg-data" AW_CS_SKIP_DESKTOP_REGISTER=1 AW_SINDRI_PORT=0 AW_NO_SYSTEM_INSTALL=1
 export AW_JUDGE_PROVIDERS=rules AW_LOG_LEVEL=none GIT_TERMINAL_PROMPT=0
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 [ "$skip_dl" = 1 ] && export AW_CS_SKIP_DOWNLOADS=1

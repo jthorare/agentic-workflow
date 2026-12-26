@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The agents a card's own session links started. A wake links its launch on the card and nothing puts it in the session links view, so without this the board shows no
-/// agent. An ended launch is left out, so a resumed conversation shows once, as its new launch.
+/// agent. An ended launch is left out of the sessions, so a resumed conversation shows once, as its new launch; <see cref="CardEndedAgents"/> reads the same links for it.
 /// </summary>
 internal sealed class CardLaunches
 {
@@ -31,6 +31,12 @@ internal sealed class CardLaunches
     /// <summary>The agents that start and that no scan saw yet. The card's seat calls them starting or working, so they count as running.</summary>
     public IReadOnlySet<string> Starting { get; }
 
+    /// <summary>Every launch read; empty when no card's link can name one that runs or ended.</summary>
+    public IReadOnlyList<LaunchRow> Launches { get; private init; } = [];
+
+    /// <summary>The ids of the sessions each card links.</summary>
+    public IReadOnlyDictionary<BoardCardId, HashSet<string>> Links { get; private init; } = new Dictionary<BoardCardId, HashSet<string>>();
+
     /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>.</summary>
     public static async ValueTask<Result<CardLaunches>> Read(IViewReader views, IReadOnlyList<BoardCardRow> cards, SessionSnapshot? scan, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -40,7 +46,7 @@ internal sealed class CardLaunches
         }
 
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (launches.IsError || !launches.Value.Any(l => Alive(l, now)))
+        if (launches.IsError || !launches.Value.Any(l => l.StartedProcess || Alive(l, now)))
         {
             return launches.IsError ? launches.Error : _none;
         }
@@ -61,12 +67,14 @@ internal sealed class CardLaunches
         return [.. listed, .. agents.Where(a => !a.Names.Any(held.Contains)).Select(static a => a.Ref)];
     }
 
-    private static bool Alive(LaunchRow launch, DateTimeOffset now) => launch.Mode != LaunchMode.Attach && (launch.Live || LaunchRules.InFlight(launch, now));
+    /// <summary>Whether an agent runs under this launch, or may any moment.</summary>
+    internal static bool Alive(LaunchRow launch, DateTimeOffset now) => launch.Mode != LaunchMode.Attach && (launch.Live || LaunchRules.InFlight(launch, now));
 
     private static CardLaunches Of(IReadOnlyList<BoardCardRow> cards, IReadOnlyList<BoardCardHistoryRow> lines, IReadOnlyList<LaunchRow> launches, SessionSnapshot? scan, DateTimeOffset now)
     {
         var wanted = cards.Select(static c => c.Id).ToHashSet();
         var byCard = new Dictionary<BoardCardId, List<Agent>>();
+        var linked = new Dictionary<BoardCardId, HashSet<string>>();
         var claimed = new HashSet<string>(StringComparer.Ordinal);
         var starting = new HashSet<string>(StringComparer.Ordinal);
         foreach (var links in lines.Where(l => wanted.Contains(l.Card) && CardSessionLinks.IsLink(l)).GroupBy(static l => l.Card))
@@ -74,11 +82,11 @@ internal sealed class CardLaunches
             // why: IsLink is true only for a line that names a target
             var ids = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
             var agents = CardSessionLinks.Follow(launches, ids).Where(l => Alive(l, now)).Select(l => Of(l, scan, now, starting)).ToList();
-            byCard[links.Key] = agents;
+            (byCard[links.Key], linked[links.Key]) = (agents, ids);
             claimed.UnionWith(agents.SelectMany(static a => a.Names));
         }
 
-        return new CardLaunches(byCard, claimed, starting);
+        return new CardLaunches(byCard, claimed, starting) { Launches = launches, Links = linked };
     }
 
     // why: the session a scan saw goes by the ref the session list has; before that, by the ref the card's link and seat have
