@@ -93,9 +93,21 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
                 return ready.Error;
             }
 
-            if (ready.Value is { } at)
+            if (ready.Value is not { } at)
             {
-                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+                continue;
+            }
+
+            if (wake.Tries >= CardWake.MaxTries)
+            {
+                return Unit.Value;
+            }
+
+            var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+            // why: a message with no text typed nothing, so the one behind it goes now
+            if (sent.IsError || wake.Payload.Length > 0)
+            {
+                return sent;
             }
         }
 
@@ -119,7 +131,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return back.IsError ? back.Error : aimed.Error;
         }
 
-        return await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
+        // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
+        return wake.Payload.Length == 0
+            ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
+            : await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
     }
 
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it

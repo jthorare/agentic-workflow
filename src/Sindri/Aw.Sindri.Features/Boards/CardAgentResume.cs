@@ -130,6 +130,32 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
+    /// <summary>
+    /// Whether a resume a message was kept for was never asked for: the message names the launch to ask for, or the ended one it continues.
+    /// </summary>
+    internal async ValueTask<Result<bool>> Unasked(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        if (row.Value is not { } ended)
+        {
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            return asked.IsError ? asked.Error : asked.Value is null;
+        }
+
+        if (!ended.StartedProcess || ended.Live)
+        {
+            return false;
+        }
+
+        var next = await Next(ended, cancellationToken).ConfigureAwait(false);
+        return next.IsSuccess && !next.Value.Asked;
+    }
+
     /// <summary>Refuses while another session of this agent starts or works on the item of the ended one.</summary>
     internal async ValueTask<Result<Unit>> Free(LaunchRow last, bool hasText, CancellationToken cancellationToken)
     {
