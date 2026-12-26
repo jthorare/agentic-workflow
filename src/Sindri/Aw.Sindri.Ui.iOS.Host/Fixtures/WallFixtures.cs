@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -19,6 +20,13 @@ internal static class WallFixtures
         home.Follow(LinkState.Reconnecting(1));
         return home;
     }
+
+    /// <summary>A card's terminal, over the tabs.</summary>
+    /// <param name="title">The card's title.</param>
+#pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
+    internal static PhonePage Sheet(string title) => new(
+        title, new TerminalSheet(static () => new PhoneTerminal(new CannedTerminals(older: false), static () => new Uri("http://127.0.0.1:7415"), new WallTarget("claude-code", "api"))), static () => new TerminalSheetView());
+#pragma warning restore CA2000
 
     /// <summary>The Wall tab.</summary>
     /// <param name="context">What the home screen gives its tabs.</param>
