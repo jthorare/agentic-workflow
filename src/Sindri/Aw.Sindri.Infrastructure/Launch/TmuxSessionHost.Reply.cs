@@ -20,7 +20,7 @@ internal sealed partial class TmuxSessionHost
         try
         {
             var asked = await Run(["display-message", "-p", "-t", OptionTarget(host), "#{pane_in_mode} #{pane_dead}"], cancellationToken, _callBudget).ConfigureAwait(false);
-            return asked.ExitCode == 0 && string.Equals(asked.Output.Trim(), "0 0", StringComparison.Ordinal) ? TerminalInput.Ready : TerminalInput.Unknown;
+            return asked.ExitCode == 0 ? Said(asked.Output.Trim()) : TerminalInput.Unknown;
         }
         catch (Win32Exception)
         {
@@ -31,6 +31,16 @@ internal sealed partial class TmuxSessionHost
             return TerminalInput.Unknown;
         }
     }
+
+    // "in a mode" and "dead"; tmux answers with empty fields and exit code 0 when the session does not exist
+    private static TerminalInput Said(string fields) => fields.Split(' ') switch
+    {
+        [""] => TerminalInput.Missing,
+        [_, "1"] => TerminalInput.Ended,
+        ["0", "0"] => TerminalInput.Ready,
+        [_, "0"] => TerminalInput.Scrolled,
+        _ => TerminalInput.Unknown,
+    };
 
     /// <summary>Whether a line is being typed into the session now.</summary>
     /// <param name="host">The session.</param>

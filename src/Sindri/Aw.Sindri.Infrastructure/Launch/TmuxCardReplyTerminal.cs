@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux, string home) : ICardReplyTerminal
 {
     public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) =>
-        Ended(launch) ? ValueTask.FromResult(TerminalInput.Unknown) : tmux.Input(Host(launch), cancellationToken);
+        Ended(launch) ? ValueTask.FromResult(TerminalInput.Ended) : tmux.Input(Host(launch), cancellationToken);
 
     public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) =>
         Ended(launch) ? ValueTask.FromResult(CardReplySend.Refused) : tmux.SendReply(Host(launch), line, cancellationToken);
