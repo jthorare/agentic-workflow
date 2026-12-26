@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
 /// Keeps the cursor of a text box in view when the box gets another width, as when the phone folds or opens: the text wraps anew, and the box would
-/// stay scrolled where it was. A change of height alone, as a keyboard makes, moves nothing, so what a person scrolled to by hand stays.
+/// stay scrolled where it was. A box that only gets lower, as under a keyboard, keeps a cursor that was in view, so what a person scrolled away
+/// from by hand stays.
 /// </summary>
 internal static class CaretInView
 #pragma warning restore MA0182
@@ -42,20 +43,24 @@ internal static class CaretInView
 
     private static void OnSize(object? sender, SizeChangedEventArgs e)
     {
-        if (sender is TextBox box && e.WidthChanged && e.PreviousSize.Width > 0)
+        var (was, now) = (e.PreviousSize, e.NewSize);
+        if (sender is TextBox box && was.Width > 0 && (e.WidthChanged || now.Height < was.Height))
         {
             // why: the box scrolls to its new place only after this layout pass
-            Dispatcher.UIThread.Post(() => Show(box), DispatcherPriority.Loaded);
+            var folded = e.WidthChanged;
+            Dispatcher.UIThread.Post(() => Show(box, folded, was.Height), DispatcherPriority.Loaded);
         }
     }
 
+    // A fold always shows the cursor. A box that only got lower, as under a keyboard, shows a cursor that was in view before.
     // why: the box's own scroll viewer alone is moved; BringIntoView would scroll the page around it too
-    private static void Show(TextBox box)
+    private static void Show(TextBox box, bool folded, double wasHeight)
     {
         if (box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault() is { } text
             && text.FindAncestorOfType<ScrollViewer>() is { } scroll
             && text.TextLayout.HitTestTextPosition(box.CaretIndex) is var caret
-            && text.TranslatePoint(caret.TopLeft, scroll) is { Y: var top })
+            && text.TranslatePoint(caret.TopLeft, scroll) is { Y: var top }
+            && (folded || (top >= -0.5 && top + caret.Height <= scroll.Viewport.Height + (wasHeight - box.Bounds.Height) + 0.5)))
         {
             var by = top < 0 ? top : Math.Max(0, top + caret.Height - scroll.Viewport.Height);
             scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + by);
