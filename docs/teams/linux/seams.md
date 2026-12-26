@@ -320,10 +320,10 @@ The MCP tool `workflow_call` (issue 6774). The full rules are in [the graph page
 
 | Question | Answer |
 |---|---|
-| Takes | `workflow` (slug), `inputs` (object), `requestId` (1 to 128 characters), `waitSeconds` (1 to 240, default 45). |
+| Takes | `workflow` (slug), `inputs` (object), `requestId` (1 to 128 characters), `waitSeconds` (1 to 240, default 45; a client's own limit of 60 seconds by default may end a longer wait, and the same `requestId` goes on). |
 | Answers | `run`, `status` (`succeeded`, `failed`, `asks`, `running`), `result`, `error`; `asks` with the questions and who answers; `outcome` when the work was not done. |
 | Declaring inputs | The `manual` step: `"inputs": {"pr": "number", "note": "string?"}`. |
-| Declaring the result | The spec's `result`, else its one end node. |
+| Declaring the result | The spec's `result`, else its one end node. When the only output of that node is `result`, the answer is that value; else it is the outputs object. |
 | Who called | The run's trigger `by`. A card-bound caller's card is in `launchCard`, as for `workflow_run`. The stored trigger also has `call.requestId`. |
-| A check (work's `passed` and `reason`) | `result` is the outputs object of the result node. A node with the outputs `passed` and `reason` gives `result.passed` and `result.reason`. A `code` node has the one output `result`, so there they are `result.result.passed` and `result.result.reason`. |
+| A check (work's `passed` and `reason`) | End the graph in a `code` node that returns `new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" }`. The answer has `result.passed` and `result.reason`, because the only output of a `code` node is `result` and `workflow_call` answers that value itself. |
 | Refusals | `SND-GRAPH-147` id reused, `148` wrong inputs, `149` busy, nothing started. |

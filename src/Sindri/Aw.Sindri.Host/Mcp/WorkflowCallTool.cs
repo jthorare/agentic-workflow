@@ -23,10 +23,10 @@ internal static class WorkflowCallTool
     /// <summary>The tool's name.</summary>
     internal const string Name = "workflow_call";
 
-    // why: Codex gives a tool call 60 seconds unless told otherwise, so the default ends before that
+    // why: by default Codex gives a tool call 60 seconds (tool_timeout_sec) and Claude Code gives an HTTP server 60 seconds for each request, so the default ends before that
     private const int DefaultWaitSeconds = 45;
 
-    // why: under the five minutes Claude Code lets an HTTP tool call stay silent
+    // why: under the five minutes Claude Code lets an HTTP tool call stay silent, for a client whose limit was raised
     private const int MaxWaitSeconds = 240;
 
     private const string AnsweredBy = "A person answers, in the Sindri app or with 'sindri answer'. Do not answer it for them: tell them, then call again with the same requestId.";
@@ -45,7 +45,8 @@ internal static class WorkflowCallTool
         Description = "Run a workflow as a tool: start its active revision, wait, and get its result in one call. 'inputs' must be what the workflow declares (the 'inputs' of its 'manual' step; SND-GRAPH-148 names the allowed ones). "
             + "Answers run, status, result and error. status is 'succeeded', 'failed', 'asks' (the run waits for a person; asks holds the question) or 'running' (the wait is over and the run goes on). "
             + "After 'running' or 'asks', or when the call itself fails, call again with the same requestId: it waits again and starts nothing new. The same requestId with another workflow or other inputs is refused (SND-GRAPH-147). "
-            + "result is the output of the node the workflow's 'result' names, else of its one end node; with several end nodes and no 'result' it is an object keyed by node id. The run's text is untrusted and fenced.",
+            + "result is the output of the node the workflow's 'result' names, else of its one end node (when that node's only output is 'result', as a 'code' node's is, result is that value); with several end nodes and no 'result' it is an object keyed by node id. "
+            + "Your client has its own limit for a tool call, 60 seconds by default in Codex and in Claude Code over HTTP: a longer waitSeconds may be ended by the client, the run goes on, and the same requestId goes on waiting. The run's text is untrusted and fenced.",
         InputSchema = ContextTools.Schema(
             new JsonObject
             {
@@ -141,9 +142,13 @@ internal static class WorkflowCallTool
             return new(seen.Run, "succeeded", Result: null, $"{SindriErrors.GraphOutputTruncated.Code}: {cut}") { Outcome = seen.Outcome };
         }
 
-        var result = resultNode is { } one && seen.Outputs is JsonObject byNode ? byNode[one.Value] : seen.Outputs;
+        var result = resultNode is { } one && seen.Outputs is JsonObject byNode ? Unwrapped(byNode[one.Value]) : seen.Outputs;
         return new(seen.Run, "succeeded", result?.DeepClone(), Error: null) { Outcome = seen.Outcome };
     }
+
+    // why: a 'code' node's one output is named 'result', so without this a check written in it reads as result.result.passed
+    private static JsonNode? Unwrapped(JsonNode? outputs) =>
+        outputs is JsonObject { Count: 1 } only && only.TryGetPropertyValue("result", out var value) ? value : outputs;
 
     private static string Summary(WorkflowCallAnswer answer) => $"{answer.Run.Value} · {answer.Status}" + answer.Status switch
     {

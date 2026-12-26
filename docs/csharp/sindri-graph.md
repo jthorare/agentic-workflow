@@ -349,9 +349,17 @@ MCP `workflow_call` (`workflow`, `inputs`, `requestId`, `waitSeconds`) is one ca
 | `asks` | The run waits for a person. `asks.questions` holds the questions and `asks.answeredBy` says who answers. Call again with the same id after the answer. |
 | `running` | The wait is over and the run goes on, or it waits in the queue. Call again with the same id. |
 
-**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object, so a `code` node that returns `{"total": 3}` gives `{"result": {"total": 3}}`. A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
+**The result** is the output of the node the spec's `result` names. Without `result` it is the output of the one node no edge leaves. With several such nodes and no `result`, it is an object keyed by node id (the run's `outputs`). The output of a node is its outputs object. When the only output of that node is named `result`, as for a `code` node, the answer is that value itself. A node with several outputs, or one with another name, gives its outputs object.
 
-`waitSeconds` is 1 to 240 (default 45), to stay under the time an MCP client gives one call. A client that leaves ends the wait, never the run.
+A check is a `code` node at the end of the graph. This body answers `result.passed` and `result.reason`:
+
+```csharp
+var errors = input!["errors"]!.GetValue<int>();
+return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors" };
+```
+ A result over 64 KB is `result: null` with `SND-GRAPH-108` in `error`.
+
+`waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
 
 **Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run started by a session of a card-bound run also has `launchCard`.
 
