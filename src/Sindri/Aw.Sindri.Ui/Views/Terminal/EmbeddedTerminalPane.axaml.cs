@@ -45,6 +45,17 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
         OpenInRexButton.Content = Labels.TerminalOpenInRex;
     }
 
+    // why: the line stays: the person may answer first and paste after
+    private void OnCopyHeld(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TerminalViewViewModel { HasHeldLine: true } view)
+        {
+            _ = new AvaloniaClipboard(() => TopLevel.GetTopLevel(this)).SetText(view.HeldPaths, CancellationToken.None);
+        }
+    }
+
+    private void OnForgetHeld(object? sender, RoutedEventArgs e) => (DataContext as TerminalViewViewModel)?.ForgetHeld();
+
     /// <summary>Raised when the drawing area changes the columns and rows it fits.</summary>
     internal event EventHandler<TerminalSizeEventArgs>? FitChanged;
 

@@ -30,12 +30,39 @@ internal sealed partial class TerminalViewViewModel
     public bool HasAttachLine => AttachLine.Length > 0;
 
     /// <summary>The paths Sindri did not type, for the person to paste; empty when there is none.</summary>
-    public string HeldLine { get; private set; } = string.Empty;
+    public string HeldLine
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasHeldLine));
+        }
+    } = string.Empty;
 
-    /// <summary>The person is done with the held paths.</summary>
+    /// <summary>The held paths alone, as Copy puts them on the clipboard.</summary>
+    internal string HeldPaths => Target is { } shown && _held.TryGetValue(shown.Key, out var paths) ? string.Join(' ', paths) : string.Empty;
+
+    /// <summary>True when a path waits for the person.</summary>
+    public bool HasHeldLine => HeldLine.Length > 0;
+
+    // why: the person pastes these by hand after answering, so keys and later files must not take them away
+    private readonly Dictionary<string, List<string>> _held = new(StringComparer.Ordinal);
+
+    /// <summary>The person is done with the held paths of the session shown.</summary>
     internal void ForgetHeld()
     {
+        if (Target is { } shown)
+        {
+            _ = _held.Remove(shown.Key);
+        }
+
+        HeldLine = string.Empty;
     }
+
+    // why: each session has its own paths: another one's must not show, and they are there again on the way back
+    private void ShowHeld() =>
+        HeldLine = Target is { } shown && _held.TryGetValue(shown.Key, out var paths) ? Labels.TerminalFileHeld + string.Join(' ', paths) : string.Empty;
 
     /// <summary>Sends the files and pastes their paths into the terminal. All or none: one file that is refused types nothing. A later call waits for the one before it.</summary>
     /// <param name="files">The files, in order.</param>
@@ -115,6 +142,7 @@ internal sealed partial class TerminalViewViewModel
     // The line that stays: empty when the paths went into the terminal. Nothing is typed into a pane that shows another session by then.
     private async Task<string> Send(IReadOnlyList<TerminalFile> files, TerminalUploads uploads, long version, CancellationToken cancellationToken)
     {
+        var session = Target?.Key ?? string.Empty;   // still the one the files were given to: After() looked at the version
         var paths = new List<string>(files.Count);
         var held = false;
         foreach (var file in files)
@@ -144,20 +172,23 @@ internal sealed partial class TerminalViewViewModel
             paths.Add(path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path);   // a home with a space in it must not split the path
         }
 
-        return await Type(paths, held, uploads, version, cancellationToken).ConfigureAwait(true);
+        return held ? Hold(session, paths) : await Type(paths, uploads, version, cancellationToken).ConfigureAwait(true);
     }
 
-    // The paths go in as one paste, unless the pane moved on or the agent is asking something.
-    private async Task<string> Type(List<string> paths, bool held, TerminalUploads uploads, long version, CancellationToken cancellationToken)
+    // The agent may be asking something: the paths are shown, and typed by the person.
+    private string Hold(string session, List<string> paths)
+    {
+        _held[session] = [.. _held.GetValueOrDefault(session) ?? [], .. paths];
+        ShowHeld();
+        return string.Empty;
+    }
+
+    // The paths go in as one paste, unless the pane moved on.
+    private async Task<string> Type(List<string> paths, TerminalUploads uploads, long version, CancellationToken cancellationToken)
     {
         if (version != TargetVersion)
         {
             return string.Empty;
-        }
-
-        if (held)
-        {
-            return Labels.TerminalFileHeld + string.Join(' ', paths);
         }
 
         var fate = await uploads.Paste(string.Join(' ', paths) + " ", cancellationToken).ConfigureAwait(true);

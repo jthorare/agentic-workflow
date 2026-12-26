@@ -202,7 +202,7 @@ internal static partial class Labels
     internal const string TerminalFileUnread = "The file couldn't be read. Nothing was sent.";
 
     /// <summary>A file kept while the agent asks something; the paths follow.</summary>
-    internal const string TerminalFileHeld = "The agent is asking something. The file is kept; paste its path after you answered: ";
+    internal const string TerminalFileHeld = "The file is kept. The agent may be asking something, so paste this yourself when it waits for you: ";
 
     /// <summary>A file given to a terminal that is not connected.</summary>
     internal const string TerminalFileNoTerminal = "This terminal can't take a file now. Nothing was sent.";

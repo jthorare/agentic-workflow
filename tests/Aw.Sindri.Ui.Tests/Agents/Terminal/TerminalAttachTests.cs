@@ -128,6 +128,7 @@ public sealed class TerminalAttachTests
 
         Assert.Empty(Pastes(socket));
         Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath + " " + socket.StoredPath, f.View.HeldLine);
+        Assert.Equal(socket.StoredPath + " " + socket.StoredPath, f.View.HeldPaths);
 
         f.View.ForgetHeld();
 

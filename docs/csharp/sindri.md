@@ -681,7 +681,7 @@ Sindri names the file `att_<32 hex>.<ext>`. The extension comes from the first b
 | A session started by hand and linked to a card | the card id | the launches of that card |
 | The home Mate, and every other session | `mate` | none |
 
-A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and shows the path, which the person pastes after answering. An agent whose screen has no input box like Claude Code's is always held.
+A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and shows the path on its own line, which stays until the person presses Done or opens another session. An agent whose screen has no input box like Claude Code's is always held.
 
 A sandbox hides Sindri's home and shows only its own folder, read-only. The call with `card` and no `session` puts the file in that card's folder.
 
