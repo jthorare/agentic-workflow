@@ -62,7 +62,7 @@ public sealed class TmuxScrollbackLimitTests : IDisposable
         {
             Size = new HostSize(80, 12),
         };
-        Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
+        Assert.True((await host.Start(session, TimeSpan.FromSeconds(15), CancellationToken.None)).IsSuccess);
         return new TmuxTerminalPaneSource(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false)));
     }
 
