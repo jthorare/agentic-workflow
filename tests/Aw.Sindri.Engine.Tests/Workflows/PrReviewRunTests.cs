@@ -16,8 +16,6 @@ namespace Aw.Sindri.Tests.Workflows;
 [Lane(TestLane.Integration)]
 public sealed class PrReviewRunTests
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static FakePullRequests Forge()
     {
         var pulls = new FakePullRequests(["github.com"]);
