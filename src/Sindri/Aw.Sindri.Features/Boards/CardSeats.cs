@@ -38,6 +38,12 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 return stays.Error;
             }
 
+            // why: a start or a resume with no text says nothing, so it is no message that waits
+            if (wake.Payload.Length == 0)
+            {
+                continue;
+            }
+
             waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
         }
 
@@ -143,7 +149,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         {
             return conversation.Gone is { } gone
                 ? Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value }
-                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal."));
+                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
         }
 
         var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken).ConfigureAwait(false);

@@ -37,7 +37,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         return known.Value is { } first
-            ? await Again(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
+            ? await Repeat(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
             : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false), hasText: ask.Value.Line.Length > 0);
     }
 
@@ -66,12 +66,45 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
+    // why: a start that reached nobody is not an answer: the same call, checked again under the card's lock, asks for the next one
+    private async ValueTask<Result<WakeCardAgentResponse>> Repeat(CardWake first, WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken) =>
+        first.Card == ask.Card && string.Equals(first.Hash, ask.Hash, StringComparison.Ordinal) && await StartsAgain(first, speaker, cancellationToken).ConfigureAwait(false)
+            ? await gate.Automated(first.Card, (_, held) => Held(ask, speaker, held), cancellationToken).ConfigureAwait(false)
+            : await Again(first, ask, speaker, cancellationToken).ConfigureAwait(false);
+
+    private async ValueTask<bool> StartsAgain(CardWake first, WakeSpeaker speaker, CancellationToken cancellationToken) =>
+        speaker.MayStart && await live.Unstarted(first, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: true };
+
+    // why: two calls with one id at the same moment both miss the read before the card's lock; the second answers what the first did
+    private async ValueTask<Result<WakeCardAgentResponse>?> Already(WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
+    {
+        var found = await wakes.Find(ask.Request, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } kept || kept.Card != ask.Card || !string.Equals(kept.Hash, ask.Hash, StringComparison.Ordinal)
+            || await StartsAgain(kept, speaker, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return await Again(kept, ask, speaker, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<WakeCardAgentResponse>> Held(WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
     {
         var read = await cards.Get(ask.Card, cancellationToken).ConfigureAwait(false);
         if (read.IsError || read.Value is not { Card.Archived: false } detail)
         {
             return read.IsError ? read.Error : SindriErrors.CardHandsOff.With($"The card {ask.Card.Value} is off its board; nothing was sent (fix: sindri board card restore {ask.Card.Value})");
+        }
+
+        var again = await Already(ask, speaker, cancellationToken).ConfigureAwait(false);
+        if (again is { } answered)
+        {
+            return answered;
         }
 
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);

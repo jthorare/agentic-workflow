@@ -39,7 +39,7 @@ Request:
 | `repo` | a repo's name or `owner/name` | Optional. Used only when neither the card (pull request, issue, branch) nor its board nor its work item names a repo. It must be a repo added to Sindri, else `SND-WAKE-017`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
 
-Answer `200` (repeated requests too) or `202` while the agent starts:
+Answer `200`, for repeated requests and while the agent starts too:
 
 | Field | Values |
 |---|---|
@@ -177,6 +177,11 @@ The paired phone may call three routes: wake, take back and this read. `linux` a
 ## 3. The card's Mate
 
 The card's first agent (issue 6086) is the card's Mate of this file: one agent for each card, by a launch id made from the card. Nobody builds a second one. It is not the Mate you talk to (`snd-mate`). Today it is Claude Code only, whatever the repo's default agent is. It works in a worktree of its own, gets `ICardMateBrief`'s text as launch instructions, and may edit, commit, push and open a pull request there. The one-agent promise holds by the launch id and the card's lock; no `card_stage_session` row is written.
+
+- The first message holds the card and the caller's text. It stays `waiting` until the launch has started, then it is `delivered` and never typed. After a failed or lost start, the next start puts it into its own first message, and a repeat of the same id starts that next launch.
+- A card with a pull request or a branch link: the first message tells the agent to check it out before anything else. It never takes a branch away from another worktree.
+- An agent that ended by exit, its limit or a stop by Sindri (`interrupted`) goes on. A `lost` one goes on once a later finished scan no longer has its session, and reads `paused` until then. An `idle` one stays `paused`.
+- The public form of `item.open-requested` leaves out what the new session is told.
 
 Owner decisions: the panel shows the step agent's terminal while it runs; otherwise the same place takes typing and goes to the card's own Mate. It merges alone only where the owner allowed it for that board or card. It asks before deploying, deleting, extra spend or writing to people outside.
 
