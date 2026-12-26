@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Launch;
 using Temporalio.Activities;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -9,5 +10,26 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 internal sealed class CardSeatActivities(ICardStepSeat seat, AgentRuntimeOptions options)
 {
     [Activity("AwaitCardSeat")]
-    public Task AwaitAsync(AgentNodeRef node, string launch) => throw new NotSupportedException($"{seat} {options} {node} {launch}");
+    public async Task AwaitAsync(AgentNodeRef node, string launch)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var context = ActivityExecutionContext.Current;
+        var cancel = context.CancellationToken;
+        while (true)
+        {
+            var claimed = await seat.Claim(node.Run, LaunchId.From(launch), cancel).ConfigureAwait(false);   // the claim takes the card's lock itself
+            if (claimed.IsError)
+            {
+                throw new InvalidOperationException($"{claimed.Error.Code}: {claimed.Error.Message}");   // the activity retries
+            }
+
+            if (claimed.Value is null)
+            {
+                return;
+            }
+
+            context.Heartbeat();   // why: a serve that died is noticed by the missing heartbeat, and the next one waits on
+            await Task.Delay(options.SeatRetry, cancel).ConfigureAwait(false);
+        }
+    }
 }

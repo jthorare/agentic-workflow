@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
 using Temporalio.Activities;
+using Temporalio.Client;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -13,24 +14,18 @@ namespace Aw.Sindri.Tests.Workflows;
 [Lane(TestLane.Integration)]
 public sealed class GraphAgentTimerSeatTests
 {
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task A_long_wait_for_the_seat_adds_no_history_and_the_step_starts_once_the_card_is_free_after_a_restart()
     {
-        var runtime = new FakeAgentNodeRuntime { Timeout = TimeSpan.FromHours(1) };
         var card = new Card();
         var timers = new Timers(card);
-        await using var rig = await GraphRig.StartAsync(runtime, options => options
-            .AddAllActivities(timers)
-            .AddAllActivities(new CardSeatActivities(card, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SeatRetry = TimeSpan.FromMilliseconds(100) })));
-        var run = await AgentNodeRig.Start(rig);
-        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
-        var handle = rig.Client.GetWorkflowHandle(run.Value);
-        await handle.SignalAsync("agent-timer", [new AgentTimerSignal(AgentNodeRig.Agent.Value, 0, "tmr_1", Fired: false)]);
-        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 0));
-        await handle.SignalAsync("agent-timer", [new AgentTimerSignal(AgentNodeRig.Agent.Value, 0, "tmr_1", Fired: true)]);
-        await timers.Waited.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        var rig = await Start(card, timers);
+        await using var disposal = new Disposal(rig, card);
+        var handle = await Park(rig, timers);
         await Task.Delay(TimeSpan.FromSeconds(3), Token);
 
         var before = (await handle.FetchHistoryAsync()).Events.Count;
@@ -44,6 +39,64 @@ public sealed class GraphAgentTimerSeatTests
 
         await timers.Started.Task.WaitAsync(TimeSpan.FromSeconds(60), Token);
         Assert.False(started);
+    }
+
+    [Fact]
+    public async Task A_takeover_ends_the_wait_and_the_step_starts_only_after_the_handback()
+    {
+        var card = new Card();
+        var timers = new Timers(card);
+        var rig = await Start(card, timers);
+        await using var disposal = new Disposal(rig, card);
+        var handle = await Park(rig, timers);
+        var run = WorkflowRunId.From(handle.Id);
+
+        _ = (await rig.Control.Takeover(run, AgentNodeRig.Agent, itemIndex: 0, Token).AsTask().WaitAsync(_patience, Token)).Value;
+        await Task.Delay(TimeSpan.FromSeconds(3), Token);
+        card.Taken = false;
+        await Task.Delay(TimeSpan.FromSeconds(3), Token);
+        var started = timers.Started.Task.IsCompleted;
+        _ = (await rig.Control.Handback(run, AgentNodeRig.Agent, itemIndex: 0, Token).AsTask().WaitAsync(_patience, Token)).Value;
+
+        await timers.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.False(started);
+    }
+
+    // why: a failed assertion leaves the card taken, and a stuck stop of the worker must fail the test and not hang it
+    private sealed class Disposal(GraphRig rig, Card card) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            card.Taken = false;
+            await rig.DisposeAsync().AsTask().WaitAsync(_patience, CancellationToken.None);
+        }
+    }
+
+    private static async Task<GraphRig> Start(Card card, Timers timers)
+    {
+        var runtime = new FakeAgentNodeRuntime { Timeout = TimeSpan.FromHours(1) };
+        var rig = await GraphRig.StartAsync(runtime, options =>
+        {
+            options.MaxCachedWorkflows = 0;   // why: the test server never times out a task left on a stopped worker's sticky queue
+            _ = options.AddAllActivities(timers)
+                .AddAllActivities(new CardSeatActivities(card, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SeatRetry = TimeSpan.FromMilliseconds(100) }));
+        });
+        timers.Runtime = runtime;
+        return rig;
+    }
+
+    // the node's session ends with a timer armed, the timer fires, and its resume waits for the card
+    private static async Task<WorkflowHandle> Park(GraphRig rig, Timers timers)
+    {
+        var runtime = timers.Runtime!;
+        var run = await AgentNodeRig.Start(rig);
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        var handle = rig.Client.GetWorkflowHandle(run.Value);
+        await handle.SignalAsync("agent-timer", [new AgentTimerSignal(AgentNodeRig.Agent.Value, 0, "tmr_1", Fired: false)]);
+        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 0));
+        await handle.SignalAsync("agent-timer", [new AgentTimerSignal(AgentNodeRig.Agent.Value, 0, "tmr_1", Fired: true)]);
+        await timers.Waited.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        return handle;
     }
 
     private sealed class Card : ICardStepSeat
@@ -68,6 +121,8 @@ public sealed class GraphAgentTimerSeatTests
     // the timer's resume, as far as the workflow sees it: it waits while the card is taken
     private sealed class Timers(Card card)
     {
+        public FakeAgentNodeRuntime? Runtime { get; set; }
+
         public TaskCompletionSource Waited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
