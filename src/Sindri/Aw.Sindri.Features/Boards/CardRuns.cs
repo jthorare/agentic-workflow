@@ -19,15 +19,15 @@ internal static class CardRuns
     /// <param name="board">The composed board.</param>
     /// <param name="views">The views reader.</param>
     /// <param name="launchFiles">The launch marker files used to tell whether a live skill session is currently sitting at its prompt waiting on the owner.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
     /// <param name="sources">The run progress reader and the session scan.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
     internal static async ValueTask<Result<ComposedBoard>> Join(
         ComposedBoard board,
         IViewReader views,
         ILaunchFiles? launchFiles,
-        CancellationToken cancellationToken,
-        CardRunSources sources)
+        CardRunSources sources,
+        CancellationToken cancellationToken)
     {
         var progress = sources.Progress;
         if (board.Cards.Count == 0)
