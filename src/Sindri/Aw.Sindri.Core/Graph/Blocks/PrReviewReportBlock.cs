@@ -19,6 +19,8 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     private const int MaxFindings = 30;
     private const int MaxUnread = 100;
     private const string CouldNotTell = "couldNotTell";
+    private const string NeedsChanges = "needsChanges";
+    private const string Pass = "pass";
     private const int MaxTextCharacters = 1000;
     private const int MaxPathCharacters = 300;
 
@@ -78,25 +80,40 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         return new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["result"] = result });
     }
 
-    // why: the reviewer is read by its name and not as '{{...}}' in the config: a step that failed or timed out has no outputs, and that is an answer here
+    // why: the reviewer is read by its name, with Peek, and not as '{{...}}' in the config: a step that failed or timed out has no outputs, and that is an answer here
     private JsonObject Judged(BlockContext context)
     {
         var reviewer = ConfigValues.Text(context.Config["reviewer"]);
-        var said = ConfigValues.Text(context.Resolve(reviewer + ".verdict"));
-        var seen = Texts(context.Resolve(reviewer + ".read")).ToHashSet(StringComparer.Ordinal);
+        var said = ConfigValues.Text(context.Peek(reviewer + ".verdict"));
+        var seen = Texts(context.Peek(reviewer + ".read")).ToHashSet(StringComparer.Ordinal);
         var unread = Texts(context.Config["files"]).Where(f => said is null || !seen.Contains(f)).ToList();
+        var reported = context.Peek(reviewer + ".findings") as JsonArray;
+        var findings = (reported ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
         var unlisted = ConfigValues.Text(context.Config["unlisted"]);
         var whole = unread.Count == 0 && (unlisted is null || string.Equals(unlisted, "0", StringComparison.Ordinal));
-        var verdict = said == "needsChanges" ? said : said == "pass" && whole ? said : CouldNotTell;
-        var findings = (context.Resolve(reviewer + ".findings") as JsonArray ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
+        var (verdict, reason) = Verdict(said, findings, readable: reported is not null && findings.Count == reported.Count, whole);
         return new JsonObject
         {
             ["verdict"] = verdict,
+            ["reason"] = reason,
             ["findings"] = new JsonArray([.. findings.Take(MaxFindings).Select(static f => (JsonNode)f.Node)]),
             ["more"] = Math.Max(0, findings.Count - MaxFindings),
             ["unread"] = new JsonArray([.. unread.Take(MaxUnread).Select(f => (JsonNode?)Short(f, MaxPathCharacters))]),
         };
     }
+
+    // why: a model says the verdict, so a 'pass' stands only when nothing speaks against it
+    private static (string Verdict, string? Reason) Verdict(string? said, List<(int Rank, JsonObject Node)> findings, bool readable, bool whole) => said switch
+    {
+        null => (CouldNotTell, "the review step gave no report: it failed or ran out of time"),
+        NeedsChanges => (NeedsChanges, null),
+        CouldNotTell => (CouldNotTell, "the reviewer could not tell"),
+        Pass when findings.Exists(static f => f.Rank < 2) => (NeedsChanges, null),
+        Pass when !readable => (CouldNotTell, "the reviewer's findings could not be read"),
+        Pass when !whole => (CouldNotTell, "some changed files were not read"),
+        Pass => (Pass, null),
+        _ => (CouldNotTell, "the reviewer's verdict is none of pass, needsChanges and couldNotTell"),
+    };
 
     private static IEnumerable<string> Texts(JsonNode? list) => (list as JsonArray ?? []).Select(ConfigValues.Text).OfType<string>();
 

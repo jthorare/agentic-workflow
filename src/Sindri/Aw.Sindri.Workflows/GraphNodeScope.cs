@@ -35,7 +35,14 @@ internal sealed class GraphNodeScope(WorkflowRun run, GraphSpec spec, IReadOnlyL
         return current?.DeepClone();
     }
 
-    public JsonNode? Peek(string reference) => Lookup(reference);
+    /// <summary><see cref="Lookup"/> for a block that takes a failed and continued node as an answer (issue 6774). A cut or blocked output still stops the block.</summary>
+    public JsonNode? Peek(string reference)
+    {
+        var before = ContinuedFailure;
+        var value = Lookup(reference);
+        ContinuedFailure = before;
+        return value;
+    }
 
     /// <summary>The value of a reference's first segment, and the node it read when that node failed and continued (null otherwise).</summary>
     private (JsonNode? Value, string? FailedNode) Root(string name) => name switch
