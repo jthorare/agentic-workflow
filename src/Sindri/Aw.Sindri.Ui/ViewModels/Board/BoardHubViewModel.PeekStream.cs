@@ -10,7 +10,7 @@ internal sealed partial class BoardHubViewModel
 
     private void StartPeekSession(BoardCardViewModel card)
     {
-        _peekDial = string.IsNullOrWhiteSpace(card.PrimarySessionId) ? null : card.PrimarySessionId;
+        _peekDial = string.IsNullOrWhiteSpace(card.RunningSessionId) ? null : card.RunningSessionId;
         DialPeek();
     }
 

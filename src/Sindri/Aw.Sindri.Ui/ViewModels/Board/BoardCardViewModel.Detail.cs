@@ -103,9 +103,9 @@ internal sealed partial class BoardCardViewModel
         try
         {
             NoteText = Labels.RexOpening;
-            var failed = RexBlock is { } block
+            var failed = SeatSession is null && RexBlock is { } block
                 ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
-                : PrimarySessionId is { Length: > 0 } session
+                : RunningSessionId is { Length: > 0 } session
                     ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
                     : null;
             NoteText = failed is null ? string.Empty : Labels.BoardRexFailed(failed);
