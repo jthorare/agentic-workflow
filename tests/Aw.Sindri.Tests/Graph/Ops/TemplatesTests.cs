@@ -46,7 +46,7 @@ public sealed class TemplatesTests
         var spec = GraphTemplates.Find("pr-review")!.Spec;
 
         Assert.Equal("""{"pull":"string?"}""", Assert.Single(spec.Nodes, static n => n.Type == "manual").Config["inputs"]!.ToJsonString());
-        Assert.DoesNotContain(spec.Nodes, static n => n.Type is "run_agent" or "run_skill");
+        Assert.DoesNotContain(spec.Nodes, static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) || string.Equals(n.Type, "run_skill", StringComparison.Ordinal));
         var ask = Assert.Single(spec.Nodes, static n => n.Type == "prompt");
         Assert.True(ask.Config["noTools"]!.GetValue<bool>());
         Assert.Equal("continue", ask.OnFailure);
