@@ -6,8 +6,8 @@ using Aw.Forge.Core.Refs;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
-using Results = Aw.Kernel.Results;
 using OpenHead = Aw.Sindri.Core.Forge.OpenHead;
+using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;
 
