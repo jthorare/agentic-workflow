@@ -64,13 +64,13 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         foreach (var wake in aimed)
         {
             // why: the filter above keeps only rows that name a launch
-            var same = await targets.Conversation(wake.Launch!, cancellationToken).ConfigureAwait(false);
-            if (same.IsError)
+            var reaches = await targets.Reaches(wake.Launch!, now.Value, cancellationToken).ConfigureAwait(false);
+            if (reaches.IsError)
             {
-                return same.Error;
+                return reaches.Error;
             }
 
-            if (!same.Value.Contains(now.Value))
+            if (!reaches.Value)
             {
                 _ = stranded.Add(wake.Request);
             }

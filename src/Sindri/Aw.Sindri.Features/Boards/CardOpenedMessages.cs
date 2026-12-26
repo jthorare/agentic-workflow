@@ -20,6 +20,7 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
                 return tie.Error;
             }
 
+            // why: nothing takes along what a failed start held except the card's next first start; any other next agent is typed it
             if (tie.Value is not { Carried: true } carried)
             {
                 rest.Add(wake);

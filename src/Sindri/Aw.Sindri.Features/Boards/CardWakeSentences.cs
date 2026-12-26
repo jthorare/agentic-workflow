@@ -10,6 +10,8 @@ internal static class CardWakeSentences
 
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
 
+    internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
     internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
@@ -32,9 +34,9 @@ internal static class CardWakeSentences
 
     private static string Note(CardWake wake, bool agentRuns)
     {
-        if (wake.Tries >= CardWake.MaxTries)
+        if (wake.Failed)
         {
-            return "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+            return GivenUp;
         }
 
         return agentRuns ? Waiting : "Waiting, no agent runs. You can take the message back.";

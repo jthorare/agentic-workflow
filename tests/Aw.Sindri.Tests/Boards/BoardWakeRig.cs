@@ -65,7 +65,8 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles()), Replies, slice.Callers));
+            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles()), Replies, slice.Callers,
+                new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock)));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>

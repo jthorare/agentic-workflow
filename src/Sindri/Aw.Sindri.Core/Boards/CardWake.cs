@@ -16,6 +16,9 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>How often the agent's terminal refused it.</summary>
     public int Tries { get; init; }
 
+    /// <summary>Whether it was refused too often: it is not sent any more, and stays for a person with its text.</summary>
+    public bool Failed => State == CardWakeState.Waiting && Tries > int.MaxValue - 1;
+
     /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
     public string Source { get; init; } = string.Empty;
 

@@ -647,3 +647,12 @@ Aw.Sindri.Core.Launch.ISessionMessages.DeliveredAt(Aw.Sindri.Core.Launch.LaunchI
 Aw.Sindri.Core.Launch.ISessionMessages.Waiting(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Boards.ICardWakes.OpenFor(string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
 Aw.Sindri.Core.Launches.LaunchSessionEvents.EndIfIdle(Aw.Sindri.Core.Launch.LaunchId launch, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! still, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.CardWake.Failed.get -> bool
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Claim(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Launch.LaunchId step, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Launch.CardWaits
+const Aw.Sindri.Core.Launch.CardWaits.Held = "Waiting for the card's agent: you hold its terminal." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Sentence = "Waiting for the card's agent" -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Starting = "Waiting for the card's agent to finish starting." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Stopping = "Waiting for the card's agent to stop." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Turn = "Waiting for the card's agent to finish its turn." -> string!

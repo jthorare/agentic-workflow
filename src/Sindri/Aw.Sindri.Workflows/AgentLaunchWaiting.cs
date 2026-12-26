@@ -1,3 +1,5 @@
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 
@@ -10,7 +12,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="launcher">The launcher.</param>
 /// <param name="options">How long to wait for a free session slot.</param>
 /// <param name="recorder">Records the first wait, so the status can say the Step waits for a slot.</param>
-internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions options, AgentLaunchRecorder recorder)
+/// <param name="seat">Keeps a card to one agent (issue 6086): a new session of a graph step on a card waits for the card's own; null never waits.</param>
+internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions options, AgentLaunchRecorder recorder, ICardStepSeat? seat = null)
 {
     /// <summary>Launches, asking again while the cap is full.</summary>
     /// <param name="request">The launch.</param>
@@ -20,7 +23,7 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
     {
         for (var waited = TimeSpan.Zero; ; waited += options.SlotRetry)
         {
-            var result = await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
+            var result = await Seated(request, cancellationToken).ConfigureAwait(false);
             if (result is not FailedLaunch failed || SandboxCodes.KindOf(failed.Error.Code) != LaunchCodeKind.ResourceWait)
             {
                 return result;
@@ -34,5 +37,25 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
 
             await Task.Delay(options.SlotRetry, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // why: a resume is asked for under the card's lock already, and its run has been open all along, so no card agent started meanwhile
+    private async Task<LaunchResult?> Seated(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        if (seat is not null && request is { Node: { } node, Mode: not LaunchMode.Resume })
+        {
+            var claimed = await seat.Claim(node.Run, request.Launch, cancellationToken).ConfigureAwait(false);
+            if (claimed.IsError)
+            {
+                throw new InvalidOperationException($"{claimed.Error.Code}: {claimed.Error.Message}");   // the activity retries
+            }
+
+            if (claimed.Value is { } waits)
+            {
+                return new FailedLaunch(SindriErrors.LaunchSessionWait.With(waits), LaunchStage.Host);
+            }
+        }
+
+        return await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
     }
 }

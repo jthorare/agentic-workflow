@@ -81,11 +81,11 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return rest.IsError ? rest.Error : await Oldest(detail, rest.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
     // why: one given up for a gone agent is not this agent's, so it holds nothing back
     private async ValueTask<Result<Unit>> Oldest(BoardCardDetail detail, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
     {
-        foreach (var wake in waiting)
+        // why: one that was refused too often has failed; it stays on the card for a person and holds nothing back
+        foreach (var wake in waiting.Where(static w => !w.Failed))
         {
             var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
             if (ready.IsError)
@@ -96,11 +96,6 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             if (ready.Value is not { } at)
             {
                 continue;
-            }
-
-            if (wake.Tries >= CardWake.MaxTries)
-            {
-                return Unit.Value;
             }
 
             var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
@@ -153,8 +148,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return (launch, turn);
         }
 
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(launch.Value) ? (launch, turn) : none;
+        var reaches = await targets.Reaches(meant, launch.Value, cancellationToken).ConfigureAwait(false);
+        return reaches.IsError ? reaches.Error : reaches.Value ? (launch, turn) : none;
     }
 
     // the turn that takes a message now, or null: a session a person holds is left alone

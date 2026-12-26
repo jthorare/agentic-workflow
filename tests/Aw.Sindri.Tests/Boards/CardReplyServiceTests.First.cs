@@ -689,6 +689,12 @@ public sealed partial class CardReplyServiceTests
 
         public CardLiveAgent Live { get; private set; } = null!;
 
+        public BoardWakeMessenger Messenger { get; private set; } = null!;
+
+        public CardOwnAgents Own { get; private set; } = null!;
+
+        public CardAgentProof Proof { get; private set; } = null!;
+
         public async Task<Result<CardAgentSeat>> Seat() => await Seats.Read((await Cards.Get(_card, Token)).Value!, Token);
 
         public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false, AgentId? agent = null)
@@ -724,6 +730,9 @@ public sealed partial class CardReplyServiceTests
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
             Live = live;
+            Proof = proof;
+            Own = new CardOwnAgents(Views, World.Ledger);
+            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof);
             return new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live);
         }
     }
