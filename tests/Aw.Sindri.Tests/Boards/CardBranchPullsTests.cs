@@ -172,6 +172,7 @@ public sealed class CardBranchPullsTests
 
     private async Task Tick()
     {
+        await _rig.H.Boards.CatchUp();
         var slice = _rig.H.Boards.Slice;
         var store = new BoardBindings(_rig.H.Boards.Views.Views, slice.Store, slice.Held, slice.Events, new BoardCardsHarness.Folding(_rig.H, lag: 0), _rig.Workflows, slice.Clock);
         var views = _rig.H.Boards.Views.Views;

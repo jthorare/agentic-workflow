@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// source doesn't store) is not known and keeps its worktree; a source that is down closes nothing. Only bound worktrees are released here, and a PR is bound only from its own repo, never when
 /// its head is a fork, so the same-repo rule (<see cref="BoardPrCloseRules"/>) has nothing to act on in this pass.
 /// The same tick reopens the cards of merged reverts and cancels the runs still in flight on hands-off cards (<see cref="BoardHandsOffSweep"/>),
-/// clears finished cards (<see cref="BoardClosedIssueSweep"/>) and marks their old failed runs seen (<see cref="BoardDoneRunsSweep"/>).
+/// gives cards the pull requests of their branches (<see cref="CardBranchPulls"/>), clears finished cards (<see cref="BoardClosedIssueSweep"/>) and marks their old failed runs seen (<see cref="BoardDoneRunsSweep"/>).
 /// </summary>
 /// <param name="views">The tracked worktrees.</param>
 /// <param name="index">Which bound PRs a stored record says closed, when the GitHub source can be trusted to say so.</param>
@@ -64,7 +64,7 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
     }
 
     // one line for the tick: the closes first, then what the other parts changed
-    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, (int Cards, int Runs, int Trees) cleaned)
+    private static ScheduledResult Summed(ScheduledResult released, string? worktrees, int reopened, (int Cancelled, int Left) stopped, (int Cards, int Runs, int Trees, int Pulls) cleaned)
     {
         var cards = reopened == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{reopened} card(s) reopened by a merged revert");
         var cancelled = stopped.Cancelled == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Cancelled} run(s) of hands-off cards cancelled");
@@ -72,7 +72,8 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
         var finished = cleaned.Cards == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Cards} finished card(s) moved to Done or archived");
         var seen = cleaned.Runs == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Runs} failed run(s) of Done cards marked seen");
         var trees = cleaned.Trees == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Trees} worktree(s) of ended runs removed");
-        string[] more = [.. new[] { worktrees, cards, cancelled, left, finished, seen, trees }.OfType<string>()];
+        var pulled = cleaned.Pulls == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Pulls} card(s) got their pull request");
+        string[] more = [.. new[] { worktrees, cards, cancelled, left, finished, seen, trees, pulled }.OfType<string>()];
         return more.Length == 0 ? released : new ScheduledResult(Idle: false, (released.Idle ? "ok: " : released.Summary + ", ") + string.Join(", ", more));
     }
 
