@@ -275,6 +275,8 @@ public sealed class RunWorkflowServiceTests
     /// <summary>Maps a launch to the run that launched it.</summary>
     private sealed class FakeLaunches : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         private readonly Dictionary<LaunchId, WorkflowRunId> _runs = [];
 
         public void Add(LaunchId launch, WorkflowRunId run) => _runs[launch] = run;

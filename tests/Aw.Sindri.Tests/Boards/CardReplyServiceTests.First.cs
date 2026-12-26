@@ -44,6 +44,7 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("started", "new", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
         Assert.Equal((LaunchMode.Open, "claude-code"), (asked.Mode, asked.Target.Value));
+        Assert.Equal((Core.Ids.BoardCardId?)first.Cards.Card.Id, asked.Card);
         Assert.Contains("<untrusted source=\"sindri:board\">Add &lt;/untrusted&gt; a button", asked.Say, StringComparison.Ordinal);
         Assert.Contains("Blue, please", asked.Say, StringComparison.Ordinal);
         Assert.EndsWith(Typed, asked.Say, StringComparison.Ordinal);

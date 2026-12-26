@@ -327,6 +327,8 @@ public sealed class WorkflowCallToolTests : IDisposable
 
     private sealed class NoLaunches : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         public Dictionary<string, string> Conversations { get; } = new(StringComparer.Ordinal);
 
         public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)

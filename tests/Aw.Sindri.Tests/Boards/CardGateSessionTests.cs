@@ -195,6 +195,57 @@ public sealed class CardGateSessionTests
         Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_a_cards_own_agent_starts_is_bound_to_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var run = await Run(rig);
+
+        Assert.True(run.IsSuccess, run.IsError ? run.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, run.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_start_a_run_for_another_card()
+    {
+        var rig = await CardGateRig.Start();
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var run = await Run(rig, $"{{\"cardId\":\"{other.Value}\"}}");
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, run.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_hands_off_or_removed_card_refuses_the_run_its_own_agent_starts(bool handsOff)
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        var cards = rig.H.Cards(rig.Gate);
+        _ = handsOff
+            ? (await cards.SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value
+            : (await cards.SetRemoved(new BoardCardArchiving(card, Archived: true), Token)).Value;
+        using var session = Session(rig);
+
+        var run = await Run(rig);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, run.Error.Code);
+        Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
+    }
+
     private static IDisposable Session(CardGateRig rig) => rig.H.Boards.Slice.Callers.Enter(A.Caller().Launched().Build());
 
     private ValueTask<Result<RunWorkflowResponse>> Run(CardGateRig rig, string? payload = null) =>
