@@ -56,6 +56,15 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    // why: absent means unknown, so a read never takes Ended away; a start in flight is newer than a read that says ended
+    private void ReadEnd(bool ended)
+    {
+        if (ended && !IsStarting && !IsAtWork && !IsRunWaiting)
+        {
+            AgentEnded = true;
+        }
+    }
+
     /// <summary>True when the ended agent's conversation is lost, so the card offers Start and not Resume.</summary>
     public bool ConversationLost
     {

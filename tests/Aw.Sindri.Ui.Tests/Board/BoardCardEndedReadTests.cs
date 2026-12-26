@@ -1,0 +1,92 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>A card in its column says Ended and offers Resume from the board's read, before anybody opens it.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardEndedReadTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static BoardCardView Quiet => BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+
+    private static BoardCardView Ended => Quiet with { AgentEnded = true };
+
+    private void Serve(BoardCardView card) => _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
+
+    private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Shown(BoardCardView first)
+    {
+        Serve(first);
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        return (hub, hub.Columns.SelectMany(static c => c.Cards).Single());
+    }
+
+    private async Task Read(BoardHubViewModel hub, BoardCardView card)
+    {
+        Serve(card);
+        await hub.Refresh(_url, Token);
+    }
+
+    private static (bool Ended, string? Action) Says(BoardCardViewModel card) =>
+        (string.Equals(card.StatusWord, Labels.BoardSessionEnded, StringComparison.Ordinal), card.PrimaryQuickActionLabel);
+
+    [Fact]
+    public async Task A_card_nobody_opened_says_ended_and_offers_resume()
+    {
+        var (hub, card) = await Shown(Ended);
+        using var owned = hub;
+
+        Assert.Equal((true, Labels.RailResume), Says(card));
+    }
+
+    [Fact]
+    public async Task A_read_without_the_field_means_unknown_and_changes_nothing()
+    {
+        var (hub, card) = await Shown(Quiet);
+        using var owned = hub;
+        var older = Says(card);
+        Assert.Equal((false, Labels.RailStart), older);
+
+        await Read(hub, Ended);
+        await Read(hub, Quiet with { Card = Quiet.Card with { Title = "Plan the route again" } });
+
+        Assert.Equal((true, Labels.RailResume), Says(card));
+    }
+
+    [Fact]
+    public async Task A_resumed_agent_takes_the_word_away()
+    {
+        var (hub, card) = await Shown(Ended);
+        using var owned = hub;
+
+        await Read(hub, BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: 1));
+
+        Assert.False(card.AgentEnded);
+    }
+
+    [Fact]
+    public async Task The_open_cards_own_read_wins_over_the_boards()
+    {
+        var (hub, card) = await Shown(Quiet);
+        using var owned = hub;
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: "working") };
+        hub.SelectCard(card);
+        await hub.LoadReplies(Token);
+        // the read of the open card that follows the board's has not answered yet
+        _server.ReadReplies = static _ => new TaskCompletionSource<Result<CardReplyDetailView>>().Task;
+
+        await Read(hub, Ended);
+
+        Assert.False(card.AgentEnded);
+    }
+}
