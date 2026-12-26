@@ -332,8 +332,10 @@ public sealed partial class CardReplyServiceTests
     {
         public List<LaunchRow> Rows { get; } = [.. rows];
 
+        public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>()]));
+            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
 
         public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success(Rows.Where(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)).OfType<TRow>().FirstOrDefault()));

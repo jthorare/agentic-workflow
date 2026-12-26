@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -29,6 +30,38 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((_laterStep.Value, (LaunchId?)_laterStep), (found?.Seen, found?.Gone?.Id));
     }
 
+    // why: an idle end is recorded some seconds before the run closes; a message then must not be lost (issue 6752)
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("mate")]
+    public async Task A_message_between_the_idle_end_and_the_runs_end_is_kept_and_later_reaches_the_resumed_agent(string source)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var step = Step(_launch, sequence: 1) with { Ended = new LaunchEnd(SessionEndReason.Idle, ExitCode: null, KnownInstants.Epoch) };
+        var views = new Launches(step) { Runs = [Run(StepRun, "running")] };
+
+        var told = await Waker(w, views).Handle(Wake(First) with { Source = source }, Token);
+        var delivery = Delivery(w, views);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("queued", told.Value.Outcome);
+        Assert.Empty(await Requests(w));
+
+        views.Runs = [Run(StepRun, "failed")];
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal((LaunchId?)_launch, asked.Resumes);
+        Assert.Equal([_launch], w.Launcher.Stops.Distinct());
+
+        views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
     [Theory]
     [InlineData("running")]
     [InlineData("waiting")]
@@ -37,6 +70,14 @@ public sealed partial class CardReplyServiceTests
         var found = await FindStep(await StepCard(), Run(StepRun, "succeeded"), Run("dev@3:2", status), Step(_runLaunch, sequence: 1));
 
         Assert.Null(found);
+    }
+
+    [Fact]
+    public async Task A_step_agent_that_ended_as_idle_in_a_finished_run_can_go_on()
+    {
+        var found = await FindStep(await StepCard(), Run(StepRun, "failed"), Step(_runLaunch, sequence: 1) with { Ended = new LaunchEnd(SessionEndReason.Idle, ExitCode: null, KnownInstants.Epoch) });
+
+        Assert.Equal((LaunchId?)_runLaunch, found?.Gone?.Id);
     }
 
     [Fact]
