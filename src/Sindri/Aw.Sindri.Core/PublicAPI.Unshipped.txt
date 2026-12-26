@@ -33382,6 +33382,7 @@ Aw.Sindri.Core.Launches.SessionCheckouts
 Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
 Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>!>!>
 Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
 Aw.Sindri.Core.Boards.NewCardWake.Repo.get -> string?
