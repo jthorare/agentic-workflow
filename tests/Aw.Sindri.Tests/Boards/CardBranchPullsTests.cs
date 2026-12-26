@@ -291,7 +291,7 @@ public sealed class CardBranchPullsTests
     }
 
     [Fact]
-    public async Task A_ready_pull_request_of_a_run_that_a_person_started_moves_its_card()
+    public async Task A_draft_of_a_run_that_a_person_started_moves_its_card_when_it_is_marked_ready()
     {
         var card = await Card("a", branch: "wf/build/work");
         var run = CardGateRig.Run(1);
@@ -301,11 +301,14 @@ public sealed class CardBranchPullsTests
         await _rig.H.Boards.CatchUp();
         var pull = Open("wf/build/work");
         _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#1", Primary: true, "run " + run.Value), Token)).Value;
-        var column = (await _rig.Row(card)).Column;
+        pull.Draft = true;
+        await Tick();
+        var drafted = (await _rig.Row(card)).Column;
+        pull.Draft = false;
 
         await Tick();
 
-        Assert.Equal(("Backlog", "In Review"), (column, (await _rig.Row(card)).Column));
+        Assert.Equal(("Drafts", "In Review"), (drafted, (await _rig.Row(card)).Column));
     }
 
     [Theory]
