@@ -239,6 +239,22 @@ public sealed class BoardCardRailTests
         });
 
     [Fact]
+    public Task Opening_another_card_moves_the_keys_to_its_start() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _server.SeedBoards(BoardSamples.Board([Over, BoardSamples.Card("crd_2", "To Do", "Fix the date picker")], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        _server.CardReplies = new CardReplyDetailView();
+
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal)));
+        await hub.LoadReplies(Token);
+        Settle(window);
+        await Until(window, () => Named<Button>(panel, "DetailRailButton").IsFocused);
+
+        Assert.True(Named<Button>(panel, "DetailRailButton").IsFocused);
+    });
+
+    [Fact]
     public Task The_ended_rail_says_when_and_what_on_one_line() => OnRail(Running, frame: null, async (hub, panel, window) =>
     {
         await EndAgent(hub, window);

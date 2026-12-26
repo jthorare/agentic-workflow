@@ -43,25 +43,22 @@ internal sealed partial class BoardCardDetailPanel
             return;
         }
 
-        if (_followed is not { } hub || !_offerKeys)
+        if (_offerKeys)
+        {
+            Dispatcher.UIThread.Post(OfferKeys, DispatcherPriority.Background);
+        }
+    }
+
+    // why: asked for once the whole change is through, so the button is the opened card's and not the last one's
+    private void OfferKeys()
+    {
+        if (!_offerKeys || _followed is not { } hub || RailAction(hub) is not { } button)
         {
             return;
         }
 
-        if (RailAction(hub) is { } button)
-        {
-            _offerKeys = false;
-            var from = _openedFrom;
-            Dispatcher.UIThread.Post(() => OfferKeys(button, from), DispatcherPriority.Background);
-        }
-    }
-
-    private void OfferKeys(Button button, IInputElement? from)
-    {
-        if (Focused is not { } now || ReferenceEquals(now, from))
-        {
-            _ = button.Focus(NavigationMethod.Tab);
-        }
+        var moved = Focused is { } now && !ReferenceEquals(now, _openedFrom);
+        _offerKeys = !moved && !button.Focus(NavigationMethod.Tab);
     }
 
     // the button is off while the call runs, which drops the focus: a refused press gives it back
