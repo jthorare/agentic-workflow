@@ -151,16 +151,23 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         return payload.IsError ? payload.Error : payload.Value.Resumes is not null;
     }
 
-    private bool UsedUp(LaunchRow row, bool lost) => row.State == LaunchState.Failed || (proof.Over(row) && (lost || row.ResumableId is null));
+    // why: only Claude Code's conversations can be resumed today; "can't be resumed" counts only for an agent that is proven over
+    private bool UsedUp(LaunchRow row, bool lost) =>
+        row.State == LaunchState.Failed || (proof.Over(row) && (lost || row.ResumableId is null || !string.Equals(row.Target.Value, "claude-code", StringComparison.Ordinal)));
 
     // why: a card that links any other session has an agent; one of its own that is proven over is no agent any more
     private bool OnlyOurs(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, int attempt, bool lost)
     {
         var ours = Enumerable.Range(0, attempt + 1).Select(i => LaunchSessionName.For(Id(card.Card.Id, i))).ToHashSet(StringComparer.Ordinal);
-        return CardSessionLinks.Of(card).All(id => ours.Contains(id) || launches.Any(l => CardSessionLinks.Names(l, [id]) && Gone(l, lost)));
+        var links = CardSessionLinks.Of(card);
+        var newest = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess && string.IsNullOrEmpty(l.Step.Run)).MaxBy(static l => l.Sequence);
+        var replaced = newest is not null && UsedUp(newest, lost) ? newest.Sequence : 0;
+        return links.All(id => ours.Contains(id) || launches.Any(l => CardSessionLinks.Names(l, [id]) && Gone(l, lost, replaced)));
     }
 
-    private bool Gone(LaunchRow row, bool lost) => string.IsNullOrEmpty(row.Step.Run) && (UsedUp(row, lost) || (lost && proof.Over(row)));
+    // why: a step's agent holds the seat until it can't go on, or a newer agent of the card's own took its place. An open run is refused before this
+    private bool Gone(LaunchRow row, bool lost, long replaced) =>
+        string.IsNullOrEmpty(row.Step.Run) ? UsedUp(row, lost) || (lost && proof.Over(row)) : proof.Over(row) && (lost || row.Sequence < replaced);
 
     internal static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 
