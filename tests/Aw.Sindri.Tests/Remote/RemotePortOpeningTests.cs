@@ -70,6 +70,24 @@ public sealed class RemotePortOpeningTests
         Assert.False(_listener.Opening);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_start_that_cannot_read_the_record_leaves_the_port_as_it_is_and_not_opening(bool alreadyOpen)
+    {
+        if (alreadyOpen)
+        {
+            _ = await _listener.Open(Cancel);   // an 'on' that had its turn just before the start
+        }
+
+        _store.FailsToReadState = SindriErrors.RemoteOff.With("the ledger is locked");
+        using var access = new RemoteSwitch(_store, _listener, _connections);
+
+        var started = await access.Start(Cancel);
+
+        Assert.Equal((true, alreadyOpen, false), (started.IsError, _listener.Listening, _listener.Opening));
+    }
+
     [Fact]
     public async Task The_refusal_to_pair_while_opening_has_the_code_and_a_code_is_made_right_after()
     {

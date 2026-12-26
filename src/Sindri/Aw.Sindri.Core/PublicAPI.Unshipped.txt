@@ -31274,6 +31274,8 @@ Aw.Sindri.Core.Tunnel.TunnelStatus.Deconstruct(out string! Host, out Aw.Sindri.C
 Aw.Sindri.Core.Tunnel.TunnelStatus.Equals(Aw.Sindri.Core.Tunnel.TunnelStatus? other) -> bool
 Aw.Sindri.Core.Tunnel.TunnelStatus.Host.get -> string!
 Aw.Sindri.Core.Tunnel.TunnelStatus.Host.init -> void
+Aw.Sindri.Core.Tunnel.TunnelStatus.SindriStarting.get -> bool
+Aw.Sindri.Core.Tunnel.TunnelStatus.SindriStarting.init -> void
 Aw.Sindri.Core.Tunnel.TunnelStatus.LocalPort.get -> int?
 Aw.Sindri.Core.Tunnel.TunnelStatus.LocalPort.init -> void
 Aw.Sindri.Core.Tunnel.TunnelStatus.Phase.get -> Aw.Sindri.Core.Tunnel.TunnelPhase

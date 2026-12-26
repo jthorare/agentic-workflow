@@ -9,6 +9,12 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>The plain-text lines of 'sindri remote connect|list|disconnect'. A device token or a pair code is never in any of them.</summary>
 internal static class TunnelText
 {
+    /// <summary>Tells whether a change is written at all.</summary>
+    /// <param name="status">The change.</param>
+    /// <param name="json">Whether the output is JSON.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool Printed(TunnelStatus status, bool json) => !string.IsNullOrEmpty(status.Host) || json;
+
     /// <summary>One change of a tunnel, as a line.</summary>
     /// <param name="status">The change.</param>
     /// <returns>The line, with its newline.</returns>

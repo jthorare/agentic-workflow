@@ -57,7 +57,7 @@ public sealed class SindriStartingFlowTests
     });
 
     [Fact]
-    public void Picking_another_computer_ends_the_tries_for_the_first() => Flow(async () =>
+    public void After_a_cancel_picking_another_computer_dials_only_that_one() => Flow(async () =>
     {
         var (connecting, tap) = await Waiting();
         await connecting.Cancel.Run();
