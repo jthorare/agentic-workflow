@@ -1574,7 +1574,7 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - A message sent after an idle end and before the run closes prints `queued`, and Sindri resumes the agent once the run is closed.
 - An agent that a wake resumed ends again when it is idle and no terminal is open on it, and its session is stopped.
 - A text in the first message of an agent that starts is not taken back.
-- Sindri refuses with `SND-WAKE-017` when neither the card, its board nor the call names a repo of this computer, and with `SND-WAKE-009` when Claude Code is not installed or signed in.
+- Sindri refuses with `SND-WAKE-017` when neither the card, its board nor the call names a repo of this computer, and with `SND-WAKE-009` when Claude Code is not installed or signed in. A kept message that meets `SND-WAKE-017` later (its agent can't be resumed and the card names no repo) is taken back once, and the card's history says why.
 - A card with a pull request or a branch: a new agent is told to check it out first. `--repo` names the repo for a card that names none.
 - `--text` is required on the command line. The app and `POST /sindri/agents/wake` may leave the text empty, which only starts or resumes the agent.
 

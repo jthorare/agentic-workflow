@@ -10,6 +10,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
 
+    private const string MovedOn = "The card left the column or is hands-off while it waited.";
+
     internal static bool Is(CardWake wake) => string.Equals(wake.Source, Source, StringComparison.Ordinal);
 
     /// <summary>What a column's message keeps of the card's stay.</summary>
@@ -19,9 +21,21 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         return entry.IsError ? entry.Error : string.Create(CultureInfo.InvariantCulture, $"column:{entry.Value.Entry}:{entry.Value.Column}");
     }
 
-    /// <summary>Asks for the card's agent when a line waited for a run that is over now and no agent of its own runs.</summary>
-    internal ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken) =>
-        starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Start(card, wake, cancellationToken);
+    /// <summary>
+    /// Asks for the card's agent when a message waits and none of the card's runs. A card that names no repo can get none however long it waits, so
+    /// the message is taken back and the card's history says why.
+    /// </summary>
+    internal async ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var started = starts is null ? Results.Success(Unit.Value) : await starts.Start(card, wake, cancellationToken).ConfigureAwait(false);
+        if (!started.IsError || !string.Equals(started.Error.Code, Core.SindriErrors.WakeNoRepo.Code, StringComparison.Ordinal))
+        {
+            return started;
+        }
+
+        var dropped = await Drop(wake, "This card names no repo and neither does its board, so no agent can start for it.", cancellationToken).ConfigureAwait(false);
+        return dropped.IsError ? dropped.Error : Unit.Value;
+    }
 
     /// <inheritdoc cref="CardAgentResume.Coming"/>
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) =>
@@ -38,7 +52,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
 
         return !card.Card.HandsOff && !card.Card.Archived && string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal)
             ? false
-            : await Drop(wake, cancellationToken).ConfigureAwait(false);
+            : await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Runs <paramref name="type"/> under the card's lock, with the card as it is now, unless the line is dropped first. True when it typed.</summary>
@@ -53,14 +67,14 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         // why: the gate refuses a hands-off or removed card before it looks, and that drops the line
         if (typed.IsError && string.Equals(typed.Error.Code, Core.SindriErrors.CardHandsOff.Code, StringComparison.Ordinal))
         {
-            var dropped = await Drop(wake, cancellationToken).ConfigureAwait(false);
+            var dropped = await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
             return dropped.IsError ? dropped.Error : false;
         }
 
         return typed;
     }
 
-    private async ValueTask<Result<bool>> Drop(CardWake wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Drop(CardWake wake, string why, CancellationToken cancellationToken)
     {
         var cancelled = await wakes.Cancel(wake.Request, cancellationToken).ConfigureAwait(false);
         if (cancelled.IsError)
@@ -69,7 +83,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         }
 
         // why: nothing calls back, so the card's history is where a dropped line shows
-        var said = await history.Record(wake with { Payload = $"Not sent: {wake.Payload}. The card left the column or is hands-off while it waited." }, cancellationToken).ConfigureAwait(false);
+        var said = await history.Record(wake with { Payload = $"Not sent: {wake.Payload}. {why}" }, cancellationToken).ConfigureAwait(false);
         return said.IsError ? said.Error : true;
     }
 }
