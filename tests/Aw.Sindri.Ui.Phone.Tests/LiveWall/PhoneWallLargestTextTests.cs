@@ -69,20 +69,7 @@ public sealed class PhoneWallLargestTextTests
         var back = Assert.Single(Buttons(window, "Back"));
         var row = (Control)back.GetVisualParent()!;
         var name = row.GetVisualChildren().OfType<TextBlock>().Single();
-        double At(int width)
-        {
-            window.Width = width;
-            Dispatcher.UIThread.RunJobs();
-            var first = back.Bounds.Width;
-            for (var pass = 0; pass < 2; pass++)
-            {
-                row.InvalidateMeasure();
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(Math.Abs(back.Bounds.Width - first) < 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} \"Back\" was {first} wide and then {back.Bounds.Width}"));
-            }
-
-            return first;
-        }
+        double At(int width) => Rest(window, row, back, width);
 
         var word = At(Wide);
         var up = new List<double>();
@@ -94,6 +81,10 @@ public sealed class PhoneWallLargestTextTests
             up.Add(seen);
         }
 
+        // the sweep tests nothing unless it saw both faces
+        Assert.Contains(up, seen => seen < word - 0.5);
+        Assert.Contains(up, seen => seen >= word - 0.5);
+        Tell(text, Narrow + up.FindLastIndex(seen => seen < word - 0.5), At, row);
         for (var width = Wide; width >= Narrow; width--)
         {
             Assert.Equal(up[width - Narrow], At(width), 0.5);
@@ -101,6 +92,34 @@ public sealed class PhoneWallLargestTextTests
 
         window.Close();
     });
+
+    // the width of "Back" once the layout is at rest, which two more passes must not change
+    private static double Rest(Window window, Control row, Button back, int width)
+    {
+        window.Width = width;
+        Dispatcher.UIThread.RunJobs();
+        var first = back.Bounds.Width;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            row.InvalidateMeasure();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(Math.Abs(back.Bounds.Width - first) < 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} \"Back\" was {first} wide and then {back.Bounds.Width}"));
+        }
+
+        return first;
+    }
+
+    // where the arrow shows, for whoever looks at it in the simulator
+    private static void Tell(double text, int last, Func<int, double> at, Control row)
+    {
+        // why: the headless session always gives a test its output
+        var output = TestContext.Current.TestOutputHelper!;
+        var arrow = at(last);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"text {text:0.##}: arrow up to a usable width of {last}, row {row.Bounds.Width}, \"Back\" {arrow}"));
+        // a new window width drops the column that Open set, so the closed phone is its width less the column
+        var closed = at(381 - (int)Column);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"text {text:0.##}: closed, row {row.Bounds.Width}, \"Back\" {closed}"));
+    }
 
     [Fact]
     public Task Back_keeps_its_word_where_there_is_room_and_its_name_where_there_is_none() => WallScreen.OnUi(1, async () =>
