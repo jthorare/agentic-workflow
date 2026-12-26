@@ -249,6 +249,8 @@ public sealed class TerminalHistoryTests
         Assert.Equal("Latest", button.Content);
         Assert.True(button.Bounds is { Width: >= 44, Height: >= 44 }, "Latest is smaller than a finger");
 
+        // why: the button has a size before a frame with it is drawn, and a press lands on the last frame drawn
+        Fingers.Draw(window);
         var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.TouchEnd(window.TouchBegin(middle), middle);
         await Until(() => _terminals.Sent.Count == 1);
