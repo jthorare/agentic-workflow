@@ -4,6 +4,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -42,8 +43,9 @@ internal sealed partial class PhoneWallView : UserControl
     // why: a terminal is wider than the phone and pans sideways; a drag only changes the session when the text could not move that way
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        _from = e.GetPosition(this);
         var pan = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollViewer>().FirstOrDefault();
+        // why: the keys are there to be swiped, and a change of session would send the next key to another terminal
+        _from = pan is KeyRow ? null : e.GetPosition(this);
         _moreRight = pan is not null && pan.Offset.X < pan.Extent.Width - pan.Viewport.Width - 1;
         _moreLeft = pan is not null && pan.Offset.X > 1;
     }

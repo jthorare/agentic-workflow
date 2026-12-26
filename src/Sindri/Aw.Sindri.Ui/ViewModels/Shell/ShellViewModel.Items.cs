@@ -48,7 +48,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        var count = Queue.IsLoading ? string.Empty : Queue.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var count = !Queue.IsLoading && Queue.Total > 0 ? Queue.Total.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
         ShowPageCount(PageId.Work, count);
     }
 
@@ -71,7 +71,10 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        Item.Show(link.Subject);
+        ItemPreview? preview = Queue.RowOf(link.Subject) is { } row
+            ? new(row.Title, row.Repo, row.StateWord, row.Age, row.Step)
+            : null;
+        Item.Show(link.Subject, preview);
         if (Health.ApiUrl() is { } url)
         {
             _ = Item.Open(url, link.Subject, CancellationToken.None);

@@ -49,6 +49,18 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LaunchId>? EarlierSessions { get; init; }
 
+    /// <summary>Null, or what a person's new session is told first, after the item seed. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Opening { get; init; }
+
+    /// <summary>The card as data for a session whose whole first message is <see cref="Opening"/> (a column's skill line), or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? CardFile { get; init; }
+
+    /// <summary>With <see cref="CardFile"/>: the instructions of the card's agent, for its system prompt. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Instructions { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

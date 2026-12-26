@@ -45,14 +45,17 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     /// <summary>True when the last read failed: the rows shown are the last good ones (§4.1 Stale).</summary>
     public bool IsStale { get; private set => Set(ref field, value); }
 
+    /// <summary>True beside "stale" after a failed read. A read that answers with stalled views offers none: reading again changes nothing, the banner rebuilds.</summary>
+    public bool ShowsStaleRetry { get; private set => Set(ref field, value); }
+
     /// <summary>True while the first read's failure is shown (nothing was ever read, so there are no rows to mark stale).</summary>
     public bool HasProblem => ProblemCode.Length > 0;
 
     /// <summary>The failed first read's code (the API's title, or the app's SND-UI code), or empty.</summary>
-    public string ProblemCode { get; private set { Set(ref field, value); OnChanged(nameof(HasProblem)); } } = string.Empty;
+    public string ProblemCode { get; private set { Set(ref field, value); OnChanged(nameof(HasProblem)); OnChanged(nameof(ProblemText)); } } = string.Empty;
 
     /// <summary>The failed first read's detail, as served, or empty.</summary>
-    public string ProblemDetail { get; private set => Set(ref field, value); } = string.Empty;
+    public string ProblemDetail { get; private set { Set(ref field, value); OnChanged(nameof(ProblemText)); } } = string.Empty;
 
     /// <summary>Home's left panel: With you first, then running, at most five (§3.2).</summary>
     public ObservableCollection<ItemRowViewModel> RunningRows { get; } = [];
@@ -122,16 +125,23 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
                 (ProblemCode, ProblemDetail) = (answer.Error.Code, answer.Error.Message);
             }
 
-            (IsStale, IsLoading) = (_view is not null, false);
+            (IsStale, ShowsStaleRetry, IsLoading) = (_view is not null, _view is not null, false);
             return;
         }
 
         (IsStale, ProblemCode, ProblemDetail) = (answer.Value.AsOf.Stalled, string.Empty, string.Empty);   // stalled views: the rows are the last the projector made
+        ShowsStaleRetry = false;
         Rest();
         Apply(Hold(answer.Value));
         IsLoading = false;   // after the rows are there: a waiter on the end of loading finds them
         await LearnClosed(url, cancellationToken).ConfigureAwait(true);
     }
+
+    /// <summary>The row the list already holds for <paramref name="itemId"/> (open or closed), or null.</summary>
+    /// <param name="itemId">The item's id.</param>
+    /// <returns>The row, or null when the list doesn't hold it.</returns>
+    internal ItemRowViewModel? RowOf(string itemId) =>
+        _rows.TryGetValue(itemId, out var row) ? row : ClosedRows.FirstOrDefault(r => string.Equals(r.Id, itemId, StringComparison.Ordinal));
 
     /// <summary>Shows the running group (Home's "Show all N in Queue") or all of them (G Q, the Work tab); a selection the filter hides is cleared, silently.</summary>
     /// <param name="filter">The filter.</param>
@@ -146,9 +156,10 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     private void Apply(QueueView view, bool byPill = false)
     {
         var before = Navigable(_scope).Select(r => (r.Id, r.Group)).ToList();
+        var selectedTitle = SelectedId is { } selected && _rows.TryGetValue(selected, out var prev) ? prev.Title : string.Empty;
         _view = view;
         Show();
-        Keep(before, byPill);
+        Keep(before, selectedTitle, byPill);
         Revealed();
         if (_spoken is { } text)
         {

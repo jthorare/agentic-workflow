@@ -155,7 +155,8 @@ public sealed class QueueFocusTests : IDisposable
         shell.GoTo(PageId.Work);
         Settle(window);
         Assert.True(Named<Border>(Rows(window)[1], "RowFrame").Focus(NavigationMethod.Tab));
-        var gone = ((ItemRowViewModel)Focused(window)!.DataContext!).Id;   // the focused row, and focus selected it
+        var goneRow = (ItemRowViewModel)Focused(window)!.DataContext!;   // the focused row, and focus selected it
+        var gone = goneRow.Id;
         Assert.Equal(gone, shell.Queue.SelectedId);
         var live = Named<TextBlock>(window, "QueueLive");
         Assert.Equal(Labels.Sindri, live.Text);
@@ -164,7 +165,7 @@ public sealed class QueueFocusTests : IDisposable
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.SelectedId == "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff");
 
-        Assert.Equal((Labels.Cleared(gone), Avalonia.Automation.AutomationLiveSetting.Polite), (live.Text, Avalonia.Automation.AutomationProperties.GetLiveSetting(live)));
+        Assert.Equal((Labels.Cleared(goneRow.Title), Avalonia.Automation.AutomationLiveSetting.Polite), (live.Text, Avalonia.Automation.AutomationProperties.GetLiveSetting(live)));
         await Until(window, () => Focused(window) is Border frame && string.Equals(frame.Name, "RowFrame", StringComparison.Ordinal) && (frame.DataContext as ItemRowViewModel)?.Id == shell.Queue.SelectedId);
     });
 

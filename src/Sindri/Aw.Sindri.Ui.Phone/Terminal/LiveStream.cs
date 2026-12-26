@@ -47,7 +47,7 @@ internal static class LiveStream
 
     private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
-        var (drawn, readOnly) = (false, false);
+        var (drawn, readOnly, resizable) = (false, false, true);
         var link = await connector.Connect(open, cancellationToken).ConfigureAwait(true);
         if (link is null)
         {
@@ -63,13 +63,13 @@ internal static class LiveStream
                     cancellationToken.ThrowIfCancellationRequested();
                     if (message.Kind == TerminalServerKind.Ready)
                     {
-                        readOnly = message.ReadOnly;
+                        (readOnly, resizable) = (message.ReadOnly, message.Resizable != false);   // an older Sindri does not say
                     }
                     else if (message.Kind == TerminalServerKind.Frame)
                     {
                         drawn = true;
                         events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status), message.Status.Hist);
-                        events.Live(readOnly ? null : link);
+                        events.Live(readOnly ? null : link, resizable);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)
                     {

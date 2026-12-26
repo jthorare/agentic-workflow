@@ -61,8 +61,14 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return resume.Error;
         }
 
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session);
+        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request) };
     }
+
+    private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
+
+    // what a new session is told first: a card's agent its instructions, then the card. With the card beside it, what is said goes alone
+    private static string? Opening(Core.Events.ItemOpenRequested request) =>
+        request.CardFile is null && request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
 
     /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
     private async ValueTask<Result<(SessionId? Session, string? Folder)>> ResumeFor(Core.Events.ItemOpenRequested request, string repoPath, CancellationToken cancellationToken)
@@ -73,7 +79,9 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        var ended = history.IsError ? null : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
+        var ended = history.IsError ? null
+            : request.Resumes is { } from ? history.Value.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
+            : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
         if (ended?.ResumableId is not { } found)
         {
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume

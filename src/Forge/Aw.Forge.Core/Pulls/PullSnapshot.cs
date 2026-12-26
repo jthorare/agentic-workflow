@@ -29,4 +29,8 @@ public sealed record PullSnapshot(
     string? ReviewDecision,
     ChecksSummary Checks,
     IReadOnlyList<string> Labels,
-    string? Body = null);
+    string? Body = null)
+{
+    /// <summary>When it was opened, or null where the adapter does not say.</summary>
+    public DateTimeOffset? OpenedAt { get; init; }
+}

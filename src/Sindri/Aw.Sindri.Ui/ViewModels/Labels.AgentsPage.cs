@@ -26,14 +26,26 @@ internal static partial class Labels
     /// <summary>The button that drops every filter when none of the sessions match them.</summary>
     internal const string ClearFilters = "Clear filters";
 
+    /// <summary>The empty Agents page's button to open the New agent form (#4001).</summary>
+    internal const string StartAgent = "Start an agent";
+
+    /// <summary>The tab count's tooltip while the count is out of date (#4001).</summary>
+    internal const string StaleCountTip = "Out of date: showing the last count Sindri read.";
+
+    /// <summary>A stale tab count's screen-reader name ("3, stale").</summary>
+    /// <param name="count">The last count shown.</param>
+    /// <returns>The words.</returns>
+    internal static string StaleCount(string count) => count + ", " + Stale;
+
     /// <summary>The button on the empty page that goes to the Workflows page.</summary>
+    internal const string AgentsGoToWorkflows = "Go to Workflows";
 
     /// <summary>The amber line over a list that could not be read again.</summary>
     internal const string AgentsOutOfDate = "Out of date: showing the last list Sindri read.";
 
     internal const string ColumnDoing = "What it is doing";
 
-    internal const string ColumnFor = "For";
+    internal const string ColumnFor = "Age";
 
     internal const string RecentlyEnded = "Recently ended";
 

@@ -44,7 +44,7 @@ public sealed class MateStarterTests : IDisposable
     };
 
     private MateStarter Starter(IProfileSource? profiles, IMateRexHost? rex = null, params AgentEntry[] entries) =>
-        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(entries.Length > 0 ? entries : [_claude, _antigravity, _codex]), _environment, _host, rex, profiles);
+        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(entries.Length > 0 ? entries : [_claude, _antigravity, _codex]), _environment, _host, rex, new MateOwnerChoices(profiles, standing: null));
 
     [Fact, Trait("Lane", "unit")]
     public async Task Antigravity_target_launches_agy_with_agents_md_and_workspace_plugin_mcp_config()
@@ -202,7 +202,7 @@ public sealed class MateStarterTests : IDisposable
         [
             "context_query", "context_node", "context_neighbors",
             "workflow_replace", "workflow_activate", "workflow_validate", "workflow_run", "workflow_rerun", "workflow_delete",
-            "worktree_create", "worktree_list", "worktree_release", "pr_wait", "workflow_wait",
+            "worktree_create", "worktree_list", "worktree_release", "pr_wait", "workflow_wait", "workflow_call",
             "connection_list", "connection_get", "connection_add", "connection_signin", "connection_test", "connection_remove",
             "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
             "toolkit__custom__run",

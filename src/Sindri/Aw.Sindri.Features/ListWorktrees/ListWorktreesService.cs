@@ -108,7 +108,7 @@ internal sealed partial class ListWorktreesService(
 
             foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
             {
-                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, WorkflowTree.OwnerOf(orphan.Branch)));
+                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, WorkflowTree.OwnerOf(orphan.Branch)) { Kept = folders.Kept(orphan.Path) });
             }
         }
 

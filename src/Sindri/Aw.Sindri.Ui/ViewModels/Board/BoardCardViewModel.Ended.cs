@@ -1,0 +1,84 @@
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>What a card says once its rail learnt where its agent stands (<see cref="BoardCardViewModel"/>, continued; issue 6774).</summary>
+internal sealed partial class BoardCardViewModel
+{
+    /// <summary>True once the card's agent is known to have ended: the card says Ended and offers Resume.</summary>
+    public bool AgentEnded
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            _endedWith = [.. _sessions, LatestRunLaunchSession, RailSession ?? string.Empty];
+            OnChanged(nameof(StatusWord));
+            OnChanged(nameof(CardLine));
+            OnChanged(nameof(DetailAgentStatus));
+            RefreshQuickAction();
+        }
+    }
+
+    /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
+    internal string? RailSession { get; set; }
+
+    // the sessions that were known when the agent ended
+    private HashSet<string> _endedWith = new(StringComparer.Ordinal);
+
+    // why: a card nobody has open learns from the board's read alone that an agent runs again
+    private void ForgetEndOnceRunning()
+    {
+        if (AgentEnded && (IsAtWork || IsRunWaiting || !_endedWith.IsSupersetOf(_sessions)))
+        {
+            (AgentEnded, ConversationLost) = (false, false);
+        }
+    }
+
+    /// <summary>True when the ended agent's conversation is lost, so the card offers Start and not Resume.</summary>
+    public bool ConversationLost
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                Set(ref field, value);
+                RefreshQuickAction();
+            }
+        }
+    }
+
+    /// <summary>True when the panel's header shows the primary Quick Action: never Start or Resume, which the rail has.</summary>
+    public bool ShowPanelPrimary => HasPrimaryQuickAction && PrimaryQuickAction?.Kind != BoardCardQuickActionKind.Wake;
+
+    /// <summary>What the panel's menu button shows: an arrow beside the primary action, else the word, so it never stands as a lone arrow.</summary>
+    public string PanelMenuText => ShowPanelPrimary ? "▾" : Labels.BoardQuickActionMore;
+
+    /// <summary>True while a session, a Rex block or a run's agent is on the card.</summary>
+    internal bool HasAgent => SessionCount > 0 || CanOpenInRex || IsRunChipRunning || IsRunChipWaiting;
+
+    /// <summary>True when the card in its column shows the note: not while the panel beside it shows the same words.</summary>
+    public bool ShowsNoteOnBoard => HasNote && !IsSelected;
+
+    /// <summary>Detail panel agent status pill word.</summary>
+    public string DetailAgentStatus => SaysEnded ? Labels.BoardSessionEnded : LiveAgentStatus;
+
+    // a question or a failure says more than the end does
+    private bool SaysEnded => AgentEnded && !IsWaiting && !IsFailed && !IsStarting;
+
+    // what the pill says while nothing is known to have ended
+    private string LiveAgentStatus =>
+        _status is not null ? StatusWord
+        : IsFailed ? "Failed"
+        : IsWaiting ? "Waiting"
+        : IsSessionOnly ? (IsActive ? "Running" : "Idle")
+        : IsActive ? "Working"
+        : IsPrMerged ? "Merged"
+        : IsDoneColumn ? "Done"
+        : HasPr ? "PR open"
+        : "Idle";
+}

@@ -15,4 +15,10 @@ public interface IGraphLaunchRuns
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The run, or null when no graph run launched it (a person did, or a recipe); SND-LAUNCH-404 while nothing says how the launch started.</returns>
     public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken);
+
+    /// <summary>The agent conversation a launch runs: a launch that resumes a conversation answers the same text as the launch that began it.</summary>
+    /// <param name="launch">The session's launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The conversation, or null while nothing says which one it is.</returns>
+    public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken);
 }

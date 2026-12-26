@@ -52,7 +52,7 @@ public sealed class BoardCardOutcomeTests
     {
         var card = await Drawn("stopped", movedSince: true);
 
-        Assert.Equal((false, BoardCardQuickActionKind.MoveToColumn), (card.IsRunChipSucceeded, card.PrimaryQuickAction?.Kind));
+        Assert.Equal((false, BoardCardQuickActionKind.Wake), (card.IsRunChipSucceeded, card.PrimaryQuickAction?.Kind));
     }
 
     [Theory]
@@ -79,6 +79,6 @@ public sealed class BoardCardOutcomeTests
         var card = await Drawn("done");
 
         Assert.Equal((true, Said), (card.IsRunChipSucceeded, card.OutcomeText));
-        Assert.Equal(BoardCardQuickActionKind.MoveToColumn, card.PrimaryQuickAction?.Kind);
+        Assert.Equal(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
     }
 }

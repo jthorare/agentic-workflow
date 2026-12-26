@@ -86,6 +86,7 @@ internal partial class WorldForge
             Title = request.Title,
             Body = request.Body,
             Author = actingLogin,
+            OpenedAt = _clock.GetUtcNow(),
             Draft = request.Draft,
             Labels = [.. request.Labels ?? []],
             BaseRef = request.Base,

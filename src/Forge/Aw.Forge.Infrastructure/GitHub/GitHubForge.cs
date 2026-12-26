@@ -265,7 +265,10 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
             decision,
             checks,
             [.. (json.At("labels") ?? default).Items().Select(l => l.Str("name")).Where(n => n.Length > 0)],
-            json.Str("body"));
+            json.Str("body"))
+        {
+            OpenedAt = json.Time("created_at"),
+        };
     }
 
     private static string? HeadRepoName(JsonElement head) =>

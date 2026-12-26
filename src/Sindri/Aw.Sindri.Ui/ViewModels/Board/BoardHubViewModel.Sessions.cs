@@ -44,6 +44,10 @@ internal sealed partial class BoardHubViewModel
                 {
                     await ReadWaiting(cancellationToken).ConfigureAwait(true);
                 }
+                else if (PressedLately)
+                {
+                    await ReadSeatAgain().ConfigureAwait(true);
+                }
             }
         }
         catch (OperationCanceledException)

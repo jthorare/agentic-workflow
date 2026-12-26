@@ -60,7 +60,7 @@ public sealed class QueueViewModelTests
         Assert.All(queue.Groups[3].Rows, r => Assert.Null(r.PrimaryAction));
     }
 
-    // §4.5: each row is id, title, repo, state as a word, step and since, named with its id for the screen reader.
+    // §4.5 / #3136: each row is id, title, repo, state as a word, step and since, named by its title and state for the screen reader.
     [Fact]
     public async Task A_row_shows_the_apis_fields_as_words()
     {
@@ -70,7 +70,7 @@ public sealed class QueueViewModelTests
 
         var row = queue.Groups[3].Rows[3];
         Assert.Equal((A.NewItem, "Try the queue", "agentic-workflow", "New", "5m"), (row.Id, row.Title, row.Repo, row.StateWord, row.Age));
-        Assert.Equal(A.NewItem + " Try the queue, New", row.Name);
+        Assert.Equal("Try the queue, New", row.Name);
         Assert.Equal("Needs decision", queue.Groups[0].Rows[0].StateWord);
     }
 
@@ -184,7 +184,7 @@ public sealed class QueueViewModelTests
         await queue.Refresh(_api, Token);
 
         Assert.Equal("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", queue.SelectedId);
-        Assert.Equal("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302 cleared", queue.Announcement);
+        Assert.Equal("Retry storm in outbox dispatcher cleared", queue.Announcement);
         Assert.True(queue.IsAnnouncing);
     }
 
@@ -207,7 +207,7 @@ public sealed class QueueViewModelTests
 
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
-        var cleared = Labels.Cleared("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302");
+        var cleared = Labels.Cleared("Retry storm in outbox dispatcher");
 
         Assert.DoesNotContain(states, s => s.Text.Length == 0);
         Assert.Equal(1, states.Count(s => s.Live && s.Text == cleared));
@@ -228,7 +228,7 @@ public sealed class QueueViewModelTests
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
         await queue.Refresh(_api, Token);
 
-        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301", Labels.Cleared(A.DecisionItem)), (queue.SelectedId, queue.Announcement));
+        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301", Labels.Cleared("Re-scope: drop the iOS head")), (queue.SelectedId, queue.Announcement));
     }
 
     // testing-5, Keep: the group's last row cleared, so the selection falls to the group's new last row.
@@ -245,7 +245,7 @@ public sealed class QueueViewModelTests
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, view.ToJsonString());
         await queue.Refresh(_api, Token);
 
-        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a303", Labels.Cleared(A.NewItem)), (queue.SelectedId, queue.Announcement));
+        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a303", Labels.Cleared("Try the queue")), (queue.SelectedId, queue.Announcement));
     }
 
     // §8: J and K move between the visible rows in the API's order.
@@ -283,7 +283,7 @@ public sealed class QueueViewModelTests
         Assert.Same(queued, queue.Groups[3]);
         Assert.False(queued.IsExpanded);
         Assert.Same(row, queue.Groups[3].Rows[3]);
-        Assert.Equal(("Renamed item", A.NewItem + " Renamed item, New"), (row.Title, row.Name));
+        Assert.Equal(("Renamed item", "Renamed item, New"), (row.Title, row.Name));
     }
 
     // L1: the lists the views bind are patched in place, so the controls built for them survive.

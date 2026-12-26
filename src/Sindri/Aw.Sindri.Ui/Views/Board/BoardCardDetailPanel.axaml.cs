@@ -16,12 +16,15 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     {
         InitializeComponent();
         KeepPrFocus();
+        DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
         DetailChatTerminal.AddHandler(PointerPressedEvent, (_, _) => _ = DetailChatTerminal.Focus(NavigationMethod.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
         DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
     }
+
+    private void OnRail(object? sender, RoutedEventArgs e) => _ = PressRail(sender as Button);
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
@@ -56,12 +59,19 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnChatKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Hub is not { ShowDetailChat: true } hub)
+        if (Hub is not { ShowDetailChat: true } hub || IsNotForTheTerminal(hub, e))
         {
             return;
         }
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
+        if (hub.ShowRailBar && string.Equals(name, "Enter", StringComparison.Ordinal))
+        {
+            e.Handled = true;
+            _ = hub.PressRail(CancellationToken.None);
+            return;
+        }
+
         switch (hub.DetailTerminal.Route(name))
         {
             case TerminalKeyRoute.Handled:
@@ -73,9 +83,19 @@ internal sealed partial class BoardCardDetailPanel : UserControl
                 break;
             case TerminalKeyRoute.Page:
             default:
+                e.Handled = IsTypedForTheAgent(hub, e);
                 break;
         }
     }
+
+    // why: until the agent is attached there is nothing to type to: a button inside the pane keeps its own keys, and Tab and Esc leave
+    private static bool IsNotForTheTerminal(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && (e.Source is Button || (hub.DetailTerminal.IsPaneAccented && e.Key is Key.Tab or Key.Escape));
+
+    // why: a letter typed into a terminal that takes no typing yet goes nowhere, never to the app's shortcuts. Tab, Esc, F6 and chords still leave
+    private static bool IsTypedForTheAgent(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && e.Key is not (Key.Tab or Key.Escape or Key.F6)
+        && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None;
 
     private void DispatchChatKey(BoardHubViewModel hub, string name, string? symbol)
     {
@@ -199,14 +219,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         if (CurrentCard is { } card)
         {
             _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-
-    private async void OnStart(object? sender, RoutedEventArgs e)
-    {
-        if (CurrentCard is { } card)
-        {
-            await card.Start(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

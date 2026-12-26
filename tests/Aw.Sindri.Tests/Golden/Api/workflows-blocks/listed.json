@@ -351,7 +351,15 @@
           "type": "manual",
           "title": "When called",
           "isTrigger": true,
-          "config": [],
+          "config": [
+            {
+              "name": "inputs",
+              "type": "object",
+              "required": false,
+              "caption": "Inputs a call must give",
+              "advanced": true
+            }
+          ],
           "outputs": {
             "payload": "object?"
           },
@@ -2675,6 +2683,20 @@
               "required": false,
               "caption": "Links that back it up",
               "advanced": false
+            },
+            {
+              "name": "rerunOn",
+              "type": "text",
+              "required": false,
+              "caption": "Answer that starts a re-run",
+              "advanced": false
+            },
+            {
+              "name": "rerunFrom",
+              "type": "text",
+              "required": false,
+              "caption": "Step the re-run starts from",
+              "advanced": false
             }
           ],
           "outputs": {
@@ -3057,6 +3079,99 @@
               {
                 "from": "start",
                 "to": "move"
+              }
+            ]
+          }
+        },
+        {
+          "type": "open_draft_pr",
+          "title": "Open a draft PR",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "from",
+              "type": "text",
+              "required": true,
+              "caption": "Agent step",
+              "advanced": false
+            },
+            {
+              "name": "card",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "required": true,
+              "caption": "Title",
+              "advanced": false
+            },
+            {
+              "name": "body",
+              "type": "text",
+              "required": false,
+              "caption": "Body",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "link": "string",
+            "number": "number",
+            "branch": "string",
+            "sha": "string",
+            "outcome": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "from": "build",
+            "card": "{{card.cardId}}",
+            "title": "{{card.title}}",
+            "body": "{{build.summary}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Card to draft pull request",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "build",
+                "type": "run_agent",
+                "config": {
+                  "repo": "web",
+                  "prompt": "Build the card {{trigger.payload.cardId}}. Commit on your branch. Do not push.",
+                  "outputs": {
+                    "summary": "string"
+                  }
+                }
+              },
+              {
+                "id": "publish",
+                "type": "open_draft_pr",
+                "config": {
+                  "from": "build",
+                  "card": "{{trigger.payload.cardId}}",
+                  "title": "{{trigger.payload.title}}",
+                  "body": "{{build.summary}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "build"
+              },
+              {
+                "from": "build",
+                "to": "publish"
               }
             ]
           }

@@ -163,6 +163,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         SelectedCard?.IsSelected = false;
+        SelectedCard?.StartResult = string.Empty;
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);

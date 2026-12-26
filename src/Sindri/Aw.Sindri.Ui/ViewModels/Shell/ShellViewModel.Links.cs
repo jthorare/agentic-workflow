@@ -83,6 +83,11 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
+        if (link.Kind == DeepLinkKind.Setup)
+        {
+            return OpenSetup();
+        }
+
         if (PageOnly(link.Kind) is not { } only)
         {
             return false;
@@ -92,9 +97,9 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
-    // The links that name a page and nothing else: the checklist is Settings' first section (ShowPage scrolls to it).
+    // The links that name a page and nothing else.
     private static PageId? PageOnly(DeepLinkKind kind) =>
-        kind == DeepLinkKind.Setup ? PageId.Settings : kind == DeepLinkKind.Projects ? PageId.Projects : kind == DeepLinkKind.Reviews ? PageId.Reviews : null;
+        kind == DeepLinkKind.Projects ? PageId.Projects : kind == DeepLinkKind.Reviews ? PageId.Reviews : null;
 
     // The links that open a whole page of their own, with no sheet: the Context page for an item (its frozen scope is read as it opens).
     private bool OpenWholePage(DeepLink link)

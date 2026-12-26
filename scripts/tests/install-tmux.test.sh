@@ -16,10 +16,14 @@ check() {
 contains() { case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  missing: $3"; echo "  in:      $2"; fail=1 ;; esac; }
 lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  unexpected: $3"; fail=1 ;; *) echo "ok - $1" ;; esac; }
 
-unset TMUX TMUX_PANE AW_DRY_RUN
+unset TMUX TMUX_PANE AW_DRY_RUN AW_DEPS_OS
+# Nothing here may install a package: every run of install-tmux.sh keeps this, except the one with a fake brew.
+export AW_NO_SYSTEM_INSTALL=1
 if ! command -v tmux >/dev/null 2>&1; then echo "ok - # SKIP tmux is not installed"; exit 0; fi
 
-WORK="$(mktemp -d)"
+# The physical path: tmux reports a pane's folder with symlinks resolved (on macOS /var is /private/var), and the config
+# only writes ~ when that starts with $HOME.
+WORK="$(cd "$(mktemp -d)" && pwd -P)"
 SOCK="aw-tmux-test-$$"
 cleanup() { tmux -L "$SOCK" kill-server 2>/dev/null; rm -rf "$WORK"; }
 trap cleanup EXIT
@@ -78,13 +82,35 @@ run >/dev/null
 check "a second different file leaves the first backup" "$(cat "$CONF.aw-bak")" "set -g status-style bg=green"
 check "a second different file gets its own timestamped backup" "$(cat "$CONF".aw-bak.* 2>/dev/null)" "set -g status-style bg=blue"
 
-# --- tmux missing and no package manager: a skip line, exit 0, nothing written ---
+# --- tmux missing: a skip line, exit 0, nothing written; no real package manager on either system ---
+# config/lib/sys-pkg.sh looks for Homebrew at its absolute paths when PATH has none, so a short PATH alone hides nothing:
+# AW_NO_SYSTEM_INSTALL=1 stops it first, and the run that may install has a fake brew, which PATH finds before those paths.
 mkdir -p "$WORK/nobin" "$WORK/home2"
 for t in bash dirname cat mktemp rm cmp cp date mkdir uname id; do ln -sf "$(command -v "$t")" "$WORK/nobin/$t"; done
-out="$(HOME="$WORK/home2" PATH="$WORK/nobin" "$WORK/nobin/bash" "$INSTALL" 2>&1)"; rc=$?
-check "no tmux: exit 0" "$rc" "0"
-contains "no tmux: a skip line" "$out" "tmux: skipped: tmux could not be installed (non-fatal)"
-check "no tmux: nothing written" "$([ -e "$WORK/home2/.tmux.conf" ] && echo yes || echo no)" "no"
+no_tmux() { HOME="$WORK/home2" PATH="$WORK/nobin" "$WORK/nobin/bash" "$INSTALL" 2>&1; }
+skip_line="tmux: skipped: tmux could not be installed (non-fatal)"
+wrote() { [ -e "$WORK/home2/.tmux.conf" ] && echo yes || echo no; }
+
+out="$(AW_DEPS_OS=Linux no_tmux)"; rc=$?
+check "no tmux, no package manager: exit 0" "$rc" "0"
+contains "no tmux, no package manager: a skip line" "$out" "$skip_line"
+check "no tmux, no package manager: nothing written" "$(wrote)" "no"
+
+out="$(AW_DEPS_OS=Darwin no_tmux)"; rc=$?
+check "no tmux, macOS, installs off: exit 0" "$rc" "0"
+contains "no tmux, macOS, installs off: names the command" "$out" "brew install tmux"
+contains "no tmux, macOS, installs off: a skip line" "$out" "$skip_line"
+
+printf '#!%s\necho "brew $*" >>"%s"\nexit 1\n' "$WORK/nobin/bash" "$WORK/brew.calls" >"$WORK/nobin/brew"
+chmod +x "$WORK/nobin/brew"
+# Without the fake, sys-pkg.sh would find the real Homebrew, and this run has installs on.
+[ -x "$WORK/nobin/brew" ] || { echo "not ok - the fake brew is in place"; exit 1; }
+out="$(AW_NO_SYSTEM_INSTALL=0 AW_DEPS_OS=Darwin no_tmux)"; rc=$?
+rm "$WORK/nobin/brew"
+check "no tmux, macOS, brew fails: exit 0" "$rc" "0"
+check "no tmux, macOS, brew fails: brew was asked for tmux" "$(cat "$WORK/brew.calls" 2>/dev/null)" "brew install tmux"
+contains "no tmux, macOS, brew fails: a skip line" "$out" "$skip_line"
+check "no tmux, macOS: nothing written" "$(wrote)" "no"
 
 # --- an old restore block (TPM, resurrect, continuum) is replaced by the plain config, with a backup ---
 rm -f "$CONF".aw-bak*
@@ -103,7 +129,8 @@ check "--restore is a usage error" "$rc" "1"
 
 # --- setup.sh: --with-tmux --dry-run prints the step and writes nothing; without the flag it never runs ---
 mkdir -p "$WORK/shome"
-run_setup() { HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" AW_NO_SYSTEM_INSTALL=1 bash "$ROOT/setup.sh" --providers claude --dry-run "$@" 2>&1; }
+# --no-tldraw: on a Mac without that app its dry run asks the real brew for it.
+run_setup() { HOME="$WORK/shome" AW_STATE_DIR="$WORK/sstate" bash "$ROOT/setup.sh" --providers claude --dry-run --no-tldraw "$@" 2>&1; }
 out="$(run_setup --with-tmux)"; rc=$?
 check "setup.sh --with-tmux --dry-run: exit 0" "$rc" "0"
 contains "setup.sh --with-tmux --dry-run: names the target" "$out" "[dry-run] would write $WORK/shome/.tmux.conf"

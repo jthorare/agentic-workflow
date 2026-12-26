@@ -21,10 +21,12 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet is the Add project sheet.</summary>
     public bool IsProjectAddSheet => SheetLink?.Kind == DeepLinkKind.ProjectAdd;
 
-    /// <summary>The session reference is an identifier during loading. The resolved session name uses the UI face.</summary>
+    /// <summary>The session reference and an unread item's id are identifiers during loading. Their resolved titles use the UI face.</summary>
     public bool SheetTitleIsMono => IsSessionSheet
         ? string.Equals(SheetTitle, AgentSheet.Ref, StringComparison.Ordinal)
-        : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
+        : IsItemSheet
+            ? Item.Title.Length == 0
+            : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
 
     /// <summary>True when the sheet's subject is a project.</summary>
     public bool IsProjectSheet => SheetLink?.Kind == DeepLinkKind.Project;
@@ -44,7 +46,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
     {
-        Projects = new ProjectsPageViewModel(_api, _clock);
+        Projects = new ProjectsPageViewModel(_api, _clock, Text.SearchKey);
         ProjectSheet = new ProjectSheetViewModel(_api, launcher, _clock);
         ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl);
         Health.Follow(Projects.Refresh);
@@ -53,6 +55,10 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsProjects), StringComparison.Ordinal))
             {
                 Projects.SetShown(IsProjects);
+            }
+            else if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal))
+            {
+                Projects.IsSheetOpen = IsSheetShown;
             }
         };
         Projects.OpenRequested += (_, e) =>
@@ -64,6 +70,8 @@ internal sealed partial class ShellViewModel
         };
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
+        ProjectSheet.IssuesRequested += (_, e) => OpenProjectIssues(e.ProjectId, e.ProjectName);
+        ProjectSheet.PrRequested += (_, e) => OpenReviewPage(e.Repo, e.Number);
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
@@ -141,6 +149,22 @@ internal sealed partial class ShellViewModel
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
         _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    private void OpenProjectIssues(string projectId, string projectName)
+    {
+        if (KeepsTypedSheet())
+        {
+            return;
+        }
+
+        if (IsSheetOpen)
+        {
+            CloseSheet();
+        }
+
+        Linear.FilterByProject(projectId, projectName);
+        OpenLinear();
     }
 
     // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.

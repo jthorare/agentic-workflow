@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Tells the agent that runs for a card (issue 6030): the message is kept in the card's queue first, and typed when the agent's turn has ended.
 /// A card whose agent cannot take a line is refused, and nothing is kept for it.
 /// </summary>
-internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber) : ICardLiveAgent
+internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber, CardAgentStarts starts) : ICardLiveAgent
 {
     private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";
     private const string Asking = "The card's run waits for the owner's answer. Your message goes in after that.";
@@ -23,10 +23,20 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(message);
         var clean = message with { Payload = scrubber.Scrub(message.Payload) };
+        if (string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal))
+        {
+            return await Column(card, clean, cancellationToken).ConfigureAwait(false);
+        }
+
         var target = await targets.Resolve(card, automatic: !FromPerson(message.Source), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return await NoTerminal(card, clean, target.Error, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (clean.Payload.Length == 0)
+        {
+            return await Nothing(card, clean, target, cancellationToken).ConfigureAwait(false);
         }
 
         // why: only the owner's or the phone's text answers an open question (CardSeat, NoStrayAnswer); every other text waits behind it
@@ -35,13 +45,27 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return SindriErrors.WakeNotBuilt.With("The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')");
         }
 
-        return await Keep(card, clean, target.Value, cancellationToken).ConfigureAwait(false);
+        return await Keep(card, clean, target.Value.Terminal, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a run's step agent never gets a column's line: it waits for the run to end, then goes to the card's own agent
+    private async ValueTask<Result<CardAgentTold>> Column(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var own = await targets.Own(card, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        return own.Value is { RunOpen: false, Launch: null }
+            ? await starts.Tell(card, message, cancellationToken).ConfigureAwait(false)
+            : await Keep(card, message, own.Value.Launch, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a person's message goes only to the agent that person saw, so the launch is kept with it
-    private async ValueTask<Result<CardAgentTold>> Keep(BoardCardDetail card, NewCardWake message, CardReplyTarget target, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentTold>> Keep(BoardCardDetail card, NewCardWake message, LaunchId? terminal, CancellationToken cancellationToken)
     {
-        var kept = await wakes.Add(message with { Launch = target.Terminal?.Value }, cancellationToken).ConfigureAwait(false);
+        var kept = await wakes.Add(message with { Launch = terminal?.Value }, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;
@@ -49,15 +73,29 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
         var sent = kept.Value.Known ? Unit.Value : await delivery.Card(card.Card.Id, cancellationToken).ConfigureAwait(false);
         var now = sent.IsError ? sent.Error : await wakes.Find(kept.Value.Wake.Request, cancellationToken).ConfigureAwait(false);
-        var waits = target.Terminal is null ? Asking : CardWakeSentences.Waiting;
-        return now.IsError ? now.Error : await Answer(now.Value ?? kept.Value.Wake, (target.Terminal, waits), cancellationToken).ConfigureAwait(false);
+        var waits = terminal is null ? Asking : CardWakeSentences.Waiting;
+        return now.IsError ? now.Error : await Answer(now.Value ?? kept.Value.Wake, (terminal, waits), cancellationToken).ConfigureAwait(false);
     }
 
-    public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken)
+    public async ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(wake);
-        return Answer(wake, (Seat: null, CardWakeSentences.Waiting), cancellationToken);
+        var began = await starts.Began(wake, cancellationToken).ConfigureAwait(false);
+        var told = began.IsError ? began.Error : await Answer(wake, (Seat: null, CardWakeSentences.Waiting), cancellationToken).ConfigureAwait(false);
+        return told.IsError ? told.Error : told.Value with { Started = began.Value.Started, Resumed = began.Value.Resumed, Launch = began.Value.Launch ?? told.Value.Launch };
     }
+
+    public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => starts.Never(card, cancellationToken);
+
+    public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => starts.Unstarted(wake, cancellationToken);
+
+    public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => starts.Carried(wake, cancellationToken);
+
+    // why: no text says nothing to an agent that is there, so the answer names it; without one only a first start has something to say
+    private async ValueTask<Result<CardAgentTold>> Nothing(BoardCardDetail card, NewCardWake message, Result<CardReplyTarget> target, CancellationToken cancellationToken) =>
+        target.IsSuccess && target.Value.Terminal is { } live
+            ? CardFirstAgent.Same(message, live.Value)
+            : await starts.Start(card, message, lost: false, SindriErrors.WakeNotBuilt.With("The card's run asks a question, so no agent starts beside it; nothing was started"), cancellationToken).ConfigureAwait(false);
 
     public async ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken)
     {
@@ -89,7 +127,12 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         // why: a kept message names the agent the person saw; with none to name nothing is kept, so no agent that starts later gets it
         if (runs.Value is not { } seen)
         {
-            return SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing or starting the card's agent is not built yet; nothing was sent or started");
+            return await starts.Tell(card, message, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (message.Payload.Length == 0)
+        {
+            return SindriErrors.WakeAgentUnreachable.With($"{why.Message} Nothing starts beside it (fix: write in the agent's terminal)");
         }
 
         var kept = await wakes.Add(message with { Launch = seen.Value }, cancellationToken).ConfigureAwait(false);

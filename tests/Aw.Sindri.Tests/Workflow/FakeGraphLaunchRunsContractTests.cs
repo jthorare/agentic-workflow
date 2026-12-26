@@ -17,4 +17,10 @@ public sealed class FakeGraphLaunchRunsContractTests : GraphLaunchRunsContract
         ((FakeGraphLaunchRuns)subject).Record(launch, run);
         return ValueTask.CompletedTask;
     }
+
+    protected override ValueTask Converse(IGraphLaunchRuns subject, LaunchId launch, string session)
+    {
+        ((FakeGraphLaunchRuns)subject).Converse(launch, session);
+        return ValueTask.CompletedTask;
+    }
 }
