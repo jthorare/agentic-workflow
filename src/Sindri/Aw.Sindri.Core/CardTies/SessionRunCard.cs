@@ -1,21 +1,26 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Core.CardTies;
 
 /// <summary>The board card a re-run or a test run takes from the agent session that asks for it (boards spec REQ-9).</summary>
-internal static class SessionRunCard
+public static class SessionRunCard
 {
     /// <summary>
     /// The new run's trigger, bound to the card of the run that launched the asking session, or to the card whose own agent it is. A trigger that names another card is refused.
     /// The owner, the Mate and an unbound session keep the trigger as it is.
     /// </summary>
-    internal static async ValueTask<Result<string>> Bound(JsonObject trigger, ICallerContextAccessor? callers, IGraphLaunchRuns? launches, IWorkflowRunStore runs, CancellationToken cancellationToken)
+    /// <param name="trigger">The new run's trigger; the card is written into it.</param>
+    /// <param name="callers">The caller.</param>
+    /// <param name="launches">What started the caller's launch.</param>
+    /// <param name="runs">The run that launched it.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The trigger as JSON, or the refusal.</returns>
+    public static async ValueTask<Result<string>> Bound(JsonObject trigger, ICallerContextAccessor? callers, IGraphLaunchRuns? launches, IWorkflowRunStore runs, CancellationToken cancellationToken)
     {
         if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
         {

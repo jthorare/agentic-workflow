@@ -1,12 +1,12 @@
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Features;
 using Aw.Sindri.Features.Items;
 using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Infrastructure.Launch;
