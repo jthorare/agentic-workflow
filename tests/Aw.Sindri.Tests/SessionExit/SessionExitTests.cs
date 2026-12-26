@@ -64,6 +64,8 @@ public sealed class SessionExitTests
     {
         private int _asked;
 
+        public ValueTask<Result<string?>> ConversationOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
+
         public ValueTask<Result<WorkflowRunId?>> RunOf(Core.Launch.LaunchId launch, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<WorkflowRunId?>>(_asked++ == 0 ? SindriErrors.LaunchNotFound.With("not yet") : WorkflowRunId.From("nightly@3:12"));
     }

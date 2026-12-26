@@ -20,7 +20,7 @@ namespace Aw.Sindri.Features.RunWorkflow;
 /// A request that names a saved revision (#3691) runs that one once instead, and the active revision stays: the workflow must still have an active revision, the named one must exist
 /// (SND-GRAPH-008) and pass the activation checks (their findings, SND-GRAPH-002, as activate refuses them). The run's id and row carry the revision it ran.
 /// A run an agent session starts takes the board card of the run that launched the session (boards spec REQ-9), so hands-off refuses and cancels it too; when that run can't be read, nothing starts.
-/// A request with a <see cref="RunWorkflowRequest.RequestId"/> (workflow_call, issue 6774) starts at most one run per id: an earlier run of the id is answered again, whatever the workflow
+/// A request with a <see cref="RunWorkflowRequest.RequestId"/> (workflow_call, issue 6774) starts at most one run per caller and id: the caller's earlier run of the id is answered again, whatever the workflow
 /// became since, and another workflow or other inputs under that id are SND-GRAPH-147. Its inputs must be what the revision declares (SND-GRAPH-148), and its trigger keeps the id.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
@@ -41,7 +41,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.RequestId is { } id
-            ? new WorkflowCalls(workflows, runs).Once(id, request, () => Run(request, cancellationToken), cancellationToken)
+            ? new WorkflowCalls(workflows, runs, launches, callers.Current?.Repo).Once(id, request, () => Run(request, cancellationToken), cancellationToken)
             : Run(request, cancellationToken);
     }
 
@@ -95,7 +95,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
 
         var trigger = ManualTrigger.Build(revision, payload, request.By, clock.GetUtcNow());
-        WorkflowCalls.Mark(request, trigger);
+        WorkflowCalls.Mark(request, trigger, callers.Current?.Repo);
         var started = await Start(new Trigger(record, revision, trigger, launching), cancellationToken).ConfigureAwait(false);
         return request.RequestId is null || started.IsError ? started : started.Value with { ResultNode = revision.Spec.SingleResult() };
     }
