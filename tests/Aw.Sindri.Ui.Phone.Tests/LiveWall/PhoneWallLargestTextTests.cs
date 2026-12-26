@@ -88,7 +88,7 @@ public sealed class PhoneWallLargestTextTests
         for (var width = Narrow; width <= Wide; width++)
         {
             var seen = At(width);
-            var arrow = row.Bounds.Width - word - 8 < (5.5 * name.FontSize);
+            var arrow = row.Bounds.Width - (word + 8) < (5.5 * name.FontSize);
             Assert.True(arrow == seen < word - 0.5, string.Create(CultureInfo.InvariantCulture, $"at {width} the row is {row.Bounds.Width} and \"Back\" {seen}, its word {word}"));
             up.Add(seen);
         }
