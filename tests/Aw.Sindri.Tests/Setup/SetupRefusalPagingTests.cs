@@ -60,6 +60,8 @@ public sealed class SetupRefusalPagingTests
 
     private sealed class NoLaunches : IGraphLaunchRuns
     {
+        public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
+
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<WorkflowRunId?>>((WorkflowRunId?)null);
     }

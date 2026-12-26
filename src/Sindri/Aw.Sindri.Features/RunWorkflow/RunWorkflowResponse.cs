@@ -12,4 +12,8 @@ internal sealed record RunWorkflowResponse(WorkflowRunId Run, string Status, str
     /// <summary>For a request with an id: the one node whose output is the run's result, or null when the revision ends in several and names none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodeId? ResultNode { get; init; }
+
+    /// <summary>True when the request id already started this run, so nothing started now.</summary>
+    [JsonIgnore]
+    public bool Again { get; init; }
 }

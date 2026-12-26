@@ -279,6 +279,8 @@ public sealed class RunWorkflowServiceTests
 
         public void Add(LaunchId launch, WorkflowRunId run) => _runs[launch] = run;
 
+        public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
+
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<WorkflowRunId?>>(_runs.TryGetValue(launch, out var run) ? (WorkflowRunId?)run : null);
     }
