@@ -13,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 {
     private const string Agent = "claude-code";
+    private const int MostResumes = 10;
 
     /// <summary>
     /// The step's agent: gone and able to go on, not proven gone, or ended as idle in a run that hasn't closed yet; null when there is nothing to
@@ -45,14 +46,13 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
         var links = CardSessionLinks.Of(card);
 
         // why: nothing proves a linked session gone that Sindri did not start
-        if (!links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id]))))
-        {
-            return null;
-        }
-
         var step = NewestStep(launches, runs);
-        return step is null || OwnAfter(step, launches, links) ? null : step;
+        return step is null || !links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id])) || Unasked(step, id)) || OwnAfter(step, launches, links) ? null : step;
     }
+
+    // why: a resume is linked before it is asked for, so after a restart between the two the card links a session that never was one
+    private static bool Unasked(LaunchRow step, string link) =>
+        Enumerable.Range(0, MostResumes).Any(attempt => string.Equals(link, CardSessionLinks.Id(CardSessionLinks.RefOf(CardAgentResume.Id(step.Id, attempt))), StringComparison.Ordinal));
 
     private static LaunchRow? NewestStep(IReadOnlyList<LaunchRow> launches, HashSet<string> runs) =>
         launches.Where(l => l.StartedProcess && l.Step.Run is { } run && runs.Contains(run)).MaxBy(static l => l.Sequence);

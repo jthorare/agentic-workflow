@@ -156,9 +156,8 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         return row.IsError ? row.Error : (true, row.Value is { State: LaunchState.Failed } || Stalled(row.Value) ? row.Value : null);
     }
 
-    // no conversation to go on with, or no folder to go on in
-    private static bool RefusedForGood(LaunchRow refused) =>
-        refused.Code == SindriErrors.LaunchNoSession.Code || refused.Code == SindriErrors.LaunchRepoMissing.Code;
+    // why: no conversation or folder to go on with; a repo path missing in the profile can be put back, so the conversation stays
+    private static bool RefusedForGood(LaunchRow refused) => refused.Code == SindriErrors.LaunchNoSession.Code;
 
     // why: Sindri picks Claude Code's session id itself, so a launch has one even when Claude wrote no conversation; a resume of it would only end
     private async ValueTask<Result<(LaunchId Launch, bool Asked)>> Unstartable(LaunchRow last, LaunchId next, CancellationToken cancellationToken) =>

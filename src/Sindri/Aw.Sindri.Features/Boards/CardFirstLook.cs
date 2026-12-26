@@ -174,7 +174,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
     // why: a step's agent holds the seat until it can't go on, or a newer agent of the card's own took its place. An open run is refused before this
     private bool Gone(LaunchRow row, bool lost, long replaced) =>
-        string.IsNullOrEmpty(row.Step.Run) ? UsedUp(row, lost) || (lost && proof.Over(row)) : proof.Over(row) && (lost || row.Sequence < replaced);
+        string.IsNullOrEmpty(row.Step.Run) ? UsedUp(row, lost) || (lost && proof.Over(row)) : proof.Over(row) && (UsedUp(row, lost) || row.Sequence < replaced);
 
     internal static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 

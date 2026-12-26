@@ -13,7 +13,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
 
-    private const string Closing = "The card's run is closing. Your message goes in when the agent is back.";
+    private const string Closing = "The card's run is still open. Your message goes in after the run ends.";
 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

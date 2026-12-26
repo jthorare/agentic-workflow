@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
@@ -49,7 +50,7 @@ internal sealed partial class CardAgentResume
         }
 
         // why: only a resume is a start here, so the agent the message was first written to never counts
-        var starts = listed.Value.Count(l => l.RequestedAt >= since && l.Resumes is { } last && chain.Contains(last.Value));
+        var starts = listed.Value.Count(l => l.RequestedAt >= since && l.Code != SindriErrors.LaunchRepoMissing.Code && l.Resumes is { } last && chain.Contains(last.Value));
         return (starts, Stalled(rows.GetValueOrDefault(launch)));
     }
 
