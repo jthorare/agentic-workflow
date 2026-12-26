@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
