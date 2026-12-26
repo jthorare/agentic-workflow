@@ -251,7 +251,8 @@ Promises:
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
-| `refusal` | `{code, detail, fix}` when `route` is `none`, and also with route `wake` when the card's last start or resume failed and nothing runs now; it goes with the next start that works |
+| `refusal` | `{code, detail, fix}` when `route` is `none` |
+| `lastFailure` | `{code, detail, fix}` or null. Why the card's last start or resume failed, while nothing runs and `route` is `wake`. A press is not refused. It goes with the next start that works |
 | `provider` | `claude-code`, `codex`, `cursor`, `antigravity` or null |
 | `model` | the model, from L24 on; null when nobody sits there or Sindri does not know |
 | `effort` | how hard the model thinks, from L24 on; null when nobody sits there or the model has no such choice |
