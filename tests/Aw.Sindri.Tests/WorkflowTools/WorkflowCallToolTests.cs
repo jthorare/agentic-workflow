@@ -69,6 +69,21 @@ public sealed class WorkflowCallToolTests : IDisposable
         Assert.Equal("r1", trigger["call"]!["requestId"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("{\"result\":{\"passed\":true,\"total\":3}}", "{\"passed\":true,\"total\":3}")]
+    [InlineData("{\"result\":3}", "3")]
+    [InlineData("{\"result\":3,\"log\":4}", "{\"result\":3,\"log\":4}")]
+    [InlineData("{\"answer\":3}", "{\"answer\":3}")]
+    public async Task A_result_node_whose_only_output_is_result_gives_that_value_and_any_other_gives_its_outputs(string outputs, string expected)
+    {
+        await Create(Spec());
+        _waits.End = (WorkflowRunStatus.Succeeded, $"{{\"sum\":{outputs}}}", null);
+
+        var answer = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
+
+        Assert.Equal(expected, answer["result"]!.ToJsonString());
+    }
+
     [Fact]
     public async Task With_two_end_nodes_and_no_result_the_result_is_keyed_by_node()
     {
