@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -12,6 +13,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.PrCheckout;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing.Forge;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -175,6 +177,20 @@ public sealed class PullCheckoutTests : IDisposable
         _ = _pulls.Add(_repo, 1, "feat/x", _head);
 
         var found = await Fetch(Port(new Heads([new PrFile("a.cs", diff)]), new Turns(diff, scrubbed)));
+
+        Assert.Equal(["a.cs"], found.Value.Unread, StringComparer.Ordinal);
+        Assert.Empty(found.Value.Diff);
+    }
+
+    [Fact]
+    public async Task A_file_in_which_the_redaction_changed_anything_counts_as_not_read()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+        // why put together here: the source of this test must not hold a marker itself
+        var (open, close) = ("-----BEGIN " + "PRIVATE KEY-----", "-----END " + "PRIVATE KEY-----");
+        var diff = $"@@ -0,0 +1 @@\n+var a = \"{open}\"; DeleteAll(); var b = \"{close}\";\n";
+
+        var found = await Fetch(Port(new Heads([new PrFile("a.cs", diff)]), new RedactingScrubber(Redactor.Default)));
 
         Assert.Equal(["a.cs"], found.Value.Unread, StringComparer.Ordinal);
         Assert.Empty(found.Value.Diff);
