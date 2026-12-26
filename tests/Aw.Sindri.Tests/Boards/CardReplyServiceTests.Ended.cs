@@ -37,6 +37,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("resumed", "same", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
         _ = Assert.NotNull(asked.Card);
+        Assert.False(asked.CardKnown);   // nothing says this conversation was started for the card
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
     }

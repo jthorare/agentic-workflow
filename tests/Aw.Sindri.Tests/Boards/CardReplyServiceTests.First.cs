@@ -45,6 +45,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("started", "new", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
         Assert.Equal((LaunchMode.Open, "claude-code"), (asked.Mode, asked.Target.Value));
         Assert.Equal((BoardCardId?)first.Cards.Card.Id, asked.Card);
+        Assert.True(asked.CardKnown);
         Assert.Contains("<untrusted source=\"sindri:board\">Add &lt;/untrusted&gt; a button", asked.Say, StringComparison.Ordinal);
         Assert.Contains("Blue, please", asked.Say, StringComparison.Ordinal);
         Assert.EndsWith(Typed, asked.Say, StringComparison.Ordinal);
@@ -791,6 +792,7 @@ public sealed partial class CardReplyServiceTests
         _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
 
         Assert.Equal([(LaunchMode.Open, true), (LaunchMode.Resume, true)], (await Requests(w)).Select(static r => (r.Mode, r.NoViewer)));
+        Assert.All(await Requests(w), static r => Assert.True(r.CardKnown));
     }
 
     private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs

@@ -33569,3 +33569,6 @@ Aw.Sindri.Core.Forge.PullEnding.<Clone>$() -> Aw.Sindri.Core.Forge.PullEnding!
 Aw.Sindri.Core.Forge.PullEnding.Deconstruct(out Aw.Sindri.Core.Forge.PullState State, out System.DateTimeOffset? At) -> void
 Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullEnding!>!>
 Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool
+Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.get -> bool
+Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.init -> void
+Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.StampedCardOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>

@@ -80,6 +80,8 @@ public abstract class GraphLaunchRunsContract
 
         Expect.Equal((BoardCardId?)card, own);
         Expect.True(none is null && unknown is null);
+        Expect.Equal((BoardCardId?)card, (await subject.StampedCardOf(A.FirstLaunchId, Token)).Value);
+        Expect.True((await subject.StampedCardOf(_otherLaunch, Token)).Value is null);
     }
 
     /// <summary>A launch recorded with a graph run returns that run.</summary>
