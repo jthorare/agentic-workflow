@@ -56,7 +56,8 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
             : Results.Success(listed.Value?.Heads.FirstOrDefault(h => h.Number == number) is { } head ? Pull(pr, head, from) : null);
     }
 
-    private async ValueTask<Result<RepoHeads?>> Listed(string slug, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    /// <summary>The repo's open pull requests, read once a pass; a success with null for a repo Sindri has no forge for.</summary>
+    internal async ValueTask<Result<RepoHeads?>> Listed(string slug, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         if (!read.TryGetValue(slug, out var listed))
         {
@@ -113,11 +114,11 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
         var heads = await pulls.OpenHeads(forge, cancellationToken).ConfigureAwait(false);
         if (heads.IsError || heads.Value.Count == 0)
         {
-            return heads.IsError ? heads.Error : new RepoHeads(repo, Usual: null, heads.Value);
+            return heads.IsError ? heads.Error : new RepoHeads(repo, Usual: null, heads.Value, forge.Host);
         }
 
         var usual = await pulls.DefaultBranch(forge, cancellationToken).ConfigureAwait(false);
-        return usual.IsError ? usual.Error : new RepoHeads(repo, usual.Value, heads.Value);
+        return usual.IsError ? usual.Error : new RepoHeads(repo, usual.Value, heads.Value, forge.Host);
     }
 
     // no forge configured, or one that turns this repo away: not a fault of the sweep, and it would repeat every five minutes

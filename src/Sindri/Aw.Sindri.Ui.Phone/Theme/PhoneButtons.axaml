@@ -1,4 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui"
+<Styles xmlns="https://github.com/avaloniaui" xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- The phone's buttons. Their own template: Fluent's paints hover colours a finger never asks for. A press dims the button. -->
   <Style Selector="Button.phone">
@@ -38,7 +38,7 @@
   </Style>
   <!-- The live terminal's buttons keep Fluent's look, which puts their words at the top of a button as high as a finger needs. Their words grow
        with the phone's text and stop where the banner's do: over them is the terminal. -->
-  <Style Selector="DockPanel.terminal :is(Button)">
+  <Style Selector="DockPanel.terminal :is(Button), :is(Panel).terminal-tools :is(Button)">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -73,6 +73,14 @@
   <Style Selector="Button.phone.small">
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+  </Style>
+  <!-- A terminal's buttons on a name's row, and "Back" beside them: they stop growing before the name has no room. -->
+  <Style Selector=":is(Panel).terminal-tools.beside :is(Button), l|BackAndName.beside > Button.phone.small">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.BesideButton}" />
+  </Style>
+  <Style Selector="l|BackAndName.beside > Button.phone.small">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinWidth" Value="44" />
   </Style>
   <Style Selector="Button.phone.row">
     <Setter Property="MinHeight" Value="60" />
