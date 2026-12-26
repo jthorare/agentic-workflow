@@ -99,13 +99,13 @@ internal sealed class DetachedProcessStarter(Func<ProcessStartInfo, Process?>? s
         var dirExists = directoryExists ?? Directory.Exists;
         var exists = fileExists ?? File.Exists;
 
-        EnsureDotnetRoot(info, home, dirExists);
+        EnsureDotnetRoot(info, home, dirExists, exists);
         EnsureSiblingBinaries(info, executable, exists);
         EnsureToolPath(info, home, dirExists);
         return info;
     }
 
-    private static void EnsureDotnetRoot(ProcessStartInfo info, string home, Func<string, bool> dirExists)
+    private static void EnsureDotnetRoot(ProcessStartInfo info, string home, Func<string, bool> dirExists, Func<string, bool> exists)
     {
         if (HasValue(info, "DOTNET_ROOT"))
         {
@@ -119,7 +119,9 @@ internal sealed class DetachedProcessStarter(Func<ProcessStartInfo, Process?>? s
             "/usr/local/share/dotnet",
             "/usr/share/dotnet",
         ];
-        if (candidates.FirstOrDefault(dirExists) is { } found)
+        // A sentinel-only ~/.dotnet (created by dotnet CLI when the runtime lives in Homebrew or /usr/share/dotnet) has no
+        // host/fxr or dotnet binary; setting DOTNET_ROOT to it breaks framework-dependent apphosts with exit 131.
+        if (candidates.FirstOrDefault(d => exists(Path.Combine(d, "dotnet")) || dirExists(Path.Combine(d, "host", "fxr"))) is { } found)
         {
             info.Environment["DOTNET_ROOT"] = found;
         }
@@ -175,7 +177,7 @@ internal sealed class DetachedProcessStarter(Func<ProcessStartInfo, Process?>? s
         {
             if (File.ResolveLinkTarget(executable, returnFinalTarget: true) is { FullName: { Length: > 0 } resolved })
             {
-                return Path.GetDirectoryName(resolved);
+                return ResolveDir(Path.GetDirectoryName(resolved));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -183,7 +185,29 @@ internal sealed class DetachedProcessStarter(Func<ProcessStartInfo, Process?>? s
             // Fall back to the given path when the target cannot be resolved.
         }
 
-        return Path.GetDirectoryName(executable);
+        return ResolveDir(Path.GetDirectoryName(executable));
+    }
+
+    private static string? ResolveDir(string? dir)
+    {
+        if (string.IsNullOrEmpty(dir))
+        {
+            return dir;
+        }
+
+        try
+        {
+            if (Directory.ResolveLinkTarget(dir, returnFinalTarget: true) is { FullName: { Length: > 0 } resolved })
+            {
+                return resolved;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Keep the directory as given when link resolution is unavailable.
+        }
+
+        return dir;
     }
 
     /// <summary>Takes out of the child's environment what the app's own driver left (#3643): serve must not see AW_UI_DRIVER*.</summary>

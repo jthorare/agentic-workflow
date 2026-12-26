@@ -27,9 +27,19 @@ aw_copy_fast() { # aw_copy_fast <src> <dst>
 
 aw_copy_dir_fast() { # aw_copy_dir_fast <src> <dst>
   if [ "$(uname -s)" = Darwin ]; then
-    cp -cR "$1" "$2" 2> /dev/null || cp -R "$1" "$2"
+    if cp -cR "$1" "$2" 2> /dev/null; then return 0; fi
+    # Clear any partial copy from a failed clone before falling back so cp -R never nests $1 inside $2.
+    rm -rf "$2"
+  fi
+  cp -R "$1" "$2"
+}
+
+# Atomic directory rename (never nests $1 inside $2 if $2 already exists as a directory).
+aw_rename_dir() {
+  if mv --version > /dev/null 2>&1; then
+    mv -T "$1" "$2" 2> /dev/null
   else
-    cp -R "$1" "$2"
+    perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$1" "$2" 2> /dev/null
   fi
 }
 
@@ -217,12 +227,13 @@ aw_desktop_target_linux() {
     printf '%s\n' "$AW_SINDRI_APP_DIR"
     return 0
   fi
-  if [ -n "${XDG_DATA_HOME:-}" ]; then
-    printf '%s\n' "$XDG_DATA_HOME"
-    return 0
-  fi
+  # Check custom AW_STATE_DIR before XDG_DATA_HOME so scratch installs never overwrite live ~/.local/share entries.
   if aw_is_custom_state "$state_dir"; then
     printf '%s\n' "$state_dir/share"
+    return 0
+  fi
+  if [ -n "${XDG_DATA_HOME:-}" ]; then
+    printf '%s\n' "$XDG_DATA_HOME"
     return 0
   fi
   printf '%s\n' "$HOME/.local/share"
@@ -260,6 +271,14 @@ aw_install_desktop_app() {
   esac
 }
 
+aw_is_macho() { # aw_is_macho <file>: returns 0 if file is a Mach-O executable (not a test stub script)
+  [ -f "$1" ] || return 1
+  case "$(file -b "$1" 2> /dev/null || true)" in
+    *Mach-O*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 aw_install_mac_app() {
   local state_dir="$1" base_dir="$2" stamp="$3" droot="$4" ldir="$5"
   local src="$base_dir/$stamp/Sindri.app"
@@ -285,20 +304,32 @@ aw_install_mac_app() {
   stage_app="$target_dir/.Sindri.app.stage.$$"
   backup_app="$target_dir/.Sindri.app.old.$$"
   rm -rf "$stage_app" "$backup_app"
-  aw_copy_dir_fast "$src" "$stage_app" || { rm -rf "$stage_app"; die "staging $target failed"; }
-  aw_write_info_plist "$stage_app/Contents/Info.plist" "$ver" "$env_lines"
-
-  # Ad-hoc sign so macOS treats the bundle consistently for Gatekeeper / Accessibility / Dock permissions.
-  if [ "$(uname -s)" = Darwin ] && command -v codesign > /dev/null 2>&1; then
-    codesign --force --deep --sign - "$stage_app" > /dev/null 2>&1 || true
+  if ! aw_copy_dir_fast "$src" "$stage_app"; then
+    rm -rf "$stage_app"
+    die "staging $target failed"
+  fi
+  if ! aw_write_info_plist "$stage_app/Contents/Info.plist" "$ver" "$env_lines"; then
+    rm -rf "$stage_app"
+    die "writing Info.plist for $target failed"
   fi
 
-  # Atomic swap: move old bundle aside, move new bundle in, then drop the backup.
+  # Ad-hoc sign real Mach-O bundles so macOS treats the bundle consistently for Gatekeeper / Accessibility / Dock permissions.
+  if [ "$(uname -s)" = Darwin ] && command -v codesign > /dev/null 2>&1 && aw_is_macho "$stage_app/Contents/MacOS/sindri-ui"; then
+    if ! codesign --force --deep --sign - "$stage_app" > /dev/null 2>&1; then
+      rm -rf "$stage_app"
+      die "codesign failed for $target"
+    fi
+  fi
+
+  # Atomic swap using rename(2) (aw_rename_dir never nests stage inside an existing directory).
   if [ -e "$target" ] || [ -L "$target" ]; then
-    mv "$target" "$backup_app" || { rm -rf "$stage_app"; die "could not move existing $target aside"; }
+    if ! aw_rename_dir "$target" "$backup_app"; then
+      rm -rf "$stage_app"
+      die "could not move existing $target aside"
+    fi
   fi
-  if ! mv "$stage_app" "$target"; then
-    if [ -e "$backup_app" ] || [ -L "$backup_app" ]; then mv "$backup_app" "$target" 2> /dev/null || true; fi
+  if ! aw_rename_dir "$stage_app" "$target"; then
+    if [ -e "$backup_app" ] || [ -L "$backup_app" ]; then aw_rename_dir "$backup_app" "$target" 2> /dev/null || true; fi
     rm -rf "$stage_app"
     die "could not install $target"
   fi
@@ -322,7 +353,8 @@ aw_install_linux_desktop() {
   icons_dir="$xdg_data/icons/hicolor"
   mkdir -p "$apps_dir"
 
-  # Write a stable launcher beside bin/cs/current that sets DOTNET_ROOT, PATH and sibling tool paths and execs current/sindri-ui.
+  # Thin launcher beside bin/cs/current: exports DOTNET_ROOT and PATH (DetachedProcessStarter resolves sibling binaries
+  # dynamically from current/sindri so upgrades while sindri-ui stays open never pin an old stamp), then execs current/sindri-ui.
   launcher="$base_dir/sindri-desktop"
   tmp_launcher="$(mktemp "$base_dir/.sindri-desktop.XXXXXX")"
   gui_path="$(aw_desktop_build_path "$droot" "$ldir")"
@@ -331,21 +363,20 @@ aw_install_linux_desktop() {
     echo '# install-cs: desktop launcher for sindri-ui; scripts/install-cs.sh writes it'
     echo "[ -n \"\${DOTNET_ROOT:-}\" ] || DOTNET_ROOT=$(shq "$droot")"
     echo 'export DOTNET_ROOT'
-    echo "export PATH=\"\${PATH:+\$PATH:}$(printf '%s' "$gui_path" | sed 's/["$`\\]/\\&/g')\""
+    echo "export PATH=\"\${PATH:+\$PATH:}\"$(shq "$gui_path")"
     if aw_is_custom_state "$state_dir"; then
-      echo "export AW_STATE_DIR=\"\${AW_STATE_DIR:-$(printf '%s' "$state_dir" | sed 's/["$`\\]/\\&/g')}\""
+      echo "[ -n \"\${AW_STATE_DIR:-}\" ] || AW_STATE_DIR=$(shq "$state_dir")"
+      echo 'export AW_STATE_DIR'
     fi
     if [ -n "${AW_SINDRI_HOME:-}" ] && [ "${AW_SINDRI_HOME%/}" != "${state_dir%/}/sindri-app" ]; then
-      echo "export AW_SINDRI_HOME=\"\${AW_SINDRI_HOME:-$(printf '%s' "$AW_SINDRI_HOME" | sed 's/["$`\\]/\\&/g')}\""
+      echo "[ -n \"\${AW_SINDRI_HOME:-}\" ] || AW_SINDRI_HOME=$(shq "$AW_SINDRI_HOME")"
+      echo 'export AW_SINDRI_HOME'
     fi
     echo "cur=\"\$(cd $(shq "$base_dir/current") 2> /dev/null && pwd -P)\" || { echo \"sindri-ui: no C# build is linked (run scripts/install-cs.sh)\" >&2; exit 1; }"
-    echo 'export AW_SINDRI_JUDGE="${AW_SINDRI_JUDGE:-$cur/judge}"'
-    echo 'export AW_PACKETS_BIN="${AW_PACKETS_BIN:-$cur/aw-packets}"'
-    echo 'export AW_UI_EVIDENCE_BIN="${AW_UI_EVIDENCE_BIN:-$cur/ui-evidence}"'
     echo 'exec "$cur/sindri-ui" "$@"'
-  } > "$tmp_launcher"
+  } > "$tmp_launcher" || { rm -f "$tmp_launcher"; die "writing $launcher failed"; }
   chmod 755 "$tmp_launcher"
-  mv -f "$tmp_launcher" "$launcher"
+  mv -f "$tmp_launcher" "$launcher" || { rm -f "$tmp_launcher"; die "installing $launcher failed"; }
 
   # Install hicolor icons (scalable SVG + 128/256/512 PNGs) if staged in this build.
   local desk_src="$base_dir/$stamp/desktop"
@@ -366,10 +397,9 @@ aw_install_linux_desktop() {
   # Write FreeDesktop .desktop entry atomically.
   desktop="$apps_dir/dev.sindri.app.desktop"
   tmp_desktop="$(mktemp "$apps_dir/.dev.sindri.app.desktop.XXXXXX")"
-  # FreeDesktop Exec quoting: double-quote path with \ and " escaped so spaces work.
   local exec_q
   exec_q="$(printf '%s' "$launcher" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
-  cat > "$tmp_desktop" <<EOF
+  cat > "$tmp_desktop" <<EOF || { rm -f "$tmp_desktop"; die "writing $desktop failed"; }
 [Desktop Entry]
 Type=Application
 Version=1.0
@@ -386,7 +416,7 @@ StartupWMClass=dev.sindri.app
 MimeType=x-scheme-handler/sindri;
 EOF
   chmod 644 "$tmp_desktop"
-  mv -f "$tmp_desktop" "$desktop"
+  mv -f "$tmp_desktop" "$desktop" || { rm -f "$tmp_desktop"; die "installing $desktop failed"; }
 
   if [ "${AW_CS_SKIP_DESKTOP_REGISTER:-0}" != 1 ] && [ "$(uname -s)" = Linux ] && [ -z "${AW_SINDRI_APP_DIR:-}" ] && ! aw_is_custom_state "$state_dir"; then
     if command -v update-desktop-database > /dev/null 2>&1; then

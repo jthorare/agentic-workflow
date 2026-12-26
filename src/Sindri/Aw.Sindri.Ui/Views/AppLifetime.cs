@@ -30,10 +30,8 @@ internal sealed class AppLifetime : IDisposable
         remove => _onQuitting -= value;
     }
 
-    private const string UriScheme = "sindri://";
-
     private IClassicDesktopStyleApplicationLifetime? _desktop;
-    private IActivatableLifetime? _activatable;
+    private IActivationSource? _activation;
     private EventHandler? _onQuitting;
     private bool _quitting;
 
@@ -61,16 +59,16 @@ internal sealed class AppLifetime : IDisposable
     /// </summary>
     /// <param name="desktop">The desktop lifetime.</param>
     /// <param name="shell">The shell the window shows.</param>
-    /// <param name="activatable">The OS activation hook (macOS Dock reopen and protocol links), or null when the platform has none.</param>
-    internal void Start(IClassicDesktopStyleApplicationLifetime desktop, ShellViewModel shell, IActivatableLifetime? activatable = null)
+    /// <param name="activation">The OS activation source (macOS Dock reopen and protocol links), or null when the platform has none.</param>
+    internal void Start(IClassicDesktopStyleApplicationLifetime desktop, ShellViewModel shell, IActivationSource? activation = null)
     {
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _desktop = desktop;
         desktop.ShutdownRequested += OnShutdownRequested;
-        if (activatable is not null)
+        if (activation is not null)
         {
-            _activatable = activatable;
-            _activatable.Activated += OnActivated;
+            _activation = activation;
+            _activation.Activated += OnActivated;
         }
 
         Follow(shell);
@@ -94,13 +92,11 @@ internal sealed class AppLifetime : IDisposable
 
         if (e is ProtocolActivatedEventArgs { Uri: { } uri })
         {
-            var raw = uri.OriginalString;
-            if (!raw.StartsWith(UriScheme, StringComparison.OrdinalIgnoreCase))
+            if (!InstanceMessages.TryStripScheme(uri.OriginalString, out var target))
             {
                 return;
             }
 
-            var target = raw[UriScheme.Length..].TrimEnd('/');
             if (target.Length == 0)
             {
                 BringForward();
@@ -157,7 +153,7 @@ internal sealed class AppLifetime : IDisposable
     public void Dispose()
     {
         _desktop?.ShutdownRequested -= OnShutdownRequested;
-        _activatable?.Activated -= OnActivated;
+        _activation?.Activated -= OnActivated;
         _window.Closing -= OnClosing;
         _tray.OpenRequested -= OnOpen;
         _tray.QuitRequested -= OnQuit;

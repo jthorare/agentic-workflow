@@ -91,12 +91,15 @@ check "macOS upgrade leaves no hidden temp dirs in target dir" "$(ls -A "$APPS_D
 target_guard="$(AW_DESKTOP_APP_OS=Darwin AW_SINDRI_APP_DIR="" aw_desktop_target_mac "$STATE_MAC")"
 check "macOS custom AW_STATE_DIR isolates Sindri.app inside state dir" "$target_guard" "$STATE_MAC/Applications"
 
-# Opt-out: AW_SINDRI_APP_DIR=none skips install.
-APPS_NONE="$WORK/apps-none"
+# Opt-out: AW_SINDRI_APP_DIR=none skips install (run inside an empty cwd so removing the guard would create ./none/Sindri.app).
+NONE_CWD="$WORK/none-cwd"
+mkdir -p "$NONE_CWD"
 dry_none="$(AW_DESKTOP_APP_OS=Darwin AW_SINDRI_APP_DIR=none aw_install_desktop_app_dry "$STATE_MAC")"
 has "macOS dry-run notes skip when AW_SINDRI_APP_DIR=none" "$dry_none" "would skip desktop app install"
-AW_DESKTOP_APP_OS=Darwin AW_SINDRI_APP_DIR=none aw_install_desktop_app "$STATE_MAC" "$BASE_MAC" "$STAMP" "$WORK/dotnet" "$WORK/localbin" > /dev/null 2>&1
-check "AW_SINDRI_APP_DIR=none installs nothing" "$([ -e "$APPS_NONE" ] && echo yes || echo no)" "no"
+out_none="$(cd "$NONE_CWD" && AW_DESKTOP_APP_OS=Darwin AW_SINDRI_APP_DIR=none aw_install_desktop_app "$STATE_MAC" "$BASE_MAC" "$STAMP" "$WORK/dotnet" "$WORK/localbin" 2>&1)"
+check "AW_SINDRI_APP_DIR=none prints nothing" "$out_none" ""
+check "AW_SINDRI_APP_DIR=none creates nothing in cwd" "$(ls -A "$NONE_CWD" | wc -l | tr -d ' ')" "0"
+check "AW_SINDRI_APP_DIR=none does not create fallback state/Applications/Sindri.app" "$([ -e "$STATE_MAC/Applications/Sindri.app" ] && echo yes || echo no)" "no"
 
 # --- 2. Linux: stage, verify, .desktop + hicolor icons + launcher ---
 STATE_LIN="$WORK/linux-state"
@@ -114,7 +117,7 @@ check "Linux stage copies sindri-512.png" "$(cmp -s "$STAGE_LIN/desktop/sindri-5
 check "Linux verify passes on staged assets" "$(AW_DESKTOP_APP_OS=Linux aw_verify_desktop_app "$STAGE_LIN" "$TREE" && echo ok || echo fail)" "ok"
 
 XDG_DIR="$WORK/xdg-data"
-out="$(AW_DESKTOP_APP_OS=Linux AW_SINDRI_APP_DIR="" XDG_DATA_HOME="$XDG_DIR" AW_CS_SKIP_DESKTOP_REGISTER=1 \
+out="$(AW_DESKTOP_APP_OS=Linux AW_SINDRI_APP_DIR="$XDG_DIR" AW_CS_SKIP_DESKTOP_REGISTER=1 \
   aw_install_desktop_app "$STATE_LIN" "$BASE_LIN" "$STAMP" "$WORK/dotnet" "$WORK/localbin" 2>&1)"
 check "Linux install exits 0" "$?" "0"
 has "Linux install reports desktop entry" "$out" "desktop entry -> $XDG_DIR/applications/dev.sindri.app.desktop"
@@ -132,18 +135,20 @@ for sz in 128 256 512; do
   check "Linux installs ${sz}x${sz} PNG icon" "$(cmp -s "$XDG_DIR/icons/hicolor/${sz}x${sz}/apps/dev.sindri.app.png" "$PKG/linux/sindri-$sz.png" && echo same || echo differs)" "same"
 done
 
-# The Linux desktop launcher sets DOTNET_ROOT + sibling env vars and passes URI args through to current/sindri-ui.
+# The Linux desktop launcher sets DOTNET_ROOT and passes URI args through to current/sindri-ui without pinning sibling tool stamps.
 check "Linux desktop launcher is executable" "$([ -x "$BASE_LIN/sindri-desktop" ] && echo yes || echo no)" "yes"
 run_out="$(env -u DOTNET_ROOT -u AW_SINDRI_JUDGE -u AW_PACKETS_BIN -u AW_UI_EVIDENCE_BIN "$BASE_LIN/sindri-desktop" "sindri://item/ITM-9")"
-RES_LIN="$(cd "$STAGE_LIN" && pwd -P)"
 has "Linux launcher sets DOTNET_ROOT" "$run_out" "dotnet=$WORK/dotnet"
-has "Linux launcher sets AW_SINDRI_JUDGE" "$run_out" "judge=$RES_LIN/judge"
-has "Linux launcher sets AW_PACKETS_BIN" "$run_out" "packets=$RES_LIN/aw-packets"
-has "Linux launcher sets AW_UI_EVIDENCE_BIN" "$run_out" "evidence=$RES_LIN/ui-evidence"
+has "Linux launcher does not pin AW_SINDRI_JUDGE" "$run_out" "judge= "
+has "Linux launcher does not pin AW_PACKETS_BIN" "$run_out" "packets= "
+has "Linux launcher does not pin AW_UI_EVIDENCE_BIN" "$run_out" "evidence= "
 has "Linux launcher forwards sindri:// URI argument" "$run_out" "arg=sindri://item/ITM-9"
 
-# Guard: custom AW_STATE_DIR with neither AW_SINDRI_APP_DIR nor XDG_DATA_HOME isolates under $AW_STATE_DIR/share.
-linux_guard="$(AW_DESKTOP_APP_OS=Linux AW_SINDRI_APP_DIR="" XDG_DATA_HOME="" aw_desktop_target_linux "$STATE_LIN")"
-check "Linux custom AW_STATE_DIR isolates desktop files inside state dir" "$linux_guard" "$STATE_LIN/share"
+# Guard: custom AW_STATE_DIR isolates inside $AW_STATE_DIR/share even when XDG_DATA_HOME is exported in the ambient shell.
+linux_guard="$(AW_DESKTOP_APP_OS=Linux AW_SINDRI_APP_DIR="" XDG_DATA_HOME="/home/live/.local/share" aw_desktop_target_linux "$STATE_LIN")"
+check "Linux custom AW_STATE_DIR beats ambient XDG_DATA_HOME" "$linux_guard" "$STATE_LIN/share"
+# Default AW_STATE_DIR still respects XDG_DATA_HOME.
+linux_xdg="$(HOME="$WORK/fake-home" AW_DESKTOP_APP_OS=Linux AW_SINDRI_APP_DIR="" XDG_DATA_HOME="$WORK/custom-xdg" aw_desktop_target_linux "$WORK/fake-home/.agentic-workflow")"
+check "Linux default AW_STATE_DIR respects XDG_DATA_HOME" "$linux_xdg" "$WORK/custom-xdg"
 
 [ "$fail" = 0 ] && echo "all install-desktop-app tests passed" || { echo "install-desktop-app tests FAILED"; exit 1; }
