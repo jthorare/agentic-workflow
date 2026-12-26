@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -15,6 +17,8 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class ArchiveBoardCardTests
 {
     private const string Pr = "jthorare/agentic-workflow#7";
+    private const string Mine = "LCH-0000000000000000000000000000000a";
+    private const string Other = "LCH-0000000000000000000000000000000b";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -44,6 +48,28 @@ public sealed class ArchiveBoardCardTests
             return done.Value;
         }
 
+        // a launch as the launcher records it; a resume of a conversation carries the same session id
+        public async Task Launched(string launch, string? session = null, string? run = null)
+        {
+            await H.Record(EventTypes.LaunchStarted,
+                new LaunchStarted(
+                    LaunchId.From(launch), A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), session is null ? null : SessionId.From(session), "sindri ITM-1",
+                    new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux", "attach"], CatalogSource.Builtin, "hash")
+                { Run = run, Node = run is null ? null : "build" },
+                "launch.outcome:" + launch);
+            await H.Boards.CatchUp();   // why: the command chain waits for the views before the service reads them
+        }
+
+        // the link a workflow step's agent leaves on its card (CardAgentLinks)
+        public async Task Agent(BoardCardId card, string launch)
+        {
+            var linked = await H.Cards(Gate).Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(LaunchId.From(launch))), Token);
+            Assert.True(linked.IsSuccess, linked.IsError ? linked.Error.ToString() : null);
+            await H.Boards.CatchUp();   // why: the command chain waits for the views before the service reads them
+        }
+
+        public IDisposable Launch(string launch) => H.Boards.Slice.Callers.Enter(A.Caller().Launched(launch).Build());
+
         public async Task<ComposedBoard> Board()
         {
             await H.Boards.CatchUp();
@@ -61,6 +87,143 @@ public sealed class ArchiveBoardCardTests
 
         public ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Fault is { } fault ? fault : Results.Success<IReadOnlySet<string>>(Keys));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(Mine)]
+    [InlineData(Other)]   // why: a resume of the card's agent is a new launch of the same conversation
+    public async Task A_cards_own_agent_cannot_remove_its_card(string caller)
+    {
+        var rig = await Rig.Start();
+        BoardCardRow card;
+        using (rig.H.Boards.Human())
+        {
+            card = await rig.Card("own");
+            await rig.Launched(Mine, "conversation-1");
+            await rig.Agent(card.Id, Mine);
+            await rig.Launched(Other, "conversation-1");
+        }
+
+        using var agent = rig.Launch(caller);
+        var refused = await rig.Service().Handle(new ArchiveBoardCardRequest(card.Id.Value), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+        Assert.Contains("sindri board card move " + card.Id.Value, refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, rig.H.Count(EventTypes.BoardCardArchiveSet));
+        Assert.False((await rig.Stored(card.Id)).Removed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_is_refused_when_its_session_link_is_missing()
+    {
+        var rig = await Rig.Start();
+        BoardCardRow card;
+        string first;
+        using (rig.H.Boards.Human())
+        {
+            card = await rig.Card("unlinked");
+            first = CardFirstLook.Id(card.Id, 0).Value;   // the launch Start makes from the card
+            await rig.Launched(first);
+        }
+
+        using var agent = rig.Launch(first);
+        var refused = await rig.Service().Handle(new ArchiveBoardCardRequest(card.Id.Value), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_agent_a_run_of_the_card_started_cannot_remove_it_without_a_session_link()
+    {
+        var rig = await Rig.Start();
+        using var human = rig.H.Boards.Human();
+        var card = await rig.Card("run");
+        await rig.H.Record(EventTypes.WorkflowRunStarted,
+            new WorkflowRunStartedPayload(WorkflowRunId.From("stage@1:1"), WorkflowId.From("WF-00000000000000000000000000000001"), Revision: 1,
+                "{\"payload\":{\"cardId\":\"" + card.Id.Value + "\"}}", "owner", WorkflowRunMode.Live),
+            "run.started:1");
+        await rig.Launched(Mine, run: "stage@1:1");
+
+        using var agent = rig.Launch(Mine);
+        var refused = await rig.Service().Handle(new ArchiveBoardCardRequest(card.Id.Value), Token);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_can_restore_it()
+    {
+        var rig = await Rig.Start();
+        BoardCardRow card;
+        using (rig.H.Boards.Human())
+        {
+            card = await rig.Card("back");
+            await rig.Launched(Mine);
+            await rig.Agent(card.Id, Mine);
+            _ = await rig.Set(card.Id, archived: true);
+        }
+
+        using var agent = rig.Launch(Mine);
+        var restored = await rig.Set(card.Id, archived: false);
+
+        Assert.False(restored.Card.Removed);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("session")]   // why: the owner's own agent session, which Sindri did not launch
+    [InlineData("launched")]
+    [InlineData("mate")]
+    public async Task Another_agent_session_can_remove_the_card(string who)
+    {
+        var rig = await Rig.Start();
+        BoardCardRow card;
+        using (rig.H.Boards.Human())
+        {
+            card = await rig.Card("theirs");
+            await rig.Launched(Mine, "conversation-1");
+            await rig.Agent(card.Id, Mine);
+            await rig.Launched(Other, "conversation-2");
+        }
+
+        using var caller = who switch { "session" => rig.H.Boards.Session(), "mate" => rig.H.Boards.Mate(), _ => rig.Launch(Other) };
+        var removed = await rig.Set(card.Id, archived: true);
+
+        Assert.True(removed.Card.Removed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_agent_of_another_card_can_remove_the_card()
+    {
+        var rig = await Rig.Start();
+        BoardCardRow card;
+        using (rig.H.Boards.Human())
+        {
+            card = await rig.Card("one");
+            var another = await rig.Card("two");
+            await rig.Launched(Mine);
+            await rig.Agent(card.Id, Mine);
+            await rig.Launched(Other);
+            await rig.Agent(another.Id, Other);
+        }
+
+        using var agent = rig.Launch(Other);
+        var removed = await rig.Set(card.Id, archived: true);
+
+        Assert.True(removed.Card.Removed);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_can_still_remove_a_card()
+    {
+        var rig = await Rig.Start();
+        using var human = rig.H.Boards.Human();
+        var card = await rig.Card("owned");
+        await rig.Launched(Mine);
+        await rig.Agent(card.Id, Mine);
+
+        var removed = await rig.Set(card.Id, archived: true);
+
+        Assert.True(removed.Card.Removed);
     }
 
     [Theory, Trait("Lane", "unit")]
