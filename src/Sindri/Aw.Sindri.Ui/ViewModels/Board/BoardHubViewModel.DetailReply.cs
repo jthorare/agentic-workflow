@@ -100,9 +100,9 @@ internal sealed partial class BoardHubViewModel
 
         var asked = ++_replyReads;
         var read = await _api.GetCardReplies(api, card, cancellationToken).ConfigureAwait(true);
-        if (!string.Equals(card, _replyCard, StringComparison.Ordinal))
+        if (!string.Equals(card, _replyCard, StringComparison.Ordinal) || asked < _replyDetailRead)
         {
-            return;
+            return;   // another card by now, or a newer read already answered
         }
 
         if (read.IsError)

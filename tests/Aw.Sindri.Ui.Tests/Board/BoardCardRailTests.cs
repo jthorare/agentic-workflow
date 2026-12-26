@@ -833,6 +833,26 @@ public sealed class BoardCardRailTests
         });
     }
 
+    [Fact]
+    public async Task A_slow_older_read_does_not_overwrite_a_newer_one() => await OnRail(Fresh, frame: null, async (hub, _, window) =>
+    {
+        var older = new TaskCompletionSource<Result<CardReplyDetailView>>();
+        _server.ReadReplies = _ => older.Task;
+        var first = hub.LoadReplies(Token);
+        _server.ReadReplies = null;
+        _server.CardReplies = Asking("Which way now?");
+        await hub.LoadReplies(Token);
+
+        older.SetResult(Asking("Which way before?"));
+        await first;
+        Settle(window);
+
+        Assert.Equal("Which way now?", hub.ReplyQuestionText);
+    });
+
+    private static CardReplyDetailView Asking(string question) =>
+        FakeSindriApi.NoAgentRead with { Reply = new CardReplyStateView("ready", Route: "question", Question: question, Choices: ["north", "south"]) };
+
     private static CardReplyDetailView Seated(string state, string session) =>
         FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: state, Route: "wake", Resumable: true, Session: session) };
 
