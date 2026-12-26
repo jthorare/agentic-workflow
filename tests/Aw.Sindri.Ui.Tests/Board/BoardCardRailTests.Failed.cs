@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 
