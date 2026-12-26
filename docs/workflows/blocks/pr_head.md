@@ -1,6 +1,6 @@
 # `pr_head`
 
-Pins the newest head of a pull request and brings it into the profile's checkout of its repository (issue 6774). It hands on the diff of that exact commit, so a later step needs no `git`. The block moves no local branch and writes nothing to the forge.
+Pins the newest head of a pull request and brings it into the profile's checkout of its repository (issue 6774). It hands on the diff of that exact commit, so a later step needs no `git`. The block moves no local branch and writes nothing to the forge. A test run fetches nothing: it records "would have: fetch the head" and hands on the pull request with no files and no diff.
 
 ## Config
 

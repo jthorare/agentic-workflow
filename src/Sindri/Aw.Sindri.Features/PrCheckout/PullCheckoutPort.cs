@@ -25,6 +25,27 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
 
     public async ValueTask<Result<PullCheckout>> Fetch(string? pull, WorkflowRunId run, CancellationToken cancellationToken)
     {
+        var at = await Find(pull, run, cancellationToken).ConfigureAwait(false);
+        if (at.IsError)
+        {
+            return at.Error;
+        }
+
+        var (view, repo) = at.Value;
+        var number = int.Parse(view.Link[(view.Link.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture);
+        var fetched = await heads.Fetch(repo.Path, number, view.HeadSha, view.Base, cancellationToken).ConfigureAwait(false);
+        return fetched.IsError ? fetched.Error : Found(view, repo.Name, fetched.Value);
+    }
+
+    public async ValueTask<Result<PullCheckout>> Look(string? pull, WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var at = await Find(pull, run, cancellationToken).ConfigureAwait(false);
+        return at.IsError ? at.Error : Found(at.Value.View, at.Value.Repo.Name, []);
+    }
+
+    // the pull request and the profile's checkout of its repository; reads only
+    private async ValueTask<Result<(PullView View, RepoEntry Repo)>> Find(string? pull, WorkflowRunId run, CancellationToken cancellationToken)
+    {
         var named = pull is null ? await OfCard(run, cancellationToken).ConfigureAwait(false) : Results.Success(pull);
         if (named.IsError)
         {
@@ -47,13 +68,9 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
         var link = new Uri(view.Value.Link);
         var parts = link.AbsolutePath.Trim('/').Split('/');
         var target = new PullRepo(link.Host, parts[0], parts[1]);
-        if (await Holder(latest.Value?.Profile, target, cancellationToken).ConfigureAwait(false) is not { } repo)
-        {
-            return SindriErrors.GraphBlockFailed.With($"no repo of the profile is the checkout of {target.Owner}/{target.Name} (fix: add it with 'sindri repo add <path>')");
-        }
-
-        var fetched = await heads.Fetch(repo.Path, int.Parse(parts[^1], CultureInfo.InvariantCulture), view.Value.HeadSha, view.Value.Base, cancellationToken).ConfigureAwait(false);
-        return fetched.IsError ? fetched.Error : Found(view.Value, repo.Name, fetched.Value);
+        return await Holder(latest.Value?.Profile, target, cancellationToken).ConfigureAwait(false) is { } repo
+            ? (view.Value, repo)
+            : SindriErrors.GraphBlockFailed.With($"no repo of the profile is the checkout of {target.Owner}/{target.Name} (fix: add it with 'sindri repo add <path>')");
     }
 
     private async ValueTask<RepoEntry?> Holder(SindriProfile? profile, PullRepo target, CancellationToken cancellationToken)

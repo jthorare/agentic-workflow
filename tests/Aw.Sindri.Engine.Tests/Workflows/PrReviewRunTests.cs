@@ -82,6 +82,8 @@ public sealed class PrReviewRunTests
     {
         public ValueTask<Result<PullCheckout>> Fetch(string? pull, WorkflowRunId run, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<PullCheckout>>(new PullCheckout("https://github.com/acme/app/pull/1", "web", "sha1", "main", "A title", "A description", ["src/a.cs"], 0, "the diff", unread, 8, 1000));
+
+        public ValueTask<Result<PullCheckout>> Look(string? pull, WorkflowRunId run, CancellationToken cancellationToken) => Fetch(pull, run, cancellationToken);
     }
 
     private sealed class Plain : ITextScrubber

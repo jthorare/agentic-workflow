@@ -129,6 +129,24 @@ public sealed class PullCheckoutTests : IDisposable
         Assert.Contains(said, found.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_test_run_reads_the_pull_request_and_brings_nothing_into_the_checkout()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+        var refs = Git(_checkout, "for-each-ref");
+        var fenced = GraphFence.Checkouts(Port(_repo));
+        var lines = GraphTestRecorder.Begin();
+
+        var found = await fenced.Fetch("https://github.com/acme/app/pull/1", WorkflowRunId.From("review@1:1"), Token);
+        GraphTestRecorder.End();
+
+        Assert.Equal(("app", _head, string.Empty), (found.Value.Repo, found.Value.Head, found.Value.Diff));
+        Assert.Empty(found.Value.Files);
+        Assert.Equal("would have: fetch the head of https://github.com/acme/app/pull/1 into its checkout", Assert.Single(lines));
+        Assert.Equal(refs, Git(_checkout, "for-each-ref"));
+        _ = Assert.Throws<InvalidOperationException>(() => Git(_checkout, "cat-file", "-e", _head + "^{commit}"));
+    }
+
     private sealed class Card(IReadOnlyList<string> pulls) : ICardPullNames
     {
         public ValueTask<Result<IReadOnlyList<string>>> Of(WorkflowRunId run, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(pulls));

@@ -7,7 +7,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary><see cref="IPrHead"/> over git: 'ls-remote' of 'refs/pull/N/head', and a fetch plus 'merge-base' and 'merge-tree' only when the head isn't the commit. It writes no ref and no FETCH_HEAD.</summary>
+/// <summary><see cref="IPrHead"/> over git: 'ls-remote' of 'refs/pull/N/head', and a fetch plus 'merge-base' and 'merge-tree' only when the head isn't the commit. Neither call moves a local branch or writes FETCH_HEAD; Fetch also updates 'origin/&lt;base&gt;'.</summary>
 internal sealed class GitPrHead : IPrHead
 {
     /// <summary>The most files whose diff is read; the ones past it come back with none.</summary>

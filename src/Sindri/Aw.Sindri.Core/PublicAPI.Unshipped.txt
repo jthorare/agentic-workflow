@@ -33541,3 +33541,5 @@ override Aw.Sindri.Core.Launch.PrFile.GetHashCode() -> int
 override Aw.Sindri.Core.Launch.PrFile.ToString() -> string!
 static Aw.Sindri.Core.Launch.PrFile.operator ==(Aw.Sindri.Core.Launch.PrFile? left, Aw.Sindri.Core.Launch.PrFile? right) -> bool
 static Aw.Sindri.Core.Launch.PrFile.operator !=(Aw.Sindri.Core.Launch.PrFile? left, Aw.Sindri.Core.Launch.PrFile? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort.Look(string? pull, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.PullCheckout!>!>
+static Aw.Sindri.Core.Graph.Blocks.GraphFence.Checkouts(Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort! live) -> Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort!

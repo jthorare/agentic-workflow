@@ -170,5 +170,7 @@ public sealed class PrReviewBlocksTests
             Asked = pull;
             return ValueTask.FromResult<Result<PullCheckout>>(answer);
         }
+
+        public ValueTask<Result<PullCheckout>> Look(string? pull, WorkflowRunId run, CancellationToken cancellationToken) => Fetch(pull, run, cancellationToken);
     }
 }
