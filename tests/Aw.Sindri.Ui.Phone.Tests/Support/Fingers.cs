@@ -39,6 +39,10 @@ internal static class Fingers
         Draw(window);
     }
 
+    /// <summary>The middle of <paramref name="target"/> in the window: where a finger aims.</summary>
+    internal static Point Middle(Window window, Control target) =>
+        target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+
     /// <summary>Returns when what is on the screen now has been drawn: a hit test, a press and a release read the last frame drawn.</summary>
     internal static void Draw(Window window)
     {
