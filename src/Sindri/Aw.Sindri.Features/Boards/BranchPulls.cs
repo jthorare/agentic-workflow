@@ -28,12 +28,7 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
     /// <returns>The pull request, a success with null when there is none, or the forge's error.</returns>
     internal async ValueTask<Result<CardPull?>> Of(CardBranch branch, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
-        if (!read.TryGetValue(branch.Repo, out var listed))
-        {
-            listed = await Read(branch.Repo, cancellationToken).ConfigureAwait(false);
-            read[branch.Repo] = listed;
-        }
-
+        var listed = await Listed(branch.Repo, read, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
@@ -41,6 +36,39 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
 
         return Results.Success(listed.Value is { } repo ? Among(repo, branch) : null);
     }
+
+    /// <summary>The pull request a card already shows, when the repo's list still has it open.</summary>
+    /// <param name="pr">The card's pull request, 'owner/name#number'.</param>
+    /// <param name="from">Who linked it.</param>
+    /// <param name="read">What the pass has read so far, by repo.</param>
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    /// <returns>The pull request, a success with null when it is closed or unknown, or the forge's error.</returns>
+    internal async ValueTask<Result<CardPull?>> Shown(string pr, string from, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        if (!BoardPr.TryParse(pr, out var slug, out var number))
+        {
+            return Results.Success<CardPull?>(value: null);
+        }
+
+        var listed = await Listed(slug, read, cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? listed.Error
+            : Results.Success(listed.Value?.Heads.FirstOrDefault(h => h.Number == number) is { } head ? Pull(pr, head, from) : null);
+    }
+
+    private async ValueTask<Result<RepoHeads?>> Listed(string slug, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
+    {
+        if (!read.TryGetValue(slug, out var listed))
+        {
+            listed = await Read(slug, cancellationToken).ConfigureAwait(false);
+            read[slug] = listed;
+        }
+
+        return listed;
+    }
+
+    private CardPull Pull(string pr, OpenHead head, string from) =>
+        new(pr, head.Draft, from) { Old = head.OpenedAt is not { } at || time.GetUtcNow() - at > _moves };
 
     private CardPull? Among(RepoHeads repo, CardBranch branch)
     {
@@ -52,7 +80,7 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
         var head = repo.Heads.FirstOrDefault(h => WorktreeTrackingRules.IsBranchHead(repo.Repo, h.HeadRepo, h.HeadRef, branch.Repo, branch.Branch));
         return head is null
             ? null
-            : new CardPull(BoardPr.Format(repo.Repo, head.Number), head.Draft, CardPull.OfBranch + branch.Branch) { Old = head.OpenedAt is not { } at || time.GetUtcNow() - at > _moves };
+            : Pull(BoardPr.Format(repo.Repo, head.Number), head, CardPull.OfBranch + branch.Branch);
     }
 
     private async ValueTask<Result<RepoHeads?>> Read(string slug, CancellationToken cancellationToken)

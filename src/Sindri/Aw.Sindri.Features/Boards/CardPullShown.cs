@@ -47,9 +47,7 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
             return ahead.Error;
         }
 
-        // why another 'From': no line would ever settle a move that has nothing to write, and every pass would ask again
-        var from = ahead.Value is null ? pull.From + CardPull.NoMove : pull.From;
-        var link = new BoardCardLinking(card.Id, BoardCardLinkKind.Pr, pull.Pr, Primary: true, from);
+        var link = new BoardCardLinking(card.Id, BoardCardLinkKind.Pr, pull.Pr, Primary: true, pull.From);
         var linked = await CardWrites.WhenViewsAreReady(ct => cards.Link(link, ct), time, cancellationToken).ConfigureAwait(false);
         if (linked.IsError)
         {
@@ -60,19 +58,27 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
         return arrived.IsError ? arrived.Error : true;
     }
 
-    /// <summary>Who linked the card's pull request and has not yet moved the card or said why not.</summary>
+    /// <summary>
+    /// Who linked the card's pull request and has not yet moved the card to 'In Review' or said why not. The sweep's own move to 'Drafts' leaves it owed, so a draft that is marked ready moves on;
+    /// a move by a person, or to another column, ends it.
+    /// </summary>
     /// <param name="history">The card's history.</param>
     /// <param name="pr">The pull request the card shows.</param>
-    /// <returns>The 'From' of the link; null when nothing is owed, such as after a move by anyone.</returns>
+    /// <returns>The 'From' of the link; null when nothing is owed.</returns>
     internal static string? Owed(IReadOnlyList<BoardCardHistoryRow> history, string pr)
     {
         var target = BoardCardTarget.OfPr(pr);
         var linked = history.Where(l => l.Change == BoardCardChange.Linked && string.Equals(l.Target, target, StringComparison.OrdinalIgnoreCase)).MaxBy(static l => l.Sequence);
-        return linked is null || history.Any(l => l.Sequence > linked.Sequence && l.Change is BoardCardChange.Moved or BoardCardChange.AutoMove or BoardCardChange.Reopened)
-            || linked.From?.EndsWith(CardPull.NoMove, StringComparison.Ordinal) == true
+        return linked is null || history.Any(l => l.Sequence > linked.Sequence && Ends(l))
             ? null
             : linked.From;
     }
+
+    private static bool Ends(BoardCardHistoryRow line) =>
+        line.Change is BoardCardChange.AutoMove or BoardCardChange.Reopened
+        || (line.Change == BoardCardChange.Moved && (BoardAutoChain.IsPerson(line.Actor) || !InDrafts(line.Column)));
+
+    private static bool InDrafts(string? column) => string.Equals(column, BoardPrOnlyCard.Drafts, StringComparison.OrdinalIgnoreCase);
 
     // a conflict is not a hold: once the other card lets the pull request go, this one gets it
     private static bool Held(IReadOnlyList<BoardCardHistoryRow> history, string pr)
@@ -83,9 +89,11 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
 
     private async ValueTask<Result<bool>> Resume(BoardCardRow card, CardPull pull, CancellationToken cancellationToken)
     {
-        var ahead = await Ahead(card, pull, cancellationToken).ConfigureAwait(false);
+        // why: the 24 hours are for finding a pull request; one that was marked ready while its card waits in 'Drafts' is news
+        var now = InDrafts(card.Column) ? pull with { Old = false } : pull;
+        var ahead = await Ahead(card, now, cancellationToken).ConfigureAwait(false);
         return ahead is { IsSuccess: true, Value: { } to }
-            ? await Arrive(card, pull, to, card.Version, cancellationToken).ConfigureAwait(false)
+            ? await Arrive(card, now, to, card.Version, cancellationToken).ConfigureAwait(false)
             : ahead.IsError ? ahead.Error : false;
     }
 

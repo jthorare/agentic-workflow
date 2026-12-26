@@ -41,7 +41,7 @@ A pull request that the card's agent opened by hand also shows on the card. The 
 
 The sweep knows these branches: the ones that the card links, the worktree of each agent that the card links, and `sindri/<card id>` of this step. It asks only in the board's repo, so it does not find a pull request in another repo.
 
-A draft goes to `Drafts`, any other pull request to `In Review`. The card moves only for a pull request from the last 24 hours. For an older one the card links it, stays and says why.
+A draft goes to `Drafts`, any other pull request to `In Review`. A card in `Drafts` moves to `In Review` when its draft is marked ready, also after 24 hours. A card that somebody moved by hand stays. The card moves only for a pull request from the last 24 hours. For an older one the card links it, stays and says why.
 
 The sweep never takes a fork's pull request, nor one from the default branch, `main`, `master` or `develop`. A card keeps a pull request that somebody closed without a merge, so the sweep does not link the next one.
 
