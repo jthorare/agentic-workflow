@@ -70,6 +70,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
     public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => starts.Unstarted(wake, cancellationToken);
 
+    public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => starts.Carried(wake, cancellationToken);
+
     // why: no text says nothing to an agent that is there, so the answer names it; without one only a first start has something to say
     private async ValueTask<Result<CardAgentTold>> Nothing(BoardCardDetail card, NewCardWake message, Result<CardReplyTarget> target, CancellationToken cancellationToken) =>
         target.IsSuccess && target.Value.Terminal is { } live

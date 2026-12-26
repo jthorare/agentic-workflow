@@ -12,7 +12,7 @@ internal static class CardOpening
     private const int Most = 6000;
     private const string Source = "sindri:board";
 
-    internal static string Of(BoardCardDetail detail, string typed, bool person, LaunchId? after)
+    internal static string Of(BoardCardDetail detail, string typed, LaunchId? after)
     {
         var card = detail.Card;
         var branch = detail.Links.FirstOrDefault(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Branch), StringComparison.OrdinalIgnoreCase))?.Reference;
@@ -39,8 +39,7 @@ internal static class CardOpening
                 .Append(LaunchFolders.Branch(ended)).Append(" and in the card's pull request; look there first.");
         }
 
-        // why: an agent's text comes with its sender in front already, and never reads as the owner's
-        return typed.Length == 0 ? text.ToString() : text.Append(person ? " The owner adds: " : " ").Append(typed).ToString();
+        return typed.Length == 0 ? text.ToString() : text.Append(' ').Append(typed).ToString();
     }
 
     private static string Fenced(string value) => UntrustedFence.Wrap(Source, author: null, UntrustedFence.Cap(value, Most));

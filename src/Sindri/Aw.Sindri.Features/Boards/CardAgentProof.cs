@@ -13,7 +13,7 @@ internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snaps
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 
     // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261)
-    private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files"];
+    private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment"];
 
     private readonly TimeProvider _clock = clock;
 
@@ -35,5 +35,7 @@ internal sealed class CardAgentProof(TimeProvider clock, ISessionSnapshot? snaps
         session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
     private static bool Hides(SessionProblem problem) =>
-        string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal);
+        string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal)
+        // why: a pass that overran published the list before it, or an empty one when there was none
+        || (string.Equals(problem.Source, "collector", StringComparison.Ordinal) && string.Equals(problem.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal));
 }

@@ -60,7 +60,14 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>Whether the start a waiting message asked for failed or was never asked.</summary>
-    internal async ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken)
+    internal ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) =>
+        Waiting(wake, static tie => tie.Unstarted, cancellationToken);
+
+    /// <summary>Whether a waiting message is in the first message of a launch that has not failed.</summary>
+    internal ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) =>
+        Waiting(wake, static tie => tie is { Carried: true, Unstarted: false }, cancellationToken);
+
+    private async ValueTask<Result<bool>> Waiting(CardWake wake, Func<FirstTie, bool> holds, CancellationToken cancellationToken)
     {
         if (wake.State != CardWakeState.Waiting)
         {
@@ -68,7 +75,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         }
 
         var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
-        return tie.IsError ? tie.Error : tie.Value is { Unstarted: true };
+        return tie.IsError ? tie.Error : tie.Value is { } tied && holds(tied);
     }
 
     /// <summary>The answer for an agent that starts or runs when there is nothing to tell it.</summary>
@@ -105,8 +112,8 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         }
 
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
-        var held = CardOpeningWords.Of(open.Value, message, first.Ids);
-        var say = scrub(CardOpening.Of(card, held.Typed, held.Person, first.After));
+        var held = CardOpeningWords.Of(open.Value, message, first.Ids, CardSessionLinks.Of(card));
+        var say = scrub(CardOpening.Of(card, held.Typed, first.After));
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch), (say, brief.Value, message.Request, held.Requests), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError

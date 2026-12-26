@@ -99,7 +99,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
     }
 
     /// <summary>Refuses while another session of this agent starts or works on the item of the ended one.</summary>
-    internal async ValueTask<Result<Unit>> Free(LaunchRow last, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Free(LaunchRow last, bool hasText, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -109,12 +109,14 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         var ofItem = listed.Value.Where(l => l.Item == last.Item).ToList();
         return ofItem.Exists(l => LaunchRules.InFlight(l, proof.Now) || (l.Live && l.Target == last.Target)) || opening.Unseen(last.Item, ofItem) is not null
-            ? SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it. Your message is kept (fix: write in that session, or take the message back)")
+            ? SindriErrors.WakeAgentUnreachable.With("Another session of this agent starts or works on the card's item, so nothing starts beside it" + (hasText
+                ? ". Your message is kept (fix: write in that session, or take the message back)"
+                : " (fix: write in that session)"))
             : Unit.Value;
     }
 
     /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -123,7 +125,8 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
 
         // why: the same turn a person's open takes, so a click and a wake can't both pass. An open asks these too; a second agent on one conversation or one item would fight the first
         using var turn = await opening.Turn(cancellationToken).ConfigureAwait(false);
-        var free = await Free(last, cancellationToken).ConfigureAwait(false);
+        var launch = next.Id;
+        var free = await Free(last, next.HasText, cancellationToken).ConfigureAwait(false);
         if (free.IsError)
         {
             return free.Error;

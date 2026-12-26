@@ -42,6 +42,10 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) =>
         first is null ? false : await first.Unstarted(wake, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>Whether a waiting message is in the first message of a launch that has not failed.</summary>
+    internal async ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) =>
+        first is null ? false : await first.Carried(wake, cancellationToken).ConfigureAwait(false);
+
     /// <summary>Whether the card never had an agent and none starts.</summary>
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
         first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
@@ -87,18 +91,19 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
             return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, kept.Value.Wake.Launch, Run: null, Node: null, Note: null);
         }
 
-        var started = next.Value.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, next.Value.Launch, cancellationToken).ConfigureAwait(false);
+        var started = next.Value.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Value.Launch, message.Payload.Length > 0), cancellationToken).ConfigureAwait(false);
         return started.IsError ? started.Error : await Resumed(card.Card.Id, kept.Value.Wake, (next.Value.Launch.Value, next.Value.Asked)).ConfigureAwait(false);
     }
 
     // why: with no text nothing is stored for a resume that is refused; a message with text is kept, and the refusal says so
     private async ValueTask<Result<CardWakeAdded>> Keep(LaunchRow last, NewCardWake message, (LaunchId Launch, bool Asked) next, CancellationToken cancellationToken)
     {
-        var free = next.Asked || message.Payload.Length > 0 ? Results.Success(Unit.Value) : await resume.Free(last, cancellationToken).ConfigureAwait(false);
+        var free = next.Asked || message.Payload.Length > 0 ? Results.Success(Unit.Value) : await resume.Free(last, hasText: false, cancellationToken).ConfigureAwait(false);
         return free.IsError ? free.Error : await wakes.Add(Aimed(message, next.Launch), cancellationToken).ConfigureAwait(false);
     }
 
-    private static bool Lost(Error error) => string.Equals(error.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal);
+    /// <summary>Whether the error says that the old conversation can't go on.</summary>
+    internal static bool Lost(Error error) => string.Equals(error.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal);
 
     // why: a wake with no text is typed nowhere, so it names the session it asked for and a repeat answers 'resumed' again
     private static NewCardWake Aimed(NewCardWake message, LaunchId next) => message.Payload.Length == 0 ? message with { Launch = next.Value } : message;

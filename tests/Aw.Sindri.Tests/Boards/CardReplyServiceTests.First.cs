@@ -231,6 +231,7 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal("SND-WAKE-001", refused.Error.Code);
         Assert.Null((await w.Wakes.Find(Second, Token)).Value);
+        Assert.DoesNotContain("Your message is kept", refused.Error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -474,6 +475,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("board card " + _card.Value, brief, StringComparison.Ordinal);
         Assert.Contains("board_card_get", brief, StringComparison.Ordinal);
         Assert.Contains("you may edit, commit, push and open a pull request", brief, StringComparison.Ordinal);
+        Assert.Contains("Push your branch under its own name.", brief, StringComparison.Ordinal);
         Assert.DoesNotContain("Write nothing", brief, StringComparison.Ordinal);
     }
 
@@ -680,6 +682,13 @@ public sealed partial class CardReplyServiceTests
             there is { } launch ? [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(EndedConversation)), 4, 1, SessionState.Idle, StateSource.None, World.Slice.Clock.GetUtcNow()) { LaunchId = launch }] : [],
             [], [], World.Slice.Clock.GetUtcNow()));
 
+        /// <summary>A scan that could not see every session.</summary>
+        public void Broken(SessionProblem problem) => Snapshot.Publish(new SessionSnapshot([], [], [problem], World.Slice.Clock.GetUtcNow()));
+
+        public CancelCardWakeService Canceller() => new(World.Wakes, World.Slice.Callers, new FakeCardAutomationGate(), Live);
+
+        public CardLiveAgent Live { get; private set; } = null!;
+
         public async Task<Result<CardAgentSeat>> Seat() => await Seats.Read((await Cards.Get(_card, Token)).Value!, Token);
 
         public static async Task<Never> Start(World w, string title = "Add a button", string? notes = null, string? pr = null, string? boardRepo = "acme/app", bool handsOff = false, AgentId? agent = null)
@@ -714,6 +723,7 @@ public sealed partial class CardReplyServiceTests
             Delivery = delivery;
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first));
+            Live = live;
             return new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live);
         }
     }

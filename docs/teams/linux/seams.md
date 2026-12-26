@@ -1,6 +1,7 @@
 # Seams of the linux team
 
-Version 9, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+Version 10, 2026-12-25. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+**New in version 10, for work, mac and linux (issue 6774):** 1 - a text in the first message of an agent that starts is not taken back (`SND-WAKE-013`). 2 - a resume that is asked for reads `starting`.
 **New in version 9, for work, mac and linux (Start and Resume, issue 6774):** 1 - `repo`, an empty `text` for Start, the answer's `session`, the refusal `SND-WAKE-017`. 2 - `session`, and the routes of a card with no agent, an ended one and a run's question. 3 - the card's first agent is the card's Mate.
 **New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
@@ -61,6 +62,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
 - The same call again gives the first answer again.
+- A text in the first message of an agent that starts is sent: the call answers `SND-WAKE-013`. After a failed start it can be taken back.
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
@@ -157,6 +159,7 @@ Promises:
 |---|---|---|---|---|---|
 | never had an agent | `none` | `wake` | `none` | false | null |
 | its first agent starts | `starting` | `wake` | `mate` | false | set |
+| its ended agent is being resumed | `starting` | `wake` | `mate` | false | set: the new one |
 | its agent runs | `working` or `idle` | `wake` | `mate`, or `step` | - | set |
 | its agent ended (exit, ended by a person, limit) and can go on | `ended` | `wake` | `none` | true | set: the ended one |
 | its own agent ended and its conversation is lost | `ended` | `wake` | `none` | false | set: the ended one. A wake starts a new agent |

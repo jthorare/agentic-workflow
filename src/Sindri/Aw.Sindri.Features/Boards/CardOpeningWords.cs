@@ -1,26 +1,44 @@
+using System.Text;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>What the first message of a card's agent holds beside the card: this message, and the ones of a start that reached nobody.</summary>
-/// <param name="Typed">The words, the owner's and the phone's first.</param>
-/// <param name="Person">True when a person wrote the first of them.</param>
+/// <summary>What the first message of a card's agent holds beside the card: this message, and the ones of agents and starts that it replaces.</summary>
+/// <param name="Typed">The words, in the order they were sent.</param>
 /// <param name="Requests">The request ids the first message holds.</param>
-internal sealed record CardOpeningWords(string Typed, bool Person, IReadOnlyList<string> Requests)
+internal sealed record CardOpeningWords(string Typed, IReadOnlyList<string> Requests)
 {
-    /// <summary>This message, after the waiting ones written for this launch or an earlier one of the card.</summary>
-    /// <param name="open">The card's open messages.</param>
+    private const string Owner = "The owner adds: ";
+
+    /// <summary>This message among the waiting ones written for an earlier agent or start of the card.</summary>
+    /// <param name="open">The card's open messages, oldest first.</param>
     /// <param name="message">The message.</param>
     /// <param name="ids">The ids of the card's own launches up to this one.</param>
-    internal static CardOpeningWords Of(IReadOnlyList<CardWake> open, NewCardWake message, IReadOnlyList<LaunchId> ids)
+    /// <param name="linked">The session ids the card links; a resume's launch is one of them.</param>
+    internal static CardOpeningWords Of(IReadOnlyList<CardWake> open, NewCardWake message, IReadOnlyList<LaunchId> ids, IReadOnlySet<string> linked)
     {
         var own = ids.Select(static i => i.Value).ToHashSet(StringComparer.Ordinal);
-        var all = open.Where(w => w.State == CardWakeState.Waiting && w.Request != message.Request && w.Launch is { } aimed && own.Contains(aimed))
+        var all = open.Where(w => w.State == CardWakeState.Waiting
+                && (w.Request == message.Request || (w.Launch is { } aimed && (own.Contains(aimed) || linked.Contains(LaunchSessionName.For(LaunchId.From(aimed)))))))
             .Select(static w => (w.Request, w.Payload, w.Source))
-            .Append((message.Request, message.Payload, message.Source)).ToList();
-        // why: an agent's line names its sender in front; only a person's words may stand behind "The owner adds"
-        var said = all.Where(static m => m.Payload.Length > 0).OrderByDescending(static m => CardWakeSentences.IsPerson(m.Source)).ToList();
-        return new(string.Join(' ', said.Select(static m => m.Payload)), said.Count > 0 && CardWakeSentences.IsPerson(said[0].Source), [.. all.Select(static m => m.Request)]);
+            .ToList();
+        if (!all.Exists(m => m.Request == message.Request))
+        {
+            all.Add((message.Request, message.Payload, message.Source));
+        }
+
+        var typed = new StringBuilder();
+        var person = false;
+        foreach (var (_, payload, source) in all.Where(static m => m.Payload.Length > 0))
+        {
+            var mine = CardWakeSentences.IsPerson(source);
+            _ = typed.Append(typed.Length > 0 ? " " : string.Empty);
+            // why: an agent's line names its sender in front; only a person's words may stand behind "The owner adds"
+            _ = typed.Append(mine && !person ? Owner : string.Empty).Append(payload);
+            person = mine;
+        }
+
+        return new(typed.ToString(), [.. all.Select(static m => m.Request)]);
     }
 }
