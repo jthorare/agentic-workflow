@@ -28,6 +28,8 @@ public sealed class BoardClosedIssueSweepTests
     private static readonly DateTimeOffset _enteredDone = _now.AddDays(-2);
     private static readonly BoardId _board = BoardId.From("brd_roadmap");
 
+    private static readonly BoardId _otherBoard = BoardId.From("brd_other");
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -51,6 +53,16 @@ public sealed class BoardClosedIssueSweepTests
         Assert.Equal([("crd_gh_closed", "Done", false), ("crd_lin_closed", "Done", false)], rig.Moved);
         Assert.All(rig.Writer.Moves, static m => Assert.True(m.Automated));
         Assert.Equal(["FRN-8949", "GH-5430", "GH-5512"], rig.Index.Asked.Select(static r => r.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_closed_issue_of_one_repo_does_not_move_the_card_with_the_same_number_in_another()
+    {
+        var rig = new Rig(Card("crd_here", "To Do", "#5"), Card("crd_there", "To Do", "#5") with { Board = _otherBoard }) { Closed = ["jthorare/agentic-workflow #5"] };
+
+        _ = await rig.Run();
+
+        Assert.Equal([("crd_here", "Done", false)], rig.Moved);
     }
 
     [Theory]
@@ -415,7 +427,8 @@ public sealed class BoardClosedIssueSweepTests
         {
             var board = new BoardRow(_board, "Roadmap", Columns, "jthorare/agentic-workflow", DateTimeOffset.UnixEpoch);
             BoardCardHistoryRow[] history = [.. cards.Select(static c => new BoardCardHistoryRow(c.Id, _board, 1, c.UpdatedAt, "human:cli", BoardCardChange.Added, Column: c.Column)), .. History];
-            var views = new StubViewReader([board], cards, Runs, Links) { History = history, Replies = Replies };
+            var other = board with { Id = _otherBoard, Repo = "acme/other" };
+            var views = new StubViewReader([board, other], cards, Runs, Links) { History = history, Replies = Replies };
             var resting = new BoardRestingCards(views, Pulls, Store, Sessions, new FakeTimeProvider(_now));
             return (await new BoardClosedIssueSweep(views, Index, Writer, new CardsGate([.. cards.Select(Fresh)]), resting).Run(Token)).Value;
         }
@@ -474,7 +487,7 @@ public sealed class BoardClosedIssueSweepTests
         public ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken)
         {
             Asked.AddRange(issues);
-            IReadOnlySet<string> found = new HashSet<string>(issues.Select(static i => i.Key).Where(_closed.Contains), StringComparer.OrdinalIgnoreCase);
+            IReadOnlySet<string> found = new HashSet<string>(issues.Where(i => _closed.Contains(i.Key) || _closed.Contains(i.Repo + " " + i.Key)).Select(static i => i.Key), StringComparer.OrdinalIgnoreCase);
             return ValueTask.FromResult(Results.Success(found));
         }
     }

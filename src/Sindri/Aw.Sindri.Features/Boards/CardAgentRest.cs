@@ -69,12 +69,12 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
     {
         var launch = row.Id;
         // why: a window that was left open and not typed in for long holds no seat
-        if (seen is { Host.Tmux.AttachedClients: > 0 } && proof.Now - new[] { input.At(seen.Ref), files.OwnerPromptedAt(launch), row.RequestedAt }.Max() < _left)
+        if (seen is { Host.Tmux.AttachedClients: > 0 } && proof.Now - new[] { input.At(seen.Ref, launch), files.OwnerPromptedAt(launch), row.RequestedAt }.Max() < _left)
         {
             return CardWaits.Held;
         }
 
-        var unsent = seen is not null && input.At(seen.Ref) is { } at && at > (files.OwnerPromptedAt(launch) ?? DateTimeOffset.MinValue) && proof.Now - at < _unsent;
+        var unsent = seen is not null && input.At(seen.Ref, launch) is { } at && at > (files.OwnerPromptedAt(launch) ?? DateTimeOffset.MinValue) && proof.Now - at < _unsent;
         return unsent ? CardWaits.Unsent : null;
     }
 

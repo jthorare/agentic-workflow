@@ -11,7 +11,7 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<Core.Reviews.Readiness.ObservedPull>> Observe(string link, CancellationToken cancellationToken) => None<Core.Reviews.Readiness.ObservedPull>();
 
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => None<string>();
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken) => None<CheckExcerpt>();
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();
 
@@ -30,6 +30,8 @@ internal sealed class NoForgePullRequests : IPullRequests
     public ValueTask<Result<PullPushOutcome>> PushBranch(PullBranchPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();
 
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken) => None<OpenedPull?>();
+
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken) => None<IReadOnlyList<OpenHead>>();
 
     public ValueTask<Result<OpenedPull>> Open(OpenPull request, CancellationToken cancellationToken) => None<OpenedPull>();
 

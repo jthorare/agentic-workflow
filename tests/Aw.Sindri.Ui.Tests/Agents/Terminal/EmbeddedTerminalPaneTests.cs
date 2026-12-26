@@ -324,4 +324,47 @@ public sealed class EmbeddedTerminalPaneTests
             return true;
         }, TestContext.Current.CancellationToken);
     }
+
+    // why: the line must not lie over the screen: a question the agent asks at the top would be hidden until Done takes the path away (issue 6817)
+    [Fact]
+    public async Task The_line_with_a_held_path_has_its_own_row_and_the_terminal_gets_shorter()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var window = new Window { Content = pane, Width = 520, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                var screen = pane.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+                var whole = screen.Bounds.Height;
+                f.View.Uploads = new TerminalUploads(
+                    static (_, _, _) => Task.FromResult(new TerminalAttached("/kept/att_1.png", Held: true, Refusal: null)),
+                    static (_, _) => Task.FromResult(TerminalKeyFate.Sent));
+
+                await f.View.Attach([new TerminalFile("a.png", 1, static _ => Task.FromResult(new byte[] { 1 }))], TestContext.Current.CancellationToken);
+                Settle(window);
+
+                var line = pane.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "HeldStrip", StringComparison.Ordinal));
+                var lineBottom = line.TranslatePoint(new Point(0, line.Bounds.Height), pane)!.Value.Y;
+                var screenTop = screen.TranslatePoint(new Point(0, 0), pane)!.Value.Y;
+                Assert.True(screenTop >= lineBottom, "the line lies over the screen");
+                Assert.True(screen.Bounds.Height < whole, "the screen kept its height");
+
+                f.View.ForgetHeld();
+                Settle(window);
+
+                Assert.Equal(whole, screen.Bounds.Height);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
 }

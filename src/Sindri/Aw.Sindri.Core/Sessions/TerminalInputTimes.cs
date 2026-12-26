@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Sessions;
 
@@ -16,4 +18,11 @@ public sealed class TerminalInputTimes(TimeProvider time)
     /// <param name="session">The session.</param>
     /// <returns>The time, or null when nothing was typed.</returns>
     public DateTimeOffset? At(SessionRef session) => _at.TryGetValue(session, out var at) ? at : null;
+
+    /// <summary>When something was last typed into a launch's session, under either of its two names: a terminal opened by the launch's session name records that name.</summary>
+    /// <param name="seen">The session by the agent's own id.</param>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The later of the two times, or null.</returns>
+    public DateTimeOffset? At(SessionRef seen, LaunchId launch) =>
+        new[] { At(seen), At(new SessionRef(seen.Provider, SessionId.From(LaunchSessionName.For(launch)))) }.Max();
 }

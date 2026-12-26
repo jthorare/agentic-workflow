@@ -369,6 +369,14 @@ return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors
 
 **Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card. A card's own agent, started from the card, has none.
 
+#### Ready-made tools (issue 6774)
+
+A person makes one from its starter template (`sindri wf create <slug> --template <name>`) and turns it on. Nothing makes or starts one by itself.
+
+| Template | Inputs | Result |
+|---|---|---|
+| `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
+
 ### The recovery of a step (teams seam 4)
 
 A node run of `GET /sindri/workflow-runs/{run}` and the run summary of a board card (`latestRun`) can carry `recovery`: how Sindri brings a step back after it lost the step's session (issue 6025). **Nothing recovers yet, so no answer holds the field today.** A step without a recovery has no `recovery` field, and a client reads a missing field as no recovery, also from a Sindri that is older than the field. The fields, their words and the text the screens show are in [seam 4](../teams/linux/seams.md#4-what-a-step-shows-after-a-restart). When `recovery` is there, every one of its fields is written; `conversation`, `nextAt` and `check` may be null. The type is `StepRecovery` (`Core/Graph/Runs`). The seat of a card gets the field with seam 2.

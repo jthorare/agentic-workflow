@@ -685,6 +685,8 @@ public sealed partial class CardReplyServiceTests
 
         public CardSeats Seats { get; private set; } = null!;
 
+        public FakeTranscripts Transcripts { get; } = new();
+
         internal InMemorySessionSnapshot Snapshot { get; } = new();
 
         private World World { get; }
@@ -717,6 +719,10 @@ public sealed partial class CardReplyServiceTests
         public CardOwnAgents Own { get; private set; } = null!;
 
         public CardAgentProof Proof { get; private set; } = null!;
+
+        public CardReplyReader Reader { get; private set; } = null!;
+
+        public async Task<CardReplyState> Replies() => (await Reader.Read((await Cards.Get(_card, Token)).Value!, before: null, limit: 25, Token)).Value.State;
 
         public async Task<Result<CardAgentSeat>> Seat() => await Seats.Read((await Cards.Get(_card, Token)).Value!, Token);
 
@@ -766,10 +772,11 @@ public sealed partial class CardReplyServiceTests
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var proof = new CardAgentProof(slice.Clock, Snapshot);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+            var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(new AgentCatalog([AgentEntries.ClaudeCode]), Checks, new DefaultCardMateBrief(Cards)),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
@@ -779,6 +786,7 @@ public sealed partial class CardReplyServiceTests
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
+            Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;

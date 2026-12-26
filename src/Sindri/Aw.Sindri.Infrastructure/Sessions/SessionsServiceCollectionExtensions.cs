@@ -38,11 +38,7 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<IPaneReader>(static provider => provider.GetRequiredService<TmuxCli>())
             .AddSingleton<ITeamNames>(new TeamNameFiles(settings.StateDirectory))
             .AddSingleton<ITerminalNames>(TerminalProcessNames.Embedded())
-            .AddSingleton<ITranscripts>(new TranscriptFiles(home, new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["~/.claude"] = AgentHomes.For(settings.Home, AgentId.From("claude-code")),
-                ["~/.codex"] = AgentHomes.For(settings.Home, AgentId.From("codex")),
-            }))
+            .AddSingleton<ITranscripts>(new TranscriptFiles(home, TranscriptHomes(settings), ClaudeConfigDir(environment)))
             .AddSingleton<IMateRexHost>(_ => new RexMateHost(new ProcessToolRunner(), environment, label: MateSession.RexLabel + HomeScope.Suffix(settings.Home, HomeScope.DefaultIn(settings.StateDirectory))))   // the Centralized Mate's Rex host: registered here so Launch needn't name Sessions
             .AddSingleton<IMateTerminal>(sp => new MateTerminal(sp.GetRequiredService<TmuxSessionHost>(), new RexCli(new ProcessToolRunner(), environment), sp.GetRequiredService<IProcessTable>(), sp.GetRequiredService<TimeProvider>()))   // the owner's messages to the Mate (issue 5668)
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
@@ -51,4 +47,15 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<ISessionSnapshot, SessionSnapshotStore>()
             .AddSingleton<Core.Gateway.IGatewayTokens, Gateway.InMemoryGatewayTokens>();   // the gateway endpoint's short-lived tokens
     }
+
+    // the homes of a separate login, which a session may have written under instead of '~'
+    private static List<KeyValuePair<string, string>> TranscriptHomes(SindriSettings settings) =>
+    [
+        KeyValuePair.Create("~/.claude", AgentHomes.For(settings.Home, AgentId.From("claude-code"))),
+        KeyValuePair.Create("~/.codex", AgentHomes.For(settings.Home, AgentId.From("codex"))),
+    ];
+
+    // where the sessions this process starts write instead of '~/.claude'
+    private static KeyValuePair<string, string>? ClaudeConfigDir(Func<string, string?> environment) =>
+        LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) is { } config ? KeyValuePair.Create("~/.claude", config) : null;
 }

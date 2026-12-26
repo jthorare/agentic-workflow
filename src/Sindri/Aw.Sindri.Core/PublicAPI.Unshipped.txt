@@ -6869,6 +6869,7 @@ Aw.Sindri.Core.Launch.LaunchFiles
 Aw.Sindri.Core.Launches.ILaunchFiles
 Aw.Sindri.Core.Launches.ILaunchFiles.Forget(Aw.Sindri.Core.Launch.LaunchId launch) -> void
 Aw.Sindri.Core.Launches.ILaunchFiles.SweepStale(System.DateTimeOffset now, System.TimeSpan olderThan, System.Func<Aw.Sindri.Core.Launch.LaunchId, bool>! live) -> int
+Aw.Sindri.Core.Launches.ILaunchFiles.HadTurn(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.TurnEndedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.IIdleSessions
 Aw.Sindri.Core.Launches.IIdleSessions.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
@@ -10626,7 +10627,7 @@ Aw.Sindri.Core.Forge.PullPushOutcome.Pushed = 1 -> Aw.Sindri.Core.Forge.PullPush
 Aw.Sindri.Core.Forge.PullPushOutcome.HeadMoved = 2 -> Aw.Sindri.Core.Forge.PullPushOutcome
 Aw.Sindri.Core.Forge.PullPushOutcome.Rejected = 3 -> Aw.Sindri.Core.Forge.PullPushOutcome
 Aw.Sindri.Core.Forge.IPullRequests
-Aw.Sindri.Core.Forge.IPullRequests.CheckLog(string! link, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Forge.IPullRequests.CheckLog(string! link, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.CheckExcerpt!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull?>!>
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
@@ -33382,6 +33383,51 @@ Aw.Sindri.Core.Launches.SessionCheckouts
 Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
 Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
 Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Attachments.AttachmentFolder
+Aw.Sindri.Core.Attachments.AttachmentName
+Aw.Sindri.Core.Attachments.IAttachmentStore
+Aw.Sindri.Core.Attachments.IAttachmentStore.Folder(string! owner) -> Aw.Kernel.Result<string!>!
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Attachments.get -> string?
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.Attachments.init -> void
+const Aw.Sindri.Core.Attachments.AttachmentFolder.MaxBytes = 20971520 -> int
+const Aw.Sindri.Core.Attachments.AttachmentFolder.NoCard = "mate" -> string!
+static Aw.Sindri.Core.Attachments.AttachmentFolder.OfLaunch(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Ids.BoardCardId? card) -> string!
+static Aw.Sindri.Core.Attachments.AttachmentName.Extension(System.ReadOnlySpan<byte> bytes, string? name) -> string!
+Aw.Sindri.Core.Attachments.IAttachmentStore.Keep(string! owner, System.ReadOnlyMemory<byte> bytes, string? name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Attachments.KeptAttachment!>!>
+Aw.Sindri.Core.Attachments.KeptAttachment
+Aw.Sindri.Core.Attachments.KeptAttachment.<Clone>$() -> Aw.Sindri.Core.Attachments.KeptAttachment!
+Aw.Sindri.Core.Attachments.KeptAttachment.Deconstruct(out Aw.Sindri.Core.Ids.AttachmentId Id, out string! Path) -> void
+Aw.Sindri.Core.Attachments.KeptAttachment.Equals(Aw.Sindri.Core.Attachments.KeptAttachment? other) -> bool
+Aw.Sindri.Core.Attachments.KeptAttachment.Id.get -> Aw.Sindri.Core.Ids.AttachmentId
+Aw.Sindri.Core.Attachments.KeptAttachment.Id.init -> void
+Aw.Sindri.Core.Attachments.KeptAttachment.KeptAttachment(Aw.Sindri.Core.Ids.AttachmentId Id, string! Path) -> void
+Aw.Sindri.Core.Attachments.KeptAttachment.Path.get -> string!
+Aw.Sindri.Core.Attachments.KeptAttachment.Path.init -> void
+Aw.Sindri.Core.Ids.AttachmentId
+Aw.Sindri.Core.Ids.AttachmentId.AttachmentId() -> void
+Aw.Sindri.Core.Ids.AttachmentId.Equals(Aw.Sindri.Core.Ids.AttachmentId other) -> bool
+Aw.Sindri.Core.Ids.AttachmentId.Equals(Aw.Sindri.Core.Ids.AttachmentId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Ids.AttachmentId>! comparer) -> bool
+Aw.Sindri.Core.Ids.AttachmentId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Ids.AttachmentId.IsInitialized() -> bool
+Aw.Sindri.Core.Ids.AttachmentId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Ids.AttachmentId.Value.get -> string!
+override Aw.Sindri.Core.Attachments.KeptAttachment.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Attachments.KeptAttachment.GetHashCode() -> int
+override Aw.Sindri.Core.Attachments.KeptAttachment.ToString() -> string!
+override Aw.Sindri.Core.Ids.AttachmentId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Ids.AttachmentId.GetHashCode() -> int
+override Aw.Sindri.Core.Ids.AttachmentId.ToString() -> string!
+static Aw.Sindri.Core.Attachments.KeptAttachment.operator !=(Aw.Sindri.Core.Attachments.KeptAttachment? left, Aw.Sindri.Core.Attachments.KeptAttachment? right) -> bool
+static Aw.Sindri.Core.Attachments.KeptAttachment.operator ==(Aw.Sindri.Core.Attachments.KeptAttachment? left, Aw.Sindri.Core.Attachments.KeptAttachment? right) -> bool
+static Aw.Sindri.Core.Ids.AttachmentId.From(string! value) -> Aw.Sindri.Core.Ids.AttachmentId
+static Aw.Sindri.Core.Ids.AttachmentId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Ids.AttachmentId
+static Aw.Sindri.Core.Ids.AttachmentId.TryFrom(string? value, out Aw.Sindri.Core.Ids.AttachmentId vo) -> bool
+static Aw.Sindri.Core.Ids.AttachmentId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Ids.AttachmentId result) -> bool
+static Aw.Sindri.Core.Ids.AttachmentId.operator !=(Aw.Sindri.Core.Ids.AttachmentId left, Aw.Sindri.Core.Ids.AttachmentId right) -> bool
+static Aw.Sindri.Core.Ids.AttachmentId.operator ==(Aw.Sindri.Core.Ids.AttachmentId left, Aw.Sindri.Core.Ids.AttachmentId right) -> bool
+Aw.Sindri.Core.Launches.LaunchReference
+static Aw.Sindri.Core.Launches.LaunchReference.Names(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlySet<string!>! names) -> bool
+static Aw.Sindri.Core.Launches.LaunchReference.Session(string! reference) -> string!
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>!>!>
 Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
@@ -33427,6 +33473,55 @@ Aw.Sindri.Core.Graph.Blocks.ManualBlock.CheckConfig(System.Text.Json.Nodes.JsonO
 const Aw.Sindri.Core.Graph.WorkflowInputs.Field = "inputs" -> string!
 static Aw.Sindri.Core.Graph.WorkflowInputs.DeclarationProblems(System.Text.Json.Nodes.JsonObject! declared) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Graph.WorkflowInputs.Refusal(Aw.Sindri.Core.Graph.GraphSpec! spec, System.Text.Json.Nodes.JsonObject! given) -> string?
+Aw.Sindri.Core.Forge.OpenHead
+Aw.Sindri.Core.Forge.OpenHead.<Clone>$() -> Aw.Sindri.Core.Forge.OpenHead!
+Aw.Sindri.Core.Forge.OpenHead.Deconstruct(out int Number, out string! HeadRef, out string? HeadRepo, out bool Draft, out System.DateTimeOffset? OpenedAt) -> void
+Aw.Sindri.Core.Forge.OpenHead.Equals(Aw.Sindri.Core.Forge.OpenHead? other) -> bool
+Aw.Sindri.Core.Forge.OpenHead.OpenHead(int Number, string! HeadRef, string? HeadRepo, bool Draft, System.DateTimeOffset? OpenedAt) -> void
+override Aw.Sindri.Core.Forge.OpenHead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.OpenHead.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.OpenHead.ToString() -> string!
+static Aw.Sindri.Core.Forge.OpenHead.operator !=(Aw.Sindri.Core.Forge.OpenHead? left, Aw.Sindri.Core.Forge.OpenHead? right) -> bool
+static Aw.Sindri.Core.Forge.OpenHead.operator ==(Aw.Sindri.Core.Forge.OpenHead? left, Aw.Sindri.Core.Forge.OpenHead? right) -> bool
+Aw.Sindri.Core.Forge.OpenHead.Number.get -> int
+Aw.Sindri.Core.Forge.OpenHead.Number.init -> void
+Aw.Sindri.Core.Forge.OpenHead.HeadRef.get -> string!
+Aw.Sindri.Core.Forge.OpenHead.HeadRef.init -> void
+Aw.Sindri.Core.Forge.OpenHead.HeadRepo.get -> string?
+Aw.Sindri.Core.Forge.OpenHead.HeadRepo.init -> void
+Aw.Sindri.Core.Forge.OpenHead.Draft.get -> bool
+Aw.Sindri.Core.Forge.OpenHead.Draft.init -> void
+Aw.Sindri.Core.Forge.OpenHead.OpenedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Forge.OpenHead.OpenedAt.init -> void
+Aw.Sindri.Core.Forge.IPullRequests.OpenHeads(Aw.Sindri.Core.Forge.PullRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.OpenHead!>!>!>
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock
+const Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.TypeName = "pr_failed_checks" -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.PrFailedChecksBlock(Aw.Sindri.Core.Forge.IPullRequests! pulls) -> void
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Type.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.IsTrigger.get -> bool
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Config.get -> Aw.Sindri.Core.Graph.Blocks.BlockSchema!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Example.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
+Aw.Sindri.Core.Graph.Blocks.PrFailedChecksBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Forge.CheckExcerpt
+Aw.Sindri.Core.Forge.CheckExcerpt.CheckExcerpt(string! Lines, int MoreFailures, bool Cut) -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Cut.get -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.Cut.init -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Deconstruct(out string! Lines, out int MoreFailures, out bool Cut) -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.Equals(Aw.Sindri.Core.Forge.CheckExcerpt? other) -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.Lines.get -> string!
+Aw.Sindri.Core.Forge.CheckExcerpt.Lines.init -> void
+Aw.Sindri.Core.Forge.CheckExcerpt.MoreFailures.get -> int
+Aw.Sindri.Core.Forge.CheckExcerpt.MoreFailures.init -> void
+override Aw.Sindri.Core.Forge.CheckExcerpt.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.CheckExcerpt.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.CheckExcerpt.ToString() -> string!
+static Aw.Sindri.Core.Forge.CheckExcerpt.operator !=(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
+static Aw.Sindri.Core.Forge.CheckExcerpt.operator ==(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
+Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerpt!
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Events.BoardCardAgentStopped
 Aw.Sindri.Core.Events.BoardCardAgentStopped.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardAgentStopped!
@@ -33446,3 +33541,15 @@ static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator !=(Aw.Sindri.Core.Ev
 static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator ==(Aw.Sindri.Core.Events.BoardCardAgentStopped? left, Aw.Sindri.Core.Events.BoardCardAgentStopped? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.BoardCardAgentStopped = "board.card.agent.stopped" -> string!
 Aw.Sindri.Core.Boards.ICardWakeHistory.RecordStop(Aw.Sindri.Core.Ids.BoardCardId card, string! launch, string! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.BoardIssueRef.TryGitHub(out string? repo, out int number) -> bool
+Aw.Sindri.Core.Attachments.AttachmentConversation
+Aw.Sindri.Core.Attachments.IAgentScreen
+const Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedField = "boardCard" -> string!
+Aw.Sindri.Core.Attachments.IAgentScreen.TakesText(Aw.Sindri.Core.Sessions.SessionRef session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+static Aw.Sindri.Core.Attachments.AttachmentConversation.First(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launches.LaunchRow!>! launches, Aw.Sindri.Core.Ids.SessionId? conversation) -> Aw.Sindri.Core.Launches.LaunchRow?
+static Aw.Sindri.Core.Attachments.AttachmentConversation.Latest(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launches.LaunchRow!>! launches, System.Collections.Generic.IReadOnlySet<string!>! names) -> Aw.Sindri.Core.Launches.LaunchRow?
+static Aw.Sindri.Core.Attachments.AttachmentFolder.IsCard(Aw.Sindri.Core.Ids.BoardCardId card) -> bool
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Attachments.AttachmentCard
+static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool

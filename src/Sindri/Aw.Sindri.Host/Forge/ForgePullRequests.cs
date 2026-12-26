@@ -6,6 +6,8 @@ using Aw.Forge.Core.Refs;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
+using CheckExcerpt = Aw.Sindri.Core.Forge.CheckExcerpt;
+using OpenHead = Aw.Sindri.Core.Forge.OpenHead;
 using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;
@@ -36,7 +38,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, new PullChecks(Checks(s.Checks.State), s.Checks.Sha, s.Checks.Failing, s.Checks.Passed, s.Checks.Pending, s.Checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList()), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
     }
 
-    public async ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public async ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
         if (pull.IsError)
@@ -45,7 +47,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var log = await forge.CheckLog(pull.Value, check, cancellationToken).ConfigureAwait(false);
-        return log.IsError ? PullErrors.From(log.Error) : log.Value;
+        return log.IsError ? PullErrors.From(log.Error) : new CheckExcerpt(log.Value.Lines, log.Value.MoreFailures, log.Value.Cut);
     }
 
     public async ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)
@@ -146,6 +148,14 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return threads.IsError
             ? PullErrors.From(threads.Error)
             : Results.Success<IReadOnlyList<PullThread>>([.. threads.Value.Select(static t => new PullThread(t.Key, Kind(t.Kind), t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body, t.Markers, t.CreatedAt, t.Line, t.EditedAt, t.Url))]);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        var listed = await forge.ListOpenHeads(Repo(repo), cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? PullErrors.From(listed.Error)
+            : Results.Success<IReadOnlyList<OpenHead>>([.. listed.Value.Select(static h => new OpenHead(h.Ref.Number, h.HeadRef, h.HeadRepo, h.Draft, h.OpenedAt))]);
     }
 
     public async ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken)

@@ -746,3 +746,4 @@ Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef
 Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.ClaimHeld(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Launch.LaunchId step, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Release(Aw.Sindri.Core.Launch.LaunchId step) -> void
 static Aw.Sindri.Core.Launch.CardWaits.OtherStep(string? step) -> string!
+Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef seen, Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?

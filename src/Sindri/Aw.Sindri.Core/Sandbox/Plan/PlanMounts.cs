@@ -45,6 +45,7 @@ internal static class PlanMounts
         AddLaunchFiles(m, c);
         AddSkillState(m, c);
         AddResourceState(m, c);
+        AddAttachments(m, c);
         AddWritable(m, c);
         m.AddRange(c.OwnerDenied().Select(d => new PlanMount(d.Path, PlanMountKind.Deny, Reason: d.Reason)));
         return m;
@@ -231,6 +232,15 @@ internal static class PlanMounts
         foreach (var resource in c.Request.ResourceMounts ?? [])
         {
             Beneath(m, new PlanMount(resource.HostPath.TrimEnd('/'), PlanMountKind.State, Reason: $"the {resource.Name} folder of this run's owner"));
+        }
+    }
+
+    // Like the resource folders it goes above the mask over Sindri's home, so this one folder shows and every other owner's stays hidden.
+    private static void AddAttachments(List<PlanMount> m, PlanContext c)
+    {
+        if (c.Request.Attachments is { } folder)
+        {
+            Beneath(m, new PlanMount(folder.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the files a person gave this agent", Optional: true));
         }
     }
 

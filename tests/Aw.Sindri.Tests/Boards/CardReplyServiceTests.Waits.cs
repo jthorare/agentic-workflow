@@ -113,6 +113,20 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task Text_typed_in_a_terminal_opened_by_the_launchs_session_name_keeps_the_agent()
+    {
+        var (w, first, asked) = await Running();
+        var input = new TerminalInputTimes(w.Slice.Clock);
+        var seat = await StepSeat(w, first, new FakeLauncher(), input: input);
+        Rest(w, first, asked.Launch);
+        input.Typed(new SessionRef(AgentId.From("claude-code"), SessionId.From(LaunchSessionName.For(asked.Launch))));
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(CardWaits.Unsent, claimed);
+    }
+
+    [Fact]
     public async Task A_step_says_that_Sindri_cant_tell_whether_the_agent_works()
     {
         var (w, first, _) = await Running();

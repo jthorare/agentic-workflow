@@ -171,6 +171,8 @@ internal sealed partial class BoardCardViewModel
             RunSteps = next;
         }
 
+        RefreshShownSteps();
+
         foreach (var name in _runProgressProperties)
         {
             OnChanged(name);
