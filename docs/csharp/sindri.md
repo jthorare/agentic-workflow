@@ -1320,7 +1320,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-GRAPH-144` | The workflow was archived, paused, or replaced by another revision, or the run/node attempt changed; nothing was delivered and prior evidence was preserved (409; issue 5252) |
 | `SND-GRAPH-145` | Another client already claimed (`workflow.resume.requested`) or answered (`workflow.answered`) this question version; zero duplicate continuation (409; issue 5252) |
 | `SND-GRAPH-146` | Exact-once workflow resume is turned off via `AW_SINDRI_NO_WORKFLOW_RESUME=1`; existing cards, decisions and history are untouched (503; issue 5252) |
-| `SND-GRAPH-147` | A `workflow_call` gave a `requestId` that already started a run of another workflow or with other inputs; nothing was started (409; issue 6774) |
+| `SND-GRAPH-147` | A `workflow_call` gave a `requestId` that this caller already used for a run of another workflow or with other inputs; nothing was started (409; issue 6774) |
 | `SND-GRAPH-148` | The `inputs` of a `workflow_call` are not what the workflow's `manual` step declares; the message names the wrong or missing ones and the allowed ones (400; issue 6774) |
 | `SND-GRAPH-149` | A `workflow_call` found its `one-per-workflow` workflow busy; nothing was started and the same `requestId` may try again (409; issue 6774) |
 

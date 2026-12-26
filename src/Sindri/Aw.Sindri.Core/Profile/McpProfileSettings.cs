@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Aw.Sindri.Core.Profile;
 
 /// <summary>
-/// The profile's top-level 'mcp:' block (Executor MCP layer, PR 2): which tools Sindri's MCP endpoint lists. 'compact' lists the eight core tools and keeps every other tool callable by name;
+/// The profile's top-level 'mcp:' block (Executor MCP layer, PR 2): which tools Sindri's MCP endpoint lists. 'compact' lists the nine core tools and keeps every other tool callable by name;
 /// 'full' lists them all. Left out of the canonical JSON when absent, so a profile without it keeps its hash.
 /// </summary>
 /// <param name="Surface">'compact' or 'full'; absent is <see cref="DefaultSurface"/>.</param>
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Core.Profile;
 public sealed record McpProfileSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Surface = null)
 {
-    /// <summary>The surface that lists the eight core tools.</summary>
+    /// <summary>The surface that lists the nine core tools.</summary>
     public const string Compact = "compact";
 
     /// <summary>The surface that lists every tool.</summary>
