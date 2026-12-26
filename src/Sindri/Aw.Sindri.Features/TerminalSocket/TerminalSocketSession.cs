@@ -78,6 +78,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         var pane = opened.Value;
         await using (pane.ConfigureAwait(false))
         {
+            using var watching = input?.Watch(session);   // why: only a viewer that showed its token and got the pane counts
             await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.Resizable, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
             await Drive(pane, channel, session, slot, cancellationToken).ConfigureAwait(false);
         }

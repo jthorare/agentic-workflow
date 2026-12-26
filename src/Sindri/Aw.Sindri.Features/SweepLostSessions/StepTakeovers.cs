@@ -15,6 +15,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="terminals">Which sessions a person has open in the app or on the phone.</param>
 internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null, TerminalInputTimes? terminals = null)
 {
+    private static readonly TimeSpan _shownFor = TimeSpan.FromMinutes(30);
+
     /// <summary>Whether a person holds the Step's instance, or it can't be read now: either way the session is left alone this sweep. A launch with no instance and no run (attended) is never touched.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -50,7 +52,7 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
 
     // why: a person may be about to type where they look, so an open terminal keeps the agent for a while after its turn or their last key
     private bool Shown(LaunchRow row, LaunchId launch) =>
-        row.ResumableId is { } conversation && terminals?.Keeps(new SessionRef(row.Target, conversation), files?.TurnEndedAt(launch), LaunchRules.StalledAfter) == true;
+        row.ResumableId is { } conversation && terminals?.Keeps(new SessionRef(row.Target, conversation), files?.TurnEndedAt(launch), _shownFor) == true;
 
     private async ValueTask<bool> TakenOver(InstanceAddress address, CancellationToken cancellationToken)
     {

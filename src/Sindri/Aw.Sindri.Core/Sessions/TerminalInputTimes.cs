@@ -1,4 +1,3 @@
-#pragma warning disable CA1822, IDE0060 // red stub
 using System.Collections.Concurrent;
 
 namespace Aw.Sindri.Core.Sessions;
@@ -8,6 +7,7 @@ namespace Aw.Sindri.Core.Sessions;
 public sealed class TerminalInputTimes(TimeProvider time)
 {
     private readonly ConcurrentDictionary<SessionRef, DateTimeOffset> _at = new();
+    private readonly ConcurrentDictionary<SessionRef, int> _open = new();
 
     /// <summary>Records that something was typed now.</summary>
     /// <param name="session">The session.</param>
@@ -21,22 +21,36 @@ public sealed class TerminalInputTimes(TimeProvider time)
     /// <summary>Says that a person has the session's terminal open until the result is disposed.</summary>
     /// <param name="session">The session.</param>
     /// <returns>Closes it again.</returns>
-    public IDisposable Watch(SessionRef session) => new Closing(() => _ = session);
+    public IDisposable Watch(SessionRef session)
+    {
+        _ = _open.AddOrUpdate(session, 1, static (_, open) => open + 1);
+        return new Closing(() => _ = _open.AddOrUpdate(session, 0, static (_, open) => open - 1));
+    }
 
     /// <summary>Whether a terminal of the app or the phone is open on the session.</summary>
     /// <param name="session">The session.</param>
     /// <returns>True when one is.</returns>
-    public bool Watched(SessionRef session) => false;
+    public bool Watched(SessionRef session) => _open.TryGetValue(session, out var open) && open > 0;
 
     /// <summary>Whether an open terminal still keeps the session: less than <paramref name="atLeast"/> passed since the later of its turn's end and the last key.</summary>
     /// <param name="session">The session.</param>
     /// <param name="turnEnded">When its last turn ended, or null.</param>
     /// <param name="atLeast">How long it is kept.</param>
     /// <returns>True when it is kept.</returns>
-    public bool Keeps(SessionRef session, DateTimeOffset? turnEnded, TimeSpan atLeast) => false;
+    public bool Keeps(SessionRef session, DateTimeOffset? turnEnded, TimeSpan atLeast)
+    {
+        var typed = At(session);
+        var last = typed > turnEnded || turnEnded is null ? typed : turnEnded;
 
+        // why: with no turn and no key there is no time to count from, so the open terminal alone keeps it
+        return Watched(session) && (last is not { } from || time.GetUtcNow() - from < atLeast);
+    }
+
+    // why: a second dispose must not close another viewer's terminal
     private sealed class Closing(Action close) : IDisposable
     {
-        public void Dispose() => close();
+        private Action? _close = close;
+
+        public void Dispose() => Interlocked.Exchange(ref _close, value: null)?.Invoke();
     }
 }
