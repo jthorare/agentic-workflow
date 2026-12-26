@@ -22,18 +22,18 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     }
 
     /// <summary>
-    /// Asks for the card's agent when a message waits and none of the card's runs. A card that names no repo can get none however long it waits, so
-    /// the message is taken back and the card's history says why.
+    /// Asks for the card's agent when a message waits and none of the card's runs. One that no waiting can get in is taken back once, and the card's
+    /// history says why and keeps the text.
     /// </summary>
     internal async ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
-        var started = starts is null ? Results.Success(Unit.Value) : await starts.Start(card, wake, cancellationToken).ConfigureAwait(false);
-        if (!started.IsError || !string.Equals(started.Error.Code, Core.SindriErrors.WakeNoRepo.Code, StringComparison.Ordinal))
+        var why = starts is null ? Results.Success(string.Empty) : await starts.Start(card, wake, cancellationToken).ConfigureAwait(false);
+        if (why.IsError || why.Value.Length == 0)
         {
-            return started;
+            return why.IsError ? why.Error : Unit.Value;
         }
 
-        var dropped = await Drop(wake, "This card names no repo and neither does its board, so no agent can start for it.", cancellationToken).ConfigureAwait(false);
+        var dropped = await Drop(wake, why.Value, cancellationToken).ConfigureAwait(false);
         return dropped.IsError ? dropped.Error : Unit.Value;
     }
 

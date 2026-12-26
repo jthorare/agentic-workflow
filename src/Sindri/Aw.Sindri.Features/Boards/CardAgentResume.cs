@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
+internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
 {
     private const string Agent = "claude-code";
 
@@ -143,25 +143,6 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
     }
 
-    /// <summary>Whether a session that goes on with this launch's conversation was asked for and is still to come or running.</summary>
-    internal async ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken)
-    {
-        var last = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
-        if (last.IsError || last.Value is null)
-        {
-            return last.IsError ? last.Error : false;
-        }
-
-        var next = await Next(last.Value, cancellationToken).ConfigureAwait(false);
-        if (next.IsError || !next.Value.Asked)
-        {
-            return next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : false;
-        }
-
-        var row = await views.Get<LaunchRow>(ViewNames.Launches, next.Value.Launch.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error : row.Value is not { StartedProcess: true, Live: false };
-    }
-
     // whether the try was asked for, and its launch when it was refused
     private async ValueTask<Result<(bool Asked, LaunchRow? Refused)>> Tried(LaunchId launch, CancellationToken cancellationToken)
     {
@@ -172,7 +153,7 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
         }
 
         var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error : (true, row.Value?.State == LaunchState.Failed ? row.Value : null);
+        return row.IsError ? row.Error : (true, row.Value is { State: LaunchState.Failed } || Stalled(row.Value) ? row.Value : null);
     }
 
     // no conversation to go on with, or no folder to go on in

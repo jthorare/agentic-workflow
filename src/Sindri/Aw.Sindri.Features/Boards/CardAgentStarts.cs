@@ -68,6 +68,10 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
         first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
 
+    /// <inheritdoc cref="CardAgentResume.Spent"/>
+    internal ValueTask<Result<(int Starts, bool Stalled)>> Spent(string launch, DateTimeOffset since, CancellationToken cancellationToken) =>
+        resume.Spent(launch, since, cancellationToken);
+
     /// <inheritdoc cref="CardAgentResume.Coming"/>
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => resume.Coming(launch, cancellationToken);
 
@@ -126,8 +130,17 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
             return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, kept.Value.Wake.Launch, Run: null, Node: null, Note: null);
         }
 
-        var started = next.Value.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Value.Launch, message.Payload.Length > 0), cancellationToken).ConfigureAwait(false);
+        var started = await Ask(card, last, (next.Value.Launch, next.Value.Asked), message, cancellationToken).ConfigureAwait(false);
         return started.IsError ? started.Error : await Resumed(card.Card.Id, kept.Value.Wake, (next.Value.Launch.Value, next.Value.Asked)).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var hasText = message.Payload.Length > 0;
+        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText), cancellationToken).ConfigureAwait(false);
+
+        // why: from here on the message is for the session asked for it, over a restart too; the idle sweep keeps that one
+        return started.IsError || !hasText ? started : await wakes.Aim(message.Request, next.Launch.Value, CancellationToken.None).ConfigureAwait(false);
     }
 
     // why: with no text nothing is stored for a resume that is refused; a message with text is kept, and the refusal says so
