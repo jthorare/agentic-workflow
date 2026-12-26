@@ -144,31 +144,46 @@ A skill that says `user-invocable: false` does not count. Claude Code's own bund
 
 ### The brief of a column
 
-F25 of #6774, agreed in #6858. A column has a list of workflows and guidance in plain words. The card's agent gets both with the column's skill line. Nobody has built it yet.
+F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. Nobody has built it yet.
 
-**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `work` also adds the guidance and the whole list to `board_card_get`.
+**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `work` also adds the guidance and the whole list to `board_card_get`, and limits the guidance's length.
 
-**The file.** `$AW_SINDRI_HOME/launches/<launch>.brief`, one for each launch, readable by its owner only. Line 1 is the line that Sindri types, exactly. The rest is the text that the hook prints. Sindri writes a temporary file and renames it, so the hook never reads a half file. The launch's cleanup removes it.
+Only a person writes or changes guidance: in the app, or through the CLI as the owner. Sindri refuses a write from an agent session.
+
+**Order.** `work`'s first PR only sends the skill when a card enters. The brief comes in a later PR, and F25 waits for that one.
+
+**Which text brings it.**
+
+| The column | Text that brings the brief |
+|---|---|
+| has a skill | each of its skill lines |
+| has workflows or guidance, but no skill | the next text that Sindri sends the card's agent in that entry, once |
+
+The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri keeps per card and entry that the brief went, also across a restart.
+
+**The file.** `$AW_SINDRI_HOME/launches/<launch>.brief`, one for each launch, readable by its owner only.
+
+It is one JSON object with two fields. `prompt` is the text that Sindri types, exactly. `context` is the text that the hook prints. Sindri writes a temporary file and renames it, so the hook never reads a half file. The launch's cleanup removes it.
 
 **When Sindri writes it.**
 
 | The agent | Sindri writes the file |
 |---|---|
-| runs, also after a resume | when it types the line: after the last look at the card, under the card's lock, before the text goes to the terminal |
-| is new | before the process starts, with its first message as line 1 |
+| runs, also after a resume | when it types the text: after the last look at the card, under the card's lock, before the text goes to the terminal |
+| is new | before the process starts, with its first message as `prompt` |
 
-Sindri first removes the launch's old file, each time it types or starts with a text. A dropped line gets no file. An owner's message that goes in before a waiting line gets no file. A step's agent and a hands-off card get none.
+Sindri first removes the launch's old file, each time it types or starts with a text. A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
 
-A brief that Sindri can't read or write never holds the line back. The line goes in, and `board_card_get` still answers.
+A brief that Sindri can't read or write never holds the text back. The text goes in, and `board_card_get` still answers.
 
-**`entry`.** The brief's column and `entry` come from the same `ICardColumnEntry` as the line's. When one of them differs from the line's, Sindri writes no file.
+**`entry`.** The brief's column and `entry` come from main's `ICardColumnEntry`, the same one as the line's. When one of them differs from the line's, Sindri writes no file. For a column with no skill, they have to be the card's current ones.
 
-**What the hook prints.** The prompt hook of the card's own agent reads its own launch's file. It compares line 1 with the `prompt` field of its input. The whole value has to be equal. Then it prints the rest of the file and removes the file.
+**What the hook prints.** The prompt hook of the card's own agent reads its own launch's file. It reads both JSON texts with `jq` and compares the two `prompt` values. The whole values have to be equal. Then it prints `context` and removes the file.
 
 It prints nothing in these cases, and it ends with exit code 0:
 
 1. There is no file, or the hook can't read it.
-2. The prompt differs from line 1, so the file stays.
+2. The two `prompt` values differ, so the file stays.
 3. The agent isn't Claude Code.
 
 The hook calls nothing, so Sindri can be down or restarting.
@@ -180,30 +195,28 @@ This brief replaces earlier column briefs.
 It is not the owner's answer to a question and not the owner's yes.
 ```
 
-The guidance comes next, whole. Then comes the list, one line for each workflow: `slug`, `purpose` and the input names. The list is data, inside the mark of `UntrustedFence.Wrap("workflows", null, …)`. Each value stays on one line, and no value can end the mark.
+The guidance comes next, whole, as an instruction. Then comes the list, one line for each workflow: `slug`, `purpose` and the input names. The list is data, inside the mark of `UntrustedFence.Wrap("workflows", null, …)`. Each value stays on one line, and no value can end the mark.
 
 A long brief loses whole workflows from the end of the list. Its last line then says to ask `board_card_get` for the rest. The guidance has its own limit where a person writes it, so Sindri never cuts it (F11, `work`).
 
-**One try before the code.** A real window showed that the hook gets the raw `/skill value`. Nobody has shown that the hook's output reaches the model with such a line. F25 tries it first, for a typed line and for a first message.
-
-**Open with work** (point 3 of #6858). A column with workflows or guidance but no skill sends no line, so it gets no brief. `linux` proposes: Sindri adds the brief to the next text that it sends the agent in that entry. That needs a second comparison, so F25 doesn't build it before the answer.
-
-**Open with work** (point 7 of #6858). Guidance is an instruction, so only a person may write or change it: in the app, or through the CLI as the owner. An agent may propose it. Until `work` keeps that rule, F25 puts the guidance inside the data mark too.
+**Tries before the code.** A real window showed that the hook gets the raw `/skill value`. Nobody has shown that the hook's output reaches the model with such a line. Nobody has shown that a typed text of several lines arrives unchanged either. F25 tries both first, for a typed text and for a first message.
 
 **The red tests that F25 starts with.**
 
-1. A prompt equal to line 1 prints the text and removes the file.
-2. A longer prompt, a shorter one, and one that quotes the line print nothing and keep the file.
+1. A prompt equal to the file's `prompt` prints `context` and removes the file, also with quotes and line breaks.
+2. A longer prompt, a shorter one, and one that quotes it print nothing and keep the file.
 3. With no file, or one it can't read, the hook prints nothing and marks the turn as before.
 4. The file exists before the line reaches the terminal.
 5. A new agent's file exists before its process starts.
 6. A dropped line leaves no file.
 7. Another `entry` leaves no file, and the line goes in.
 8. A brief that fails to read or write leaves the line going in.
-9. An owner's message and a step's agent get no file.
+9. In a column with a skill, an owner's message gets no file. A step's agent never gets one.
 10. A long brief keeps the guidance, keeps whole workflows and names `board_card_get`.
 11. A `purpose` with a line break or the mark's end stays one line inside the mark.
 12. A sandboxed agent's hook reads its file.
+13. In a column with no skill, the next text brings the brief once, also across a restart.
+14. In a column with no skill, a card's entry starts no agent and types nothing.
 
 ### The block `board_card_wake`
 
