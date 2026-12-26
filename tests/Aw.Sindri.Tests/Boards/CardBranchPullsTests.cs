@@ -254,6 +254,27 @@ public sealed class CardBranchPullsTests
         Assert.Equal(moves[^1], (await _rig.Row(card)).Column);
     }
 
+    [Fact]
+    public async Task A_draft_of_a_run_that_a_binding_started_never_moves_its_card_from_the_sweep()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        var run = CardGateRig.Run(1);
+        var trigger = "{\"kind\":\"board_binding\",\"cardId\":\"" + card.Value + "\",\"bindingId\":\"bnd_1\",\"bindingRevision\":1,\"cardVersion\":1}";
+        await _rig.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "service:host", WorkflowRunMode.Live), "test.run");
+        await _rig.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "failed", Error: null, "service:host", WorkflowRunMode.Live), "test.run-finished");
+        await _rig.H.Boards.CatchUp();
+        var pull = Open("wf/build/work");
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#1", Primary: true, "run " + run.Value), Token)).Value;
+        var column = (await _rig.Row(card)).Column;
+        pull.Draft = true;
+        await Tick();
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(column, (await _rig.Row(card)).Column);
+    }
+
     [Theory]
     [InlineData("stranger/api", "wf/build/work")]
     [InlineData(null, "wf/build/work")]
