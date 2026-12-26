@@ -324,12 +324,15 @@ public sealed class SessionWrapTests : IDisposable
         _calls.Refuse = SindriErrors.NotRunning.With("no Sindri answers (fixture)");
         var run = Command().Run(Args, TestContext.Current.CancellationToken);
         await Until(() => _children.Child is not null);
+        var from = _clock.GetUtcNow();
         _children.Child!.Exit(7);
 
-        var finishing = Run(LaunchRules.Lease + TimeSpan.FromMinutes(1));
+        // why: 30 minutes of one-second steps cost 1860 real pauses; the wrap waits on one timer at a time here
+        var finishing = _clock.RunUntil(run, LaunchRules.Lease + TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
         var code = await run.WaitAsync(_deadline, TimeProvider.System, TestContext.Current.CancellationToken);
         await finishing;
 
+        Assert.True(_clock.GetUtcNow() - from >= LaunchRules.Lease);
         Expect.Equal(7, code);   // no Sindri came back in 30 minutes: the wrap ends, and the next start calls the launch lost
     }
 }

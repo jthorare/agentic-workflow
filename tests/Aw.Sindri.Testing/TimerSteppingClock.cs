@@ -52,6 +52,32 @@ public sealed class TimerSteppingClock(DateTimeOffset start) : FakeTimeProvider(
         }
     }
 
+    /// <summary>
+    /// Moves the clock from one armed timer to the next until <paramref name="done"/> ends or <paramref name="span"/> has passed, and never while no timer is armed.
+    /// For a subject that waits on one timer at a time over a long stretch: it costs a step per wait, not one per second.
+    /// </summary>
+    /// <param name="done">The work that ends the run.</param>
+    /// <param name="span">The furthest the clock moves.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>A task that ends when <paramref name="done"/> has, or the clock has moved by <paramref name="span"/>.</returns>
+    public async Task RunUntil(Task done, TimeSpan span, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        var end = GetUtcNow() + span;
+        while (!done.IsCompleted && GetUtcNow() < end)
+        {
+            var now = GetUtcNow();
+            if (NextDue(now) is { } due)
+            {
+                Advance(due < end ? due - now : end - now);
+            }
+            else
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1), System, cancellationToken).ConfigureAwait(false);   // why: the subject is between a timer that fired and its next one
+            }
+        }
+    }
+
     private async Task Settle(CancellationToken cancellationToken)
     {
         int seen;
