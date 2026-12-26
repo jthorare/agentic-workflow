@@ -245,12 +245,18 @@
 
   <Style Selector="TextBox.phone">
     <Setter Property="v:CaretInView.OnFold" Value="True" />
+    <!-- A bar that hides by itself lies on the words. This one takes its own width, and only while the text is longer than the box. -->
+    <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
     <Setter Property="MinHeight" Value="48" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+  </Style>
+  <!-- A finger scrolls the words themselves, so the bar needs no arrow buttons. -->
+  <Style Selector="TextBox.phone /template/ ScrollViewer /template/ ScrollBar /template/ RepeatButton.line">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
   <StyleInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneButtons.axaml" />
 </Styles>

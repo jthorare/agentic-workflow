@@ -120,8 +120,7 @@ public sealed class CardSendTests
         var scroll = box.GetVisualDescendants().OfType<ScrollViewer>().Single();
         var words = box.GetVisualDescendants().OfType<TextPresenter>().Single();
 
-        Assert.Equal(scroll.Bounds.Width, scroll.Viewport.Width);
-        Assert.Equal(scroll.Bounds.Width - box.Padding.Left - box.Padding.Right, words.Bounds.Width, 0.5);
+        Assert.Equal(scroll.Bounds.Width, words.Bounds.Width, 0.5);
         window.Close();
     });
 

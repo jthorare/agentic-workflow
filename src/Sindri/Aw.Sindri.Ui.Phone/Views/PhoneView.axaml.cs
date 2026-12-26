@@ -14,6 +14,7 @@ internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
     private readonly Finger _finger;
+    private readonly BoxRoom _room = new();
     private IInputPane? _keyboard;
     private bool _closed;
     private IDisposable? _away;
@@ -173,6 +174,10 @@ internal sealed partial class PhoneView : UserControl
         // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
         Classes.Set("typing", keyboard > 0);
         Composing();
+        if (keyboard <= 0)
+        {
+            _room.Release();
+        }
 
         var rose = keyboard > _covered;
         _covered = keyboard;
@@ -204,9 +209,14 @@ internal sealed partial class PhoneView : UserControl
     private Control? Typed() => Classes.Contains("typing") ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control : null;
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
-    private static void Show(Control focused)
+    private void Show(Control focused)
     {
-        focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
+        if (focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep")) is { } keep)
+        {
+            _room.Fit(focused, keep);
+            keep.BringIntoView();
+        }
+
         focused.BringIntoView();
     }
 
