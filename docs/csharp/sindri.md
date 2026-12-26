@@ -666,6 +666,25 @@ SHA-256. It embeds a sanitized SVG or HTML page as a fenced code block only when
 The inline preview strip of the decision sheet is not part of this slice: the decision payload has no `Artifacts` list yet.
 Exit codes: 0 posted or already posted, 1 serve not running, 2 refused or bad arguments.
 
+## Giving an agent a file
+
+A person pastes a picture (`Ctrl+V`, `Cmd+V`, `Ctrl+Shift+V` or `Shift+Insert`) into an agent's terminal in the app, or drops a file on it. The app sends the bytes to `POST /sindri/attachments`, never a path: Sindri may run on another computer. Then the app pastes the stored path into that terminal with no Enter, so the person can add words. A text paste is unchanged. `Ctrl+V` with no picture and no file on the clipboard still goes to the agent as a key.
+
+The request is `{card?, session?, name?, bytes}` and the answer is `{id, path, held}`. A file is 20 MB at most. Only the owner at this computer may call it: an agent session, the home Mate and a paired device are refused. An app that is connected as a paired device can't send files.
+
+Sindri names the file `att_<32 hex>.<ext>`. The extension comes from the first bytes, else from the original name. Nothing else of the original name is used. Files are mode 600 and folders 700, under `$AW_SINDRI_HOME/attachments/<owner>/`. The owner is:
+
+| Terminal | Folder | Which sandbox reads it |
+|---|---|---|
+| A session Sindri launched for a workflow run that a board started for a card | the card id | the launches of that card |
+| Another session Sindri launched | the launch id | that launch |
+| A session started by hand and linked to a card | the card id | the launches of that card |
+| The home Mate, and every other session | `mate` | none |
+
+A path can hold digits, and a digit picks an option in a question. So Sindri answers `held: true` when the agent is asking something, when its screen shows no input box, or when the screen can't be read. The app then types nothing. It says the file is kept and shows the path on its own line, which stays until the person presses Done or opens another session. An agent whose screen has no input box like Claude Code's is always held.
+
+A sandbox hides Sindri's home and shows only its own folder, read-only. The call with `card` and no `session` puts the file in that card's folder.
+
 ## Transcripts
 
 `sindri transcripts list` and `sindri transcripts show <ref>` read the local agent transcripts through `Aw.Transcripts`

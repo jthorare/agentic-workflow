@@ -17,7 +17,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 /// The sandbox step's launch-specific parts (<see cref="ISandboxLaunchStages"/>): the plan request from the approved profile, the login and the learn history, the egress, and what
 /// the end of a launch releases. The session home itself is made and removed by <see cref="SandboxLaunch"/>.
 /// </summary>
-internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
+internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
 {
     private readonly ConcurrentDictionary<LaunchId, (SandboxPlan Plan, AgentId Target)> _plans = new();
     private readonly ConcurrentDictionary<LaunchId, SessionId?> _sessions = new();
@@ -66,7 +66,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
-        return WithTask(built, request.Task);
+        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request.Task);
     }
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).
