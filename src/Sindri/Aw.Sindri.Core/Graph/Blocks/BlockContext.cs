@@ -11,6 +11,13 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Resolve">Reads a reference such as 'search.facts' or 'trigger.scheduledFor'; 'trigger' alone is the whole trigger payload. Null for a missing value.</param>
 public sealed record BlockContext(WorkflowRunId RunId, NodeId Node, JsonObject Config, JsonObject RawConfig, Func<string, JsonNode?> Resolve)
 {
+    /// <summary>Gets a read like <see cref="Resolve"/> for a block that takes a node that failed and continued as an answer: that node has no value, and reading it does not fail the block (issue 6774).</summary>
+    public Func<string, JsonNode?> Peek
+    {
+        get => field ?? Resolve;
+        init;
+    }
+
     /// <summary>The item's position inside a 'for_each' body (counted from 1), or null for a node outside a loop.</summary>
     public int? Item { get; init; }
 

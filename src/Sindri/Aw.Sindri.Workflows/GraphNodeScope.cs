@@ -35,6 +35,8 @@ internal sealed class GraphNodeScope(WorkflowRun run, GraphSpec spec, IReadOnlyL
         return current?.DeepClone();
     }
 
+    public JsonNode? Peek(string reference) => Lookup(reference);
+
     /// <summary>The value of a reference's first segment, and the node it read when that node failed and continued (null otherwise).</summary>
     private (JsonNode? Value, string? FailedNode) Root(string name) => name switch
     {

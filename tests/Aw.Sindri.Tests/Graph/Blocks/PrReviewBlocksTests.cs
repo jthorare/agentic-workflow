@@ -34,7 +34,7 @@ public sealed class PrReviewBlocksTests
             ["review.read"] = JsonNode.Parse(read),
         };
         var config = new JsonObject { ["pull"] = "https://github.com/acme/app/pull/1", ["head"] = "sha1", ["files"] = new JsonArray("src/a.cs"), ["unlisted"] = unlisted, ["reviewer"] = "review" };
-        var context = BlockFakes.Context(config) with { Resolve = reference => reviewer.GetValueOrDefault(reference) };
+        var context = BlockFakes.Context(config) with { Resolve = static _ => null, Peek = reference => reviewer.GetValueOrDefault(reference) };
         return await new PrReviewReportBlock(_pulls, new Mask()).Execute(context, TestContext.Current.CancellationToken);
     }
 

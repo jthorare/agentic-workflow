@@ -19731,6 +19731,8 @@ Aw.Sindri.Core.Graph.Blocks.BlockContext.Deconstruct(out Aw.Sindri.Core.Graph.Id
 Aw.Sindri.Core.Graph.Blocks.BlockContext.Equals(Aw.Sindri.Core.Graph.Blocks.BlockContext? other) -> bool
 Aw.Sindri.Core.Graph.Blocks.BlockContext.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
 Aw.Sindri.Core.Graph.Blocks.BlockContext.Node.init -> void
+Aw.Sindri.Core.Graph.Blocks.BlockContext.Peek.get -> System.Func<string!, System.Text.Json.Nodes.JsonNode?>!
+Aw.Sindri.Core.Graph.Blocks.BlockContext.Peek.init -> void
 Aw.Sindri.Core.Graph.Blocks.BlockContext.RawConfig.get -> System.Text.Json.Nodes.JsonObject!
 Aw.Sindri.Core.Graph.Blocks.BlockContext.RawConfig.init -> void
 Aw.Sindri.Core.Graph.Blocks.BlockContext.Resolve.get -> System.Func<string!, System.Text.Json.Nodes.JsonNode?>!

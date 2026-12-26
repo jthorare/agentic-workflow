@@ -81,6 +81,7 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
 
         var context = new BlockContext(row.Id, graphNode.Id, config, (JsonObject)graphNode.Config.DeepClone(), scope.Lookup)
         {
+            Peek = scope.Peek,
             Resources = ensured.Value.Env,
             // why: a loop item's batch is a child workflow of the run, so its question names the workflow that waits and the item (items count from 1; 0 is a node outside a loop)
             Item = itemIndex > 0 ? itemIndex : null,
