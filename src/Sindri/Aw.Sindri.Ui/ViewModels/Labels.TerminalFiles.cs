@@ -9,8 +9,8 @@ internal static partial class Labels
     internal const string TerminalFileNotTyped = "The file is kept, but the terminal isn't connected. Paste it again.";
     internal const string TerminalFileUnread = "The file couldn't be read. Nothing was sent.";
 
-    /// <summary>A file kept while the agent asks something; the paths follow.</summary>
-    internal const string TerminalFileHeld = "The file is kept. The agent may be asking something, so paste this yourself when it waits for you: ";
+    /// <summary>A file kept while the agent asks something; the files' names follow, and Copy gives the paths.</summary>
+    internal const string TerminalFileHeld = "The file is kept. The agent may be asking something, so copy its path and paste it when the agent waits for you: ";
 
     /// <summary>A paste where the agent has ended.</summary>
     internal const string TerminalFileNoAgent = "No agent runs here. Resume brings it back. Nothing was sent.";
