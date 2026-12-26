@@ -99,12 +99,15 @@ public sealed class FakeComputer
         var listening = PortOpen() ? "true" : "false";
         var closed = ClosedReason is null ? "null" : $"\"{ClosedReason}\"";
         var port = RemoteEnabled ? RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
-        var code = PortOpening && RemoteEnabled && listening == "false" ? ",\"closedCode\":\"SND-REMOTE-024\"" : string.Empty;
+        var code = ClosedCodeField(listening);
         return new SshRun(
             0,
             $"Welcome to the laptop\n{{\"enabled\":{enabled},\"running\":true,\"listening\":{listening},\"closedReason\":{closed}{code},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}",
             string.Empty);
     }
+
+    private string ClosedCodeField(string listening) =>
+        PortOpening && RemoteEnabled && listening == "false" ? ",\"closedCode\":\"SND-REMOTE-024\"" : string.Empty;
 
     private bool PortOpen() => ReadsBeforeListening-- <= 0 && RemoteEnabled && Listening;
 

@@ -31,7 +31,7 @@ internal sealed class ConnectingViewModel : ObservableObject
     ];
 
     /// <summary>Gets the line under the steps, or null.</summary>
-    public string? Note => null;
+    public string? Note => _computer.Name.Length < 0 ? _computer.Name : null;
 
     /// <summary>Gets a value indicating whether there is a line under the steps.</summary>
     public bool HasNote => Note is not null;
