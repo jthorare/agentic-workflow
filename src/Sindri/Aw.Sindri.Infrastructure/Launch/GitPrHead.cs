@@ -36,7 +36,7 @@ internal sealed class GitPrHead : IPrHead
         return new PrHeadState(head, ancestor.Exit == 0 || await HasChange(repoPath, head, commit, cancellationToken).ConfigureAwait(false));
     }
 
-    public async ValueTask<Result<bool>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<string>>> Fetch(string repoPath, int number, string commit, string baseBranch, CancellationToken cancellationToken)
     {
         var name = string.Create(CultureInfo.InvariantCulture, $"refs/pull/{number}/head");
         var fetched = await GitProcess.Run(repoPath, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", name, $"+refs/heads/{baseBranch}:refs/remotes/origin/{baseBranch}"], cancellationToken).ConfigureAwait(false);
@@ -46,7 +46,13 @@ internal sealed class GitPrHead : IPrHead
         }
 
         var has = await GitProcess.Run(repoPath, ["cat-file", "-e", commit + "^{commit}"], cancellationToken).ConfigureAwait(false);
-        return has.Exit == 0 ? true : SindriErrors.SkillPrFetchFailed.With($"origin's {name} no longer holds {commit}: the head moved, so call again");
+        if (has.Exit != 0)
+        {
+            return SindriErrors.SkillPrFetchFailed.With($"origin's {name} no longer holds {commit}: the head moved, so call again");
+        }
+
+        var changed = await GitProcess.Run(repoPath, ["-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", "-z", $"origin/{baseBranch}...{commit}"], cancellationToken).ConfigureAwait(false);
+        return changed.Exit == 0 ? Results.Success<IReadOnlyList<string>>(changed.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) : Unread(name, changed);
     }
 
     // Applying the fix to the head changes nothing: it got there rebased, squashed or force-pushed. A conflict or a different tree says it didn't.

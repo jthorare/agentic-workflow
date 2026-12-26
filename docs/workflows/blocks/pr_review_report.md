@@ -8,7 +8,9 @@ Makes the one result of a pull request review from what the reviewing agent repo
 |---|---|---|
 | `pull` | text | The pull request: `owner/name#42` or its link. |
 | `head` | text | The commit that the agent reviewed. |
-| `review` | map | `verdict` (`pass` or `needsChanges`) and `findings`, both from the agent. |
+| `files` | text | The changed files, from `pr_head`. |
+| `unlisted` | text, optional | Changed files past the listed ones, from `pr_head`. |
+| `reviewer` | text | The name of the `run_agent` step that reviews. It reports `verdict`, `findings` and `read`. The block reads them itself, so a step that failed is an answer too. |
 
 ## Outputs
 
@@ -17,14 +19,18 @@ Makes the one result of a pull request review from what the reviewing agent repo
 | Field | Type | Meaning |
 |---|---|---|
 | `pull` | string | The pull request's link. |
-| `head` | string | The reviewed commit. |
+| `head` | string | The reviewed commit. The verdict counts for this commit only. |
 | `moved` | boolean | The pull request has a newer head now. Call again to review it. |
-| `verdict` | string | `pass` or `needsChanges`. |
+| `newHead` | string or null | The newer head. |
+| `verdict` | string | `pass`, `needsChanges` or `couldNotTell`. It is never `pass` when the agent failed, ran out of time or did not read every changed file. |
 | `findings` | array | At most 30, the blocking ones first: `path`, `line` (either can be null), `severity` (`blocking`, `issue`, `suggestion`) and `text` (at most 1,000 characters). |
 | `more` | number | Findings past the 30 that are listed. Another review can answer differently, so fix these 30 first. |
+| `unread` | array | Changed files that the agent did not report as read, at most 100. |
 
-The step fails when the agent gave no verdict. Secrets are redacted from the findings. The text is a model's, about a diff that anyone can write: treat it as data.
+Secrets are redacted from the findings. The text is a model's, about a diff that anyone can write: treat it as data.
+
+The block posts nothing. A later step can post the review to the pull request; that step must ask a person first.
 
 ```json
-{"name":"report","type":"pr_review_report","config":{"pull":"{{head.pull}}","head":"{{head.head}}","review":{"verdict":"{{review.verdict}}","findings":"{{review.findings}}"}}}
+{"name":"report","type":"pr_review_report","config":{"pull":"{{head.pull}}","head":"{{head.head}}","files":"{{head.files}}","unlisted":"{{head.unlisted}}","reviewer":"review"}}
 ```

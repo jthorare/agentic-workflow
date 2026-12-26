@@ -19,6 +19,10 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
         ["repo"] = "string",
         ["head"] = "string",
         ["base"] = "string",
+        ["title"] = "string",
+        ["text"] = "string",
+        ["files"] = "array",
+        ["unlisted"] = "number",
     });
 
     /// <inheritdoc />
@@ -34,26 +38,24 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
     public bool IsTrigger => false;
 
     /// <inheritdoc />
-    public BlockSchema Config { get; } = new([new("pull", BlockFieldType.Text, Caption: "Pull request")]);
+    public BlockSchema Config { get; } = new([new("pull", BlockFieldType.Text, Required: false, Caption: "Pull request")]);
 
     /// <inheritdoc />
-    public string Example => """{"pull":"{{trigger.payload.pull}}"}""";
+    public string Example => """{"pull":"owner/name#42"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
 
     /// <inheritdoc />
-    public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
-    {
-        ArgumentNullException.ThrowIfNull(config);
-        return ConfigValues.Text(config["pull"]) is { Length: > 0 } ? [] : [("pull", "Name the pull request: owner/name#42 or its link")];
-    }
+    public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config) => [];
 
     /// <inheritdoc />
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var found = await pulls.Fetch(PrWaitBlock.LinkOf(ConfigValues.Text(context.Config["pull"]) ?? string.Empty), cancellationToken).ConfigureAwait(false);
+        // why: read here and not as a '{{...}}' in the config, which fails the step when the caller leaves the input out
+        var named = ConfigValues.Text(context.Config["pull"]) ?? ConfigValues.Text(context.Resolve("trigger.payload.pull"));
+        var found = await pulls.Fetch(string.IsNullOrWhiteSpace(named) ? null : PrWaitBlock.LinkOf(named), context.RunId, cancellationToken).ConfigureAwait(false);
         return found.IsError
             ? found.Error
             : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
@@ -62,6 +64,10 @@ public sealed class PrHeadBlock(IPullCheckoutPort pulls) : IGraphBlock
                 ["repo"] = found.Value.Repo,
                 ["head"] = found.Value.Head,
                 ["base"] = found.Value.Base,
+                ["title"] = found.Value.Title,
+                ["text"] = found.Value.Text,
+                ["files"] = new JsonArray([.. found.Value.Files.Select(static f => (JsonNode?)f)]),
+                ["unlisted"] = found.Value.Unlisted,
             });
     }
 }

@@ -5,6 +5,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Testing.Forge;
 
@@ -25,11 +26,17 @@ public sealed class PrReviewBlocksTests
         _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
     }
 
-    private async Task<Result<BlockResult>> Report(string verdict, string findings)
+    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string read = """["src/a.cs"]""", int unlisted = 0)
     {
-        var review = new JsonObject { ["verdict"] = verdict, ["findings"] = JsonNode.Parse(findings) };
-        var config = new JsonObject { ["pull"] = "https://github.com/acme/app/pull/1", ["head"] = "sha1", ["review"] = review };
-        return await new PrReviewReportBlock(_pulls, new Mask()).Execute(BlockFakes.Context(config), TestContext.Current.CancellationToken);
+        var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        {
+            ["review.verdict"] = verdict,
+            ["review.findings"] = JsonNode.Parse(findings),
+            ["review.read"] = JsonNode.Parse(read),
+        };
+        var config = new JsonObject { ["pull"] = "https://github.com/acme/app/pull/1", ["head"] = "sha1", ["files"] = new JsonArray("src/a.cs"), ["unlisted"] = unlisted, ["reviewer"] = "review" };
+        var context = BlockFakes.Context(config) with { Resolve = reference => reviewer.GetValueOrDefault(reference) };
+        return await new PrReviewReportBlock(_pulls, new Mask()).Execute(context, TestContext.Current.CancellationToken);
     }
 
     private static JsonObject ResultOf(Result<BlockResult> done) => Assert.IsType<JsonObject>(done.Value.Outputs["result"]);
@@ -51,7 +58,7 @@ public sealed class PrReviewBlocksTests
 
         var result = ResultOf(await Report("pass", "[]"));
 
-        Assert.Equal(("sha1", true), (result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>()));
+        Assert.Equal(("sha1", "sha2", true), (result["head"]!.GetValue<string>(), result["newHead"]!.GetValue<string>(), result["moved"]!.GetValue<bool>()));
     }
 
     [Fact]
@@ -77,22 +84,43 @@ public sealed class PrReviewBlocksTests
         Assert.True(first["text"]!.GetValue<string>().Length < 1100);
     }
 
-    [Fact]
-    public async Task A_report_with_no_verdict_fails_the_step()
+    [Theory]
+    [InlineData(null, """["src/a.cs"]""", 0, "couldNotTell")]
+    [InlineData("looks fine to me", """["src/a.cs"]""", 0, "couldNotTell")]
+    [InlineData("pass", "[]", 0, "couldNotTell")]
+    [InlineData("pass", """["src/a.cs"]""", 2, "couldNotTell")]
+    [InlineData("needsChanges", "[]", 0, "needsChanges")]
+    [InlineData("pass", """["src/a.cs"]""", 0, "pass")]
+    public async Task Something_not_read_is_never_a_pass(string? said, string read, int unlisted, string verdict)
     {
-        var done = await Report("looks fine to me", "[]");
+        var result = ResultOf(await Report(said, "[]", read, unlisted));
 
-        Assert.Equal(SindriErrors.GraphBlockFailed.Code, done.Error.Code);
+        Assert.Equal(verdict, result["verdict"]!.GetValue<string>());
     }
 
     [Fact]
-    public async Task The_head_block_answers_where_the_head_is()
+    public async Task A_reviewer_that_ran_out_of_time_leaves_every_file_unread()
     {
-        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main"));
+        var result = ResultOf(await Report(verdict: null, "[]"));
 
-        var done = await new PrHeadBlock(port).Execute(BlockFakes.Context(new JsonObject { ["pull"] = "acme/app#1" }), TestContext.Current.CancellationToken);
+        Assert.Equal("""["src/a.cs"]""", result["unread"]!.ToJsonString());
+    }
 
-        Assert.Equal("https://github.com/acme/app/pull/1", port.Asked);
+    [Theory]
+    [InlineData("acme/app#1", "https://github.com/acme/app/pull/1")]
+    [InlineData(null, null)]
+    public async Task The_head_block_asks_for_the_pull_request_that_is_named_or_for_the_cards(string? named, string? asked)
+    {
+        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main", "t", "d", ["src/a.cs"], 0));
+        var config = new JsonObject();
+        if (named is not null)
+        {
+            config["pull"] = named;
+        }
+
+        var done = await new PrHeadBlock(port).Execute(BlockFakes.Context(config) with { Resolve = static _ => null }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(asked, port.Asked);
         Assert.Equal(("app", "sha1", "main"), (done.Value.Outputs["repo"]!.GetValue<string>(), done.Value.Outputs["head"]!.GetValue<string>(), done.Value.Outputs["base"]!.GetValue<string>()));
     }
 
@@ -105,7 +133,7 @@ public sealed class PrReviewBlocksTests
     {
         internal string? Asked { get; private set; }
 
-        public ValueTask<Result<PullCheckout>> Fetch(string pull, CancellationToken cancellationToken)
+        public ValueTask<Result<PullCheckout>> Fetch(string? pull, WorkflowRunId run, CancellationToken cancellationToken)
         {
             Asked = pull;
             return ValueTask.FromResult<Result<PullCheckout>>(answer);

@@ -33451,8 +33451,12 @@ Aw.Sindri.Core.Graph.Blocks.PrReviewReportBlock.Example.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PrReviewReportBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
 Aw.Sindri.Core.Graph.Blocks.PrReviewReportBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
 Aw.Sindri.Core.Graph.Blocks.PrReviewReportBlock.Execute(Aw.Sindri.Core.Graph.Blocks.BlockContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BlockResult!>!>
+Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort
+static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.PrReviewBlocks(Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort! checkouts, Aw.Sindri.Core.Forge.IPullRequests! pulls, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
+Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Graph.Blocks.PullCheckout
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base, string! Title, string! Text, System.Collections.Generic.IReadOnlyList<string!>! Files, int Unlisted) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted) -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Pull.init -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Repo.get -> string!
@@ -33461,16 +33465,20 @@ Aw.Sindri.Core.Graph.Blocks.PullCheckout.Head.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Head.init -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Base.get -> string!
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Base.init -> void
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base) -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Title.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Title.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Text.get -> string!
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Text.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Files.init -> void
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Unlisted.get -> int
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.Unlisted.init -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Equals(Aw.Sindri.Core.Graph.Blocks.PullCheckout? other) -> bool
-Aw.Sindri.Core.Graph.Blocks.PullCheckout.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.PullCheckout!
 override Aw.Sindri.Core.Graph.Blocks.PullCheckout.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Blocks.PullCheckout.GetHashCode() -> int
 override Aw.Sindri.Core.Graph.Blocks.PullCheckout.ToString() -> string!
-static Aw.Sindri.Core.Graph.Blocks.PullCheckout.operator ==(Aw.Sindri.Core.Graph.Blocks.PullCheckout? left, Aw.Sindri.Core.Graph.Blocks.PullCheckout? right) -> bool
 static Aw.Sindri.Core.Graph.Blocks.PullCheckout.operator !=(Aw.Sindri.Core.Graph.Blocks.PullCheckout? left, Aw.Sindri.Core.Graph.Blocks.PullCheckout? right) -> bool
-Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort
-Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort.Fetch(string! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.PullCheckout!>!>
-static Aw.Sindri.Core.Graph.Blocks.GraphBlockRegistry.PrReviewBlocks(Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort! checkouts, Aw.Sindri.Core.Forge.IPullRequests! pulls, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Blocks.IGraphBlock!>!
-Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
-Aw.Sindri.Core.Launch.IPrHead.Fetch(string! repoPath, int number, string! commit, string! baseBranch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+static Aw.Sindri.Core.Graph.Blocks.PullCheckout.operator ==(Aw.Sindri.Core.Graph.Blocks.PullCheckout? left, Aw.Sindri.Core.Graph.Blocks.PullCheckout? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.PullCheckout.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.PullCheckout!
+Aw.Sindri.Core.Graph.Blocks.IPullCheckoutPort.Fetch(string? pull, Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.PullCheckout!>!>
+Aw.Sindri.Core.Launch.IPrHead.Fetch(string! repoPath, int number, string! commit, string! baseBranch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>

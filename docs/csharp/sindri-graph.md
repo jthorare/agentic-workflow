@@ -375,7 +375,7 @@ A starter template that a person turns on, then a card's agent calls with `workf
 
 | Template | Input | `result` |
 |---|---|---|
-| `pr-review` | `pull` (`owner/name#42` or a link) | A review of the newest head by a fresh agent: `pull`, `head`, `moved`, `verdict`, `findings[{path, line, severity, text}]`, `more`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), `run_agent`, [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
+| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head by a fresh agent: `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text}]`, `more`, `unread`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), `run_agent`, [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
 
 ### The recovery of a step (teams seam 4)
 

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'pr_review_report' block (issue 6774, F7): makes the one result of a review from what the reviewing agent reported: the verdict, the findings in one shape with secrets redacted,
-/// and whether the pull request's head moved meanwhile. It only reads the forge.
+/// the changed files it did not read, and whether the pull request's head moved meanwhile. An agent that failed or ran out of time, or left a file unread, is never a 'pass'. It only reads the forge.
 /// </summary>
 /// <param name="pulls">Reads the head as it is now.</param>
 /// <param name="scrubber">Redacts the findings' text.</param>
@@ -17,6 +17,8 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     public const string TypeName = "pr_review_report";
 
     private const int MaxFindings = 30;
+    private const int MaxUnread = 100;
+    private const string CouldNotTell = "couldNotTell";
     private const int MaxTextCharacters = 1000;
     private const int MaxPathCharacters = 300;
 
@@ -38,11 +40,13 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     public BlockSchema Config { get; } = new([
         new("pull", BlockFieldType.Text, Caption: "Pull request"),
         new("head", BlockFieldType.Text, Caption: "Reviewed commit"),
-        new("review", BlockFieldType.Map, Caption: "Verdict and findings"),
+        new("files", BlockFieldType.Text, Caption: "Changed files"),
+        new("unlisted", BlockFieldType.Text, Required: false, Caption: "Changed files not listed"),
+        new("reviewer", BlockFieldType.Text, Caption: "Reviewing step"),
     ]);
 
     /// <inheritdoc />
-    public string Example => """{"pull":"{{head.pull}}","head":"{{head.head}}","review":{"verdict":"{{review.verdict}}","findings":"{{review.findings}}"}}""";
+    public string Example => """{"pull":"{{head.pull}}","head":"{{head.head}}","files":"{{head.files}}","unlisted":"{{head.unlisted}}","reviewer":"review"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
@@ -51,20 +55,13 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return ConfigValues.Text(config["pull"]) is { Length: > 0 } ? [] : [("pull", "Name the pull request: owner/name#42 or its link")];
+        return ConfigValues.Text(config["reviewer"]) is { Length: > 0 } ? [] : [("reviewer", "Name the step whose agent reviews")];
     }
 
     /// <inheritdoc />
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var review = context.Config["review"] as JsonObject;
-        var verdict = ConfigValues.Text(review?["verdict"]);
-        if (review is null || verdict is not ("pass" or "needsChanges"))
-        {
-            return SindriErrors.GraphBlockFailed.With("the reviewer gave no verdict 'pass' or 'needsChanges'");
-        }
-
         var read = await pulls.Get(PrWaitBlock.LinkOf(ConfigValues.Text(context.Config["pull"]) ?? string.Empty), cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
@@ -72,18 +69,35 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         }
 
         var head = ConfigValues.Text(context.Config["head"]) ?? string.Empty;
-        var findings = (review["findings"] as JsonArray ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
-        var result = new JsonObject
+        var moved = !string.Equals(read.Value.HeadSha, head, StringComparison.OrdinalIgnoreCase);
+        var result = Judged(context);
+        result["pull"] = read.Value.Link;
+        result["head"] = head;
+        result["moved"] = moved;
+        result["newHead"] = moved ? read.Value.HeadSha : null;
+        return new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["result"] = result });
+    }
+
+    // why: the reviewer is read by its name and not as '{{...}}' in the config: a step that failed or timed out has no outputs, and that is an answer here
+    private JsonObject Judged(BlockContext context)
+    {
+        var reviewer = ConfigValues.Text(context.Config["reviewer"]);
+        var said = ConfigValues.Text(context.Resolve(reviewer + ".verdict"));
+        var seen = Texts(context.Resolve(reviewer + ".read")).ToHashSet(StringComparer.Ordinal);
+        var unread = Texts(context.Config["files"]).Where(f => said is null || !seen.Contains(f)).ToList();
+        var whole = unread.Count == 0 && ConfigValues.Text(context.Config["unlisted"]) is null or "0";
+        var verdict = said == "needsChanges" ? said : said == "pass" && whole ? said : CouldNotTell;
+        var findings = (context.Resolve(reviewer + ".findings") as JsonArray ?? []).OfType<JsonObject>().Select(Finding).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
+        return new JsonObject
         {
-            ["pull"] = read.Value.Link,
-            ["head"] = head,
-            ["moved"] = !string.Equals(read.Value.HeadSha, head, StringComparison.OrdinalIgnoreCase),
             ["verdict"] = verdict,
             ["findings"] = new JsonArray([.. findings.Take(MaxFindings).Select(static f => (JsonNode)f.Node)]),
             ["more"] = Math.Max(0, findings.Count - MaxFindings),
+            ["unread"] = new JsonArray([.. unread.Take(MaxUnread).Select(f => (JsonNode?)Short(f, MaxPathCharacters))]),
         };
-        return new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["result"] = result });
     }
+
+    private static IEnumerable<string> Texts(JsonNode? list) => (list as JsonArray ?? []).Select(ConfigValues.Text).OfType<string>();
 
     // why: a model wrote it: only these four fields go out, in one shape, and an entry without text says nothing
     private (int Rank, JsonObject Node)? Finding(JsonObject found)

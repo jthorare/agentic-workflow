@@ -3,8 +3,11 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.PrCheckout;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing.Forge;
@@ -54,7 +57,9 @@ public sealed class PullCheckoutTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    private PullCheckoutPort Port(PullRepo origin) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead());
+    private PullCheckoutPort Port(PullRepo origin, params string[] card) => new(new Approved(_checkout), new Origins(origin), _pulls, new GitPrHead(), new Card(card), new Plain());
+
+    private ValueTask<Result<PullCheckout>> Fetch(PullCheckoutPort port, string? pull = "https://github.com/acme/app/pull/1") => port.Fetch(pull, WorkflowRunId.From("wfr_1"), Token);
 
     [Fact]
     public async Task The_head_and_the_base_are_in_the_checkout_and_no_local_branch_moved()
@@ -62,9 +67,10 @@ public sealed class PullCheckoutTests : IDisposable
         _ = _pulls.Add(_repo, 1, "feat/x", _head);
         var before = Git(_checkout, "rev-parse", "HEAD");
 
-        var found = await Port(_repo).Fetch("https://github.com/acme/app/pull/1", Token);
+        var found = await Fetch(Port(_repo));
 
-        Assert.Equal(new PullCheckout("https://github.com/acme/app/pull/1", "app", _head, "main"), found.Value);
+        Assert.Equal(("https://github.com/acme/app/pull/1", "app", _head, "main", 0), (found.Value.Pull, found.Value.Repo, found.Value.Head, found.Value.Base, found.Value.Unlisted));
+        Assert.Equal(["change"], found.Value.Files, StringComparer.Ordinal);
         Assert.Equal((_head, _base, before), (Git(_checkout, "rev-parse", _head + "^{commit}"), Git(_checkout, "rev-parse", "origin/main"), Git(_checkout, "rev-parse", "HEAD")));
     }
 
@@ -73,7 +79,7 @@ public sealed class PullCheckoutTests : IDisposable
     {
         _ = _pulls.Add(_repo, 1, "feat/x", new string('a', 40));
 
-        var found = await Port(_repo).Fetch("https://github.com/acme/app/pull/1", Token);
+        var found = await Fetch(Port(_repo));
 
         Assert.Equal(SindriErrors.SkillPrFetchFailed.Code, found.Error.Code);
     }
@@ -83,10 +89,41 @@ public sealed class PullCheckoutTests : IDisposable
     {
         _ = _pulls.Add(_repo, 1, "feat/x", _head);
 
-        var found = await Port(new PullRepo("github.com", "acme", "other")).Fetch("https://github.com/acme/app/pull/1", Token);
+        var found = await Fetch(Port(new PullRepo("github.com", "acme", "other")));
 
         Assert.Equal(SindriErrors.GraphBlockFailed.Code, found.Error.Code);
         Assert.Contains("sindri repo add", found.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_no_pull_request_named_the_cards_one_is_read()
+    {
+        _ = _pulls.Add(_repo, 1, "feat/x", _head);
+
+        var found = await Fetch(Port(_repo, "acme/app#1"), pull: null);
+
+        Assert.Equal("https://github.com/acme/app/pull/1", found.Value.Pull);
+    }
+
+    [Theory]
+    [InlineData("has none")]
+    [InlineData("acme/app#1, acme/app#2", "acme/app#1", "acme/app#2")]
+    public async Task A_card_with_no_pull_request_or_several_is_refused_and_they_are_said(string said, params string[] card)
+    {
+        var found = await Fetch(Port(_repo, card), pull: null);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, found.Error.Code);
+        Assert.Contains(said, found.Error.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class Card(IReadOnlyList<string> pulls) : ICardPullNames
+    {
+        public ValueTask<Result<IReadOnlyList<string>>> Of(WorkflowRunId run, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(pulls));
+    }
+
+    private sealed class Plain : ITextScrubber
+    {
+        public string Scrub(string text) => text;
     }
 
     private static string Commit(string directory, string message)
