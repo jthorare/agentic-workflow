@@ -92,7 +92,7 @@ internal sealed partial class PickList : UserControl
             panes.Lead(inFront);
         }
 
-        panes.IsWide = width >= Wide;
+        KeptTyping.Across(view, () => panes.IsWide = width >= Wide);
         BringUp(view, panes, closed: !panes.IsWide);
     }
 
