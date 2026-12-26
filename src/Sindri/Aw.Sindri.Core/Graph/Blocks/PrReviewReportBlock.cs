@@ -95,7 +95,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         var unread = said is null ? files : [.. files.Where(left.Contains)];
         var reported = context.Peek(reviewer + ".findings") as JsonArray;
         var findings = (reported ?? []).OfType<JsonObject>().Select(f => Finding(f, shown)).OfType<(int Rank, JsonObject Node)>().OrderBy(static f => f.Rank).ToList();
-        var missed = Missed(context.Config, left.Count);
+        var missed = Missed(context.Config, left.Count) ?? (files.Count == 0 ? "the pull request changes no file against its base" : null);
         var (verdict, reason) = Verdict(said, findings, readable: reported is not null && findings.Count == reported.Count, missed);
         return new JsonObject
         {
@@ -119,8 +119,8 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         var (size, cap) = (Number(config["diffSize"]), Number(config["diffCap"]));
         var why = size > cap
             ? string.Create(CultureInfo.InvariantCulture, $"the diff is too big: {size} characters of it and at most {cap} fit; changed files not read: {left}")
-            : string.Create(CultureInfo.InvariantCulture, $"changed files not read: {left} (binary, or no text diff)");
-        return unlisted is null ? why : $"{why}; {unlisted} more files past the first 300 are not listed";
+            : string.Create(CultureInfo.InvariantCulture, $"changed files not read: {left} (binary, no text diff, or redaction took out whole lines)");
+        return unlisted is null ? why : $"{why}; {unlisted} more files are not listed";
     }
 
     private static long Number(JsonNode? node) => long.TryParse(ConfigValues.Text(node), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : 0;

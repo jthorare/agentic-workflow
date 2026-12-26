@@ -100,12 +100,20 @@ internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos fo
     private PullCheckout Found(PullView view, string repo, IReadOnlyList<PrFile> files)
     {
         var (title, text) = (Short(view.Title, MaxTitle), Short(view.Body ?? string.Empty, MaxText));
-        List<PrFile> listed = [.. files.Take(MaxFiles)];
-        // why twice for the paths: each may be in 'files' and again in 'unread'
-        var room = Math.Max(0, PrDiff.OutputRoom - PrDiff.Stored(title) - PrDiff.Stored(text) - (2 * listed.Sum(static f => PrDiff.Stored(f.Path) + 1)));
+        // why twice for the paths: each may be in 'files' and again in 'unread'. A path past the room is counted as unlisted
+        var room = PrDiff.OutputRoom - PrDiff.Stored(title) - PrDiff.Stored(text);
+        List<PrFile> listed = [.. files.Take(MaxFiles).TakeWhile(f => (room -= 2 * (PrDiff.Stored(f.Path) + 1)) >= 0)];
+        room = Math.Max(0, room);
         // why before the cut to size: redacting can change a length; a file that can't fit is left out whole and is not worth scrubbing
-        var (diff, unread, size) = PrDiff.Fit([.. listed.Select(f => f.Diff.Length > room ? f : f with { Diff = scrubber.Scrub(f.Diff) })], room);
+        var (diff, unread, size) = PrDiff.Fit([.. listed.Select(f => f.Diff.Length > room ? f : Scrubbed(f))], room);
         return new(view.Link, repo, view.HeadSha, view.Base, title, text, [.. listed.Select(static f => f.Path)], files.Count - listed.Count, diff, unread, size, room);
+    }
+
+    // why: the redaction can take out whole lines (a key block, or all of it when a rule runs out of time); code could hide there, so such a file is not read
+    private PrFile Scrubbed(PrFile file)
+    {
+        var clean = scrubber.Scrub(file.Diff);
+        return file with { Diff = clean.AsSpan().Count('\n') == file.Diff.AsSpan().Count('\n') ? clean : string.Empty };
     }
 
     private string Short(string text, int most)

@@ -23,7 +23,7 @@ Makes the one result of a pull request review from what the reviewing step answe
 | `head` | string | The reviewed commit. The verdict counts for this commit only. |
 | `moved` | boolean | The pull request has a newer head now. Call again to review it. |
 | `newHead` | string or null | The newer head. |
-| `verdict` | string | `pass`, `needsChanges` or `couldNotTell`. It is never `pass` when the step failed or ran out of time, when its findings can't be read, or when a changed file was not shown to the model. A blocking or issue finding makes `pass` into `needsChanges`. |
+| `verdict` | string | `pass`, `needsChanges` or `couldNotTell`. It is never `pass` when the step failed or ran out of time, when its findings can't be read, when a changed file was not shown to the model, or when the pull request changes no file. A blocking or issue finding makes `pass` into `needsChanges`. |
 | `reason` | string or null | Why the verdict is `couldNotTell`; null for the other two. |
 | `findings` | array | At most 30, the blocking ones first: `path`, `line`, `severity` (`blocking`, `issue`, `suggestion`) and `text` (at most 1,000 characters). A `path` that was not in the diff is null, and so is its line. |
 | `more` | number | Findings past the 30 that are listed. Another review can answer differently, so fix these 30 first. |
