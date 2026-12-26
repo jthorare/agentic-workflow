@@ -371,10 +371,11 @@ return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors
 
 #### Ready-made tools (issue 6774)
 
-A starter template that a person turns on, then a card's agent calls with `workflow_call`. Nothing makes or starts one by itself.
+A person makes one from its starter template (`sindri wf create <slug> --template <name>`) and turns it on. Nothing makes or starts one by itself.
 
-| Template | Input | `result` |
+| Template | Inputs | Result |
 |---|---|---|
+| `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
 | `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head by a fresh agent: `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text}]`, `more`, `unread`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), `run_agent`, [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
 
 ### The recovery of a step (teams seam 4)

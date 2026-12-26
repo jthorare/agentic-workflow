@@ -18,6 +18,10 @@ public static partial class GraphTemplates
             "A button you press: it sends one notification. The smallest workflow to start from.",
             """{"version":1,"name":"Manual notify","nodes":[ {"id":"start","type":"manual","title":"Run now","config":{}}, {"id":"tell","type":"notify","title":"Tell me","config":{"title":"Hello from a workflow"}} ],"edges":[ {"from":"start","to":"tell"} ]}"""),
         (
+            "pr-failed-logs",
+            "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads.",
+            """{"version":1,"name":"Failed checks of a pull request","concurrency":"unlimited","nodes":[ {"id":"start","type":"manual","title":"Which pull request","config":{"inputs":{"pull":"string"}}}, {"id":"failed","type":"pr_failed_checks","title":"Read the failed checks","config":{"pull":"{{trigger.payload.pull}}"}} ],"edges":[ {"from":"start","to":"failed"} ],"result":"failed"}"""),
+        new(
             "pr-review",
             "A tool for agents (workflow_call with 'pull'): a fresh agent that wrote none of the code reviews the pull request's newest head and answers a verdict and findings. It posts nothing.",
             PrReviewJson),

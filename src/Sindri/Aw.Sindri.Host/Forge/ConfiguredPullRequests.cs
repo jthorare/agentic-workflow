@@ -24,7 +24,7 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
         => Call(pulls => pulls.Get(link, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
         => Call(pulls => pulls.CheckLog(link, check, cancellationToken), cancellationToken);
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)

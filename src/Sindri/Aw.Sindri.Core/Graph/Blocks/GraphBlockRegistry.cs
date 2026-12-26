@@ -53,10 +53,10 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
-    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <summary>The blocks that read a pull request: 'pr_wait' (#5511 PR 1) waits for its checks, merge or attention on a durable timer, never a polling loop; 'pr_failed_checks' (issue 6774) says why its checks failed.</summary>
     /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
-    /// <returns>The block.</returns>
-    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls), new PrFailedChecksBlock(pulls)];
 
     /// <summary>The blocks of the review tool (issue 6774): 'pr_head' fetches a pull request's head, 'pr_review_report' makes the review's one result.</summary>
     /// <param name="checkouts">Fetches a head into the profile's checkout.</param>
