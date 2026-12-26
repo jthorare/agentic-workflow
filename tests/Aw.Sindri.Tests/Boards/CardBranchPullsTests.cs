@@ -177,6 +177,44 @@ public sealed class CardBranchPullsTests
         _ = Assert.Single(_log.Lines, static l => l.Contains("acme/api", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_full_board_asks_the_forge_at_most_60_times_a_tick_and_no_card_waits_a_tick_longer()
+    {
+        var first = await Card("card-00", branch: "wf/00/work");
+        var last = first;
+        for (var i = 1; i < 50; i++)
+        {
+            last = await _rig.Card(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card-{i:D2}"));
+            var branch = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"acme/api:wf/{i:D2}/work");
+            _ = (await _rig.H.Cards().Link(new BoardCardLinking(last, BoardCardLinkKind.Branch, branch), Token)).Value;
+        }
+
+        _ = Open("wf/00/work");
+        _ = Open("wf/49/work");
+
+        await Tick();
+
+        Assert.Equal(("In Review", "In Review"), ((await _rig.Row(first)).Column, (await _rig.Row(last)).Column));
+        Assert.InRange(_forge.Calls.Count, 1, 60);
+    }
+
+    [Fact]
+    public async Task A_draft_found_for_a_card_already_in_Drafts_owes_no_move()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        _ = (await _rig.H.Cards().Move(new BoardCardMoving(card, "Drafts", (await _rig.Row(card)).Version), Token)).Value;
+        var pull = Open("wf/build/work");
+        pull.Draft = true;
+        await Tick();
+        var asked = _forge.Calls.Count;
+        pull.Draft = false;
+
+        await Tick();
+
+        Assert.Equal(("acme/api#1", "Drafts"), ((await _rig.Row(card)).PrimaryPr, (await _rig.Row(card)).Column));
+        Assert.Equal(asked, _forge.Calls.Count);
+    }
+
     [Theory]
     [InlineData("stranger/api", "wf/build/work")]
     [InlineData(null, "wf/build/work")]
