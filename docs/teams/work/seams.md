@@ -128,7 +128,7 @@ Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST 
 ## G. Who may remove a card
 
 Owner decision: a card's own agent never removes that card (#6774). The home Mate, other agents, the owner and a paired phone may.
-`POST /sindri/board-cards/archive` with `archived: true`, `sindri board card remove` and `board_card_remove` answer the card's own agent `SND-AUTH-002`. A restore is not refused. Who counts as the card's agent is in `docs/csharp/sindri.md`, "Remove from board and restore".
+`POST /sindri/board-cards/archive` with `archived: true`, `sindri board card remove` and `board_card_remove` answer the card's own agent `SND-AUTH-002`. A restore is not refused. An Antigravity or Cursor agent isn't refused over MCP yet, because its calls don't name its launch; its `sindri` command is refused. Who counts as the card's agent is in `docs/csharp/sindri.md`, "Remove from board and restore".
 
 ## Shared files
 
