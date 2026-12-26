@@ -29,6 +29,14 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>True when there is a line to show.</summary>
     public bool HasAttachLine => AttachLine.Length > 0;
 
+    /// <summary>The paths Sindri did not type, for the person to paste; empty when there is none.</summary>
+    public string HeldLine { get; private set; } = string.Empty;
+
+    /// <summary>The person is done with the held paths.</summary>
+    internal void ForgetHeld()
+    {
+    }
+
     /// <summary>Sends the files and pastes their paths into the terminal. All or none: one file that is refused types nothing. A later call waits for the one before it.</summary>
     /// <param name="files">The files, in order.</param>
     /// <param name="cancellationToken">Cancels the send.</param>

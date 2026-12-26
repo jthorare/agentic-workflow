@@ -17,11 +17,11 @@ public sealed class TerminalAttachTests
     private static TerminalFile Picture(long? length = null) => new("shot.png", length ?? 4, static _ => Task.FromResult(new byte[] { 0x89, 0x50, 0x4E, 0x47 }));
 
     // why: the view attaches only while its socket runs, so the act happens from the first frame drawn
-    private static async Task<(TerminalFixture F, FakeTerminalConnector Socket)> Live(Func<TerminalViewViewModel, Task> act)
+    private static async Task<(TerminalFixture F, FakeTerminalConnector Socket)> Live(Func<TerminalViewViewModel, Task> act, bool held = false)
     {
         var f = new TerminalFixture();
         f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
-        var socket = new FakeTerminalConnector();
+        var socket = new FakeTerminalConnector { Held = held };
         Task? acting = null;
         var session = new TerminalSession(socket, f.View, _ => acting ??= act(f.View));
         await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
@@ -115,6 +115,34 @@ public sealed class TerminalAttachTests
         var answer = TerminalAttachmentMessages.Answer(ok: true, 200, """{"id":"att_1","path":"/a/att_1.png","held":true}""");
 
         Assert.True(answer.Held);
+    }
+
+    [Fact]
+    public async Task A_held_path_stays_through_the_answer_and_the_next_file_until_it_is_dismissed()
+    {
+        var (f, socket) = await Live(static _ => Task.CompletedTask, held: true);
+
+        await f.View.Attach([Picture()], Token);
+        _ = f.View.SendKey("1");
+        await f.View.Attach([Picture()], Token);
+
+        Assert.Empty(Pastes(socket));
+        Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath + " " + socket.StoredPath, f.View.HeldLine);
+
+        f.View.ForgetHeld();
+
+        Assert.Empty(f.View.HeldLine);
+    }
+
+    [Fact]
+    public async Task A_held_path_is_not_shown_over_the_next_session()
+    {
+        var (f, _) = await Live(static _ => Task.CompletedTask, held: true);
+        await f.View.Attach([Picture()], Token);
+
+        f.View.SwitchTo(TerminalFixture.Lane("qa"));
+
+        Assert.Empty(f.View.HeldLine);
     }
 
     [Fact]

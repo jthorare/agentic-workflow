@@ -158,6 +158,18 @@ public sealed class KeepAttachmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_launched_agent_that_is_asking_under_its_own_session_id_has_its_path_held()
+    {
+        var launch = LaunchId.From("LCH-" + new string('9', 32));
+        _views.Launch = Row(launch, new LaunchStep()) with { ReportedSessionId = SessionId.From("conv-9") };
+        (_fleet.State, _fleet.Of) = (HookState.Asking, "conv-9");
+
+        var kept = await Keep(session: "claude-code/snd-" + launch.Value);
+
+        Assert.True(kept.Value.Held);
+    }
+
+    [Fact]
     public async Task A_resumed_conversation_keeps_the_folder_of_the_launch_that_began_it()
     {
         var (began, resumed) = (LaunchId.From("LCH-" + new string('a', 32)), LaunchId.From("LCH-" + new string('b', 32)));
@@ -221,10 +233,13 @@ public sealed class KeepAttachmentServiceTests : IDisposable
     {
         public HookState? State { get; set; }
 
+        /// <summary>The one session id that has a state file; null for every session asked about.</summary>
+        public string? Of { get; set; }
+
         public Result<IReadOnlyList<FleetStateFile>> Read(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Result<IReadOnlyList<FleetStateFile>> Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken) =>
-            Results.Success<IReadOnlyList<FleetStateFile>>(State is { } state ? [.. sessions.Select(s => new FleetStateFile(s.Provider, s.Id, state, KnownInstants.Epoch))] : []);
+            Results.Success<IReadOnlyList<FleetStateFile>>(State is { } state ? [.. sessions.Where(s => Of is null || string.Equals(s.Id.Value, Of, StringComparison.Ordinal)).Select(s => new FleetStateFile(s.Provider, s.Id, state, KnownInstants.Epoch))] : []);
 
         public int Prune(IReadOnlyCollection<SessionRef> live, DateTimeOffset now) => throw new NotSupportedException();
     }

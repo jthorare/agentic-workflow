@@ -18,6 +18,9 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     /// <summary>The path a kept file answers.</summary>
     public string StoredPath { get; set; } = "/home/x/.sindri/attachments/crd_1/att_1.png";
 
+    /// <summary>When set, Keep answers that the path is not to be typed.</summary>
+    public bool Held { get; set; }
+
     /// <summary>When set, Keep refuses with these words.</summary>
     public string? Refusal { get; set; }
 
@@ -75,7 +78,7 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
             _kept.Add((session, name, bytes));
         }
 
-        return Task.FromResult(Refusal is { } why ? new TerminalAttached(Path: null, why) : new TerminalAttached(StoredPath, Refusal: null));
+        return Task.FromResult(Refusal is { } why ? new TerminalAttached(Path: null, why) : new TerminalAttached(StoredPath, Refusal: null, Held));
     }
 
     public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
