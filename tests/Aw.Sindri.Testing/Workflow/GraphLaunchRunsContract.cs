@@ -1,6 +1,7 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Xunit;
 
@@ -54,6 +55,31 @@ public abstract class GraphLaunchRunsContract
         Expect.True(first is not null && first == resumed);
         Expect.True(none is null);
         Expect.True(another is not null && another != first);
+    }
+
+    /// <summary>Records <paramref name="launch"/> as asked for as the own agent of <paramref name="card"/>.</summary>
+    /// <param name="subject">The port returned by <see cref="Create"/>.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="card">The card, or null for a launch of no card.</param>
+    /// <returns>Done.</returns>
+    protected abstract ValueTask Tie(IGraphLaunchRuns subject, LaunchId launch, BoardCardId? card);
+
+    /// <summary>A card's own launch names its card; a launch of no card and an unknown one name none.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_launch_names_the_card_it_is_the_agent_of()
+    {
+        var subject = await Create();
+        var card = BoardCardId.From("brd-card-1");
+        await Tie(subject, A.FirstLaunchId, card);
+        await Tie(subject, _otherLaunch, card: null);
+
+        var own = (await subject.CardOf(A.FirstLaunchId, Token)).Value;
+        var none = (await subject.CardOf(_otherLaunch, Token)).Value;
+        var unknown = (await subject.CardOf(LaunchId.From("LCH-00000000000000000000000000000003"), Token)).Value;
+
+        Expect.Equal((BoardCardId?)card, own);
+        Expect.True(none is null && unknown is null);
     }
 
     /// <summary>A launch recorded with a graph run returns that run.</summary>

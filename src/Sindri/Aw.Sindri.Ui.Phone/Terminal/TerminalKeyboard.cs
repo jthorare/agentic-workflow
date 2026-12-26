@@ -4,7 +4,7 @@ using Avalonia.Controls.Platform;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Phone.Layout;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 

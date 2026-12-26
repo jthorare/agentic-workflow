@@ -12,6 +12,10 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="ChosenBy">'default' when the person took the remembered target, 'click' when they picked one.</param>
 public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, LaunchMode Mode, AgentId Target, string ChosenBy)
 {
+    /// <summary>The board card whose own agent this launch is, or null. A run the agent starts belongs to that card.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardId? Card { get; init; }
+
     /// <summary>The ended launch whose conversation this one continues (a wake of a card, issue 6030), or null: the item's newest one then.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }

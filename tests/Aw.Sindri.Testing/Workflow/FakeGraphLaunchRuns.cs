@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Testing.Workflow;
@@ -13,6 +14,17 @@ public sealed class FakeGraphLaunchRuns : IGraphLaunchRuns
     private readonly ConcurrentDictionary<LaunchId, WorkflowRunId?> _runs = new();
 
     private readonly ConcurrentDictionary<LaunchId, string> _conversations = new();
+
+    private readonly ConcurrentDictionary<LaunchId, BoardCardId> _cards = new();
+
+    /// <summary>Records <paramref name="launch"/> as the agent of <paramref name="card"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="card">The card.</param>
+    public void Tie(LaunchId launch, BoardCardId card) => _cards[launch] = card;
+
+    /// <inheritdoc/>
+    public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Fault is { } fault ? (Result<BoardCardId?>)fault : Results.Success<BoardCardId?>(_cards.TryGetValue(launch, out var card) ? card : null));
 
     /// <summary>Records that <paramref name="launch"/> runs the conversation <paramref name="session"/>.</summary>
     /// <param name="launch">The launch.</param>
