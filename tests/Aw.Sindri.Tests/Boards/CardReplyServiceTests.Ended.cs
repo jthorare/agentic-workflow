@@ -308,15 +308,17 @@ public sealed partial class CardReplyServiceTests
         TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
         new LaunchStep(), Sequence: 1);
 
-    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null)
+    private static CardWakeDelivery Delivery(World w, Launches views, ILaunchFiles? real = null, FakeCardAutomationGate? gate = null)
     {
+        gate ??= new FakeCardAutomationGate();
+        gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, real ?? w.Files);
         var turns = new CardWakeTurns(w.Slice.Clock);
         var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
         var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
         return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, w.Terminal), targets, turns, w.Slice.Clock,
-            columns: new CardColumnLines(new FakeCardAutomationGate(), new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
     }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
@@ -347,8 +349,20 @@ public sealed partial class CardReplyServiceTests
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
 
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success(Rows.Where(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)).OfType<TRow>().FirstOrDefault()));
+        /// <summary>Runs once, inside the next read of one row.</summary>
+        public Func<Task>? Reading { get; set; }
+
+        public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            if (Reading is { } reading)
+            {
+                Reading = null;
+                await reading().ConfigureAwait(false);
+            }
+
+            return Results.Success(Rows.Where(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)).OfType<TRow>().FirstOrDefault());
+        }
 
         public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -5,6 +6,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -61,6 +63,56 @@ public sealed partial class CardReplyServiceTests
         Assert.True((await delivery.Pass(Token)).IsSuccess);
 
         Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_run_that_starts_while_a_pass_brings_an_agent_back_waits_for_the_pass()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Ended(SessionEndReason.Exit));
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", Line, "owner") { Launch = _launch.Value }, Token);
+        var gate = new FakeCardAutomationGate();
+        var delivery = Delivery(w, views, gate: gate);
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var let = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        views.Reading = () =>
+        {
+            reached.SetResult();
+            return let.Task;
+        };
+
+        var pass = delivery.Pass(Token).AsTask();
+        await reached.Task;
+        var askedWhenTheRunOpened = -1;
+        var run = gate.Automated(_card, async (_, _) =>
+        {
+            askedWhenTheRunOpened = (await Requests(w)).Count;
+            views.Runs = [Run(StepRun, "running")];
+            return Results.Success(value: true);
+        }, Token).AsTask();
+        let.SetResult();
+        _ = await pass;
+        _ = await run;
+
+        Assert.Equal(1, askedWhenTheRunOpened);
+    }
+
+    [Fact]
+    public async Task A_delivery_that_comes_in_with_the_cards_lock_held_does_not_take_it_again()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Ended(SessionEndReason.Exit));
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", Line, "owner") { Launch = _launch.Value }, Token);
+        var gate = new FakeCardAutomationGate();
+        var delivery = Delivery(w, views, gate: gate);
+
+        using var stuck = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var delivered = await gate.Automated(_card, async (_, ct) => await delivery.Card(_card, ct), stuck.Token);
+
+        Assert.True(delivered.IsSuccess, delivered.IsError ? delivered.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
     }
 
     [Fact]
