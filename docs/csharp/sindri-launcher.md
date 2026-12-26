@@ -365,6 +365,10 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
 
 `outcome` is `failed` with a `reason` when nothing opened: `code` `no-viewer` when no viewer on the box can open a window, `SND-LAUNCH-001` when the viewer was tried and failed, `SND-LAUNCH-009` on a timeout. (`skipped` is only a background launch's.) Both fields are absent when the instance has no live session, and on a repeat of a takeover that had already applied.
 
+## A resumed session's turn hooks
+
+A resume of a Claude Code session by a person (the Resume button, or a wake of a card) gets `--settings` with the turn hooks and no permission rule. Its `SessionStart` hook for `resume` marks the session as waiting at its prompt, so a message that waits for the card goes in then. The session is the person's own: the idle sweep never ends or nudges it.
+
 ## A launched Step's environment and pushes
 
 A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) pushes with the owner's own GitHub login: no approval and no profile `allowPush` is needed

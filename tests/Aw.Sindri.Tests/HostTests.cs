@@ -1,11 +1,14 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Core.Items;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
@@ -134,6 +137,22 @@ public sealed class HostTests : IDisposable
             new ServiceCollection(),
             name => name switch { "AW_STATE_DIR" => _stateRoot, "AW_LOG_LEVEL" => logLevel, _ => null },
             new FakeTimeProvider());
+
+    // why: IdleReads takes the messages as an optional dependency, so without this registration the sweep ignores them and nothing else fails
+    [Fact, Trait("Lane", "unit")]
+    public void The_idle_sweep_reads_the_messages_that_the_delivery_records()
+    {
+        using var provider = Compose().BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        var sent = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+        using var delivery = provider.CreateScope();
+        using var sweep = provider.CreateScope();
+
+        delivery.ServiceProvider.GetRequiredService<CardWakeTurns>().Sent(A.FirstLaunchId, sent, sent);
+
+        _ = Assert.IsType<CardWakeMessages>(sweep.ServiceProvider.GetService<ISessionMessages>());
+        Assert.Equal(sent, sweep.ServiceProvider.GetRequiredService<IdleReads>().Read(A.FirstLaunchId, sent).Delivered);
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Serve_start_seeds_the_queued_clock_so_a_profile_repo_counts_from_serve_start_and_a_later_one_from_its_first_read_3480()
