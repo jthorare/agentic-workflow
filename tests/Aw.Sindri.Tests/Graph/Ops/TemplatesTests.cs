@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
 
@@ -13,7 +14,7 @@ namespace Aw.Sindri.Tests.Graph.Ops;
 public sealed class TemplatesTests
 {
     private static GraphValidator RealValidator() => GraphFixtures.Validator(
-        blocks: GraphBlockRegistry.Standard(new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"), more: [new BoardCardBlock(views: null!, ledger: null!, progress: null!), new AskOwnerBlock(null!, TimeProvider.System), new CreateItemBlock(new FlowFakes.RecordingItemPort()), new CodeBlock(runner: null!), .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), TimeProvider.System), .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([]))]).Types,
+        blocks: GraphBlockRegistry.Standard(new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"), more: [.. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!), new BoardCardBlock(views: null!, ledger: null!, progress: null!), new AskOwnerBlock(null!, TimeProvider.System), new CreateItemBlock(new FlowFakes.RecordingItemPort()), new CodeBlock(runner: null!), .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), TimeProvider.System), .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([]))]).Types,
         cron: (cron, zone) => CronExpression.TryParse(cron, zone, out _, out var problem) ? null : problem,
         condition: text => ConditionExpression.TryParse(text, out var expression, out var error) ? new ConditionParse(Error: null, expression!.References) : new ConditionParse(error, []));
 
@@ -28,6 +29,18 @@ public sealed class TemplatesTests
             Assert.True(result.Passed, $"{template.Name}: {string.Join("; ", result.Blocking)}");
             Assert.False(string.IsNullOrWhiteSpace(template.Description));
         }
+    }
+
+    [Fact]
+    public void The_review_template_takes_a_pull_and_reviews_in_a_fresh_agent()
+    {
+        var spec = GraphTemplates.Find("pr-review")!.Spec;
+
+        Assert.Equal("""{"pull":"string"}""", Assert.Single(spec.Nodes, static n => n.Type == "manual").Config["inputs"]!.ToJsonString());
+        var agent = Assert.Single(spec.Nodes, static n => n.Type == "run_agent");
+        Assert.False(agent.Config.ContainsKey("agent"), "the repo's settings choose the agent");
+        Assert.False(agent.Config.ContainsKey("allowPush"), "a review pushes nothing");
+        Assert.Equal("pr_review_report", spec.Nodes.Single(n => n.Id == spec.SingleResult()).Type);
     }
 
     [Fact]

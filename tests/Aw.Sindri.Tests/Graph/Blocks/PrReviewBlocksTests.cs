@@ -1,0 +1,114 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Testing.Forge;
+
+namespace Aw.Sindri.Tests.Graph.Blocks;
+
+/// <summary>Issue 6774, F7: the two blocks of the review tool.</summary>
+[Lane(TestLane.Unit)]
+public sealed class PrReviewBlocksTests
+{
+    private const string Finding = """{"path":"src/a.cs","line":3,"severity":"issue","text":"reads hunter2"}""";
+
+    private readonly FakePullRequests _pulls = new(["github.com"]);
+
+    private readonly FakePull _pull;
+
+    public PrReviewBlocksTests()
+    {
+        _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
+    }
+
+    private async Task<Result<BlockResult>> Report(string verdict, string findings)
+    {
+        var review = new JsonObject { ["verdict"] = verdict, ["findings"] = JsonNode.Parse(findings) };
+        var config = new JsonObject { ["pull"] = "https://github.com/acme/app/pull/1", ["head"] = "sha1", ["review"] = review };
+        return await new PrReviewReportBlock(_pulls, new Mask()).Execute(BlockFakes.Context(config), TestContext.Current.CancellationToken);
+    }
+
+    private static JsonObject ResultOf(Result<BlockResult> done) => Assert.IsType<JsonObject>(done.Value.Outputs["result"]);
+
+    [Fact]
+    public async Task A_review_answers_the_verdict_and_findings_of_the_head_it_read()
+    {
+        var result = ResultOf(await Report("needsChanges", "[" + Finding + "]"));
+
+        Assert.Equal(("https://github.com/acme/app/pull/1", "sha1", false, "needsChanges", 0),
+            (result["pull"]!.GetValue<string>(), result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>(), result["verdict"]!.GetValue<string>(), result["more"]!.GetValue<int>()));
+        Assert.Equal("""{"path":"src/a.cs","line":3,"severity":"issue","text":"reads ***"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_head_that_moved_during_the_review_is_said()
+    {
+        _pull.HeadSha = "sha2";
+
+        var result = ResultOf(await Report("pass", "[]"));
+
+        Assert.Equal(("sha1", true), (result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public async Task Findings_in_another_shape_are_made_into_the_one_shape_or_dropped()
+    {
+        var result = ResultOf(await Report("needsChanges", """["prose",{"text":"no place","severity":"Critical","extra":1},{"path":"a","line":"7"}]"""));
+
+        var only = Assert.Single(result["findings"]!.AsArray());
+        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"no place"}""", only!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task At_most_30_findings_come_back_with_long_text_cut_and_blocking_ones_first()
+    {
+        var many = Enumerable.Range(1, 40).Select(static i => string.Create(CultureInfo.InvariantCulture, $$"""{"severity":"suggestion","text":"s{{i}}"}"""))
+            .Append($$"""{"severity":"blocking","text":"{{new string('x', 5000)}}"}""");
+
+        var result = ResultOf(await Report("needsChanges", "[" + string.Join(',', many) + "]"));
+
+        Assert.Equal((30, 11), (result["findings"]!.AsArray().Count, result["more"]!.GetValue<int>()));
+        var first = result["findings"]![0]!;
+        Assert.Equal("blocking", first["severity"]!.GetValue<string>());
+        Assert.True(first["text"]!.GetValue<string>().Length < 1100);
+    }
+
+    [Fact]
+    public async Task A_report_with_no_verdict_fails_the_step()
+    {
+        var done = await Report("looks fine to me", "[]");
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, done.Error.Code);
+    }
+
+    [Fact]
+    public async Task The_head_block_answers_where_the_head_is()
+    {
+        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main"));
+
+        var done = await new PrHeadBlock(port).Execute(BlockFakes.Context(new JsonObject { ["pull"] = "acme/app#1" }), TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://github.com/acme/app/pull/1", port.Asked);
+        Assert.Equal(("app", "sha1", "main"), (done.Value.Outputs["repo"]!.GetValue<string>(), done.Value.Outputs["head"]!.GetValue<string>(), done.Value.Outputs["base"]!.GetValue<string>()));
+    }
+
+    private sealed class Mask : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace("hunter2", "***", StringComparison.Ordinal);
+    }
+
+    private sealed class FixedCheckout(PullCheckout answer) : IPullCheckoutPort
+    {
+        internal string? Asked { get; private set; }
+
+        public ValueTask<Result<PullCheckout>> Fetch(string pull, CancellationToken cancellationToken)
+        {
+            Asked = pull;
+            return ValueTask.FromResult<Result<PullCheckout>>(answer);
+        }
+    }
+}

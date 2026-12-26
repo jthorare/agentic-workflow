@@ -58,6 +58,14 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
 
+    /// <summary>The blocks of the review tool (issue 6774): 'pr_head' fetches a pull request's head, 'pr_review_report' makes the review's one result.</summary>
+    /// <param name="checkouts">Fetches a head into the profile's checkout.</param>
+    /// <param name="pulls">Reads the head as it is now.</param>
+    /// <param name="scrubber">Redacts the findings.</param>
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrReviewBlocks(IPullCheckoutPort checkouts, Forge.IPullRequests pulls, Text.ITextScrubber scrubber) =>
+        [new PrHeadBlock(checkouts), new PrReviewReportBlock(pulls, scrubber)];
+
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
     /// <returns>The block.</returns>
