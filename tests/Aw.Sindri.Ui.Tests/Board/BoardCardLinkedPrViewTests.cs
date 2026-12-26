@@ -62,6 +62,7 @@ public sealed class BoardCardLinkedPrViewTests
                 if (selects)
                 {
                     hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                    hub.ShowDetailPropertiesTab();
                 }
 
                 Dispatcher.UIThread.RunJobs();

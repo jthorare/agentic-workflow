@@ -21,6 +21,9 @@ internal sealed partial class BoardHubViewModel
     // a read that failed offers the button too: Sindri decides then whether it starts or resumes
     private bool SeatFree => _replyDetail is null ? ReplyNote.StartsWith(LoadFailed, StringComparison.Ordinal) : IsFree(SeatState);
 
+    /// <summary>True when the rail has a terminal's screen, so it takes the wide side rail; an empty terminal fits the narrow one.</summary>
+    public bool HasRailScreen => DetailTerminal.Target is not null;
+
     /// <summary>True when the rail shows an empty terminal: no screen is known.</summary>
     public bool ShowRailEmpty => IsStoredCard && DetailTerminal.Target is null;
 
@@ -97,5 +100,5 @@ internal sealed partial class BoardHubViewModel
     internal Task PressRail(CancellationToken cancellationToken) =>
         SelectedCard is { } card && ((ShowRailEmpty && ShowRailButton) || ShowRailBar) ? card.Start(cancellationToken) : Task.CompletedTask;
 
-    private void RailChanged() => Changed(nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(ShowRailRepo), nameof(RailRepo));
+    private void RailChanged() => Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(ShowRailRepo), nameof(RailRepo));
 }

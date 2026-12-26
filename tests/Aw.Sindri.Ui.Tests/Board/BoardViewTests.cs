@@ -199,6 +199,7 @@ public sealed class BoardViewTests
     {
         var stored = hub.Columns[0].Cards.Single(static c => c.IsDraggable);
         hub.SelectCard(stored);
+        hub.ShowDetailPropertiesTab();
         Settle(window);
 
         var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "DetailStatusPicker", StringComparison.Ordinal));
@@ -469,7 +470,7 @@ public sealed class BoardViewTests
 
         ClickCard(plainBorder);
         Settle(window);
-        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+        Assert.Equal((true, true, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
 
         // Switch directly from the live-session card to the no-session card via real pointer clicks
         ClickCard(liveBorder);
@@ -478,7 +479,7 @@ public sealed class BoardViewTests
 
         ClickCard(plainBorder);
         Settle(window);
-        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+        Assert.Equal((true, true, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
         return Task.CompletedTask;
     }, BoardSamples.Board(
         [
