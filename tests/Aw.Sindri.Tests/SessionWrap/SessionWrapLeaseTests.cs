@@ -163,12 +163,13 @@ public sealed class SessionWrapLeaseTests : IDisposable
         _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
         var run = Start();
 
-        await Pass(TimeSpan.FromMinutes(31));
-        _ = await Ended(run);
+        await Pass(TimeSpan.FromMinutes(29));
 
         var note = await File.ReadAllTextAsync(Path.Combine(launches.FullName, $"{A.FirstLaunchId.Value}.wrap.log"), TestContext.Current.CancellationToken);
         Assert.Contains("the control plane went away", note, StringComparison.Ordinal);
-        Assert.Equal(string.Empty, _errors.ToString().Replace("no Sindri answered for 30 minutes: the agent is ended", string.Empty, StringComparison.Ordinal).Trim(), StringComparer.Ordinal);
+        Assert.Equal(string.Empty, _errors.ToString(), StringComparer.Ordinal);   // nothing on the agent's terminal
+        await Pass(TimeSpan.FromMinutes(1.5));
+        _ = await Ended(run);
     }
 
     // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works
