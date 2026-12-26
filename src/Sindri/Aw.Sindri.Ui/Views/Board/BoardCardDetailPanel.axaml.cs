@@ -65,6 +65,12 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
+        if (PastesAfterTheEnd(hub, name))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (hub.ShowRailBar && string.Equals(name, "Enter", StringComparison.Ordinal))
         {
             e.Handled = true;
@@ -87,6 +93,10 @@ internal sealed partial class BoardCardDetailPanel : UserControl
                 break;
         }
     }
+
+    // why: an ended terminal gives its keys to the page, so no paste would reach it
+    private static bool PastesAfterTheEnd(BoardHubViewModel hub, string name) =>
+        (TerminalKeyNames.IsPaste(name) || TerminalKeyNames.IsPictureKey(name)) && hub.DetailTerminal.SayNoAgent();
 
     // why: until the agent is attached there is nothing to type to: a button inside the pane keeps its own keys, and Tab and Esc leave
     private static bool IsNotForTheTerminal(BoardHubViewModel hub, KeyEventArgs e) =>

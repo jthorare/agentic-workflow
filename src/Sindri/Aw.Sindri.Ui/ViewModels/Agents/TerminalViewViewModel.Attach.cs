@@ -29,7 +29,7 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>True when there is a line to show.</summary>
     public bool HasAttachLine => AttachLine.Length > 0;
 
-    /// <summary>The paths Sindri did not type, for the person to paste; empty when there is none.</summary>
+    /// <summary>The names of the files Sindri did not type, for the person to paste; empty when there is none.</summary>
     public string HeldLine
     {
         get;
@@ -62,7 +62,23 @@ internal sealed partial class TerminalViewViewModel
 
     // why: each session has its own paths: another one's must not show, and they are there again on the way back
     private void ShowHeld() =>
-        HeldLine = Target is { } shown && _held.TryGetValue(shown.Key, out var paths) ? Labels.TerminalFileHeld + string.Join(' ', paths) : string.Empty;
+        HeldLine = Target is { } shown && _held.TryGetValue(shown.Key, out var paths) ? Labels.TerminalFileHeld + string.Join(' ', paths.Select(ShortName)) : string.Empty;
+
+    // why: not Path.GetFileName: a path from a Sindri on Windows has backslashes, which this computer doesn't split on
+    private static string ShortName(string path) => path.Trim('"') is var bare ? bare[(bare.LastIndexOfAny(['/', '\\']) + 1)..] : path;
+
+    /// <summary>Says that no agent runs here when the one shown has ended: a paste would otherwise do nothing, with no word.</summary>
+    /// <returns>True when it has ended.</returns>
+    internal bool SayNoAgent()
+    {
+        if (State is not (TerminalState.Ended or TerminalState.Gone))
+        {
+            return false;
+        }
+
+        AttachLine = Labels.TerminalFileNoAgent;
+        return true;
+    }
 
     /// <summary>Sends the files and pastes their paths into the terminal. All or none: one file that is refused types nothing. A later call waits for the one before it.</summary>
     /// <param name="files">The files, in order.</param>
@@ -72,6 +88,11 @@ internal sealed partial class TerminalViewViewModel
     {
         var version = TargetVersion;
         if (files.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (SayNoAgent())
         {
             return Task.CompletedTask;
         }

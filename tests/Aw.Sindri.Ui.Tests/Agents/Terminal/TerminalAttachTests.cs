@@ -135,7 +135,7 @@ public sealed class TerminalAttachTests
             held: true);
 
         Assert.Empty(Pastes(socket));
-        Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath + " " + socket.StoredPath, f.View.HeldLine);
+        Assert.Equal(Labels.TerminalFileHeld + Short(socket) + " " + Short(socket), f.View.HeldLine);
         Assert.Equal(socket.StoredPath + " " + socket.StoredPath, f.View.HeldPaths);
 
         f.View.ForgetHeld();
@@ -154,7 +154,7 @@ public sealed class TerminalAttachTests
 
         f.View.SwitchTo(TerminalFixture.Lane("ideas"));
 
-        Assert.Equal(Labels.TerminalFileHeld + socket.StoredPath, f.View.HeldLine);
+        Assert.Equal(Labels.TerminalFileHeld + Short(socket), f.View.HeldLine);
     }
 
     [Fact]
@@ -168,6 +168,9 @@ public sealed class TerminalAttachTests
         Assert.Empty(socket.Kept);
         Assert.Equal(Labels.TerminalFileNoTerminal, f.View.AttachLine);
     }
+
+    // why: a whole path takes four rows over a narrow terminal; Copy still gives all of it
+    private static string Short(FakeTerminalConnector socket) => Path.GetFileName(socket.StoredPath);
 
     // why: the server's route test posts the same file, so the two sides can't drift apart
     [Fact]
