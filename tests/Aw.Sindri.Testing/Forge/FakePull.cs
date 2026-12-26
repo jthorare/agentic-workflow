@@ -25,6 +25,9 @@ public sealed class FakePull(PullRepo repo, int number, string head, string head
     /// <summary>Gets or sets whether the forge names no head branch or repository at all (a fork it can't name).</summary>
     public bool HeadUnknown { get; set; }
 
+    /// <summary>Gets or sets when it was opened; null where the forge does not say.</summary>
+    public DateTimeOffset? OpenedAt { get; set; }
+
     /// <summary>Gets or sets the head's tip.</summary>
     public string HeadSha { get; set; } = headSha;
 

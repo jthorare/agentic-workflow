@@ -33394,6 +33394,11 @@ static readonly Aw.Sindri.Core.SindriErrors.WakeNoRepo -> Aw.Kernel.ErrorDefinit
 Aw.Sindri.Core.Boards.NewCardWake.MayStart.get -> bool
 Aw.Sindri.Core.Boards.NewCardWake.MayStart.init -> void
 Aw.Sindri.Core.Boards.ICardLiveAgent.Never(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOpen = "pull-request-open" -> string!
+Aw.Sindri.Core.Forge.IBranchTips.Current(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Forge.PullView.OpenedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Forge.PullView.OpenedAt.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestOld = "pull-request-old" -> string!
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.ByRequest(Aw.Sindri.Core.Graph.Ids.CallRequestId requestId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Runs.WorkflowRun?>!>
 static readonly Aw.Sindri.Core.SindriErrors.GraphRequestIdReused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.GraphInputsRefused -> Aw.Kernel.ErrorDefinition!
