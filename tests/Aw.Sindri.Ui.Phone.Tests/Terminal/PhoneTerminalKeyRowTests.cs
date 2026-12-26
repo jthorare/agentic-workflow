@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -41,10 +42,10 @@ public sealed class PhoneTerminalKeyRowTests
         var keys = Keys(window);
         var areas = keys.ConvertAll(k => new Rect(k.TranslatePoint(default, window)!.Value, k.Bounds.Size));
         _ = Assert.Single(areas.Select(static a => a.Y).Distinct());
-        Assert.All(areas, a => Assert.True(a.Left >= 0 && a.Right <= width && a.Height >= 44, $"{a} in {width}"));
+        Assert.All(areas, a => Assert.True(a.Left >= 0 && a.Right <= width && a.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"{a} in {width}")));
         Assert.True(areas.Max(static a => a.Width) - areas.Min(static a => a.Width) <= 1, "the keys differ in width");
         var row = Row(keys);
-        Assert.True(row.Extent.Width <= row.Viewport.Width + 0.5, $"the row is {row.Extent.Width} in {row.Viewport.Width}");
+        Assert.True(row.Extent.Width <= row.Viewport.Width + 0.5, string.Create(CultureInfo.InvariantCulture, $"the row is {row.Extent.Width} in {row.Viewport.Width}"));
         window.Close();
     });
 
@@ -83,42 +84,51 @@ public sealed class PhoneTerminalKeyRowTests
         window.Close();
     });
 
-    [Fact]
-    public Task A_swipe_on_the_row_presses_no_key_and_leaves_the_keyboard_up() => OnUi(1.5, async () =>
+    // the finger starts on a key and moves the row away from the end it is at: Esc and Ctrl at the start, Paste at the far end
+    [Theory]
+    [InlineData(0, -100)]
+    [InlineData(2, -100)]
+    [InlineData(7, 100)]
+    public Task A_swipe_that_starts_on_a_key_presses_nothing_and_leaves_the_keyboard_up(int start, int by) => OnUi(1.5, async () =>
     {
         var (terminal, link) = Open();
         using var shown = terminal;
         var window = await Live(terminal, link, 381);
+        await window.Clipboard!.SetTextAsync("ls");
         var box = window.GetVisualDescendants().OfType<TextBox>().Single();
         _ = box.Focus();
         var keys = Keys(window);
         var row = Row(keys);
-        var ctrl = (ToggleButton)keys[2];
-        var from = ctrl.TranslatePoint(new Point(ctrl.Bounds.Width / 2, ctrl.Bounds.Height / 2), window)!.Value;
+        row.Offset = new Vector(by > 0 ? row.Extent.Width : 0, 0);
+        Dispatcher.UIThread.RunJobs();
+        var before = row.Offset.X;
+        var from = Middle(keys[start], window);
 
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 20; step++)
         {
-            window.TouchMove(finger, from - new Point(5 * step, 0));
+            window.TouchMove(finger, from + new Point(by * step / 20d, 0));
         }
 
-        window.TouchEnd(finger, from - new Point(100, 0));
+        window.TouchEnd(finger, from + new Point(by, 0));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(row.Offset.X > 50, $"the row moved {row.Offset.X}");
+        Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}"));
         Assert.Empty(_terminals.Sent);
-        Assert.False(ctrl.IsChecked);
+        Assert.False(((ToggleButton)keys[2]).IsChecked);
         Assert.True(box.IsFocused, "the keyboard closed");
 
-        // a tap still presses; this key is on screen after the swipe
-        var left = keys[3].TranslatePoint(new Point(keys[3].Bounds.Width / 2, keys[3].Bounds.Height / 2), window)!.Value;
-        window.TouchEnd(window.TouchBegin(left), left);
+        // a tap still presses; Up is on screen wherever the row stands
+        var up = Middle(keys[4], window);
+        window.TouchEnd(window.TouchBegin(up), up);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["""{"t":"key","key":"Left"}"""], _terminals.Sent, StringComparer.Ordinal);
+        Assert.Equal(["""{"t":"key","key":"Up"}"""], _terminals.Sent, StringComparer.Ordinal);
         Assert.True(box.IsFocused, "a tap closed the keyboard");
         window.Close();
     });
+
+    private static Point Middle(Button key, Window window) => key.TranslatePoint(new Point(key.Bounds.Width / 2, key.Bounds.Height / 2), window)!.Value;
 
     private (PhoneTerminal, FakeTerminals.FakeLink) Open()
     {

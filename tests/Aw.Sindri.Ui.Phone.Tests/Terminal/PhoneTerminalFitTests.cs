@@ -101,6 +101,31 @@ public sealed class PhoneTerminalFitTests
         window.Close();
     });
 
+    [Fact]
+    public Task A_session_that_stops_being_resizable_hides_Fit_and_is_sent_no_more_sizes() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        link.Say("""{"t":"ready","resizable":true}""");
+        var (window, _, _) = await Drawn(terminal, link, 678);
+        var fit = terminal.View.GetVisualDescendants().OfType<ToggleButton>().Single(static b => string.Equals(b.Content as string, "Fit to phone", StringComparison.Ordinal));
+        fit.IsChecked = true;
+        fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        _ = Assert.Single(_terminals.Sent);
+
+        next.Say("""{"t":"ready","resizable":false}""");
+        next.Say(_screen);
+        link.Break();
+        await Until(() => !fit.IsVisible);
+        (window.Width, window.Height) = (866, 669);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(fit.IsChecked);
+        _ = Assert.Single(_terminals.Sent);
+        window.Close();
+    });
+
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
     private static async Task<(Window Window, ScrollViewer Scroll, TerminalPaneControl Pane)> Drawn(PhoneTerminal terminal, FakeTerminals.FakeLink link, int height)
