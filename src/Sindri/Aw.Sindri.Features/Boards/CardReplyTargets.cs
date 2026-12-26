@@ -55,6 +55,30 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return await Terminal(detail, run, automatic, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Who a column's line may reach (issue 6782): the card's own agent, never a workflow step's. While a run of the card is open its step agents
+    /// have the seat, and the line waits.
+    /// </summary>
+    internal async ValueTask<Result<(bool RunOpen, LaunchId? Launch)>> Own(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        var index = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (index.IsError || listed.IsError)
+        {
+            return index.IsError ? index.Error : listed.Error;
+        }
+
+        if (LiveRun(index.Value, detail.Card.Id) is not null)
+        {
+            return (true, null);
+        }
+
+        var own = listed.Value.Where(static l => string.IsNullOrEmpty(l.Step.Run)).ToList();
+        return (false, Pick(own, run: null, detail.History, automatic: true)?.Id);
+    }
+
+    internal ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) => terminal.Ready(launch, cancellationToken);
+
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
     {
@@ -141,7 +165,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
             .FirstOrDefault();
 
-    private static bool IsOpen(string status) =>
+    internal static bool IsOpen(string status) =>
         string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal) || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal);
 
     private async ValueTask<Result<IReadOnlyList<CardReplyTarget>>> Questions(WorkflowRunRow run, CancellationToken cancellationToken)
@@ -214,18 +238,20 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
         var links = history.Where(CardSessionLinks.IsLink).OrderByDescending(static l => l.Sequence).ToList();
         var ofRun = run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal));
-        var chosen = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).Select(l => Linked(live, [l])).FirstOrDefault(static l => l is not null);
+        var chosen = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).Select(l => Linked(launches, [l])).FirstOrDefault(static l => l is not null);
         return automatic
-            ? ofRun ?? Linked(live, links.Where(static l => CardSessionLinks.ByService(l.Actor))) ?? chosen ?? Linked(live, links)
-            : chosen ?? ofRun ?? Linked(live, links);
+            ? ofRun ?? Linked(launches, links.Where(static l => CardSessionLinks.ByService(l.Actor))) ?? chosen ?? Linked(launches, links)
+            : chosen ?? ofRun ?? Linked(launches, links);
     }
 
-    // the newest live launch that one of these links names
-    private static LaunchRow? Linked(List<LaunchRow> live, IEnumerable<BoardCardHistoryRow> links)
+    // the newest live launch that one of these links names, or that continues the conversation of one it names
+    private static LaunchRow? Linked(IReadOnlyList<LaunchRow> launches, IEnumerable<BoardCardHistoryRow> links)
     {
         // why: IsLink keeps only the lines that name a target
         var sessions = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
-        return live.Find(l => CardSessionLinks.Names(l, sessions));
+        var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
+        // why: a launch a link names wins; only when none of them runs does the message follow the conversation into the launch that continues it
+        return live.Find(l => CardSessionLinks.Names(l, sessions)) ?? CardSessionLinks.Follow(launches, sessions).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)

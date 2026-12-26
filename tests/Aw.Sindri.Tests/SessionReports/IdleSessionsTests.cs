@@ -80,6 +80,21 @@ public sealed class IdleSessionsTests
         _ = Assert.Single(_nudges.Sent);
     }
 
+    // why: the launch row says whose session it is, so this holds after a restart of Sindri too: nothing here was noted when the session started
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task A_resumed_session_ends_as_idle_only_when_it_is_a_Step(bool step, int ended)
+    {
+        await _s.Started(instance: step ? _step : null, mode: LaunchMode.Resume);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(ended, await Sweeper().Sweep(Token));
+    }
+
     [Fact]
     public async Task A_Step_not_taken_over_ends_as_idle_when_its_instance_is_read() => Expect.Equal(1, await SweepAfterTurnEnded());
 
@@ -100,7 +115,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_turn_that_ended_120s_ago_with_no_report_ends_the_session_as_idle_while_it_still_beats()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
 
@@ -121,7 +136,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_new_turn_starts_the_idle_clock_over()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(100));
@@ -140,7 +155,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_session_whose_turn_never_ended_is_never_idle()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         for (var minute = 0; minute < 5; minute++)
         {

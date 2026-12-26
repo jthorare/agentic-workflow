@@ -10,6 +10,8 @@ internal sealed partial class BoardCardViewModel
         nameof(PrimaryQuickAction),
         nameof(HasPrimaryQuickAction),
         nameof(ShowQuickAction),
+        nameof(ShowPanelPrimary),
+        nameof(PanelMenuText),
         nameof(CanRunPrimaryQuickAction),
         nameof(CanOpenQuickActionMenu),
         nameof(PrimaryQuickActionLabel),
@@ -77,7 +79,8 @@ internal sealed partial class BoardCardViewModel
     public bool CanRunPrimaryQuickAction =>
         PrimaryQuickAction is { } action
         && !IsRunningQuickAction
-        && (!IsHandsOff || action.Kind == BoardCardQuickActionKind.OpenLink);
+        && !(action.Kind == BoardCardQuickActionKind.Wake && (IsStarting || HasStartResult))
+        && (!IsHandsOff || action.Kind is BoardCardQuickActionKind.OpenLink or BoardCardQuickActionKind.Wake);
 
     /// <summary>True when the secondary Quick Action menu chevron can be opened right now.</summary>
     public bool CanOpenQuickActionMenu => IsDraggable && !IsRunningQuickAction && QuickActionMenuItems.Count > 0;
@@ -125,7 +128,8 @@ internal sealed partial class BoardCardViewModel
     /// <returns>A task that completes when the action finishes.</returns>
     internal Task RunPrimaryQuickActionAsync(CancellationToken cancellationToken) =>
         CanRunPrimaryQuickAction && PrimaryQuickAction is { } action
-            ? ExecuteQuickActionAsync(action, cancellationToken)
+            // why: not ExecuteQuickActionAsync, whose button says "Running…": a busy Resume keeps its word
+            ? action.Kind == BoardCardQuickActionKind.Wake ? Start(cancellationToken, resumes: AgentEnded && !ConversationLost) : ExecuteQuickActionAsync(action, cancellationToken)
             : Task.CompletedTask;
 
     /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error. A move into a done column may ask first.</summary>
@@ -175,6 +179,7 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
         BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
         BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.Wake => Task.CompletedTask,   // never here: RunPrimaryQuickActionAsync runs Start
         _ => Task.CompletedTask,
     };
 

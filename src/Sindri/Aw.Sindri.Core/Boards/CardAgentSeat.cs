@@ -44,4 +44,8 @@ public sealed record CardAgentSeat(
     string? LastTerminal = null,
     CardSeatQuestion? Question = null,
     CardOwnerPrompt? OwnerPrompt = null,
-    JsonElement? Recovery = null);
+    JsonElement? Recovery = null)
+{
+    /// <summary>The terminal session of <see cref="Launch"/>, as the terminal route takes it ('claude-code/snd-&lt;launch&gt;'), or null without a launch.</summary>
+    public string? Session { get; init; }
+}

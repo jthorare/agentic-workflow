@@ -111,6 +111,17 @@ internal static class StepPolicyFile
         File.Create(HooksNoteFor(directory, launch)).Dispose();
     }
 
+    /// <summary>Writes the settings file of a person's resumed session: the turn hooks alone and no permission rule.</summary>
+    internal static string WritePersons(string directory, LaunchId launch)
+    {
+        OwnerOnly.EnsureDirectory(directory);
+        var path = PathFor(directory, launch);
+        var hooks = TurnHooks(markers: false) with { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }] };
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
+        return path;
+    }
+
+
     /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
     internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));
 }

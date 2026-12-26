@@ -191,7 +191,7 @@ internal sealed partial class BoardHubViewModel
     private void RebuildSidebarAgents(IReadOnlyList<BoardCardViewModel> cards)
     {
         var entries = new List<BoardAgentEntry>();
-        foreach (var card in cards.Where(static c => c.SessionCount > 0 || c.CanOpenInRex))
+        foreach (var card in cards.Where(static c => !c.AgentEnded && (c.SessionCount > 0 || c.CanOpenInRex)))
         {
             var entry = SidebarAgents.FirstOrDefault(a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal)) ?? new BoardAgentEntry(card.Id);
             entry.Headline = card.DisplayHeading;

@@ -10,7 +10,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Collects the live tmux-backed panes and external non-tmux Rex panes for a board's Wall sync (boards spec PR 12).</summary>
-internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot snapshot, IFleetStates fleet, IApprovedProfile approvals, IRepoOrigins? origins = null)
+internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot snapshot, IFleetStates fleet, IApprovedProfile approvals, IRepoOrigins? origins = null, ICardLaunchNames? started = null)
 {
     internal async ValueTask<Result<RexWallSyncPlan>> Collect(BoardId boardId, bool rebuild, CancellationToken cancellationToken)
     {
@@ -64,14 +64,32 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return cards.Error;
         }
 
-        var linked = BoardSessionScope.LinkedSessions(board, cards.Value, links.Value);
+        var linked = await Linked(board, cards.Value, links.Value, cancellationToken).ConfigureAwait(false);
+        if (linked.IsError)
+        {
+            return linked.Error;
+        }
+
         var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions
-            .Where(s => BoardSessionScope.Matches(s, board, linked, clones))
+            .Where(s => BoardSessionScope.Matches(s, board, linked.Value, clones))
             .OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)
             .Select(s => ToPane(s, rexBySession))
             .ToList();
         return sessions;
+    }
+
+    // the sessions of the board's open cards, with the agents those cards started, as Work -> Wall lists them
+    private async ValueTask<Result<IReadOnlySet<string>>> Linked(BoardRow board, IReadOnlyList<BoardCardRow> cards, IReadOnlyList<SessionLinkRow> links, CancellationToken cancellationToken)
+    {
+        var bound = BoardSessionScope.LinkedSessions(board, cards, links);
+        if (started is null)
+        {
+            return Results.Success(bound);
+        }
+
+        var launched = await started.Of([.. cards.Where(c => c.Board == board.Id && !c.Archived)], cancellationToken).ConfigureAwait(false);
+        return launched.IsError ? launched.Error : Results.Success<IReadOnlySet<string>>(bound.Union(launched.Value, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal));
     }
 
     private static RexWallPane ToPane(ObservedSession session, Dictionary<string, string> rexBySession)
