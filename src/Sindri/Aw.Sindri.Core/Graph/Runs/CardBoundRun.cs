@@ -15,7 +15,7 @@ public static class CardBoundRun
     /// <summary>The field that names the card, in the payload and beside 'parentRun'.</summary>
     public const string Field = "cardId";
 
-    /// <summary>The field only Sindri writes: the board stamps it on a run it starts, and <see cref="Inherit"/> hands it on. A step's files follow it.</summary>
+    /// <summary>The field only Sindri writes: the board stamps it on a run it starts, and <see cref="Inherit"/> hands it on to a run that counts for the same card. A step's files follow it.</summary>
     public const string StampedField = "boardCard";
 
     private const string ParentField = "parentRun";
@@ -71,14 +71,22 @@ public static class CardBoundRun
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(from);
-        if (StampedCardOf(from.Trigger) is { } stamped)
-        {
-            trigger[StampedField] = stamped.Value;
-        }
-
         if (CardOf(from.Trigger) is { } card)
         {
             trigger[trigger[ParentField] is JsonValue ? Field : LaunchField] = card.Value;
+        }
+
+        // why: a step sees the files of its own card, so the stamp goes on only when the new run counts for that card
+        if (StampedCardOf(from.Trigger) is { } stamped)
+        {
+            if (CardOf(trigger.ToJsonString()) == stamped)
+            {
+                trigger[StampedField] = stamped.Value;
+            }
+            else
+            {
+                _ = trigger.Remove(StampedField);
+            }
         }
     }
 
