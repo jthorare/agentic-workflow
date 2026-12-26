@@ -9,8 +9,9 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// catalog's 'transcripts' glob finds for the session id. A transcript's content is never opened.
 /// </summary>
 /// <param name="home">What '~' means in a catalog glob.</param>
+/// <param name="sessionsUse">The home a launch of this process writes under instead of the owner's, as a prefix and a folder (CLAUDE_CONFIG_DIR), or null.</param>
 /// <param name="agentHomes">'~/.claude' or '~/.codex' to the separate agent home that stands in for it: a launch that used its own login wrote there, so a glob under that prefix is tried under the home too.</param>
-internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValuePair<string, string>> agentHomes) : ITranscripts
+internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValuePair<string, string>> agentHomes, KeyValuePair<string, string>? sessionsUse = null) : ITranscripts
 {
     private const int MaxMatches = 32;
 
@@ -46,8 +47,9 @@ internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValueP
         var patterns = Patterns(glob, session);
         try
         {
-            // why: every folder, unlike LastWrite: one past a cap would read as a conversation that was never written
-            return patterns.Exists(static p => Directory.Exists(Root(p))) && !patterns.Exists(static p => Every(p).Any(File.Exists));
+            // why: every folder, unlike LastWrite: one past a cap would read as a conversation that was never written. The first pattern is where the
+            // sessions of this process write; without that folder nothing is known
+            return Directory.Exists(Root(patterns[0])) && !patterns.Exists(static p => Every(p).Any(File.Exists));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -55,11 +57,16 @@ internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValueP
         }
     }
 
-    // the glob for this session: under the owner's home, then under each home that stands in for it
+    // the glob for this session: where this process's sessions write, then the owner's home, then each home that stands in for it
     private List<string> Patterns(string glob, SessionId session)
     {
         var pattern = glob.Replace("{sessionId}", session.Value, StringComparison.Ordinal);
-        var patterns = new List<string> { pattern.StartsWith('~') ? home + pattern[1..] : pattern };
+        List<string> patterns = [pattern.StartsWith('~') ? home + pattern[1..] : pattern];
+        if (sessionsUse is { } used && pattern.StartsWith(used.Key, StringComparison.Ordinal))
+        {
+            patterns.Insert(0, used.Value + pattern[used.Key.Length..]);
+        }
+
         patterns.AddRange(agentHomes.Where(h => pattern.StartsWith(h.Key, StringComparison.Ordinal)).Select(h => h.Value + pattern[h.Key.Length..]));
         return patterns;
     }
@@ -71,19 +78,29 @@ internal sealed class TranscriptFiles(string home, IReadOnlyCollection<KeyValueP
         return Path.GetDirectoryName(wild < 0 ? pattern : pattern[..wild]) ?? "/";
     }
 
-    internal static IEnumerable<string> Expand(string pattern) => Walk(pattern, Children);
-
-    // every match, and an unreadable folder throws rather than looking empty
-    private static IEnumerable<string> Every(string pattern) =>
-        Walk(pattern, static (dir, segment) => Directory.Exists(dir) ? Directory.EnumerateFileSystemEntries(dir, segment) : []);
-
-    private static IEnumerable<string> Walk(string pattern, Func<string, string, IEnumerable<string>> children)
+    internal static IEnumerable<string> Expand(string pattern)
     {
         IEnumerable<string> level = ["/"];
         foreach (var segment in pattern.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             level = segment.Contains('*', StringComparison.Ordinal) || segment.Contains('?', StringComparison.Ordinal)
-                ? level.SelectMany(dir => children(dir, segment))
+                ? level.SelectMany(dir => Children(dir, segment))
+                : level.Select(dir => Path.Combine(dir, segment));
+        }
+
+        return level;
+    }
+
+    // every match; from the first wildcard on, folders are read, so one that can't be read throws rather than looking empty
+    private static IEnumerable<string> Every(string pattern)
+    {
+        IEnumerable<string> level = ["/"];
+        var read = false;
+        foreach (var segment in pattern.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            read |= segment.Contains('*', StringComparison.Ordinal) || segment.Contains('?', StringComparison.Ordinal);
+            level = read
+                ? level.Where(Directory.Exists).SelectMany(dir => Directory.EnumerateFileSystemEntries(dir, segment))
                 : level.Select(dir => Path.Combine(dir, segment));
         }
 

@@ -131,8 +131,9 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         }
 
         // why: a started launch may sit at Claude Code's trust question; the agent has the first message only once it wrote its conversation
-        var silent = row.Value is { StartedProcess: true } started && proof.NoConversation(started);
-        var nobody = !found.Asked || row.Value?.State == LaunchState.Failed || (silent && row.Value is { } gone && proof.Over(gone));
+        var silent = row.Value is { StartedProcess: true } started && proof.Unwritten(started);
+        var gone = row.Value is { StartedProcess: true } ended && await proof.NoConversation(ended, cancellationToken).ConfigureAwait(false);
+        var nobody = !found.Asked || row.Value?.State == LaunchState.Failed || gone;
         return new FirstTie(found.Launch, found.Carried, nobody, row.Value?.StartedProcess == true && !silent);
     }
 

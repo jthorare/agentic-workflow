@@ -184,7 +184,8 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
         if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
         {
-            return target.IsError ? target.Error : none;
+            // why: no agent to type into is no fault of the pass: the message waits, and nothing is warned about every two seconds
+            return target.IsError && !string.Equals(target.Error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal) ? target.Error : none;
         }
 
         if (!person || wake.Launch is not { } meant)

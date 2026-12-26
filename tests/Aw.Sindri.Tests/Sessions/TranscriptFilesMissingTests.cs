@@ -67,6 +67,42 @@ public sealed class TranscriptFilesMissingTests : IDisposable
 
     private static string Folder(int number, string session) => string.Create(CultureInfo.InvariantCulture, $".claude/projects/-repo-{number:000}/{session}.jsonl");
 
+    [Fact]
+    public void A_project_folder_that_cant_be_read_leaves_it_untold()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("file modes");
+            return;
+        }
+
+        Write(_owner.Path, ".claude/projects/-repo/sess-1.jsonl");
+        var folder = Path.Combine(_owner.Path, ".claude", "projects", "-repo");
+        File.SetUnixFileMode(folder, UnixFileMode.None);
+        try
+        {
+            Assert.False(Missing(Files()));
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public void The_home_the_sessions_use_has_to_be_there_to_call_one_missing()
+    {
+        Write(_owner.Path, ".claude/projects/-repo/another.jsonl");
+        var files = new TranscriptFiles(_owner.Path, [], KeyValuePair.Create("~/.claude", _other.Path));
+
+        var withoutIt = Missing(files);
+        Write(_other.Path, "projects/-repo/another.jsonl");
+        var withIt = Missing(files);
+        Write(_owner.Path, ".claude/projects/-repo/sess-1.jsonl");
+
+        Assert.Equal((false, true, false), (withoutIt, withIt, Missing(files)));
+    }
+
     private TranscriptFiles Files(params (string Prefix, string Home)[] homes) =>
         new(_owner.Path, [.. homes.Select(static h => KeyValuePair.Create(h.Prefix, h.Home))]);
 
