@@ -165,6 +165,7 @@ internal sealed partial class BoardHubViewModel
 
         if (card is not null)
         {
+            (_linked, KeysFor) = (null, null);
             CloseSettings();
         }
 

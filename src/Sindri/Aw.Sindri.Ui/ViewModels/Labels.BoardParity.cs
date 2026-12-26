@@ -253,6 +253,9 @@ internal static partial class Labels
     /// <summary>Inline Peek header close button.</summary>
     internal const string BoardPeekClose = "Close";
 
+    /// <summary>A banner's card was removed, or its board was archived, before the click.</summary>
+    internal const string BoardCardGone = "That card is no longer on a board.";
+
     /// <summary>Stats strip PR count: "6 PRs open · 1 failing" or "2 PRs open".</summary>
     internal static string BoardPrSummary(int open, int failing) =>
         failing > 0

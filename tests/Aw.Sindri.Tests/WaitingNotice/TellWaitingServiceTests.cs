@@ -6,14 +6,19 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WaitingNotice;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Notifications;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.WaitingNotice;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
@@ -29,6 +34,8 @@ public sealed class TellWaitingServiceTests
     private readonly ViewsHarness _views = new();
     private readonly InMemoryDeskNotices _banners = new();
     private readonly InMemoryWaitingMarks _marks = new();
+    private readonly InMemorySessionSnapshot _sessions = new();
+    private readonly List<(string Session, DateTimeOffset Since)> _asking = [];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -106,8 +113,8 @@ public sealed class TellWaitingServiceTests
         _ = await Look();
 
         var banner = Assert.Single(_banners.Sent);
-        Assert.Equal("Something waits for you on the board Atlas.", banner.Text);
-        Assert.Equal("workflow-run/nightly@3:1", banner.DeepLink);
+        Assert.Equal("A card waits for you.", banner.Text);
+        Assert.Equal("card/brd-1/crd-1", banner.DeepLink);
         Assert.DoesNotContain("orders", banner.Text + banner.ItemTitle, StringComparison.Ordinal);
     }
 
@@ -135,6 +142,107 @@ public sealed class TellWaitingServiceTests
         Assert.Empty(_banners.Sent);
     }
 
+    [Fact]
+    public async Task An_agent_that_asks_on_a_card_is_told_once_after_20_seconds()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Asks("ses_1", "crd-1");
+
+        Advance(19);
+        var early = await Look();
+        Advance(1);
+        var due = await Look();
+        Advance(60);
+        var later = await Look();
+
+        Assert.Equal((0, 1, 0), (early, due, later));
+        var banner = Assert.Single(_banners.Sent);
+        Assert.Equal(("Print the delivery list waits for you.", "card/brd-1/crd-1"), (banner.Text, banner.DeepLink));
+    }
+
+    [Fact]
+    public async Task An_agent_answered_within_20_seconds_is_silent_and_a_later_ask_is_told()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Asks("ses_1", "crd-1");
+        Advance(10);
+        _ = await Look();
+        _asking.Clear();
+        Advance(30);
+        var answered = await Look();
+
+        _asking.Add(("ses_1", _views.Slice.Clock.GetUtcNow()));
+        Advance(20);
+        var again = await Look();
+
+        Assert.Equal((0, 1), (answered, again));
+    }
+
+    [Theory]
+    [InlineData(0)]    // both are due at the same look
+    [InlineData(25)]   // the agent asks after the question was told
+    public async Task A_card_with_a_question_and_an_asking_agent_gets_one_banner(int later)
+    {
+        await Ask(1);
+        await OnBoard(Run(1), "Atlas");
+        Advance(later);
+        _ = await Look();
+        await Asks("ses_1", "crd-1");
+        Advance(20);
+        _ = await Look();
+        Advance(60);
+        _ = await Look();
+
+        Assert.Equal("card/brd-1/crd-1", Assert.Single(_banners.Sent).DeepLink);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_asking_agent_on_a_card_that_is_gone_is_silent(bool archivedBoard)
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Asks("ses_1", "crd-1");
+        await (archivedBoard
+            ? _views.Fold(EventTypes.BoardArchived, new BoardArchived(BoardId.From("brd-1")))
+            : _views.Fold(EventTypes.BoardCardRemoved, new BoardCardRemoved(BoardCardId.From("crd-1"))));
+        Advance(20);
+
+        Assert.Equal(0, await Look());
+    }
+
+    [Fact]
+    public async Task Two_cards_whose_agents_ask_make_one_banner_that_counts_them()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Card("crd-2", "Fix the date picker");
+        await Asks("ses_1", "crd-1");
+        await Asks("ses_2", "crd-2");
+        Advance(20);
+
+        _ = await Look();
+
+        var banner = Assert.Single(_banners.Sent);
+        Assert.Equal(("2 things wait for you on the board Atlas.", "home/needs-you"), (banner.Text, banner.DeepLink));
+    }
+
+    private async Task Card(string card, string title)
+    {
+        var board = BoardId.From("brd-1");
+        if (card == "crd-1")
+        {
+            await _views.Fold(EventTypes.BoardCreated, new BoardCreated(board, "Atlas", ["To Do", "Done"], Repo: null));
+        }
+
+        await _views.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From(card), board, "To Do", title, IssueKey: null, PrimaryPr: null));
+    }
+
+    private async Task Asks(string session, string card)
+    {
+        await _views.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From(session), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From(card)));
+        _asking.Add((session, _views.Slice.Clock.GetUtcNow()));
+    }
+
     private static WorkflowRunId Run(int n) => WorkflowRunId.From(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"nightly@3:{n}"));
 
     private Task Ask(int n) => _views.Fold(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(Run(n), NodeId.From("ask"), Secret, [], Default: null, TimeoutAt: null, "service:workflow"));
@@ -148,8 +256,12 @@ public sealed class TellWaitingServiceTests
         var live = SliceHarness.Profile();
         var profile = live.Profile with { Notifications = new NotificationSettings(banners) };
         _ = await slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), live.Source), Token);
+        var now = slice.Clock.GetUtcNow();
+        _sessions.Publish(new SessionSnapshot(
+            [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since))], [], [], now));
+        var composer = new OpenPrBoardComposer(_views.Views, new BoardPullReads(new FakeReviewFacts(), new FakeOpenPrIndex()), new NoSummaries(), slice.Profiles, slice.Clock, new BoardLiveSources(new FakeFleetStates(), _sessions));
         var banner = new WaitingBanner(_banners, slice.Profiles, new PassThroughScrubber());
-        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), marks ?? _marks, [banner], slice.Clock);
+        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), new BoardAskingCards(_views.Views, composer, _sessions), marks ?? _marks, [banner], slice.Clock);
         var told = await service.Handle(new TellWaitingRequest(), Token);
         Assert.True(told.IsSuccess, told.IsError ? told.Error.ToString() : null);
         return told.Value.Told;
@@ -169,6 +281,15 @@ public sealed class TellWaitingServiceTests
             _ = (await rows.Put(ViewNames.BoardCards, card.Value, new BoardCardRow(card, board, "Todo", "A card", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, at), Token)).Value;
             return await rows.Put(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(card, 1), new BoardCardHistoryRow(card, board, 1, at, "human", BoardCardChange.Linked, target), Token);
         })], at, Token)).Value;
+    }
+
+    private sealed class NoSummaries : IReviewSummaries
+    {
+        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
     }
 
     private const string SeedType = "test.seed";
