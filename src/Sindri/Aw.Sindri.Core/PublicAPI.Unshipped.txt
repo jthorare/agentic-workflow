@@ -33528,6 +33528,17 @@ static Aw.Sindri.Core.Forge.CheckExcerpt.operator !=(Aw.Sindri.Core.Forge.CheckE
 static Aw.Sindri.Core.Forge.CheckExcerpt.operator ==(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
 Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerpt!
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Events.ItemOpenRequested.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Events.ItemOpenRequested.Card.init -> void
+Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.CardOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.Bind(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Ids.BoardCardId card) -> void
+Aw.Sindri.Core.CardTies.LaunchCards
+Aw.Sindri.Core.CardTies.LaunchCards.LaunchCards(Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns! launches, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Views.IViewReader! views) -> void
+static Aw.Sindri.Core.CardTies.LaunchCards.WorkItemOf(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Ids.ItemId
+Aw.Sindri.Core.CardTies.LaunchCards.OfLaunch(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
+Aw.Sindri.Core.CardTies.LaunchCards.Holding(Aw.Sindri.Core.Views.ItemRow! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
+Aw.Sindri.Core.CardTies.SessionRunCard
+static Aw.Sindri.Core.CardTies.SessionRunCard.Bound(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Commands.ICallerContextAccessor? callers, Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns? launches, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Boards.BoardIssueRef.TryGitHub(out string? repo, out int number) -> bool
 Aw.Sindri.Core.Attachments.AttachmentConversation
 Aw.Sindri.Core.Attachments.IAgentScreen
