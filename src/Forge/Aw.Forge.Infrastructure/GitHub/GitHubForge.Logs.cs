@@ -34,7 +34,7 @@ internal sealed partial class GitHubForge
             return ForgeErrors.NotFound.With($"no check named '{check}'");
         }
 
-        var run = named.Find(static r => r.Str("conclusion") is not ("" or "success" or "neutral" or "skipped")) is { ValueKind: JsonValueKind.Object } failed ? failed : named[0];
+        var run = named.OrderBy(static r => r.Str("conclusion") switch { "failure" or "timed_out" or "action_required" => 0, "cancelled" => 1, _ => 2 }).First();
         return await RunLog(pull, run, cancellationToken).ConfigureAwait(false);
     }
 

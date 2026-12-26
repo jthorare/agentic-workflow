@@ -369,7 +369,7 @@ A person makes one from its starter template (`sindri wf create <slug> --templat
 
 | Template | Inputs | Result |
 |---|---|---|
-| `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, lines, cut, note}]`, `more`. |
+| `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
 
 ### The recovery of a step (teams seam 4)
 

@@ -71,9 +71,11 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
 
     private async ValueTask<Result<JsonObject>> Report(PullView view, CancellationToken cancellationToken)
     {
-        var failing = view.Checks.Failing.Distinct(StringComparer.Ordinal).ToList();
+        // why: a red run cancels the jobs it did not reach; they must not push the one that failed past the limit
+        var failing = view.Checks.Failing.Distinct(StringComparer.Ordinal).Select(name => (Name: name, Conclusion: Conclusion(view.Checks, name)))
+            .OrderBy(static c => string.Equals(c.Conclusion, "cancelled", StringComparison.Ordinal)).ToList();
         var failed = new JsonArray();
-        foreach (var check in failing.Take(MaxChecks))
+        foreach (var (check, conclusion) in failing.Take(MaxChecks))
         {
             var one = await One(view.Link, check, cancellationToken).ConfigureAwait(false);
             if (one.IsError)
@@ -81,6 +83,7 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
                 return one.Error;
             }
 
+            one.Value["conclusion"] = conclusion;
             failed.Add((JsonNode)one.Value);
         }
 
@@ -99,6 +102,15 @@ public sealed class PrFailedChecksBlock(IPullRequests pulls) : IGraphBlock
                 ["failed"] = failed,
             };
     }
+
+    // why: several runs may share a name; the worst of them is the one that made it red
+    private static string? Conclusion(PullChecks checks, string name)
+    {
+        var worst = (checks.Runs ?? []).Where(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Select(static r => r.Conclusion).OrderBy(Rank).FirstOrDefault();
+        return worst is not null && Rank(worst) < 2 ? worst : null;
+    }
+
+    private static int Rank(string conclusion) => conclusion switch { "failure" or "timed_out" or "action_required" => 0, "cancelled" => 1, _ => 2 };
 
     private async ValueTask<Result<JsonObject>> One(string link, string check, CancellationToken cancellationToken)
     {

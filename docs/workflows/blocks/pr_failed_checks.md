@@ -15,7 +15,7 @@ Its one output is `result`:
 | `moved` | boolean | The head changed while the logs were read, so the lines may belong to a newer commit. Call again. |
 | `checks` | string | `none`, `pending`, `passing` or `failing`. |
 | `pending` | number | How many checks have not finished. |
-| `failed` | array | One entry for each failed check, at most 10: `check`, `lines`, `cut` (something of the log was left out) and `note` (why there are no lines, else null). |
+| `failed` | array | One entry for each failed check, at most 10, the failed ones before the cancelled ones: `check`, `conclusion` (`failure`, `timed_out`, `action_required`, `cancelled`, or null), `lines`, `cut` (something of the log was left out) and `note` (why there are no lines, else null). |
 | `more` | number | Failed checks past the 10 that were read. |
 
 Nothing failed, checks still running and a log that is gone are answers, not errors. A forge that can't be reached fails the step.
