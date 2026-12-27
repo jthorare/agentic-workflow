@@ -194,6 +194,8 @@ Aw.Sindri.Core.Boards.CardWake
 Aw.Sindri.Core.Boards.CardWake.<Clone>$() -> Aw.Sindri.Core.Boards.CardWake!
 Aw.Sindri.Core.Boards.CardWake.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.CardWake.Card.init -> void
+Aw.Sindri.Core.Boards.CardWake.EventKey.get -> string?
+Aw.Sindri.Core.Boards.CardWake.EventKey.init -> void
 Aw.Sindri.Core.Boards.CardWake.CardWake(Aw.Sindri.Core.Ids.BoardCardId Card, string! Request, string! Hash, string! Payload, Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Request, out string! Hash, out string! Payload, out Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Equals(Aw.Sindri.Core.Boards.CardWake? other) -> bool
@@ -761,6 +763,20 @@ Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalI
 Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.CardWakeFence
+const Aw.Sindri.Core.Boards.CardWakeFence.EventSender = "From an event of the card's pull request." -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.FromEvent(string! line) -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.Marked(string! sender, string! line) -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BaseSha.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BaseSha.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.EventKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.EventKeyField = "eventKey" -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.init -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool

@@ -1,27 +1,32 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
 
-// why: a resume starts without the limits its workflow step set, so only a step known to have none comes back by itself (issue 6752)
+// why: a step's agent comes back with its step's settings, so only a step Sindri can't read is held (issue 6752)
 public sealed partial class CardReplyServiceTests
 {
     [Theory]
     [InlineData("", "dev@3:1", false)]
-    [InlineData("noPush", "dev@3:1", true)]
+    [InlineData("noPush", "dev@3:1", false)]
     [InlineData("push", "dev@3:1", false)]
-    [InlineData("readOnly", "dev@3:1", true)]
+    [InlineData("readOnly", "dev@3:1", false)]
     [InlineData("", "other@1:1", true)]
-    public async Task Only_a_step_known_to_have_no_limits_comes_back_by_itself(string limit, string run, bool held)
+    [InlineData("gone", "dev@3:1", true)]   // a repo the step reads left Sindri's settings
+    public async Task Only_a_step_sindri_can_read_comes_back_by_itself(string limit, string run, bool held)
     {
         var slice = (await World.Start(_home.Path)).Slice;
         var workflows = new InMemoryWorkflowStore(slice.Clock);
@@ -32,10 +37,15 @@ public sealed partial class CardReplyServiceTests
             config[limit == "readOnly" ? "readOnlyRepos" : "allowPush"] = limit == "readOnly" ? new JsonArray("web") : JsonValue.Create(limit == "push");
         }
 
-        var spec = new GraphSpec(1, "Dev", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("build"), "run_agent", Title: null, config)], []);
-        var workflow = WorkflowId.From("WF-" + new string('0', 32));
-        _ = (await workflows.Create(workflow, WorkflowSlug.From("dev"), spec, "human:thor", Token)).Value;
-        _ = (await runs.Insert(new WorkflowRun(WorkflowRunId.From("dev@3:1"), workflow, 1, "{}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null), Token)).Value;
+        if (limit == "gone")
+        {
+            _ = config.Remove("allowPush");
+            config["readOnlyRepos"] = new JsonArray("nowhere");
+        }
+
+        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("app", "/work/app"), new RepoEntry("web", "/work/web")]);
+        _ = await slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        await Recorded(workflows, runs, config);
 
         // why: the second row is a resume, which carries no step of its own
         var first = Ended(SessionEndReason.Exit) with { Id = LaunchId.From("LCH-" + new string('a', 32)), Step = new LaunchStep(Instance: null, State: null, Attempt: null, run, "build") };
@@ -47,6 +57,121 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value is not null);
+        if (held)
+        {
+            Assert.Contains(limit == "gone" ? "'nowhere' isn't in Sindri's settings" : "can't tell what settings", told.Value!.Note, StringComparison.Ordinal);
+        }
+    }
+
+    // why: another tool's conversation can't be reopened, and without an id there is none to reopen
+    [Theory]
+    [InlineData("codex", true, "ran in codex")]
+    [InlineData("claude-code", false, "no record")]
+    public async Task A_steps_agent_with_no_way_back_gets_no_new_agent_and_keeps_the_message(string target, bool id, string why)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From(target), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        step = id ? step : step with { SessionId = null };
+        first.Views.Launches.Add(step);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains(why, told.Value.Note, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+    }
+
+    // why: the card is no dead end: a person's press gives it an agent of its own, which takes what waited; nobody else's call does
+    [Fact]
+    public async Task Only_a_persons_press_gives_a_stuck_card_a_new_agent_and_it_takes_the_waiting_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        first.Views.Launches.Add(step);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
+
+        _ = await first.Waker().Handle(Wake(Second, "mate", string.Empty), Token);
+        Assert.Empty(await Requests(w));
+
+        var pressed = await first.Waker().Handle(Wake(Third, text: string.Empty), Token);
+
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal(LaunchMode.Open, asked.Mode);
+        Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
+
+        first.Views.Launches.Add(Running(asked) with { Sequence = 2 });
+        var next = await first.Waker().Handle(Wake("5f000000-0000-4000-8000-000000000004", text: "and then this"), Token);
+
+        Assert.True(next.IsSuccess, next.IsError ? next.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_cards_own_agent_with_no_way_back_still_gets_a_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex") };
+        first.Views.Launches.Add(own);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(LaunchMode.Open, Assert.Single(await Requests(w)).Mode);
+    }
+
+    // why: a resume in a run's folder whose opening is not known may be a step's agent; only a person can say what it may do
+    [Theory]
+    [InlineData("/work/app/.claude/worktrees/wf-dev-1", true)]
+    [InlineData("/work/app/.claude/worktrees/sindri-open-x", false)]   // the card's own agent, as before
+    public async Task An_agent_whose_settings_sindri_does_not_know_is_held(string folder, bool held)
+    {
+        var slice = (await World.Start(_home.Path)).Slice;
+        var row = Ended(SessionEndReason.Exit) with { Mode = LaunchMode.Resume, Folder = folder };
+        var views = new Launches();
+        views.Rows.Add(row);
+
+        var told = await new CardResumeGate(views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock)).Blocks(row, Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(held, told.Value?.Note.Contains("can't tell what settings", StringComparison.Ordinal) == true);
+    }
+
+    // why: a new agent would not have the step's settings, so a step's lost conversation keeps the message for a person
+    [Fact]
+    public async Task A_steps_lost_conversation_gets_no_new_agent_and_keeps_the_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        var step = Ended(SessionEndReason.Exit) with { Id = LaunchId.From("LCH-" + new string('a', 32)), Item = asked.Item, Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        first.Views.Launches.Add(step);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Mode = LaunchMode.Resume, Resumes = step.Id });
+        await Recorded(first.StepWorkflows = new InMemoryWorkflowStore(w.Slice.Clock), first.StepRuns = new InMemoryWorkflowRunStore(w.Slice.Clock), new JsonObject { ["repo"] = "app", ["prompt"] = "go" });
+        var second = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(second.IsSuccess, second.IsError ? second.Error.Message : null);   // the step's agent can come back, so it is asked
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = resumed.Launch, Item = resumed.Item, Mode = LaunchMode.Resume, Resumes = asked.Launch, State = LaunchState.Failed, Code = SindriErrors.LaunchNoSession.Code, SessionId = null, Ended = null, Sequence = 2 });
+
+        var again = await waker.Handle(Wake(Third, text: Typed), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(2, (await Requests(w)).Count);
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Third, Token)).Value!.State);
+        Assert.Contains("can't go on", again.Value.Note, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -94,5 +219,14 @@ public sealed partial class CardReplyServiceTests
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.DoesNotContain("comes back", told.Value.Note, StringComparison.Ordinal);
         Assert.Contains("kept", told.Value.Note, StringComparison.Ordinal);
+    }
+
+    // the run 'dev@3:1' and the revision its 'build' step's settings are read from
+    private static async Task Recorded(InMemoryWorkflowStore workflows, InMemoryWorkflowRunStore runs, JsonObject config)
+    {
+        var spec = new GraphSpec(1, "Dev", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("build"), "run_agent", Title: null, config)], []);
+        var workflow = WorkflowId.From("WF-" + new string('0', 32));
+        _ = (await workflows.Create(workflow, WorkflowSlug.From("dev"), spec, "human:thor", Token)).Value;
+        _ = (await runs.Insert(new WorkflowRun(WorkflowRunId.From("dev@3:1"), workflow, 1, "{}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null), Token)).Value;
     }
 }
