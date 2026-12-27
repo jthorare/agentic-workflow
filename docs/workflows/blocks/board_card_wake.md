@@ -1,6 +1,6 @@
 # `board_card_wake`
 
-Wakes the agent of a pull request's card when the pull request's checks end red. The step sends the message itself when an agent of the card runs. When none runs, it leaves by `start`, and the next step starts one.
+Wakes the agent of a pull request's card when the pull request's checks end red. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
 
 | Config | Type | Meaning |
 |---|---|---|
@@ -18,8 +18,8 @@ The step leaves by one branch. A branch with no edge ends the run as succeeded.
 
 | Branch | When |
 |---|---|
-| `start` | The card has no open run and no running agent. Connect this branch to the step that starts an agent. |
-| `told` | An agent of the card runs, and the step sent it one line that names the pull request and the commit. |
+| `start` | The card has no open run, and it never had an agent or its conversation is lost. Connect this branch to the step that starts an agent. |
+| `told` | The card's agent gets one line that names the pull request and the commit. The line is kept until the agent takes it. |
 | `skip` | Nobody has to be woken. See the list below. |
 
 The step takes `skip` in these cases:
@@ -39,12 +39,14 @@ The line goes to the run's own agent while it is live. Only when no run's agent 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.
 
 - A run of the card is at a `review` or `root-cause` step. That agent only reads the code, so the step does not tell it to push.
-- A run of the card is between two agents, or it waits for your answer.
+- A run of the card is between two agents.
+- The card's agent is not proven gone, or another session works on the card's item. The line is kept.
+- The card's agent runs and takes no line now. The line is kept.
 - Another open run started from an event of the same pull request.
 
-## When it fails
+## One message per commit
 
-The step fails when an agent of the card runs and its terminal takes no input. It does not start a second agent then. Re-run the workflow when the terminal is free.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. The step never starts a second agent beside one that is not proven gone.
 
 A test run records "would have: wake the agent" and takes `skip`.
 

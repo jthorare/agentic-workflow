@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
@@ -13,11 +13,10 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
-using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>The live waker over the real card gate, the in-memory ledger, views and run rows, with a stand-in for the send. A test records the cards, runs and agents it is about.</summary>
+/// <summary>The live waker over the real card gate, the in-memory ledger, views and run rows, with a stand-in for the card's agent. A test records the cards, runs and agents it is about.</summary>
 internal sealed class BoardWakeRig : IDisposable
 {
     internal const string Pr = "acme/api#42";
@@ -39,9 +38,7 @@ internal sealed class BoardWakeRig : IDisposable
 
     internal CardGateRig Cards { get; }
 
-    internal RecordedReplies Replies { get; } = new();
-
-    internal OneTerminal Terminal { get; } = new();
+    internal FakeLiveAgent Live { get; } = new();
 
     /// <summary>The forge; it doesn't know the pull request until <see cref="OnForge"/>.</summary>
     internal FakePullRequests Forge { get; } = new(["github.com"]);
@@ -65,8 +62,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles()), Replies, slice.Callers,
-                new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), new NoWakes()));
+            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), new NoWakes()));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>
@@ -120,30 +116,18 @@ internal sealed class BoardWakeRig : IDisposable
     }
 
     /// <summary>A live agent of a run's step.</summary>
-    internal Task Agent(WorkflowRunId run, string step) => Launched(run.Value, step);
+    internal Task Agent(WorkflowRunId run, string step)
+    {
+        Live.HasAgent = true;
+        return Launched(run.Value, step);
+    }
 
     /// <summary>A live agent linked to the card, with no run.</summary>
     internal async Task LinkedAgent(BoardCardId card)
     {
+        Live.HasAgent = true;
         await Launched(run: null, step: null);
         _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(A.FirstLaunchId)), Token)).Value;
-    }
-
-    /// <summary>A second live agent with no run, which a person links to the card.</summary>
-    internal async Task PersonsAgent(BoardCardId card)
-    {
-        var launch = LaunchId.From("LCH-" + new string('b', 32));
-        await Launched(run: null, step: null, launch);
-        using var person = Cards.H.Boards.Slice.Callers.Enter(A.Caller().Human().Build());
-        _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch)), Token)).Value;
-    }
-
-    /// <summary>The token of where a message of the card goes now.</summary>
-    internal async Task<string> Destination(BoardCardId card, bool automatic)
-    {
-        var slice = Cards.H.Boards.Slice;
-        var targets = new CardReplyTargets(Cards.H.Boards.Views.Views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles());
-        return (await targets.Resolve(await Cards.H.Detail(card), automatic, Token)).Value.Token;
     }
 
     public void Dispose() => Cards.Gate.Dispose();
@@ -176,27 +160,42 @@ internal sealed class BoardWakeRig : IDisposable
 
     private static GraphNode Skill(string id, string skill) => new(NodeId.From(id), "run_skill", Title: null, new JsonObject { ["skill"] = skill });
 
-    /// <summary>Stands in for the reply path: it keeps what it is asked to send.</summary>
-    internal sealed class RecordedReplies : IService<ReplyToCardRequest, ReplyToCardResponse>
+    /// <summary>Stands in for the card's agent: it keeps what it is told. With none it answers as the live one does for a card that never had one.</summary>
+    internal sealed class FakeLiveAgent : ICardLiveAgent
     {
-        internal List<ReplyToCardRequest> Sent { get; } = [];
+        internal List<NewCardWake> Messages { get; } = [];
 
-        internal string Outcome { get; set; } = "delivered";
+        /// <summary>Whether the card has an agent.</summary>
+        internal bool HasAgent { get; set; }
 
-        public ValueTask<Result<ReplyToCardResponse>> Handle(ReplyToCardRequest request, CancellationToken cancellationToken)
+        /// <summary>What the agent answers instead of taking the message.</summary>
+        internal Error? Refusal { get; set; }
+
+        public ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
         {
-            Sent.Add(request);
-            return ValueTask.FromResult<Result<ReplyToCardResponse>>(new ReplyToCardResponse(BoardReplyId.From(request.Reply), Outcome));
+            if (Refusal is { } refusal)
+            {
+                return ValueTask.FromResult<Result<CardAgentTold>>(refusal);
+            }
+
+            if (!HasAgent)
+            {
+                return ValueTask.FromResult<Result<CardAgentTold>>(SindriErrors.WakeNotBuilt.With("no agent of this card"));
+            }
+
+            Messages.Add(message);
+            var wake = new CardWake(message.Card, message.Request, message.Hash, message.Payload, CardWakeState.Waiting);
+            return ValueTask.FromResult<Result<CardAgentTold>>(new CardAgentTold(wake, Launch: null, Run: null, Node: null, Note: null));
         }
-    }
 
-    /// <summary>A terminal that takes input unless a test says it does not.</summary>
-    internal sealed class OneTerminal : ICardReplyTerminal
-    {
-        internal bool TakesInput { get; set; } = true;
+        public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TakesInput ? TerminalInput.Ready : TerminalInput.Unknown);
+        public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -8,8 +8,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Decides who works on a red pull request (issue 5979), under the lock of its card (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. A pull request without a card,
-/// a hands-off card and a card off its board wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's running agent is told (<see cref="BoardWakeMessenger"/>).
-/// Only a card with no open run and no running agent gets a new one. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
+/// a hands-off card and a card off its board wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's own agent gets the message (<see cref="BoardWakeMessenger"/>).
+/// Only a card with no open run and no agent to go on gets a new one. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="pulls">Reads the pull request.</param>

@@ -757,3 +757,7 @@ Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalI
 Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.CardWakeFence
+const Aw.Sindri.Core.Boards.CardWakeFence.EventSender = "From an event of the card's pull request." -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.FromEvent(string! line) -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.Marked(string! sender, string! line) -> string!

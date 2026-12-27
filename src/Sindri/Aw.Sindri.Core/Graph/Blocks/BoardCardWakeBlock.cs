@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Boards;
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
-/// The 'board_card_wake' block (issue 5979): a red pull request wakes the agent of its card. It leaves by 'told' when the card's running agent got the message, by 'start' when the card has no agent
+/// The 'board_card_wake' block (issue 5979): a red pull request wakes the agent of its card. It leaves by 'told' when the card's own agent gets the message, by 'start' when the card has no agent to go on
 /// and the workflow has to start one, and by 'skip' when nobody has to be woken. A branch with no edge ends the run as succeeded.
 /// While its answer says <see cref="AskAgainField"/>, the workflow parks on a Temporal timer and runs the block again, as it does for 'pr_wait'.
 /// </summary>

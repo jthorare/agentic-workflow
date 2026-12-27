@@ -221,10 +221,10 @@ One node run decides who works on one red pull request; the page is [`board_card
 **Order.** `BoardSettleLookup.FindByPr` finds the card. `IPullRequests.Get` then says whether the commit is still the red head of an open pull request; a pull request it can't read counts as red. The rest runs inside `ICardAutomationGate.Automated`, so a hands-off card is refused before any read and a hands-off write waits.
 
 1. `BoardWakeRuns` reads the run rows. An earlier run of the workflow that acted on the same commit, or a run of the card at a `pr-champion` or `pr_wait` node, ends in `skip`. So does an open run of this workflow that woke an agent for the pull request. Of two runs that both ask, the older one gives way.
-2. `BoardWakeMessenger` asks `CardReplyTargets` whether an agent of the card runs. If one does, it sends one line through `ReplyToCardService`, the path of `sindri board card reply`. The reply id comes from the run id, so a retried node never sends twice.
-3. With no agent and no open run of the card, the node leaves by `start`.
+2. `BoardWakeMessenger` gives one line to `ICardLiveAgent.Tell`, the same path as a wake of the card. It does not call `WakeCardAgentService`, which takes the card's lock a second time. The message has source `pr-event`, the event key `checks:<head sha>` and a request id from the card and the key, so it is kept once. `service:workflow` may resume an ended agent and never starts a card's first one.
+3. With no agent to go on and no open run of the card, the node leaves by `start`. An agent that is not proven gone ends in `skip` and the run asks again.
 
-**Asking again.** A commit fires one event, so `BoardWoken.AskAgain` marks a skip that is only for now: the card's run is at a `review` or `root-cause` node, is between two agents, waits for the owner, or another event run is open. `GraphWorkflow.CardWake` then parks the node on a Temporal timer, as for `pr_wait`, and runs the block again every 5 minutes for 12 hours. Nothing counts as told until an agent was told or started.
+**Asking again.** A commit fires one event, so `BoardWoken.AskAgain` marks a skip that is only for now: the card's run is at a `review` or `root-cause` node, is between two agents, its agent can't take the line yet, or another event run is open. `GraphWorkflow.CardWake` then parks the node on a Temporal timer, as for `pr_wait`, and runs the block again every 5 minutes for 12 hours. Nothing counts as told until an agent was told or started.
 
 **Limit.** The lock ends with the node. The agent a `start` branch launches is a run of the event workflow, so a stage run that starts later does not see it. `event-pr-conflict` and `event-pr-review-comment` do not use the block, so they can start an agent beside this one.
 

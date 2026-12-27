@@ -59,7 +59,15 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal([LaunchMode.Open, LaunchMode.Resume], requests.Select(static r => r.Mode));
         Assert.Equal(asked.Launch, requests[^1].Resumes);
         var kept = Assert.Single((await w.Wakes.Open(_card, Token)).Value, static m => m.Payload.Length > 0);
-        Assert.Equal((Red, requests[^1].Launch.Value, "checks:abc1234"), (kept.Payload, kept.Launch, kept.EventKey));
+        Assert.Equal((Red, "checks:abc1234"), (kept.Payload, kept.EventKey));
+
+        first.Views.Launches.Add(Running(requests[^1]));
+        _ = w.Files.Reporting.Add(requests[^1].Launch);
+        Rest(w, first, requests[^1].Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([Red], w.Terminal.Sent);
+        Assert.Equal(requests[^1].Launch.Value, (await w.Wakes.Find(kept.Request, Token)).Value!.Launch);
     }
 
     [Fact]

@@ -809,7 +809,7 @@ public sealed partial class CardReplyServiceTests
             Live = live;
             Proof = proof;
             Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof, World.Wakes);
+            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes);
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }
