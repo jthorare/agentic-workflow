@@ -39,7 +39,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly Button _type;
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
     private readonly WrapPanel _buttons;
-    private readonly BesideOrUnder _bar;
+    private readonly Border _said = new() { Padding = new(0, 8, 0, 0), VerticalAlignment = VerticalAlignment.Top };
     private readonly Panel _keys = new();
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
     private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
@@ -53,13 +53,15 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         AutomationProperties.SetName(_fit, "Fit to phone");
         _fit.Click += (_, _) => FitTapped();
         // why: the two buttons lie here until a screen takes them to the row of the session's name, which leaves the terminal this room
-        _buttons = new WrapPanel { Children = { _retry, _type, _fit } };
-        _bar = new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, _buttons } };
-        DockPanel.SetDock(_bar, Dock.Top);
+        _buttons = new WrapPanel { Children = { _type, _fit } };
+        (_buttons.Margin, _buttons.HorizontalAlignment) = (new(0, 8, 0, 0), HorizontalAlignment.Right);
+        DockPanel.SetDock(_buttons, Dock.Top);
+        _said.Child = new BesideOrUnder { WrappedEnd = 8, Children = { _status, _retry } };
+        _ = _said.Bind(Border.BackgroundProperty, _said.GetResourceObservable("Brush.Canvas"));
         _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
         _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);
         var layout = new DockPanel { Classes = { "terminal" } };   // the theme centers the words of every button in here
-        layout.Children.Add(_bar);
+        layout.Children.Add(_buttons);
         _keys.Children.Add(_typing.Input.Bar);
         DockPanel.SetDock(_keys, Dock.Bottom);
         layout.Children.Add(_keys);
@@ -69,7 +71,11 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
-        layout.Children.Add(new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } });
+        // why: what is said lies over the terminal's first lines, so that no button and no line of it moves when the words come or go
+        var screen = new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } };
+        Grid.SetRow(screen, 1);
+        Grid.SetRowSpan(_said, 2);
+        layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
         _scroll.Tapped += (_, _) => Keyboard.Open();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
@@ -152,7 +158,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Say(words);
         (_retry.Content, _retry.IsVisible) = ("Retry", retry);
         Bar();
-        _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now, and the message needs the width
+        _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now
+        Bar();
     }
 
     private void GoLive() => _history.GoLive();
@@ -176,6 +183,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         (_retry.IsVisible, _fit.IsVisible, _resizable) = (false, resizable, resizable);
         _type.IsEnabled = _fit.IsEnabled = link is not null;
         _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
+        Grid.SetRowSpan(_said, link is null ? 1 : 2);   // why: that one stays, so it takes a line and hides none
         Say(link is null ? "View only. Type into this one on the computer." : null);
     }
 
@@ -185,7 +193,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Say(LiveEnd.NoAnswer.Words());
         (_retry.Content, _retry.IsVisible) = ("Try again", true);
         Bar();
-        _type.IsVisible = _fit.IsVisible = false;   // as after an end: the words need the width
+        _type.IsVisible = _fit.IsVisible = false;   // as after an end
+        Bar();
     }
 
     private void Off()
@@ -194,6 +203,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _history.Reset();
         _fitted = default;
         _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
+        Grid.SetRowSpan(_said, 2);
     }
 
     private void Marked(bool on)
@@ -248,8 +258,12 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Bar();
     }
 
-    // why: a bar with nothing in it would still keep its distance from the top
-    private void Bar() => _bar.IsVisible = _status.IsVisible || _retry.IsVisible || _buttons.Children.Contains(_type);
+    // why: a row or a strip with nothing in it would still keep its distance from the top
+    private void Bar()
+    {
+        _buttons.IsVisible = _buttons.Children.Contains(_type) && _type.IsVisible;
+        _said.IsVisible = _status.IsVisible || _retry.IsVisible;
+    }
 
     // why: these words take the place of the sentence that the terminal is view only, and that stays true
     private void SayOfHistory(string? words) => Say(words is not null && _typing.Link is null ? "View only. " + words : words);
