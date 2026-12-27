@@ -107,7 +107,7 @@ public sealed class PhoneTerminalKeyRowTests
         row.Offset = new Vector(by > 0 ? row.Extent.Width : 0, 0);
         Dispatcher.UIThread.RunJobs();
         var before = row.Offset.X;
-        // why: this swipe sometimes leaves the row where it was (issue 6860): the failure says what the finger hit and who moved the row
+        // why: a coast after the lift once took the row back (issue 6860): a failure says what the finger hit and who moved the row
         var said = Told(window, row);
         Fingers.Swipe(window, Middle(keys[start], window), new Vector(by, 0));
 
