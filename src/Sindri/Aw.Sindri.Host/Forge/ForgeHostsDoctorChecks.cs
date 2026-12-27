@@ -16,8 +16,32 @@ internal sealed class ForgeHostsDoctorChecks(IApprovedProfile approvals, IRepoOr
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
-        _ = await approvals.Latest(cancellationToken).ConfigureAwait(false);
-        _ = origins;
-        return [];
+        var latest = await approvals.Latest(cancellationToken).ConfigureAwait(false);
+        if (latest.IsError || latest.Value?.Profile is not { Workflow.Forge: { Adapter: { } adapter } forge } profile)
+        {
+            return [];   // the 'profile' and 'forge:credential' rows say a profile that can't be read
+        }
+
+        var hosts = forge.Hosts ?? [];
+        var skipped = new List<(string Name, string Host)>();
+        foreach (var repo in profile.Repos ?? [])
+        {
+            if (origins.Of(repo.Path) is { } origin && !hosts.Contains(origin.Host, StringComparer.OrdinalIgnoreCase))
+            {
+                skipped.Add((repo.Name, origin.Host));
+            }
+        }
+
+        return skipped.Count == 0 ? [] : [Row(adapter, hosts.Count, skipped)];
+    }
+
+    private static DoctorCheck Row(string adapter, int listed, List<(string Name, string Host)> skipped)
+    {
+        string[] missing = [.. skipped.Select(static r => r.Host).Distinct(StringComparer.OrdinalIgnoreCase)];
+        // why: the github adapter refuses a second host (ForgeAdapters), so there "add it" would stop every pull request read
+        var fix = string.Equals(adapter, "github", StringComparison.Ordinal) && listed + missing.Length > 1
+            ? "the github adapter takes one host: set workflow.forge.hosts in profile.yaml to the host of the repos Sindri should read"
+            : $"add {string.Join(", ", missing)} to workflow.forge.hosts in profile.yaml";
+        return new DoctorCheck(Name, CheckState.Warn, $"workflow.forge.hosts does not list the host of {string.Join(", ", skipped.Select(static r => $"{r.Name} ({r.Host})"))}, so Sindri reads no pull requests there", fix);
     }
 }

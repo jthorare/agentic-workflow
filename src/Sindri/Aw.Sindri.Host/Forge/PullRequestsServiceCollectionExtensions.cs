@@ -1,7 +1,6 @@
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Host.Forge;
 
@@ -24,6 +23,5 @@ internal static class PullRequestsServiceCollectionExtensions
             var clock = sp.GetRequiredService<TimeProvider>();
             var connected = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
             return new ForgeDoctorChecks(sp.GetRequiredService<EffectiveForge>(), sp.GetRequiredService<IPullRequests>(), environment, TimeSpan.FromSeconds(5), connected);
-        })
-        .AddScoped<IDoctorChecks>(static sp => new ForgeHostsDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<IRepoOrigins>()));
+        });
 }
