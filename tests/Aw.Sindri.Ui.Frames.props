@@ -33,6 +33,8 @@
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/FrameHost.cs" Link="Shared/FrameHost.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/FrameFile.cs" Link="Shared/FrameFile.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/HeadlessWindows.cs" Link="Shared/HeadlessWindows.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckAttribute.cs" Link="Shared/PlainThreadUiCheckAttribute.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />
   </ItemGroup>
 
   <!-- The API goldens the fake serves (Aw.Sindri.Ui.Testing reads them from the output folder): the same files as Aw.Sindri.Ui.Tests. -->
