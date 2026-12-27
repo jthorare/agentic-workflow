@@ -33577,3 +33577,5 @@ Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.get -> bool
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.init -> void
 Aw.Sindri.Core.Launch.StepPolicy.ResumeHook.get -> bool
 Aw.Sindri.Core.Launch.StepPolicy.ResumeHook.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.init -> void

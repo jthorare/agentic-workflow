@@ -74,7 +74,6 @@ public sealed class AgentStepRebuildTests
 
     [Theory]
     [InlineData("run_skill", "claude-code")]
-    [InlineData("run_agent", "cursor")]
     public async Task What_cant_be_brought_back_says_to_run_the_step_again(string type, string target)
     {
         var (launching, _) = await Setup(type, """{"kind":"manual"}""");
@@ -83,6 +82,19 @@ public sealed class AgentStepRebuildTests
 
         Assert.True(again.IsError);
         Assert.Contains("Run the step again", again.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("cursor")]
+    [InlineData("antigravity")]
+    public async Task A_step_agent_of_another_harness_can_be_brought_back(string target)
+    {
+        var (launching, _) = await Setup("run_agent", """{"kind":"manual"}""");
+
+        var again = await launching.Rebuild(Row(_next, target), _next, _session, Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(target, again.Value.Agent.Value);
     }
 
     [Fact]
@@ -96,6 +108,8 @@ public sealed class AgentStepRebuildTests
         var request = Assert.Single(_launcher.Requests);
         Assert.Equal(RunAgentLaunches.WorktreeFor(NodeRunAddress.Of(origin, _agent), "/work/web"), request.Worktree);
         Assert.Equal("opus", request.Step!.Model);
+        Assert.False(request.ByPerson);
+        Assert.Equal(TimeSpan.FromMinutes(45), request.StepTimeout);
         Assert.Equal([Docs], request.Step.Policy!.ReadOnlyPaths);
     }
 

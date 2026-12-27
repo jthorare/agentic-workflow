@@ -73,21 +73,44 @@ public sealed class ResumeStepSettingsTests
     }
 
     [Fact]
-    public async Task A_resumed_conversation_whose_opening_is_not_known_is_refused()
+    public async Task A_persons_own_agent_resumes_as_before()
+    {
+        await Recorded(LaunchMode.Open, folder: null);
+
+        Assert.True(await Resume(_resume, _step));
+
+        Assert.Empty(_rig.Steps.Asked);
+        Assert.True(Assert.Single(_rig.Launcher.Requests).Attended);
+    }
+
+    [Theory]
+    [InlineData("/work/demo/.claude/worktrees/sindri-open-x", true)]
+    [InlineData(null, true)]
+    [InlineData("/work/demo/.claude/worktrees/wf-dev-1", false)]
+    [InlineData("/work/demo/.claude/worktrees/sindri-ITM-1-2", false)]
+    public async Task A_conversation_whose_opening_is_not_known_is_refused_only_when_it_points_to_a_run(string? folder, bool resumes)
+    {
+        await Recorded(LaunchMode.Resume, folder);
+
+        Assert.Equal(resumes, await Resume(_resume, _step));
+
+        Assert.Empty(_rig.Steps.Asked);
+        Assert.Equal(resumes ? 0 : 1, _rig.Failures.Count);
+    }
+
+    private async Task Recorded(LaunchMode mode, string? folder)
     {
         await _rig.Boot();
         await _rig.Item();
         _ = await _rig.Tick();
-        var resumed = new LaunchStarted(
-            _step, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
-            ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: null);
-        await _rig.Append(EventTypes.LaunchStarted, resumed, "launch.outcome:" + _step.Value, A.FirstItemId);
+        var started = new LaunchStarted(
+            _step, A.FirstItemId, mode, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
+            ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: null)
+        {
+            Folder = folder,
+        };
+        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + _step.Value, A.FirstItemId);
         await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
-
-        Assert.False(await Resume(_resume, _step));
-
-        Assert.Empty(_rig.Launcher.Requests);
-        Assert.Contains("can't tell", Assert.Single(_rig.Failures).Message, StringComparison.Ordinal);
     }
 
     private async Task StepRan()
