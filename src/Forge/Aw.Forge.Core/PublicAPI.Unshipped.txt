@@ -31,7 +31,6 @@ Aw.Forge.Core.Ports.IForge.Parse(string? link) -> Aw.Kernel.Result<Aw.Forge.Core
 Aw.Forge.Core.Ports.IForge.Push(Aw.Forge.Core.Pulls.PushRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PushOutcome>!>
 Aw.Forge.Core.Ports.IForge.React(Aw.Forge.Core.Pulls.ReactionRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.Delivery>!>
 Aw.Forge.Core.Ports.IForge.Reply(Aw.Forge.Core.Pulls.ReplyRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.Delivery>!>
-Aw.Forge.Core.Ports.IForge.ChecksAt(Aw.Forge.Core.Refs.ForgeRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.ChecksSummary!>>
 Aw.Forge.Core.Ports.IForge.RerunChecks(Aw.Forge.Core.Refs.ForgeRef! pull, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Forge.Core.Ports.IForge.Retarget(Aw.Forge.Core.Refs.ForgeRef! pull, string! newBase, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Forge.Core.Ports.IForgeSeed

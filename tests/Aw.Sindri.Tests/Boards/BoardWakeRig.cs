@@ -175,11 +175,7 @@ internal sealed class BoardWakeRig : IDisposable
         _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(A.FirstLaunchId)), Token)).Value;
     }
 
-    public void Dispose()
-    {
-        _base?.Dispose();
-        Cards.Gate.Dispose();
-    }
+    public void Dispose() => Cards.Gate.Dispose();
 
     private Task Launched(string? run, string? step) => Launched(run, step, A.FirstLaunchId);
 

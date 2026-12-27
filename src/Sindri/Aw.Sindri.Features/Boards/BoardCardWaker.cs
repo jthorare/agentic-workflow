@@ -35,13 +35,13 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         }
 
         // why: before the card's lock, which must not wait for the forge
-        var (told, skip, failsToo) = await Read(ask, card.Id, cancellationToken).ConfigureAwait(false);
+        var (told, skip, there) = await Read(ask, card.Id, cancellationToken).ConfigureAwait(false);
         if (skip is not null)
         {
             return skip with { EventKey = told.EventKey };
         }
 
-        var woken = await gate.Automated(card.Id, (row, ct) => Held((told, failsToo), row, ct), cancellationToken).ConfigureAwait(false);
+        var woken = await gate.Automated(card.Id, (row, ct) => Held((told, there), row, ct), cancellationToken).ConfigureAwait(false);
         if (woken.IsError)
         {
             return string.Equals(woken.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
@@ -53,13 +53,13 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
     }
 
     // the ask with what the forge says now, and why nobody is woken when the pull request moved on
-    private async ValueTask<(BoardWakeAsk Ask, BoardWoken? Skip, bool? FailsToo)> Read(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    private async ValueTask<(BoardWakeAsk Ask, BoardWoken? Skip, BaseRed There)> Read(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
         var read = await pulls.Get(PrWaitBlock.LinkOf(ask.Pr), cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             // why: a conflict is told once per head and base, and only the forge says the base; a red commit was said by its event
-            return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, null);
+            return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, default);
         }
 
         var now = ask with { BaseSha = ask.Conflict ? read.Value.BaseSha : ask.BaseSha, HeadSeen = true };
@@ -72,11 +72,11 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
                 _ = await messenger.Drop(ask, card, cancellationToken).ConfigureAwait(false);
             }
 
-            return (now, new BoardWoken(BoardWakeBranch.Skip, card, why), false);
+            return (now, new BoardWoken(BoardWakeBranch.Skip, card, why), default);
         }
 
         // why: read here, before the card's lock
-        return (now, null, ask.Conflict ? false : await mainRed.FailsToo(PrWaitBlock.LinkOf(ask.Pr), read.Value, cancellationToken).ConfigureAwait(false));
+        return (now, null, ask.Conflict ? default : await mainRed.FailsToo(PrWaitBlock.LinkOf(ask.Pr), read.Value, cancellationToken).ConfigureAwait(false));
     }
 
     // why: a forge that still computes whether the pull request merges leaves it a conflict, because its event said so
@@ -89,9 +89,9 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
     private static bool NothingFailed(PullChecks checks, string head) =>
         string.Equals(checks.Sha, head, StringComparison.Ordinal) && (checks.State == PullChecksState.Passing || CheckConclusions.OnlyCancelled(checks.Runs ?? []));
 
-    private async ValueTask<Result<BoardWoken>> Held((BoardWakeAsk Ask, bool? FailsToo) at, BoardCardRow card, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardWoken>> Held((BoardWakeAsk Ask, BaseRed There) at, BoardCardRow card, CancellationToken cancellationToken)
     {
-        var (ask, failsToo) = at;
+        var (ask, there) = at;
         // why: finished work stays finished: only a person writes to the agent of a card in the last column
         var last = await lookup.LastColumn(card, cancellationToken).ConfigureAwait(false);
         if (last.IsError)
@@ -115,7 +115,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return new BoardWoken(BoardWakeBranch.Skip, card.Id, busy.Reason) { AskAgain = busy.AskAgain };
         }
 
-        var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, failsToo, cancellationToken).ConfigureAwait(false);
+        var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, there, cancellationToken).ConfigureAwait(false);
         if (waits.IsError || waits.Value)
         {
             return waits.IsError ? waits.Error : await WaitForBase(ask, card.Id, cancellationToken).ConfigureAwait(false);

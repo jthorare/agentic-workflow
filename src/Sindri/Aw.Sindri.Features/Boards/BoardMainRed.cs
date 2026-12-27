@@ -11,55 +11,40 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// A red pull request whose base branch fails the same checks wakes nobody (issue 6950): the card says so in one line, and the run asks again. Once the base
-/// passes one of them the agent gets the line and the card says that. A first look that does not know the base's checks wakes; a card that waits already goes on
-/// waiting then. After the step's twelve hours the card says that nobody was told.
+/// passes one of them the agent gets the line and the card says that. A base that can't be read wakes on a first look; a card that waits already goes on waiting
+/// then. After the step's twelve hours the card says that nobody was told.
 /// </summary>
-/// <param name="bases">The base tips' checks.</param>
+/// <param name="bases">The base branches' checks.</param>
 /// <param name="store">The ledger, for the card's line.</param>
 /// <param name="runs">When the asking run started.</param>
 /// <param name="clock">Says how long it has asked.</param>
 internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, IWorkflowRunStore runs, TimeProvider clock)
 {
     /// <summary>
-    /// Whether every failed check of the head also fails on the base branch's tip; null when that is not known (no branch, no answer, still running, cancelled).
-    /// The tip is read by the branch's name: the base commit a pull request records does not move with the branch. Only the names are compared.
+    /// Whether every failed check of the head also fails on the base branch, and the commit of the base that says so; null when the branch could not be read.
+    /// The branch is read by its name: the base commit a pull request records does not move with the branch. Only the names are compared.
     /// </summary>
-    internal async ValueTask<bool?> FailsToo(string link, PullView pull, CancellationToken cancellationToken)
+    internal async ValueTask<BaseRed> FailsToo(string link, PullView pull, CancellationToken cancellationToken)
     {
         var failed = Failed(pull.Checks);
         if (failed.Count == 0)
         {
-            return false;
+            return new BaseRed(FailsToo: false, Commit: null);
         }
 
         if (pull.Base is not { Length: > 0 } branch)
         {
-            return null;
+            return new BaseRed(FailsToo: null, Commit: null);
         }
 
         var read = await bases.Of(link, branch, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
-            return null;
+            return new BaseRed(FailsToo: null, Commit: null);
         }
 
-        var there = Failed(read.Value);
-        if (failed.IsSubsetOf(there))
-        {
-            return true;
-        }
-
-        // why: one check that is known not to fail on the base is enough to wake
-        return failed.Any(name => !there.Contains(name) && Ended(read.Value, name)) ? false : null;
-    }
-
-    // true when the base's check of this name ran to its end, or the base ran all its checks and has none of this name
-    private static bool Ended(PullChecks checks, string name)
-    {
-        var named = checks.Runs?.Where(r => string.Equals(r.Name, name, StringComparison.Ordinal)).ToList() ?? [];
-        return named.Count > 0
-            ? named.TrueForAll(static r => r.Conclusion is "success" or "neutral" or "skipped")
-            : checks is { Pending: 0, State: not PullChecksState.None };
+        var commit = BaseBranchChecks.FailsToo(read.Value, failed);
+        return new BaseRed(commit is not null, commit);
     }
 
     /// <summary>Whether the card waits for the base branch with this head.</summary>
@@ -79,8 +64,9 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
     /// Whether the card waits for the base branch now, and writes its line when that changed: it waits, its agent is told after all, or the run gave up. A head is
     /// written once each way.
     /// </summary>
-    internal async ValueTask<Result<bool>> Say(BoardWakeAsk ask, BoardCardId card, bool? failsToo, CancellationToken cancellationToken)
+    internal async ValueTask<Result<bool>> Say(BoardWakeAsk ask, BoardCardId card, BaseRed there, CancellationToken cancellationToken)
     {
+        var failsToo = there.FailsToo;
         var waited = failsToo == true ? Results.Success(value: true) : await Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false);
         if (waited.IsError || !waited.Value)
         {

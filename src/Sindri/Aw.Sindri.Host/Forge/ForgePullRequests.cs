@@ -142,7 +142,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return count.IsError ? PullErrors.From(count.Error) : count.Value;
     }
 
-    public async ValueTask<Result<PullChecks>> ChecksAt(string link, string sha, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
         if (pull.IsError)
@@ -150,8 +150,10 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
             return PullErrors.From(pull.Error);
         }
 
-        var read = await forge.ChecksAt(pull.Value, sha, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? PullErrors.From(read.Error) : Summary(read.Value);
+        var read = await forge.RecentChecks(pull.Value.Repository, branch, cancellationToken).ConfigureAwait(false);
+        return read.IsError
+            ? PullErrors.From(read.Error)
+            : Results.Success<IReadOnlyList<BranchCommitChecks>>([.. read.Value.Select(static c => new BranchCommitChecks(c.Sha, [.. c.Runs.Select(Run)], c.Truncated))]);
     }
 
     public async ValueTask<Result<string>> Self(CancellationToken cancellationToken)
@@ -274,7 +276,9 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
     };
 
     private static PullChecks Summary(ChecksSummary checks) =>
-        new(Checks(checks.State), checks.Sha, checks.Failing, checks.Passed, checks.Pending, checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList());
+        new(Checks(checks.State), checks.Sha, checks.Failing, checks.Passed, checks.Pending, checks.Runs?.Select(Run).ToList());
+
+    private static PullCheckRun Run(CheckRun r) => new(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt);
 
     private static PullChecksState Checks(ChecksState state) => state switch
     {

@@ -153,9 +153,6 @@ internal sealed partial class GitHubForge
         };
     }
 
-    public async ValueTask<Result<ChecksSummary>> ChecksAt(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
-        _api.Guard(pull.Host) is { } refused ? refused : await Checks(pull, sha, cancellationToken).ConfigureAwait(false);
-
     public async ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
         if (_api.Guard(pull.Host) is { } refused)

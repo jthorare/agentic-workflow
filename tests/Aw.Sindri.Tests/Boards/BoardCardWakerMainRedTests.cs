@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -6,19 +7,18 @@ using Aw.Sindri.Testing.Forge;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>A check that the base branch fails too wakes no agent (issue 6950).</summary>
+[Lane(TestLane.Unit)]
 public sealed class BoardCardWakerMainRedTests
 {
     private const string Main = "main";
     private const string OldBase = "ba5e111";
-
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task A_check_the_base_branch_fails_too_wakes_nobody_and_the_card_says_so_and_the_run_asks_again()
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        Red(rig, "build");
+        _ = Red(rig, "build");
         Base(rig, "build", "lint");
 
         var woken = (await rig.Red()).Value;
@@ -35,7 +35,7 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        Red(rig, head.Split(','));
+        _ = Red(rig, head.Split(','));
         Base(rig, onBase.Split(',', StringSplitOptions.RemoveEmptyEntries));
 
         var woken = (await rig.Red()).Value;
@@ -50,12 +50,12 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        Red(rig, "build");
+        _ = Red(rig, "build");
         Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        Base(rig);
+        Branch(rig, Commit("bbb2222", Run("build", "success")), Commit("aaa1111", Run("build", "failure")));
         Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
@@ -68,14 +68,14 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         _ = await rig.Card();
-        Red(rig, "build");
+        _ = Red(rig, "build");
         Base(rig, "build");
         var run = await rig.EventRun();
 
         _ = await rig.Wake(run);
         _ = await rig.Wake(run);
 
-        _ = Assert.Single(rig.Forge.Calls, static c => string.Equals(c, "ChecksAt", StringComparison.Ordinal));
+        _ = Assert.Single(rig.Forge.Calls, static c => string.Equals(c, "RecentChecks", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class BoardCardWakerMainRedTests
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        rig.Forge.CommitChecks[Main] = new PullChecks(PullChecksState.Pending, Main, [], Passed: 0, Pending: 2);
+        Branch(rig, Commit("bbb2222", Run("build", "pending")), Commit("aaa1111", Run("build", "failure")));
         Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
@@ -122,7 +122,7 @@ public sealed class BoardCardWakerMainRedTests
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        Base(rig);
+        Branch(rig, Commit("bbb2222", Run("build", "success")), Commit("aaa1111", Run("build", "failure")));
         Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
@@ -143,6 +143,19 @@ public sealed class BoardCardWakerMainRedTests
         _ = await rig.Wake(run);
 
         Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    [Fact]
+    public async Task The_cards_line_names_the_commit_of_the_base_that_was_read()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Branch(rig, Commit("ccc33334444"), Commit("bbb22223333", Run("build", "failure")));
+
+        _ = await rig.Red();
+
+        Assert.Equal("Main fails the same checks (commit bbb2222), so this waits for main.", (await rig.Cards.Row(card)).AutoMove?.Text);
     }
 
     private static void Later(BoardWakeRig rig) => rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
@@ -175,5 +188,11 @@ public sealed class BoardCardWakerMainRedTests
     }
 
     private static void Base(BoardWakeRig rig, params string[] failing) =>
-        rig.Forge.CommitChecks[Main] = new PullChecks(failing.Length > 0 ? PullChecksState.Failing : PullChecksState.Passing, Main, failing, Passed: 1, Pending: 0);
+        Branch(rig, Commit("aaa1111", [.. failing.Select(static name => Run(name, "failure")), Run("other", "success")]));
+
+    private static void Branch(BoardWakeRig rig, params BranchCommitChecks[] newestFirst) => rig.Forge.BranchChecks[Main] = newestFirst;
+
+    private static BranchCommitChecks Commit(string sha, params PullCheckRun[] runs) => new(sha, runs);
+
+    private static PullCheckRun Run(string name, string conclusion) => new(name, "ci", conclusion, "aaa1111");
 }

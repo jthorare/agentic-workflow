@@ -10636,7 +10636,6 @@ Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, Sy
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Push(Aw.Sindri.Core.Forge.PullPush! push, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullPushOutcome>!>
-Aw.Sindri.Core.Forge.IPullRequests.ChecksAt(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullChecks!>>
 Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Forge.IPullRequests.Update(string! link, string? title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.SindriErrors.NoForge -> Aw.Kernel.ErrorDefinition!
@@ -33794,3 +33793,22 @@ Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Forge.BaseBranchChecks
+Aw.Sindri.Core.Forge.BranchCommitChecks
+Aw.Sindri.Core.Forge.BranchCommitChecks.BranchCommitChecks(string! Sha, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! Runs, bool Truncated = false) -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.<Clone>$() -> Aw.Sindri.Core.Forge.BranchCommitChecks!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! Runs, out bool Truncated) -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Equals(Aw.Sindri.Core.Forge.BranchCommitChecks? other) -> bool
+Aw.Sindri.Core.Forge.BranchCommitChecks.Runs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Runs.init -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Sha.get -> string!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Sha.init -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Truncated.get -> bool
+Aw.Sindri.Core.Forge.BranchCommitChecks.Truncated.init -> void
+Aw.Sindri.Core.Forge.IPullRequests.RecentChecks(string! link, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.BranchCommitChecks!>!>!>
+override Aw.Sindri.Core.Forge.BranchCommitChecks.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.BranchCommitChecks.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.BranchCommitChecks.ToString() -> string!
+static Aw.Sindri.Core.Forge.BaseBranchChecks.FailsToo(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.BranchCommitChecks!>! newestFirst, System.Collections.Generic.IReadOnlySet<string!>! failed) -> string?
+static Aw.Sindri.Core.Forge.BranchCommitChecks.operator !=(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool
+static Aw.Sindri.Core.Forge.BranchCommitChecks.operator ==(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool

@@ -30,8 +30,8 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)
         => Call(pulls => pulls.Push(push, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<PullChecks>> ChecksAt(string link, string sha, CancellationToken cancellationToken)
-        => Call(pulls => pulls.ChecksAt(link, sha, cancellationToken), cancellationToken);
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
+        => Call(pulls => pulls.RecentChecks(link, branch, cancellationToken), cancellationToken);
 
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
         => Call(pulls => pulls.RerunChecks(link, sha, cancellationToken), cancellationToken);
