@@ -31,6 +31,7 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
@@ -111,6 +112,16 @@ internal sealed partial class PhoneView : UserControl
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        }
+    }
+
+    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
+    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
+    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
+    {
+        if (e is { Source: TextBox { ContextFlyout: { } bubble }, NewFocusedElement: not MenuItem })
+        {
+            bubble.Hide();
         }
     }
 
