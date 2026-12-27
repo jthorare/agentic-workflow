@@ -2,14 +2,12 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Reviews.Readiness;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Reads what a press on Merge would merge, for the question the app asks first. It changes nothing.</summary>
-internal sealed class GetCardMergeService(IBoardCards cards, IPullRequests pulls, IReviewReceipts receipts) : IService<GetCardMergeRequest, GetCardMergeResponse>
+internal sealed class GetCardMergeService(IBoardCards cards, CardMergeLook look) : IService<GetCardMergeRequest, GetCardMergeResponse>
 {
     public async ValueTask<Result<GetCardMergeResponse>> Handle(GetCardMergeRequest request, CancellationToken cancellationToken)
     {
@@ -25,7 +23,6 @@ internal sealed class GetCardMergeService(IBoardCards cards, IPullRequests pulls
             return read.IsError ? read.Error : SindriErrors.CardNotFound.With($"No card {card.Value}");
         }
 
-        var look = new CardMergeLook(pulls, receipts);
         var found = await look.Find(detail, head: null, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {

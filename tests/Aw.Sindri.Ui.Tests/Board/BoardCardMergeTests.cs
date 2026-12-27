@@ -45,9 +45,33 @@ public sealed class BoardCardMergeTests
         Assert.Empty(_server.Merged);
     }
 
+    [Fact]
+    public async Task A_pull_request_that_changed_drops_the_old_question()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+        await hub.AskMerge(card, Token);
+        var pr = BoardSamples.Pr(1);
+
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route", pr with { UpdatedAt = pr.UpdatedAt.AddMinutes(1) })], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+
+        Assert.False(card.IsAskingMerge);
+    }
+
+    [Fact]
+    public async Task A_pull_request_without_a_card_has_no_merge_button()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        _server.SeedBoards(BoardSamples.Board([], [BoardSamples.PrOnly(BoardSamples.Pr(2))], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+
+        Assert.False(hub.Columns.SelectMany(static c => c.Cards).Single().ShowMergeButton);
+    }
+
     private async Task<BoardCardViewModel> Card(BoardHubViewModel hub)
     {
-        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route")], [], leftBehind: 0, BoardSamples.Github));
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route", BoardSamples.Pr(1))], [], leftBehind: 0, BoardSamples.Github));
         await hub.Refresh(_url, Token);
         return hub.Columns.SelectMany(static c => c.Cards).Single();
     }

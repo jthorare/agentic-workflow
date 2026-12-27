@@ -6,4 +6,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Review">'APPROVED', 'CHANGES_REQUESTED' or null when there is no review.</param>
 /// <param name="Blocker">Why it can't merge now, or null.</param>
 /// <param name="Checks">How the checks of the head stand.</param>
-public sealed record GetCardMergeResponse(string Pull, string Head, string? Review, string? Blocker, string Checks);
+public sealed record GetCardMergeResponse(string Pull, string Head, string? Review, string? Blocker, string Checks)
+{
+    /// <summary>The base branch the pull request merges into.</summary>
+    public string Base { get; init; } = string.Empty;
+
+    /// <summary>Who approved, for an approval.</summary>
+    public string? Reviewer { get; init; }
+}

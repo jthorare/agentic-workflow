@@ -275,12 +275,32 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map<IReadOnlyList<PullThread>>(p => [.. p.Threads]));
     }
 
+    /// <summary>Gets or sets an error that <see cref="Merge"/> answers when set.</summary>
+    public Error? MergeFailure { get; set; }
+
+    /// <summary>Gets or sets whether the merge behind <see cref="MergeFailure"/> still happens: a lost answer.</summary>
+    public bool MergeLandsAnyway { get; set; }
+
+    /// <summary>Gets or sets an error that <see cref="Get"/> answers from the moment <see cref="Merge"/> is called.</summary>
+    public Error? GetFailureAfterMerge { get; set; }
+
     /// <inheritdoc />
     public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Merge");
         Merges.Add(request);
+        GetFailure = GetFailureAfterMerge ?? GetFailure;
+        if (MergeFailure is { } failure)
+        {
+            if (MergeLandsAnyway)
+            {
+                _ = Locate(request.Link).Map(static p => p.State = PullState.Merged);
+            }
+
+            return ValueTask.FromResult<Result<PullMergeOutcome>>(failure);
+        }
+
         return Done(Locate(request.Link).Map(p =>
         {
             if (MergeStatus is { } forced)

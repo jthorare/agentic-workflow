@@ -6,12 +6,11 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Reviews.Readiness;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Merges a card's pull request at the head the owner saw (issue 6029). Only the owner's own call merges; an agent's never does.</summary>
-internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IReviewReceipts receipts, IApprovedProfile profile, TimeProvider clock)
+internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock, CardMergeLook look)
     : IService<MergeCardRequest, MergeCardResponse>
 {
     public async ValueTask<Result<MergeCardResponse>> Handle(MergeCardRequest request, CancellationToken cancellationToken)
@@ -41,7 +40,6 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return read.IsError ? read.Error : SindriErrors.CardNotFound.With($"No card {card.Value}");
         }
 
-        var look = new CardMergeLook(pulls, receipts);
         var found = await look.Find(detail, head, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {

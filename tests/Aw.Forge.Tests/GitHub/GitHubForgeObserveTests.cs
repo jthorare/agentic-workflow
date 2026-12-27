@@ -33,6 +33,23 @@ public sealed class GitHubForgeObserveTests
     private static ObservationGap Gap(PullObservation observation, ObservationGapKind kind) =>
         Assert.Single(observation.Gaps, g => g.Kind == kind);
 
+    [Fact]
+    public async Task Only_an_approver_the_forge_says_can_write_is_marked_so()
+    {
+        var server = new ObserveServer { Threads = 0 };
+        foreach (var (login, id) in new[] { ("writer", "1"), ("reader", "2"), ("unknown", "3") })
+        {
+            server.Reviews.Add($$$"""{"id":{{{id}}},"state":"APPROVED","commit_id":"abc","body":"","user":{"login":"{{{login}}}","id":{{{id}}},"type":"User"}}""");
+        }
+
+        server.Permissions["writer"] = "write";
+        server.Permissions["reader"] = "read";
+
+        var observation = await Observe(server);
+
+        Assert.Equal([true, false, false], observation.Reviews.Select(static r => r.CanWrite));
+    }
+
     // TP-1
     [Fact]
     public async Task ThreadBeyondFirstPage_reads_every_page_and_finds_the_unresolved_thread_at_130()

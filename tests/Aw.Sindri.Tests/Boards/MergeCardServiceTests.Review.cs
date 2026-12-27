@@ -73,7 +73,7 @@ public sealed partial class MergeCardServiceTests
     {
         var card = await Card(Green(1));
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), _forge, _receipts).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("approved", "Passing", null), (looked.Value.Review, looked.Value.Checks, looked.Value.Blocker));
     }
@@ -82,10 +82,10 @@ public sealed partial class MergeCardServiceTests
 
     private static string Link(int number) => string.Create(CultureInfo.InvariantCulture, $"https://github.com/acme/api/pull/{number}");
 
-    private void Reviewed(int number, FakePull pull, string state, string commit)
+    private void Reviewed(int number, FakePull pull, string state, string commit, bool canWrite = true, bool bot = false)
     {
         pull.ReviewDecision = string.Equals(state, "COMMENTED", StringComparison.Ordinal) ? null : state;
-        Observed(number, pull, [new ObservedPullReview(1, state, commit, new ObservedPullActor(7, "reviewer", IsBot: false, AppId: null), SubmittedAt: null, string.Empty, "digest", Url: null)]);
+        Observed(number, pull, [new ObservedPullReview(1, state, commit, new ObservedPullActor(7, "reviewer", bot, AppId: null), SubmittedAt: null, string.Empty, "digest", Url: null) { CanWrite = canWrite }]);
     }
 
     private void Unreviewed(int number, FakePull pull)
@@ -94,10 +94,10 @@ public sealed partial class MergeCardServiceTests
         Observed(number, pull, []);
     }
 
-    private void Observed(int number, FakePull pull, IReadOnlyList<ObservedPullReview> reviews) =>
+    private void Observed(int number, FakePull pull, IReadOnlyList<ObservedPullReview> reviews, string conclusion = "success") =>
         _forge.Observations[Link(number)] = new ObservedPull(
             new ObservedPullTarget(4242, Link(number), number, "main", Base, Base, pull.HeadSha, Open: true, Draft: false, Mergeable: true),
-            Complete: true, [], [], reviews, [], [], new ObservedPullPolicy(Known: true, []), "obs");
+            Complete: true, [], [], reviews, [], [new ObservedPullCheck("build", IsStatus: false, 1, conclusion)], new ObservedPullPolicy(Known: true, []), "obs");
 
     private sealed class Receipts : IReviewReceipts
     {

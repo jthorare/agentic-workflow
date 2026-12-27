@@ -33699,3 +33699,5 @@ static Aw.Sindri.Core.CardTies.LaunchCard.operator ==(Aw.Sindri.Core.CardTies.La
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReadiness.Reviewed(Aw.Kernel.Result<Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt?>! receipt, Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string? diff) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.init -> void

@@ -304,3 +304,9 @@ Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.get -> string?
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.init -> void
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.get -> string!
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.init -> void
+Aw.Sindri.Features.Boards.MergeCardRequest.Base.get -> string?
+Aw.Sindri.Features.Boards.MergeCardRequest.Base.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.get -> string?
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.init -> void

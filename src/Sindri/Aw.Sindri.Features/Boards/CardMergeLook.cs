@@ -4,13 +4,16 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Reviews.Readiness;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Finds a card's one pull request and says what keeps it from merging.</summary>
 /// <param name="pulls">The forge.</param>
 /// <param name="receipts">The review receipts.</param>
-internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipts)
+/// <param name="views">The boards.</param>
+/// <param name="seats">Where a card's open question shows.</param>
+internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipts, IViewReader views, ICardSeats seats)
 {
     /// <summary>The card's one open pull request; with none open, the one that merged at <paramref name="head"/>.</summary>
     internal async ValueTask<Result<CardMergeTarget>> Find(BoardCardDetail detail, string? head, CancellationToken cancellationToken)
@@ -51,6 +54,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
     /// <summary>The review that lets this head merge ('approved' or 'reviewed'), or why it can't merge now.</summary>
     internal async ValueTask<Result<string?>> Clear(CardMergeTarget pull, CancellationToken cancellationToken)
     {
+        _ = (views, seats);
         if (Blocker(pull.View) is { } blocker)
         {
             return blocker;

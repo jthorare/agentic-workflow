@@ -10,4 +10,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Card">The card, or null.</param>
 /// <param name="Pull">The pull request ('owner/name#42'), or null. One without a card always counts as 'ask'.</param>
 /// <param name="How">'press' (the default) or 'drag'. It counts only on the owner's own call; on any other call it is ignored.</param>
-public sealed record MergeCardRequest(string Head, MergeRequestId RequestId, string? Card = null, string? Pull = null, MergeGesture How = MergeGesture.Press) : ICommand<MergeCardResponse>;
+public sealed record MergeCardRequest(string Head, MergeRequestId RequestId, string? Card = null, string? Pull = null, MergeGesture How = MergeGesture.Press) : ICommand<MergeCardResponse>
+{
+    /// <summary>The base branch of <see cref="Pull"/> as the caller saw it; a moved one is refused.</summary>
+    public string? Base { get; init; }
+}

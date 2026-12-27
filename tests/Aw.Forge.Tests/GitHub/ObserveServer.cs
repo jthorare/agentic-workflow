@@ -67,6 +67,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>The reviews, as JSON objects.</summary>
     internal List<string> Reviews { get; } = [];
 
+    /// <summary>What the permission read answers per login; a login that is not here is not found.</summary>
+    internal Dictionary<string, string> Permissions { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The conversation comments, as JSON objects.</summary>
     internal List<string> Comments { get; } = [];
 
@@ -125,6 +128,7 @@ internal sealed class ObserveServer : HttpMessageHandler
             _ when path.StartsWith(Repo + "/compare/", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Inv($"{{\"merge_base_commit\":{{\"sha\":\"{MergeBase}\"}}}}")),
             _ when path.EndsWith("/check-runs", StringComparison.Ordinal) => Checks(request.RequestUri, page),
             _ when path.EndsWith("/statuses", StringComparison.Ordinal) => List(request.RequestUri, "statuses", Statuses, page),
+            _ when path.EndsWith("/permission", StringComparison.Ordinal) && Permissions.TryGetValue(path.Split('/')[^2], out var held) => Reply(HttpStatusCode.OK, Inv($"{{\"permission\":\"{held}\"}}")),
             _ => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),
         };
     }

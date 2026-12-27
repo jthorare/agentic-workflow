@@ -147,7 +147,7 @@ public sealed partial class MergeCardServiceTests
         pull.Draft = true;
         var card = await Card(pull);
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), _forge, _receipts).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("acme/api#1", Head), (looked.Value.Pull, looked.Value.Head));
         Assert.Contains("draft", looked.Value.Blocker, StringComparison.Ordinal);
@@ -162,10 +162,13 @@ public sealed partial class MergeCardServiceTests
         return pull;
     }
 
-    private async Task<BoardCardId> Card(FakePull? pull = null)
+    private async Task<BoardCardId> Card(FakePull? pull = null, string? boardRepo = "acme/api")
     {
         _rig = await CardGateRig.Start();
-        var upsert = new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("a"), "Card a", PrimaryPr: pull is null ? null : "acme/api#1");
+        var board = BoardId.From("brd-api");
+        await _rig.H.Record(EventTypes.BoardCreated, new BoardCreated(board, "Api", DefaultBoard.Columns, boardRepo), "board.created:brd-api");
+        await _rig.H.Boards.CatchUp();
+        var upsert = new BoardCardUpsert(board, BoardCardIds.Local("a"), "Card a", PrimaryPr: pull is null ? null : "acme/api#1");
         var card = (await _rig.H.Cards().Upsert(upsert, Token)).Value.Card.Id;
         await _rig.H.Boards.CatchUp(); // why: the service reads the card from the views
         return card;
@@ -174,7 +177,7 @@ public sealed partial class MergeCardServiceTests
     private async Task<Result<MergeCardResponse>> Press(BoardCardId card, CallerContextBuilder? caller = null)
     {
         using var entered = _rig.H.Boards.Slice.Callers.Enter((caller ?? A.Caller().Human()).Build());
-        var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, _receipts, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock);
-        return await service.Handle(new MergeCardRequest(Head, MergeRequestId.From("3f2b8a10-5c1e-4d7a-9b61-0a4c2e8f9d11"), card.Value), Token);
+        var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock, Look());
+        return await service.Handle(Shown(card), Token);
     }
 }
