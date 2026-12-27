@@ -7,10 +7,10 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>An empty queue of messages, for reads of a card.</summary>
 internal sealed class NoWakes : ICardWakes
 {
-    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Queued));
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>(Waiting));
 
-    /// <summary>What a read by card finds; an empty queue by default.</summary>
-    public IReadOnlyList<CardWake> Queued { get; set; } = [];
+    /// <summary>The card's open messages; none by default.</summary>
+    public List<CardWake> Waiting { get; } = [];
 
     /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
     public Error? Unreadable { get; init; }
@@ -47,7 +47,7 @@ internal sealed class NoWakes : ICardWakes
     public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken)
     {
         Cancelled.Add(request);
-        return ValueTask.FromResult(Results.Success(Kept!));
+        return ValueTask.FromResult(Results.Success(Kept ?? Waiting.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal))!));
     }
 
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();

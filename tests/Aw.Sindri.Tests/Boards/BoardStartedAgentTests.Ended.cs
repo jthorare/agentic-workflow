@@ -48,7 +48,7 @@ public sealed partial class BoardStartedAgentTests
     {
         const string message = "11111111-1111-4111-8111-111111111111";
         await Stopped(SessionEndReason.Exit);
-        _wakes.Queued = [new CardWake(_card, message, "hash", "go on", state)];
+        _wakes.Waiting.Add(new CardWake(_card, message, "hash", "go on", state));
 
         var card = (await Board()).Cards.Single(c => c.Card.Id == _card);
 
