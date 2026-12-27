@@ -26,6 +26,10 @@ internal static class SessionProblems
 
     internal static SessionProblem Source(string source) => new(source, SindriErrors.SessionSourceFailed.Code, $"The {source} source couldn't be read in the last pass");
 
+    /// <summary>Claude session records that are there and can't be opened: the row names the first file.</summary>
+    internal static SessionProblem Unopened(IReadOnlyList<string> files) => new("claude-records", SindriErrors.SessionSourceFailed.Code,
+        $"Sindri can't open the Claude session record {files[0]}{(files.Count > 1 ? $" and {(files.Count - 1).ToString(CultureInfo.InvariantCulture)} more" : string.Empty)}, so it may miss that session");
+
     /// <summary>A source whose read ran past its share of the pass: listed like a failed source, but slow is not broken, so it is no health problem (#4603).</summary>
     internal static SessionProblem Late(string source) => new(source, SindriErrors.SessionSourceFailed.Code, $"The {source} source was too slow in the last pass") { IsOverrun = true };
 

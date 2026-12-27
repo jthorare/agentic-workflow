@@ -163,6 +163,13 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return ready.IsError ? ready.Error : false;
         }
 
+        // why: such an agent may sit at a question, and the Enter after a message would answer it (issue 6916)
+        var silent = await targets.TerminalOnly(at.Launch, cancellationToken).ConfigureAwait(false);
+        if (silent.IsError || silent.Value)
+        {
+            return silent.IsError ? silent.Error : false;
+        }
+
         var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
         // why: a message with no text typed nothing, so the one behind it goes now
         return sent.IsError ? sent.Error : wake.Payload.Length > 0;
@@ -239,6 +246,11 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
         if (!ports.Files.ReportsTurnEnds(launch))
         {
+            if (!ports.Files.Started(launch))
+            {
+                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
+            }
+
             var now = clock.GetUtcNow();
             return turns.Due(launch, now, now) ? now : null;
         }
@@ -257,7 +269,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
                 ports.Files.SindriTypes(at.Launch, wake.Payload);
             }
 
-            typed = await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false);
+            typed = (await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false)).Sent;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

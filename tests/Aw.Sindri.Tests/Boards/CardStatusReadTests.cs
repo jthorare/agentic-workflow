@@ -40,6 +40,7 @@ public sealed class CardStatusReadTests
     private readonly FakeReviewFacts _facts = new();
     private readonly FakeOpenPrIndex _pulls = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
+    private readonly FakeLaunchFiles _files = new();
     private BoardCardsHarness _h = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -52,7 +53,7 @@ public sealed class CardStatusReadTests
         var composer = new OpenPrBoardComposer(views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot));
         var progress = new CardRunProgressReader(
             new LaunchLiveness(), _runs, _workflows, _h.Boards.Slice.Clock, new QuestionAsks(views, _h.Boards.Slice.Store, _h.Boards.Slice.Events));
-        return new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock), new FakeLaunchFiles(), progress);
+        return new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock), _files, progress);
     }
 
     private InMemoryWorkflowRunStore _runs = null!;
@@ -80,6 +81,10 @@ public sealed class CardStatusReadTests
         [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(session)), 1, 1, state, StateSource.Record, since) { Repo = RepoName.From("agentic-workflow"), Cwd = cwd }],
         [], [], Now));
 
+    private void ObserveLaunch(string session, LaunchId launch) => _snapshot.Publish(new SessionSnapshot(
+        [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(session)), 1, 1, SessionState.Idle, StateSource.Record, Now) { Repo = RepoName.From("agentic-workflow"), LaunchId = launch }],
+        [], [], Now));
+
     private Task Decision() => Fold(EventTypes.HomeRowRaised, new HomeRowRaised(
         HomeRowSamples.Row("need:meta:default/q1") with { Decision = new HomeDecision("meta:default/q1", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: HomeRowId.From("card:" + _card.Value)) }, []));
 
@@ -105,6 +110,35 @@ public sealed class CardStatusReadTests
         {
             await Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(_run, RunWords.Of(status), Error: null, "owner", WorkflowRunMode.Live));
         }
+    }
+
+    // why: a run that waits for its turn has started nothing, so no event tells of it: the card has to read it from the run store
+    private async Task Waits(string id)
+    {
+        var trigger = $$$"""{"kind":"board_binding","payload":{"cardId":"{{{_card.Value}}}"}}""";
+        _ = await _runs.Insert(new WorkflowRun(WorkflowRunId.From(id), _workflow, Revision: 1, trigger, WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, Now, EndedAt: null), Token);
+    }
+
+    [Fact]
+    public async Task A_card_whose_run_waits_for_its_turn_says_so()
+    {
+        await Start();
+        await Waits("build@1:2");
+
+        var status = await OnTheBoard();
+
+        Assert.Equal((CardStatusWord.Waiting, "Waiting for its turn: the workflow is working on another card"), (status!.Word, status.Line));
+        Assert.Equal(status.Line, (await Alone())!.Line);
+    }
+
+    [Fact]
+    public async Task A_working_run_is_shown_before_a_waiting_one()
+    {
+        await Start();
+        await Run(WorkflowRunStatus.Running, "build", NodeRunStatus.Running);
+        await Waits("build@1:2");
+
+        Assert.Equal(CardStatusWord.Running, (await OnTheBoard())!.Word);
     }
 
     private async Task<CardStatus?> OnTheBoard()
@@ -281,6 +315,42 @@ public sealed class CardStatusReadTests
         var status = await OnTheBoard();
 
         Assert.Equal((row, (DateTimeOffset?)began), (row, status!.Since));
+    }
+
+    // what the Stop hook leaves when a turn ends with background work, then each way it can end
+    [Theory]
+    [InlineData("works", CardStatusWord.Running)]
+    [InlineData("work-ended", CardStatusWord.Idle)]
+    [InlineData("agent-ended", CardStatusWord.Idle)]
+    [InlineData("in-a-turn", CardStatusWord.Idle)]
+    [InlineData("no-hooks", CardStatusWord.Idle)]
+    public async Task A_card_says_that_its_agents_background_work_runs_while_it_does(string row, CardStatusWord word)
+    {
+        await Start();
+        await Link("ses-1");
+        var launch = A.FirstLaunchId;
+        var began = Now.AddMinutes(-20);
+        ObserveLaunch("ses-1", launch);
+        if (row != "no-hooks")
+        {
+            _files.EndTurn(launch, began);
+            _files.Wait(launch, began);
+            _files.SetBackgroundRunning(launch, running: row != "work-ended");
+        }
+
+        if (row == "agent-ended")
+        {
+            _snapshot.Publish(new SessionSnapshot([], [], [], Now));
+        }
+
+        if (row == "in-a-turn")
+        {
+            _files.StartTurn(launch);
+        }
+
+        var status = await OnTheBoard();
+
+        Assert.Equal((row, word, word == CardStatusWord.Running ? began : null), (row, status!.Word, status.Since));
     }
 
     [Fact]

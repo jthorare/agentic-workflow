@@ -39,6 +39,19 @@ internal sealed partial class CardAgentResume
         return row.IsError ? row.Error : row.Value is { Live: true } running && old.Proof.Unwritten(running);
     }
 
+    /// <summary>Why nothing is typed into a running agent that has said nothing: it has had no turn yet, or Sindri has not heard from it; null when neither.</summary>
+    internal async ValueTask<Result<string?>> Silent(string launch, CancellationToken cancellationToken)
+    {
+        var turn = await NoTurnYet(launch, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError || turn.Value)
+        {
+            return turn.IsError ? turn.Error : CardWakeSentences.NoTurn;
+        }
+
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success(row.Value is { } running && old.Proof.Unheard(running) ? CardWakeSentences.NotHeard : null);
+    }
+
     internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken);
 
     /// <summary>True when the agent of the launch had a turn, so its conversation is there to go on: one without may sit at Claude Code's trust question.</summary>
@@ -118,6 +131,26 @@ internal sealed partial class CardAgentResume
         return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
     }
 
+    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
+    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                return false;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
+            {
+                return asked.IsError ? asked.Error : false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The linked sessions that no launch names.</summary>
     internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
         links.Where(id => !launches.Any(l => CardSessionLinks.Names(l, [id])));
@@ -130,8 +163,47 @@ internal sealed partial class CardAgentResume
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+        return last.ResumableId is null || !string.IsNullOrEmpty(last.Step.Run)
             ? null
             : new CardConversation(last.Id.Value, last);
+    }
+
+    /// <summary>Whether the ended agent's conversation is a workflow step's, or may be one: a new agent would not have the step's settings.</summary>
+    internal async ValueTask<Result<bool>> OfAStep(LaunchRow last, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        return ResumeChain.OfAStep(last, listed.Value);
+    }
+
+    /// <summary>
+    /// Why the card's newest agent, a workflow step's that ended, can't be brought back at all; null when it can, or the newest is no step's. Its
+    /// message is kept: no agent of the card's own takes its place.
+    /// </summary>
+    internal async ValueTask<Result<(string Launch, string Why)?>> NoWayBack(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var newest = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => l.StartedProcess).MaxBy(static l => l.Sequence);
+        if (newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value))
+        {
+            return Results.Success<(string, string)?>(value: null);
+        }
+
+        var claude = string.Equals(newest.Target.Value, CardAgents.Claude, StringComparison.Ordinal);
+        var why = !claude ? $"This step ran in {newest.Target.Value} and can't come back."
+            : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
+            : null;
+        return why is null
+            ? Results.Success<(string, string)?>(value: null)
+            : Results.Success<(string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent."));
     }
 }

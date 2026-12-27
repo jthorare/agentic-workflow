@@ -21,7 +21,7 @@ internal sealed class CardAgentProof(
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 
     // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261)
-    private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment"];
+    private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment", "claude-records"];
 
     private readonly TimeProvider _clock = clock;
 
@@ -41,6 +41,10 @@ internal sealed class CardAgentProof(
     /// session then stops the old one first (<see cref="CardOldSession"/>).
     /// </summary>
     internal bool Revivable(LaunchRow row) => Over(row) || row is { Live: false, Ended.Reason: SessionEndReason.Idle };
+
+    /// <summary>Whether a running agent has not reported itself for so long that the card says so.</summary>
+    /// <param name="row">The agent's launch.</param>
+    internal bool Unheard(LaunchRow row) => row.Live && Now - row.RequestedAt >= LaunchRules.IdleAfter && files?.Started(row.Id) == false;
 
     /// <summary>True when the agent is gone and left no conversation, so a resume would find none.</summary>
     /// <param name="row">The agent's launch.</param>
@@ -87,7 +91,9 @@ internal sealed class CardAgentProof(
     internal static bool Is(ObservedSession session, LaunchRow row) =>
         session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
-    private static bool Hides(SessionProblem problem) =>
+    /// <summary>Whether a problem of a pass can hide a session: the pass then lists too few, so a session it doesn't list may still be there.</summary>
+    /// <param name="problem">The problem.</param>
+    internal static bool Hides(SessionProblem problem) =>
         string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal)
         // why: a pass that overran published the list before it, or an empty one when there was none
         || (string.Equals(problem.Source, "collector", StringComparison.Ordinal) && string.Equals(problem.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal));

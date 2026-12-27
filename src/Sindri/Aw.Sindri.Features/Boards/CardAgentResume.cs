@@ -21,17 +21,23 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
 {
-    private const string Agent = "claude-code";
-
     /// <summary>The card's last agent when none runs: gone and able to go on, or not proven gone; null when there is nothing to continue.</summary>
-    internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken)
+    internal ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken) => Find(card, besideForeign: false, cancellationToken);
+
+    /// <summary>
+    /// As <see cref="Find(BoardCardDetail, CancellationToken)"/>. With <paramref name="besideForeign"/> a linked session that Sindri did not start does not hide the card's
+    /// conversation: an event's line would else leave by 'start', and a new agent that knows nothing would run beside that session (issue 6003).
+    /// </summary>
+    internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, bool besideForeign, CancellationToken cancellationToken)
     {
-        var own = await FindOwn(card, cancellationToken).ConfigureAwait(false);
-        return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, cancellationToken).ConfigureAwait(false);
+        var own = await FindOwn(card, besideForeign, cancellationToken).ConfigureAwait(false);
+        return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, besideForeign, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>As <see cref="Find"/>, but never a workflow step's agent: a column's line is only for the card's own (issue 6782).</summary>
-    internal async ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, CancellationToken cancellationToken)
+    /// <summary>As <see cref="Find(BoardCardDetail, CancellationToken)"/>, but never a workflow step's agent: a column's line is only for the card's own (issue 6782).</summary>
+    internal ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, CancellationToken cancellationToken) => FindOwn(card, besideForeign: false, cancellationToken);
+
+    private async ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, bool besideForeign, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
@@ -40,12 +46,13 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        return await Own(card, listed.Value, runs.Value, cancellationToken).ConfigureAwait(false);
+        return await Own(card, listed.Value, (runs.Value, besideForeign), cancellationToken).ConfigureAwait(false);
     }
 
     // the agent the card links itself, never a workflow step's
-    private async ValueTask<Result<CardConversation?>> Own(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardConversation?>> Own(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (CardRunLookup Runs, bool BesideForeign) at, CancellationToken cancellationToken)
     {
+        var (runs, besideForeign) = at;
         // why: a run that is open may start its next step at any moment; what waits beside it goes to the card's Mate, which is not built
         if (runs.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
         {
@@ -60,6 +67,11 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         }
 
         // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
+        if (besideForeign)
+        {
+            return Results.Success(Proven(last, old.Proof));
+        }
+
         var halfway = await Halfway(card.Card.Id, last, cancellationToken).ConfigureAwait(false);
         var ours = halfway.IsError ? halfway.Error : await AllAsked(Foreign(launches, links).Where(id => !halfway.Value.Contains(id)), cancellationToken).ConfigureAwait(false);
         return ours.IsError ? ours.Error : Results.Success(ours.Value ? Proven(last, old.Proof) : null);
@@ -94,26 +106,6 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
                 return names;
             }
         }
-    }
-
-    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
-    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
-    {
-        foreach (var link in links)
-        {
-            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
-            {
-                return false;
-            }
-
-            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || asked.Value is null)
-            {
-                return asked.IsError ? asked.Error : false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>
@@ -210,7 +202,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     }
 
     /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText, bool ForMessage) next, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -230,7 +222,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     }
 
     // why: in the launcher's turn, so nothing starts between the look at the item's sessions and the request
-    private async ValueTask<Result<Unit>> Ask(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Ask(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText, bool ForMessage) next, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var launch = next.Id;
         var free = await Free(last, next.HasText, cancellationToken).ConfigureAwait(false);
@@ -258,7 +250,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             return known.Error;
         }
 
-        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, CardKnown = known.Value, NoViewer = true };   // the card shows the terminal itself
+        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, CardKnown = known.Value, NoViewer = true, ForMessage = next.ForMessage };   // the card shows the terminal itself
         var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {

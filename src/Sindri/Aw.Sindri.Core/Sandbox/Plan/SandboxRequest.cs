@@ -69,6 +69,12 @@ public sealed record SandboxRequest(
     /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Nothing sets it yet, so an ask stays scrubbed.</summary>
     public bool GithubPushApproved { get; init; }
 
+    /// <summary>True when a person brought a Step's agent back: everything is the Step's, but its wall time is that of a session a person opened.</summary>
+    public bool ByPerson { get; init; }
+
+    /// <summary>True when a step's wall time still holds although the session is a person's.</summary>
+    public bool KeepsStepTime { get; init; }
+
     /// <summary>The host groups a graph node adds (<see cref="AgentTask.HostGroups"/>): 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>
     public IReadOnlyList<string>? AddGroups { get; init; }
 

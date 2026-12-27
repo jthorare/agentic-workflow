@@ -60,8 +60,12 @@ internal static partial class CardStartFailure
             .FirstOrDefault();
 
         // why: a workflow step's launch is not the card's start: it only clears an older reason
-        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) } } : seat;
+        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) }, Waiting = Columns(seat.Waiting) } : seat;
     }
+
+    // why: a column does not ask again after a failed start, so its waiting line says how to send it
+    private static IReadOnlyList<CardWaitingMessage> Columns(IReadOnlyList<CardWaitingMessage> waiting) =>
+        [.. waiting.Select(static w => string.Equals(w.Source, CardColumnLines.Source, StringComparison.Ordinal) ? w with { Note = "The column does not try again by itself. Move the card out of the column and back." } : w)];
 
     // why: 'First' is what to do before a press helps: null when pressing again is enough, a whole sentence when it ends with a full stop
     private static (string Code, string What, string? First)? Why(LaunchRow launch, ITextScrubber scrubber)
@@ -129,14 +133,9 @@ internal static partial class CardStartFailure
     // one code, several causes: the launch's message tells them apart
     private static (string What, string? First) Slow(string message, string code, string reason)
     {
-        if (Has(message, "tmux is not installed") || Has(message, "tmux not-installed"))
+        if (TmuxProblem.In(message, OperatingSystem.IsMacOS()) is { } tmux)
         {
-            return ("tmux is not installed, or did not run.", "Install tmux");
-        }
-
-        if (Has(message, "tmux too-old"))
-        {
-            return ("tmux is too old. Sindri needs tmux 3.2 or newer.", "Update tmux");
+            return (tmux.What, tmux.Fix);
         }
 
         if (Has(message, "tmux did not start the session within"))

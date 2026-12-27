@@ -110,6 +110,7 @@ public sealed partial class CardReplyServiceTests
 
     [Theory]
     [InlineData("tmux", CardWaits.Unknown)]   // the source that would have shown it was not read
+    [InlineData("claude-records", CardWaits.Unknown)]   // a Claude process without a terminal is listed only with its record
     [InlineData("launcher.json", null)]   // a problem that lasts and hides no session
     [InlineData(null, null)]
     public async Task An_agent_that_is_not_live_is_gone_only_when_the_scan_could_have_shown_it(string? source, string? waits)

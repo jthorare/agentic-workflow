@@ -369,6 +369,16 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
 
 A resume of a Claude Code session by a person (the Resume button, or a wake of a card) gets `--settings` with the turn hooks and no permission rule. Its `SessionStart` hook for `resume` marks the session as waiting at its prompt, so a message that waits for the card goes in then. The session is the person's own: the idle sweep never ends or nudges it. A card's first agent gets the same turn hooks, and the idle sweep leaves every launch outside a Step and a workflow run alone.
 
+## Marks of another session
+
+A card's agent starts with a clean environment (issue 6944). `serve` takes the marks of a running session out of its own
+environment when it starts. The launch script also unsets them, because a tmux server that already runs keeps its old
+environment. The list is in `SessionMarks` (`Aw.Sindri.Core`).
+
+A setting that a person exports stays, for example `CLAUDE_CONFIG_DIR`, `ANTHROPIC_*` or `CLAUDE_CODE_USE_BEDROCK`. A
+person may also export a few of the listed names. Sindri drops those only beside `CLAUDECODE`. The launch's own values
+come after, so the launch's own value wins.
+
 ## A launched Step's environment and pushes
 
 A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) pushes with the owner's own GitHub login: no approval and no profile `allowPush` is needed
@@ -415,6 +425,8 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   would block an open now.
 - **Doctor** prints `launcher` (viewer and config problems), `launcher:agents` (each entry's resolved bin, the Steps that would park) and
   `launcher:adoption` (opens of the last 30 days by viewer and agent).
+  When tmux can't run an agent, it also prints `launcher:tmux`. The words come from `TmuxProblem`, which a failed start, the card and the New agent form use too:
+  tmux is missing, too old, does not run, or did not answer in time.
 - **The old `profile approve` preview** (gone with the approval step, #2258) showed, for each added or changed `agents.<id>.stepArgvHash`, the entry on this box that has the hash, or "no entry on this box
   has the hash" (L-16).
 

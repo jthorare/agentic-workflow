@@ -102,6 +102,23 @@ public sealed class BoardCardReplyStatusTests
         Assert.Equal("second, in full", hub.ReplyDraft);
     }
 
+    // why: a column's skill that didn't run must not look like it ran
+    [Fact]
+    public async Task A_columns_skill_that_waits_shows_as_the_columns()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", CanWait: true, Target: "tok-w",
+                Waiting: [new CardReplyWaitingView("id-1", "Waiting to send.", "/prChampion 12", "column")]),
+        };
+
+        await hub.LoadReplies(Token);
+
+        var row = Assert.Single(hub.WaitingReplies);
+        Assert.Equal(("The column: /prChampion 12", "Waiting to send."), (row.Line, row.Note));
+    }
+
     // The answer of a card whose agent ended and can't come back (issue 6694): nothing can be sent, and what waits is still there to take back.
     [Fact]
     public async Task A_waiting_reply_shows_and_is_taken_back_when_no_agent_runs()

@@ -23,6 +23,10 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ReadPulls { get; init; }
 
+    /// <summary>One line while Sindri does not look for pull requests from the branches of the board's repo because the forge does not list its host: the repo, the host and what to change. Left out otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PullsSkipped { get; init; }
+
     /// <summary>The cards cleanup took off this board once their work was finished, newest first, each reopenable; left out when empty. A read sends the first ones only.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardCardRow>? Finished { get; init; }

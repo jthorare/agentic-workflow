@@ -692,6 +692,12 @@ public sealed partial class CardReplyServiceTests
 
         public NeverCards Cards { get; }
 
+        /// <summary>The runs a resume reads a step's settings from.</summary>
+        public InMemoryWorkflowRunStore? StepRuns { get; set; }
+
+        /// <summary>The revisions of those runs.</summary>
+        public InMemoryWorkflowStore? StepWorkflows { get; set; }
+
         public FakeStartChecks Checks { get; } = new();
 
         /// <summary>The outputs the card's skills reported.</summary>
@@ -730,7 +736,7 @@ public sealed partial class CardReplyServiceTests
         public InMemoryWorkflowRunStore WorkflowRuns { get; private set; } = null!;
 
         /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
-        public CardWakeTurns? Turns { get; private set; }
+        public CardWakeTurns? Turns { get; set; }
 
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
@@ -756,12 +762,12 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
-        public ColumnSkills Columns()
+        public ColumnSkills Columns(ICardLiveAgent? live = null)
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
             var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
-            return new ColumnSkills(Cards, Gate, World.Wakes, waker.Live, waker.Lines, line);
+            return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
         public void Move(string column)
@@ -790,9 +796,9 @@ public sealed partial class CardReplyServiceTests
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
-            var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
+            var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
@@ -802,11 +808,11 @@ public sealed partial class CardReplyServiceTests
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock));
+            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look);
@@ -814,7 +820,7 @@ public sealed partial class CardReplyServiceTests
             Live = live;
             Proof = proof;
             Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof, World.Wakes);
+            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes);
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }
@@ -833,6 +839,27 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal([(LaunchMode.Open, true), (LaunchMode.Resume, true)], (await Requests(w)).Select(static r => (r.Mode, r.NoViewer)));
         Assert.All(await Requests(w), static r => Assert.True(r.CardKnown));
+    }
+
+    // why: a step's time limit holds for an agent that comes back to take a message, and not for one a person asked back with Resume
+    [Theory]
+    [InlineData("owner", "", false)]   // the card's Resume press
+    [InlineData("owner", "second words", true)]
+    [InlineData("mate", "", true)]     // an agent session presses nothing
+    public async Task A_resume_says_whether_it_is_for_a_message(string source, string text, bool forMessage)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+
+        _ = await waker.Handle(Wake(Second, source, text), Token);
+
+        var resumed = Assert.Single(await Requests(w), static r => r.Mode == LaunchMode.Resume);
+        Assert.Equal(forMessage, resumed.ForMessage);
     }
 
     private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs

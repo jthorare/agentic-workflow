@@ -1,11 +1,12 @@
 # `board_card_wake`
 
-Wakes the agent of a pull request's card when the pull request's checks end red. The step sends the message itself when an agent of the card runs. When none runs, it leaves by `start`, and the next step starts one.
+Wakes the agent of a pull request's card when the pull request's checks end red, or when it conflicts with its base branch. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
 
 | Config | Type | Meaning |
 |---|---|---|
 | `pr` | text | The pull request, as `owner/repo#number`, or references that give one: `"{{checks.repo}}#{{checks.number}}"`. |
 | `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. |
+| `event` | text, optional | `checks` (the default) or `conflict`. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -13,24 +14,27 @@ Wakes the agent of a pull request's card when the pull request's checks end red.
 | `cardId` | string | The pull request's card. Empty when no card holds the pull request. |
 | `reason` | string | Why the step took this branch. |
 | `askAgain` | boolean | True when the step still had nobody to wake after 12 hours. |
+| `eventKey` | string | The key of the message asked about. |
 
 The step leaves by one branch. A branch with no edge ends the run as succeeded.
 
 | Branch | When |
 |---|---|
-| `start` | The card has no open run and no running agent. Connect this branch to the step that starts an agent. |
-| `told` | An agent of the card runs, and the step sent it one line that names the pull request and the commit. |
+| `start` | The card has no open run, and it never had an agent or its conversation is lost. Connect this branch to the step that starts an agent. |
+| `told` | The card's agent gets one line that names the pull request and the commit. The line is kept until the agent takes it. For a red check it also says: if the base branch fails the same check, don't fix it here, say so on the card. |
 | `skip` | Nobody has to be woken. See the list below. |
 
 The step takes `skip` in these cases:
 
 - No card holds the pull request as its primary pull request. A person's own pull request never starts an agent.
-- The card is hands-off, archived or removed from its board.
-- The pull request closed or merged, its head moved to another commit, or its checks pass now.
-- A run of the card is at a `pr-champion` step or a `pr_wait` step, so it works on the checks already.
+- The card is hands-off, archived or removed from its board, or it is in the board's last column.
+- The pull request closed or merged, its head moved to another commit, or its checks pass now or were only cancelled.
+- A run of the card is at a `pr-champion` step, so it works on the pull request already.
+- A run of the card is at a `pr_wait` step, and the checks are red. That run works on them already.
 - An open run of this workflow already woke an agent for the pull request.
 - A newer run of this workflow asks for the same pull request.
 - An earlier run of this workflow took `start` or `told` for the same commit.
+- The card's agent can't come back by itself: its repo is not in the settings, or its step set limits. The line is kept, and the step gives the reason.
 
 The line goes to the run's own agent while it is live. Only when no run's agent is live does it go to an agent that a person linked to the card.
 
@@ -39,12 +43,17 @@ The line goes to the run's own agent while it is live. Only when no run's agent 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.
 
 - A run of the card is at a `review` or `root-cause` step. That agent only reads the code, so the step does not tell it to push.
-- A run of the card is between two agents, or it waits for your answer.
-- Another open run started from an event of the same pull request.
+- The checks are red, and every failed one also fails on the base branch. The card says so in one line, with the commit of the base branch that says it. For each check the newest finished run on the branch's newest 20 commits counts, so a commit with no run of it is passed over. Only the newest run of a name and app on a commit counts. The names alone are compared, so a check that fails on the head for its own reason is held too while the base's check of that name is red. A check with no finished run there wakes, and so does a commit with more checks than were read. A base branch that can't be read wakes on a first look. A card that waits already goes on waiting then. When the base passes it, the agent gets the line, also though the head's checks did not run again. The base branch is read at most once in five minutes, so a newer result there is seen after that long at the latest. After 12 hours the card says that nobody was told for the commit.
+- A conflict while a run of the card is at a `pr_wait` step. That wait doesn't end on a conflict.
+- A run of the card is between two agents, or it waits for your answer and no agent runs. The line is kept.
+- The card's agent is not proven gone, or another session works on the card's item. The line is kept.
+- The card's agent runs and takes no line now. The line is kept.
+- The card's queue is full, or an earlier message is uncertain. Nothing is kept until the queue takes the line again.
+- Another open run started from an event of the same pull request. Of two workflows that use this step, the older run goes first.
 
-## When it fails
+## One message per commit
 
-The step fails when an agent of the card runs and its terminal takes no input. It does not start a second agent then. Re-run the workflow when the terminal is free.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, so a conflict with a newer base is told again. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
 
 A test run records "would have: wake the agent" and takes `skip`.
 

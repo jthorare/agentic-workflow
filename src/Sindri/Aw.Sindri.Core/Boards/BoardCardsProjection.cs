@@ -78,7 +78,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
                 (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,
-                (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
+                (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), Agent = Field(p.Agent, c.Agent), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
                 (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff, Reason = p.Reason })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
@@ -136,7 +136,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var p = payload.Value;
-        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column) is not { } text)
+        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not { } text)
         {
             return Unit.Value;
         }

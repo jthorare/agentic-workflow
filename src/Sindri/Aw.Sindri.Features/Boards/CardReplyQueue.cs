@@ -31,9 +31,23 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         }
 
         var accepts = ask.Request.Accepts?.Contains("queued", StringComparer.Ordinal) == true;
+        return targets.Started(ask.Launch)
+            ? await ForTurn(detail, ask, (open.Value, accepts), cancellationToken).ConfigureAwait(false)
+            : await Unheard(detail, ask, accepts, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the message waits for the agent's first report; a sender that can't keep it is told why
+    private async ValueTask<Result<CardReplyQueued>> Unheard(BoardCardDetail detail, CardReplyAsk ask, bool accepts, CancellationToken cancellationToken) =>
+        accepts ? await Add(detail, ask, cancellationToken).ConfigureAwait(false) : SindriErrors.InvalidInput.With(CardWakeSentences.NotHeard);
+
+    // a started agent: the message waits for the end of its turn, or goes now
+    private async ValueTask<Result<CardReplyQueued>> ForTurn(BoardCardDetail detail, CardReplyAsk ask, (IReadOnlyList<CardWake> Open, bool Accepts) sender,
+        CancellationToken cancellationToken)
+    {
+        var (open, accepts) = sender;
         var reports = files.ReportsTurnEnds(ask.Launch);
         var now = Now(accepts, reports);
-        var ahead = await Ahead(open.Value, ask.Launch, cancellationToken).ConfigureAwait(false);
+        var ahead = await Ahead(open, ask.Launch, cancellationToken).ConfigureAwait(false);
         if (ahead.IsError)
         {
             return ahead.Error;

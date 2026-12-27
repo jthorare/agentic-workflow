@@ -20,10 +20,10 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
     internal async ValueTask<Result<string?>> Why(BoardCardDetail card, string? live, CancellationToken cancellationToken)
     {
         // why: the seat of an ended agent names its launch too
-        var silent = live is null ? Results.Success(value: false) : await resume.NoTurnYet(live, cancellationToken).ConfigureAwait(false);
-        if (silent.IsError || silent.Value)
+        var silent = live is null ? Results.Success<string?>(value: null) : await resume.Silent(live, cancellationToken).ConfigureAwait(false);
+        if (silent.IsError || silent.Value is not null)
         {
-            return silent.IsError ? silent.Error : CardWakeSentences.NoTurn;
+            return silent;
         }
 
         var found = gate is null ? Results.Success<CardConversation?>(value: null) : await resume.Find(card, cancellationToken).ConfigureAwait(false);
@@ -39,6 +39,11 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
         if (next.IsError || next.Value.Asked)
         {
             return Unheld(next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : null);
+        }
+
+        if (!CardAgents.ComesBackUnasked(gone.Target.Value))
+        {
+            return CardAgents.OnlyByPress(gone.Target.Value).Note;
         }
 
         var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(gone, cancellationToken).ConfigureAwait(false);
