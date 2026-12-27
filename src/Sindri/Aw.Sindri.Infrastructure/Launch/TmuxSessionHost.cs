@@ -62,7 +62,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         }
         catch (Win32Exception)
         {
-            return SindriErrors.LaunchTimedOut.With("tmux is not installed");
+            return SindriErrors.LaunchTimedOut.With(TmuxProblem.Of(TmuxProblem.NotInstalled, OperatingSystem.IsMacOS()).Text);
         }
     }
 
@@ -168,22 +168,22 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
             {
                 return banner.ExitCode == 0 && banner.Output.Contains("tmux", StringComparison.Ordinal)
                     ? new HostFacts(HostKind.Tmux, Present: true, banner.Output.Replace("tmux", "", StringComparison.Ordinal).Trim(), Problem: null)   // a development build ('master')
-                    : new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+                    : new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.Broken);
             }
 
             var (major, minor) = (int.Parse(match.Groups["major"].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups["minor"].Value, CultureInfo.InvariantCulture));
             var version = string.Create(CultureInfo.InvariantCulture, $"{major}.{minor}");
             return (major, minor).CompareTo(_minimum) >= 0
                 ? new HostFacts(HostKind.Tmux, Present: true, version, Problem: null)
-                : new HostFacts(HostKind.Tmux, Present: false, version, "too-old");
+                : new HostFacts(HostKind.Tmux, Present: false, version, TmuxProblem.TooOld);
         }
         catch (Win32Exception)
         {
-            return new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+            return new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NotInstalled);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+            return new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NoAnswer);
         }
     }
 
@@ -192,7 +192,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         var facts = await Probe(cancellationToken).ConfigureAwait(false);
         return facts.Present
             ? null
-            : SindriErrors.LaunchTimedOut.With($"The session host is not usable here: tmux {facts.Problem}" + (facts.Version is null ? "" : $" ({facts.Version}; 3.2 or newer is needed)"));
+            : SindriErrors.LaunchTimedOut.With(TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS()).Text);
     }
 
     [GeneratedRegex(@"(?<major>\d+)\.(?<minor>\d+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
