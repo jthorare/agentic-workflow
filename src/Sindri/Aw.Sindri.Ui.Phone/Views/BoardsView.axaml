@@ -52,7 +52,8 @@
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
-  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
+  <!-- The gap keeps the list's scroll bar off the card beside it. -->
+  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
   <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
     <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
   </Panel>

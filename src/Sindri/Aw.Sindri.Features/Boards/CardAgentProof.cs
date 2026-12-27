@@ -72,9 +72,13 @@ internal sealed class CardAgentProof(
         row.Attach is { Count: > 0 } attach && !attach.Any(static a => a.StartsWith("t3code:", StringComparison.Ordinal));
 
     private bool NotScanned(LaunchRow row, DateTimeOffset since) =>
-        snapshot?.Current is { } pass && pass.ObservedAt >= since && !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));
+        snapshot?.Current is { } pass && pass.ObservedAt >= since && Missing(pass, row);
 
-    private static bool Is(ObservedSession session, LaunchRow row) =>
+    /// <summary>Whether a pass shows that the launch has no session: it read everything that could show one, and none does.</summary>
+    internal static bool Missing(SessionSnapshot pass, LaunchRow row) => !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));
+
+    /// <summary>Whether a session is the launch's.</summary>
+    internal static bool Is(ObservedSession session, LaunchRow row) =>
         session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
     private static bool Hides(SessionProblem problem) =>

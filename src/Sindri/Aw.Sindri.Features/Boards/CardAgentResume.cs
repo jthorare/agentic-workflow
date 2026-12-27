@@ -52,7 +52,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         }
 
         var links = CardSessionLinks.Of(card);
-        var last = Last(launches, links);
+        var last = Last(launches, links, old.Proof);
         if (last is null || !string.IsNullOrEmpty(last.Step.Run))
         {
             return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started, or a workflow step's
@@ -95,9 +95,15 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         }
     }
 
-    /// <summary>The newest launch of the card's linked conversations that started an agent.</summary>
-    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
-        CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+    /// <summary>
+    /// The launch of the card's linked conversations that a resume would be about: a step's agent that is not proven gone, else the newest of the card's
+    /// own, else the newest. A step's agent is not the card's own: once it is gone, the card's own conversation goes on (issue 6086).
+    /// </summary>
+    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links, CardAgentProof proof)
+    {
+        var started = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
+        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
+    }
 
     /// <summary>The linked sessions that no launch names.</summary>
     internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
@@ -146,7 +152,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             // why: the next try would end the same way, so the card gets a new agent instead
             if (RefusedForGood(refused))
             {
-                return Asked(launch, refused)!.Value.Error;   // why: refused for good is a failed row, which Asked answers with the error
+                return Asked(launch, refused)!.Error;   // why: refused for good is a failed row, which Asked answers with the error
             }
         }
     }
@@ -275,7 +281,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     /// <summary>The card's last agent: not proven gone, gone and able to go on, or null when it can't.</summary>
     internal static CardConversation? Proven(LaunchRow last, CardAgentProof proof)
     {
-        if (!old.Proof.Over(last))
+        if (!proof.Over(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

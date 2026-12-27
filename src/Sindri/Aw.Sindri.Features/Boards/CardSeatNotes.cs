@@ -2,13 +2,15 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Why a message on a card waits, for the card's seat.</summary>
 internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null)
 {
-    internal ITextScrubber Scrubber => scrubber;
+    internal ValueTask<Result<CardAgentSeat>> Failure(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
+        CardStartFailure.Tell(views, scrubber, card, seat, cancellationToken);
 
     // why: what holds the resume back comes first; a message written for another agent says so before 'no turn yet'
     internal static string? Note(string? why, string? trust, string? stays) =>

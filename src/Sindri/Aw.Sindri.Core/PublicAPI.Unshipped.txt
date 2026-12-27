@@ -33560,6 +33560,24 @@ static Aw.Sindri.Core.Forge.CheckExcerpt.operator !=(Aw.Sindri.Core.Forge.CheckE
 static Aw.Sindri.Core.Forge.CheckExcerpt.operator ==(Aw.Sindri.Core.Forge.CheckExcerpt? left, Aw.Sindri.Core.Forge.CheckExcerpt? right) -> bool
 Aw.Sindri.Core.Forge.CheckExcerpt.<Clone>$() -> Aw.Sindri.Core.Forge.CheckExcerpt!
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.ConversationOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Events.BoardCardAgentStopped
+Aw.Sindri.Core.Events.BoardCardAgentStopped.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardAgentStopped!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.BoardCardAgentStopped(Aw.Sindri.Core.Ids.BoardCardId Card, string! Launch, string! Run) -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Launch, out string! Run) -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Equals(Aw.Sindri.Core.Events.BoardCardAgentStopped? other) -> bool
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Launch.get -> string!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Launch.init -> void
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Run.get -> string!
+Aw.Sindri.Core.Events.BoardCardAgentStopped.Run.init -> void
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardAgentStopped.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator !=(Aw.Sindri.Core.Events.BoardCardAgentStopped? left, Aw.Sindri.Core.Events.BoardCardAgentStopped? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardAgentStopped.operator ==(Aw.Sindri.Core.Events.BoardCardAgentStopped? left, Aw.Sindri.Core.Events.BoardCardAgentStopped? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.BoardCardAgentStopped = "board.card.agent.stopped" -> string!
+Aw.Sindri.Core.Boards.ICardWakeHistory.RecordStop(Aw.Sindri.Core.Ids.BoardCardId card, string! launch, string! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Graph.Blocks.PullCheckout
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.PullCheckout(string! Pull, string! Repo, string! Head, string! Base, string! Title, string! Text, System.Collections.Generic.IReadOnlyList<string!>! Files, int Unlisted, string! Diff, System.Collections.Generic.IReadOnlyList<string!>! Unread, int DiffSize, int DiffCap) -> void
 Aw.Sindri.Core.Graph.Blocks.PullCheckout.Deconstruct(out string! Pull, out string! Repo, out string! Head, out string! Base, out string! Title, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Files, out int Unlisted, out string! Diff, out System.Collections.Generic.IReadOnlyList<string!>! Unread, out int DiffSize, out int DiffCap) -> void
@@ -33665,3 +33683,5 @@ Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.init -> void
 Aw.Sindri.Core.Launches.ResumeChain
 static Aw.Sindri.Core.Launches.ResumeChain.RepoOfFolder(string? folder, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? repos) -> string?
 static Aw.Sindri.Core.Launches.ResumeChain.StepRow(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Whole)
+const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?

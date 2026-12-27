@@ -96,7 +96,7 @@ internal sealed class TerminalInput
     private static T Dress<T>(T button, string name)
         where T : Button
     {
-        (button.Focusable, button.MinHeight, button.MinWidth, button.Padding, button.Margin) = (false, 44, 0, new Thickness(0), new Thickness(1));
+        (button.Focusable, button.MinHeight, button.MinWidth, button.Padding, button.Margin) = (false, 44, 0, new Thickness(0), new Thickness(1, 1, 0, 1));   // why: a point between keys, so that eight of them are 44 wide on the closed phone
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetName(button, name);
         return button;

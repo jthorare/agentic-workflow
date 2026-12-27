@@ -36,8 +36,8 @@ internal sealed partial class CardWakeDelivery
 
     private async ValueTask<Result<bool>> InConversation(string meant, LaunchId launch, CancellationToken cancellationToken)
     {
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(launch.Value);
+        var reaches = await targets.Reaches(meant, launch.Value, cancellationToken).ConfigureAwait(false);
+        return reaches.IsError ? reaches.Error : reaches.Value;
     }
 
     // why: no agent to type into is no fault of the pass: the message waits, and nothing is warned about every two seconds

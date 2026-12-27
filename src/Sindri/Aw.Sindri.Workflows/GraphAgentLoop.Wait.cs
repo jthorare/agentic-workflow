@@ -28,7 +28,7 @@ internal sealed partial class GraphAgentLoop
             // why: the ended session is measured and stopped before another is started, so a node never has two
             parkedClose = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.CloseAsync(new AgentCloseRun(wait.Launch, launched.Worktree, from, Measure: true)), _agentRead).ConfigureAwait(true);
             tokens += parkedClose.Tokens;
-            var parked = await Park(wait, reference).ConfigureAwait(true);
+            var parked = await Park(wait, reference, events).ConfigureAwait(true);
             if (parked.Ending is { } done)
             {
                 ending = done;

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -22,6 +23,9 @@ public static class SessionRunCard
     /// <returns>The trigger as JSON, or the refusal.</returns>
     public static async ValueTask<Result<string>> Bound(JsonObject trigger, ICallerContextAccessor? callers, IGraphLaunchRuns? launches, IWorkflowRunStore runs, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(trigger);
+        _ = trigger.Remove(CardBoundRun.LaunchRunField);   // why: the caller of a re-run's source does not wait for the new run (issue 6086)
+        _ = trigger.Remove(CardBoundRun.AskedByField);
         if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
         {
             return trigger.ToJsonString();
@@ -44,8 +48,19 @@ public static class SessionRunCard
             return refused;
         }
 
-        CardBoundRun.Inherit(trigger, parent.Value);
+        Under(trigger, parent.Value, run, launch);
         return trigger.ToJsonString();
+    }
+
+    private static void Under(JsonObject trigger, WorkflowRun parent, WorkflowRunId run, LaunchId launch)
+    {
+        CardBoundRun.Inherit(trigger, parent);
+        if (CardBoundRun.CardOf(parent.Trigger) is not null)
+        {
+            trigger[CardBoundRun.AskedByField] = launch.Value;
+        }
+
+        trigger[CardBoundRun.LaunchRunField] = run.Value;   // why: the asking step waits for this run, so this run does not wait for it for the card
     }
 
     private static async ValueTask<Result<string>> OwnCard(JsonObject trigger, IGraphLaunchRuns launches, LaunchId launch, CancellationToken cancellationToken)
@@ -62,6 +77,7 @@ public static class SessionRunCard
         }
 
         CardBoundRun.Bind(trigger, own);
+        trigger[CardBoundRun.AskedByField] = launch.Value;
         return trigger.ToJsonString();
     }
 

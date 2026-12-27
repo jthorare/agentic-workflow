@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Layout;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
@@ -9,6 +10,37 @@ internal sealed partial class PhoneTerminal
     // why: the size "Fit to phone" asks for, so that it gets the most columns and rows the phone can read
     private const double SmallestText = 11;
     private const double LargestText = 17;
+
+    // why: a picture that is no longer live stays under the words that say why, so it gets room above its first line to be scrolled out from under
+    // them. The lines in view stay where they are, unless the person looks at the top
+    private void Room()
+    {
+        var room = _pane.Dimmed && _grid is not null && _said.IsVisible ? _said.Bounds.Height : 0;
+        var more = room - _pane.Margin.Top;
+        if (Math.Abs(more) < 0.5)
+        {
+            return;
+        }
+
+        _pane.Margin = new(0, room, 0, UnderLastRow);
+        if (_scroll.Offset.Y > 0)
+        {
+            var at = _scroll.Offset.Y + more;
+            Dispatcher.UIThread.Post(() => _scroll.Offset = _scroll.Offset.WithY(Math.Max(0, at)), DispatcherPriority.Background);
+        }
+    }
+
+    // why: what is said, and "Retry", over the terminal's first lines
+    private void LaySaid()
+    {
+        // why: a finger on the words goes through to the terminal under them; only "Retry" takes it
+        _status.IsHitTestVisible = false;
+        var ground = new Border { IsHitTestVisible = false };
+        _ = ground.Bind(Border.BackgroundProperty, ground.GetResourceObservable("Brush.Canvas"));
+        _said.Children.Add(ground);
+        _said.Children.Add(new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, _retry } });
+        _said.SizeChanged += (_, _) => Room();
+    }
 
     private void Fit()
     {
@@ -90,7 +122,7 @@ internal sealed partial class PhoneTerminal
             return _scroll.Offset.Y;
         }
 
-        var bottom = (grid.History + grid.CursorY + 1) * _pane.CellSize.Height;
+        var bottom = _pane.Margin.Top + ((grid.History + grid.CursorY + 1) * _pane.CellSize.Height);
         return Math.Max(0, Math.Max(Math.Min(_scroll.Offset.Y, bottom - _pane.CellSize.Height), bottom + UnderLastRow - _scroll.Viewport.Height));   // Math.Clamp throws while the view has no height yet
     }
 }
