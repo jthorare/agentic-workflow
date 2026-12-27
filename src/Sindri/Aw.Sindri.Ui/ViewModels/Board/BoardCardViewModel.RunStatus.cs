@@ -14,7 +14,7 @@ internal sealed partial class BoardCardViewModel
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
-        nameof(HasRunSteps), nameof(RunProgressHeader),
+        nameof(HasRunSteps), nameof(RunProgressHeader), nameof(HasSeatWait),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
         nameof(ShowsRunChip), nameof(OutcomeText), nameof(HasOutcomeText),
     ];
@@ -51,7 +51,7 @@ internal sealed partial class BoardCardViewModel
             || (IsRunRunning && DecisionIds.Count > 0));
 
     /// <summary>True while a step of the run waits for the card's agent: only a read of the board says that it is over.</summary>
-    internal bool HasSeatWait => _latestRun?.SeatWait is not null;
+    public bool HasSeatWait => _latestRun?.SeatWait is not null;
 
     /// <summary>True when the card's latest workflow run failed.</summary>
     private bool IsRunFailed => _latestRun is not null
