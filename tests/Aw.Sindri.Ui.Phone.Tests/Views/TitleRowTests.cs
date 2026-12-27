@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -9,6 +10,7 @@ using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -29,6 +31,7 @@ public sealed class TitleRowTests
     {
         var (window, width, _) = Open("6-home", open);
         Choose(window, tab);
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"title-row-{tab}-{(open ? "open" : "closed")}-{text * 10}"));
 
         var pill = Pill(window);
         var chip = Area(pill, window);
@@ -36,7 +39,7 @@ public sealed class TitleRowTests
         Assert.InRange(chip.Center.Y - title.Center.Y, -1, 1);
         Assert.True(chip is { Left: >= 16, Height: >= 44, Width: >= 90 } && chip.Right <= title.Left, $"the computer is at {chip}, the name at {title}");
         Assert.True(title.Right <= width - 51.5, $"the name is at {title}");
-        Assert.True(Header >= HeaderOf(window) - 0.5, $"the header takes {HeaderOf(window)}");
+        Assert.True(Header >= HeaderOf(window) - 0.5, string.Create(CultureInfo.InvariantCulture, $"the header takes {HeaderOf(window)}"));
         window.Close();
     });
 
@@ -49,7 +52,7 @@ public sealed class TitleRowTests
         var area = Area(pill, window);
         foreach (var spot in (Point[])[area.Center, new(area.Left + 24, area.Top + 2), new(area.Right - 24, area.Bottom - 2)])
         {
-            var hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(spot));
+            var hit = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false);
             Assert.Contains(pill, hit.GetSelfAndVisualAncestors());
         }
 
@@ -158,7 +161,9 @@ public sealed class TitleRowTests
 
         Dispatcher.UIThread.RunJobs();
         Assert.True(Area(Pill(window), window).Top >= Area(Title(window), window).Bottom - 0.5, $"the computer is at {Area(Pill(window), window)}");
-        List<Button> still = [Pill(window), .. Buttons(window).Where(static b => b.Content as string is "Hide terminal" or "Chat" or "Restart")];
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"title-row-mate-terminal-{(open ? "open" : "closed")}-{text * 10}"));
+        string?[] labels = ["Hide terminal", "Chat", "Restart"];
+        List<Button> still = [Pill(window), .. Buttons(window).Where(b => labels.Contains(b.Content as string, StringComparer.Ordinal))];
         Assert.Equal(3, still.Count);
         var spots = still.ConvertAll(b => Area(b, window));
 
