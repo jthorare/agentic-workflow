@@ -15,6 +15,9 @@ internal static partial class Labels
     /// <summary>Sidebar empty live agents message.</summary>
     internal const string BoardNoLiveAgents = "No live sessions on this board.";
 
+    /// <summary>What a screen reader hears after the row of the card the panel shows.</summary>
+    internal const string BoardAgentOpen = "open";
+
     /// <summary>Sidebar button to add a new board.</summary>
     internal const string BoardAddBoard = "+ Add board";
 
