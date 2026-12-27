@@ -26,6 +26,18 @@ public sealed class GraphModelPortAdapterTests
     }
 
     [Fact]
+    public async Task Only_an_ask_without_tools_tells_the_model_port_to_give_it_none()
+    {
+        var port = new FakeModelPort { Answer = "{}" };
+        var adapter = new GraphModelPortAdapter(port);
+
+        _ = await adapter.AnswerWithoutTools("judge this", Token);
+        _ = await adapter.Answer("do this", Token);
+
+        Assert.Equal([true, false], port.Requests.Select(static r => r.NoTools));
+    }
+
+    [Fact]
     public async Task A_refused_ask_is_returned_as_its_error()
     {
         var port = new FakeModelPort { Fail = static _ => SindriErrors.NotRunning.With("no harness") };

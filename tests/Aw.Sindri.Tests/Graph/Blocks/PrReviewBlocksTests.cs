@@ -1,0 +1,184 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Testing.Forge;
+
+namespace Aw.Sindri.Tests.Graph.Blocks;
+
+/// <summary>Issue 6774, F7: the two blocks of the review tool.</summary>
+[Lane(TestLane.Unit)]
+public sealed class PrReviewBlocksTests
+{
+    private const string Finding = """{"path":"src/a.cs","line":3,"severity":"issue","text":"reads hunter2"}""";
+
+    private readonly FakePullRequests _pulls = new(["github.com"]);
+
+    private readonly FakePull _pull;
+
+    public PrReviewBlocksTests()
+    {
+        _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
+    }
+
+    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000, string files = """["src/a.cs","src/b.cs"]""")
+    {
+        var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["review.verdict"] = verdict, ["review.findings"] = JsonNode.Parse(findings) };
+        var config = new JsonObject
+        {
+            ["pull"] = "https://github.com/acme/app/pull/1",
+            ["head"] = "sha1",
+            ["files"] = JsonNode.Parse(files),
+            ["unlisted"] = unlisted,
+            ["unread"] = JsonNode.Parse(unread),
+            ["diffSize"] = diffSize,
+            ["diffCap"] = diffCap,
+            ["reviewer"] = "review",
+        };
+        var context = BlockFakes.Context(config) with { Resolve = static _ => null, Peek = reference => reviewer.GetValueOrDefault(reference) };
+        return await new PrReviewReportBlock(_pulls, new Mask()).Execute(context, TestContext.Current.CancellationToken);
+    }
+
+    private static JsonObject ResultOf(Result<BlockResult> done) => Assert.IsType<JsonObject>(done.Value.Outputs["result"]);
+
+    [Fact]
+    public async Task A_review_answers_the_verdict_and_findings_of_the_head_it_read()
+    {
+        var result = ResultOf(await Report("needsChanges", "[" + Finding + "]"));
+
+        Assert.Equal(("https://github.com/acme/app/pull/1", "sha1", false, "needsChanges", 0),
+            (result["pull"]!.GetValue<string>(), result["head"]!.GetValue<string>(), result["moved"]!.GetValue<bool>(), result["verdict"]!.GetValue<string>(), result["more"]!.GetValue<int>()));
+        Assert.Equal("""{"path":"src/a.cs","line":3,"severity":"issue","text":"reads ***"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_pass_on_a_pull_request_that_changes_no_file_is_no_pass()
+    {
+        var result = ResultOf(await Report("pass", "[]", files: "[]"));
+
+        Assert.Equal("couldNotTell", result["verdict"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_head_that_moved_during_the_review_is_said()
+    {
+        _pull.HeadSha = "sha2";
+
+        var result = ResultOf(await Report("pass", "[]"));
+
+        Assert.Equal(("sha1", "sha2", true), (result["head"]!.GetValue<string>(), result["newHead"]!.GetValue<string>(), result["moved"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public async Task Findings_in_another_shape_are_made_into_the_one_shape_or_dropped()
+    {
+        var result = ResultOf(await Report("needsChanges", """["prose",{"text":"no place","severity":"Critical","extra":1},{"path":"a","line":"7"}]"""));
+
+        var only = Assert.Single(result["findings"]!.AsArray());
+        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"no place"}""", only!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task At_most_30_findings_come_back_with_long_text_cut_and_blocking_ones_first()
+    {
+        var many = Enumerable.Range(1, 40).Select(static i => string.Create(CultureInfo.InvariantCulture, $$"""{"severity":"suggestion","text":"s{{i}}"}"""))
+            .Append($$"""{"severity":"blocking","text":"{{new string('x', 5000)}}"}""");
+
+        var result = ResultOf(await Report("needsChanges", "[" + string.Join(',', many) + "]"));
+
+        Assert.Equal((30, 11), (result["findings"]!.AsArray().Count, result["more"]!.GetValue<int>()));
+        var first = result["findings"]![0]!;
+        Assert.Equal("blocking", first["severity"]!.GetValue<string>());
+        Assert.True(first["text"]!.GetValue<string>().Length < 1100);
+    }
+
+    [Theory]
+    [InlineData(null, "[]", 0, "couldNotTell")]
+    [InlineData("looks fine to me", "[]", 0, "couldNotTell")]
+    [InlineData("pass", """["src/b.cs"]""", 0, "couldNotTell")]
+    [InlineData("pass", "[]", 2, "couldNotTell")]
+    [InlineData("needsChanges", """["src/b.cs"]""", 0, "needsChanges")]
+    [InlineData("pass", "[]", 0, "pass")]
+    public async Task Something_not_read_is_never_a_pass(string? said, string unread, int unlisted, string verdict)
+    {
+        var result = ResultOf(await Report(said, "[]", unread, unlisted));
+
+        Assert.Equal(verdict, result["verdict"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_diff_that_is_too_big_says_how_big_and_what_fits_and_names_the_files()
+    {
+        var result = ResultOf(await Report("pass", "[]", """["src/b.cs"]""", diffSize: 182_000, diffCap: 55_000));
+
+        Assert.Equal("""["src/b.cs"]""", result["unread"]!.ToJsonString());
+        Assert.Contains("182000 characters of it and at most 55000 fit", result["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("src/made-up.cs", "[]")]
+    [InlineData("src/b.cs", """["src/b.cs"]""")]
+    public async Task A_path_that_was_not_in_the_diff_is_not_repeated(string path, string unread)
+    {
+        var result = ResultOf(await Report("needsChanges", $$"""[{"path":"{{path}}","line":3,"text":"t"}]""", unread));
+
+        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_pass_with_a_blocking_finding_needs_changes()
+    {
+        var result = ResultOf(await Report("pass", """[{"severity":"blocking","text":"t"}]"""));
+
+        Assert.Equal("needsChanges", result["verdict"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_step_that_gave_no_answer_leaves_every_file_unread()
+    {
+        var result = ResultOf(await Report(verdict: null, "[]"));
+
+        Assert.Equal("""["src/a.cs","src/b.cs"]""", result["unread"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("acme/app#1", "https://github.com/acme/app/pull/1")]
+    [InlineData(null, null)]
+    public async Task The_head_block_asks_for_the_pull_request_that_is_named_or_for_the_cards(string? named, string? asked)
+    {
+        var port = new FixedCheckout(new PullCheckout("https://github.com/acme/app/pull/1", "app", "sha1", "main", "t", "d", ["src/a.cs"], 0, "the diff", [], 8, 1000));
+        var config = new JsonObject();
+        if (named is not null)
+        {
+            config["pull"] = named;
+        }
+
+        var done = await new PrHeadBlock(port).Execute(BlockFakes.Context(config) with { Resolve = static _ => null }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(asked, port.Asked);
+        Assert.Equal("the diff", done.Value.Outputs["diff"]!.GetValue<string>());
+        Assert.Equal(("app", "sha1", "main"), (done.Value.Outputs["repo"]!.GetValue<string>(), done.Value.Outputs["head"]!.GetValue<string>(), done.Value.Outputs["base"]!.GetValue<string>()));
+    }
+
+    private sealed class Mask : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace("hunter2", "***", StringComparison.Ordinal);
+    }
+
+    private sealed class FixedCheckout(PullCheckout answer) : IPullCheckoutPort
+    {
+        internal string? Asked { get; private set; }
+
+        public ValueTask<Result<PullCheckout>> Fetch(string? pull, WorkflowRunId run, CancellationToken cancellationToken)
+        {
+            Asked = pull;
+            return ValueTask.FromResult<Result<PullCheckout>>(answer);
+        }
+
+        public ValueTask<Result<PullCheckout>> Look(string? pull, WorkflowRunId run, CancellationToken cancellationToken) => Fetch(pull, run, cancellationToken);
+    }
+}

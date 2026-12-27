@@ -24,7 +24,7 @@ internal sealed class SindriAnswerParser : ISindriAnswers
 
         var status = wire.Value;
         var install = InstallId.Create(status.InstallId);
-        return new SindriStatus(status.Enabled, status.Running, status.Listening, status.RemotePort, install.IsSuccess ? install.Value : null, status.ClosedReason);
+        return new SindriStatus(status.Enabled, status.Running, status.Listening, status.RemotePort, install.IsSuccess ? install.Value : null, status.ClosedReason) { ClosedCode = status.ClosedCode };
     }
 
     public Result<PairCode> ReadPairCode(string stdout)

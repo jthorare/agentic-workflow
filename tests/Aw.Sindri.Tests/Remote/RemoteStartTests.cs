@@ -67,6 +67,20 @@ public sealed class RemoteStartTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task While_the_start_opens_the_port_status_names_it_opening_and_no_longer_once_it_is_open()
+    {
+        var hold = new Hold();
+        var start = await Host(opening: hold.Wait);
+        await hold.Reached;
+
+        var early = await OpeningCode();
+        hold.Release();
+        await start.Opened;
+
+        Assert.Equal(("SND-REMOTE-024", null), (early, await OpeningCode()));
+    }
+
+    [Fact]
     public async Task Off_while_the_start_is_opening_the_port_leaves_it_closed()
     {
         var hold = new Hold();
@@ -161,7 +175,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
         await (await Host()).Opened;
         Assert.Equal(HttpStatusCode.OK, (await Turn("off", Ct)).Status);
         var (binding, closing) = (new Hold(), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-        Listener.Opening = binding.Wait;
+        Listener.BeforeOpen = binding.Wait;
         var on = Turn("on", Ct);
         await binding.Reached;
         await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_home.Path, "ledger.db"), Pooling = false }.ToString());
@@ -262,7 +276,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
     {
         _app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => _home.Path, RemotePorts.Variable => _port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services => _ = services.AddHostedService<RemoteStart>().AddSingleton<IRemoteListener>(sp => Listener =
-                new HookedListener(new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), new RemoteListenerOptions(_port, Named: true))) { Opening = opening }));
+                new HookedListener(new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), new RemoteListenerOptions(_port, Named: true))) { BeforeOpen = opening }));
         _owner = new HttpClient { BaseAddress = new Uri(_app.Urls.First()), Timeout = TimeSpan.FromSeconds(60) };
         return _app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single();
     }
@@ -295,6 +309,12 @@ public sealed class RemoteStartTests : IAsyncLifetime
     {
         var status = JsonDocument.Parse((await _owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
         return (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean());
+    }
+
+    private async Task<string?> OpeningCode()
+    {
+        var status = JsonDocument.Parse((await _owner.Ask(CallerRequests.Get("/sindri/remote", CallerRequests.Human(_token.Value)))).Body).RootElement;
+        return status.TryGetProperty("closedCode", out var code) ? code.GetString() : null;
     }
 
     // For a loop that looks while the port closes: a connect that waits in the listener's queue at that moment is reset, which says a listener was there, so look again.
@@ -342,7 +362,7 @@ public sealed class RemoteStartTests : IAsyncLifetime
 
     private sealed class HookedListener(RemoteListener inner) : IRemoteListener, IDisposable
     {
-        public Func<CancellationToken, Task>? Opening { get; set; }
+        public Func<CancellationToken, Task>? BeforeOpen { get; set; }
 
         public Func<CancellationToken, Task>? Closing { get; set; }
 
@@ -354,11 +374,13 @@ public sealed class RemoteStartTests : IAsyncLifetime
 
         public string? ClosedReason => inner.ClosedReason;
 
+        public bool Opening => inner.Opening;
+
         public void Dispose() => inner.Dispose();
 
         public async ValueTask<Result<Unit>> Open(CancellationToken cancellationToken)
         {
-            await (Opening?.Invoke(cancellationToken) ?? Task.CompletedTask);
+            await (BeforeOpen?.Invoke(cancellationToken) ?? Task.CompletedTask);
             return await inner.Open(cancellationToken);
         }
 
