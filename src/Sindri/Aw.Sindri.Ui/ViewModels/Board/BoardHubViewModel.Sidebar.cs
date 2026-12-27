@@ -212,7 +212,7 @@ internal sealed partial class BoardHubViewModel
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsToneActive;
             entry.StatusText = card.StatusWord;
-            entry.IsSelected = card.IsSelected;
+            entry.IsSelected = IsOpenCard(card.Id);
             entries.Add(entry);
         }
 
@@ -220,12 +220,14 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
     }
 
+    private bool IsOpenCard(string cardId) => string.Equals(cardId, SelectedCard?.Id, StringComparison.Ordinal);
+
     // the frame under LIVE AGENTS follows the panel, also between two board reads
     private void MarkSelectedAgent()
     {
         foreach (var entry in SidebarAgents)
         {
-            entry.IsSelected = string.Equals(entry.CardId, SelectedCard?.Id, StringComparison.Ordinal);
+            entry.IsSelected = IsOpenCard(entry.CardId);
         }
     }
 
