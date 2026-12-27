@@ -31,8 +31,11 @@ internal sealed class ConnectingViewModel : ObservableObject
         Step(4, PhoneLabels.PairingPhone, PhoneLabels.PairingPhone),
     ];
 
+    /// <summary>Gets the words the line under the steps has when it is there: the screen keeps their room.</summary>
+    public string Room => PhoneLabels.StillStarting(_computer.Name);
+
     /// <summary>Gets the line under the steps, or null.</summary>
-    public string? Note => _starting ? PhoneLabels.StillStarting(_computer.Name) : null;
+    public string? Note => _starting ? Room : null;
 
     /// <summary>Gets a value indicating whether there is a line under the steps.</summary>
     public bool HasNote => Note is not null;

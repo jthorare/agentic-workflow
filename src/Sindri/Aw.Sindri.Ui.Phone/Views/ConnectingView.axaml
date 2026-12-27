@@ -26,7 +26,13 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="phone-text" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+        <!-- The line has its room from the start, so that the steps keep their place when it arrives. -->
+        <Panel>
+          <v:Unseen>
+            <TextBlock Classes="phone-text" Text="{Binding Room}" />
+          </v:Unseen>
+          <TextBlock x:Name="Note" Classes="phone-text" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+        </Panel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
