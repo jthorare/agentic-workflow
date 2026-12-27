@@ -43,7 +43,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git
         }
 
         var (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);
-        if (PruneBroke(failure))
+        if (WorktreeAdd.PruneBroke(failure))
         {
             (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);   // planned again: the failed add has made its branch by then
         }
@@ -79,14 +79,6 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git
         _repos[Normal(request.Path)] = request.RepoRoot;
         return (new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch), string.Empty);
     }
-
-    /// <summary>
-    /// Whether a prune beside the add deleted a folder that the add was using (issue 6852): git's own maintenance starts one after a fetch or a commit. It can take '.git/worktrees' while that is
-    /// empty, or the add's own folder in it, and git names whatever it missed next. So the rule is the place and not each message: something under '.git/worktrees/' is gone.
-    /// </summary>
-    private static bool PruneBroke(string failure) =>
-        failure.Contains(".git/worktrees/", StringComparison.Ordinal)
-        && (failure.Contains("No such file or directory", StringComparison.Ordinal) || failure.Contains("not a git repository: ", StringComparison.Ordinal));
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)
     {

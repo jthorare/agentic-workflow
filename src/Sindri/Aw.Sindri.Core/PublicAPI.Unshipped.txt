@@ -33706,6 +33706,7 @@ static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sin
 static Aw.Sindri.Core.Reviews.Readiness.ReviewReadiness.Reviewed(Aw.Kernel.Result<Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt?>! receipt, Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string? diff) -> bool
 Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.get -> bool
 Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.init -> void
+Aw.Sindri.Core.Launch.McpForm.AntigravityPlugin = 3 -> Aw.Sindri.Core.Launch.McpForm
 Aw.Sindri.Core.Reviews.ReviewCi.Cancelled = 5 -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.RequiredCheckStatus.Cancelled = 7 -> Aw.Sindri.Core.Reviews.RequiredCheckStatus
 Aw.Sindri.Core.Reviews.ReviewSummary.NotRun.get -> string?
