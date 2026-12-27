@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -243,6 +244,18 @@ public sealed partial class BoardColumnBindingTests
         Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.Message : null);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_list_says_when_the_boards_repo_has_no_copy_here()
+    {
+        var rig = await Rig.Start();
+
+        var here = (await rig.ListSkills(await rig.BoardWithRepo("acme/api"))).Value;
+        var away = (await rig.ListSkills(await rig.BoardWithRepo("acme/away"))).Value;
+
+        Assert.Equal(("acme/api", false), (here.Repo, here.NoCopy));
+        Assert.Equal((null, true), (away.Repo, away.NoCopy));
+    }
+
     private sealed class OnlyPrChampion : IAgentSkills
     {
         public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
@@ -261,6 +274,14 @@ public sealed partial class BoardColumnBindingTests
             _ = Harness.Boards.Tree.Checkout("/home/joi/code/api", "git@github.com:" + repo + ".git");
             await CatchUp();
             return id;
+        }
+
+        internal async Task<Result<ListColumnSkillsResponse>> ListSkills(BoardId board)
+        {
+            var slice = Harness.Boards.Slice;
+            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion());
+            using var human = Harness.Boards.Human();
+            return await new ListColumnSkillsService(check, new OnlyPrChampion(), new PassThroughScrubber(), slice.Callers).Handle(new ListColumnSkillsRequest(board.Value), Token);
         }
 
         internal async Task<Result<BoardBindingResponse>> SaveThroughService(BoardId board, string skill)

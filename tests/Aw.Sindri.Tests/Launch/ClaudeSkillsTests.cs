@@ -19,7 +19,7 @@ public sealed class ClaudeSkillsTests : IDisposable
     public void The_list_holds_each_name_a_person_can_type_once()
     {
         Write(Config, "skills/prChampion/SKILL.md", "---\ndescription: \"Gets a pull request ready\"\n---\n");
-        Write(Project, ".claude/skills/folder/SKILL.md", "---\nname: renamed\n---\n");
+        Write(Project, ".claude/skills/folder/SKILL.md", "---\nname: renamed\ndescription: >\n  Folded words\n  and more\n---\n");
         Write(Config, "commands/older.md", "# x");
         Write(Config, "skills/hidden/SKILL.md", "---\nuser-invocable: false\n---\n");
         Write(_root, "plugins/tool/skills/plug/SKILL.md", "# x");
@@ -31,7 +31,7 @@ public sealed class ClaudeSkillsTests : IDisposable
         var listed = skills.List([Project]);
 
         Assert.Equal(["older", "prChampion", "renamed", "tool:plug"], listed.Select(static s => s.Name), StringComparer.Ordinal);
-        Assert.Equal(["", "Gets a pull request ready", "", ""], listed.Select(static s => s.Description), StringComparer.Ordinal);
+        Assert.Equal(["", "Gets a pull request ready", "Folded words", ""], listed.Select(static s => s.Description), StringComparer.Ordinal);
 
         // why: what the screen offers is what a save accepts
         Assert.All(listed, s => Assert.True(skills.Installed(s.Name, [Project], sandboxed: false), s.Name));

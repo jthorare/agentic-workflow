@@ -291,6 +291,7 @@
                                 <ComboBox x:Name="ColumnSkillValue" HorizontalAlignment="Stretch" ItemsSource="{Binding Values}" SelectedIndex="{Binding ValueIndex, Mode=TwoWay}"
                                           AutomationProperties.Name="Value typed after the skill" />
                                 <TextBlock x:Name="ColumnSkillHeld" Classes="caption" Text="{Binding Held}" IsVisible="{Binding HasHeld}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ColumnSkillPreview" Classes="caption" Text="{Binding Preview}" IsVisible="{Binding HasPreview}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ColumnSkillFiltered" Classes="caption" Text="{Binding Filtered}" IsVisible="{Binding HasFiltered}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ColumnSkillNote" Classes="caption subtle" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">

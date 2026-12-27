@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.Boards;
@@ -9,8 +10,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Lists what a person can choose as a column's skill: Claude Code's installed skills, with the board's repo's own.</summary>
 /// <param name="check">Finds the board's checkouts.</param>
 /// <param name="skills">Reads the skill folders.</param>
+/// <param name="scrubber">Takes secrets out of the descriptions.</param>
 /// <param name="callers">The caller.</param>
-internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkills skills, ICallerContextAccessor callers)
+internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkills skills, ITextScrubber scrubber, ICallerContextAccessor callers)
     : IService<ListColumnSkillsRequest, ListColumnSkillsResponse>
 {
     public async ValueTask<Result<ListColumnSkillsResponse>> Handle(ListColumnSkillsRequest request, CancellationToken cancellationToken)
@@ -28,7 +30,7 @@ internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkil
         }
 
         var (repo, checkouts) = found.Value;
-        var listed = skills.List(checkouts).Where(static s => ColumnSkillLine.Name.IsMatch(s.Name)).ToList();
-        return new ListColumnSkillsResponse(listed, checkouts.Count > 0 ? repo : null);
+        var listed = skills.List(checkouts).Where(static s => ColumnSkillLine.Name.IsMatch(s.Name)).Select(s => s with { Description = scrubber.Scrub(s.Description) }).ToList();
+        return new ListColumnSkillsResponse(listed, checkouts.Count > 0 ? repo : null, repo is not null && checkouts.Count == 0);
     }
 }

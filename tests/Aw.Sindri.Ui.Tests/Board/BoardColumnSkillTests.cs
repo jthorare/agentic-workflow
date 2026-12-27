@@ -56,7 +56,7 @@ public sealed class BoardColumnSkillTests
 
         await hub.OpenColumnSkillAsync(column, Token);
 
-        Assert.Equal(("Claude Code has no installed skill to choose here.", false), (column.Skill.Note, column.Skill.CanSave));
+        Assert.Equal(("This repository has no skills.", false), (column.Skill.Note, column.Skill.CanSave));
     });
 
     [Fact]
@@ -144,6 +144,54 @@ public sealed class BoardColumnSkillTests
 
         Assert.Equal("Replace", column.Skill.SaveText);
     });
+
+    [Fact]
+    public Task Before_a_save_one_line_says_what_will_happen() => OnBoard([Rule("qa") with { Paused = true }, Bound("nightly")], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        column.Skill.Chosen = "review";
+        column.Skill.ValueIndex = 1;
+
+        Assert.Equal(
+            "When a card enters In Progress, its agent runs /review <pull request number>. This replaces /qa. The workflow nightly stays, so both run. This stage is paused: Save turns it on.",
+            column.Skill.Preview);
+    });
+
+    [Fact]
+    public Task Saving_a_workflow_on_a_column_with_a_skill_says_that_both_run() => OnBoard([Rule("review")], async (_, hub) =>
+    {
+        hub.DraftColumn = Doing;
+        hub.DraftWorkflowSlug = "nightly";
+
+        await hub.SaveBindingAsync(Token);
+
+        Assert.Contains("/review stays, so both run", hub.SettingsStatus, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task Without_a_copy_of_the_repo_the_menu_says_what_is_listed() => OnBoard([], async (_, hub) =>
+    {
+        _server.SkillsNoCopy = true;
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal("This computer has no copy of the board's repository, so only your own skills are listed.", column.Skill.Note);
+    });
+
+    [Fact]
+    public Task A_saved_skill_that_is_not_installed_is_marked_in_the_menu() => OnBoard([Rule("gone")], async (_, hub) =>
+    {
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("gone", "Not installed here."), (column.Skill.Picked?.Name, column.Skill.Picked?.Description));
+    });
+
+    private static BoardBindingRowView Bound(string workflow) => Rule("x") with { Id = "bnd_workflow", Skills = null, Workflow = workflow };
 
     private static BoardColumnViewModel Column(BoardHubViewModel hub) => hub.Columns.Single(static c => string.Equals(c.Key, Doing, StringComparison.Ordinal));
 

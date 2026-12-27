@@ -71,14 +71,23 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
         }
     }
 
-    // why: a value that goes on over the next lines ('>' or '|') is no one line to show
+    // why: a long description is often a block ('>' or '|'), whose words start on the next line
     private static string Described(string file)
     {
         try
         {
-            return string.Equals(File.ReadLines(file).FirstOrDefault(), "---", StringComparison.Ordinal) && Front(file, "description") is { } said && said is not (['>', ..] or ['|', ..])
-                ? said[..Math.Min(said.Length, DescriptionMax)]
-                : string.Empty;
+            if (!string.Equals(File.ReadLines(file).FirstOrDefault(), "---", StringComparison.Ordinal) || Front(file, "description") is not { } said)
+            {
+                return string.Empty;
+            }
+
+            if (said is ['>', ..] or ['|', ..])
+            {
+                var next = File.ReadLines(file).Skip(1).SkipWhile(static l => !l.StartsWith("description:", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
+                said = next is [' ', ..] ? next.Trim() : string.Empty;
+            }
+
+            return said[..Math.Min(said.Length, DescriptionMax)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

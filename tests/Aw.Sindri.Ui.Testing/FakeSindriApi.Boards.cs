@@ -45,6 +45,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
 
+    /// <summary>Whether ColumnSkills says that the board's repo has no checkout here.</summary>
+    public bool SkillsNoCopy { get; set; }
+
     /// <summary>The skills ColumnSkills lists.</summary>
     public IReadOnlyList<string> InstalledSkills { get; set; } = ["prChampion", "review"];
 
@@ -581,7 +584,7 @@ internal sealed partial class FakeSindriApi
 
         return NotReceived<ColumnSkillChoicesView>(api) is { } unanswered
             ? Held(call, unanswered)
-            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView([.. InstalledSkills.Select(static s => new InstalledSkillView(s, "What " + s + " does"))]));
+            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView([.. InstalledSkills.Select(static s => new InstalledSkillView(s, "What " + s + " does"))], NoCopy: SkillsNoCopy));
     }
 
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)

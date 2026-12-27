@@ -107,7 +107,7 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
-            SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()}).";
+            SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()})." + BothRun(column, eventKind);
             DraftWorkflowSlug = string.Empty;
             SelectedWorkflowSlug = null;
             await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
@@ -254,6 +254,7 @@ internal sealed partial class BoardHubViewModel
         foreach (var col in Columns)
         {
             col.SetWorkflowBadges(_rawBindings);
+            col.Skill.Workflows = RunsOnEnter(col.Key);
         }
     }
 

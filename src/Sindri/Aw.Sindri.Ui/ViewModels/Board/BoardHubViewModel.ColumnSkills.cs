@@ -24,7 +24,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        skill.Offer(listed.Value.Skills ?? []);
+        skill.Offer(listed.Value.Skills ?? [], listed.Value.NoCopy);
     }
 
     /// <summary>Saves the chosen skill as the column's one skill.</summary>
@@ -92,6 +92,20 @@ internal sealed partial class BoardHubViewModel
             skill.Busy = false;
         }
     }
+
+    // the workflows a card that enters the column runs, beside its skill
+    private IReadOnlyList<string> RunsOnEnter(string column) =>
+        [.. _rawBindings
+            .Where(b => b is { Disabled: false, Paused: false } && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase))
+            .Select(static b => b.Workflow).OfType<string>()];
+
+    // what a saved workflow rule runs beside: the column's skill, which a card that enters gets too
+    private string BothRun(string column, string eventKind) =>
+        string.Equals(eventKind, "enter", StringComparison.Ordinal)
+        && _skillRules.FirstOrDefault(r => !r.Paused && string.Equals(r.Column, column, StringComparison.OrdinalIgnoreCase))?.Skills is [var first, ..]
+            ? $" The column's skill /{BoardText.Clean(first.Skill)} stays, so both run."
+            : string.Empty;
 
     // keeps the rules that hold skills and shows them on their columns; returns the workflow rules for the settings panel
     private IReadOnlyList<BoardBindingRowView> TakeSkillRules(IReadOnlyList<BoardBindingRowView> rows)

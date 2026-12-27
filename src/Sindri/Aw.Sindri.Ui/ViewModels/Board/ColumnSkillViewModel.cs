@@ -9,6 +9,9 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
 {
     private static readonly string[] _inputs = ["none", "pull", "ticket", "branch"];
 
+    // what the preview shows after the skill's name, by the value's place
+    private static readonly string[] _typed = [string.Empty, " <pull request number>", " <ticket key>", " <branch>"];
+
     /// <summary>The column.</summary>
     public BoardColumnViewModel Column { get; } = column;
 
@@ -34,11 +37,31 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
             Set(ref field, value);
             OnChanged(nameof(Picked));
             OnChanged(nameof(CanSave));
+            PreviewChanged();
         }
     }
 
     /// <summary>The chosen value's place in <see cref="Values"/>.</summary>
-    public int ValueIndex { get; set => Set(ref field, value); }
+    public int ValueIndex
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            PreviewChanged();
+        }
+    }
+
+    /// <summary>The workflows that also run when a card enters the column.</summary>
+    internal IReadOnlyList<string> Workflows
+    {
+        get;
+        set
+        {
+            field = value;
+            PreviewChanged();
+        }
+    } = [];
 
     /// <summary>The server's word for the chosen value.</summary>
     internal string Input => _inputs[Math.Clamp(ValueIndex, 0, _inputs.Length - 1)];
@@ -58,6 +81,7 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
             OnChanged(nameof(HasHeld));
             OnChanged(nameof(Filtered));
             OnChanged(nameof(HasFiltered));
+            PreviewChanged();
         }
     }
 
@@ -82,6 +106,12 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
 
     /// <summary>True when <see cref="Filtered"/> says something.</summary>
     public bool HasFiltered => Filtered.Length > 0;
+
+    /// <summary>One line that says what a save does and what else runs; empty when there is nothing to say.</summary>
+    public string Preview => string.Join(' ', new[] { Runs(), Replaces() }.Concat(Beside()).Append(Unpauses()).Where(static s => s is not null));
+
+    /// <summary>True when <see cref="Preview"/> says something.</summary>
+    public bool HasPreview => Preview.Length > 0;
 
     /// <summary>The save button's word.</summary>
     public string SaveText => HasHeld ? "Replace" : "Save";
@@ -119,14 +149,40 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
     }
 
     /// <summary>Fills the list, and picks what the column has now.</summary>
-    internal void Offer(IReadOnlyList<InstalledSkillView> offered)
+    internal void Offer(IReadOnlyList<InstalledSkillView> offered, bool noCopy)
     {
-        Patch.To(Choices, [.. offered]);
         var held = Editable();
-        Chosen = held is not null && offered.Any(o => string.Equals(o.Name, held.Skill, StringComparison.Ordinal)) ? held.Skill : null;
+
+        // why: a saved skill that is gone stays in the list and says so, instead of an empty choice
+        var gone = held is not null && !offered.Any(o => string.Equals(o.Name, held.Skill, StringComparison.Ordinal)) ? held.Skill : null;
+        Patch.To(Choices, gone is null ? [.. offered] : [new InstalledSkillView(gone, "Not installed here."), .. offered]);
+        Chosen = held?.Skill;
         OnChanged(nameof(Picked));
         ValueIndex = Math.Max(0, Array.IndexOf(_inputs, held?.Input ?? _inputs[0]));
-        Note = offered.Count == 0 ? "Claude Code has no installed skill to choose here." : string.Empty;
+        Note = noCopy ? "This computer has no copy of the board's repository, so only your own skills are listed."
+            : offered.Count == 0 ? "This repository has no skills."
+            : string.Empty;
+    }
+
+    private string? Runs() => Chosen is { } chosen
+        ? $"When a card enters {Column.Name}, its agent runs /{BoardText.Clean(chosen)}{_typed[Math.Clamp(ValueIndex, 0, _typed.Length - 1)]}."
+        : null;
+
+    // why: a rule with more than this screen holds has its own line, in Held
+    private string? Replaces() => Chosen is { } chosen && !HasHeld && Rule?.Skills is [var now] && !string.Equals(now.Skill, chosen, StringComparison.Ordinal)
+        ? $"This replaces /{BoardText.Clean(now.Skill)}."
+        : null;
+
+    private IEnumerable<string> Beside() => Workflows.Select(w => Chosen is null && Rule is null
+        ? $"The workflow {BoardText.Clean(w)} runs when a card enters."
+        : $"The workflow {BoardText.Clean(w)} stays, so both run.");
+
+    private string? Unpauses() => Chosen is not null && Rule is { Paused: true } ? "This stage is paused: Save turns it on." : null;
+
+    private void PreviewChanged()
+    {
+        OnChanged(nameof(Preview));
+        OnChanged(nameof(HasPreview));
     }
 
     // the skill this screen can show as chosen: the rule's only one, with a value offered here
