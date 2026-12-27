@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
@@ -24,10 +26,15 @@ public sealed record BoardBindingSaved(
     string Event,
     string? ActionName,
     BoardBindingFilter? Filter,
-    WorkflowSlug Workflow,
+    WorkflowSlug? Workflow,
     int WorkflowRevision,
-    string SpecHash,
+    string? SpecHash,
     string? Repo,
     IReadOnlyDictionary<string, string>? InputMap,
     string? OutcomeDestination,
-    long Revision);
+    long Revision)
+{
+    /// <summary>The column's skills, on <c language="text">board.column.rule.saved</c> only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+}

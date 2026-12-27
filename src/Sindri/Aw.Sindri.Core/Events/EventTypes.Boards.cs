@@ -96,6 +96,9 @@ public static partial class EventTypes
     /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
     public const string BoardBindingSaved = "board.binding.saved";
 
+    /// <summary>A column's skills were saved. Its own word, so a build from before them skips the rule.</summary>
+    public const string BoardColumnRuleSaved = "board.column.rule.saved";
+
     /// <summary>A board column-to-workflow binding was paused, resumed or disabled (issue 5248).</summary>
     public const string BoardBindingStateSet = "board.binding.state.set";
 

@@ -1,0 +1,98 @@
+using System.Text.Json.Nodes;
+using System.Text.Json;
+using Aw.Context.Core;
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using ModelContextProtocol.Protocol;
+
+namespace Aw.Sindri.Host.Mcp;
+
+internal static partial class BoardTools
+{
+    private static Tool BindingSaveTool { get; } = new()
+    {
+        Name = BindingSave,
+        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': a card that enters the column gets the first skill typed to its agent. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["board"] = BoardIdProp,
+            ["column"] = ContextTools.Property("string", "Board column name to watch (case-insensitive match)"),
+            ["event"] = ContextTools.Property("string", "Trigger event kind: 'enter', 'exit' or 'action'", bounds: new ContextTools.PropertyBounds(Allowed: ["enter", "exit", "action"])),
+            ["workflow"] = ContextTools.Property("string", "Active workflow slug to dispatch, e.g. bug-to-pr; leave out with 'skills'"),
+            ["skills"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["additionalProperties"] = false,
+                    ["required"] = new JsonArray("skill"),
+                    ["properties"] = new JsonObject
+                    {
+                        ["skill"] = ContextTools.Property("string", "Installed skill name, 'name' or 'plugin:name'"),
+                        ["input"] = ContextTools.Property("string", "The card's value typed after the name", bounds: new ContextTools.PropertyBounds(Allowed: ["none", "pull", "ticket", "branch", "path"])),
+                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'"),
+                    },
+                },
+            },
+            ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
+            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
+            ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
+            ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
+            ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
+            ["issueKeyPrefix"] = ContextTools.Property("string", "Optional filter: require issue key starting with this prefix, e.g. ENG-"),
+            ["sourceKind"] = ContextTools.Property("string", "Optional filter: require card source kind ('linear' or 'local')"),
+            ["titleContains"] = ContextTools.Property("string", "Optional filter: require card title containing this substring"),
+        }, required: ["board", "column", "event"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
+    };
+
+    private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || !arguments.TryGetValue("skills", out var list) || list.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyList<BoardColumnSkill>?>(value: null);
+        }
+
+        List<BoardColumnSkill> skills = [];
+        foreach (var item in list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToList() : [list])
+        {
+            if (ReadColumnSkill(item) is not { } skill)
+            {
+                return ContextErrors.McpArgumentsInvalid.With(
+                    $"{BindingSave} needs 'skills', a list of {{\"skill\": \"prChampion\", \"input\": \"pull\"}}, where input is none, pull, ticket, branch or path (with 'output')");
+            }
+
+            skills.Add(skill);
+        }
+
+        return skills;
+    }
+
+    private static BoardColumnSkill? ReadColumnSkill(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object
+            || item.EnumerateObject().Any(static p => p.Name is not ("skill" or "input" or "output") || p.Value.ValueKind != JsonValueKind.String)
+            || !item.TryGetProperty("skill", out var name))
+        {
+            return null;
+        }
+
+        var input = ColumnSkillInput.None;
+        if (item.TryGetProperty("input", out var word) && !Enum.GetValues<ColumnSkillInput>().Any(v => Named(v, word.GetString(), ref input)))
+        {
+            return null;
+        }
+
+        // why: a String kind always has a string
+        return new BoardColumnSkill(name.GetString()!, input) { Output = item.TryGetProperty("output", out var output) ? output.GetString() : null };
+    }
+
+    private static bool Named(ColumnSkillInput value, string? word, ref ColumnSkillInput input)
+    {
+        var named = string.Equals(value.ToString(), word, StringComparison.OrdinalIgnoreCase);
+        input = named ? value : input;
+        return named;
+    }
+}

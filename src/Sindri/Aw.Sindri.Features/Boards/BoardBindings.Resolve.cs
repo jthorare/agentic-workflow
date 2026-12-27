@@ -43,7 +43,12 @@ internal sealed partial class BoardBindings
 
     private async ValueTask<Result<ResolvedBinding>> ResolveForSave(SaveBoardBindingRequest request, CancellationToken cancellationToken)
     {
-        if (!WorkflowSlug.TryFrom(request.Workflow, out var slug))
+        if (request.Skills is { } skills)
+        {
+            return await ResolveSkills(request, skills, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!WorkflowSlug.TryFrom(request.Workflow ?? string.Empty, out var slug))
         {
             return SindriErrors.InvalidInput.With($"'{request.Workflow}' is not a valid workflow slug");
         }
@@ -63,8 +68,36 @@ internal sealed partial class BoardBindings
         var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash));
         return validated.IsError
             ? validated.Error
-            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination);
+            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null);
     }
+
+    private async ValueTask<Result<ResolvedBinding>> ResolveSkills(SaveBoardBindingRequest request, IReadOnlyList<BoardColumnSkill> skills, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
+        {
+            return SindriErrors.InvalidInput.With("a column's skills take no workflow, inputMap or id; nothing was saved");
+        }
+
+        if (skills.Count is 0 or > MaxSkills || !skills.All(Usable))
+        {
+            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name when the input is a path and only then; nothing was saved");
+        }
+
+        var board = await LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
+        return validated.IsError
+            ? validated.Error
+            : new ResolvedBinding(board.Value, Slug: null, ActiveRevision: 0, SpecHash: null, validated.Value.Column, validated.Value.Event, OutcomeDestination: null, skills);
+    }
+
+    private static bool Usable(BoardColumnSkill? skill) =>
+        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input)
+        && (skill.Input == ColumnSkillInput.Path ? skill.Output is { } output && ColumnSkillLine.Name.IsMatch(output) : skill.Output is null);
 
     private async ValueTask<Result<(int Revision, string SpecHash)>> ResolveActiveWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -83,7 +116,7 @@ internal sealed partial class BoardBindings
         return rev.IsError ? rev.Error : (activeRev, GraphJson.Hash(rev.Value.Spec));
     }
 
-    private async ValueTask<Result<BoardRow>> LoadBoard(string boardText, CancellationToken cancellationToken)
+    internal async ValueTask<Result<BoardRow>> LoadBoard(string boardText, CancellationToken cancellationToken)
     {
         if (!BoardId.TryFrom(boardText, out var boardId))
         {

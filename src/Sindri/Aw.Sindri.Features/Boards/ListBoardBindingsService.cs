@@ -41,6 +41,6 @@ internal sealed class ListBoardBindingsService(IViewReader views, ICallerContext
         [.. rows
             .OrderBy(static b => b.Column, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static b => b.Event, StringComparer.Ordinal)
-            .ThenBy(static b => b.Workflow.Value, StringComparer.Ordinal)
+            .ThenBy(static b => b.Workflow?.Value, StringComparer.Ordinal)
             .ThenBy(static b => b.Id.Value, StringComparer.Ordinal)];
 }
