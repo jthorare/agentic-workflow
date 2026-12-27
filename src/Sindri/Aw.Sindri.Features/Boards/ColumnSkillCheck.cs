@@ -16,25 +16,34 @@ internal sealed class ColumnSkillCheck(BoardBindings bindings, BoardRepos repos,
             return Unit.Value;
         }
 
-        var board = await bindings.LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value.Repo is not { } repo)
+        var found = await Places(request.Board, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            return board.IsError ? board.Error : Unit.Value;
+            return found.Error;
         }
 
-        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        var checkouts = read.Value.Where(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase)).Select(static r => r.Checkout.Path).ToList();
+        var (board, checkouts) = found.Value;
         return checkouts.Count > 0 && Missing(wanted, checkouts) is { } missing
-            ? SindriErrors.InvalidInput.With($"Claude Code loads no skill '{missing}' for {repo} (names match case); nothing was saved")
+            ? SindriErrors.InvalidInput.With($"Claude Code loads no skill '{missing}' for {board.Repo} (names match case); nothing was saved")
             : Unit.Value;
     }
 
+    /// <summary>The board and the checkouts of its repo on this computer, none without a repo: where a column's skills are looked for.</summary>
+    internal async ValueTask<Result<(BoardRow Board, IReadOnlyList<string> Checkouts)>> Places(string id, CancellationToken cancellationToken)
+    {
+        var board = await bindings.LoadBoard(id, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value.Repo is not { } repo)
+        {
+            return board.IsError ? board.Error : (board.Value, []);
+        }
+
+        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
+        return read.IsError
+            ? read.Error
+            : (board.Value, [.. read.Value.Where(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase)).Select(static r => r.Checkout.Path)]);
+    }
+
     // why: a name of the wrong form is the save's own refusal, with its own words
-    private string? Missing(IReadOnlyList<BoardColumnSkill> wanted, List<string> checkouts) =>
+    private string? Missing(IReadOnlyList<BoardColumnSkill> wanted, IReadOnlyList<string> checkouts) =>
         wanted.Select(static s => s?.Skill).FirstOrDefault(name => name is not null && ColumnSkillLine.Name.IsMatch(name) && !skills.Installed(name, checkouts, sandboxed: false));
 }

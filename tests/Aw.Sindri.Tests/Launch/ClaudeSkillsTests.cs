@@ -49,6 +49,29 @@ public sealed class ClaudeSkillsTests : IDisposable
     }
 
     [Fact]
+    public void The_list_holds_names_installed_accepts_with_their_first_description_line()
+    {
+        Write(Config, "skills/prChampion/SKILL.md", "---\ndescription: Gets a pull request merged\n---\n");
+        Write(Project, ".claude/skills/folder/SKILL.md", "---\nname: renamed\ndescription: >\n  Folded words\n  more\n---\n");
+        Write(Config, "commands/older.md", "# x");
+        Write(Config, "skills/hidden/SKILL.md", "---\nuser-invocable: false\n---\n");
+        Write(Config, "skills/long/SKILL.md", "---\ndescription: " + new string('a', 400) + "\n---\n");
+        Write(_root, "plugins/tool/skills/plug/SKILL.md", "# x");
+        Write(Config, "plugins/installed_plugins.json", """{"version":2,"plugins":{"tool@market":[{"installPath":"ROOT/plugins/tool"}]}}""".Replace("ROOT", _root, StringComparison.Ordinal));
+        Write(Config, "settings.json", """{"enabledPlugins":{"tool@market":true}}""");
+        var skills = new ClaudeSkills(Config, sandboxConfig: null);
+
+        var listed = skills.List([Project], sandboxed: false);
+
+        Assert.Equal(["folder", "long", "older", "prChampion", "renamed", "tool:plug"], listed.Select(static s => s.Name), StringComparer.Ordinal);
+        Assert.All(listed, s => Assert.True(skills.Installed(s.Name, [Project], sandboxed: false), s.Name));
+        Assert.Equal("Gets a pull request merged", listed.Single(static s => s.Name == "prChampion").Description);
+        Assert.Equal("Folded words", listed.Single(static s => s.Name == "renamed").Description);
+        Assert.Equal(new string('a', 160) + "...", listed.Single(static s => s.Name == "long").Description);
+        Assert.Null(listed.Single(static s => s.Name == "older").Description);
+    }
+
+    [Fact]
     public void A_sandboxed_session_has_its_own_config_folder()
     {
         Write(Config, "skills/prChampion/SKILL.md", "# x");

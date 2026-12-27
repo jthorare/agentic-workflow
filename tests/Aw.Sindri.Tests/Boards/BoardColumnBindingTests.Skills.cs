@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -243,8 +244,23 @@ public sealed partial class BoardColumnBindingTests
         Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.Message : null);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_list_is_read_from_the_checkouts_the_save_checks()
+    {
+        var rig = await Rig.Start();
+
+        var listed = (await rig.ListSkills(await rig.BoardWithRepo("acme/api"))).Value;
+        var bare = (await rig.ListSkills(BoardCardsHarness.Bugs)).Value;
+
+        Assert.Equal(("acme/api", true, "prChampion"), (listed.Repo, listed.CheckedOut, Assert.Single(listed.Skills).Name));
+        Assert.Equal((null, false, "own"), (bare.Repo, bare.CheckedOut, Assert.Single(bare.Skills).Name));
+    }
+
     private sealed class OnlyPrChampion : IAgentSkills
     {
+        public IReadOnlyList<AgentSkill> List(IReadOnlyList<string> projects, bool sandboxed) =>
+            projects is ["/home/joi/code/api"] ? [new AgentSkill("prChampion", "Gets a pull request merged")] : [new AgentSkill("own", Description: null)];
+
         public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
             string.Equals(skill, "prChampion", StringComparison.Ordinal) && projects is ["/home/joi/code/api"];
     }
@@ -259,6 +275,14 @@ public sealed partial class BoardColumnBindingTests
             _ = Harness.Boards.Tree.Checkout("/home/joi/code/api", "git@github.com:" + repo + ".git");
             await CatchUp();
             return id;
+        }
+
+        internal async Task<Result<ListBoardSkillsResponse>> ListSkills(BoardId board)
+        {
+            var slice = Harness.Boards.Slice;
+            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion());
+            using var human = Harness.Boards.Human();
+            return await new ListBoardSkillsService(check, new OnlyPrChampion(), new PassThroughScrubber(), slice.Callers).Handle(new ListBoardSkillsRequest(board.Value), Token);
         }
 
         internal async Task<Result<BoardBindingResponse>> SaveThroughService(BoardId board, string skill)

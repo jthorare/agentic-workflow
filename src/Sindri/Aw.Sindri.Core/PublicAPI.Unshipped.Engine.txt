@@ -704,6 +704,21 @@ Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.init -> void
 Aw.Sindri.Core.Boards.IAgentSkills
 Aw.Sindri.Core.Boards.IAgentSkills.Installed(string! skill, System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> bool
+Aw.Sindri.Core.Boards.IAgentSkills.List(System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AgentSkill!>!
+Aw.Sindri.Core.Boards.AgentSkill
+Aw.Sindri.Core.Boards.AgentSkill.<Clone>$() -> Aw.Sindri.Core.Boards.AgentSkill!
+Aw.Sindri.Core.Boards.AgentSkill.AgentSkill(string! Name, string? Description) -> void
+Aw.Sindri.Core.Boards.AgentSkill.Deconstruct(out string! Name, out string? Description) -> void
+Aw.Sindri.Core.Boards.AgentSkill.Description.get -> string?
+Aw.Sindri.Core.Boards.AgentSkill.Description.init -> void
+Aw.Sindri.Core.Boards.AgentSkill.Equals(Aw.Sindri.Core.Boards.AgentSkill? other) -> bool
+Aw.Sindri.Core.Boards.AgentSkill.Name.get -> string!
+Aw.Sindri.Core.Boards.AgentSkill.Name.init -> void
+override Aw.Sindri.Core.Boards.AgentSkill.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.AgentSkill.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.AgentSkill.ToString() -> string!
+static Aw.Sindri.Core.Boards.AgentSkill.operator !=(Aw.Sindri.Core.Boards.AgentSkill? left, Aw.Sindri.Core.Boards.AgentSkill? right) -> bool
+static Aw.Sindri.Core.Boards.AgentSkill.operator ==(Aw.Sindri.Core.Boards.AgentSkill? left, Aw.Sindri.Core.Boards.AgentSkill? right) -> bool
 Aw.Sindri.Core.Boards.ICardColumnEntry
 Aw.Sindri.Core.Boards.ICardColumnEntry.Current(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardColumnEntry!>!>
 Aw.Sindri.Core.Boards.ICardSkillOutputs

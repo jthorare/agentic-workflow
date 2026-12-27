@@ -21,38 +21,97 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
             environment("CLAUDE_CONFIG_DIR") is { Length: > 0 } set ? set : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Claude),
             sindriHome is null ? null : AgentHomes.For(sindriHome, AgentId.From("claude-code")));
 
+    private const int DescriptionMax = 160;
+
+    private static readonly string[] _blockMarks = ["", ">", "|", ">-", "|-"];
+
     public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed)
     {
         ArgumentNullException.ThrowIfNull(skill);
         ArgumentNullException.ThrowIfNull(projects);
-        var user = sandboxed && sandboxConfig is not null ? sandboxConfig : config;
-        var project = projects.FirstOrDefault(Directory.Exists);
+        var (roots, plugins) = Places(projects, sandboxed);
         var parts = skill.Split(':', 2);
-        if (parts.Length == 1 && (Has(user, skill) || (project is not null && Has(Path.Combine(project, Claude), skill))))
+        if (parts.Length == 1 && roots.Any(r => Has(r, skill)))
         {
             return true;
         }
 
         // why: a plugin's skill runs as 'plugin:name' and as 'name'
-        return Plugins(user, project).Any(p => (parts.Length == 1 || string.Equals(p.Name, parts[0], StringComparison.Ordinal)) && Has(p.Folder, parts[^1]));
+        return plugins.Any(p => (parts.Length == 1 || string.Equals(p.Name, parts[0], StringComparison.Ordinal)) && Has(p.Folder, parts[^1]));
     }
 
-    private static bool Has(string root, string name)
+    public IReadOnlyList<AgentSkill> List(IReadOnlyList<string> projects, bool sandboxed)
     {
+        ArgumentNullException.ThrowIfNull(projects);
+        var (roots, plugins) = Places(projects, sandboxed);
+        var found = roots.SelectMany(In).Concat(plugins.SelectMany(static p => In(p.Folder).Select(e => (Name: p.Name + ":" + e.Name, e.File))));
+        return [.. found.DistinctBy(static e => e.Name, StringComparer.Ordinal)
+            .OrderBy(static e => e.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(static e => new AgentSkill(e.Name, Description(e.File))).Take(0)];
+    }
+
+    // the folders a session loads from: the user's and the project's, then each plugin that is on
+    private (IReadOnlyList<string> Roots, IReadOnlyList<(string Name, string Folder)> Plugins) Places(IReadOnlyList<string> projects, bool sandboxed)
+    {
+        var user = sandboxed && sandboxConfig is not null ? sandboxConfig : config;
+        var project = projects.FirstOrDefault(Directory.Exists);
+        return (project is null ? [user] : [user, Path.Combine(project, Claude)], [.. Plugins(user, project)]);
+    }
+
+    private static bool Has(string root, string name) => In(root).Exists(e => string.Equals(e.Name, name, StringComparison.Ordinal));
+
+    // every name a folder gives, with the file that says what it does; a skill answers to its folder's name and to its file's 'name'
+    private static List<(string Name, string File)> In(string root)
+    {
+        var found = new List<(string Name, string File)>();
         try
         {
-            return Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Any(f => string.Equals(Path.GetFileName(f), name + ".md", StringComparison.Ordinal) && Typable(f))
-                || Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories).Any(d => File.Exists(Path.Combine(d, "SKILL.md"))
-                    && (string.Equals(Path.GetFileName(d), name, StringComparison.Ordinal) || string.Equals(Front(Path.Combine(d, "SKILL.md"), "name"), name, StringComparison.Ordinal))
-                    && Typable(Path.Combine(d, "SKILL.md")));
+            foreach (var file in Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Where(static f => f.EndsWith(".md", StringComparison.Ordinal) && Typable(f)))
+            {
+                found.Add((Path.GetFileNameWithoutExtension(file), file));
+            }
+
+            foreach (var folder in Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories))
+            {
+                var file = Path.Combine(folder, "SKILL.md");
+                if (File.Exists(file) && Typable(file))
+                {
+                    found.Add((Path.GetFileName(folder), file));
+                    if (Front(file, "name") is { Length: > 0 } named)
+                    {
+                        found.Add((named, file));
+                    }
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return found;
         }
+
+        return found;
     }
 
     private static IEnumerable<string> Entries(string folder, Func<string, IEnumerable<string>> list) => Directory.Exists(folder) ? list(folder) : [];
+
+    // why: a long description is often a block ('>' or '|'), whose words start on the next line
+    private static string? Description(string file)
+    {
+        try
+        {
+            var text = Front(file, "description");
+            if (text is not null && _blockMarks.Contains(text, StringComparer.Ordinal))
+            {
+                text = File.ReadLines(file).SkipWhile(static l => !l.StartsWith("description:", StringComparison.Ordinal)).Skip(1).FirstOrDefault()?.Trim();
+            }
+
+            return text is not { Length: > 0 } || string.Equals(text, "---", StringComparison.Ordinal) ? null : text.Length <= DescriptionMax ? text : text[..DescriptionMax].TrimEnd() + "...";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     // why: a skill that says 'user-invocable: false' does not run when its name is typed
     private static bool Typable(string file) => !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
