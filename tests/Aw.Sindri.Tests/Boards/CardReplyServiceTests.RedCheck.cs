@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -85,6 +86,22 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal((BoardWakeBranch.Skip, true), (woken.Value?.Branch, woken.Value?.AskAgain));
         _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_step_does_not_wait_for_a_red_check_line_to_an_agent_that_ended_idle()
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        var woken = await first.Messenger.Tell(Check(), _card, Token);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        first.Scan(there: null);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal((BoardWakeBranch.Told, null), (woken.Value?.Branch, claimed));
     }
 
     [Fact]
