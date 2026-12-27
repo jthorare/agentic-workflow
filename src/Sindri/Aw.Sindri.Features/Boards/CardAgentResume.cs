@@ -36,7 +36,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         return own.IsError || own.Value is not null ? own : await new CardStepResume(views, old.Proof).Find(card, besideForeign, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>As <see cref="Find"/>, but never a workflow step's agent: a column's line is only for the card's own (issue 6782).</summary>
+    /// <summary>As <see cref="Find(BoardCardDetail, CancellationToken)"/>, but never a workflow step's agent: a column's line is only for the card's own (issue 6782).</summary>
     internal ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, CancellationToken cancellationToken) => FindOwn(card, besideForeign: false, cancellationToken);
 
     private async ValueTask<Result<CardConversation?>> FindOwn(BoardCardDetail card, bool besideForeign, CancellationToken cancellationToken)
