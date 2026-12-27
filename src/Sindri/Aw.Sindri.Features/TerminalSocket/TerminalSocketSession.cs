@@ -92,7 +92,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         using var own = new SemaphoreSlim(1, 1);
         var turn = limiter?.Turn(session) ?? own;
         var heard = new HeardMessages();
-        using var typing = new TerminalTyping(channel, cancellationToken, slot is null ? null : slot.Finish);
+        using var typing = new TerminalTyping(channel, time, slot is null ? null : slot.Finish, cancellationToken);
         var ending = stop.Token.Register(typing.End);
         await using var unregistered = ending.ConfigureAwait(false);
 #pragma warning disable CA2025 // the tasks are awaited in the finally below (Task.WhenAll) before stop, pong and typing are disposed
@@ -100,7 +100,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         {
             Task.Run(() => PumpFrames(pane, channel, stop), CancellationToken.None),
             Task.Run(() => Ping(channel, pong, stop), CancellationToken.None),
-            Task.Run(() => Hear(channel, heard, pong, typing, stop.Token), CancellationToken.None),
+            Task.Run(() => Hear(channel, heard, pong, typing), CancellationToken.None),
         };
 #pragma warning restore CA2025
         try
@@ -109,6 +109,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         }
         finally
         {
+            typing.Drop();   // nothing more is typed, so the read ends too
             await stop.CancelAsync().ConfigureAwait(false);
             try
             {
