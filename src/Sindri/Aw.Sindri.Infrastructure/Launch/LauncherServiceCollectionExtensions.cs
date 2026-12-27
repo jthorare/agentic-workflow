@@ -34,7 +34,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
             .AddSingleton<Core.Boards.IAgentSkills>(static sp => ClaudeSkills.For(sp.GetRequiredService<LauncherOptions>().SindriHome, Environment.GetEnvironmentVariable)).AddSingleton<Core.Boards.ICardReplyTerminal>(static sp => new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<LauncherOptions>().Home), sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))   // issue 5895
-            .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>()))
+            .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<ILaunchFiles>()))
             .AddSingleton<ILaunchTerminal>(static sp => new TmuxLaunchTerminal(sp.GetRequiredService<TmuxSessionHost>()))   // issue 6168
             .AddSingleton<NoSessionHost>()
             .AddSingleton(sp => T3Options(sp, environment))

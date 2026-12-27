@@ -32,6 +32,7 @@ internal sealed class BoardWakeRig : IDisposable
     private static readonly WorkflowSlug _conflictSlug = WorkflowSlug.From("event-pr-conflict");
     private static readonly NodeId _wake = NodeId.From("wake");
 
+    private BoardBaseChecks? _base;
     private int _runs;
 
     private BoardWakeRig(CardGateRig cards)
@@ -59,16 +60,22 @@ internal sealed class BoardWakeRig : IDisposable
         return rig;
     }
 
+    /// <summary>A new process: what it read of the base branches is gone, the ledger is not.</summary>
+    internal void Restart() => _base = null;
+
     internal BoardCardWaker Waker()
     {
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
+        var store = new BoardBindings(views, slice.Store, slice.Held, slice.Events, new BoardCardsHarness.Folding(Cards.H, lag: 0), Cards.Workflows, slice.Clock);
+        _base ??= new BoardBaseChecks(Forge, slice.Clock);
         return new BoardCardWaker(
             Cards.Gate,
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes));
+            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes),
+            new BoardMainRed(_base, store, Cards.Runs, slice.Clock));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>
