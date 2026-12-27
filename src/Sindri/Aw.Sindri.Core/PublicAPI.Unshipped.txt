@@ -33814,3 +33814,9 @@ override Aw.Sindri.Core.Forge.BranchCommitChecks.ToString() -> string!
 static Aw.Sindri.Core.Forge.BaseBranchChecks.FailsToo(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.BranchCommitChecks!>! newestFirst, System.Collections.Generic.IReadOnlySet<string!>! failed) -> string?
 static Aw.Sindri.Core.Forge.BranchCommitChecks.operator !=(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool
 static Aw.Sindri.Core.Forge.BranchCommitChecks.operator ==(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool
+Aw.Sindri.Core.Launch.SessionMarks
+const Aw.Sindri.Core.Launch.SessionMarks.ClaudeSession = "CLAUDECODE" -> string!
+const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> string!
+static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!

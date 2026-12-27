@@ -194,10 +194,22 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
 
         var severity = ConfigValues.Text(found["severity"]);
         var rank = severity switch { "blocking" => 0, "suggestion" => 2, _ => 1 };
-        var path = ConfigValues.Text(found["path"]) is { } named && shown.Contains(named) ? named : null;   // why: a path the model was not shown is made up
-        int? line = path is not null && found["line"] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+        var (path, line, namedPath, namedLine) = Place(found, shown);
         var comment = found["comment"] is JsonValue said && said.TryGetValue<string>(out var words) && !string.IsNullOrWhiteSpace(words) ? Short(words, MaxTextCharacters) : null;
-        return new Reported(rank, path, line, Short(text, MaxTextCharacters), comment);
+        return new Reported(rank, path, line, Short(text, MaxTextCharacters), comment, namedPath, namedLine);
+    }
+
+    // why: a path the model was not shown is no place to draw or post a finding; what it named is kept for a person to read, under other names
+    private (string? Path, int? Line, string? NamedPath, int? NamedLine) Place(JsonObject found, HashSet<string> shown)
+    {
+        var named = ConfigValues.Text(found["path"]);
+        int? line = found["line"] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+        if (named is not null && shown.Contains(named))
+        {
+            return (named, line, null, null);
+        }
+
+        return named is { Length: > 0 } ? (null, null, Short(named, MaxPathCharacters), line) : (null, null, null, null);
     }
 
     // why: redacted before it is cut, so a cut never leaves half a secret
@@ -206,7 +218,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     private sealed record Review(string Verdict, string? Reason, List<Reported> Findings, List<string> Unread, int More = 0, int CommentsLeftOut = 0);
 
     // Rank: 0 blocking, 1 issue, 2 suggestion
-    private sealed record Reported(int Rank, string? Path, int? Line, string Text, string? Comment)
+    private sealed record Reported(int Rank, string? Path, int? Line, string Text, string? Comment, string? NamedPath, int? NamedLine)
     {
         public JsonObject Json()
         {
@@ -220,6 +232,12 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
             if (Comment is not null)
             {
                 json["comment"] = Comment;
+            }
+
+            if (NamedPath is not null)
+            {
+                json["namedPath"] = NamedPath;
+                json["namedLine"] = NamedLine;
             }
 
             return json;

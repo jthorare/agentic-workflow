@@ -109,6 +109,20 @@ public sealed class SessionWrapTests : IDisposable
     }
 
     [Fact]
+    public async Task The_launch_s_own_secret_file_wins_over_a_value_already_set()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "wrap-secret-" + RealTime.NewGuid().ToString("N"));
+        await File.WriteAllTextAsync(file, "of-this-launch\n", TestContext.Current.CancellationToken);
+        _env["AW_SINDRI_LAUNCH_SECRET"] = "inherited";
+        _env["AW_SINDRI_LAUNCH_SECRET_FILE"] = file;
+        var run = Command().Run(Args, TestContext.Current.CancellationToken);
+
+        _ = await Finish(run, 0);
+
+        Expect.Equal("of-this-launch", _children.Environment!["AW_SINDRI_LAUNCH_SECRET"]);
+    }
+
+    [Fact]
     public async Task A_missing_secret_file_means_no_secret_and_no_heartbeats()
     {
         _ = _env.Remove("AW_SINDRI_LAUNCH_SECRET");

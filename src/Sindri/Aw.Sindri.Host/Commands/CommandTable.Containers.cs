@@ -17,6 +17,7 @@ internal static partial class CommandTable
         switch (args)
         {
             case ["serve"]:
+                ServeCommand.DropSessionMarks();   // before anything is started: every child inherits this process's environment
                 return await ServeCommand.Run(environment, clock, Console.Error).ConfigureAwait(false);   // in the foreground; the lease keeps a second one out
             case ["serve", "install-daemon", .. var daemon]:
                 return await ServeDaemonVerb.Run(daemon, environment, ServeDaemonVerb.Real(), (Console.Out, Console.Error), CancellationToken.None).ConfigureAwait(false);
