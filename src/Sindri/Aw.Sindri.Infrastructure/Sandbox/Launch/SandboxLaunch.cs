@@ -40,7 +40,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
 
         var limit = asked.Value.Settings?.Limits?.Sessions ?? SandboxDefaults.Sessions;
         var prepared = await cap.Start(limit, ct => Confine(asked.Value, argv, ct), cancellationToken).ConfigureAwait(false);
-        if (prepared.IsError && request.Attended && string.Equals(prepared.Error.Code, SindriErrors.LaunchSessionWait.Code, StringComparison.Ordinal))
+        if (prepared.IsError && AtTheSession(request) && string.Equals(prepared.Error.Code, SindriErrors.LaunchSessionWait.Code, StringComparison.Ordinal))
         {
             prepared = AttendedFull(prepared.Error);   // a person can close a session: said at once, not a wait
         }
@@ -100,7 +100,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return wrapped.Error;
         }
 
-        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), request.Attended);
+        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), AtTheSession(request) && !request.KeepsStepTime);
         var written = WriteWrapLimits(plan, limits);
         if (written.IsError)
         {
@@ -275,6 +275,11 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
 
         await stages.Release(launch, cancellationToken).ConfigureAwait(false);
     }
+
+    // a person can close a session and doesn't watch a clock
+    private static bool AtTheSession(LaunchRequest request) => request.Attended || request.ByPerson;
+
+    private static bool AtTheSession(SandboxRequest request) => request.Attended || request.ByPerson;
 
     // why: a skill launch has no longMax (null), so its state timeout is the bound and the fallback must not cap it back to 2 h (RCP-SKILL-001).
     private static TimeSpan LongMaxOf(SandboxRequest request) =>

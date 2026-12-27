@@ -19,6 +19,9 @@ internal static class CardWakeSentences
     internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
 
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
+    // why: a press of Start sends no words, and a message without words is never kept, so no later pass repeats it
+    internal static bool IsPress(NewCardWake message) => message.Payload.Length == 0 && IsPerson(message.Source);
+
     internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
     /// <summary>The reply state with the card's queue in it.</summary>
