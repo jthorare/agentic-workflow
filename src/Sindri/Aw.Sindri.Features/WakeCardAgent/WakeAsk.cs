@@ -4,6 +4,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
@@ -27,6 +28,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     private static readonly string[] _whens = ["turnEnd", "now", "interrupt"];
     private static readonly char[] _breaks = ['\r', '\n', '\u2028', '\u2029'];
 
+    /// <summary>The agent the person chose, or null.</summary>
+    internal string? Agent { get; init; }
+
     /// <summary>The repo the caller named for a card that has none, or null.</summary>
     internal string? Repo { get; init; }
 
@@ -45,6 +49,12 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.WakeNotBuilt.With(later + " is not built yet; nothing was sent or started");
         }
 
+        // why: no seat row is written yet, so the seat's number is 0 for every card
+        if (request is { Provider: not null, ExpectSeat: not 0 })
+        {
+            return SindriErrors.WakeSeatChanged.With("The card's seat changed since you looked; nothing was sent (fix: read the card again)");
+        }
+
         var source = speaker.Source(request.Source);
         var line = Typed(source, speaker, request.Text ?? string.Empty);
         if (!BoardCardId.TryFrom(request.Card?.Trim() ?? string.Empty, out var card))
@@ -52,7 +62,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>
@@ -94,6 +104,11 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "a pr-event needs an eventKey";
         }
 
+        if (request.Provider is { } agent && (request.ExpectSeat is null || !AgentId.TryFrom(agent, out _)))
+        {
+            return "another agent needs an agent's id as 'provider' and the 'expectSeat' you saw";
+        }
+
         return request.EventKey is { Length: > KeyMax } ? "eventKey has 200 characters at most" : null;
     }
 
@@ -105,13 +120,13 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "Finding the card of a pull request";
         }
 
-        if (InTheTurn(request.When) || request.ExpectSeat is not null)
+        if (InTheTurn(request.When) || request is { ExpectSeat: not null, Provider: null })
         {
             return "'when' now or interrupt, and 'expectSeat',";
         }
 
-        return request.Provider is not null || request.Model is not null || request.Effort is not null || request.Attachments is { Count: > 0 }
-            ? "Another provider, model or effort, and attachments,"
+        return request.Model is not null || request.Effort is not null || request.Attachments is { Count: > 0 }
+            ? "Another model or effort, and attachments,"
             : null;
     }
 

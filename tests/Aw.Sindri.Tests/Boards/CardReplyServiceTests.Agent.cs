@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 
@@ -173,6 +174,15 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
         Assert.Empty(await Details(w));
     }
+
+    [Theory]
+    [InlineData(false, "codex", true)]
+    [InlineData(false, "antigravity", true)]
+    [InlineData(false, "claude-code", false)]
+    [InlineData(true, "codex", false)]
+    [InlineData(false, null, false)]
+    public void Only_another_agent_without_turn_reports_gets_nothing_typed(bool reports, string? agent, bool only) =>
+        Assert.Equal(only, CardAgents.OnlyInTerminal(reports, agent));
 
     [Fact]
     public async Task A_message_to_an_agent_that_reports_no_turn_end_is_never_typed()

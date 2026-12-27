@@ -18,6 +18,12 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
+        // why: a chosen agent that the card can't take is refused before anything is kept
+        if (message.Agent is { } agent && await Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused)
+        {
+            return refused.Error;
+        }
+
         var coming = seat is null ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
         if (coming.IsError || coming.Value is not { } launch)
         {
@@ -33,6 +39,10 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         var kept = await wakes.Add(message with { Launch = launch.Value }, cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
     }
+
+    /// <summary>Whether <paramref name="agent"/> can be chosen for the card now.</summary>
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken) =>
+        first is null ? Unit.Value : await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

@@ -143,7 +143,7 @@ internal sealed partial class CardAgentResume
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+        return last.ResumableId is null || !string.IsNullOrEmpty(last.Step.Run)
             ? null
             : new CardConversation(last.Id.Value, last);
     }

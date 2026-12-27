@@ -21,8 +21,6 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
 {
-    private const string Agent = "claude-code";
-
     /// <summary>The card's last agent when none runs: gone and able to go on, or not proven gone; null when there is nothing to continue.</summary>
     internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken)
     {

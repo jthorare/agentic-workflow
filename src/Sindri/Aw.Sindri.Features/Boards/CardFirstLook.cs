@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -22,7 +23,10 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     /// <param name="card">The card.</param>
     /// <param name="lost">True when a resume found that the conversation of the card's ended agent can't go on.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    internal async ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, bool lost, CancellationToken cancellationToken)
+    internal ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, bool lost, CancellationToken cancellationToken) => Look(card, lost, chosen: null, cancellationToken);
+
+    /// <summary>As <see cref="Look(BoardCardDetail, bool, CancellationToken)"/>, with the agent a person chose now, or null.</summary>
+    internal async ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, bool lost, string? chosen, CancellationToken cancellationToken)
     {
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -36,13 +40,15 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             return Results.Success<FirstStart?>(value: null);
         }
 
-        return await Count(card, listed.Value, lost, cancellationToken).ConfigureAwait(false);
+        return await Count(card, listed.Value, (lost, chosen), cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, bool lost, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (bool Lost, string? Chosen) how, CancellationToken cancellationToken)
     {
+        var (lost, chosen) = how;
         var tried = new List<ItemId>();
         LaunchRow? after = null;
+        LaunchRow? previous = null;
         for (var attempt = 0; ; attempt++)
         {
             var launch = Id(card.Card.Id, attempt);
@@ -55,7 +61,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             var row = asked.Value is null ? null : launches.FirstOrDefault(l => l.Id == launch);
             if (row is null || !UsedUp(row, lost))
             {
-                return Free(card, launches, row, attempt, lost)
+                return Free(card, launches, (row, previous), attempt, how)
                     ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
                     : Results.Success<FirstStart?>(value: null);
             }
@@ -67,8 +73,52 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             }
 
             tried.Add(item.Value);
+            previous = row;
             after = row.State == LaunchState.Failed ? after : row;
         }
+    }
+
+    // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose
+    private static bool OfAnother(BoardCardDetail card, LaunchRow? previous, string? chosen) =>
+        chosen is null && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, CardAgents.Of(card.Card), StringComparison.Ordinal);
+
+    /// <summary>Refuses a chosen agent where an agent or conversation of another kind holds the card.</summary>
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken)
+    {
+        var found = await Look(card, lost: false, agent, cancellationToken).ConfigureAwait(false);
+        if (found.IsError || found.Value is { Asked: false })
+        {
+            return found.IsError ? found.Error : Unit.Value;
+        }
+
+        var holder = await Holder(card, found.Value, cancellationToken).ConfigureAwait(false);
+        if (holder.IsError)
+        {
+            return holder.Error;
+        }
+
+        return string.Equals(holder.Value, agent, StringComparison.Ordinal)
+            ? Unit.Value
+            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation of another kind than {CardAgents.Name(agent)}, and switching it is not built yet; nothing was sent or started (fix: put the work on a new card, or end this agent first, which is enough when its conversation can't be resumed)");
+    }
+
+    // the kind of the start that is asked for, else of the card's newest launch
+    private async ValueTask<Result<string?>> Holder(BoardCardDetail card, FirstStart? asked, CancellationToken cancellationToken)
+    {
+        if (asked is not null)
+        {
+            var found = await ledger.ByKey(Key(asked.Launch), cancellationToken).ConfigureAwait(false);
+            if (found.IsError || found.Value is null)
+            {
+                return found.IsError ? found.Error : Results.Success<string?>(value: null);
+            }
+
+            var payload = events.Payload<ItemOpenRequested>(found.Value);
+            return payload.IsError ? payload.Error : payload.Value.Target.Value;
+        }
+
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        return listed.IsError ? listed.Error : CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).MaxBy(static l => l.Sequence)?.Target.Value;
     }
 
     private static IReadOnlyList<LaunchRow> IdleOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches)
@@ -78,8 +128,8 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     }
 
     // why: a launch that started and is gone, but not used up, is the card's agent still
-    private bool Free(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, LaunchRow? row, int attempt, bool lost) =>
-        row is not { State: LaunchState.Started, Live: false } && OnlyOurs(card, launches, attempt, lost);
+    private bool Free(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (LaunchRow? Row, LaunchRow? Previous) at, int attempt, (bool Lost, string? Chosen) how) =>
+        at.Row is not { State: LaunchState.Started, Live: false } && !OfAnother(card, at.Previous, how.Chosen) && OnlyOurs(card, launches, attempt, how.Lost);
 
     private Result<ItemId> ItemOf(LedgerEvent asked)
     {
@@ -158,9 +208,9 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         return payload.IsError ? payload.Error : payload.Value.Resumes is not null;
     }
 
-    // why: only Claude Code's conversations can be resumed today; "can't be resumed" counts only for an agent that is proven over
+    // why: a conversation is resumed by the id its agent reported; "can't be resumed" counts only for an agent that is proven over
     private bool UsedUp(LaunchRow row, bool lost) =>
-        row.State == LaunchState.Failed || (proof.Revivable(row) && (lost || row.ResumableId is null || !string.Equals(row.Target.Value, "claude-code", StringComparison.Ordinal)));
+        row.State == LaunchState.Failed || (proof.Revivable(row) && (lost || row.ResumableId is null));
 
     // why: a card that links any other session has an agent; one of its own that is proven over is no agent any more
     private bool OnlyOurs(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, int attempt, bool lost)
