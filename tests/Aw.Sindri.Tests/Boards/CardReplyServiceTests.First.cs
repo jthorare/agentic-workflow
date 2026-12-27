@@ -730,7 +730,7 @@ public sealed partial class CardReplyServiceTests
         public InMemoryWorkflowRunStore WorkflowRuns { get; private set; } = null!;
 
         /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
-        public CardWakeTurns? Turns { get; private set; }
+        public CardWakeTurns? Turns { get; set; }
 
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 

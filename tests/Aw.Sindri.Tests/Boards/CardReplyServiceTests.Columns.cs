@@ -192,6 +192,7 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData(SessionEndReason.Exit)]
     [InlineData(SessionEndReason.Lost)]
+    [InlineData(SessionEndReason.Idle)]
     public async Task A_line_queued_for_an_agent_that_then_ends_resumes_it_and_is_typed(SessionEndReason reason)
     {
         var (w, card, columns) = await Columns();
@@ -216,6 +217,74 @@ public sealed partial class CardReplyServiceTests
         w.Files.EndTurn(requests[1].Launch, w.Slice.Clock.GetUtcNow());
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
         Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
+    // why: the column's line and the message are kept for one ended agent, and either of them may bring it back (issues 6752 and 6782)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_line_and_a_message_kept_for_an_agent_that_ends_idle_bring_it_back_once_and_go_in_once(bool lineFirst)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        var waker = card.Waker();
+        _ = lineFirst ? await columns.Send(Champion("column:Doing:1:1:2"), Token) : null;
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = lineFirst ? null : await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        card.Views.Launches[0] = Ended(SessionEndReason.Idle) with { Id = launch, Item = card.Views.Launches[0].Item };
+        card.Scan(there: null);
+
+        for (var pass = 0; pass < 3; pass++)
+        {
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        var requests = await Requests(w);
+        Assert.Equal(2, requests.Count);
+        card.Views.Launches.Add(Running(requests[1]));
+        _ = w.Files.Reporting.Add(requests[1].Launch);
+        for (var turn = 0; turn < 3; turn++)
+        {
+            w.Files.EndTurn(requests[1].Launch, w.Slice.Clock.GetUtcNow());
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        }
+
+        var got = string.Join('\n', [requests[1].Say ?? string.Empty, .. w.Terminal.Sent]);
+        Assert.Equal((1, 1), (got.Split(Line42).Length - 1, got.Split(Typed).Length - 1));
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_columns_line_whose_start_failed_before_its_process_ran_is_not_asked_again(bool ended)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        if (ended)
+        {
+            var launch = await Running(w, card, columns, turnEnded: true);
+            card.Views.Launches[0] = Ended(SessionEndReason.Exit) with { Id = launch, Item = card.Views.Launches[0].Item };
+            card.Scan(there: null);
+        }
+
+        _ = await columns.Send(Champion(ended ? "column:Doing:1:1:2" : Entry), Token);
+        var asked = await Requests(w);
+        card.Views.Launches.Add(Failed(asked[^1]) with { Resumes = asked[^1].Resumes, Sequence = 2 });
+
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        var passed = (await Requests(w)).Count;
+        card.Turns = null;
+        _ = card.Waker();   // why: a restart forgets what was asked, so only the card's records can stop the pass
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        var seen = (await card.Seat()).Value;
+        Assert.Equal((asked.Count, asked.Count), (passed, (await Requests(w)).Count));
+        Assert.Equal("The column does not try again by itself. Move the card out of the column and back.", Assert.Single(seen.Waiting).Note);
     }
 
     [Fact]
