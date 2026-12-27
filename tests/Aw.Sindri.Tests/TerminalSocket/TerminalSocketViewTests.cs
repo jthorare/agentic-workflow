@@ -97,6 +97,27 @@ public sealed class TerminalSocketViewTests
         Assert.Equal(["text:ls", "key:Enter"], source.Sent);
     }
 
+    [Fact]
+    public async Task A_read_that_never_returns_ends_15_s_after_the_connection_went()
+    {
+        var (source, _) = Slow();
+        using var gone = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var channel = new FakeTerminalChannel(Hello, Text("ls"));
+        var running = new TerminalSocketSession(source, static t => t == "good-token", _time.Provider)
+            .Run(new(AgentId.From("claude-code"), SessionId.From("live")), channel, gone.Token).AsTask();
+        await source.TextWaiting.WaitAsync(Cancel);
+
+        await gone.CancelAsync();
+        await _time.WaitForTimers(3, Cancel);   // hello, the ping and the typing's limit
+        _time.Advance(TimeSpan.FromSeconds(14));
+        Assert.False(channel.ReceiveCancelled);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await running.WaitAsync(_within, TimeProvider.System, Cancel);
+
+        Assert.True(channel.ReceiveCancelled);
+        Assert.Empty(source.Sent);
+    }
+
     private static async Task NoneLive(TerminalSocketLimiter sockets)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);

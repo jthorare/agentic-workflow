@@ -33,7 +33,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
     /// <summary>Set by a test that withdraws the caller's access.</summary>
     public CancellationToken Cut { get; set; }
 
-    /// <summary>A server that reads late: the receive after <c>Read</c> messages does not look before <c>Until</c> ends, and fails then on a token that was cancelled meanwhile, as a socket does.</summary>
+    /// <summary>A server that reads late: after that many messages the next receive does not look until the task ends, and then fails on a token cancelled meanwhile, as a socket does.</summary>
     public (int Read, Task Until)? Late { get; set; }
 
     public bool PeerEnded { get; private set; }

@@ -68,6 +68,18 @@ public sealed class TerminalSocketTimeoutTests
         Assert.False(channel.ReceiveCancelled);   // a cancelled receive aborts the socket: a TCP reset in place of the 4017
     }
 
+    [Fact]
+    public async Task A_close_by_Sindri_that_is_never_answered_stops_receiving()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.CaptureTimesOut = true;
+        var channel = new FakeTerminalChannel(Hello());
+
+        await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
+
+        Assert.True(channel.ReceiveCancelled);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
