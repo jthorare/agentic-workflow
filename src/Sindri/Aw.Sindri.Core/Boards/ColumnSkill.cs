@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -11,4 +12,7 @@ public sealed record ColumnSkill(BoardCardId Card, string Skill, ColumnSkillInpu
 {
     /// <summary>With <see cref="ColumnSkillInput.Path"/> only: the name of the output an earlier skill reported.</summary>
     public string? Output { get; init; }
+
+    /// <summary>The stay in the column the skill was planned for, as the card's entry number. A card that has another one by now gets nothing.</summary>
+    public long? Stay { get; init; }
 }

@@ -36,7 +36,7 @@ public sealed class TerminalHistoryTests
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
     // Rows are numbered from the oldest line there is, so a picture names the lines it shows.
-    private static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
+    internal static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
     {
         var first = hist - back + 1;
         var lines = string.Join(',', Enumerable.Range(first, rows).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"line {i}\"")));
@@ -78,17 +78,7 @@ public sealed class TerminalHistoryTests
     }
 
     // One finger, held still before it lifts so that nothing glides on.
-    private static void Swipe(Window window, Point from, double right, double down)
-    {
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(right * step / 20, down * step / 20));
-        }
-
-        window.TouchEnd(finger, from + new Point(right, down));
-        Dispatcher.UIThread.RunJobs();
-    }
+    internal static void Swipe(Window window, Point from, double right, double down) => Fingers.Swipe(window, from, new Vector(right, down));
 
     private static int Back(string message) => int.Parse(message.AsSpan("""{"t":"scroll","back":""".Length).TrimEnd('}'), CultureInfo.InvariantCulture);
 

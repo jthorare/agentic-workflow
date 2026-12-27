@@ -12,13 +12,15 @@ using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.ListSessions;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>An agent that a Start or a Resume linked on its card shows on the board, like a bound session does.</summary>
 [Lane(TestLane.Unit)]
-public sealed class BoardStartedAgentTests
+public sealed partial class BoardStartedAgentTests
 {
     private const string Agent = "claude-code";
     private const string Block = "block:01a285c6-dc87-7b00-937d-435834b3d14d";
@@ -29,6 +31,9 @@ public sealed class BoardStartedAgentTests
 
     private readonly InMemorySessionSnapshot _snapshot = new();
     private BoardCardsHarness _h = null!;
+    private readonly FakeLaunchFiles _files = new();
+    private readonly FakeTranscripts _transcripts = new();
+    private readonly SilentLaunches _silent = new();
     private BoardCardId _card;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -88,7 +93,11 @@ public sealed class BoardStartedAgentTests
         var views = _h.Boards.Views.Views;
         var facts = new FakeReviewFacts();
         _ = facts.With(new ReviewFactsSnapshot([], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot));
+        var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot)
+        {
+            Ended = new CardEndedAgents(
+                new CardAgentProof(_h.Boards.Slice.Clock, _snapshot, _transcripts, new AgentCatalog([AgentEntries.ClaudeCode]), _files, views), new CardRunIndex(), _silent),
+        });
         using var human = _h.Boards.Human();
         var read = await new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock)).Read(BoardCardsHarness.Work, _h.Boards.Slice.Callers.Current!, Token);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);

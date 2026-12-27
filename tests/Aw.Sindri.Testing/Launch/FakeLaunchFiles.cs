@@ -16,6 +16,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly HashSet<LaunchId> _hadTurn = [];
+    private readonly HashSet<LaunchId> _awaited = [];
+    private readonly HashSet<LaunchId> _started = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _reminded = [];
@@ -34,6 +36,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _homes = [];
     private readonly HashSet<LaunchId> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
+    private Tuple<DateTimeOffset, Action>? _afterTurnRead;
 
     /// <summary>The lines Sindri said it types by itself, in order.</summary>
     public IList<(LaunchId Launch, string Line)> SindriLines { get; } = [];
@@ -46,6 +49,18 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <inheritdoc/>
     public bool ReportsTurnEnds(LaunchId launch) => Reporting.Contains(launch);
+
+    /// <summary>Says <paramref name="launch"/>'s agent has started (its session-start hook ran).</summary>
+    /// <param name="launch">The launch.</param>
+    public void Start(LaunchId launch) => _ = _started.Add(launch);
+
+    /// <summary>Says Sindri gave <paramref name="launch"/>'s agent a session-start hook, which has not run yet.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Await(LaunchId launch) => _ = _awaited.Add(launch);
+
+    /// <inheritdoc/>
+    public bool Started(LaunchId launch) =>
+        !_awaited.Contains(launch) || _started.Contains(launch) || _hadTurn.Contains(launch) || _turns.ContainsKey(launch) || _failed.ContainsKey(launch) || _prompts.ContainsKey(launch) || _tools.Contains(launch) || _background.Contains(launch);
 
     /// <summary>The lock waits, by launch.</summary>
     public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;
@@ -183,8 +198,22 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <inheritdoc/>
     public DateTimeOffset? PromptedAt(LaunchId launch) => _prompts.TryGetValue(launch, out var at) ? at : null;
 
+    /// <summary>Runs <paramref name="step"/> once, right after a read has seen a turn end at <paramref name="turn"/> and before its caller has the answer: what a hook does between two reads.</summary>
+    /// <param name="turn">The turn end that the read must see.</param>
+    /// <param name="step">What happens then.</param>
+    public void OnceAfterTurnRead(DateTimeOffset turn, Action step) => Volatile.Write(ref _afterTurnRead, Tuple.Create(turn, step));
+
     /// <inheritdoc/>
-    public DateTimeOffset? TurnEndedAt(LaunchId launch) => _turns.TryGetValue(launch, out var at) ? at : null;
+    public DateTimeOffset? TurnEndedAt(LaunchId launch)
+    {
+        DateTimeOffset? read = _turns.TryGetValue(launch, out var at) ? at : null;
+        if (Volatile.Read(ref _afterTurnRead) is { } next && next.Item1 == read && ReferenceEquals(Interlocked.CompareExchange(ref _afterTurnRead, value: null, next), next))
+        {
+            next.Item2();
+        }
+
+        return read;
+    }
 
     /// <inheritdoc/>
     public DateTimeOffset? TurnFailedAt(LaunchId launch) => _failed.TryGetValue(launch, out var at) ? at : null;

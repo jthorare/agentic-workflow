@@ -26,6 +26,8 @@ internal sealed class CountedForge(IForge inner) : IForge
 
     public Result<ForgeRef> Parse(string? link) => inner.Parse(link);
 
+    public ValueTask<Result<IReadOnlyList<CommitChecks>>> RecentChecks(ForgeRepo repo, string branch, CancellationToken cancellationToken) => inner.RecentChecks(repo, branch, cancellationToken);
+
     public ValueTask<Result<PullSnapshot>> GetPull(ForgeRef pull, CancellationToken cancellationToken) =>
         PullFailure is { } failure ? ValueTask.FromResult<Result<PullSnapshot>>(failure) : inner.GetPull(pull, cancellationToken);
 
@@ -61,6 +63,8 @@ internal sealed class CountedForge(IForge inner) : IForge
     public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) => inner.RerunChecks(pull, sha, cancellationToken);
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => inner.Self(cancellationToken);
+
+    public ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken) => inner.GetPullEnd(pull, cancellationToken);
 
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken) => inner.DefaultBranch(repo, cancellationToken);
 

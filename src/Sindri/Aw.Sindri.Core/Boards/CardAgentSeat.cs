@@ -48,4 +48,7 @@ public sealed record CardAgentSeat(
 {
     /// <summary>The terminal session of <see cref="Launch"/>, as the terminal route takes it ('claude-code/snd-&lt;launch&gt;'), or null without a launch.</summary>
     public string? Session { get; init; }
+
+    /// <summary>Why the card's last start or resume failed, where nothing runs and a wake still works; null otherwise. A press is not refused.</summary>
+    public CardSeatRefusal? LastFailure { get; init; }
 }

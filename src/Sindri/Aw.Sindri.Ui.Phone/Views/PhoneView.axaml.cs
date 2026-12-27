@@ -14,10 +14,12 @@ internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
     private readonly Finger _finger;
+    private readonly BoxRoom _room = new();
     private IInputPane? _keyboard;
     private bool _closed;
     private IDisposable? _away;
     private double _covered;
+    private (Thickness Margin, Size Size) _laid;
 
     public PhoneView()
     {
@@ -27,8 +29,9 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
-        AddHandler(GotFocusEvent, (_, _) => Composing());
+        AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
@@ -91,6 +94,17 @@ internal sealed partial class PhoneView : UserControl
         Fit();
     }
 
+    // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
+    // in the box that has the focus raises no focus event, so it moves no page.
+    private void OnFocus(object? sender, RoutedEventArgs e)
+    {
+        Composing();
+        if (e.Source is TextBox)
+        {
+            KeepInView();
+        }
+    }
+
     // why: iOS closes the keyboard after Return, while a one-line box keeps its focus, and a tap opens the keyboard only when the focus
     // changes. A box where Return does something (the Mate's, the terminal's) has marked the key as handled or accepts it.
     private void OnReturn(object? sender, KeyEventArgs e)
@@ -98,6 +112,17 @@ internal sealed partial class PhoneView : UserControl
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        }
+    }
+
+    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
+    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
+    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
+    {
+        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
+        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
+        {
+            bubble.Hide();
         }
     }
 
@@ -173,9 +198,17 @@ internal sealed partial class PhoneView : UserControl
         // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
         Classes.Set("typing", keyboard > 0);
         Composing();
+        if (keyboard <= 0)
+        {
+            _room.Release();
+        }
 
         var rose = keyboard > _covered;
         _covered = keyboard;
+
+        // why: the phone reports its edges again with nothing moved, which must not pull back a page that a person scrolled by hand
+        var moved = _laid != (Slot.Margin, Bounds.Size);
+        _laid = (Slot.Margin, Bounds.Size);
 
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         if (rose && Typed() is { } typed)
@@ -185,7 +218,10 @@ internal sealed partial class PhoneView : UserControl
             Show(typed);
         }
 
-        KeepInView();
+        if (moved)
+        {
+            KeepInView();
+        }
     }
 
     // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
@@ -204,9 +240,12 @@ internal sealed partial class PhoneView : UserControl
     private Control? Typed() => Classes.Contains("typing") ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control : null;
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
-    private static void Show(Control focused)
+    private void Show(Control focused)
     {
-        focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
+        var keep = focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"));
+        _room.Fit(focused, keep);
+        keep?.BringIntoView();
+
         focused.BringIntoView();
     }
 
@@ -215,7 +254,16 @@ internal sealed partial class PhoneView : UserControl
         if (Typed() is { } focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(() => Show(focused), DispatcherPriority.Background);
+            // why: the keyboard can close before this runs, and the box would be lowered again for good
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (Classes.Contains("typing"))
+                    {
+                        Show(focused);
+                    }
+                },
+                DispatcherPriority.Background);
         }
     }
 

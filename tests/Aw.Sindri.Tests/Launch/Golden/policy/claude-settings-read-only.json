@@ -71,6 +71,16 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then [ -d \"$AW_SINDRI_HOME/launches\" ] || mkdir -p \"$AW_SINDRI_HOME/launches\"; touch \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.started\" 2>/dev/null; fi; exit 0"
+          }
+        ]
+      }
     ]
   }
 }

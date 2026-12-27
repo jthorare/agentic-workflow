@@ -17,13 +17,17 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="finder">The pull request of a branch.</param>
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="shown">Puts it on the card.</param>
+/// <param name="columns">Sends the column's skill when a pull request moves the card.</param>
 /// <param name="log">Says which card refused one.</param>
-internal sealed partial class CardBranchPulls(IViewReader views, CardBranches branches, BranchPulls finder, ICardAutomationGate gate, CardPullShown shown, ILogger<CardBranchPulls> log)
+internal sealed partial class CardBranchPulls(IViewReader views, CardBranches branches, BranchPulls finder, ICardAutomationGate gate, CardPullShown shown, IBoardBindingDispatcher columns, ILogger<CardBranchPulls> log)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="cancellationToken">Cancels the reads and the writes.</param>
     /// <returns>How many cards got their pull request, or the first error of a read or of the forge.</returns>
-    internal async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
+    internal ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    // why the list is passed in: the merge check after this reads the same repos, and a repo is listed once a tick
+    internal async ValueTask<Result<int>> Run(Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var waiting = await Waiting(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
@@ -33,7 +37,6 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
 
         var shownNow = 0;
         var away = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var read = new Dictionary<string, Result<RepoHeads?>>(StringComparer.OrdinalIgnoreCase);
         Error? failed = null;
         foreach (var (card, repo) in waiting.Value)
         {
@@ -170,10 +173,19 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
     // true when the card got it; a refusal is said and the next branch is tried
     private async ValueTask<bool> Offer(BoardCardId card, CardPull pull, CancellationToken cancellationToken)
     {
-        var done = await gate.Automated(card, (row, ct) => row.PrimaryPr is null || string.Equals(row.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase) ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false)), cancellationToken).ConfigureAwait(false);
+        string? before = null;
+        var done = await gate.Automated(card, (row, ct) =>
+        {
+            before = row.Column;
+            return row.PrimaryPr is null || string.Equals(row.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase) ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false));
+        }, cancellationToken).ConfigureAwait(false);
         if (done.IsError)
         {
             Refused(log, card.Value, pull.Pr, done.Error.Code);
+        }
+        else if (done.Value && before is { } from)
+        {
+            await SendColumnSkill(card, from, pull.Pr, cancellationToken).ConfigureAwait(false);
         }
 
         return done is { IsSuccess: true, Value: true };

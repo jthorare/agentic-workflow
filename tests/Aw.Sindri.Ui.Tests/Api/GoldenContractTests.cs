@@ -67,6 +67,7 @@ public sealed class GoldenContractTests
         ["context-pins"] = As<PinsView>,   // GET /sindri/context/pins: the live pins against the approved profile and the map, and the rebuild state
         ["context-pins-suggest"] = As<PinSuggestView>,   // GET /sindri/context/pins/suggest: the "Pin this" and "Add several" suggestions; invalid-179 is a ProblemDetails
         ["workflows-blocks"] = As<WorkflowBlockList>,   // GET /sindri/workflows/blocks: the editor's block form (#2258 PR 17 part 2b)
+        ["workflows-templates"] = As<WorkflowTemplateList>,   // GET /sindri/workflows/templates: the New workflow form's list (#6758)
         ["workflows-slug-ops"] = As<WorkflowOpsApplied>,   // POST /workflows/{slug}/ops: ops-applied; ops-stale and ops-missing-fields are ProblemDetails
         ["workflows-slug-activate"] = As<WorkflowActivated>,   // POST /workflows/{slug}/activate: activated; not-found is a ProblemDetails
         ["workflows-validate"] = As<WorkflowValidated>,   // POST /workflows/validate: the editor's findings (#3803); the API's nothing-to-check is a ProblemDetails

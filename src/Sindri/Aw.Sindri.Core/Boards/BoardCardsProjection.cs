@@ -136,7 +136,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var p = payload.Value;
-        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column) is not { } text)
+        if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not { } text)
         {
             return Unit.Value;
         }

@@ -64,6 +64,7 @@ internal sealed partial class BoardCardDetailPanel
             old.RailTakesKeys -= OnRailTakesKeys;
             old.RailPressed -= OnRailPressed;
             old.RailRefused -= OnRailRefused;
+            old.KeysAsked -= OnKeysAsked;
             old.PropertyChanged -= OnHubChanged;
         }
 
@@ -73,15 +74,28 @@ internal sealed partial class BoardCardDetailPanel
             hub.RailTakesKeys += OnRailTakesKeys;
             hub.RailPressed += OnRailPressed;
             hub.RailRefused += OnRailRefused;
+            hub.KeysAsked += OnKeysAsked;
             hub.PropertyChanged += OnHubChanged;
         }
 
         FollowRunBoxes();
+        OnKeysAsked(this, EventArgs.Empty);   // a link may have opened the card before this panel was there
     }
 
     // the terminal shows only after this layout pass, so the focus is asked for once it did
     private void OnRailTakesKeys(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(TakeKeys, DispatcherPriority.Background);
+
+    private void OnKeysAsked(object? sender, EventArgs e) => Dispatcher.UIThread.Post(TakeLinkedKeys, DispatcherPriority.Background);
+
+    // a link asked for this card's terminal; it stays asked until the terminal can take the focus
+    private void TakeLinkedKeys()
+    {
+        if (_followed is { KeysFor: { } card } hub && string.Equals(hub.SelectedCard?.Id, card, StringComparison.Ordinal) && DetailChatTerminal.Focus(NavigationMethod.Tab))
+        {
+            hub.KeysTaken();
+        }
+    }
 
     // why: from the press on the keys must not be on the page, where the next letters are the app's shortcuts. The button goes off with the call, so
     // the terminal takes them at once, before it has anything to type into

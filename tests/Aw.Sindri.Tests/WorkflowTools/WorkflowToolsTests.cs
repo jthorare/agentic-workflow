@@ -38,6 +38,14 @@ public sealed class WorkflowToolsTests
     private static JsonNode Structured(CallToolResult result) => JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
 
     [Fact]
+    public void The_create_tool_names_every_template()
+    {
+        var create = Assert.Single(Host.Mcp.WorkflowTools.All, t => string.Equals(t.Name, "workflow_create", StringComparison.Ordinal));
+
+        Assert.All(Core.Graph.Templates.GraphTemplates.All, t => Assert.Contains(t.Name, create.Description, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void tools_list_includes_every_workflow_tool_with_an_object_schema()
     {
         var names = new[] { "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get", "workflow_create", "workflow_apply_ops", "workflow_replace", "workflow_validate", "workflow_activate", "workflow_pause", "workflow_delete", "workflow_run", "workflow_test", "workflow_rerun", "workflow_cancel", "workflow_schedule_once", "workflow_docs", "workflow_blocks" };
@@ -204,6 +212,8 @@ public sealed class WorkflowToolsTests
 
     private sealed class Launches(WorkflowRunId run) : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
 
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkflowRunId?>>(run);

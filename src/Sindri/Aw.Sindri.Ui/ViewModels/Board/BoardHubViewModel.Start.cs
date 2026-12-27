@@ -19,9 +19,9 @@ internal sealed partial class BoardHubViewModel
     private readonly Dictionary<string, (CardWakeBody Body, long Generation, string? Session)> _unsureStarts = new(StringComparer.Ordinal);
 
     // what the card's panel and seat showed when the button was pressed
-    private sealed record RailPress(bool Tab, long Generation, string? Session);
+    private sealed record RailPress(bool Tab, long Generation, string? Session, SeatMark? Seen);
 
-    private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
+    private async Task<Error?> StartCardAsync(BoardCardViewModel card, string say, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
         {
@@ -35,20 +35,20 @@ internal sealed partial class BoardHubViewModel
         }
 
         ShowTerminalForPress();
-        var body = StartRequest(card.Id);
+        var body = StartRequest(card.Id, say);
         NotePress(card.Id);
-        var press = string.Equals(_replyCard, card.Id, StringComparison.Ordinal)
-            ? new RailPress(_showDetailProperties, _replyDetail?.Agent?.Generation ?? 0, _replyDetail?.Agent?.Session)
-            : new RailPress(_showDetailProperties, -1, Session: null);
+        var press = PressOf(card.Id);
         try
         {
             var woke = await _api.WakeCardAgent(url, body, cancellationToken).ConfigureAwait(true);
             if (woke.IsError)
             {
-                return StartRefused(card, body, press, woke.Error);
+                return await RefusedStart(card, body, press, woke.Error).ConfigureAwait(true);
             }
 
             Started(card, body, press, woke.Value);
+            card.FinishStarting();   // the wake answered: the reads below may be slow
+            DetailChatChanged();
             await Refresh(url, cancellationToken).ConfigureAwait(true);
             await LoadReplies(cancellationToken).ConfigureAwait(true);
             return null;
@@ -61,25 +61,41 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private CardWakeBody StartRequest(string card)
+    private RailPress PressOf(string card)
+    {
+        if (!string.Equals(_replyCard, card, StringComparison.Ordinal))
+        {
+            return new RailPress(_showDetailProperties, -1, Session: null, Seen: null);
+        }
+
+        var seat = _replyDetail?.Agent;
+        return new RailPress(_showDetailProperties, seat?.Generation ?? 0, seat?.Session, seat is null ? null : MarkOf(seat));
+    }
+
+    private async Task<Error> RefusedStart(BoardCardViewModel card, CardWakeBody body, RailPress press, Error error)
+    {
+        var refused = StartRefused(body, press, error);
+        NotePressNote(card, press);
+        // why: the line under the button names the list, so it waits to know there is one
+        return string.Equals(refused.Code, NeedsRepoCode, StringComparison.Ordinal) && !await OfferRepos(card.Id).ConfigureAwait(true)
+            ? new Error(Labels.NoRepoToChooseCode, refused.Kind, refused.Message)
+            : refused;
+    }
+
+    private CardWakeBody StartRequest(string card, string say)
     {
         var repo = _repoChoices.GetValueOrDefault(card);
-        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal)
+        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal) && (say.Length == 0 || string.Equals(sent.Body.Text, say, StringComparison.Ordinal))
             ? sent.Body
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner", Repo: repo);
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, say, "owner", Repo: repo);
     }
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
     // refusal that says nothing was kept ends the id
-    private Error StartRefused(BoardCardViewModel card, CardWakeBody body, RailPress press, Error error)
+    private Error StartRefused(CardWakeBody body, RailPress press, Error error)
     {
         RailRefused?.Invoke(this, EventArgs.Empty);
         Keep(body, press, KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal));
-        if (string.Equals(error.Code, NeedsRepoCode, StringComparison.Ordinal))
-        {
-            _ = OfferRepos(card.Id);
-        }
-
         return error;
     }
 
@@ -115,10 +131,10 @@ internal sealed partial class BoardHubViewModel
         {
             // why: not StartResult, which would take the Start button away
             card.SayStartCancelled();
+            NotePressNote(card, press);
         }
 
-        var more = string.Join(' ', new[] { BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
-        card.StartResult = string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0));
+        SayTaken(card, press, woke.Outcome, StartLineFor(body, woke));
         if (arrived)
         {
             card.AgentEnded = false;

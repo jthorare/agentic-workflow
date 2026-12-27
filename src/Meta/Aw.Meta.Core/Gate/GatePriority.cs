@@ -42,6 +42,7 @@ public static class GatePriority
     [
         "CLAUDE_SETTINGS_FILE", "CLAUDE_HOOKS_DIR", "CLAUDE_DIR", "CODEX_HOOKS_FILE", "CODEX_HOME", "CURSOR_HOOKS_FILE", "AW_HOOKS_DIR",
         "AW_HOOK_ADAPTER_FLAGS", "AW_HOOK_CAPTURE_DIR", "AW_META_CONFIG", "AW_SINDRI_HOME", "CLAUDE_LOCAL_BIN",
+        "AW_SINDRI_APP_DIR", "AW_DESKTOP_APP_OS", "AW_CS_SKIP_DESKTOP_REGISTER", "XDG_DATA_HOME",
     ];
 
     /// <summary>Everything an isolated suite run strips, as scripts/ci/bash-tests.sh --run-one does: <see cref="HookOverrides"/>, <see cref="Scrubbed"/> and the file where the runner writes its suite times for tmp-leak-check.sh.</summary>

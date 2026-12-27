@@ -188,6 +188,18 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: LIVE AGENTS lists a card for its seat too, and a board read that changed nothing redraws nothing
+    private void ListAgentsAgain() => RebuildSidebarAgents([.. Columns.SelectMany(static c => c.All)]);
+
+    private void Unseat(BoardCardViewModel leaving)
+    {
+        if (leaving.SeatSession is not null)
+        {
+            leaving.SeatSession = null;
+            ListAgentsAgain();
+        }
+    }
+
     private void RebuildSidebarAgents(IReadOnlyList<BoardCardViewModel> cards)
     {
         var entries = new List<BoardAgentEntry>();
@@ -200,11 +212,21 @@ internal sealed partial class BoardHubViewModel
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsToneActive;
             entry.StatusText = card.StatusWord;
+            entry.IsSelected = card.IsSelected;
             entries.Add(entry);
         }
 
         Patch.To(SidebarAgents, entries);
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
+    }
+
+    // the frame under LIVE AGENTS follows the panel, also between two board reads
+    private void MarkSelectedAgent()
+    {
+        foreach (var entry in SidebarAgents)
+        {
+            entry.IsSelected = string.Equals(entry.CardId, SelectedCard?.Id, StringComparison.Ordinal);
+        }
     }
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)

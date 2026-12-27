@@ -27,7 +27,7 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
 - **Hand composition, no container.** The app has a handful of view models and one client; the head builds its adapters
   and hands them to `SindriApp.Create(platform, clock)`, which builds the shell view model and the API client (a loopback
   `HttpClient` that never uses a proxy). A service locator outside a Host would fail `ARCH-DI-001`.
-- **Packages.** MIT Avalonia packages only, all `[12.1.4]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
+- **Packages.** MIT Avalonia packages only, all `[12.1.6]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
   (the library), `Avalonia.Desktop` (the head), `Avalonia.Headless` and `Avalonia.Skia` (tests).
 
 ## U0: theme, ports and preferences (UI spec §14, §15, §18 U0)
@@ -263,11 +263,13 @@ VoiceOver pass below confirms or refutes it.
   `_NSAccessibilityPostNotificationWithUserInfo`, and holds `AXARIALive`, `AXLiveRegionChanged` and
   `raiseLiveRegionChanged`.
 - History: PR #20473 (2026-01) added the attribute ("problems getting VoiceOver to actually handle the events");
-  PR #21045 (2026-04) added the announcement. Open issue #22312 (2026-09): setting a live element's name to `""`
+  PR #21045 (2026-04) added the announcement. Issue #22312 (2026-09): up to 12.1.4, a live element's name set to `""`
   crashes the app (`NSInvalidArgumentException`) once VoiceOver or Accessibility Inspector has read the window.
+  PR #22463 fixes it from 12.1.5: `raiseLiveRegionChanged` still posts `AXLiveRegionChanged`, but announces nothing
+  for an empty name. No headless test can show it.
 
 **Rules for later phases' announcements** ("N now need you", "<id> cleared", §12.4): a dedicated `TextBlock` with
-`LiveSetting="Polite"` whose `Text` changes; never set it to `""` (hide it instead); give it no separate
+`LiveSetting="Polite"` whose `Text` changes; an empty `Text` is safe and announces nothing; give it no separate
 `AutomationProperties.Name` (the peer announces the name, and a second binding may lag the text); only in a top-level
 window (popups aren't `AvnWindow`s). Two more from the source: once assistive tech has read the element, every `Text`
 change is announced even while it is hidden, so a text that must not be spoken (a resting text, set so the next
@@ -575,7 +577,8 @@ U3'.
   and `system/<dependency>` go to Context, Agents and System; `item/`, `decision/`, `service/` and
   `job/` open their sheet over the page shown; `needs-you/<row>` (the row's item, decision, service or job) opens that row's sheet;
   `workflow-run/<run id>` opens that run's page on Workflows (a workflow's note and failed-run rows open it; a question row opens its run too, which shows the whole question with one button per choice, and the inbox card has the same button);
-  `home/needs-you` is Home. `ShellViewModel.Navigate` routes them and the
+  `card/<board id>/<card id>` opens the board on that card and gives its terminal the keys (a waiting banner's click; a removed card or an archived board shows "That card is no longer on a board.");
+  `home/needs-you` is Home. A link given to the first launch is followed once the window shows. `ShellViewModel.Navigate` routes them and the
   sheet and its subject live in `ShellViewModel.Sheet.cs`.
 
 ## Lane anchors (U3', U8, U9 and U11a)
@@ -1074,3 +1077,12 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 **A PR seen before (#6004).** Opening the shown PR again keeps the page. Another PR the server has cached shows at once. Either way a note says it may be old and the newer copy is read behind it. Approve, Request changes, fix tasks, the custom buttons and the chat's Start and Send stay off until a read gives the current head, also while another PR loads and when GitHub can't be reached. A newer read that fails, or that leaving Reviews stopped, keeps the page and offers Reload. A newer read of the same head keeps the chat draft, the folds and the focused line.
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
+
+### Desktop app bundle and Linux launcher (#6829)
+
+`scripts/install-cs.sh` (via `scripts/lib/install-desktop-app.sh`) packages and installs Sindri as a native desktop application on macOS and Linux:
+
+- **macOS (`Sindri.app`)**: `--publish` builds `<build>/Sindri.app` containing `Contents/Info.plist` (bundle id `dev.sindri.app`, `sindri://` URL scheme), `Contents/PkgInfo`, `Contents/Resources/Sindri.icns`, and `Contents/MacOS/sindri-ui` alongside its native Avalonia/Skia `.dylib` files. `--link` installs `Sindri.app` atomically into `/Applications/Sindri.app` (falling back to `~/Applications/Sindri.app` when `/Applications` isn't writable), writes `LSEnvironment` (`DOTNET_ROOT` and `PATH`) so GUI launches from Spotlight, Finder, or the Dock can start the framework-dependent `sindri` control plane, ad-hoc signs the bundle, and registers it with LaunchServices. Bare `sindri` (`UiLauncher`) launches the sibling `Sindri.app/Contents/MacOS/sindri-ui` on macOS so AppKit loads the bundle's icon and metadata. Clicking the Dock icon or opening a `sindri://` URL while closed-to-tray triggers `AppLifetime.HandleActivation` (`ActivationKind.Reopen` / `ProtocolActivatedEventArgs`) to bring the window back and navigate.
+- **Linux (FreeDesktop `.desktop` + hicolor icons)**: `--publish` stages `desktop/{sindri.svg,sindri-128.png,sindri-256.png,sindri-512.png}`. `--link` writes `$AW_STATE_DIR/bin/cs/sindri-desktop` (which exports `DOTNET_ROOT`, `PATH`, and sibling binary env vars and execs `current/sindri-ui`), installs `dev.sindri.app.desktop` under `${XDG_DATA_HOME:-~/.local/share}/applications/` with `StartupWMClass=dev.sindri.app` (matching `X11PlatformOptions.WmClass` in `Composition.Compose`) and `MimeType=x-scheme-handler/sindri;`, and installs the icons under `icons/hicolor/`.
+- **Window icon & environment**: `ShellWindow` embeds `Assets/sindri-icon.png` as its `WindowIcon`. `DetachedProcessStarter.Enrich` ensures `DOTNET_ROOT`, `AW_SINDRI_JUDGE`, `AW_PACKETS_BIN`, `AW_UI_EVIDENCE_BIN`, and standard tool directories on `PATH` are present when the GUI app starts `sindri --headless`.
+- **Overrides and isolation**: `AW_SINDRI_APP_DIR` overrides the target folder (`AW_SINDRI_APP_DIR=none` skips desktop install). When `AW_STATE_DIR` is set to a scratch location other than `~/.agentic-workflow` and `AW_SINDRI_APP_DIR` is unset, desktop files stay isolated inside `$AW_STATE_DIR` and never touch `/Applications` or `~/.local/share`.

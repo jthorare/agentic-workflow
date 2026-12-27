@@ -53,6 +53,24 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         return decision.IsError ? decision.Error : Snapshot(pull, json, checks.Value, decision.Value);
     }
 
+    public async ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken)
+    {
+        if (_api.Guard(pull.Host) is { } refused)
+        {
+            return refused;
+        }
+
+        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        if (state.IsError)
+        {
+            return state.Error;
+        }
+
+        var json = state.Value;
+        var status = json.Flag("merged") ? PullStatus.Merged : json.Str("state") == "closed" ? PullStatus.Closed : PullStatus.Open;
+        return new PullEnd(status, json.Time("merged_at") ?? json.Time("closed_at"));
+    }
+
     public async ValueTask<Result<IReadOnlyList<PullDigest>>> GetPullDigest(IReadOnlyList<ForgeRef> pulls, CancellationToken cancellationToken)
     {
         var digests = new List<PullDigest>();
@@ -140,7 +158,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         var pages = await _api.Pages(pull.Host, $"{RepoPath(pull)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page=100&filter=latest", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
         return pages.IsError
             ? pages.Error
-            : Results.Success<IReadOnlyList<JsonElement>>([.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())]);
+            : Results.Success(await Current(pull, sha, [.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())], cancellationToken).ConfigureAwait(false));
     }
 
     // why: a repo with no commit statuses (or a pull request whose commit the status API does not know) answers 404; that is no statuses, not a failure.
@@ -164,7 +182,13 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         }
 
         var statuses = await CommitStatuses(pull, sha, cancellationToken).ConfigureAwait(false);
-        return statuses.IsError ? statuses.Error : Summarise(sha, [.. runs.Value.Select(r => AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
+        if (statuses.IsError)
+        {
+            return statuses.Error;
+        }
+
+        var timedOut = await TimedOut(pull, runs.Value, cancellationToken).ConfigureAwait(false);
+        return Summarise(sha, [.. runs.Value.Select(r => timedOut.Contains(r.Long("id")) ? AsRun(r, sha) with { Conclusion = "timed_out" } : AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
     }
 
     private static CheckRun AsRun(JsonElement json, string sha, bool isStatus = false)

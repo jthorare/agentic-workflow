@@ -28,6 +28,7 @@ internal sealed partial class BoardView : UserControl
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
         KeyDown += OnBoardKeyDown;
+        AddHandler(KeyDownEvent, OnQuickAddKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragOverEvent, OnColumnDragOver);
         AddHandler(DragDrop.DropEvent, OnColumnDrop);
         AddHandler(PointerMovedEvent, OnBoardPointerMoved);
@@ -107,7 +108,13 @@ internal sealed partial class BoardView : UserControl
 
     private void OnToggleColumnCollapse(object? sender, RoutedEventArgs e) => Column(sender)?.ToggleCollapsed();
 
-    private void OnBeginAddCard(object? sender, RoutedEventArgs e) => Column(sender)?.BeginAddCard();
+    private void OnBeginAddCard(object? sender, RoutedEventArgs e)
+    {
+        Column(sender)?.BeginAddCard();
+        // why: the button hides with the focus on it, and letters typed on the page are the app's shortcuts
+        var box = (sender as Visual)?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static t => string.Equals(t.Name, "BoardAddCardBox", StringComparison.Ordinal));
+        _ = box?.Focus();
+    }
 
     private void OnPeekCard(object? sender, RoutedEventArgs e) => Card(sender)?.Peek();
 
@@ -234,17 +241,26 @@ internal sealed partial class BoardView : UserControl
         }
     }
 
-    private async void OnQuickAddKeyDown(object? sender, KeyEventArgs e)
+    private async void OnAddAndStart(object? sender, RoutedEventArgs e)
     {
-        if (Column(sender) is not { } col || Hub is not { } hub)
+        if (Column(sender) is { } col && Hub is { } hub)
+        {
+            await hub.AddAndStartCard(col, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private void OnQuickAddKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Source is not TextBox box || !box.Classes.Contains("board-quick-add") || Column(box) is not { } col || Hub is not { } hub)
         {
             return;
         }
 
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             e.Handled = true;
-            await hub.SubmitAddCard(col, CancellationToken.None).ConfigureAwait(true);
+            var start = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != KeyModifiers.None;
+            _ = start ? hub.AddAndStartCard(col, CancellationToken.None) : hub.SubmitAddCard(col, CancellationToken.None);
         }
         else if (e.Key == Key.Escape)
         {

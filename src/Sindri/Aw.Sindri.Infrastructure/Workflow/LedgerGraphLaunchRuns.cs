@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 
@@ -44,6 +45,24 @@ internal sealed class LedgerGraphLaunchRuns(ILedgerReader ledger, EventFactory e
         return clicked.Value is null
             ? SindriErrors.LaunchNotFound.With($"nothing says yet what started '{launch.Value}', so the run it belongs to is unknown (fix: try again in a few seconds)")
             : (WorkflowRunId?)null;
+    }
+
+    public async ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) =>
+        (await Asked(launch, cancellationToken).ConfigureAwait(false)).Map(static opened => opened?.Card);
+
+    public async ValueTask<Result<BoardCardId?>> StampedCardOf(LaunchId launch, CancellationToken cancellationToken) =>
+        (await Asked(launch, cancellationToken).ConfigureAwait(false)).Map(static opened => opened is { CardKnown: true } ? opened.Card : null);
+
+    private async ValueTask<Result<ItemOpenRequested?>> Asked(LaunchId launch, CancellationToken cancellationToken)
+    {
+        // why: only what asked for the launch names its card; a card's session link can be written by any session (agent_bind)
+        var asked = await ledger.ByKey($"{EventTypes.ItemOpenRequested}:{launch.Value}", cancellationToken).ConfigureAwait(false);
+        if (asked.IsError || asked.Value is not { } request)
+        {
+            return asked.IsError ? asked.Error : Results.Success<ItemOpenRequested?>(value: null);
+        }
+
+        return events.Payload<ItemOpenRequested>(request).Map(static ItemOpenRequested? (opened) => opened);
     }
 
     public async ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)

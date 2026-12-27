@@ -26,6 +26,8 @@ Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.get -> string!
 Aw.Sindri.Core.Boards.CardSeatQuestion.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatQuestion!
 Aw.Sindri.Core.Boards.CardSeatRefusal
 Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.init -> void
+Aw.Sindri.Core.Boards.CardSeatRefusal.Session.get -> string?
+Aw.Sindri.Core.Boards.CardSeatRefusal.Session.init -> void
 Aw.Sindri.Core.Boards.CardSeatQuestion.Deconstruct(out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices) -> void
 override Aw.Sindri.Core.Boards.CardSeatRefusal.ToString() -> string!
 Aw.Sindri.Core.Boards.CardWaitingMessage.Request.get -> string!
@@ -192,6 +194,8 @@ Aw.Sindri.Core.Boards.CardWake
 Aw.Sindri.Core.Boards.CardWake.<Clone>$() -> Aw.Sindri.Core.Boards.CardWake!
 Aw.Sindri.Core.Boards.CardWake.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.CardWake.Card.init -> void
+Aw.Sindri.Core.Boards.CardWake.EventKey.get -> string?
+Aw.Sindri.Core.Boards.CardWake.EventKey.init -> void
 Aw.Sindri.Core.Boards.CardWake.CardWake(Aw.Sindri.Core.Ids.BoardCardId Card, string! Request, string! Hash, string! Payload, Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Request, out string! Hash, out string! Payload, out Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Equals(Aw.Sindri.Core.Boards.CardWake? other) -> bool
@@ -365,6 +369,8 @@ Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
 Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Launches.LaunchRow.Resumes.init -> void
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void
 const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
@@ -647,6 +653,18 @@ Aw.Sindri.Core.Launch.ISessionMessages.DeliveredAt(Aw.Sindri.Core.Launch.LaunchI
 Aw.Sindri.Core.Launch.ISessionMessages.Waiting(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Boards.ICardWakes.OpenFor(string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
 Aw.Sindri.Core.Launches.LaunchSessionEvents.EndIfIdle(Aw.Sindri.Core.Launch.LaunchId launch, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! still, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.CardWake.Failed.get -> bool
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Claim(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Launch.LaunchId step, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Launch.CardWaits
+const Aw.Sindri.Core.Launch.CardWaits.Asking = "Waiting for the card's agent: it asks you something." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Background = "Waiting for the card's agent to finish its background work." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Sentence = "Waiting for the card's agent" -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Starting = "Waiting for the card's agent to finish starting." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Stopping = "Waiting for the card's agent to stop." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Text = "Waiting for the card's agent to take your message." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Turn = "Waiting for the card's agent to finish its turn." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Typing = "Waiting for the card's agent: you typed in its terminal in the last 5 minutes." -> string!
 Aw.Sindri.Core.Boards.CardColumnEntry
 Aw.Sindri.Core.Boards.CardColumnEntry.<Clone>$() -> Aw.Sindri.Core.Boards.CardColumnEntry!
 Aw.Sindri.Core.Boards.CardColumnEntry.CardColumnEntry(string! Column, long Entry) -> void
@@ -660,23 +678,23 @@ Aw.Sindri.Core.Boards.ColumnSkill
 Aw.Sindri.Core.Boards.ColumnSkill.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkill!
 Aw.Sindri.Core.Boards.ColumnSkill.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.ColumnSkill.Card.init -> void
-Aw.Sindri.Core.Boards.ColumnSkill.ColumnSkill(Aw.Sindri.Core.Ids.BoardCardId Card, string! Skill, Aw.Sindri.Core.Boards.ColumnSkillInput Input, string! EventKey) -> void
-Aw.Sindri.Core.Boards.ColumnSkill.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Skill, out Aw.Sindri.Core.Boards.ColumnSkillInput Input, out string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.ColumnSkill(Aw.Sindri.Core.Ids.BoardCardId Card, string! Skill, Aw.Sindri.Core.Events.ColumnSkillInput Input, string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Skill, out Aw.Sindri.Core.Events.ColumnSkillInput Input, out string! EventKey) -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Equals(Aw.Sindri.Core.Boards.ColumnSkill? other) -> bool
 Aw.Sindri.Core.Boards.ColumnSkill.EventKey.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkill.EventKey.init -> void
-Aw.Sindri.Core.Boards.ColumnSkill.Input.get -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkill.Input.get -> Aw.Sindri.Core.Events.ColumnSkillInput
 Aw.Sindri.Core.Boards.ColumnSkill.Input.init -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Output.get -> string?
 Aw.Sindri.Core.Boards.ColumnSkill.Output.init -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Skill.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkill.Skill.init -> void
-Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Branch = 3 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.None = 0 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Path = 4 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Pull = 1 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Ticket = 2 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Branch = 3 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.None = 0 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Path = 4 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Pull = 1 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Ticket = 2 -> Aw.Sindri.Core.Events.ColumnSkillInput
 Aw.Sindri.Core.Boards.ColumnSkillSent
 Aw.Sindri.Core.Boards.ColumnSkillSent.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkillSent!
 Aw.Sindri.Core.Boards.ColumnSkillSent.ColumnSkillSent(string! Outcome, string? Launch) -> void
@@ -720,9 +738,45 @@ Aw.Sindri.Core.Launch.LaunchRequest.CardFile.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.CardFile.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Instructions.init -> void
+const Aw.Sindri.Core.Launch.CardWaits.Held = "Waiting for the card's agent: a terminal is open on it." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.HandsOff = "Waiting for the card's agent: the card is hands-off." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Unsent = "Waiting for the card's agent: text typed in its terminal is not sent yet." -> string!
+const Aw.Sindri.Core.Launch.CardWaits.Unknown = "Waiting for the card's agent: Sindri can't tell yet whether it is working." -> string!
+static Aw.Sindri.Core.Launch.CardWaits.Other(string! workflow) -> string!
+const Aw.Sindri.Core.Graph.Runs.CardBoundRun.LaunchRunField = "launchRun" -> string!
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StartedBy(string? trigger) -> string?
+Aw.Sindri.Core.Sessions.TerminalInputTimes
+Aw.Sindri.Core.Sessions.TerminalInputTimes.TerminalInputTimes(System.TimeProvider! time) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Typed(Aw.Sindri.Core.Sessions.SessionRef session) -> void
+Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef session) -> System.DateTimeOffset?
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Watch(Aw.Sindri.Core.Sessions.SessionRef session) -> System.IDisposable!
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Watched(Aw.Sindri.Core.Sessions.SessionRef session) -> bool
+Aw.Sindri.Core.Sessions.TerminalInputTimes.Keeps(Aw.Sindri.Core.Sessions.SessionRef session, Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset? turnEnded, System.TimeSpan atLeast) -> bool
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.ClaimHeld(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Launch.LaunchId step, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Graph.Blocks.ICardStepSeat.Release(Aw.Sindri.Core.Launch.LaunchId step) -> void
+static Aw.Sindri.Core.Launch.CardWaits.OtherStep(string? step) -> string!
+Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef seen, Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Unknown = 0 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.CardWakeFence
+const Aw.Sindri.Core.Boards.CardWakeFence.EventSender = "From an event of the card's pull request." -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.FromEvent(string! line) -> string!
+static Aw.Sindri.Core.Boards.CardWakeFence.Marked(string! sender, string! line) -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BaseSha.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BaseSha.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.EventKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.EventKeyField = "eventKey" -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.get -> string?
+Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.init -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
+Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void

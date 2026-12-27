@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Features.Launching;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 
@@ -181,6 +182,9 @@ public sealed class LauncherServiceTests
 
         Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
         Assert.True(timings.Deadline >= timings.ClaimReserve + timings.LaunchLimit);
+        var host = new LauncherOptions("/home/demo").HostDeadline;
+        Assert.Equal(TimeSpan.FromSeconds(15), host);
+        Assert.True(host < timings.LaunchLimit);
     }
 
     // a checkout of a large repo on a busy computer takes most of ten seconds before the agent's host even starts

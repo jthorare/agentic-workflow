@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Core.WaitingNotices;
 
 namespace Aw.Sindri.Features.WaitingNotice;
 
@@ -16,7 +17,7 @@ namespace Aw.Sindri.Features.WaitingNotice;
 /// <param name="runs">The runs, for the card that started one.</param>
 internal sealed class WaitingBoards(IViewReader views, IWorkflowRunStore runs)
 {
-    public async ValueTask<string?> Of(NeedsYouRow row, CancellationToken cancellationToken)
+    public async ValueTask<WaitingCard?> Of(NeedsYouRow row, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.Subject.Kind != SubjectKind.WorkflowRun || RunOf(row.Subject.Id) is not { } run)
@@ -31,13 +32,13 @@ internal sealed class WaitingBoards(IViewReader views, IWorkflowRunStore runs)
         }
 
         var found = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
-        if (found.IsError || found.Value is not { } onBoard)
+        if (found.IsError || found.Value is not { Archived: false, Removed: false } onBoard)
         {
             return null;
         }
 
         var board = await views.Get<BoardRow>(ViewNames.Boards, onBoard.Board.Value, cancellationToken).ConfigureAwait(false);
-        return board.IsError ? null : board.Value?.Name;
+        return board.IsError || board.Value is not { Archived: false } on ? null : new WaitingCard(id, onBoard.Title, onBoard.Board, on.Name);
     }
 
     // the subject writes the run id's '@' as '.', and a slug holds no '.'

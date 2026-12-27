@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox;
@@ -79,6 +80,19 @@ public sealed class AgentLaunchRecorderStepTests
         public ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<LaunchProbed> Probe(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    // why: a message to the card continues this conversation in this folder (issue 6752)
+    [Fact]
+    public async Task A_workflow_nodes_launch_records_the_worktree_it_works_in()
+    {
+        var recorder = await Recorder();
+        var request = Request(A.FirstLaunchId) with { Node = NodeRunAddress.Of(WorkflowRunId.From("dev@3:1"), NodeId.From("build")), Worktree = "/work/demo/.claude/worktrees/wf-dev-3-1-plan" };
+
+        await recorder.Started(request, new StartedLaunch(new HostRef(HostKind.Tmux, "s"), ViewerOutcome.Skipped, ["tmux"], CatalogSource.Builtin, "sha256:abc"), TestContext.Current.CancellationToken);
+
+        var started = _slice.Events.Payload<LaunchStarted>(Assert.Single(_slice.Store.Events, static e => e.Envelope.Type == EventTypes.LaunchStarted)).Value;
+        Assert.Equal("/work/demo/.claude/worktrees/wf-dev-3-1-plan", started.Folder);
     }
 
     [Fact]

@@ -32,6 +32,9 @@ internal sealed partial class TerminalViewViewModel
         ? TimeSpan.FromTicks(Math.Max(0, (at - Clock.GetUtcNow()).Ticks))
         : null;
 
+    /// <summary>True from a lost connection until the next `ready`: a socket that opens then is a redial.</summary>
+    public bool WasLost => _lostAt is not null;
+
     public bool ShowRetryNow => State == TerminalState.CantReachSindri;
 
     public bool ShowTakeItBack => State == TerminalState.TakenOver;
@@ -45,6 +48,16 @@ internal sealed partial class TerminalViewViewModel
         }
 
         Refresh();
+    }
+
+    /// <summary>The socket was let go while the pane is off screen: keys wait for the next one instead of going nowhere.</summary>
+    public void SocketReleased()
+    {
+        if (State is TerminalState.Attached or TerminalState.Starting)
+        {
+            State = TerminalState.Connecting;
+            Refresh();
+        }
     }
 
     /// <summary>The `ready` message arrived.</summary>

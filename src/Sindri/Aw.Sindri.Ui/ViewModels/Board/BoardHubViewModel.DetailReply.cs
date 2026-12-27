@@ -61,6 +61,7 @@ internal sealed partial class BoardHubViewModel
     {
         "owner" => "You",
         "phone" => "You, from your phone",
+        "column" => "The column",
         _ => BoardText.Clean(from),
     };
 
@@ -284,9 +285,11 @@ internal sealed partial class BoardHubViewModel
     private void ReplyChanged()
     {
         DropSeenStarts();
+        FollowStart();
         StopWaitingIfEnded();
         GiveUpIfNobody();
         AttachSeated();
+        FollowTerminal();
         RailChanged();
         Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
         nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));

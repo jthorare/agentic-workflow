@@ -29,19 +29,29 @@ internal sealed class CardAgentProof(
     internal DateTimeOffset Now => _clock.GetUtcNow();
 
     /// <summary>
-    /// True after an exit, a limit and a stop by Sindri, and after a loss once a later scan no longer has the session. An agent ended as idle
-    /// is not: bringing it back is issue 6752.
+    /// True after an exit, a limit and a stop by Sindri, and after a loss once a later scan no longer has the session. An idle end is not: it
+    /// stops nothing. See Revivable for whether its conversation may be brought back.
     /// </summary>
     /// <param name="row">The agent's launch.</param>
     internal bool Over(LaunchRow row) =>
         !row.Live && row.Ended is { } end && (_stopped.Contains(end.Reason) || (end.Reason == SessionEndReason.Lost && NotScanned(row, end.At)));
+
+    /// <summary>
+    /// Whether the conversation may be brought back: its agent is proven gone, or was ended as idle. An idle end is no proof, so whoever starts a
+    /// session then stops the old one first (<see cref="CardOldSession"/>).
+    /// </summary>
+    internal bool Revivable(LaunchRow row) => Over(row) || row is { Live: false, Ended.Reason: SessionEndReason.Idle };
+
+    /// <summary>Whether a running agent has not reported itself for so long that the card says so.</summary>
+    /// <param name="row">The agent's launch.</param>
+    internal bool Unheard(LaunchRow row) => row.Live && Now - row.RequestedAt >= LaunchRules.IdleAfter && files?.Started(row.Id) == false;
 
     /// <summary>True when the agent is gone and left no conversation, so a resume would find none.</summary>
     /// <param name="row">The agent's launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     internal async ValueTask<bool> NoConversation(LaunchRow row, CancellationToken cancellationToken)
     {
-        if (!Over(row) || !Unwritten(row))
+        if (!Revivable(row) || !Unwritten(row))
         {
             return false;
         }
@@ -72,12 +82,18 @@ internal sealed class CardAgentProof(
         row.Attach is { Count: > 0 } attach && !attach.Any(static a => a.StartsWith("t3code:", StringComparison.Ordinal));
 
     private bool NotScanned(LaunchRow row, DateTimeOffset since) =>
-        snapshot?.Current is { } pass && pass.ObservedAt >= since && !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));
+        snapshot?.Current is { } pass && pass.ObservedAt >= since && Missing(pass, row);
 
-    private static bool Is(ObservedSession session, LaunchRow row) =>
+    /// <summary>Whether a pass shows that the launch has no session: it read everything that could show one, and none does.</summary>
+    internal static bool Missing(SessionSnapshot pass, LaunchRow row) => !pass.Problems.Any(Hides) && !pass.Sessions.Any(s => Is(s, row));
+
+    /// <summary>Whether a session is the launch's.</summary>
+    internal static bool Is(ObservedSession session, LaunchRow row) =>
         session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
-    private static bool Hides(SessionProblem problem) =>
+    /// <summary>Whether a problem of a pass can hide a session: the pass then lists too few, so a session it doesn't list may still be there.</summary>
+    /// <param name="problem">The problem.</param>
+    internal static bool Hides(SessionProblem problem) =>
         string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal)
         // why: a pass that overran published the list before it, or an empty one when there was none
         || (string.Equals(problem.Source, "collector", StringComparison.Ordinal) && string.Equals(problem.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal));

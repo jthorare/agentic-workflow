@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -73,15 +74,7 @@ public sealed class KeyboardAwayTests
         // why: only a chat that stands at its newest line, with more than the drag above it, shows what the drag does
         Assert.True(before > 120 && Math.Abs(before - (scroll.Extent.Height - scroll.Viewport.Height)) < 1, Where("before the drag"));
 
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 6; step++)
-        {
-            window.TouchMove(finger, from + new Point(0, 20 * step));
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        window.TouchEnd(finger, from + new Point(0, 120));
-        Dispatcher.UIThread.RunJobs();
+        Fingers.Swipe(window, from, new Vector(0, 120));
 
         Assert.True(scroll.Offset.Y < before, Where("the chat did not scroll"));
         Assert.True(box.IsFocused);
@@ -243,8 +236,8 @@ public sealed class KeyboardAwayTests
             case "title":
                 return title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
             case "empty":
-                // left of the title, where nothing is
-                return new Point(20, title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value.Y);
+                // right of the title, where nothing is
+                return title.TranslatePoint(new Point(title.Bounds.Width + 24, title.Bounds.Height / 2), window)!.Value;
             case "bubble":
                 var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
                 return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;

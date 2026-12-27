@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:w="using:Aw.Sindri.Ui.Phone.LiveWall"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneWallView"
              x:DataType="w:PhoneWallViewModel">
   <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
@@ -26,6 +27,8 @@
     </ScrollViewer>
     <TextBlock DockPanel.Dock="Top" Margin="16,8" TextWrapping="Wrap" Text="{Binding Message}"
                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
+    <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="12,0,8,0" />
     <Border x:Name="WallPane" Background="Transparent">
       <ItemsControl ItemsSource="{Binding Panes}">
         <ItemsControl.ItemsPanel>
@@ -33,14 +36,17 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="w:WallPane">
-            <Border Classes="pane">
+            <Border Classes="pane" Classes.typed="{Binding IsTyped}">
               <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="12,8,12,4">
-                  <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                           Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="state" Text="{Binding State}" />
-                </StackPanel>
+                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                             Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
+                    <TextBlock Grid.Column="1" Classes="name" VerticalAlignment="Center" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="state" VerticalAlignment="Center" Text="{Binding State}" />
+                  </Grid>
+                  <ContentControl Content="{Binding Tools}" />
+                </l:NameAndTools>
                 <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
               </DockPanel>
             </Border>
@@ -65,7 +71,11 @@
     </Style>
     <Style Selector="Border.pane">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
-      <Setter Property="BorderThickness" Value="0,1,1,0" />
+      <Setter Property="BorderThickness" Value="0,2,1,0" />
+    </Style>
+    <!-- The selected pane has the violet edge that the selected card has. -->
+    <Style Selector="Border.pane.typed">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
   </UserControl.Styles>

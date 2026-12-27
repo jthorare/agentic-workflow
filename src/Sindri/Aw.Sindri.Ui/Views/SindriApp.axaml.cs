@@ -130,8 +130,9 @@ public sealed partial class SindriApp : Application, IDisposable
         {
             // A later launch is answered from now on, while the window is still being built (ShellOpened hands the
             // messages to the window's lifetime); reading ends when the head disposes the instance.
-            _listener = new InstanceListener(platform.Instance);
+            _listener = new InstanceListener(platform.Instance, desktop.Args);
             _ = _listener.Listen(_listening.Token);
+            WatchEarlyActivation(desktop);
             desktop.Exit += (_, _) => Dispose();
             if (OperatingSystem.IsMacOS())
             {
@@ -282,4 +283,8 @@ public sealed partial class SindriApp : Application, IDisposable
     /// <param name="window">The shell window.</param>
     /// <param name="shell">Its view model (a deep link from the single instance navigates it).</param>
     partial void ShellOpened(IClassicDesktopStyleApplicationLifetime desktop, ShellWindow window, ShellViewModel shell);
+
+    /// <summary>Subscribes to OS activation events before the async startup awaits so cold-launch macOS URLs are buffered.</summary>
+    /// <param name="desktop">The desktop lifetime.</param>
+    partial void WatchEarlyActivation(IClassicDesktopStyleApplicationLifetime desktop);
 }

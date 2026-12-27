@@ -264,7 +264,7 @@ public sealed class BoardCardViewModelTests
             BoardSamples.Card("crd_1", "To Do", "Plan the sprint"),
             Ports with
             {
-                StartCard = (_, _) =>
+                StartCard = (_, _, _) =>
                 {
                     started++;
                     return Task.FromResult<Error?>(null);
@@ -304,6 +304,17 @@ public sealed class BoardCardViewModelTests
 
         Assert.Equal(("+288 -14", "PR #42 open", true, "Review"), (openCard.PrDiffText, openCard.StatusLine, openCard.IsStatusOk, openCard.ReviewText));
         Assert.Equal(("+342 -51", "CI failing · #44", true), (failCard.PrDiffText, failCard.StatusLine, failCard.IsStatusFailed));
+    }
+
+    [Fact]
+    public void A_cancelled_check_is_named_and_the_card_is_not_red()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(44, "Fix CI", ci: "cancelled") with { NotRun = "Bash\u202e tests\u001b" }), Ports);
+
+        Assert.Equal(("Bash tests didn't run \u00b7 #44", "Bash tests didn't run", false, false, false, false), (card.StatusLine, card.PrCiLabel, card.IsFailed, card.IsPrBroken, card.IsPrCiOk, card.IsStatusOk));
+        var chip = Assert.Single(card.Chips, static c => c.Text.Contains("didn't run", StringComparison.Ordinal));
+        Assert.Equal(BoardTone.Neutral, chip.Tone);
+        Assert.DoesNotContain(card.Chips, static c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -507,6 +518,18 @@ public sealed class BoardCardViewModelTests
         var baseBoard = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec")], [], leftBehind: 0, BoardSamples.Github);
         var withRun = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec") with { LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running") }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_refused_column_skill_says_why_on_the_card()
+    {
+        const string Why = "The column's skill was not sent. Claude Code loads no skill 'review'. Then move the card out of the column and back.";
+        var plain = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+        var refused = plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView("skill-not-sent", Why) } };
+
+        var card = new BoardCardViewModel(refused, Ports);
+
+        Assert.Equal((true, Why), (card.HasAutoMoveNote, card.AutoMoveNote));
     }
 
     [Fact]
