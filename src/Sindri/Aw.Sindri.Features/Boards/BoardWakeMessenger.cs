@@ -86,8 +86,13 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         return cancelled.IsError ? cancelled.Error : Unit.Value;
     }
 
+    /// <summary>Takes back the card's red-check lines that still wait for another head.</summary>
+    /// <param name="ask">The pull request and the run that asks.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the read and the writes.</param>
+    /// <returns>Success.</returns>
     // why: a red head replaces the one before it, so a line that still waits for an older one is stale
-    private async ValueTask<Result<Unit>> DropOlder(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> DropOlder(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
         var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
         if (open.IsError)

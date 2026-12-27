@@ -20,7 +20,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="clock">Says how long it has asked.</param>
 internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, IWorkflowRunStore runs, TimeProvider clock)
 {
-    /// <summary>Whether every failed check of the head also fails on the base tip; null when that is not known (no tip, no answer, still running, cancelled).</summary>
+    /// <summary>
+    /// Whether every failed check of the head also fails on the base branch's tip; null when that is not known (no branch, no answer, still running, cancelled).
+    /// The tip is read by the branch's name: the base commit a pull request records does not move with the branch. Only the names are compared.
+    /// </summary>
     internal async ValueTask<bool?> FailsToo(string link, PullView pull, CancellationToken cancellationToken)
     {
         var failed = Failed(pull.Checks);
@@ -29,13 +32,13 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
             return false;
         }
 
-        if (pull.BaseSha is not { Length: > 0 } tip)
+        if (pull.Base is not { Length: > 0 } branch)
         {
             return null;
         }
 
-        var read = await bases.Of(link, tip, cancellationToken).ConfigureAwait(false);
-        if (read.IsError || !string.Equals(read.Value.Sha, tip, StringComparison.Ordinal))
+        var read = await bases.Of(link, branch, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
             return null;
         }

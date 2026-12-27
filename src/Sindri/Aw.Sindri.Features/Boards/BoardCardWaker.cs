@@ -118,10 +118,17 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, failsToo, cancellationToken).ConfigureAwait(false);
         if (waits.IsError || waits.Value)
         {
-            return waits.IsError ? waits.Error : new BoardWoken(BoardWakeBranch.Skip, card.Id, "the base branch fails the same check") { AskAgain = true };
+            return waits.IsError ? waits.Error : await WaitForBase(ask, card.Id, cancellationToken).ConfigureAwait(false);
         }
 
         return await TellOrStart(ask, card, read.Value.CardRun, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the agent is not told now, so a line of an older head that still waits would reach it first
+    private async ValueTask<Result<BoardWoken>> WaitForBase(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var older = await messenger.DropOlder(ask, card, cancellationToken).ConfigureAwait(false);
+        return older.IsError ? older.Error : new BoardWoken(BoardWakeBranch.Skip, card, "the base branch fails the same check") { AskAgain = true };
     }
 
     // why: a conflict does not wait behind a red-check run that only waits for the base branch

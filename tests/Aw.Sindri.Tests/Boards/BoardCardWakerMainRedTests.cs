@@ -50,7 +50,7 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        var pull = Red(rig, "build");
+        Red(rig, "build");
         Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
