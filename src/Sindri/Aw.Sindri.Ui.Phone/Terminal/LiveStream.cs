@@ -12,6 +12,7 @@ internal static class LiveStream
 {
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
+    private const string KeepsStopping = "The live view keeps stopping.";
 
     /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke; links that keep breaking
     /// soon after a picture are dialled after a growing pause. A break is dialled again too when
@@ -38,8 +39,7 @@ internal static class LiveStream
             // why: a break while the computer is being asked says nothing about the session
             if (end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && unanswered > 0))
             {
-                events.Unanswered();
-                await Task.Delay(LinkRules.Backoff(++unanswered), events.Clock, cancellationToken).ConfigureAwait(true);
+                await Pause(events, LiveEnd.NoAnswer.Words(), ++unanswered, cancellationToken).ConfigureAwait(true);
             }
             else if (end != LiveEnd.Dropped || (!drawn && open().Api == dialled.Api))
             {
@@ -51,10 +51,16 @@ internal static class LiveStream
                 breaks = events.Clock.GetElapsedTime(since) < _silence ? breaks + 1 : 1;
                 if (breaks > 1)
                 {
-                    await Task.Delay(LinkRules.Backoff(breaks - 1), events.Clock, cancellationToken).ConfigureAwait(true);
+                    await Pause(events, KeepsStopping, breaks - 1, cancellationToken).ConfigureAwait(true);
                 }
             }
         }
+    }
+
+    private static Task Pause(LiveEvents events, string words, int attempt, CancellationToken cancellationToken)
+    {
+        events.Waiting(words);
+        return Task.Delay(LinkRules.Backoff(attempt), events.Clock, cancellationToken);
     }
 
     private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
