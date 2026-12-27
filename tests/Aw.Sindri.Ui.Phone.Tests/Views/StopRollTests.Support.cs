@@ -1,0 +1,91 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>The phone's view around a page, and a list that is left rolling.</summary>
+public sealed partial class StopRollTests
+{
+    private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(StopRollTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
+
+    // two lists of forty buttons side by side: the open phone's list and detail
+    private static Phone Lists(double width)
+    {
+        static ScrollViewer List(string name)
+        {
+            var rows = new StackPanel();
+            rows.Children.AddRange(Enumerable.Range(0, 40).Select(i => new Button { Content = $"{name} {i}", Height = 60 }));
+            return new ScrollViewer { Content = rows };
+        }
+
+        var (left, right) = (List("left"), List("right"));
+        Grid.SetColumn(right, 1);
+        return new Phone(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } }, width, 600);
+    }
+
+    private sealed class Phone : IDisposable
+    {
+        internal Phone(object page, double width, double height)
+        {
+            View.Slot.Content = page;
+            Window = new Window { Width = width, Height = height, Content = View };
+            Window.Show();
+            View.AddHandler(Avalonia.Controls.Button.ClickEvent, (_, _) => Clicks++, handledEventsToo: true);
+            Fingers.Draw(Window);
+        }
+
+        internal PhoneView View { get; } = new();
+
+        internal Window Window { get; }
+
+        internal int Clicks { get; private set; }
+
+        internal Button Button(string content) => Window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, content));
+
+        internal ScrollContentPresenter Roller(Control inside) => inside.FindAncestorOfType<ScrollContentPresenter>()!;
+
+        internal void Touch(Control target)
+        {
+            var spot = Fingers.Middle(Window, target);
+            var finger = Window.TouchBegin(spot);
+            Dispatcher.UIThread.RunJobs();
+            Window.TouchEnd(finger, spot);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Dispose() => Window.Close();
+    }
+
+    // why: the speed at the lift comes from the finger's own move times, so no machine's clock decides it
+    private sealed class Coast : IDisposable
+    {
+        private readonly TimedFinger _finger = new();
+        private readonly ScrollContentPresenter _list;
+
+        internal Coast(ScrollContentPresenter list, double step = -8, int moves = 10, bool sideways = false)
+        {
+            _list = list;
+            (_finger.CanHorizontallyScroll, _finger.CanVerticallyScroll) = (sideways, !sideways);
+            var coasting = false;
+            list.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
+            list.GestureRecognizers.Add(_finger);
+            _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(0, i * step)));
+            list.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => Ended++, handledEventsToo: true);
+            Assert.True(coasting, "the list was not left rolling");
+            Fingers.Draw((Window)TopLevel.GetTopLevel(list)!);
+        }
+
+        internal int Ended { get; private set; }
+
+        // a press ends a coast that still runs
+        public void Dispose() => _finger.Drag(_list, []);
+    }
+}
