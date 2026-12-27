@@ -101,7 +101,7 @@ internal sealed partial class BoardCardViewModel
 
     // what the pill says while nothing is known to have ended
     private string LiveAgentStatus =>
-        _status is not null ? StatusWord
+        _status is not null ? AgentStatusText
         : IsFailed ? "Failed"
         : IsWaiting ? "Waiting"
         : IsSessionOnly ? (IsActive ? "Running" : "Idle")
