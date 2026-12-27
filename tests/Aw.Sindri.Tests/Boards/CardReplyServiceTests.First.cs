@@ -790,7 +790,7 @@ public sealed partial class CardReplyServiceTests
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
-            var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
+            var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
@@ -814,7 +814,7 @@ public sealed partial class CardReplyServiceTests
             Live = live;
             Proof = proof;
             Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, targets, new BoardWakeRig.RecordedReplies(), slice.Callers, Own, proof, World.Wakes);
+            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes);
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }

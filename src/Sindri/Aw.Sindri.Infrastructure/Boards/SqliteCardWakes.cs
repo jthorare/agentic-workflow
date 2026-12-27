@@ -15,7 +15,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
     private const int Since = 37;   // migrations card_wake_delivery and card_wake_at; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -175,7 +175,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 .Bind("$source", wake.Source).Bind("$actor", wake.Actor).Bind("$launch", wake.Launch)
                 .Bind("$at", database.Clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))), ct)
             .ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source, Launch = wake.Launch }, Known: false);
+        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source, Launch = wake.Launch, EventKey = wake.EventKey }, Known: false);
     }
 
     private static async ValueTask<Result<Unit>> Room(ISqliteSession session, NewCardWake wake, CancellationToken ct)
@@ -219,6 +219,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Launch = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Source = reader.GetString(8),
                 At = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal),
+                EventKey = reader.IsDBNull(10) ? null : reader.GetString(10),
             };
     }
 

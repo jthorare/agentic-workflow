@@ -40,6 +40,17 @@ public sealed class BoardCardWakeBlockTests
     }
 
     [Fact]
+    public async Task The_event_setting_says_that_the_pull_request_conflicts()
+    {
+        var config = Config();
+        config["event"] = "conflict";
+
+        _ = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(config), Token);
+
+        Assert.True(Assert.Single(_port.Asked).Conflict);
+    }
+
+    [Fact]
     public async Task A_pull_request_without_a_card_succeeds_by_skip()
     {
         var done = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(Config()), Token);

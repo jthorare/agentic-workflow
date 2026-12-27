@@ -29,6 +29,15 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 internal static class ServeCommand
 {
+    /// <summary>Takes another session's marks out of this process (issue 6944): the one that started Sindri is not the one any child works for.</summary>
+    internal static void DropSessionMarks()
+    {
+        foreach (var name in SessionMarks.Of([.. Environment.GetEnvironmentVariables().Keys.Cast<string>()]))
+        {
+            Environment.SetEnvironmentVariable(name, value: null);
+        }
+    }
+
     internal static async Task<int> Run(Func<string, string?> environment, TimeProvider clock, TextWriter error, Action<IServiceCollection>? configure = null)
     {
         using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, static c => c.Cancel = true);
