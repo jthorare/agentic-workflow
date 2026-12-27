@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
 /// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
 /// </summary>
-internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardSeatNotes notes, CardFirstLook? first = null) : ICardSeats
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardSeatNotes notes, CardFirstLook? first = null, CardFirstReadiness? readiness = null) : ICardSeats
 {
     private const string None = "none";
     private const string Step = "step";
@@ -41,10 +41,20 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
-        return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
-            ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
-            : await notes.Failure(views, card, listed, cancellationToken).ConfigureAwait(false);
+        if (listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost)
+        {
+            return listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") };
+        }
+
+        var noted = await notes.Failure(views, card, listed, cancellationToken).ConfigureAwait(false);
+        return noted.IsError ? noted : await Choosing(card, noted.Value, cancellationToken).ConfigureAwait(false);
     }
+
+    // why: a choice is offered only where the next Start opens a new conversation; a resume keeps its own agent
+    private async ValueTask<CardAgentSeat> Choosing(BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
+        readiness is null || seat is not { Route: Wake, Resumable: false, Occupant: None, State: None or Ended }
+            ? seat
+            : seat with { Choices = await readiness.Choices(card.Card, cancellationToken).ConfigureAwait(false) };
 
     private async ValueTask<Result<IReadOnlyList<CardWaitingMessage>>> Held(BoardCardDetail card, IReadOnlyList<CardWake> open, string? live, CancellationToken cancellationToken)
     {

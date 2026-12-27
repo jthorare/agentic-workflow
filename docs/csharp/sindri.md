@@ -1590,7 +1590,7 @@ first press only accepts the new destination.
 
 ## Waking a card's agent
 
-`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
+`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
 `POST /sindri/agents/wake` send text to the agent that runs for a card, a workflow step's agent too. The agent gets the text now or when its turn ends.
 The command prints `delivered` or `queued` with the card and the request id. The contract is `docs/teams/linux/seams.md`, section 1.
 
