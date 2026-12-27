@@ -9,9 +9,28 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null)
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardSeatHolder? seat = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
+
+    /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
+    internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var coming = seat is null ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (coming.IsError || coming.Value is not { } launch)
+        {
+            return coming.IsError ? coming.Error : Results.Success<CardAgentTold?>(value: null);
+        }
+
+        // why: with no text there is nothing to keep, and no agent starts beside the one that comes
+        if (message.Payload.Length == 0)
+        {
+            return CardFirstAgent.Same(message, launch.Value) with { Started = true };
+        }
+
+        var kept = await wakes.Add(message with { Launch = launch.Value }, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
+    }
 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

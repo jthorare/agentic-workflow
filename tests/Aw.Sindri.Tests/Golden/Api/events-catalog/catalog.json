@@ -43,6 +43,13 @@
       ]
     },
     {
+      "type": "board.card.agent.stopped",
+      "keyShape": "board.card.agent.stopped:<card>:<launch>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.archive.set",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
