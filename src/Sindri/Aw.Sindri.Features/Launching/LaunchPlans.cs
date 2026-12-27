@@ -13,8 +13,10 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="profile">The profile, which names each repo's path and each agent's daily budget.</param>
 /// <param name="spend">What each agent has spent today, for the budget re-check (screens spec E-28).</param>
 /// <param name="launches">The 'launches' view, for the session a resume addresses.</param>
-internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches)
+internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches, IStepResumes? steps = null)
 {
+    private readonly IStepResumes? _steps = steps;
+
     private static string? RepoPath(RepoName? repo, IReadOnlyList<RepoEntry>? repos) =>
         repo is { } named ? repos?.FirstOrDefault(r => string.Equals(r.Name, named.Value, StringComparison.Ordinal))?.Path : null;
 

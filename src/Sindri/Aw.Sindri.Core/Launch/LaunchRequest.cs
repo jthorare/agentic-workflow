@@ -65,6 +65,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NoViewer { get; init; }
 
+    /// <summary>True when a person brings a workflow step's agent back: the step's own launch, except that the person sits at it. It gets no first line, it never waits for memory, and its folder is recorded. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ByPerson { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

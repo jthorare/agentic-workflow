@@ -33569,3 +33569,7 @@ Aw.Sindri.Core.Forge.PullEnding.<Clone>$() -> Aw.Sindri.Core.Forge.PullEnding!
 Aw.Sindri.Core.Forge.PullEnding.Deconstruct(out Aw.Sindri.Core.Forge.PullState State, out System.DateTimeOffset? At) -> void
 Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullEnding!>!>
 Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.get -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.init -> void
+Aw.Sindri.Core.Launches.IStepResumes
+Aw.Sindri.Core.Launches.IStepResumes.Rebuild(Aw.Sindri.Core.Launches.LaunchRow! step, Aw.Sindri.Core.Ids.LaunchId launch, Aw.Sindri.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.LaunchRequest!>>
