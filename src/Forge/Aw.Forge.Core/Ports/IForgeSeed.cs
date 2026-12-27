@@ -20,6 +20,11 @@ public interface IForgeSeed
     /// <returns>Success or the error.</returns>
     public Result<Unit> SeedChecks(SeedChecksRequest request);
 
+    /// <summary>Sets the commits of a branch that <see cref="IForge.RecentChecks"/> reads.</summary>
+    /// <param name="request">The commits.</param>
+    /// <returns>Success or the error.</returns>
+    public Result<Unit> SeedHistory(SeedHistoryRequest request);
+
     /// <summary>Moves the head branch as an out-of-band push would, clearing the checks.</summary>
     /// <param name="pull">The pull request.</param>
     /// <param name="sha">The new head.</param>
