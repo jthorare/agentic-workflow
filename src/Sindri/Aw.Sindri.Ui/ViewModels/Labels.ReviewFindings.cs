@@ -36,7 +36,7 @@ internal static partial class Labels
         var count = result.Findings.Count;
         var parts = new List<string>
         {
-            current ? Verdict(result) : string.Create(CultureInfo.InvariantCulture, $"Made for {result.Head[..Math.Min(7, result.Head.Length)]}; the pull request has newer commits."),
+            current ? Verdict(result) : $"Made for {result.Head[..Math.Min(7, result.Head.Length)]}; the pull request has newer commits.",
             Count(count, partly: result.More > 0 || result.Unread.Count > 0),
         };
         if (result.More > 0)

@@ -286,8 +286,8 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         ReviewUrl = pr.Url + "/files";
         ShowPanels(page);
         ShowGuide(page.Guide);
-        BindSide(pr);
         ShowDiff(page, viewed);
+        BindSide(pr);   // after the diff: a new diff has no finding rows yet
         if (page.Offline is null)
         {
             Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));

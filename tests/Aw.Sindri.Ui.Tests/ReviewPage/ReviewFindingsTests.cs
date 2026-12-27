@@ -38,6 +38,18 @@ public sealed class ReviewFindingsTests
     }
 
     [Fact]
+    public async Task A_newer_read_of_the_page_keeps_the_findings_on_their_lines()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "blocking", "Loses data."));
+        var page = await Opened();
+
+        await page.Reload(Token);
+        await page.Findings.Work;
+
+        Assert.Equal([File + ":+12 Loses data."], Drawn(page), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_finding_without_a_line_in_the_diff_is_listed_above_the_diff()
     {
         ReviewFindingsRun.Serve(
@@ -114,8 +126,8 @@ public sealed class ReviewFindingsTests
 
         Assert.Equal([("pr-review", "pr-review")], _f.Server.CreatedWorkflows);
         Assert.Equal(["pr-review"], _f.Server.ActivatedWorkflows, StringComparer.Ordinal);
-        var started = Assert.Single(_f.Server.StartedWorkflowPayloads);
-        Assert.Equal(("pr-review", $$"""{"pull":"{{ReviewFindingsRun.Pull}}"}"""), (started.Slug, started.Payload));
+        var (slug, payload) = Assert.Single(_f.Server.StartedWorkflowPayloads);
+        Assert.Equal(("pr-review", $$"""{"pull":"{{ReviewFindingsRun.Pull}}"}"""), (slug, payload));
         Assert.Equal([File + ":+12 Off by one."], Drawn(page), StringComparer.Ordinal);
     }
 

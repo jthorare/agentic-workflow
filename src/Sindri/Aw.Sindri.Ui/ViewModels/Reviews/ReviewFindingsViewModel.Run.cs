@@ -13,7 +13,7 @@ internal sealed partial class ReviewFindingsViewModel
 
     private static readonly TimeSpan _poll = TimeSpan.FromSeconds(2);
 
-    private async Task Run(Func<Uri, CancellationToken, Task> work, CancellationToken cancellationToken = default)
+    private async Task Run(Func<Uri, CancellationToken, Task> work, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
         {

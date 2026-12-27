@@ -41,7 +41,7 @@ internal static class ReviewFindingsRun
             ["head"] = head,
             ["moved"] = false,
             ["verdict"] = findings.Length == 0 ? "pass" : "needsChanges",
-            ["findings"] = new JsonArray([.. findings.Select(static f => (JsonNode)f.DeepClone())]),
+            ["findings"] = new JsonArray([.. findings.Select(static f => f.DeepClone())]),
             ["more"] = 0,
             ["unread"] = new JsonArray(),
         };
@@ -59,7 +59,7 @@ internal static class ReviewFindingsRun
             ["itemId"] = null,
             ["startedAt"] = "2026-01-01T00:00:00Z",
             ["endedAt"] = null,
-            ["nodes"] = done ? new JsonArray(new JsonObject { ["node"] = "report", ["itemIndex"] = 0, ["status"] = "succeeded", ["input"] = null, ["output"] = new JsonObject { ["result"] = result }, ["truncated"] = false, ["error"] = null }) : new JsonArray(),
+            ["nodes"] = done ? new JsonArray(new JsonObject { ["node"] = "report", ["itemIndex"] = 0, ["status"] = "succeeded", ["input"] = null, ["output"] = new JsonObject { ["result"] = result }, ["truncated"] = false, ["error"] = null }) : [],
         };
     }
 

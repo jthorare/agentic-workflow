@@ -26,7 +26,7 @@ internal sealed record ReviewRunResult(string Head, bool Moved, string Verdict, 
         Text(result, "reason"),
         [.. Items(result, "findings").Where(static f => f.ValueKind == JsonValueKind.Object).Select(Finding)],
         Number(result, "more") ?? 0,
-        [.. Items(result, "unread").Where(static u => u.ValueKind == JsonValueKind.String).Select(static u => u.GetString()!)]);
+        [.. Items(result, "unread").Where(static u => u.ValueKind == JsonValueKind.String).Select(static u => u.GetString() ?? string.Empty)]);
 
     private static ReviewFindingViewModel Finding(JsonElement found) =>
         new(Text(found, "path"), Number(found, "line"), Text(found, "severity") ?? string.Empty, Text(found, "text") ?? string.Empty);
@@ -37,6 +37,6 @@ internal sealed record ReviewRunResult(string Head, bool Moved, string Verdict, 
     private static int? Number(JsonElement holder, string field) =>
         holder.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
 
-    private static IEnumerable<JsonElement> Items(JsonElement holder, string field) =>
-        holder.TryGetProperty(field, out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : [];
+    private static JsonElement[] Items(JsonElement holder, string field) =>
+        holder.TryGetProperty(field, out var list) && list.ValueKind == JsonValueKind.Array ? [.. list.EnumerateArray()] : [];
 }

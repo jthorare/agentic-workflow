@@ -7,6 +7,7 @@ internal sealed class ReviewFindingPlaces
 
     internal ReviewFindingPlaces(IEnumerable<ReviewFindingViewModel> findings)
     {
+        // why: the Where keeps only the findings that have both
         _at = findings.Where(static f => f.Path is not null && f.Line is not null).ToLookup(static f => (f.Path!, f.Line!.Value));
         Paths = _at.Select(static g => g.Key.Path).ToHashSet(StringComparer.Ordinal);
     }

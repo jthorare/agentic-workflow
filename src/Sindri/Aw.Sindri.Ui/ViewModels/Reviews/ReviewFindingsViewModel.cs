@@ -46,12 +46,17 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             return;
         }
 
+        if (same && !CanReview)
+        {
+            return;   // a read or a run is under way for this head: a newer page read must not end it
+        }
+
         if (!same)
         {
             Forget();
         }
 
-        Work = Run(ReadNewest);
+        Work = Run(ReadNewest, CancellationToken.None);
     }
 
     /// <summary>"Review this change": one press starts one run, and a press while one runs does nothing.</summary>
