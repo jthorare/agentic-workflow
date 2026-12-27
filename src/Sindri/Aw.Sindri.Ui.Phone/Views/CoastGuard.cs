@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
-/// Ends a coast that starts against the finger, in every scroller of the phone app (#6900). Avalonia 12.1.4 fits a curve to the last
+/// Ends a coast that starts against the finger, in every scroller of the phone app (#6900). Avalonia 12.1.4 and 12.1.6 fit a curve to the last
 /// move times, and after a hard brake the speed it reads there can point backwards. A class handler runs before the handlers that move a
 /// page, so not one frame of such a coast is seen.
 /// It also knows which scrollers still roll, so that the finger that stops one presses nothing (#6938).
