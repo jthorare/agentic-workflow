@@ -42,7 +42,7 @@ public sealed class RunWorkflowWaitTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_first_pass_that_is_cut_is_run_again()
     {
-        var outcome = await RunWorkflowWait.Passes(first: null, () => Task.FromResult<GraphBlockOutcome?>(++_passes < 3 ? null : _ended));
+        var outcome = await RunWorkflowWait.Passes(first: null, () => Task.FromResult(++_passes < 3 ? null : _ended));
 
         Assert.Same(_ended, outcome);
         Assert.Equal(3, _passes);
@@ -59,7 +59,7 @@ public sealed class RunWorkflowWaitTests
     [Fact, Trait("Lane", "unit")]
     public async Task Five_cut_passes_fail_the_step()
     {
-        var outcome = await RunWorkflowWait.Passes(first: null, () => Task.FromResult<GraphBlockOutcome?>(++_passes < 100 ? null : _ended));
+        var outcome = await RunWorkflowWait.Passes(first: null, () => Task.FromResult(++_passes < 100 ? null : _ended));
 
         Assert.Equal(NodeRunStatus.Failed, outcome.Status);
         Assert.Equal(4, _passes);
