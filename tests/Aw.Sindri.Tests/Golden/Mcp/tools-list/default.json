@@ -1324,7 +1324,7 @@
   },
   {
     "name": "board_binding_save",
-    "description": "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
+    "description": "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': a card that enters the column gets the first skill typed to its agent. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1348,7 +1348,39 @@
         },
         "workflow": {
           "type": "string",
-          "description": "Active workflow slug to dispatch, e.g. bug-to-pr"
+          "description": "Active workflow slug to dispatch, e.g. bug-to-pr; leave out with 'skills'"
+        },
+        "skills": {
+          "type": "array",
+          "description": "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "skill"
+            ],
+            "properties": {
+              "skill": {
+                "type": "string",
+                "description": "Installed skill name, 'name' or 'plugin:name'"
+              },
+              "input": {
+                "type": "string",
+                "description": "The card's value typed after the name",
+                "enum": [
+                  "none",
+                  "pull",
+                  "ticket",
+                  "branch",
+                  "path"
+                ]
+              },
+              "output": {
+                "type": "string",
+                "description": "The output name, when input is 'path'"
+              }
+            }
+          }
         },
         "actionName": {
           "type": "string",
@@ -1386,8 +1418,7 @@
       "required": [
         "board",
         "column",
-        "event",
-        "workflow"
+        "event"
       ]
     },
     "annotations": {
