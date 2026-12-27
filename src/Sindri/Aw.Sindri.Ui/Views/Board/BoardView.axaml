@@ -73,10 +73,10 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="board:BoardAgentEntry">
                   <Button Classes="board-agent-row" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                          Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                          Classes.selected="{Binding IsSelected}" Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Spacing="2">
                       <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow agent-state" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>

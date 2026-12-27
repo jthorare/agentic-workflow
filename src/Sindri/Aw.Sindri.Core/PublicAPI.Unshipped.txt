@@ -33860,3 +33860,9 @@ static Aw.Sindri.Core.Events.BoardColumnReported.operator !=(Aw.Sindri.Core.Even
 static Aw.Sindri.Core.Events.BoardColumnReported.operator ==(Aw.Sindri.Core.Events.BoardColumnReported? left, Aw.Sindri.Core.Events.BoardColumnReported? right) -> bool
 static Aw.Sindri.Core.Events.BoardColumnStarted.operator !=(Aw.Sindri.Core.Events.BoardColumnStarted? left, Aw.Sindri.Core.Events.BoardColumnStarted? right) -> bool
 static Aw.Sindri.Core.Events.BoardColumnStarted.operator ==(Aw.Sindri.Core.Events.BoardColumnStarted? left, Aw.Sindri.Core.Events.BoardColumnStarted? right) -> bool
+Aw.Sindri.Core.Launch.SessionMarks
+const Aw.Sindri.Core.Launch.SessionMarks.ClaudeSession = "CLAUDECODE" -> string!
+const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> string!
+static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!

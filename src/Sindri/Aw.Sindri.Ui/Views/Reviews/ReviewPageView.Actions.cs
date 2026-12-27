@@ -12,6 +12,14 @@ internal sealed partial class ReviewPageView
 #pragma warning restore CA1001
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnReviewChange(object? sender, RoutedEventArgs e)
+    {
+        if (Page is { } page)
+        {
+            await page.Findings.Review(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnRunAction(object? sender, RoutedEventArgs e)
     {
         if (Page is not { } page || (sender as Control)?.DataContext is not ReviewActionButtonViewModel button)
