@@ -66,7 +66,7 @@ internal static class MateCardFolds
     {
         if (!p.Moved)
         {
-            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column) is not null
+            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not null
                 || _quietReasons.Contains(p.Reason, StringComparer.Ordinal);
             f.Offer(MateEventKind.MoveBlocked, p.Card, p.Run?.Value, known ? p.Reason : "other");
         }

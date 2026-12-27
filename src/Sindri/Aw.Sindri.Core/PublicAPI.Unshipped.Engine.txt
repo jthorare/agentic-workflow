@@ -676,23 +676,23 @@ Aw.Sindri.Core.Boards.ColumnSkill
 Aw.Sindri.Core.Boards.ColumnSkill.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkill!
 Aw.Sindri.Core.Boards.ColumnSkill.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.ColumnSkill.Card.init -> void
-Aw.Sindri.Core.Boards.ColumnSkill.ColumnSkill(Aw.Sindri.Core.Ids.BoardCardId Card, string! Skill, Aw.Sindri.Core.Boards.ColumnSkillInput Input, string! EventKey) -> void
-Aw.Sindri.Core.Boards.ColumnSkill.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Skill, out Aw.Sindri.Core.Boards.ColumnSkillInput Input, out string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.ColumnSkill(Aw.Sindri.Core.Ids.BoardCardId Card, string! Skill, Aw.Sindri.Core.Events.ColumnSkillInput Input, string! EventKey) -> void
+Aw.Sindri.Core.Boards.ColumnSkill.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Skill, out Aw.Sindri.Core.Events.ColumnSkillInput Input, out string! EventKey) -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Equals(Aw.Sindri.Core.Boards.ColumnSkill? other) -> bool
 Aw.Sindri.Core.Boards.ColumnSkill.EventKey.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkill.EventKey.init -> void
-Aw.Sindri.Core.Boards.ColumnSkill.Input.get -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Boards.ColumnSkill.Input.get -> Aw.Sindri.Core.Events.ColumnSkillInput
 Aw.Sindri.Core.Boards.ColumnSkill.Input.init -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Output.get -> string?
 Aw.Sindri.Core.Boards.ColumnSkill.Output.init -> void
 Aw.Sindri.Core.Boards.ColumnSkill.Skill.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkill.Skill.init -> void
-Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Branch = 3 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.None = 0 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Path = 4 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Pull = 1 -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.ColumnSkillInput.Ticket = 2 -> Aw.Sindri.Core.Boards.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Branch = 3 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.None = 0 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Path = 4 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Pull = 1 -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.ColumnSkillInput.Ticket = 2 -> Aw.Sindri.Core.Events.ColumnSkillInput
 Aw.Sindri.Core.Boards.ColumnSkillSent
 Aw.Sindri.Core.Boards.ColumnSkillSent.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSkillSent!
 Aw.Sindri.Core.Boards.ColumnSkillSent.ColumnSkillSent(string! Outcome, string? Launch) -> void
@@ -760,5 +760,7 @@ Aw.Sindri.Core.Boards.TerminalInput.Ready = 1 -> Aw.Sindri.Core.Boards.TerminalI
 Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput
+Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
+Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void

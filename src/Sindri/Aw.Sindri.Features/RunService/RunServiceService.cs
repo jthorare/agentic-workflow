@@ -66,6 +66,12 @@ internal sealed class RunServiceService(IEnumerable<IScheduledService> scheduled
             throw new OperationCanceledException(cancellationToken);   // CancelJob is recording the cancel and has not yet tripped the token; a cancel that could not be recorded is withdrawn and the run is recorded as usual
         }
 
+        // why: a run that met a view rebuild did nothing and says so; recorded, it would turn health Degraded until the next run (#6929)
+        if (outcome.IsError && string.Equals(outcome.Error.Code, SindriErrors.ViewsRebuilding.Code, StringComparison.Ordinal))
+        {
+            return outcome;
+        }
+
         var recorded = await record.Record(name, run, outcome.Map(static _ => Unit.Value), job.Job, cancellationToken).ConfigureAwait(false);
         if (recorded.IsError)
         {

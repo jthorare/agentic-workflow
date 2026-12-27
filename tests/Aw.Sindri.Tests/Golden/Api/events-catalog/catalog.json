@@ -148,6 +148,13 @@
       ]
     },
     {
+      "type": "board.column.rule.saved",
+      "keyShape": "board.column.rule.saved:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.created",
       "keyShape": "board.created:<board>",
       "invalidates": [

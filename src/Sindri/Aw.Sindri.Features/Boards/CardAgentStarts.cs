@@ -107,6 +107,9 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
     }
 
+    /// <inheritdoc cref="CardAgentResume.Row"/>
+    internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => resume.Row(launch, cancellationToken);
+
     /// <inheritdoc cref="CardAgentResume.Coming"/>
     internal ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken) => resume.AtTrust(card, cancellationToken);
 
