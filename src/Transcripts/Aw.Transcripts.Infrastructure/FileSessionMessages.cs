@@ -46,6 +46,8 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
         }
     }
 
+    public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public void Dispose() => _oneAtATime.Dispose();
 
     private FollowedFile? Followed(string agentSession)

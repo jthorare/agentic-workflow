@@ -33716,3 +33716,7 @@ static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> 
 static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
+Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
+Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
+Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
