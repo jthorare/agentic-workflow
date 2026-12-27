@@ -94,6 +94,57 @@ public sealed class BoardCardWakerMainRedTests
         Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
     }
 
+    [Fact]
+    public async Task A_card_that_waits_keeps_waiting_while_the_new_base_tip_is_still_running()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = Red(rig, Tip, "build");
+        Base(rig, Tip, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        pull.BaseSha = OtherTip;
+        rig.Forge.CommitChecks[OtherTip] = new PullChecks(PullChecksState.Pending, OtherTip, [], Passed: 0, Pending: 2);
+        var woken = (await rig.Wake(run)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+    }
+
+    // why: on a quiet base branch a rerun on the same commit is the only thing that changes
+    [Fact]
+    public async Task A_rerun_that_turns_the_same_base_tip_green_is_seen_after_five_minutes()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        _ = Red(rig, Tip, "build");
+        Base(rig, Tip, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        Base(rig, Tip);
+        rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
+        var woken = (await rig.Wake(run)).Value;
+
+        Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
+    }
+
+    [Fact]
+    public async Task After_twelve_hours_the_card_says_that_nobody_was_told()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, Tip, "build");
+        Base(rig, Tip, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(12));
+        _ = await rig.Wake(run);
+
+        Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
     private static FakePull Red(BoardWakeRig rig, string tip, params string[] failing)
     {
         var pull = rig.OnForge();
