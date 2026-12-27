@@ -43,7 +43,7 @@ public sealed class MateStartReportTests : IDisposable
     }
 
     [Fact]
-    public void A_mate_whose_agent_has_no_start_hook_is_ready()
+    public void A_report_is_asked_for_only_when_one_was_expected()
     {
         Assert.True(Folder().Started());
         _ = Start(hooked: true);

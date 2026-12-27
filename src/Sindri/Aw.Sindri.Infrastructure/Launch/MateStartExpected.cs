@@ -2,7 +2,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// One start of the Mate that is under way (<see cref="MateFolder.ExpectStart"/>). When it is known that no new session was made, <see cref="PutBack"/>
-/// restores the two files, so a Mate that still stands is typed to as before.
+/// restores the two files.
 /// </summary>
 internal sealed class MateStartExpected(string note, string report)
 {
