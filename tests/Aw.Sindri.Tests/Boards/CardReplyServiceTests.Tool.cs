@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
@@ -105,5 +106,23 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal(CardWaits.Turn, claimed);
         Assert.Empty(launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData("tmux", CardWaits.Unknown)]   // the source that would have shown it was not read
+    [InlineData("launcher.json", null)]   // a problem that lasts and hides no session
+    [InlineData(null, null)]
+    public async Task An_agent_that_is_not_live_is_gone_only_when_the_scan_could_have_shown_it(string? source, string? waits)
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        first.Snapshot.Publish(new SessionSnapshot(
+            [], [], source is null ? [] : [new SessionProblem(source, SindriErrors.SessionSourceFailed.Code, "not read")], w.Slice.Clock.GetUtcNow()));
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(waits, claimed);
     }
 }
