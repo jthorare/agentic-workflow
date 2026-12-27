@@ -37,7 +37,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     public string Id => Facts.Id;
 
     /// <inheritdoc />
-    public string Title => Facts.Title;
+    // why: Linear takes 255 characters and no more, so a title that long which stops in the middle of a sentence was cut there
+    public string Title => Facts.Title.Length >= 255 && char.IsLetterOrDigit(Facts.Title[^1]) ? Facts.Title + "\u2026" : Facts.Title;
 
     /// <summary>Gets the issue, the pull request, its checks and a run.</summary>
     public IReadOnlyList<PhoneChip> Chips => Facts.Chips;
