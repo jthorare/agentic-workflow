@@ -176,11 +176,24 @@ public sealed class PhoneTerminalBarTests
             }
 
             // why: the terminal shows the buttons' row and the words' strip only while something is in them
-            strip.GetVisualAncestors().OfType<Border>().First().IsVisible = said || retry.IsVisible;
+            ((Control)strip.Parent!).IsVisible = said || retry.IsVisible;
             ((Control)type.Parent!).IsVisible = all.Skip(1).Any(static b => b.IsVisible);
             Dispatcher.UIThread.RunJobs();
             AssertInside(row, sentence, [.. all.Where(static b => b.IsVisible)]);
+            AssertInStrip(row, (Control)strip.Parent!, sentence, retry, (Control)type.Parent!);
         }
+    }
+
+    // the words and "Retry" lie inside their strip, and the strip covers no button of the row
+    private static void AssertInStrip(Control view, Control strip, TextBlock sentence, Control retry, Control buttons)
+    {
+        Rect Area(Control c) => new(c.TranslatePoint(default, view)!.Value, c.Bounds.Size);
+        foreach (var inside in new[] { sentence, retry }.Where(static c => c.IsVisible))
+        {
+            Assert.True(Area(strip).Inflate(0.5).Contains(Area(inside)), $"{inside} is at {Area(inside)}, the strip at {Area(strip)}");
+        }
+
+        Assert.False(strip.IsVisible && buttons.IsVisible && Area(strip).Deflate(0.5).Intersects(Area(buttons)), $"the strip at {Area(strip)} covers the buttons at {Area(buttons)}");
     }
 
     // 16 is the margin the sentence has at each side. At the right, the last button brings its own: "Type" has 8, for the "Fit to phone" that follows it.
