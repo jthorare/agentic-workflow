@@ -11,10 +11,14 @@ namespace Aw.Sindri.Infrastructure.Notifications;
 /// <param name="isMacOs">Whether this box is a Mac.</param>
 /// <param name="onPath">Finds a program on PATH.</param>
 /// <param name="uiBinary">The full path of the app's binary.</param>
-/// <param name="refusals">Where a run that found notifications off is recorded.</param>
-/// <param name="log">Where that is said, once.</param>
-internal sealed partial class OsascriptNotifier(bool isMacOs, Func<string, string?> onPath, string uiBinary, BannerRefusals refusals, ILogger<OsascriptNotifier> log) : IOsNotifier
+/// <param name="log">Where it is said, once until a banner shows again, that macOS has notifications off for terminal-notifier.</param>
+internal sealed partial class OsascriptNotifier(bool isMacOs, Func<string, string?> onPath, string uiBinary, ILogger<OsascriptNotifier> log) : IOsNotifier
 {
+    /// <summary>terminal-notifier's exit code when macOS has notifications turned off for it.</summary>
+    private const int TurnedOff = 3;
+
+    private bool _said;
+
     public async ValueTask Show(string title, string text, string? deepLink, CancellationToken cancellationToken)
     {
         if (!isMacOs)
@@ -30,9 +34,14 @@ internal sealed partial class OsascriptNotifier(bool isMacOs, Func<string, strin
 
         var command = NotifierCommand.For(title, text, deepLink, notifier, uiBinary);
         var ended = await BannerProcesses.Run(command, BannerProcesses.Budget, cancellationToken).ConfigureAwait(false);
-        if (refusals.Record(ended?.ExitCode))
+        if (ended?.ExitCode is TurnedOff && !_said)
         {
+            _said = true;
             LogTurnedOff();
+        }
+        else if (ended?.ExitCode is 0)
+        {
+            _said = false;
         }
     }
 

@@ -725,7 +725,7 @@ A Needs You row that blocks work (a workflow's question or a decision) and has w
 
 The rule (`Core/WaitingNotices/WaitingRule.cs`) stands apart from the banner: the banner is one `IWaitingTeller`, and the phone is meant to be the second. What was told is kept in `$AW_SINDRI_HOME/waiting-told.txt`, so a restart tells nothing twice.
 
-The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. When macOS has notifications off for `terminal-notifier`, no banner shows: Sindri logs that once, and `sindri doctor` says it from the first banner it tried. Turn them on in System Settings > Notifications. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows. On Linux `notify-send` also shows the other desk notices that interrupt, and the switch does not turn those off.
+The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. When macOS has notifications off for `terminal-notifier`, no banner shows and serve logs that once. Turn them on in System Settings > Notifications. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows. On Linux `notify-send` also shows the other desk notices that interrupt, and the switch does not turn those off.
 
 ## Event stream
 

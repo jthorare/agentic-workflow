@@ -35,6 +35,7 @@ public sealed class TellWaitingServiceTests
     private readonly InMemorySessionSnapshot _sessions = new();
     private readonly List<(string Session, DateTimeOffset Since, LaunchId? Launch)> _asking = [];
     private IAskingCards? _unreadable;
+    private readonly Dictionary<string, string> _titles = new(StringComparer.Ordinal);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -177,6 +178,20 @@ public sealed class TellWaitingServiceTests
         Assert.Equal((0, 1), (answered, again));
     }
 
+    [Fact]
+    public async Task An_asking_agent_linked_to_a_card_belongs_to_it_and_not_to_the_card_its_title_names()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Card("crd-2", "Count the boxes", "ENG-2");
+        await Asks("ses_1", "crd-1");
+        _titles["ses_1"] = "ENG-2 follow-up";
+        Advance(20);
+
+        _ = await Look();
+
+        Assert.Equal("card/brd-1/crd-1", Assert.Single(_banners.Sent).DeepLink);
+    }
+
     [Theory]
     [InlineData(0)]    // both are due at the same look
     [InlineData(25)]   // the agent asks after the question was told
@@ -302,7 +317,7 @@ public sealed class TellWaitingServiceTests
             ValueTask.FromResult<Result<IReadOnlyList<AskingCard>>>(new Error("SND-TEST", ErrorKind.Unavailable, "no read"));
     }
 
-    private async Task Card(string card, string title)
+    private async Task Card(string card, string title, string? issueKey = null)
     {
         var board = BoardId.From("brd-1");
         if (card == "crd-1")
@@ -310,7 +325,7 @@ public sealed class TellWaitingServiceTests
             await _views.Fold(EventTypes.BoardCreated, new BoardCreated(board, "Atlas", ["To Do", "Done"], Repo: null));
         }
 
-        await _views.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From(card), board, "To Do", title, IssueKey: null, PrimaryPr: null));
+        await _views.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From(card), board, "To Do", title, issueKey, PrimaryPr: null));
     }
 
     private async Task Asks(string session, string card)
@@ -334,7 +349,7 @@ public sealed class TellWaitingServiceTests
         _ = await slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), live.Source), Token);
         var now = slice.Clock.GetUtcNow();
         _sessions.Publish(new SessionSnapshot(
-            [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since) { LaunchId = a.Launch })], [], [], now));
+            [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since) { LaunchId = a.Launch, Title = _titles.GetValueOrDefault(a.Session) })], [], [], now));
         var banner = new WaitingBanner(_banners, slice.Profiles, new PassThroughScrubber());
         var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), _unreadable ?? new BoardAskingCards(_views.Views, _sessions), marks ?? _marks, [banner], slice.Clock);
         var told = await service.Handle(new TellWaitingRequest(), Token);

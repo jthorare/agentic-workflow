@@ -52,9 +52,11 @@ internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessi
     private static List<AskingCard> Told(List<BoardCardRow> cards, Dictionary<BoardId, BoardRow> boards, LocalWork local, (SessionSnapshot Asking, CardLaunches Launched) at, DateTimeOffset now)
     {
         var told = new List<AskingCard>();
+        // why: a session that a link or a launch holds is that card's, whatever issue its title names
+        var held = local.Links.Select(static l => BoardLiveSessionMetadata.BareId(l.Session.Value)).Concat(at.Launched.Claimed).ToHashSet(StringComparer.Ordinal);
         foreach (var card in cards)
         {
-            var since = On(card, local, at).Select(static s => s.Since).Distinct().ToList();
+            var since = On(card, local, at, held).Select(static s => s.Since).Distinct().ToList();
             if (since.Exists(s => IsDue(s, now)))
             {
                 var waiting = new WaitingCard(card.Id, card.Title, card.Board, boards[card.Board].Name);
@@ -65,12 +67,12 @@ internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessi
         return told;
     }
 
-    // the card's linked and launched sessions, and those named after its issue that no card launched
-    private static IEnumerable<ObservedSession> On(BoardCardRow card, LocalWork local, (SessionSnapshot Asking, CardLaunches Launched) at)
+    // the card's linked and launched sessions, and those named after its issue that nothing holds
+    private static IEnumerable<ObservedSession> On(BoardCardRow card, LocalWork local, (SessionSnapshot Asking, CardLaunches Launched) at, HashSet<string> held)
     {
         var mine = at.Launched.Add(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey)).Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
         var own = at.Asking.Sessions.Where(s => mine.Overlaps(BoardWorkingSessions.Names(s)));
-        return own.Union(BoardWorkingSessions.On(card, local, at.Asking).Where(s => !at.Launched.Claimed.Overlaps(BoardWorkingSessions.Names(s))));
+        return own.Union(BoardWorkingSessions.On(card, local, at.Asking).Where(s => !held.Overlaps(BoardWorkingSessions.Names(s))));
     }
 
     private static bool IsDue(DateTimeOffset since, DateTimeOffset now) => now - since >= WaitingRule.Delay;

@@ -12,7 +12,6 @@ public sealed class OsascriptNotifierTests : IDisposable
     private const string Link = "card/brd-1/crd-1";
 
     private readonly string _dir = Directory.CreateTempSubdirectory("aw-banner-").FullName;
-    private readonly BannerRefusals _refusals = new();
     private readonly Warnings _log = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -27,12 +26,10 @@ public sealed class OsascriptNotifierTests : IDisposable
         Ends(3);
         await notifier.Show("Sindri", "waits", Link, Token);
         await notifier.Show("Sindri", "waits", Link, Token);
-        Assert.True(_refusals.Off);
         Assert.Contains("System Settings > Notifications", Assert.Single(_log.Messages), StringComparison.Ordinal);
 
         Ends(0);
         await notifier.Show("Sindri", "waits", Link, Token);
-        Assert.False(_refusals.Off);
 
         Ends(3);
         await notifier.Show("Sindri", "waits", Link, Token);
@@ -48,11 +45,10 @@ public sealed class OsascriptNotifierTests : IDisposable
 
         await Notifier().Show("Sindri", "waits", Link, Token);
 
-        Assert.False(_refusals.Off);
         Assert.Empty(_log.Messages);
     }
 
-    private OsascriptNotifier Notifier() => new(isMacOs: true, _ => Script, "sindri-ui", _refusals, _log);
+    private OsascriptNotifier Notifier() => new(isMacOs: true, _ => Script, "sindri-ui", _log);
 
     private string Script => Path.Combine(_dir, "terminal-notifier");
 
