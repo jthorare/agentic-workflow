@@ -221,9 +221,17 @@ public sealed class BoardCardSlicesTests
     [Fact, Trait("Lane", "unit")]
     public void The_card_writes_are_desk_rows_a_session_may_run()
     {
-        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal)).ToList();
+        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal) && !r.OwnerOnly).ToList();
 
         Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Merging_a_card_is_the_owners_alone()
+    {
+        var merge = BoardRows.All.Single(static r => string.Equals(r.Action.Value, "MergeCard", StringComparison.Ordinal));
+
+        Assert.Equal((true, false, true), (merge.OwnerOnly, merge.SessionOk, merge.Destructive));
     }
 }
