@@ -184,6 +184,22 @@
           <TextBlock x:Name="ReviewDiffText" Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffCapped" Classes="caption subtle" Text="{Binding CappedText}" TextWrapping="Wrap" IsVisible="{Binding CappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffAutoFolded" Classes="caption subtle" Text="{Binding AutoFoldedText}" TextWrapping="Wrap" IsVisible="{Binding HasAutoFolded}" />
+          <!-- The review (#6742): the button, what the run does or said, and the findings the diff has no line for. -->
+          <StackPanel x:Name="ReviewFindings" Spacing="{StaticResource Space.XS}" DataContext="{Binding $parent[UserControl].((rvm:ReviewPageViewModel)DataContext).Findings}" x:DataType="rvm:ReviewFindingsViewModel">
+            <Button x:Name="ReviewThisChange" HorizontalAlignment="Left" Click="OnReviewChange" IsEnabled="{Binding CanReview}" Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ButtonText}" />
+            <TextBlock x:Name="ReviewRunStatus" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl x:Name="ReviewFindingsAbove" ItemsSource="{Binding Above}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewFindingViewModel">
+                  <StackPanel x:Name="ReviewFindingAbove" Margin="0,4" AutomationProperties.Name="{Binding AutomationName}">
+                    <TextBlock Classes="eyebrow subtle" Text="{Binding Severity}" />
+                    <TextBlock Classes="caption mono subtle" Text="{Binding Place}" IsVisible="{Binding HasPlace}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <!-- The Files pane (#5525 R2): the folder tree on the left, with Viewed boxes that mark a file or every file of a folder, and the one scrolling diff beside it. -->
           <Grid x:Name="ReviewFiles" ColumnDefinitions="Auto,*" ColumnSpacing="12" SizeChanged="OnFilesSizeChanged">
             <Border x:Name="ReviewTreeHost" Width="240">
@@ -260,6 +276,14 @@
                         <TextBlock Grid.Column="3" Classes="caption mono" Text="{Binding Text}" TextWrapping="Wrap" />
                       </Grid>
                     </Border>
+                  </Border>
+                </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffFindingRow" x:DataType="rvm:ReviewDiffFindingRow">
+                  <Border Classes="diff-card" Classes.last="{Binding IsLast}">
+                    <StackPanel x:Name="ReviewFinding" DataContext="{Binding Finding}" x:DataType="rvm:ReviewFindingViewModel" Margin="96,4,8,4" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control">
+                      <TextBlock Classes="eyebrow subtle" Text="{Binding Severity}" />
+                      <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap" />
+                    </StackPanel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.DataTemplates>

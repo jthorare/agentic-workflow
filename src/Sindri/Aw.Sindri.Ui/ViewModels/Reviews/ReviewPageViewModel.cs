@@ -27,6 +27,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
+        Findings = new ReviewFindingsViewModel(api, Diff, Clock);
         Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }
@@ -254,6 +255,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Patch(Panels, [.. _defaultOrder.Select(id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))]);
         ClearGuide();
         Diff.ShowLoading();
+        Findings.Clear();
     }
 
     private static readonly string[] _defaultOrder = ["requiredChecks", "docMap", "testPlan", "ci", "evidence", "risk", "conversation"];

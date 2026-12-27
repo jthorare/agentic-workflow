@@ -108,5 +108,6 @@ internal sealed partial class ReviewPageViewModel
         _load?.Cancel();
         _load?.Dispose();
         _load = null;
+        Findings.Dispose();
     }
 }

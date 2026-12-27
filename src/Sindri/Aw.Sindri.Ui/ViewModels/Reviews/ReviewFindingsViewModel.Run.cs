@@ -1,0 +1,127 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Workflows;
+
+namespace Aw.Sindri.Ui.ViewModels.Reviews;
+
+/// <summary>The calls of a review (<see cref="ReviewFindingsViewModel"/>, continued): the newest run of this pull request, or a new one, watched to its end.</summary>
+internal sealed partial class ReviewFindingsViewModel
+{
+    private const string Slug = "pr-review";
+
+    // why: a run's row doesn't name its pull request, so the newest runs are read one by one (the Reviews route of a later piece answers this in one call)
+    private const int RunsLookedAt = 10;
+
+    private static readonly TimeSpan _poll = TimeSpan.FromSeconds(2);
+
+    private async Task Run(Func<Uri, CancellationToken, Task> work, CancellationToken cancellationToken = default)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        Stop();
+        var source = _work = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        CanReview = false;
+        try
+        {
+            await work(url, source.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // another pull request, or the page left
+        }
+        finally
+        {
+            if (ReferenceEquals(source, _work))
+            {
+                CanReview = true;
+            }
+        }
+    }
+
+    private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
+    {
+        var runs = await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true);
+        foreach (var row in runs.IsError ? [] : runs.Value.Runs.Take(RunsLookedAt))
+        {
+            var run = await api.WorkflowRun(url, row.Id, cancellationToken).ConfigureAwait(true);
+            if (run.IsSuccess && string.Equals(ReviewRunResult.PullOf(run.Value), _pull, StringComparison.OrdinalIgnoreCase))
+            {
+                await Watch(url, run.Value, cancellationToken).ConfigureAwait(true);
+                return;
+            }
+        }
+    }
+
+    private async Task StartOne(Uri url, CancellationToken cancellationToken)
+    {
+        _ = diff.ShowFindings([]);
+        Forget();
+        Status = Labels.ReviewRunRunning;
+        if (await Ready(url, cancellationToken).ConfigureAwait(true) is { } refused)
+        {
+            Status = Labels.ReviewRunEnded("failed", refused.Message);
+            return;
+        }
+
+        var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
+        var started = await api.StartWorkflowRun(url, Slug, payload, cancellationToken).ConfigureAwait(true);
+        if (started.IsError || started.Value.Run.Length == 0)
+        {
+            Status = Labels.ReviewRunEnded("failed", started.IsError ? started.Error.Message : started.Value.Reason);
+            return;
+        }
+
+        var run = await api.WorkflowRun(url, started.Value.Run, cancellationToken).ConfigureAwait(true);
+        if (run.IsError)
+        {
+            Status = Labels.ReviewRunEnded("failed", run.Error.Message);
+            return;
+        }
+
+        await Watch(url, run.Value, cancellationToken).ConfigureAwait(true);
+    }
+
+    // The workflow exists and is on; null when it is, else why not.
+    private async Task<Error?> Ready(Uri url, CancellationToken cancellationToken)
+    {
+        var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        if (workflow.IsSuccess && workflow.Value.ActiveRevision is not null)
+        {
+            return null;
+        }
+
+        if (workflow.IsError)
+        {
+            if (!string.Equals(workflow.Error.Code, "SND-GRAPH-008", StringComparison.Ordinal))
+            {
+                return workflow.Error;
+            }
+
+            var made = await api.CreateWorkflow(url, Slug, Slug, cancellationToken).ConfigureAwait(true);
+            if (made.IsError)
+            {
+                return made.Error;
+            }
+        }
+
+        var on = await api.ActivateWorkflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        return on.IsError ? on.Error : null;
+    }
+
+    private async Task Watch(Uri url, WorkflowRunView run, CancellationToken cancellationToken)
+    {
+        Apply(run);
+        while (IsGoing(run.Status))
+        {
+            await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(true);
+            var read = await api.WorkflowRun(url, run.Id, cancellationToken).ConfigureAwait(true);
+            if (read.IsSuccess)   // else one missed read: the next one asks again
+            {
+                run = read.Value;
+                Apply(run);
+            }
+        }
+    }
+}
