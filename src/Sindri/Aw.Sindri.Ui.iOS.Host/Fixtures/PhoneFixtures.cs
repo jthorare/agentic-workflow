@@ -232,7 +232,7 @@ internal static class PhoneFixtures
             (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
-            (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{lanes}}}","lastGoodRead":null,"reason":"not read yet since Sindri started"}]}""",
+            (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,

@@ -51,8 +51,8 @@ public sealed class DesignFindingsTests
     });
 
     [Theory]
-    [InlineData("10b-usage-unseen", "nothing is wrong", 381, 678)]
-    [InlineData("10b-usage-unseen", "nothing is wrong", 866, 669)]
+    [InlineData("10b-usage-unseen", "comes from an aw", 381, 678)]
+    [InlineData("10b-usage-unseen", "comes from an aw", 866, 669)]
     [InlineData("10c-usage-unread", "says more", 381, 678)]
     [InlineData("10c-usage-unread", "says more", 866, 669)]
     public Task A_computer_whose_usage_is_unseen_says_what_that_means(string name, string words, int width, int height) => OnUi(() =>

@@ -38,18 +38,28 @@ public sealed class UsageFlowTests : IDisposable
     private void HomeFrom(string source, params string[] rows) =>
         _sindri.On("GET /sindri/home", $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{string.Join(',', rows)}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
 
+    private const string NoTeam = """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null,"reason":"aw-meta is not on the PATH"}""";
+
     [Theory]
     [InlineData(
-        """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null,"reason":"aw-meta has no team on this box"}""",
-        "No agents to show",
-        "This page shows the agents of an aw\u2011meta team. None is set up on this computer, and nothing is wrong.")]
+        NoTeam,
+        "No agent team found",
+        "The list of stopped agents comes from an aw\u2011meta team. Sindri says: aw-meta is not on the PATH")]
+    [InlineData(
+        """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}""",
+        "No agent team found",
+        "The list of stopped agents comes from an aw\u2011meta team, and Sindri found none on this computer.")]
     [InlineData(
         """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"aw-meta did not answer"}""",
-        "Sindri can't see agent usage on this computer: aw-meta did not answer",
+        "Sindri can't see which agents are stopped on this computer: aw-meta did not answer",
         "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more.")]
     [InlineData(
+        """{"name":"home-lanes","state":"paused","lastGoodRead":null,"reason":"paused by you"}""",
+        "No word on stopped agents: paused by you",
+        "Sindri sent a state this app doesn't know. A newer app may say more.")]
+    [InlineData(
         """{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""",
-        "Sindri can't see agent usage on this computer",
+        "Sindri can't see which agents are stopped on this computer",
         "The Sindri on it doesn't send this. Updating Sindri there may add it.")]
     public async Task A_computer_Sindri_cannot_see_usage_on_says_why_and_not_that_nobody_is_out(string source, string said, string next)
     {
@@ -59,6 +69,31 @@ public sealed class UsageFlowTests : IDisposable
 
         Assert.False(_tab.IsEmpty);
         Assert.Equal((said, next), (_tab.Unseen, _tab.UnseenNext));
+    }
+
+    [Fact]
+    public async Task With_no_team_found_the_providers_figures_stay()
+    {
+        _sindri.On("GET /sindri/usage-limits", """{"providers":[{"provider":"codex","state":"ok","observedAt":null,"windows":[{"name":"5h","usedPct":4,"resetsAt":null}]}]}""");
+        HomeFrom(NoTeam);
+
+        await _tab.Load();
+
+        Assert.True(_tab.ShowsProviders);
+        Assert.Equal("No agent team found", _tab.Unseen);
+        _ = Assert.Single(_tab.Providers[0].Bars);
+    }
+
+    [Fact]
+    public async Task Rows_kept_with_no_team_found_are_said_to_be_old_under_no_headline()
+    {
+        HomeFrom(NoTeam, Row("lane:limited:api", "agent-limited", "api: stopped"));
+
+        await _tab.Load();
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.Equal((null, null, "Sindri found no agent team on this computer, so these may be old."), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
+        Assert.False(_tab.IsEmpty);
     }
 
     [Fact]
