@@ -33720,6 +33720,7 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.get -> Aw.Sindri.Core.Boards.
 Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.init -> void
 Aw.Sindri.Core.Boards.BoardCardSeatWait.Equals(Aw.Sindri.Core.Boards.BoardCardSeatWait? other) -> bool
 static Aw.Sindri.Core.Launch.CardWaits.IsOtherStep(string! reason) -> bool
+Aw.Sindri.Core.Launch.McpForm.AntigravityPlugin = 3 -> Aw.Sindri.Core.Launch.McpForm
 Aw.Sindri.Core.Reviews.ReviewCi.Cancelled = 5 -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.RequiredCheckStatus.Cancelled = 7 -> Aw.Sindri.Core.Reviews.RequiredCheckStatus
 Aw.Sindri.Core.Reviews.ReviewSummary.NotRun.get -> string?

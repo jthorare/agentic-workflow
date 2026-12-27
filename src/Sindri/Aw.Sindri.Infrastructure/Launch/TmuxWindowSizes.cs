@@ -16,7 +16,7 @@ internal sealed class TmuxWindowSizes
     {
         lock (_gate)
         {
-            var key = (target.Socket, target.SocketIsPath, target.Session, server);
+            var key = Key(target, server);
             var (window, views) = _windows.TryGetValue(key, out var held) ? held : (new TmuxWindowSize(), 0);
             _windows[key] = (window, views + 1);
             return window;
@@ -30,7 +30,7 @@ internal sealed class TmuxWindowSizes
     {
         lock (_gate)
         {
-            var key = (target.Socket, target.SocketIsPath, target.Session, server);
+            var key = Key(target, server);
             if (!_windows.TryGetValue(key, out var held))
             {
                 return;
@@ -46,4 +46,8 @@ internal sealed class TmuxWindowSizes
             held.Window.Turn.Dispose();
         }
     }
+
+    // why: one server can be named by its socket's name and by its path (issue 6908), so its pid names it; the socket stands in only while the pid is unknown
+    private static (string Socket, bool IsPath, string Session, int Server) Key(TerminalTarget target, int server) =>
+        server == 0 ? (target.Socket, target.SocketIsPath, target.Session, 0) : (string.Empty, false, target.Session, server);
 }
