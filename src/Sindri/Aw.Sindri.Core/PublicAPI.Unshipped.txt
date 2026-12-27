@@ -29006,6 +29006,11 @@ static Aw.Sindri.Core.Reviews.ReviewGuideSection.operator ==(Aw.Sindri.Core.Revi
 Aw.Sindri.Core.Forge.EffectiveForge
 Aw.Sindri.Core.Forge.EffectiveForge.Current(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Profile.ForgeSettings?>!>
 Aw.Sindri.Core.Forge.EffectiveForge.EffectiveForge(Aw.Sindri.Core.Profile.IApprovedProfile! approved, Aw.Sindri.Core.Connections.IConnectionStore? connections, System.TimeProvider! clock) -> void
+static Aw.Sindri.Core.Forge.EffectiveForge.IsConnectedGitHub(Aw.Sindri.Core.Profile.ForgeSettings! forge) -> bool
+Aw.Sindri.Core.Forge.ForgeSkips
+static Aw.Sindri.Core.Forge.ForgeSkips.Line(Aw.Sindri.Core.Profile.ForgeSettings! forge, string! name, string! host) -> string!
+static Aw.Sindri.Core.Forge.ForgeSkips.Of(Aw.Sindri.Core.Profile.ForgeSettings! forge, string! path, Aw.Sindri.Core.Forge.IRepoOrigins! origins) -> Aw.Sindri.Core.Forge.PullRepo?
+static Aw.Sindri.Core.Forge.ForgeSkips.Words(Aw.Sindri.Core.Profile.ForgeSettings! forge, System.Collections.Generic.IReadOnlyList<(string! Name, string! Host)>! skipped) -> (string! Detail, string! Fix)
 Aw.Sindri.Core.Reviews.Readiness.IProjectProofReader
 Aw.Sindri.Core.Reviews.Readiness.IProjectProofReader.Read(Aw.Sindri.Core.Reviews.Readiness.ProjectProofRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.Readiness.ProjectProof!>!>
 Aw.Sindri.Core.Reviews.Readiness.ProjectProof

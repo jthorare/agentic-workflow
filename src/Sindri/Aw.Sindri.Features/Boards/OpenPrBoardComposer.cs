@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
@@ -114,7 +115,8 @@ internal sealed class OpenPrBoardComposer(
             return launched.Error;
         }
 
-        var asks = new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins)) { Launched = launched.Value.Claimed };
+        var clones = BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins);
+        var asks = new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, clones) { Launched = launched.Value.Claimed };
         var live = BoardLiveSessions.Resolve(asks, sources.Sessions.Current, sources.Fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
         var running = BoardWorkingSessions.Running(sources.Sessions.Current, now).Union(launched.Value.Starting, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
@@ -132,7 +134,24 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var composed = new ComposedBoard(board, ended.Value, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
-        return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot);
+        return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot) with { PullsSkipped = await PullsSkipped(inputs.Repos.FirstOrDefault(r => clones?.Contains(r.Name) is true), cancellationToken).ConfigureAwait(false) };
+    }
+
+    // why the first checkout of the repo: the sweep reads through that one. The origin was just asked for the clones, so this starts no git of its own, and it calls no forge
+    private async ValueTask<string?> PullsSkipped(RepoEntry? checkout, CancellationToken cancellationToken)
+    {
+        if (checkout is null || sources is not { Origins: { } origins, Forge: { } forges })
+        {
+            return null;
+        }
+
+        var current = await forges.Current(cancellationToken).ConfigureAwait(false);
+        if (current.IsError || current.Value is not { } forge || ForgeSkips.Of(forge, checkout.Path, origins) is not { } origin)
+        {
+            return null;
+        }
+
+        return ForgeSkips.Line(forge, checkout.Name, origin.Host);
     }
 
     // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's
