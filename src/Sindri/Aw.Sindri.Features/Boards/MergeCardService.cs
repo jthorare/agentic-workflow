@@ -6,16 +6,18 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews.Readiness;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Merges a card's pull request at the head the owner saw (issue 6029). Only the owner's own call merges; an agent's never does.</summary>
-internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock)
+internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IReviewReceipts receipts, IApprovedProfile profile, TimeProvider clock)
     : IService<MergeCardRequest, MergeCardResponse>
 {
     public async ValueTask<Result<MergeCardResponse>> Handle(MergeCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = receipts;
 
         // why: before every read, so nobody but the owner learns or moves anything through this call
         if (callers.Current is not { } caller || !OwnerCaller.IsPerson(caller))

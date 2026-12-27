@@ -12,7 +12,7 @@ namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>Only the owner merges from a card (issue 6029). The forge is a fake: no test touches a real pull request.</summary>
 [Trait("Lane", "integration")]
-public sealed class MergeCardServiceTests
+public sealed partial class MergeCardServiceTests
 {
     private const string Head = "0123456789abcdef0123456789abcdef01234567";
     private const string Pushed = "fedcba9876543210fedcba9876543210fedcba98";
@@ -147,7 +147,7 @@ public sealed class MergeCardServiceTests
         pull.Draft = true;
         var card = await Card(pull);
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), _forge).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), _forge, _receipts).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("acme/api#1", Head), (looked.Value.Pull, looked.Value.Head));
         Assert.Contains("draft", looked.Value.Blocker, StringComparison.Ordinal);
@@ -158,6 +158,7 @@ public sealed class MergeCardServiceTests
     {
         var pull = _forge.Add(_repo, number, string.Create(CultureInfo.InvariantCulture, $"work/{number}"), Head);
         pull.ChecksState = PullChecksState.Passing;
+        Reviewed(number, pull, "APPROVED", Head);
         return pull;
     }
 
@@ -173,7 +174,7 @@ public sealed class MergeCardServiceTests
     private async Task<Result<MergeCardResponse>> Press(BoardCardId card, CallerContextBuilder? caller = null)
     {
         using var entered = _rig.H.Boards.Slice.Callers.Enter((caller ?? A.Caller().Human()).Build());
-        var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock);
+        var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, _receipts, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock);
         return await service.Handle(new MergeCardRequest(Head, MergeRequestId.From("3f2b8a10-5c1e-4d7a-9b61-0a4c2e8f9d11"), card.Value), Token);
     }
 }

@@ -285,8 +285,8 @@ static Aw.Sindri.Features.Boards.GetCardMergeRequest.operator !=(Aw.Sindri.Featu
 Aw.Sindri.Features.Boards.GetCardMergeRequest.Card.get -> string!
 Aw.Sindri.Features.Boards.GetCardMergeRequest.Card.init -> void
 Aw.Sindri.Features.Boards.GetCardMergeResponse
-Aw.Sindri.Features.Boards.GetCardMergeResponse.GetCardMergeResponse(string! Pull, string! Head, string? Review, string? Blocker) -> void
-Aw.Sindri.Features.Boards.GetCardMergeResponse.Deconstruct(out string! Pull, out string! Head, out string? Review, out string? Blocker) -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.GetCardMergeResponse(string! Pull, string! Head, string? Review, string? Blocker, string! Checks) -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Deconstruct(out string! Pull, out string! Head, out string? Review, out string? Blocker, out string! Checks) -> void
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Equals(Aw.Sindri.Features.Boards.GetCardMergeResponse? other) -> bool
 Aw.Sindri.Features.Boards.GetCardMergeResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetCardMergeResponse!
 override Aw.Sindri.Features.Boards.GetCardMergeResponse.ToString() -> string!
@@ -302,3 +302,5 @@ Aw.Sindri.Features.Boards.GetCardMergeResponse.Review.get -> string?
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Review.init -> void
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.get -> string?
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.init -> void
