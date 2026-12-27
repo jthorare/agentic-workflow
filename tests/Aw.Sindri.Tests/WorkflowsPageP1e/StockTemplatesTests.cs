@@ -42,6 +42,43 @@ public sealed class StockTemplatesTests
         });
     }
 
+    [Fact]
+    public async Task The_templates_service_lists_every_template_a_workflow_can_be_made_from()
+    {
+        var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
+
+        var starters = result.Value.Starters;
+        Assert.Equal(GraphTemplates.All.Select(static t => t.Name), starters.Select(static t => t.Name), StringComparer.Ordinal);
+        Assert.Equal(GraphTemplates.All.Select(static t => t.Spec.Name), starters.Select(static t => t.Title), StringComparer.Ordinal);
+        Assert.Equal(GraphTemplates.All.Select(static t => t.Description), starters.Select(static t => t.Description), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_starters_come_in_the_order_a_person_reads_them()
+    {
+        var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
+
+        Assert.Equal(
+            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up",
+                "steering-miner", "steering-miner-payload", "skill-proposer", "review-learning-v1", "toolkit-maintenance-v1"],
+            result.Value.Starters.Select(static t => t.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_two_starters_have_the_same_title()
+    {
+        var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
+
+        Assert.Distinct(result.Value.Starters.Select(static t => t.Title), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("board-project-stage")]
+    [InlineData("board-plan-build")]
+    [InlineData("board-pr-follow-up")]
+    public void A_board_starter_says_what_to_fill_in_first(string name) =>
+        Assert.Contains("REPLACE_OWNER/REPLACE_REPO", GraphTemplates.Find(name)!.Description, StringComparison.Ordinal);
+
     [Theory]
     [InlineData("A")]
     [InlineData("B")]

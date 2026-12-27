@@ -37,6 +37,13 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
         return Results.Success<IReadOnlyList<CardWake>>(rest);
     }
 
+    /// <summary>Whether the message went with a start that no agent got it from.</summary>
+    internal async ValueTask<Result<bool>> Unheard(CardWake wake, CancellationToken cancellationToken)
+    {
+        var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
+        return tie.IsError ? tie.Error : tie.Value is { Unstarted: true };
+    }
+
     private async ValueTask<Result<Unit>> Delivered(CardWake wake, FirstTie tie, CancellationToken cancellationToken)
     {
         var taken = await wakes.Next(wake.Card, wake.Request, cancellationToken).ConfigureAwait(false);
