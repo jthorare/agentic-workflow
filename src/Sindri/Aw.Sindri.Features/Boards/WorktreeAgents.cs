@@ -27,10 +27,13 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
             return $"Sindri can't find where {path} really is, so it can't tell whether an agent works in it";
         }
 
+        ObservedSession? unplaced = null;
         foreach (var session in seen.Sessions)
         {
+            // why it counts: a listed agent has a folder, and this one's wasn't read. One that ended during the look is not listed by the next, so the tree is looked at again
             if (session.Cwd is not { } cwd)
             {
+                unplaced ??= session;
                 continue;
             }
 
@@ -45,11 +48,14 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
             }
         }
 
-        // why last: an agent the look did find is the better reason
-        return seen.Problems.FirstOrDefault(CardAgentProof.Hides) is { } hidden
+        // why last: an agent the look did find in the tree is the better reason
+        return unplaced is not null ? $"Sindri can't read the folder of the agent {unplaced.Ref}, so it may be in {path}" : Hidden(seen, path);
+    }
+
+    private static string? Hidden(SessionSnapshot seen, string path) =>
+        seen.Problems.FirstOrDefault(CardAgentProof.Hides) is { } hidden
             ? $"Sindri can't tell whether an agent works in {path}: {hidden.Text} ({hidden.Source})"
             : null;
-    }
 
     // why the climb: a folder that is gone or can't be read has no real path of its own, and its written path never matches a tree's real one through a link.
     // The nearest folder above it that resolves gives the real start, and the rest is kept as written. Nothing resolves: null, and the tree stays.

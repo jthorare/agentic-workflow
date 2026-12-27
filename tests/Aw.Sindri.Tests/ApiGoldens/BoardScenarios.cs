@@ -12,7 +12,7 @@ internal static class BoardScenarios
     private const string Body = """{"name":"Sprint 12"}""";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), (BoardStatusScenarios.Slug, BoardStatusScenarios.Composed), .. BoardWriteScenarios.All];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), (BoardStatusScenarios.Slug, BoardStatusScenarios.Composed), (BoardStatusScenarios.Slug, BoardStatusScenarios.Skipped), .. BoardWriteScenarios.All];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -22,9 +22,11 @@ internal static class BoardScenarios
 
     /// <summary>The host the scenario runs on.</summary>
     /// <param name="slug">The route.</param>
+    /// <param name="scenario">The scenario.</param>
     /// <param name="ct">Cancels the start.</param>
     /// <returns>A started host.</returns>
-    public static Task<GoldenHost> Start(string slug, CancellationToken ct) =>
+    public static Task<GoldenHost> Start(string slug, string scenario, CancellationToken ct) =>
+        scenario == BoardStatusScenarios.Skipped ? BoardStatusScenarios.StartSkipped(ct) :
         string.Equals(slug, "boards", StringComparison.Ordinal) || string.Equals(slug, BoardStatusScenarios.Slug, StringComparison.Ordinal) ? GoldenHost.Start(temporary: true, ct) : BoardWriteScenarios.Start(slug, ct);
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the answer's body.</summary>
@@ -38,7 +40,7 @@ internal static class BoardScenarios
         ArgumentNullException.ThrowIfNull(host);
         if (slug == BoardStatusScenarios.Slug)
         {
-            return await BoardStatusScenarios.Answer(host, ct);
+            return scenario == BoardStatusScenarios.Skipped ? await BoardStatusScenarios.AnswerSkipped(host, ct) : await BoardStatusScenarios.Answer(host, ct);
         }
 
         if (slug != "boards")
