@@ -48,7 +48,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        var count = Queue.IsLoading ? string.Empty : Queue.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var count = !Queue.IsLoading && Queue.Total > 0 ? Queue.Total.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
         ShowPageCount(PageId.Work, count);
     }
 

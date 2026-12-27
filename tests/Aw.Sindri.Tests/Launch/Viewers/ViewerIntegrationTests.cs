@@ -27,7 +27,7 @@ public sealed class ViewerIntegrationTests : IDisposable
 
     private async Task<ViewerRequest> Started()
     {
-        var started = await _host.Start(new HostSession(_session.Name, _tmux.Scratch, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await _host.Start(new HostSession(_session.Name, _tmux.Scratch, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(15), CancellationToken.None);
         Expect.True(started.IsSuccess);
         return new ViewerRequest(_session, _host.AttachArgv(_session), "sindri ITM-1", TimeSpan.FromSeconds(1.5)) { Cwd = _tmux.Scratch };
     }

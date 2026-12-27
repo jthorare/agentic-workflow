@@ -17,8 +17,8 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
 {
     internal const string Ps = PsOutput.Tool;
     internal const string Lsof = "/usr/sbin/lsof";
-    // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
-    private const int FdLimit = 256;
+    // A busy process holds hundreds of descriptors, and the one that is looked for may be the last (500 in a full test run, 2026-12-26).
+    private const int FdLimit = 4096;
 
     public Result<IReadOnlyList<ProcessEntry>> Read(CancellationToken cancellationToken)
     {

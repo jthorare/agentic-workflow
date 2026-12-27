@@ -56,10 +56,10 @@ internal sealed partial class WorkflowsPage
         }
     }
 
-    // Enter on a focused run row opens that run, matching clicking its time button (#2951).
+    // Enter or Space on a focused run row opens that run, matching clicking its time button (#3360).
     private async void OnRunRowKey(object? sender, KeyEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender) && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })
+        if (ReferenceEquals(e.Source, sender) && e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None && DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })
         {
             e.Handled = true;
             var open = page.OpenRun(row.Id, CancellationToken.None);

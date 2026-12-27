@@ -53,10 +53,18 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
-    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <summary>The blocks that read a pull request: 'pr_wait' (#5511 PR 1) waits for its checks, merge or attention on a durable timer, never a polling loop; 'pr_failed_checks' (issue 6774) says why its checks failed.</summary>
     /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
-    /// <returns>The block.</returns>
-    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls), new PrFailedChecksBlock(pulls)];
+
+    /// <summary>The blocks of the review tool (issue 6774): 'pr_head' fetches a pull request's head, 'pr_review_report' makes the review's one result.</summary>
+    /// <param name="checkouts">Fetches a head into the profile's checkout.</param>
+    /// <param name="pulls">Reads the head as it is now.</param>
+    /// <param name="scrubber">Redacts the findings.</param>
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrReviewBlocks(IPullCheckoutPort checkouts, Forge.IPullRequests pulls, Text.ITextScrubber scrubber) =>
+        [new PrHeadBlock(checkouts), new PrReviewReportBlock(pulls, scrubber)];
 
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
@@ -105,6 +113,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <param name="boards">Finds the card and tells its agent (fenced by <see cref="GraphFence.BoardWake"/> during test runs).</param>
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardWakeBlocks(IBoardWakePort boards) => [new BoardCardWakeBlock(boards)];
+
+    /// <summary>The 'open_draft_pr' block (issue 6266): pushes an agent step's branch and opens the card's draft pull request.</summary>
+    /// <param name="pulls">Pushes and opens (fenced by <see cref="GraphFence.DraftPull"/> during test runs).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> DraftPullBlocks(IDraftPullPort pulls) => [new OpenDraftPrBlock(pulls)];
 
     /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
     /// <param name="triage">Answers or holds the question.</param>

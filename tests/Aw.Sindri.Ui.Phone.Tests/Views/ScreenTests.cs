@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -262,11 +263,14 @@ public sealed class ScreenTests
         foreach (var control in shown.Where(static c => c is Button or TextBox or ToggleSwitch && c.TemplatedParent is null))
         {
             var at = control.TranslatePoint(default, window) ?? default;
-            Assert.True(at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5, $"{control} is cut at the side: {at} {control.Bounds}");
+            Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
             Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }
+
+    // the terminal's keys where the row is wider than what shows of it, at large text; PhoneTerminalKeyRowTests
+    private static bool Swiped(Control control) => control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5;
 
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ScreenTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
 }

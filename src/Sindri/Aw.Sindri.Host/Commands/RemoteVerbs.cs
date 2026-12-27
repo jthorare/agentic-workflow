@@ -73,7 +73,7 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         {
             (false, _) => text.Append("remote access: off, someone ran 'sindri remote off' here (turn it on: sindri remote on)\n"),
             (true, true) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, listening on 127.0.0.1:{status.RemotePort}\n"),
-            (true, false) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, but 127.0.0.1:{status.RemotePort} is closed: {status.ClosedReason ?? "the port is still opening (run this again)"}\n"),
+            (true, false) => text.Append(CultureInfo.InvariantCulture, $"remote access: on, but 127.0.0.1:{status.RemotePort} is closed: {status.ClosedReason ?? NoReason(status)}\n"),
         };
         if (status.Enabled)
         {
@@ -103,6 +103,10 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
 
         return text.ToString();
     }
+
+    private static string NoReason(RemoteStatusResponse status) => string.Equals(status.ClosedCode, SindriErrors.RemoteOpening.Code, StringComparison.Ordinal)
+        ? "the port is still opening (run this again)"
+        : "no reason is known (run 'sindri doctor')";
 
     private static string SleepLine(string sleep) => sleep switch
     {

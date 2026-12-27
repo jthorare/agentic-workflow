@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Mate;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Mate;
 
@@ -70,11 +71,27 @@ internal sealed partial class MateDrawer : UserControl
             return;
         }
 
-        _ = TerminalKeyNames.IsPaste(name) ? Paste(vm) : vm.SendKey(name, e.KeySymbol);
+        _ = TerminalKeyNames.IsPaste(name) ? Paste(vm)
+            : TerminalKeyNames.IsPictureKey(name) ? AttachOrKey(vm, name, e.KeySymbol)
+            : vm.SendKey(name, e.KeySymbol);
+    }
+
+    private async Task AttachOrKey(MateDrawerViewModel vm, string name, string? symbol)
+    {
+        var version = vm.Terminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && vm.Terminal.TargetVersion == version)
+        {
+            _ = await vm.SendKey(name, symbol).ConfigureAwait(true);
+        }
     }
 
     private async Task Paste(MateDrawerViewModel vm)
     {
+        if (await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        {
+            return;
+        }
+
         string? text;
         try
         {

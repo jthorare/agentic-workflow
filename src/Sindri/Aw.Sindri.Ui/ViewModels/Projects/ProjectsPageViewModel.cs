@@ -17,13 +17,19 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private readonly Dictionary<string, ProjectGroupViewModel> _groups = new(StringComparer.Ordinal);   // by grouping and key, so a group keeps its rows' controls across reads
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
+    private readonly string _paletteKey;
     private int _reads;
     private CancellationTokenSource? _shown;
     private Uri? _url;
 
-    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock)
+    /// <summary>Makes the page.</summary>
+    /// <param name="api">Sindri's API.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="paletteKey">The palette's key as the search field says it: "⌘K" on macOS, "Ctrl+K" elsewhere.</param>
+    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock, string paletteKey)
     {
-        (_api, _clock) = (api, clock);
+        (_api, _clock, _paletteKey) = (api, clock, paletteKey);
+        KeyHints = Hints(Labels.ProjectsKeyHints(_paletteKey));
         Triage = new ProjectsTriageViewModel(api, clock);
         Triage.CountChanged += (_, _) =>
         {

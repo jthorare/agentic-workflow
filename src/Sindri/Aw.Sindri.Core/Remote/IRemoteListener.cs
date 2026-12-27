@@ -20,6 +20,12 @@ public interface IRemoteListener
     /// <summary>Gets why the last <see cref="Open"/> left the port closed (another program holds it, say), or null when it opened or was never tried.</summary>
     public string? ClosedReason { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether the port is still on its way: no <see cref="Open"/> or <see cref="Close"/> has ended yet, as right after a start, or an
+    /// <see cref="Open"/> runs now.
+    /// </summary>
+    public bool Opening { get; }
+
     /// <summary>Binds 127.0.0.1:<see cref="Port"/>. Does nothing when it is bound already.</summary>
     /// <param name="cancellationToken">Cancels the wait for the bind.</param>
     /// <returns>Success, or SND-REMOTE-004 with why the port can't open.</returns>

@@ -108,6 +108,92 @@ public sealed class SessionMessagesTests : IDisposable
         Assert.True(read.Earlier);
     }
 
+    // why: the end of the file is all that is held, and a chat that opens on a huge tool result looked empty (issue 6936)
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(6, 1)]
+    public async Task A_huge_tool_result_at_the_end_does_not_hide_the_messages_before_it(int results, int megabytes)
+    {
+        _ = _roots.Write(Claude, _t, [ClaudeLines.User("ask", _t), ClaudeLines.Assistant(_t, "answer"), .. Enumerable.Repeat(Result(megabytes), results)]);
+        var messages = _roots.Messages();
+
+        var read = await Read(messages, after: null);
+
+        Assert.Equal(["ask", "answer"], read.Messages.Select(static m => m.Text), StringComparer.Ordinal);
+        Assert.Equal((0L, false, null, false), (read.Messages[0].Seq, read.Earlier, read.Before, read.More));
+    }
+
+    [Fact]
+    public async Task Only_the_newest_messages_before_a_huge_tool_result_come_and_the_rest_is_told()
+    {
+        _ = _roots.Write(Claude, _t, [.. Enumerable.Range(1, 60).Select(static i => ClaudeLines.Assistant(_t.AddSeconds(i), Name(i))), Result(5)]);
+        var messages = _roots.Messages();
+
+        var read = await Read(messages, after: null);
+
+        Assert.Equal((50, Name(11), Name(60), true), (read.Messages.Count, read.Messages[0].Text, read.Messages[^1].Text, read.Earlier));
+        Assert.Equal(10, (await messages.ReadBefore(Session, read.Messages[0].Seq, most: 50, Token))?.Messages.Count);
+    }
+
+    // why: a caller that has the last message was told every second that messages were left out
+    [Fact]
+    public async Task A_caller_with_the_last_message_misses_nothing_when_a_huge_tool_result_comes()
+    {
+        _ = _roots.Write(Claude, _t, ClaudeLines.User("ask", _t), ClaudeLines.Assistant(_t, "answer"));
+        var messages = _roots.Messages();
+        var last = (await Read(messages, after: null)).Messages[^1].Seq;
+        _roots.Append(Claude, Result(17) + "\n");
+
+        var quiet = await Read(messages, last);
+        _roots.Append(Claude, ClaudeLines.Assistant(_t, "done") + "\n");
+        var next = await Read(messages, last);
+
+        Assert.Equal((0, false), (quiet.Messages.Count, quiet.Earlier));
+        Assert.Equal((false, "done"), (next.Earlier, Assert.Single(next.Messages).Text));
+    }
+
+    [Fact]
+    public async Task A_huge_tool_result_still_being_written_does_not_hide_the_messages_before_it()
+    {
+        _ = _roots.Write(Claude, _t, ClaudeLines.User("ask", _t));
+        var result = Result(6);
+        _roots.Append(Claude, result[..^40]);
+        var messages = _roots.Messages();
+        Assert.Equal(["ask"], (await Read(messages, after: null)).Messages.Select(static m => m.Text), StringComparer.Ordinal);
+
+        _roots.Append(Claude, result[^40..] + "\n" + ClaudeLines.Assistant(_t, "answer") + "\n");
+
+        Assert.Equal(["ask", "answer"], (await Read(messages, after: null)).Messages.Select(static m => m.Text), StringComparer.Ordinal);
+    }
+
+    // why: a chat asks every second, so the way back is read once. The file changes behind it here to show that
+    [Fact]
+    public async Task The_way_back_is_read_once()
+    {
+        var path = _roots.Write(Claude, _t, ClaudeLines.User("ask", _t), Result(5));
+        var messages = _roots.Messages();
+        _ = await Read(messages, after: null);
+        await using (var file = File.OpenWrite(path))
+        {
+            await file.WriteAsync(new byte[20], Token);
+        }
+
+        Assert.Equal("ask", Assert.Single((await Read(messages, after: null)).Messages).Text);
+    }
+
+    // why: messages found before an older end of the file would stand in front of the new one, and everything between would be missing
+    [Fact]
+    public async Task What_was_found_before_is_dropped_when_the_file_is_read_again_from_later_on()
+    {
+        _ = _roots.Write(Claude, _t, ClaudeLines.User("ask", _t), Result(5));
+        var messages = _roots.Messages();
+        _ = await Read(messages, after: null);
+
+        _roots.Append(Claude, ClaudeLines.Assistant(_t, "between") + "\n" + Result(13) + "\n" + ClaudeLines.Assistant(_t, "after") + "\n");
+
+        Assert.Equal(["after"], (await Read(messages, after: null)).Messages.Select(static m => m.Text), StringComparer.Ordinal);
+    }
+
     [Fact]
     public async Task A_file_that_got_shorter_is_read_from_its_start()
     {
@@ -170,6 +256,8 @@ public sealed class SessionMessagesTests : IDisposable
     }
 
     public void Dispose() => _roots.Dispose();
+
+    private static string Result(int megabytes) => ClaudeLines.ToolResult(_t, new string('x', megabytes * 1024 * 1024));
 
     private static string Name(int i) => "m" + i.ToString(CultureInfo.InvariantCulture);
 

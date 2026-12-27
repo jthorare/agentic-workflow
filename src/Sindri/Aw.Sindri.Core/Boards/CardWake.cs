@@ -13,8 +13,14 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>How often a send may be refused before the message is left for a person.</summary>
     public const int MaxTries = 5;
 
+    /// <summary>The event the message is about, one message per card and key; null for a message of no event.</summary>
+    public string? EventKey { get; init; }
+
     /// <summary>How often the agent's terminal refused it.</summary>
     public int Tries { get; init; }
+
+    /// <summary>Whether it was refused too often: it is not sent any more, and stays for a person with its text.</summary>
+    public bool Failed => State == CardWakeState.Waiting && Tries >= MaxTries;
 
     /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
     public string Source { get; init; } = string.Empty;

@@ -39,6 +39,16 @@ public sealed class UsageLimitFlowTests : IDisposable
     private static string Window(string name, int used, string resets) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"name":"{{name}}","usedPct":{{used}},"resetsAt":"{{resets}}"}""");
 
     [Fact]
+    public async Task A_window_the_phone_does_not_know_keeps_its_name()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("monthly", 41, "2026-10-19T23:00:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal("monthly", Assert.Single(_tab.Providers[0].Bars).Label);
+    }
+
+    [Fact]
     public async Task A_fresh_figure_is_a_bar_per_window_with_times_in_the_phones_zone()
     {
         Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z") + "," + Window("weekly", 12, "2026-10-22T16:00:00Z"));
@@ -48,7 +58,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
         Assert.Equal(("Codex", null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
-        Assert.Equal([new UsageBar("5h", 41, "41% used, resets today 4:00 PM"), new UsageBar("weekly", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
+        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
     }
 
     [Fact]
@@ -87,7 +97,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(2, _tab.Providers.Count);
-        Assert.Equal([new UsageBar("5h", Used: null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
+        Assert.Equal([new UsageBar("5 hours", Used: null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
     }
 
     [Fact]

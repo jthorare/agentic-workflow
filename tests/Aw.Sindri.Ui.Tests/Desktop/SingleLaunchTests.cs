@@ -120,6 +120,7 @@ public sealed class SingleLaunchTests : IDisposable
     [InlineData(new[] { "sindri://item/ITM-01JC8" }, "item/ITM-01JC8")]
     [InlineData(new[] { "sindri://projects" }, "projects")]
     [InlineData(new[] { "sindri://setup" }, "setup")]
+    [InlineData(new[] { "sindri://setup/" }, "setup")]
     [InlineData(new[] { "--verbose" }, InstanceMessages.Focus)]
     [InlineData(new[] { "item/a", "item/b" }, InstanceMessages.Focus)]
     public void A_later_launch_sends_its_deep_link_or_focus(string[] args, string message) =>

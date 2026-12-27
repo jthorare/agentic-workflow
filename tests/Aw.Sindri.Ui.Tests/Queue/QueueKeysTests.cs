@@ -107,13 +107,13 @@ public sealed class QueueKeysTests
         _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, view.ToJsonString());
         await queue.Refresh(_api, Token);
 
-        var sentence = Labels.NewAndCleared(queue.HeldText, A.NewItem);
+        var sentence = Labels.NewAndCleared(queue.HeldText, "Try the queue");
         Assert.True(queue.HasHeld);
         Assert.Equal((true, sentence), (queue.IsAnnouncing, queue.Announcement));
         Assert.DoesNotContain(states, s => s.Text.Length == 0);
         Assert.Equal(1, states.Count(s => s.Live && s.Text == sentence));
         Assert.DoesNotContain(states, s => !s.Live && s.Text == sentence);
-        Assert.DoesNotContain(states, s => s.Text == queue.HeldText || s.Text == Labels.Cleared(A.NewItem));
+        Assert.DoesNotContain(states, s => s.Text == queue.HeldText || s.Text == Labels.Cleared("Try the queue"));
     }
 
     // Leaving the panel shows the held rows too, but nobody pressed the pill: focus stays where it is.
@@ -417,12 +417,12 @@ public sealed class QueueKeysTests
         _server.QueueView = Regrouped("extra-p11-running", Running(1), "waitingOnYou");
         await queue.Refresh(_api, Token);
 
-        Assert.Equal([Labels.Cleared(Running(1))], gated);
+        Assert.Equal([Labels.Cleared("Running item 1")], gated);
         var drawn = queue.RunningRows.Concat(queue.QueuedRows).Select(r => r.Id).ToList();
         Assert.Contains(queue.SelectedId!, drawn, StringComparer.Ordinal);
         Assert.NotEqual(Running(1), queue.SelectedId, StringComparer.Ordinal);
         Assert.Equal([(queue.SelectedId!, true)], asked.Select(a => (a.ItemId, a.OnlyIfLost)));
-        Assert.Equal((true, Labels.Cleared(Running(1))), (queue.IsAnnouncing, queue.Announcement));
+        Assert.Equal((true, Labels.Cleared("Running item 1")), (queue.IsAnnouncing, queue.Announcement));
         Assert.True(queue.IsGuarded);
     }
 
@@ -438,6 +438,7 @@ public sealed class QueueKeysTests
         }
 
         var last = queue.RunningRows[^1].Id;
+        var lastTitle = queue.RunningRows[^1].Title;
         Assert.Equal(last, queue.SelectedId);
         var asked = FocusAsked(queue);
         var gated = Gated(queue);
@@ -445,12 +446,12 @@ public sealed class QueueKeysTests
         _server.QueueView = Regrouped("extra-p11-running", string.Empty, "withYou", clones: 5);
         await queue.Refresh(_api, Token);
 
-        Assert.Equal([Labels.Cleared(last)], gated);
+        Assert.Equal([Labels.Cleared(lastTitle)], gated);
         var drawn = queue.RunningRows.Concat(queue.QueuedRows).Select(r => r.Id).ToList();
         Assert.DoesNotContain(last, drawn, StringComparer.Ordinal);
         Assert.Contains(queue.SelectedId!, drawn, StringComparer.Ordinal);
         Assert.Equal([queue.SelectedId!], asked);
-        Assert.Equal((true, Labels.Cleared(last)), (queue.IsAnnouncing, queue.Announcement));
+        Assert.Equal((true, Labels.Cleared(lastTitle)), (queue.IsAnnouncing, queue.Announcement));
     }
 
     // (c): G R on the Queue page; the focused running row is served in With you, a group the filter hides.
@@ -469,12 +470,12 @@ public sealed class QueueKeysTests
         _server.QueueView = Regrouped("extra-p11-running", Running(2), "withYou");
         await queue.Refresh(_api, Token);
 
-        Assert.Equal([Labels.Cleared(Running(2))], gated);
+        Assert.Equal([Labels.Cleared("Running item 2")], gated);
         var shown = queue.Groups.Where(g => g.IsVisible).SelectMany(g => g.Rows).Select(r => r.Id).ToList();
         Assert.Contains(queue.SelectedId!, shown, StringComparer.Ordinal);
         Assert.NotEqual(Running(2), queue.SelectedId, StringComparer.Ordinal);
         Assert.Equal([queue.SelectedId!], asked);
-        Assert.Equal(Labels.Cleared(Running(2)), queue.Announcement);
+        Assert.Equal(Labels.Cleared("Running item 2"), queue.Announcement);
     }
 
     // R1: the selection's scope follows the page the shell SHOWS. G R, J on a running row, G H: Home draws With you too, so a
@@ -630,7 +631,7 @@ public sealed class QueueKeysTests
         Assert.Contains(queue.SelectedId!, drawn, StringComparer.Ordinal);
         Assert.NotEqual(Running(2), queue.SelectedId, StringComparer.Ordinal);
         Assert.Equal([(queue.SelectedId!, true)], asked.Select(a => (a.ItemId, a.OnlyIfLost)));
-        Assert.Equal((true, Labels.Cleared(Running(2))), (queue.IsAnnouncing, queue.Announcement));
+        Assert.Equal((true, Labels.Cleared("Running item 2")), (queue.IsAnnouncing, queue.Announcement));
     }
 
     // narrow-1: a collapsed group with no rows shows no heading; the first row to arrive in it brings the heading, so the page

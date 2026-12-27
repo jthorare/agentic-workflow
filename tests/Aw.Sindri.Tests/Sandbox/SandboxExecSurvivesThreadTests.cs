@@ -25,6 +25,8 @@ public sealed class SandboxExecSurvivesThreadTests
         var scope = processes.Run("systemd-run", ["--user", "--scope", "--quiet", "true"], TimeSpan.FromSeconds(15));
         Assert.SkipUnless(scope.Succeeded, "systemd-run --user cannot make a scope here: " + scope.Error.Trim());
         using var area = new TempRunArea();
+        using var sockets = new SocketRoot();
+        var plan = area.Plan with { Network = area.Plan.Network with { NetDir = sockets.NetDir } };
         var network = new SystemEgressNetwork();
         var exec = new SandboxExec(
             BubblewrapBox.Create(), new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
@@ -34,7 +36,7 @@ public sealed class SandboxExecSurvivesThreadTests
         Task<Result<int>>? running = null;
         var starter = new Thread(() =>
         {
-            running = exec.Run(area.Plan, ["sh", "-c", "sleep 4; exit 0"], CancellationToken.None);
+            running = exec.Run(plan, ["sh", "-c", "sleep 4; exit 0"], CancellationToken.None);
             RealTime.Sleep(TimeSpan.FromMilliseconds(1500));   // why: bwrap sets PR_SET_PDEATHSIG only after systemd-run has made the scope; a thread that dies earlier just gets the child reparented and nothing fires
         });
         starter.Start();
@@ -44,6 +46,22 @@ public sealed class SandboxExecSurvivesThreadTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(0, result.Value);
+    }
+
+    /// <summary>A short socket directory of this test, really made by the exec: the shared request names one user's /run/user directory, which another user can't open. In /tmp as in the product, because a unix socket path holds about 100 characters.</summary>
+    private sealed class SocketRoot : IDisposable
+    {
+        private readonly string _root = Path.Combine("/tmp", "aw-exec-" + RealTime.NewGuid().ToString("N")[..8]);
+
+        internal string NetDir => Path.Combine(_root, "net");   // the exec makes its own directory beside this one
+
+        public void Dispose()
+        {
+            if (Directory.Exists(_root))
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+        }
     }
 
     private sealed class InlineCap : ISessionCap

@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Mcp;
-using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -25,11 +24,8 @@ internal sealed class MateStarter(
     IEnvironmentReader environment,
     ISessionHost host,
     IMateRexHost? rexHost = null,
-    IProfileSource? profile = null) : IMateStarter
+    MateOwnerChoices? owner = null) : IMateStarter
 {
-    private static readonly AgentId _claudeCode = AgentId.From("claude-code");
-    private static readonly AgentId _antigravity = AgentId.From("antigravity");
-    private static readonly AgentId _codex = AgentId.From("codex");
     private static readonly TimeSpan _startDeadline = TimeSpan.FromSeconds(4);
     private static readonly HostSize _size = new(120, 40);
 
@@ -51,13 +47,20 @@ internal sealed class MateStarter(
 
     public async ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
     {
-        var (target, watching) = await Settings(cancellationToken).ConfigureAwait(false);
-        var instructions = watching ? Prompt + WatchRules : Prompt;
+        var choices = owner ?? MateOwnerChoices.None;
+        var (target, watching) = await choices.Settings(cancellationToken).ConfigureAwait(false);
         if (catalog.Resolve(target) is not { } agent)
         {
             return SindriErrors.MateStartFailed.With($"the agent catalog has no {target.Value} entry");
         }
 
+        var told = await choices.Told(watching ? Prompt + WatchRules : Prompt, cancellationToken).ConfigureAwait(false);
+        if (told.IsError)
+        {
+            return told.Error;
+        }
+
+        var instructions = told.Value;
         var files = folder.Prepare(forwarderPort, target, AgentsDocFor(target, instructions));
         if (files.IsError)
         {
@@ -85,35 +88,10 @@ internal sealed class MateStarter(
         return new MateRecord(Wanted: true, target, conversation.Id, conversation.Note);
     }
 
-    // the harness to start, and whether this Mate watches for events (issue 5730)
-    private async ValueTask<(AgentId Target, bool Watching)> Settings(CancellationToken cancellationToken)
-    {
-        if (profile is null)
-        {
-            return (_claudeCode, false);
-        }
-
-        var loaded = await profile.Load(cancellationToken).ConfigureAwait(false);
-        if (loaded.IsError)
-        {
-            return (_claudeCode, false);
-        }
-
-        var workflow = loaded.Value.Profile.Workflow;
-        return (MapTarget(workflow?.Agent?.Target), workflow?.Poll?.ObserveBoardPrs == true);
-    }
-
     // the fixed first task, as each launcher's prompt argument
     private static string[] TaskArguments(AgentEntry agent, string task) => string.Equals(agent.Id.Value, "antigravity", StringComparison.Ordinal)
         ? ["--prompt-interactive", task]
         : [task];
-
-    private static AgentId MapTarget(AgentId? target) => target?.Value switch
-    {
-        "antigravity" => _antigravity,
-        "codex" => _codex,
-        _ => _claudeCode,
-    };
 
     private static string? AgentsDocFor(AgentId target, string instructions) => target.Value switch
     {

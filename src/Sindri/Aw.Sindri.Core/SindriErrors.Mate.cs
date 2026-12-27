@@ -43,6 +43,9 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-013: the receipts of the messages to the Mate can't be read or saved, so nothing was typed; they are never reset (issue 5668).</summary>
     public static readonly ErrorDefinition MateReceiptsInvalid = new("SND-MATE-013", ErrorKind.Unavailable, "The Mate's message receipts can't be used");
 
+    /// <summary>SND-MATE-014: the place to read older messages before is not one in the Mate's transcript, or the transcript can't be read (issue 6039; fix: ask without 'before').</summary>
+    public static readonly ErrorDefinition MatePlaceRefused = new("SND-MATE-014", ErrorKind.Conflict, "This place in the conversation can't be used");
+
     private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown,
-        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid];
+        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid, MatePlaceRefused];
 }

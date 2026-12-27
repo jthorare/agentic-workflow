@@ -119,6 +119,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return null;
         }
 
+        // why: this poll read the prompt before the turn's end, so the owner's whole turn may have fallen between the two (issue 6601). Read it again. If the end changed meanwhile, that prompt
+        // started the next turn and says nothing about this one: the next poll judges what stands then
+        seen.OwnerPrompted = files.OwnerPromptedAt(seen.Launch) ?? seen.OwnerPrompted;
+        if (files.TurnEndedAt(seen.Launch) != turn)
+        {
+            return null;
+        }
+
         if (await TurnEnded(seen, turn, cancellationToken).ConfigureAwait(false) is { } decision)
         {
             return Ended(state, decision, seen.Watch.Block, seen.Watch.Launch);

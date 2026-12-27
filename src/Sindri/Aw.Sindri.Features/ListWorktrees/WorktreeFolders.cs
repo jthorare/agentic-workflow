@@ -12,7 +12,8 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="sessions">The collector's snapshot of the live sessions.</param>
 /// <param name="tree">Resolves a folder's real path.</param>
 /// <param name="removals">The trees a remove is deleting right now.</param>
-internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals)
+/// <param name="kept">Why the cleanup of ended runs left a tree, or null when there is no cleanup.</param>
+internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals, EndedRunKept? kept = null)
 {
     private readonly Dictionary<string, string> _real = new(StringComparer.Ordinal);
 
@@ -32,6 +33,11 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
         var found = WorktreeSessions.Of(live, [.. paths.Select(Real).Distinct(StringComparer.Ordinal)]);
         return paths.Where(p => found.ContainsKey(Real(p))).ToDictionary(static p => p, p => found[Real(p)], StringComparer.Ordinal);
     }
+
+    /// <summary>Why the cleanup of ended runs left the tree at a path, or null.</summary>
+    /// <param name="path">The tree's real path.</param>
+    /// <returns>The reason.</returns>
+    internal string? Kept(string path) => kept?.For(path);
 
     /// <summary>Since when a remove of the tree runs (git is deleting it, issue 5497).</summary>
     /// <param name="view">The row.</param>

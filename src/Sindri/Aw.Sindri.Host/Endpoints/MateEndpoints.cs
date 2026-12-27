@@ -20,10 +20,10 @@ internal static class MateEndpoints
     {
         _ = group.MapGet("/mate", static async (IService<GetMateRequest, MateStatus> service, CancellationToken ct) =>
             (await service.Handle(new GetMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/mate/messages", static async (IService<GetMateMessagesRequest, GetMateMessagesResponse> service, HttpContext context, long? after, string? conversation, CancellationToken ct) =>
+        _ = group.MapGet("/mate/messages", static async (IService<GetMateMessagesRequest, GetMateMessagesResponse> service, HttpContext context, long? after, string? conversation, long? before, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return (await service.Handle(new GetMateMessagesRequest(after, conversation), ct).ConfigureAwait(false)).ToHttpResult();
+            return (await service.Handle(new GetMateMessagesRequest(after, conversation, before), ct).ConfigureAwait(false)).ToHttpResult();
         });
         // one long wait (issue 5730): the client's disconnect and the control plane's stop both end it, and ending it acknowledges nothing
         _ = group.MapGet("/mate/events", static async (IService<WatchMateRequest, MateBatch> service, IHostApplicationLifetime lifetime, HttpContext context,
