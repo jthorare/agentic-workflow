@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 
@@ -52,7 +53,38 @@ public sealed partial class CardReplyServiceTests
 
         var asked = Assert.Single(await Requests(w));
         Assert.NotEmpty(asked.Brief!);
-        Assert.Contains(asked.Brief!, asked.Say, StringComparison.Ordinal);
+        Assert.Equal(2, LaunchPlans.Opening(asked)!.Split(asked.Brief!).Length);   // once: the text splits in two around it
+        Assert.Equal(asked.Say, LaunchPlans.Opening(asked with { CardFile = "card" }));   // beside a card file the first message goes alone
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reply_to_an_agent_that_reports_no_turn_end_is_refused_and_types_nothing(bool mayWait)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Views.Target = AgentId.From("codex");
+        w.Files.Start(_launch);
+
+        var told = await w.Reply(First, Line, mayWait ? _queued : null);
+
+        Assert.Empty(w.Terminal.Sent);
+        Assert.True(told.IsError);
+        Assert.Contains("in its terminal", told.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_choice_is_on_the_card_when_a_start_stops_after_the_message_was_kept()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Stops = true;
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await first.Waker().Handle(Choose(First, "codex"), Token));
+
+        Assert.Equal("codex", Assert.Single(await Details(w)).Agent);
     }
 
     [Theory]

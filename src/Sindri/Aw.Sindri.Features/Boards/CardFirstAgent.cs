@@ -110,7 +110,10 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     {
         var place = await places.Find(card, first.Tried, message.Repo, cancellationToken).ConfigureAwait(false);
         var brief = place.IsError ? place.Error : await readiness.Instructions(card, message, cancellationToken).ConfigureAwait(false);
-        var open = brief.IsError ? brief.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        var chosen = brief.IsSuccess && message.Agent is not null && !string.Equals(brief.Value.Agent, card.Card.Agent, StringComparison.Ordinal);
+        // why: the choice is on the card before the message is kept, so a later pass of a start that stopped takes the same agent
+        var stored = brief.IsError ? brief.Error : await requests.Keep(card, brief.Value.Agent, chosen, message.Request, cancellationToken).ConfigureAwait(false);
+        var open = stored.IsError ? stored.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
         if (open.IsError)
         {
             return open.Error;
@@ -133,7 +136,6 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
-        var chosen = message.Agent is not null && !string.Equals(agent, card.Card.Agent, StringComparison.Ordinal);
         var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, chosen), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error

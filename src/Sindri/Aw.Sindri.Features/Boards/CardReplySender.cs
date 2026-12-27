@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Hands one claimed reply to its destination.</summary>
-internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerminal terminal)
+internal sealed class CardReplySender(QuestionDelivery questions, CardTerminal terminal)
 {
     /// <summary>Sends once. Sent and Refused are proven; Unknown keeps the reservation. A Refused send names why.</summary>
     internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(CardReplyTarget target, string text, string by)
@@ -16,7 +16,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
         if (target.Answer is not { } answer)
         {
             return target.Terminal is { } launch
-                ? await Type(launch, text).ConfigureAwait(false)
+                ? await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false)
                 : (CardReplySend.Refused, SindriErrors.InvalidInput.With("The reply has no destination."));
         }
 
@@ -28,14 +28,6 @@ internal sealed class CardReplySender(QuestionDelivery questions, ICardReplyTerm
         }
 
         return _refusals.Contains(delivered.Error.Code) ? (CardReplySend.Refused, delivered.Error) : (CardReplySend.Unknown, delivered.Error);
-    }
-
-    private async ValueTask<(CardReplySend Sent, Error? Why)> Type(LaunchId launch, string text)
-    {
-        var typed = await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false);
-        return typed == CardReplySend.Asking
-            ? (CardReplySend.Refused, SindriErrors.InvalidInput.With("The agent is asking you to pick an option. Open its terminal to answer."))
-            : (typed, SindriErrors.InvalidInput.With("The agent's terminal took no input."));
     }
 
     // the errors that prove the workflow took nothing

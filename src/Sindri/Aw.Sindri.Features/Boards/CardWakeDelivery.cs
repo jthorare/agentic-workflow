@@ -269,7 +269,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
                 ports.Files.SindriTypes(at.Launch, wake.Payload);
             }
 
-            typed = await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false);
+            typed = (await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false)).Sent;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
