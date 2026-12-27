@@ -154,6 +154,11 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return SindriErrors.InvalidInput.With("stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)");
         }
 
+        if (target.Value.Terminal is { } launch && !targets.Started(launch))
+        {
+            return SindriErrors.InvalidInput.With(CardWakeSentences.NotHeard);
+        }
+
         return target.Value.Terminal is not null && request.Text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029')
             ? SindriErrors.InvalidInput.With("a terminal takes one line without control characters; nothing was sent")
             : target.Value;

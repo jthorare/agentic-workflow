@@ -58,6 +58,7 @@ public sealed class LauncherResumeHooksTests : IDisposable
         var hooks = Assert.Single(document.RootElement.GetProperty("hooks").EnumerateObject().ToList());
         Assert.Equal("SessionStart", hooks.Name);
         Assert.Contains(".started", hooks.Value[0].GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
+        Assert.False(files.Started(A.FirstLaunchId));   // nothing is typed into it until that hook ran
         Assert.False(files.ReportsTurnEnds(A.FirstLaunchId));
     }
 

@@ -16,6 +16,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly HashSet<LaunchId> _hadTurn = [];
+    private readonly HashSet<LaunchId> _awaited = [];
     private readonly HashSet<LaunchId> _started = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
@@ -53,13 +54,13 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="launch">The launch.</param>
     public void Start(LaunchId launch) => _ = _started.Add(launch);
 
-    /// <summary>Takes <see cref="Start"/> back.</summary>
+    /// <summary>Says Sindri gave <paramref name="launch"/>'s agent a session-start hook, which has not run yet.</summary>
     /// <param name="launch">The launch.</param>
-    public void Unstart(LaunchId launch) => _ = _started.Remove(launch);
+    public void Await(LaunchId launch) => _ = _awaited.Add(launch);
 
     /// <inheritdoc/>
     public bool Started(LaunchId launch) =>
-        _started.Contains(launch) || _hadTurn.Contains(launch) || _turns.ContainsKey(launch) || _failed.ContainsKey(launch) || _prompts.ContainsKey(launch) || _tools.Contains(launch) || _background.Contains(launch);
+        !_awaited.Contains(launch) || _started.Contains(launch) || _hadTurn.Contains(launch) || _turns.ContainsKey(launch) || _failed.ContainsKey(launch) || _prompts.ContainsKey(launch) || _tools.Contains(launch) || _background.Contains(launch);
 
     /// <summary>The lock waits, by launch.</summary>
     public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;

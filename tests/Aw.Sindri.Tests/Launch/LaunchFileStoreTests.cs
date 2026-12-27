@@ -231,10 +231,21 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     [InlineData(".tool-running")]
     public void Any_report_of_the_session_says_the_agent_started_also_after_a_restart(string report)
     {
+        AwaitStart();
         var before = Create().Started(A.FirstLaunchId);
         _ = Seed(A.FirstLaunchId.Value + report, KnownInstants.Epoch);
 
         Expect.Equal((false, true), (before, Create().Started(A.FirstLaunchId)));
+    }
+
+    // why: codex, and an agent that ran before the start hook came, report nothing Sindri waits for
+    [Fact]
+    public void An_agent_with_no_start_hook_is_not_waited_for() => Expect.True(Create().Started(A.FirstLaunchId));
+
+    private void AwaitStart()
+    {
+        _ = Directory.CreateDirectory(Options.PolicyDirectory);
+        File.WriteAllText(Path.Combine(Options.PolicyDirectory, A.FirstLaunchId.Value + ".start-hook"), string.Empty);
     }
 
     [Fact]

@@ -32,6 +32,9 @@ internal static class TurnHookCommands
     private const string MarkBackground = "case \"$(cat 2>/dev/null)\" in *'\"background_tasks\":[{'*|*'\"background_tasks\": [{'*) touch " + Background + "; [ -e " + Since + " ] || touch " + Since
         + " ;; *) rm -f " + Background + " " + Since + " ;; esac; ";
 
+    /// <summary>The session started, so it is past whatever Claude Code asks before its first hook (the trust question for one).</summary>
+    internal static string Started => Run(MakeDirectory + "touch " + Prefix + LaunchFiles.StartedSuffix + "\" 2>/dev/null");
+
     /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type.</summary>
     internal static string Resumed => Run(MakeDirectory + "touch " + Ended);
 

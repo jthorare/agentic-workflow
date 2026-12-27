@@ -19,14 +19,35 @@ internal sealed partial class Launcher
     // why: a person's resumed session and a card's first agent must report their turns, or a waiting message is typed in the middle of one (issues 6682, 6086)
     private string[] PersonsHooks(LaunchRequest request, AgentEntry entry)
     {
-        if (!request.Attended || (request.Mode != LaunchMode.Resume && request.Opening is null) || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
+        if (!request.Attended || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
         {
             return [];
         }
 
+        if (request.Mode != LaunchMode.Resume && request.Opening is null)
+        {
+            return StartHook(request.Launch);
+        }
+
         var path = StepPolicyFile.WritePersons(parts.Options.PolicyDirectory, request.Launch);
         StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, request.Launch);
+        StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, request.Launch);
         return ["--settings", path];
+    }
+
+    // why: Sindri types only to an agent that has started; the hook that says so may never keep the session from starting
+    private string[] StartHook(LaunchId launch)
+    {
+        try
+        {
+            var path = StepPolicyFile.WriteStart(parts.Options.PolicyDirectory, launch);
+            StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, launch);
+            return ["--settings", path];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];   // boundary: without the hook the session is typed into only after another report
+        }
     }
 
     // why: the settings file holds the turn hooks, and the note outlives it, so an ended session still counts as one that reports its turns
@@ -34,6 +55,7 @@ internal sealed partial class Launcher
     {
         var path = StepPolicyFile.Write(parts.Options.PolicyDirectory, launch, policy);
         StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, launch);
+        StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, launch);
         return path;
     }
 

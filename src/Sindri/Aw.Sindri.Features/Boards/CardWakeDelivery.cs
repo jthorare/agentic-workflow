@@ -239,6 +239,11 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
         if (!ports.Files.ReportsTurnEnds(launch))
         {
+            if (!ports.Files.Started(launch))
+            {
+                return null;   // why: it may still ask its first question, and the Enter would answer it
+            }
+
             var now = clock.GetUtcNow();
             return turns.Due(launch, now, now) ? now : null;
         }

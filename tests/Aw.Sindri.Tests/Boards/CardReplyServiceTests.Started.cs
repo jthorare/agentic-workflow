@@ -12,7 +12,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         await w.Keep(First);
         _ = w.Files.Reporting.Remove(_launch);
-        w.Files.Unstart(_launch);
+        w.Files.Await(_launch);
 
         Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
 
@@ -37,7 +37,7 @@ public sealed partial class CardReplyServiceTests
     public async Task A_reply_to_an_agent_that_has_not_started_types_nothing_and_keeps_its_id_free()
     {
         var w = await World.Start(_home.Path);
-        w.Files.Unstart(_launch);
+        w.Files.Await(_launch);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
 
         var early = await w.Reply(First);
@@ -57,6 +57,7 @@ public sealed partial class CardReplyServiceTests
     {
         var (w, first, asked) = await Running();
         _ = w.Files.Reporting.Add(asked.Launch);
+        w.Files.Await(asked.Launch);
         await w.Keep(Second, asked.Launch);
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(3));
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);

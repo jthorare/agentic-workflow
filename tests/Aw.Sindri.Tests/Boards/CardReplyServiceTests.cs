@@ -320,8 +320,6 @@ public sealed partial class CardReplyServiceTests : IDisposable
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
             var wakes = new SqliteCardWakes(database);
             var files = new FakeLaunchFiles();
-            files.Start(_launch);      // why: the agents of these tests run for a while already
-            files.Start(_runLaunch);
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
             var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));

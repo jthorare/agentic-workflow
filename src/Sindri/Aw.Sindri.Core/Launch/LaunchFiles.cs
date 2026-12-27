@@ -42,6 +42,14 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.turn-failed'.</returns>
     public static string TurnFailedName(LaunchId launch) => launch.Value + TurnFailedSuffix;
 
+    /// <summary>The end of the name of the file the SessionStart hook touches: the agent runs and is past its first question.</summary>
+    public const string StartedSuffix = ".started";
+
+    /// <summary>The file the SessionStart hook touches for <paramref name="launch"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.started'.</returns>
+    public static string StartedName(LaunchId launch) => launch.Value + StartedSuffix;
+
     /// <summary>The end of the name of the file the PreToolUse hook touches while a tool call runs (PostToolUse, PostToolUseFailure, Stop and StopFailure delete it).</summary>
     public const string ToolRunningSuffix = ".tool-running";
 
