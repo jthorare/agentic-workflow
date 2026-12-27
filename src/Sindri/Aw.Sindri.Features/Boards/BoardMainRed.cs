@@ -1,9 +1,9 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 
@@ -75,53 +75,74 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
         }
 
         var holds = failsToo ?? true;
-        var reason = holds ? await Holding(ask.Run, cancellationToken).ConfigureAwait(false) : BoardAutoMoveReasons.MainRedOver;
+        var reason = holds ? await Holding(ask, card, cancellationToken).ConfigureAwait(false) : BoardAutoMoveReasons.MainRedOver;
         if (reason.IsError)
         {
             return reason.Error;
         }
 
-        var written = await Write(ask, card, reason.Value, Short(there.Commit), cancellationToken).ConfigureAwait(false);
+        var written = await Write(ask, row, reason.Value, Short(there.Commit), cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : holds;
     }
 
     // why: this commit never waited, so a line that says the card waits is about an older one
     private async ValueTask<Result<bool>> Clear(BoardWakeAsk ask, BoardCardRow row, Result<bool> waited, CancellationToken cancellationToken)
     {
-        if (waited.IsError || row.AutoMove?.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedGaveUp))
+        // why HeadSeen: a late run of an older commit must not drop a newer one's line while the forge can't be read
+        if (waited.IsError || !ask.HeadSeen || row.AutoMove?.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedGaveUp))
         {
             return waited;
         }
 
-        var dropped = await Write(ask, row.Id, BoardAutoMoveReasons.MainRedCleared, detail: null, cancellationToken).ConfigureAwait(false);
+        var dropped = await Write(ask, row, BoardAutoMoveReasons.MainRedCleared, detail: null, cancellationToken).ConfigureAwait(false);
         return dropped.IsError ? dropped.Error : false;
     }
 
     private static string? Short(string? commit) => commit is { Length: > 7 } sha ? sha[..7] : commit;
 
-    private async ValueTask<Result<Unit>> Write(BoardWakeAsk ask, BoardCardId card, string reason, string? detail, CancellationToken cancellationToken)
+    // why the number: the ledger records a key once, so a line that was taken away comes back under the next one. While the card shows it, nothing more is written
+    private async ValueTask<Result<Unit>> Write(BoardWakeAsk ask, BoardCardRow row, string reason, string? detail, CancellationToken cancellationToken)
     {
         if (store.Held.Current is not { } grant)
         {
             return BoardBindings.NotRunning();
         }
 
-        var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, reason) { Detail = detail }, Key(reason, ask.Pr, ask.HeadSha, card));
-        var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
+        var first = Key(reason, ask.Pr, ask.HeadSha, row.Id);
+        var key = first;
+        for (var number = 2; ; number++)
+        {
+            var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(row.Id, Moved: false, reason) { Detail = detail }, key);
+            var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+            if (appended.IsError)
+            {
+                return appended.Error;
+            }
+
+            if (!appended.Value.AlreadyRecorded || string.Equals(row.AutoMove?.Reason, reason, StringComparison.Ordinal))
+            {
+                return Unit.Value;
+            }
+
+            key = string.Create(CultureInfo.InvariantCulture, $"{first}:{number}");
+        }
     }
 
-    // why: the workflow ends the wait after its limit without running the block again, so the last ask before it says so
-    private async ValueTask<Result<string>> Holding(WorkflowRunId id, CancellationToken cancellationToken)
+    // why: the workflow ends the wait after its limit without running the block again, so the last ask before it says so.
+    // The limit counts from the commit's first wait too, so a rerun of its checks starts no new one
+    private async ValueTask<Result<string>> Holding(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
-        var run = await runs.Get(id, cancellationToken).ConfigureAwait(false);
-        if (run.IsError)
+        var run = await runs.Get(ask.Run, cancellationToken).ConfigureAwait(false);
+        var first = await store.Ledger.ByKey(Key(BoardAutoMoveReasons.MainRed, ask.Pr, ask.HeadSha, card), cancellationToken).ConfigureAwait(false);
+        if (run.IsError || first.IsError)
         {
-            return run.Error;
+            return run.IsError ? run.Error : first.Error;
         }
 
+        var started = run.Value.StartedAt;
+        var since = first.Value?.Envelope.OccurredAt is { } waited && waited < started ? waited : started;
         var last = TimeSpan.FromSeconds(BoardCardWakeBlock.AskForSeconds - (BoardCardWakeBlock.AskEverySeconds / 2));
-        return clock.GetUtcNow() - run.Value.StartedAt >= last ? BoardAutoMoveReasons.MainRedGaveUp : BoardAutoMoveReasons.MainRed;
+        return clock.GetUtcNow() - since >= last ? BoardAutoMoveReasons.MainRedGaveUp : BoardAutoMoveReasons.MainRed;
     }
 
     private static string Key(string reason, string pr, string head, BoardCardId card) => $"board.wake.{reason}:{pr}:{head}:{card.Value}";

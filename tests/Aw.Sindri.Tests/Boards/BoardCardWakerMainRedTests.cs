@@ -287,7 +287,7 @@ public sealed class BoardCardWakerMainRedTests
         var first = await rig.EventRun();
         _ = await rig.Wake(first);
         await rig.End(first, BoardWakeBranch.Skip);
-        await rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", "d-1", "green"), "test.pr-observed:green");
+        await Green(rig, "d-1");
         Assert.Null((await rig.Cards.Row(card)).AutoMove);
 
         var woken = (await rig.Red()).Value;
@@ -295,6 +295,48 @@ public sealed class BoardCardWakerMainRedTests
         Assert.True(woken.AskAgain);
         Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
+
+    [Fact]
+    public async Task The_line_comes_back_a_second_time_too()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        foreach (var delivery in (string[])["d-1", "d-2"])
+        {
+            await rig.End(run, BoardWakeBranch.Skip);
+            await Green(rig, delivery);
+            run = await rig.EventRun();
+            _ = await rig.Wake(run);
+
+            Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+        }
+    }
+
+    [Fact]
+    public async Task A_rerun_starts_no_new_twelve_hours()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var first = await rig.EventRun();
+        _ = await rig.Wake(first);
+        await rig.End(first, BoardWakeBranch.Skip);
+        await Green(rig, "d-1");
+
+        rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(12));
+        _ = await rig.Red();
+
+        Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    private static Task Green(BoardWakeRig rig, string delivery) =>
+        rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", delivery, "green"), "test.pr-observed:" + delivery);
 
     [Fact]
     public async Task A_commit_the_forge_did_not_confirm_takes_no_line_away()
