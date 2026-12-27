@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -91,7 +92,7 @@ public sealed class PhoneTerminalStillTests
 
     private static Rect Screen(Window window)
     {
-        var screen = window.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s is { IsEffectivelyVisible: true, Content: Panel });
+        var screen = window.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s is { IsEffectivelyVisible: true, Content: Panel } and not KeyRow);
         return new Rect(screen.TranslatePoint(default, window)!.Value, screen.Bounds.Size);
     }
 
