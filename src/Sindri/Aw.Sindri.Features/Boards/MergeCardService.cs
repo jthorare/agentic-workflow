@@ -23,17 +23,18 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return SindriErrors.MergeNeedsOwner.With("Only the owner merges a pull request from Sindri; nothing was merged (fix: press Merge on the card in the app)");
         }
 
-        if (request.Pull is not null || request.Card is null || !BoardCardId.TryFrom(request.Card, out var card))
+        if (request.Pull is null || request.Base is null || request.Card is null || !BoardCardId.TryFrom(request.Card, out var card))
         {
-            return SindriErrors.InvalidInput.With("Name the card whose pull request to merge; a pull request without a card can't be merged yet");
+            return SindriErrors.InvalidInput.With("Name the card, and the pull request and base branch that were shown; a pull request without a card can't be merged yet");
         }
 
         // why: the card's lock makes two presses one merge
-        return await gate.Owner(card, ct => Held(card, request.Head, caller.Actor, ct), cancellationToken).ConfigureAwait(false);
+        return await gate.Owner(card, ct => Held(card, request, caller.Actor, ct), cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MergeCardResponse>> Held(BoardCardId card, string head, string actor, CancellationToken cancellationToken)
+    private async ValueTask<Result<MergeCardResponse>> Held(BoardCardId card, MergeCardRequest request, string actor, CancellationToken cancellationToken)
     {
+        var head = request.Head;
         var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
         if (read.IsError || read.Value is not { } detail)
         {
@@ -48,17 +49,19 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
 
         var pull = found.Value;
         var done = new MergeCardResponse(pull.Pr, head, new MergeAllowedBy(MergeAllowance.Press, actor, clock.GetUtcNow()), card.Value);
-        if (CardMergeLook.IsMergedAt(pull.View, head))
+        var shown = string.Equals(pull.Pr, request.Pull, StringComparison.OrdinalIgnoreCase);
+        if (shown && CardMergeLook.IsMergedAt(pull.View, head))
         {
             return done;
         }
 
-        if (!string.Equals(pull.View.HeadSha, head, StringComparison.OrdinalIgnoreCase))
+        // why: the card's pull request may have changed since the question; only the one that was shown merges
+        if (!shown || !Stands(pull.View, request))
         {
             return Moved();
         }
 
-        var clear = await look.Clear(pull, cancellationToken).ConfigureAwait(false);
+        var clear = await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
         return clear.IsError ? clear.Error : await Merge(pull, head, done).ConfigureAwait(false);
     }
 
@@ -96,6 +99,9 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
 
         return CardMergeLook.IsMergedAt(again.Value, head) ? done : why;
     }
+
+    private static bool Stands(PullView view, MergeCardRequest request) =>
+        string.Equals(view.Base, request.Base, StringComparison.Ordinal) && string.Equals(view.HeadSha, request.Head, StringComparison.OrdinalIgnoreCase);
 
     private static Error Moved() => SindriErrors.MergeHeadMoved.With("The pull request changed since you looked; nothing was merged (fix: look again, then press Merge)");
 

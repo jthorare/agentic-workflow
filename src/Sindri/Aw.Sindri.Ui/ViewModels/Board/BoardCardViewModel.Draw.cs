@@ -100,6 +100,7 @@ internal sealed partial class BoardCardViewModel
     {
         ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
+        DropStaleMerge();
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = RadarBucket;
         Link = pr is null ? BoardText.GitHubLink(PrimaryPr, "pull") : BoardText.HttpsLink(pr.Url);

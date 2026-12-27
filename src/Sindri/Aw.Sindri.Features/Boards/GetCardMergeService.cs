@@ -30,7 +30,7 @@ internal sealed class GetCardMergeService(IBoardCards cards, CardMergeLook look)
         }
 
         var pull = found.Value;
-        var clear = await look.Clear(pull, cancellationToken).ConfigureAwait(false);
-        return new GetCardMergeResponse(pull.Pr, pull.View.HeadSha, clear.IsError ? null : clear.Value, clear.IsError ? clear.Error.Message : null, pull.View.Checks.State.ToString());
+        var clear = await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
+        return new GetCardMergeResponse(pull.Pr, pull.View.HeadSha, clear.IsError ? null : clear.Value.How, clear.IsError ? clear.Error.Message : null, pull.View.Checks.State.ToString()) { Base = pull.View.Base, Reviewer = clear.IsError ? null : clear.Value.Reviewer };
     }
 }

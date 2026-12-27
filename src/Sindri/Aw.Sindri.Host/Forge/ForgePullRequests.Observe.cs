@@ -28,7 +28,7 @@ internal sealed partial class ForgePullRequests
             o.Complete,
             [.. o.Gaps.Select(static g => new ObservedPullGap(g.Kind.ToString(), g.Source, g.Detail))],
             [.. o.Threads.Where(static x => !x.Resolved).Select(static x => x.RootId)],
-            [.. o.Reviews.Select(static r => new ObservedPullReview(r.Id, r.State, r.Commit, Actor(r.Author), r.SubmittedAt, r.Body, r.BodyDigest, r.Url))],
+            [.. o.Reviews.Select(static r => new ObservedPullReview(r.Id, r.State, r.Commit, Actor(r.Author), r.SubmittedAt, r.Body, r.BodyDigest, r.Url) { CanWrite = r.CanWrite })],
             [.. o.Comments.Select(static c => new ObservedPullComment(c.Id, Actor(c.Author), c.CreatedAt, c.EditedAt, c.Body))],
             [.. o.Checks.Select(static c => new ObservedPullCheck(c.Name, c.IsStatus, c.AppId, c.Conclusion))],
             new ObservedPullPolicy(o.Required.Known, [.. o.Required.Contexts.Select(static c => new ObservedPullRequirement(c.Context, c.AppId))]),

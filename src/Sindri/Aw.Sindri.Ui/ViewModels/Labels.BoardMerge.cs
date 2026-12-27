@@ -1,10 +1,16 @@
+using Aw.Sindri.Ui.Api.Boards;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The words of a merge from a card.</summary>
 internal static partial class Labels
 {
-    internal static string BoardMergeAsk(string pull, string head, string? review, string checks) =>
-        $"Merge {pull} at {(head.Length > 7 ? head[..7] : head)}? {BoardMergeReview(review)}. {BoardMergeChecks(checks)}.";
+    internal static string BoardMergeAsk(CardMergeView asked)
+    {
+        var head = asked.Head.Length > 7 ? asked.Head[..7] : asked.Head;
+        var by = asked.Reviewer is null ? string.Empty : " by " + asked.Reviewer;
+        return $"Merge {asked.Pull} into {asked.Base} at {head}? {BoardMergeReview(asked.Review)}{by}. {BoardMergeChecks(asked.Checks)}.";
+    }
 
     internal static string BoardMergeReview(string? review)
     {

@@ -1506,7 +1506,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/merge",
-      "cli": "sindri board card merge <card> --head <sha>",
+      "cli": "sindri board card merge",
       "ui": "ready",
       "destructive": true,
       "readsViews": false,

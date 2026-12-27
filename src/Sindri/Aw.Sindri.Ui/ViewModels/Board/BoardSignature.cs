@@ -121,8 +121,9 @@ internal static class BoardSignature
         _ = text.Append('\t');
     }
 
+    // the update time is in although no face shows it: an open merge question goes when the pull request changed (BoardCardViewModel.DropStaleMerge)
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
-        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
+        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\t{pr.UpdatedAt:O}\n");
 
     private static string Joined(IReadOnlyList<string>? list) => list is null ? string.Empty : string.Join('\t', list);
 }

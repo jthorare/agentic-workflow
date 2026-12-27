@@ -11,16 +11,19 @@ internal sealed partial class BoardCardViewModel
     /// <summary>What the card asks about before it merges; null when it asks nothing.</summary>
     internal CardMergeView? AskedMerge { get; private set; }
 
-    public bool ShowMergeButton => HasPr && !IsDoneColumn && AskedMerge is null;
+    public bool ShowMergeButton => HasPr && !IsPrOnly && !IsDoneColumn && AskedMerge is null;
 
     public bool IsAskingMerge => AskedMerge is not null;
 
-    public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked.Pull, asked.Head, asked.Review, asked.Checks);
+    public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked);
 
     public bool CanConfirmMerge => AskedMerge is { Blocker: null } && !Merging;
 
+    private (string? Pr, DateTimeOffset? At) _askedAbout;
+
     internal void AskMerge(CardMergeView? asked)
     {
+        _askedAbout = (_pr?.Pr, _pr?.UpdatedAt);
         (AskedMerge, Merging) = (asked, false);
         QuickActionStatusText = string.Empty;
         MergeChanged();
@@ -43,6 +46,16 @@ internal sealed partial class BoardCardViewModel
     {
         AskMerge(asked: null);
         QuickActionStatusText = said;
+    }
+
+    // why: the card carries no head or base, so any change of its pull request drops the question; the server checks all three again
+    private void DropStaleMerge()
+    {
+        if (AskedMerge is not null && _askedAbout != (_pr?.Pr, _pr?.UpdatedAt))
+        {
+            (AskedMerge, Merging) = (null, false);
+            MergeChanged();
+        }
     }
 
     private void MergeChanged()

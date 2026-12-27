@@ -23,12 +23,13 @@ public sealed class BoardCardMergeTests
         var card = await Card(hub);
 
         await hub.AskMerge(card, Token);
-        Assert.Equal("Merge acme/api#1 at 0123456? Approved. Checks passed.", card.MergeQuestion);
+        Assert.Equal("Merge acme/api#1 into main at 0123456? Approved. Checks passed.", card.MergeQuestion);
         Assert.Empty(_server.Merged);
         await hub.Merge(card, Token);
         await hub.Merge(card, Token);
 
-        Assert.Equal("0123456789abcdef0123456789abcdef01234567", Assert.Single(_server.Merged).Head);
+        var sent = Assert.Single(_server.Merged);
+        Assert.Equal(("acme/api#1", "main", "0123456789abcdef0123456789abcdef01234567"), (sent.Pull, sent.Base, sent.Head));
     }
 
     [Fact]
