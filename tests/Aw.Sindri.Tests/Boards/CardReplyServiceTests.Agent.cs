@@ -23,7 +23,8 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
-        Assert.Equal("codex", Assert.Single(await Details(w)).Agent);
+        var kept = Assert.Single(await Details(w));
+        Assert.Equal(("codex", null), (kept.Agent, kept.Model));
     }
 
     [Fact]
@@ -156,7 +157,40 @@ public sealed partial class CardReplyServiceTests
         var refused = await columns.Send(Champion(Entry), Token);
 
         Assert.Equal("SND-WAKE-018", refused.Error.Code);
+        Assert.Contains("This column runs /prChampion, and Codex can't run it here", refused.Error.Message, StringComparison.Ordinal);
         Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task Only_a_person_chooses_the_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Session().Build());
+        var first = await Never.Start(w);
+
+        var refused = await first.Waker().Handle(Choose(First, "codex") with { Source = "mate" }, Token);
+
+        Assert.Equal("SND-WAKE-012", refused.Error.Code);
+        Assert.Contains("Only the owner or the paired phone", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Empty(await Details(w));
+    }
+
+    [Fact]
+    public async Task A_message_to_an_agent_that_reports_no_turn_end_is_never_typed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
+        w.Files.Start(asked.Launch);
+
+        var told = await waker.Handle(Wake(Second, text: Typed), Token);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal("queued", told.Value.Outcome);
+        Assert.Empty(w.Terminal.Sent);
+        Assert.Contains("in its terminal", Assert.Single((await first.Seat()).Value.Waiting).Note, StringComparison.Ordinal);
     }
 
     // a card whose first agent of one kind was asked for
