@@ -24,10 +24,20 @@ internal sealed partial class ReviewDiffViewModel
                 Open(file);
             }
 
-            Redraw(file);
+            PatchRows(file);
         }
 
         return [.. findings.Except(placed)];
+    }
+
+    // why: not Redraw, which replaces every row of the file: the lines being read keep their rows, so the page stays where they are
+    private void PatchRows(ReviewDiffFileViewModel file)
+    {
+        var at = IndexOf(r => r is ReviewDiffFileRow row && ReferenceEquals(row.File, file), 0);
+        if (at >= 0)
+        {
+            _rows.Patch(at, End(at + 1, static r => r is ReviewDiffFileRow or ReviewDiffGroupRow) - at, ReviewDiffRows.File(file, _findings));
+        }
     }
 
     private static bool IsInDiff(ReviewFindingViewModel finding, Dictionary<string, ReviewDiffFileViewModel> files) =>

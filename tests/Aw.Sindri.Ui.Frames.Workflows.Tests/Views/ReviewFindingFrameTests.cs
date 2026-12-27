@@ -35,4 +35,44 @@ public sealed class ReviewFindingFrameTests : FrameHost
         var note = window.GetVisualDescendants().OfType<TextBlock>().First(static c => string.Equals(c.Name, "ReviewFileFindings", StringComparison.Ordinal) && c.IsEffectivelyVisible);
         Assert.Equal("1 finding", note.Text);
     });
+
+    [Fact]
+    public Task Findings_that_arrive_leave_the_lines_being_read_where_they_are() => OnUi(async () =>
+    {
+        // one long file, so every row in view belongs to the file that gets a finding
+        Server.ReviewPageAnswer = new(System.Net.HttpStatusCode.OK, ReviewPageFixture.BigDiff(1, 200));
+        var (window, shell) = await Connected(width: 1440, height: 500);
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        await Until(window, () => shell.IsReviewPageShown && Visible(window, "ReviewDiffLine"), "the diff never drew");
+        var scroller = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewFindings", StringComparison.Ordinal)).FindAncestorOfType<ScrollViewer>()!;
+        scroller.Offset = new Vector(0, 1500);
+        await Until(window, () => FirstInView(window, scroller) is { } seen && !seen.EndsWith(":+1", StringComparison.Ordinal), "the page never scrolled");
+        var line = FirstInView(window, scroller)!;
+        var before = TopOf(window, line);
+
+        // one finding above the lines being read, one listed above the diff
+        var path = line[..line.LastIndexOf(':')];
+        ReviewFindingsRun.Serve(
+            Server,
+            "succeeded",
+            findings: [ReviewFindingsRun.Finding(path, 2, "blocking", "Loses data."), ReviewFindingsRun.Finding(path: null, line: null, "issue", "No place.")]);
+        await shell.ReviewPage.Findings.Review(TestContext.Current.CancellationToken);
+        await Until(window, () => window.GetVisualDescendants().OfType<Control>().Any(static c => string.Equals(c.Name, "ReviewFindingAbove", StringComparison.Ordinal)), "the finding was never listed");
+
+        Assert.InRange(TopOf(window, line) - before, -1, 1);
+    });
+
+    private static IEnumerable<Control> Lines(Window window) =>
+        window.GetVisualDescendants().OfType<Control>().Where(static c => string.Equals(c.Name, "ReviewDiffLine", StringComparison.Ordinal) && c.IsEffectivelyVisible);
+
+    // The key of the topmost diff line inside the scroller's viewport.
+    private static string? FirstInView(Window window, ScrollViewer scroller)
+    {
+        var top = scroller.TranslatePoint(default, window)!.Value.Y;
+        return Lines(window).Where(c => c.TranslatePoint(default, window)!.Value.Y >= top).OrderBy(c => c.TranslatePoint(default, window)!.Value.Y).FirstOrDefault()?.Tag as string;
+    }
+
+    // Where a diff line is in the window; far off when its row is gone.
+    private static double TopOf(Window window, string key) =>
+        Lines(window).FirstOrDefault(c => string.Equals(c.Tag as string, key, StringComparison.Ordinal))?.TranslatePoint(default, window)!.Value.Y ?? double.MaxValue;
 }

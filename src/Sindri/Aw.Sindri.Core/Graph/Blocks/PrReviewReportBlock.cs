@@ -150,14 +150,23 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
 
         var severity = ConfigValues.Text(found["severity"]);
         var rank = severity switch { "blocking" => 0, "suggestion" => 2, _ => 1 };
-        var path = ConfigValues.Text(found["path"]) is { } named && shown.Contains(named) ? named : null;   // why: a path the model was not shown is made up
+        var named = ConfigValues.Text(found["path"]);
+        var path = named is not null && shown.Contains(named) ? named : null;   // why: a path the model was not shown is no place to draw or post a finding
+        var at = found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : (int?)null;
         var node = new JsonObject
         {
             ["path"] = path,
-            ["line"] = path is not null && found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : null,
+            ["line"] = path is null ? null : at,
             ["severity"] = rank switch { 0 => "blocking", 2 => "suggestion", _ => "issue" },
             ["text"] = Short(text, MaxTextCharacters),
         };
+        if (path is null && named is { Length: > 0 })
+        {
+            // for a person to read only, under other names: whoever places a finding reads 'path' and 'line'
+            node["namedPath"] = Short(named, MaxPathCharacters);
+            node["namedLine"] = at;
+        }
+
         if (found["comment"] is JsonValue said && said.TryGetValue<string>(out var comment) && !string.IsNullOrWhiteSpace(comment))
         {
             node["comment"] = Short(comment, MaxTextCharacters);

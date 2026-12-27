@@ -7,4 +7,7 @@ internal sealed class ReviewDiffFindingRow(ReviewFindingViewModel finding, bool 
 
     /// <summary>The finding.</summary>
     public ReviewFindingViewModel Finding { get; } = finding;
+
+    /// <inheritdoc />
+    internal override object Content => Finding;
 }

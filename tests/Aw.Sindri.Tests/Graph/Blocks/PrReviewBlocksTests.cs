@@ -151,11 +151,12 @@ public sealed class PrReviewBlocksTests
     [Theory]
     [InlineData("src/made-up.cs", "[]")]
     [InlineData("src/b.cs", """["src/b.cs"]""")]
-    public async Task A_path_that_was_not_in_the_diff_is_not_repeated(string path, string unread)
+    public async Task A_path_that_was_not_in_the_diff_is_kept_only_as_the_named_place(string path, string unread)
     {
         var result = ResultOf(await Report("needsChanges", $$"""[{"path":"{{path}}","line":3,"text":"t"}]""", unread));
 
-        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+        // 'path' and 'line' stay null: what may be drawn or posted on a line. The named place is for a person to read.
+        Assert.Equal($$"""{"path":null,"line":null,"severity":"issue","text":"t","namedPath":"{{path}}","namedLine":3}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
     }
 
     [Fact]

@@ -85,6 +85,19 @@ public sealed class ReviewFindingsTests
     }
 
     [Fact]
+    public async Task A_finding_in_a_file_the_change_does_not_touch_is_listed_with_the_place_it_named()
+    {
+        var finding = ReviewFindingsRun.Finding(path: null, line: null, "issue", "Stale.");
+        (finding["namedPath"], finding["namedLine"]) = (File, 12);
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+
+        var page = await Opened();
+
+        Assert.Empty(Drawn(page));
+        Assert.Equal([File + ":12"], page.Findings.Above.Select(static f => f.Place), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task Findings_of_an_older_head_are_not_drawn_on_lines()
     {
         ReviewFindingsRun.Serve(_f.Server, "succeeded", head: "0123456789abcdef", findings: ReviewFindingsRun.Finding(File, 12, "issue", "Old news."));

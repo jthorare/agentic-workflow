@@ -40,6 +40,40 @@ internal sealed class ReviewDiffRowList : ObservableCollection<ReviewDiffRow>
         }
     }
 
+    /// <summary>
+    /// Makes the <paramref name="count"/> rows from <paramref name="index"/> read as <paramref name="rows"/>, keeping each row that shows the same thing. The rows
+    /// in view keep their containers, so the scroll can hold them where they are when rows come in above (findings that arrive).
+    /// </summary>
+    /// <param name="index">The first row of the range.</param>
+    /// <param name="count">How many rows the range has now.</param>
+    /// <param name="rows">What it reads as afterwards.</param>
+    internal void Patch(int index, int count, IReadOnlyList<ReviewDiffRow> rows)
+    {
+        var end = index + count;
+        var at = index;
+        foreach (var row in rows)
+        {
+            while (at < end && Items[at] is ReviewDiffFindingRow && !Items[at].Shows(row))
+            {
+                Replace(at, 1, []);
+                end--;
+            }
+
+            if (at < end && Items[at].Shows(row))
+            {
+                at++;
+                continue;
+            }
+
+            var taken = row is not ReviewDiffFindingRow && at < end ? 1 : 0;
+            Replace(at, taken, [row]);
+            end += 1 - taken;
+            at++;
+        }
+
+        Replace(at, end - at, []);
+    }
+
     /// <summary>All the rows, at once: one Reset.</summary>
     /// <param name="rows">The new rows.</param>
     internal void ResetTo(IReadOnlyList<ReviewDiffRow> rows)
