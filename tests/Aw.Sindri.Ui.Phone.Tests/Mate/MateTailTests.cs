@@ -84,6 +84,17 @@ public sealed class MateTailTests
     }
 
     [Fact]
+    public void An_emptied_chat_empties_it()
+    {
+        var tail = Tail();
+
+        _lines.Clear();
+
+        Assert.Empty(tail);
+        Assert.Equal(0, tail.Hidden);
+    }
+
+    [Fact]
     public void Once_detached_it_hears_nothing()
     {
         var tail = Tail();

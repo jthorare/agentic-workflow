@@ -181,6 +181,7 @@ public sealed class MateChatOlderViewTests
         var scroll = Scroll(window);
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, MateChatWords.OlderFailed, StringComparison.Ordinal));
 
+        Fingers.Draw(window);   // why: a touch lands on the last frame drawn
         Fingers.Swipe(window, Fingers.Middle(window, scroll), new Vector(0, 120));
         Dispatcher.UIThread.RunJobs();
 

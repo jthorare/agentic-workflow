@@ -41,6 +41,7 @@ internal sealed partial class MateChatView : UserControl
         Scroll.ScrollChanged += OnScroll;
         Message.TextChanged += (_, _) => Flatten();
         Message.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        Scroll.AddHandler(PointerPressedEvent, OnTouch, RoutingStrategies.Tunnel);
     }
 
     private bool IsAtEnd => Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
@@ -57,12 +58,18 @@ internal sealed partial class MateChatView : UserControl
     {
         _chat?.Lines.CollectionChanged -= OnLines;
         _chat = chat;
+        Build(chat);
         _chat?.Lines.CollectionChanged += OnLines;
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // why: a line at the top only says that older messages are gone
+        // why: a line at the top is an older one, and more of them may be wanted
+        if (e is { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: 0 })
+        {
+            Want();
+        }
+
         if (e is { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: > 0 } && !_follows)
         {
             // why: the new line isn't laid out yet, so this is about the place before it
@@ -87,6 +94,8 @@ internal sealed partial class MateChatView : UserControl
         {
             _chat?.HasNew = false;
         }
+
+        Want();
     }
 
     private void Stay()
@@ -119,7 +128,7 @@ internal sealed partial class MateChatView : UserControl
     {
         var edge = Scroll.Offset.Y - Talk.Bounds.Y;
         return Talk.GetRealizedContainers().FirstOrDefault(c => c.Bounds.Bottom > edge) is { Bounds.Height: > 0 } line && Talk.ItemFromContainer(line) is { } item
-            ? new Place(item, Math.Max(0, edge - line.Bounds.Y) / line.Bounds.Height)
+            ? new Place(item, (edge - line.Bounds.Y) / line.Bounds.Height)
             : null;
     }
 

@@ -10,8 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// <param name="clock">Knows the phone's time zone.</param>
 internal sealed class MateLines(TimeProvider clock)
 {
-    // why: every line is laid out, also the ones above the screen, and the terminal has the rest
-    private const int Most = 100;
+    // why: the view builds only the end, and reading back this far builds them all; the computer has the rest
+    private const int Most = 500;
 
     // one that takes longer may never come
     private static readonly TimeSpan _soon = TimeSpan.FromMinutes(1);
@@ -21,6 +21,17 @@ internal sealed class MateLines(TimeProvider clock)
 
     /// <summary>Gets the messages (<see cref="MateBubble"/>) and dividers (<see cref="MateDivider"/>).</summary>
     internal ObservableCollection<object> All { get; } = [];
+
+    /// <summary>Gets a value indicating whether no message of the transcript is here yet.</summary>
+    internal bool IsBare => All.Count == _open.Count;
+
+    /// <summary>Gets a value indicating whether it holds as many messages as it keeps.</summary>
+    internal bool IsFull => Held >= Most;
+
+    /// <summary>Gets a value indicating whether the oldest messages were let go.</summary>
+    internal bool LetGo { get; private set; }
+
+    private int Held => All.OfType<MateBubble>().Count() - _open.Count;
 
     /// <summary>Gets a value indicating whether a message of yours should turn up in the transcript any moment.</summary>
     internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.Tried < _soon);
@@ -83,6 +94,19 @@ internal sealed class MateLines(TimeProvider clock)
         Insert(new MateBubble(message, clock));
     }
 
+    /// <summary>Adds older messages above all lines, as many as still fit. None of them is one of your open ones: those are newer.</summary>
+    /// <param name="messages">The messages, oldest first.</param>
+    internal void Prepend(IReadOnlyList<MateMessageView> messages)
+    {
+        var fit = Math.Min(messages.Count, Most - Held);
+        LetGo |= fit < messages.Count;
+        // why: each goes in at the top, the newest of them first, so no one takes it for a new message
+        for (var i = 1; i <= fit; i++)
+        {
+            All.Insert(0, new MateBubble(messages[^i], clock));
+        }
+    }
+
     /// <summary>Adds a divider after what the transcript holds.</summary>
     /// <param name="words">Its words.</param>
     internal void Divide(string words) => Insert(new MateDivider(words));
@@ -108,24 +132,13 @@ internal sealed class MateLines(TimeProvider clock)
         Trim();
     }
 
-    // Lets the oldest messages go, and says where they are.
+    // Lets the oldest messages go.
     private void Trim()
     {
-        var over = All.OfType<MateBubble>().Count() - _open.Count - Most;
-        if (over <= 0)
+        for (var over = Held - Most; over > 0; All.RemoveAt(0))
         {
-            return;
-        }
-
-        if (All[0] is not MateDivider { Text: MateChatWords.Older })
-        {
-            All.Insert(0, new MateDivider(MateChatWords.Older));
-        }
-
-        while (over > 0)
-        {
-            over -= All[1] is MateBubble ? 1 : 0;
-            All.RemoveAt(1);
+            over -= All[0] is MateBubble ? 1 : 0;
+            LetGo = true;
         }
     }
 }

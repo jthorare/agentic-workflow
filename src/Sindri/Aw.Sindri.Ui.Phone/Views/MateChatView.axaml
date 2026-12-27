@@ -81,7 +81,8 @@
         <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,0,12,0">
             <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
-            <ItemsControl x:Name="Talk" ItemsSource="{Binding Lines}">
+            <TextBlock Classes="phone-caption" Text="{Binding Start}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ItemsControl x:Name="Talk">
               <ItemsControl.DataTemplates>
                 <DataTemplate x:DataType="m:MateDivider">
                   <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />
@@ -113,6 +114,11 @@
             </ItemsControl>
           </StackPanel>
         </ScrollViewer>
+        <!-- Over the chat, so that it moves nothing; a finger goes through it. -->
+        <Border Classes="phone-card" VerticalAlignment="Top" HorizontalAlignment="Center" Padding="12,8" Margin="0,4,0,0" IsHitTestVisible="False"
+                IsVisible="{Binding OlderNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </Border>
         <!-- Not filled: Send below may be. -->
         <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
       </Panel>

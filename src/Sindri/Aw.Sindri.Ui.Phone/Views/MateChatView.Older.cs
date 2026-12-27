@@ -1,0 +1,71 @@
+using Avalonia.Input;
+using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Mate;
+
+namespace Aw.Sindri.Ui.Phone.Views;
+
+/// <content>
+/// Builds the end of the chat and adds older rows near the top (issue 6039). Rows come in one job with the offset's correction, so no frame shows them out of place,
+/// and a finger's scroll, which only adds to the offset, goes on.
+/// </content>
+internal sealed partial class MateChatView
+{
+    private const int First = 30;
+    private const int Step = 20;
+
+    private MateTail? _tail;
+    private bool _wanting;
+
+    // near the top from further up, or a chat that doesn't fill two screens, as short messages on the open phone
+    private bool IsNearTop => (!_follows && Scroll.Offset.Y < Scroll.Viewport.Height) || Scroll.Extent.Height < 2 * Scroll.Viewport.Height;
+
+    private void Build(MateChat? chat)
+    {
+        _tail?.Detach();
+        _tail = chat is null ? null : new MateTail(chat.Lines, () => _follows, First);
+        Talk.ItemsSource = _tail;
+        Want();
+    }
+
+    // why: asked from a scroll that a layout raised, where rows must not be added
+    private void Want()
+    {
+        if (_tail is not null && !_wanting)
+        {
+            _wanting = true;
+            Dispatcher.UIThread.Post(Older);
+        }
+    }
+
+    private void Older()
+    {
+        _wanting = false;
+        if (_chat is not { } chat || _tail is not { } tail || Scroll.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        if (!IsNearTop)
+        {
+            chat.AllowOlder();
+        }
+        else if (tail.Hidden > 0)
+        {
+            _reading = Top();
+            tail.Older(Step);
+            UpdateLayout();
+            Stay();
+        }
+        else
+        {
+            _ = chat.LoadOlder();
+        }
+    }
+
+    // why: at the very top a drag moves nothing and raises no scroll, so the finger that comes down asks for one more try
+    private void OnTouch(object? sender, PointerPressedEventArgs e)
+    {
+        _chat?.AllowOlder();
+        Want();
+    }
+}
