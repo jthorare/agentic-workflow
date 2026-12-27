@@ -16,7 +16,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="rexCli">Runs `rex`.</param>
 /// <param name="processes">The processes that run now.</param>
 /// <param name="clock">Times the pauses.</param>
-internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcessTable processes, TimeProvider clock) : IMateTerminal
+/// <param name="start">Whether the Mate has reported its start.</param>
+internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcessTable processes, TimeProvider clock, IMateStartReport start) : IMateTerminal
 {
     // why: an agent reads an Enter right after typed text as part of a paste, and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
@@ -35,8 +36,10 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
         return await tmux.PanePid(_session, cancellationToken).ConfigureAwait(false) is { } pane && PreviewRules.InPane(target.Pid, target.StartTicks, pane, Table(cancellationToken));
     }
 
-    public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken) =>
-        target.Rex is { } block
+    public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken)
+    {
+        _ = start;
+        return target.Rex is { } block
             ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
             : await tmux.SendReply(_session, line, cancellationToken, () => IsThere(target, cancellationToken)).ConfigureAwait(false) switch
             {
@@ -47,6 +50,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
                 CardReplySend.Unknown => MateSend.Uncertain,
                 _ => MateSend.Uncertain,
             };
+    }
 
     private async ValueTask<MateSend> ToRex(MateTarget target, MateRexBlock block, string line, CancellationToken cancellationToken)
     {
