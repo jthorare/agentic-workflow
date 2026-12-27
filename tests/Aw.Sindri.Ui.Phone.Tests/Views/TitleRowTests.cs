@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>The computer's pill stands on the row of the tab's name (issue 5935).</summary>
 [Trait("Lane", "integration")]
-public sealed class TitleRowTests
+public sealed partial class TitleRowTests
 {
     // why: the row and the gap under it; with the computer on a row of its own it was 100
     private const double Header = 52;
@@ -105,38 +105,6 @@ public sealed class TitleRowTests
     {
         var (window, _, _) = Open("6-home", open);
         ClearOfTheCorner(Area(Pill(window), window));
-        window.Close();
-    });
-
-    // why: a second tap, meant for "Terminal" again, must find the way back and never "Type" or the computer
-    [Theory]
-    [MemberData(nameof(Sizes))]
-    public Task What_replaces_Terminal_under_the_finger_is_the_way_back(double text, bool open) => WallScreen.OnUi(text, async () =>
-    {
-        var (window, _, _) = Open("9-mate", open);
-        var terminal = Assert.Single(Buttons(window), static b => b.Content as string is { } words && string.Equals(words, "Terminal", StringComparison.Ordinal));
-        var spot = Area(terminal, window).Center;
-        var top = HeaderOf(window);
-
-        terminal.Command!.Execute(terminal.CommandParameter);
-        var back = open ? "Hide terminal" : "Chat";
-        for (var i = 0; i < 500; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            var under = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false).GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
-            // why: "Chat" is narrower than "Terminal", so on the closed phone there may be nothing under the finger
-            Assert.True(under is null ? !open : string.Equals(under.Content as string, back, StringComparison.Ordinal), $"under the finger: {under?.Content ?? under?.Name}");
-            if (Buttons(window).Any(static b => Named(b, "Type")))
-            {
-                break;
-            }
-
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.Contains(Buttons(window), static b => Named(b, "Type"));
-        Assert.Equal(top, HeaderOf(window));
         window.Close();
     });
 
@@ -248,36 +216,6 @@ public sealed class TitleRowTests
 
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(spots, still.ConvertAll(b => Area(b, window)));
-        window.Close();
-    });
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task At_the_largest_text_the_computer_goes_under_the_name_on_the_closed_phone(bool open) => OnUi(4, () =>
-    {
-        var (window, width, _) = Open("6-home", open);
-        var chip = Area(Pill(window), window);
-        var title = Area(Title(window), window);
-        Assert.True(open || chip.Top >= title.Bottom - 0.5, $"the computer is at {chip}, the name at {title}");
-        Assert.True(chip.Right <= width && chip.Left >= 0, $"the computer is at {chip}");
-        window.Close();
-    });
-
-    // why: "Hide keyboard" takes the row's right end while a message is typed
-    [Theory]
-    [MemberData(nameof(Sizes))]
-    public Task Hide_keyboard_lies_on_nothing_of_the_title_s_row(double text, bool open) => OnUi(text, () =>
-    {
-        var (window, _, view) = Open("9-mate", open);
-        Assert.True(window.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus());
-        view.Fit(open ? default : new Thickness(0, 0, 85, 0), 270);
-        Dispatcher.UIThread.RunJobs();
-
-        var hide = Area(Assert.Single(Buttons(window), static b => string.Equals(AutomationProperties.GetName(b), "Hide keyboard", StringComparison.Ordinal)), window);
-        var others = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Content as string, "Restart", StringComparison.Ordinal))
-            .Select(b => Area(b, window)).Append(Area(Title(window), window));
-        Assert.All(others, other => Assert.False(hide.Intersects(other), $"Hide keyboard at {hide} lies on {other}"));
         window.Close();
     });
 

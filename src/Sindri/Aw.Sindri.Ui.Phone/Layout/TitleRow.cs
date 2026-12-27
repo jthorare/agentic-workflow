@@ -8,6 +8,8 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 /// A tab's head, its four children in reading order: the tab's name, the computer, the buttons on the name's row, and the buttons about
 /// the computer. Those last buttons stand on the second row, so they never move. The computer stands left of the name when its whole name
 /// fits there and the name's row has no buttons; else it is on the second row too, and under those buttons where both don't fit one row.
+/// So with a long name or very large text the computer is on the third row on the Mate, and right under the name elsewhere: the price of
+/// buttons that never move.
 /// </summary>
 internal sealed class TitleRow : Panel
 #pragma warning restore MA0182

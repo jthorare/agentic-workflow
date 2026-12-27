@@ -41,7 +41,7 @@ public sealed class ComputerRowTests
                 if (text <= 1)
                 {
                     var beside = string.Equals(fixture, "9c-mate-terminal", StringComparison.Ordinal) ? 0 : pill.Bounds.Height;
-                    Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, beside - 8, beside + 8));
+                    Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, beside - 4, beside + 4));
                 }
             }
             finally

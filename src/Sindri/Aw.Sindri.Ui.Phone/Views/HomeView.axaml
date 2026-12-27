@@ -75,7 +75,7 @@
     <Panel Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
-           the tab that shows puts beside the computer. One row where they fit. -->
+           the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->
       <l:TitleRow DockPanel.Dock="Top" HasTools="{Binding HasTools}">
         <!-- As wide as the widest tab's name, so that the computer stands in the same place on every tab. -->
         <Panel TextElement.FontSize="{DynamicResource Phone.Size.Body}" TextElement.FontWeight="SemiBold">
