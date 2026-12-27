@@ -154,17 +154,28 @@ function time(opts, project, lane) {
   return { secs, status: r.status ?? -1, output: `${r.stdout ?? ""}${r.stderr ?? ""}`, command: shown(args) };
 }
 
-// What a failed timed run shows: each failed test's own lines (the runner prints `failed <test> (<time>)`, then the message and
-// the stack), then the run's last 15 lines without the JSON log lines a host writes. Those log lines alone filled the tail and
-// hid which test failed (run 41368768064).
+// What a failed timed run shows (#6947): the first 20 failed tests, how many more there are, then the run's totals. The runner prints
+// `failed <test> (<time>)` at the start of a line and indents that test's message and stack below it. A run with no failed test or no
+// totals (a crash) shows its last 40 lines. The JSON log lines a host writes are left out: they hid the failed test (run 41368768064).
+const SHOWN = { tests: 20, message: 15, stack: 5, tail: 40 };
 export function failedLines(output) {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => !/^\s*\|?\s*\{"timestamp"/.test(l));
-  const failed = [];
-  for (let i = 0; i < lines.length && failed.length < 60; i++) {
-    if (/^\s*failed \S/.test(lines[i])) failed.push(...lines.slice(i, i + 15));
+  const shown = [];
+  let failed = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^failed \S.*\(\d[\w ]*\)\s*$/.test(lines[i])) continue;
+    failed++;
+    if (failed > SHOWN.tests) continue;
+    let end = i + 1;
+    while (end < lines.length && !/^\S/.test(lines[end])) end++;
+    const body = lines.slice(i + 1, end).filter((l) => l.trim() !== "");
+    const firstFrame = body.findIndex((l) => /^\s+at \S/.test(l));
+    const messageEnd = firstFrame < 0 ? body.length : firstFrame;
+    shown.push(lines[i], ...body.slice(0, Math.min(messageEnd, SHOWN.message)), ...body.slice(messageEnd, messageEnd + SHOWN.stack));
   }
-  const tail = lines.slice(-15);
-  return [...failed, ...tail];
+  if (failed > SHOWN.tests) shown.push(`… and ${failed - SHOWN.tests} more failed tests`);
+  const totals = lines.findLastIndex((l) => l.startsWith("Test run summary:"));
+  return [...shown, ...(failed > 0 && totals >= 0 ? lines.slice(totals) : lines).slice(-SHOWN.tail)];
 }
 
 // A package's limit for a lane: --budget, else the package's own exception, else the lane's budget.

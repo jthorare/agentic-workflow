@@ -178,6 +178,71 @@ $OUT"
   echo "PASS: test_a_failing_run_names_its_failed_test_past_the_log_lines"
 }
 
+# One failed test as the runner prints it: the name, the assembly, a message and a stack of <frames> lines.
+failed_block() { # <name> <frames>
+  printf 'failed Aw.Foo.Data.Tests.Widgets.%s (1s 204ms)\n  from /x/Aw.Foo.Data.Tests.dll (net10.0|x64)\n  Assert.True() Failure in %s\n' "$1" "$1"
+  local i; for i in $(seq 1 "$2"); do printf '    at Frame%s.Of_%s()\n' "$i" "$1"; done
+}
+
+run_red() { # <name>; the stub prints $WORK/<name>.out and exits 2
+  local d="$WORK/$1"; make_fixture "$d"; : > "$WORK/log"
+  export STUB_EXIT_Aw_Foo_Data_Tests_integration=2 STUB_OUT_Aw_Foo_Data_Tests_integration="$WORK/$1.out"
+  run_check "$d" --budget unit=5,integration=5
+  unset STUB_EXIT_Aw_Foo_Data_Tests_integration STUB_OUT_Aw_Foo_Data_Tests_integration
+  [ "$RC" -eq 1 ] || fail "a failing dotnet test must exit 1, got $RC:
+$OUT"
+}
+
+count_of() { printf '%s\n' "$OUT" | grep -cF -- "$1" || true; }
+
+test_a_failing_run_prints_each_failed_test_once_and_the_totals() {
+  {
+    failed_block First 9
+    failed_block Second 2
+    printf 'skipped Aw.Foo.Data.Tests.Widgets.Not_here\n  no sandbox\n'
+    printf '\nTest run summary: Failed!\n  total: 9\n  failed: 2\n  succeeded: 6\n  skipped: 1\n  duration: 3s 010ms\n'
+  } > "$WORK/red-two.out"
+  run_red red-two
+  local name
+  for name in First Second; do
+    [ "$(count_of "    | failed Aw.Foo.Data.Tests.Widgets.$name (1s 204ms)")" -eq 1 ] || fail "$name must be named once:
+$OUT"
+    [ "$(count_of "Assert.True() Failure in $name")" -eq 1 ] || fail "$name's message must be printed once:
+$OUT"
+  done
+  printf '%s\n' "$OUT" | has -F 'at Frame1.Of_First()' || fail "the first stack lines must be printed:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'at Frame9.Of_First()' && fail "a long stack must be cut:
+$OUT"
+  printf '%s\n' "$OUT" | has -F '    |   total: 9' || fail "the run's totals must be printed:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'Not_here' && fail "a skipped test is not part of a failure:
+$OUT"
+  echo "PASS: test_a_failing_run_prints_each_failed_test_once_and_the_totals"
+}
+
+test_a_failing_run_without_a_failed_test_prints_its_last_40_lines() {
+  { printf '  failed to open the port\n'; for i in $(seq 1 60); do printf 'crash line %s.\n' "$i"; done; } > "$WORK/red-crash.out"
+  run_red red-crash
+  [ "$(count_of '    | crash line ')" -eq 40 ] || fail "a crash must show the last 40 lines:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'crash line 21.' || fail "the 40 lines must be the last ones:
+$OUT"
+  echo "PASS: test_a_failing_run_without_a_failed_test_prints_its_last_40_lines"
+}
+
+test_a_failing_run_prints_20_failed_tests_and_counts_the_rest() {
+  { for i in $(seq 1 25); do failed_block "Case_$i" 8; done; printf 'Test run summary: Failed!\n  total: 25\n  failed: 25\n'; } > "$WORK/red-many.out"
+  run_red red-many
+  [ "$(count_of '    | failed Aw.Foo.Data.Tests.Widgets.Case_')" -eq 20 ] || fail "only the first 20 failed tests are printed:
+$OUT"
+  printf '%s\n' "$OUT" | has -F '    | … and 5 more failed tests' || fail "the rest must be counted:
+$OUT"
+  printf '%s\n' "$OUT" | has -F '    |   failed: 25' || fail "the totals must follow a long list:
+$OUT"
+  echo "PASS: test_a_failing_run_prints_20_failed_tests_and_counts_the_rest"
+}
+
 test_tool_errors_exit_2() {
   local d="$WORK/bad"; make_fixture "$d"
   run_check "$d" --budget unit=abc
@@ -324,6 +389,9 @@ test_a_listed_test_project_is_its_own_row_outside_the_package_sum
 test_a_package_over_budget_warns_with_the_rule_id
 test_a_failing_test_run_fails_the_check
 test_a_failing_run_names_its_failed_test_past_the_log_lines
+test_a_failing_run_prints_each_failed_test_once_and_the_totals
+test_a_failing_run_without_a_failed_test_prints_its_last_40_lines
+test_a_failing_run_prints_20_failed_tests_and_counts_the_rest
 test_tool_errors_exit_2
 test_no_test_project_is_a_tool_error
 test_path_need_not_be_the_first_attribute
