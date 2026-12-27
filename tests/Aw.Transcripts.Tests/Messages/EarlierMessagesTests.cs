@@ -224,7 +224,9 @@ public sealed class EarlierMessagesTests : IDisposable
 
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
+#pragma warning disable CA1835 // why: the memory overload of the base comes back to this one, so it would call itself
             var read = await base.ReadAsync(buffer, offset, count, cancellationToken);
+#pragma warning restore CA1835
             BytesRead += read;
             return read;
         }
