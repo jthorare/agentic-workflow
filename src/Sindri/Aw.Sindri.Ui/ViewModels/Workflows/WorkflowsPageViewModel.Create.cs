@@ -103,12 +103,11 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        if (Templates.Count == 0)
+        TemplatesNote = string.Empty;   // why: every open starts from the built-in three, so the note never stands over a list an earlier open read
+        Templates.Clear();
+        foreach (var template in Labels.WfTemplates)
         {
-            foreach (var template in Labels.WfTemplates)
-            {
-                Templates.Add(template);
-            }
+            Templates.Add(template);
         }
 
         SelectedTemplate = Templates[0].Name;
