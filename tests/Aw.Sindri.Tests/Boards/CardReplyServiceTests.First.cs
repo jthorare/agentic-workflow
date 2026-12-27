@@ -755,12 +755,12 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
-        public ColumnSkills Columns()
+        public ColumnSkills Columns(ICardLiveAgent? live = null)
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
             var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
-            return new ColumnSkills(Cards, Gate, World.Wakes, waker.Live, waker.Lines, line);
+            return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
         public void Move(string column)

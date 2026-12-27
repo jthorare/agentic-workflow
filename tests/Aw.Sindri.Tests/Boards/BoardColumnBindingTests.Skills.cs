@@ -106,8 +106,39 @@ public sealed partial class BoardColumnBindingTests
         _ = await rig.PersonMoves(card.Id, Doing);
 
         var text = (await rig.Cards.Get(card.Id, Token)).Value!.Card.AutoMove?.Text;
-        Assert.Contains(SindriErrors.InvalidInput.Code, text, StringComparison.Ordinal);
+        Assert.Contains("The card's agent could not be told.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("SND-", text, StringComparison.Ordinal);
         Assert.DoesNotContain("/srv", text, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SND-WAKE-017", "Choose a repository, and the agent starts there.")]
+    [InlineData("SND-WAKE-009", "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.")]
+    [InlineData("SND-WAKE-010", "The agent is out of usage. Try again when it resets.")]
+    [InlineData("SND-WAKE-011", "Three tries on this card failed. Look at its last agent before you try again.")]
+    public async Task A_refused_first_start_says_in_plain_words_what_to_do(string code, string sentence)
+    {
+        var rig = await Rig.Start();
+        await rig.SaveSkills(new BoardColumnSkill("review"));
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+        rig.Columns.Refuses = new Error(code, ErrorKind.Conflict, "made up: see /srv/made-up/file");
+
+        _ = await rig.PersonMoves(card.Id, Doing);
+
+        var text = (await rig.Cards.Get(card.Id, Token)).Value!.Card.AutoMove?.Text;
+        Assert.Equal($"The column's skill was not sent. {sentence} Then move the card out of the column and back.", text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_that_is_added_into_the_column_gets_nothing()
+    {
+        var rig = await Rig.Start();
+        await rig.SaveSkills(new BoardColumnSkill("review"));
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, Doing, "Fix crash", "ENG-12");
+
+        _ = (await rig.Dispatcher.DispatchTransition(new BoardBindingTransition(card.Id, card.Version, BoardBindingRules.EventEnter, FromColumn: null, ToColumn: Doing), Token)).Value;
+
+        Assert.Empty(rig.Columns.Sent);
     }
 
     // an older build meets these: a word no projection of its handles, and a settled decision with a reason and a field it doesn't know

@@ -117,7 +117,9 @@ public sealed class BoardBindingsHttpAndMcpTests
         Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(unknownInput), StringComparison.Ordinal);
         Assert.True(saved.IsError != true, ToolText(saved));
         var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
-        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());
+        // why: an app from before this reads every row of 'bindings' and refuses the whole list at one without a workflow, so a skills rule has a field of its own
+        Assert.Empty(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());
+        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("skillRules").EnumerateArray());
         var skill = Assert.Single(rule.GetProperty("skills").EnumerateArray());
         Assert.Equal(("prChampion", "pull"), (skill.GetProperty("skill").GetString(), skill.GetProperty("input").GetString()));
     }

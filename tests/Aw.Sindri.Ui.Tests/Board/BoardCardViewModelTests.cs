@@ -512,7 +512,7 @@ public sealed class BoardCardViewModelTests
     [Fact]
     public void A_refused_column_skill_says_why_on_the_card()
     {
-        const string Why = "The column's skill was not sent. SND-WAKE-018: Claude Code loads no skill 'review'.";
+        const string Why = "The column's skill was not sent. Claude Code loads no skill 'review'. Then move the card out of the column and back.";
         var plain = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
         var refused = plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView("skill-not-sent", Why) } };
 
