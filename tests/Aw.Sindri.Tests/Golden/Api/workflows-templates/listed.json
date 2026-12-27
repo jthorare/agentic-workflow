@@ -1,0 +1,106 @@
+{
+  "templates": [
+    {
+      "id": "A",
+      "title": "Review every PR",
+      "trigger": "github.pr.opened",
+      "steps": 3,
+      "needs": [
+        "connection:github"
+      ],
+      "lastRunAt": null
+    },
+    {
+      "id": "B",
+      "title": "Plan a labelled issue",
+      "trigger": "github.issue.labeled",
+      "steps": 3,
+      "needs": [
+        "connection:github"
+      ],
+      "lastRunAt": null
+    },
+    {
+      "id": "C",
+      "title": "Watch main, open an issue on red",
+      "trigger": "schedule",
+      "steps": 4,
+      "needs": [
+        "connection:github"
+      ],
+      "lastRunAt": null
+    }
+  ],
+  "starters": [
+    {
+      "name": "weekday-check",
+      "title": "Weekday check",
+      "description": "Every weekday at 7:00 ask the model a question and send a notification only when its answer is flagged."
+    },
+    {
+      "name": "daily-digest",
+      "title": "Daily digest",
+      "description": "Every day at 9:00 ask the model for a summary and send it as a notification."
+    },
+    {
+      "name": "manual-notify",
+      "title": "Manual notify",
+      "description": "A button you press: it sends one notification. The smallest workflow to start from."
+    },
+    {
+      "name": "hello-sindri",
+      "title": "hello-sindri",
+      "description": "Four steps with no account, model or network: make a greeting in code, tell you, and add an item. The setup service makes this one for the first repo."
+    },
+    {
+      "name": "pr-review",
+      "title": "Review of a pull request",
+      "description": "A tool for agents (workflow_call with 'pull'): a fresh agent that wrote none of the code reviews the pull request's newest head and answers a verdict and findings. It posts nothing."
+    },
+    {
+      "name": "pr-failed-logs",
+      "title": "Failed checks of a pull request",
+      "description": "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads."
+    },
+    {
+      "name": "board-project-stage",
+      "title": "board-project-stage",
+      "description": "Produce scope, technical design, system design, tickets or alpha QA for a board card. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
+    },
+    {
+      "name": "board-plan-build",
+      "title": "board-plan-build",
+      "description": "Plan a card, wait for human approval, build locally and review the commit independently. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
+    },
+    {
+      "name": "board-pr-follow-up",
+      "title": "board-pr-follow-up",
+      "description": "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
+    },
+    {
+      "name": "steering-miner",
+      "title": "Steering miner",
+      "description": "Reads the human turns of your agent sessions from the last 7 days: a model labels each turn, and each mistake you corrected at least twice comes back as one finding with its turns."
+    },
+    {
+      "name": "steering-miner-payload",
+      "title": "Steering miner",
+      "description": "The steering miner fed by hand: run it with a payload of batches of human turns, each batch at most 60,000 bytes as JSON, instead of reading the transcripts."
+    },
+    {
+      "name": "skill-proposer",
+      "title": "Skill proposer",
+      "description": "Run it with a payload holding 'findings' (from a steering-miner run) and 'repo' (the toolkit repo's name in your profile): for each of the top 5, a model picks the skill to change and an agent drafts the edit on its own branch."
+    },
+    {
+      "name": "review-learning-v1",
+      "title": "Review learning",
+      "description": "The skill proposer for review learning, run by hand: its payload also pins graphRevision, sourceWindow, classifier, targetSkillRevision, fixtureManifestDigest and evaluationPolicy, and the run fails before any model or agent when one is missing."
+    },
+    {
+      "name": "toolkit-maintenance-v1",
+      "title": "Toolkit maintenance",
+      "description": "Run it by hand with the six run pins, 'repo' and an inventory of 'candidates': it proposes at most one deletion, only of a target nothing could still depend on and a deterministic check covers."
+    }
+  ]
+}

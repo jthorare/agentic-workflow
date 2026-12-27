@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Templates;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -59,7 +60,7 @@ internal static partial class WorkflowTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+        Description = $"Make a workflow, off, at revision 1, from a spec object or a starter template ({string.Join(", ", GraphTemplates.All.Select(static t => t.Name))}). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", "The new workflow's slug: lowercase letters, digits and '-'"),

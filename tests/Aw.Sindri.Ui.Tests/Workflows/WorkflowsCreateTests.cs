@@ -54,6 +54,19 @@ public sealed class WorkflowsCreateTests
         Assert.Equal("Weekday check", page.SelectedChoice!.Title);
     }
 
+    [Fact]
+    public async Task The_form_offers_every_row_of_the_served_golden()
+    {
+        var served = Golden("workflows-templates", "listed");
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, served.ToJsonString());
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(served["starters"]!.AsArray().Select(s => (string)s!["name"]!), page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Empty(page.TemplatesNote);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "{}")]
     [InlineData(HttpStatusCode.OK, """{"templates":[]}""")]
@@ -68,8 +81,7 @@ public sealed class WorkflowsCreateTests
         Assert.Equal("Showing three basic templates: Sindri's full list couldn't be read.", page.TemplatesNote);
     }
 
-    // Sindri has no route that lists templates, so the form carries the names GraphTemplates (Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs) accepts.
-    // When a template there is renamed, added or removed, this fails: update Labels.WfTemplates with it.
+    // The form opens with these three and keeps them when Sindri's list can't be read, so every Sindri has to accept them.
     [Fact]
     public void The_templates_the_form_offers_are_the_three_names_GraphTemplates_accepts() =>
         Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], Labels.WfTemplates.Select(t => t.Name), StringComparer.Ordinal);

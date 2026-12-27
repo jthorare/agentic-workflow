@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
@@ -21,9 +20,6 @@ internal sealed partial class WorkflowsPageViewModel
 
     /// <summary>True while the New workflow form is open.</summary>
     public bool IsCreating { get; private set { Set(ref field, value); OnChanged(nameof(ShowsCreateForm)); OnChanged(nameof(ShowsEmpty)); OnChanged(nameof(ShowsHeaderNew)); } }
-
-    /// <summary>The starter templates the form offers.</summary>
-    public ObservableCollection<TemplateChoice> Templates { get; } = [];
 
     /// <summary>The name typed for the new workflow: any text. The short id follows it until the person edits that. Typing clears an earlier refusal.</summary>
     public string NewName
@@ -61,34 +57,6 @@ internal sealed partial class WorkflowsPageViewModel
             NotifyCreate();
         }
     }
-
-    /// <summary>The template picked, by name.</summary>
-    public string SelectedTemplate
-    {
-        get;
-        set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(SelectedChoice));
-            OnChanged(nameof(SelectedDescription));
-        }
-    } = string.Empty;
-
-    /// <summary>The template picked, for the picker.</summary>
-    public TemplateChoice? SelectedChoice
-    {
-        get => Templates.FirstOrDefault(t => string.Equals(t.Name, SelectedTemplate, StringComparison.Ordinal));
-        set
-        {
-            if (value is not null)
-            {
-                SelectedTemplate = value.Name;
-            }
-        }
-    }
-
-    /// <summary>What the picked template does, in one line.</summary>
-    public string SelectedDescription => SelectedChoice?.Description ?? string.Empty;
 
     /// <summary>True when Create does something: a name and a valid short id, and no create on the way.</summary>
     public bool CanCreate => CreateReasonText.Length == 0 && !IsCreateSending && SelectedTemplate.Length > 0 && !IsRefusedId;
@@ -147,6 +115,7 @@ internal sealed partial class WorkflowsPageViewModel
         Forget();
         IsCreating = true;
         HeldRead = ReadHeld();
+        TemplatesRead = ReadTemplates();
     }
 
     /// <summary>The read of every short id Sindri holds (the page's list shows live workflows only), started when the form opens.</summary>
@@ -167,12 +136,6 @@ internal sealed partial class WorkflowsPageViewModel
             NotifyCreate();
         }
     }
-
-    /// <summary>The read of the templates Sindri can start a workflow from, started when the form opens.</summary>
-    internal Task TemplatesRead { get; private set; } = Task.CompletedTask;
-
-    /// <summary>What the form says when it offers only the built-in templates; empty when Sindri's own list shows.</summary>
-    public string TemplatesNote { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Closes the form and forgets what was typed.</summary>
     internal void CancelCreate()
