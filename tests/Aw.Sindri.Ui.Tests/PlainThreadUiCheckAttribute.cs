@@ -1,4 +1,5 @@
 using System.Reflection;
+using Avalonia.Threading;
 using Xunit.v3;
 
 [assembly: Aw.Sindri.Ui.Tests.PlainThreadUiCheck]
@@ -15,11 +16,54 @@ internal sealed class PlainThreadUiCheckAttribute : BeforeAfterTestAttribute
 {
     internal const string Advice = "made an Avalonia object or a dispatcher on a plain thread, which can take the UI thread from the next headless test (#6920): do it inside HeadlessUnitTestSession.Dispatch.";
 
+    private static readonly FieldInfo _ofThisThread = Field("s_currentThreadDispatcher");
+    private static readonly FieldInfo _ofEveryThread = Field("s_dispatchers");
+    private static readonly FieldInfo _uiThread = Field("s_uiThread");
+
+    // why: the table has two 'Remove' methods, so the one with the key alone is named
+    private static readonly MethodInfo _remove = _ofEveryThread.FieldType.GetMethod("Remove", [typeof(Thread)])
+        ?? throw new InvalidOperationException("Avalonia has no Dispatcher.s_dispatchers.Remove(Thread) any more: PlainThreadUiCheckAttribute needs another way to see a plain thread's dispatcher.");
+
+    // why: the test that runs on this thread now. A test that hopped here after an await finds another name, or none, and is left alone
+    [ThreadStatic]
+    private static string? _began;
+
     public override void Before(MethodInfo methodUnderTest, IXunitTest test)
     {
+        // why: a thread that already has a dispatcher registers no second one, so each test starts with none
+        _ = Forget();
+        _began = test.UniqueID;
     }
 
     public override void After(MethodInfo methodUnderTest, IXunitTest test)
     {
+        if (string.Equals(_began, test.UniqueID, StringComparison.Ordinal) && Forget())
+        {
+            throw new InvalidOperationException($"{test.TestDisplayName} {Advice}");
+        }
     }
+
+    // Takes this thread's dispatcher out of Avalonia, and the UI thread back when this thread took it. False when it has none.
+    private static bool Forget()
+    {
+        if (_ofThisThread.GetValue(obj: null) is null)
+        {
+            return false;
+        }
+
+        // why: Avalonia keeps a thread's dispatcher in two places and throws "already has a dispatcher" when only one is cleared
+        var mine = Dispatcher.FromThread(Thread.CurrentThread);
+        if (mine is not null && ReferenceEquals(_uiThread.GetValue(obj: null), mine))
+        {
+            _uiThread.SetValue(obj: null, value: null);
+        }
+
+        _ = _remove.Invoke(_ofEveryThread.GetValue(obj: null), [Thread.CurrentThread]);
+        _ofThisThread.SetValue(obj: null, value: null);
+        return true;
+    }
+
+    private static FieldInfo Field(string name) =>
+        typeof(Dispatcher).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException($"Avalonia has no Dispatcher.{name} any more: PlainThreadUiCheckAttribute needs another way to see a plain thread's dispatcher.");
 }
