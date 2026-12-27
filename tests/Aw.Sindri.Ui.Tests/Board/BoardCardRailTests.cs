@@ -25,7 +25,7 @@ namespace Aw.Sindri.Ui.Tests.Board;
 /// <summary>Every stored card opens on its terminal: Start where no agent ran, the last screen with Resume where one ended (issue 6774, F8).</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
-public sealed class BoardCardRailTests
+public sealed partial class BoardCardRailTests
 {
     private const string Session = "ses_0";
     private const string Ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";

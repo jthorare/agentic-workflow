@@ -42,6 +42,7 @@ public sealed class BoardCardStartTests
     {
         var (hub, card) = await Selected();
         using var owned = hub;
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: "working", Route: "wake") };
 
         await card.Start(Token);
 
@@ -108,8 +109,63 @@ public sealed class BoardCardStartTests
 
         await card.Start(Token);
 
-        Assert.Contains("Refused for this card", card.NoteText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Refused for this card", card.NoteText, StringComparison.Ordinal);
         Assert.Equal(offered, hub.ShowRailRepo);
+    }
+
+    [Fact]
+    public async Task A_card_without_a_repository_is_asked_to_choose_one_and_not_told_of_a_failure()
+    {
+        var (hub, card) = await Selected(repo: null);
+        using var owned = hub;
+        _server.SetupAnswer = BoardCardRailTests.SetupWithRepos("trailhead");
+        Answer(new Error("SND-WAKE-017", ErrorKind.Conflict, "Card crd_1 names no repo and neither does its board; nothing was started (fix: send the same call with 'repo')"));
+
+        await card.Start(Token);
+
+        Assert.Equal(("Choose a repository, and the agent starts there.", false), (card.NoteText, card.IsNoteError));
+    }
+
+    [Fact]
+    public async Task With_no_repository_to_choose_the_card_says_to_add_one()
+    {
+        var (hub, card) = await Selected(repo: null);
+        using var owned = hub;
+        _server.SetupAnswer = BoardCardRailTests.SetupWithRepos();
+        Answer(new Error("SND-WAKE-017", ErrorKind.Conflict, "Card crd_1 names no repo"));
+
+        await card.Start(Token);
+
+        Assert.Equal((Labels.CardAddRepo, false), (card.NoteText, card.IsNoteError));
+    }
+
+    [Theory]
+    [InlineData("SND-WAKE-001", false)]
+    [InlineData("SND-WAKE-004", false)]
+    [InlineData("SND-WAKE-005", false)]
+    [InlineData("SND-WAKE-006", false)]
+    [InlineData("SND-WAKE-008", true)]
+    [InlineData("SND-WAKE-009", false)]
+    [InlineData("SND-WAKE-010", true)]
+    [InlineData("SND-WAKE-011", false)]
+    [InlineData("SND-WAKE-012", false)]
+    [InlineData("SND-WAKE-013", false)]
+    [InlineData("SND-WAKE-015", false)]
+    [InlineData("SND-WAKE-018", false)]
+    [InlineData("SND-WAKE-019", true)]
+    [InlineData("SND-WAKE-099", true)]
+    [InlineData("SND-WAKE-777", false)]
+    public async Task A_refused_press_says_why_in_plain_words(string code, bool resumes)
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(new Error(code, ErrorKind.Conflict, "Card crd_1 was refused (fix: send the same call with 'repo')"));
+
+        await card.Start(Token, resumes);
+
+        Assert.True(card.IsNoteError);
+        Assert.All(["crd_", "SND-", "'repo'", "(fix:"], raw => Assert.DoesNotContain(raw, card.NoteText, StringComparison.Ordinal));
+        Assert.NotEmpty(card.NoteText);
     }
 
     [Fact]
