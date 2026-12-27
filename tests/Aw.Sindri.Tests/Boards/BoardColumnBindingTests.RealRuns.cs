@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -104,6 +105,21 @@ public sealed partial class BoardColumnBindingTests
             // why: a run that never started is not the card's last result
             Assert.DoesNotContain("cancelled", await real.Line(second), StringComparison.Ordinal);
         }
+    }
+
+    // why: the status line says what the card does now and the auto-move line says what happened to it, so neither replaces the other
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_waiting_card_that_also_waits_for_main_shows_both_lines()
+    {
+        using var real = await RealRuns.Start();
+        var (_, second) = await real.TwoCards();
+        var slice = real.Rig.Harness.Boards.Slice;
+        var said = new BoardBindingSettled(second, Moved: false, BoardAutoMoveReasons.MainRed, "In Progress");
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardBindingSettled, said, "main-red:test"), slice.Held.Current!, Token)).Value;
+        await real.Rig.CatchUp();
+
+        Assert.Equal(WaitingLine, await real.Line(second));
+        Assert.Equal("Main fails the same checks, so this waits for main.", (await real.Rig.Harness.Detail(second)).Card.AutoMove?.Text);
     }
 
     private sealed class NothingClosed : IClosedIssueIndex

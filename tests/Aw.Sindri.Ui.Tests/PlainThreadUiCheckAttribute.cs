@@ -2,14 +2,12 @@ using System.Reflection;
 using Avalonia.Threading;
 using Xunit.v3;
 
-[assembly: Aw.Sindri.Ui.Tests.PlainThreadUiCheck]
-
 namespace Aw.Sindri.Ui.Tests;
 
 /// <summary>
 /// Fails, by its own name, a test that makes an Avalonia object or a dispatcher on its own thread instead of on the headless session's. Such a thread can become the UI thread between two isolated
 /// apps, and then the next headless test fails with "a different thread owns it" (#1640, #6920). What it reads belongs to one thread, so tests in parallel do not disturb it. A test that ends on
-/// another thread than it began on (after an await) is not checked.
+/// another thread than it began on (after an await) is not checked. Each test project that compiles this file turns it on in its project file.
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly)]
 internal sealed class PlainThreadUiCheckAttribute : BeforeAfterTestAttribute

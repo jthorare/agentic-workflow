@@ -74,7 +74,21 @@ public static class CardStatusRules
     }
 
     // rows 8 to 11: nothing runs and nothing waits
-    private static CardStatus Resting(CardFacts facts) => facts.Finished ? Finished(facts) : AfterLastRun(facts.Run);
+    // why: work left in the background is said only where the card would else say Idle, so a failed or finished card keeps its word.
+    // Its colour is quiet; a dev server never ends, and the card must not look busy for ever
+    private static CardStatus Resting(CardFacts facts) => facts switch
+    {
+        { Finished: true } => Finished(facts),
+        { BackgroundSince: { } since } when EndedInIdle(facts.Run) => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
+        _ => AfterLastRun(facts.Run),
+    };
+
+    // no run, one that was cancelled, or one that did its work
+    private static bool EndedInIdle(BoardCardRunSummary? run) => run is null || (!Is(run, WorkflowRunStatus.Failed) && NotDoneOutcome(run) is null);
+
+    // what a run that succeeded said, when that was not that the work is done
+    private static RunOutcome? NotDoneOutcome(BoardCardRunSummary run) =>
+        Is(run, WorkflowRunStatus.Succeeded) && run.Outcome is { } said && !said.SaysDone() ? said : null;
 
     private static CardStatus Finished(CardFacts facts) => facts switch
     {
@@ -95,7 +109,7 @@ public static class CardStatusRules
             return New(CardStatusWord.Stopped, CardStatusTone.Failed, $"Stopped · {run.CurrentStepTitle ?? run.Workflow} failed", run.EndedAt);
         }
 
-        return Is(run, WorkflowRunStatus.Succeeded) && run.Outcome is { } said && !said.SaysDone()
+        return NotDoneOutcome(run) is { } said
             ? NotDone(said, run.EndedAt)
             : New(CardStatusWord.Idle, CardStatusTone.Quiet, $"Idle · last: {LastStep(run)}, {Ended(run)}", run.EndedAt);
     }
