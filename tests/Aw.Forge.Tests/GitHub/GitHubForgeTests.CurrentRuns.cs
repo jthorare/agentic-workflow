@@ -32,13 +32,27 @@ public sealed partial class GitHubForgeTests
     [InlineData("failure", "success", ChecksState.Passing)]
     [InlineData("cancelled", "", ChecksState.Pending)]
     [InlineData("success", "failure", ChecksState.Failing)]
-    [InlineData("failure", "cancelled", ChecksState.Failing)]
     public async Task Of_several_runs_of_one_check_only_the_newest_counts(string older, string newer, ChecksState state)
     {
         var checks = await ChecksOf(HeadWith(SuiteRun(2, 20, newer), SuiteRun(1, 10, older)).On(HttpMethod.Get, "/repos/acme/widgets/actions/runs?head_sha=abc123", HttpStatusCode.OK, SameWorkflow));
 
         Assert.Equal(state, checks.State);
         Assert.Equal(newer.Length == 0 ? "pending" : newer, Assert.Single(checks.Runs!, r => older != "success" || r.Conclusion != "success").Conclusion);
+    }
+
+    [Theory]
+    [InlineData("failure", "cancelled")]
+    [InlineData("failure", "skipped")]
+    [InlineData("failure", "neutral")]
+    [InlineData("timed_out", "skipped")]
+    [InlineData("cancelled", "skipped")]
+    [InlineData("cancelled", "neutral")]
+    public async Task A_newer_run_that_proved_nothing_replaces_no_red_or_cancelled_one(string older, string newer)
+    {
+        var checks = await ChecksOf(HeadWith(SuiteRun(2, 20, newer), SuiteRun(1, 10, older)).On(HttpMethod.Get, "/repos/acme/widgets/actions/runs?head_sha=abc123", HttpStatusCode.OK, SameWorkflow));
+
+        Assert.Equal(ChecksState.Failing, checks.State);
+        Assert.Contains(checks.Runs!, r => r.Conclusion == older);
     }
 
     [Theory]
