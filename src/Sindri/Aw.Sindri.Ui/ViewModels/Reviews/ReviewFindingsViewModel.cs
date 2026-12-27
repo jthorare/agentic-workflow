@@ -32,6 +32,9 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     /// <summary>False while a review is read or runs.</summary>
     public bool CanReview { get; private set => Set(ref field, value); } = true;
 
+    /// <summary>What is on screen is about to change: the view keeps the reader's place.</summary>
+    internal event EventHandler? Drawing;
+
     /// <summary>The read or the run under way, or the last one.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
 
@@ -88,6 +91,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     private void Draw(ReviewRunResult result)
     {
         var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
+        Drawing?.Invoke(this, EventArgs.Empty);
         var unplaced = diff.ShowFindings(current ? result.Findings : []);
         Above = current ? unplaced : result.Findings;
         Status = result.Words(current);

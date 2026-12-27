@@ -67,6 +67,7 @@ internal sealed partial class ReviewFindingsViewModel
         }
 
         Notice = Labels.ReviewCost;
+        Drawing?.Invoke(this, EventArgs.Empty);
         _ = diff.ShowFindings([]);   // only now: a press that just shows the notice leaves the findings on screen
         (_result, Above) = (null, []);
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();

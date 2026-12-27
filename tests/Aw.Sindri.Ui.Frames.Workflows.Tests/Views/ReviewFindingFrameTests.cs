@@ -62,6 +62,32 @@ public sealed class ReviewFindingFrameTests : FrameHost
         Assert.InRange(TopOf(window, line) - before, -1, 1);
     });
 
+    [Fact]
+    public Task Findings_that_arrive_below_a_button_in_view_grow_downward_and_do_not_scroll() => OnUi(async () =>
+    {
+        Server.ReviewPageAnswer = new(System.Net.HttpStatusCode.OK, ReviewPageFixture.BigDiff(1, 200));
+        var (window, shell) = await Connected(width: 1440, height: 700);
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        await Until(window, () => shell.IsReviewPageShown && Visible(window, "ReviewDiffLine"), "the diff never drew");
+        var button = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewThisChange", StringComparison.Ordinal));
+        var scroller = button.FindAncestorOfType<ScrollViewer>()!;
+        double Below(Control control) => control.TranslatePoint(default, window)!.Value.Y - scroller.TranslatePoint(default, window)!.Value.Y;
+        scroller.Offset = new Vector(0, scroller.Offset.Y + Below(button) - 10);
+        await Until(window, () => Math.Abs(Below(button) - 10) < 2, "the page never scrolled");
+        var before = scroller.Offset.Y;
+
+        ReviewFindingsRun.Serve(
+            Server,
+            "succeeded",
+            findings: [.. Enumerable.Range(1, 8).Select(static i => ReviewFindingsRun.Finding(path: null, line: null, "issue", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Listed {i}.")))]);
+        await shell.ReviewPage.Findings.Review(TestContext.Current.CancellationToken);
+        await Until(window, () => window.GetVisualDescendants().OfType<Control>().Any(static c => string.Equals(c.Name, "ReviewFindingAbove", StringComparison.Ordinal)), "the finding was never listed");
+
+        Assert.InRange(scroller.Offset.Y - before, -1, 1);
+        var status = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewRunStatus", StringComparison.Ordinal));
+        Assert.InRange(Below(status), 0, scroller.Viewport.Height);
+    });
+
     private static IEnumerable<Control> Lines(Window window) =>
         window.GetVisualDescendants().OfType<Control>().Where(static c => string.Equals(c.Name, "ReviewDiffLine", StringComparison.Ordinal) && c.IsEffectivelyVisible);
 

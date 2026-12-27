@@ -185,7 +185,7 @@
           <TextBlock x:Name="ReviewDiffCapped" Classes="caption subtle" Text="{Binding CappedText}" TextWrapping="Wrap" IsVisible="{Binding CappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffAutoFolded" Classes="caption subtle" Text="{Binding AutoFoldedText}" TextWrapping="Wrap" IsVisible="{Binding HasAutoFolded}" />
           <!-- The review (#6742): the button, what the run does or said, and the findings the diff has no line for. -->
-          <StackPanel x:Name="ReviewFindings" Spacing="{StaticResource Space.XS}" DataContext="{Binding $parent[UserControl].((rvm:ReviewPageViewModel)DataContext).Findings}" x:DataType="rvm:ReviewFindingsViewModel">
+          <StackPanel x:Name="ReviewFindings" DataContextChanged="OnFindingsContext" Spacing="{StaticResource Space.XS}" DataContext="{Binding $parent[UserControl].((rvm:ReviewPageViewModel)DataContext).Findings}" x:DataType="rvm:ReviewFindingsViewModel">
             <Button x:Name="ReviewThisChange" HorizontalAlignment="Left" Click="OnReviewChange" IsEnabled="{Binding CanReview}" Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ButtonText}" />
             <TextBlock x:Name="ReviewRunNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock x:Name="ReviewRunStatus" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

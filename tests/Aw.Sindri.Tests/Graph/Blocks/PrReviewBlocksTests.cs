@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Testing.Forge;
 
@@ -83,6 +85,66 @@ public sealed class PrReviewBlocksTests
 
         Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
     }
+
+    [Fact]
+    public async Task Comments_that_do_not_fit_are_left_out_from_the_last_finding_on_and_the_result_says_so()
+    {
+        var result = ResultOf(await Report("needsChanges", Full(new string('x', 1000), new string('é', 1000))));
+
+        var findings = result["findings"]!.AsArray();
+        Assert.Equal(("needsChanges", 30, 0), (result["verdict"]!.GetValue<string>(), findings.Count, result["more"]!.GetValue<int>()));
+        Assert.All(findings, static f => Assert.Equal(1000, f!["text"]!.GetValue<string>().Length));
+        var kept = findings.TakeWhile(static f => f!["comment"] is not null).Count();
+        Assert.InRange(kept, 1, 29);
+        Assert.All(findings.Skip(kept), static f => Assert.Null(f!["comment"]));
+        Assert.Equal(30 - kept, result["commentsLeftOut"]!.GetValue<int>());
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
+    }
+
+    [Fact]
+    public async Task Texts_that_need_more_bytes_than_fit_are_shortened_so_that_every_finding_arrives()
+    {
+        var result = ResultOf(await Report("needsChanges", Full(new string('é', 1000), new string('é', 1000))));
+
+        Assert.Equal((30, 0, 30), (result["findings"]!.AsArray().Count, result["more"]!.GetValue<int>(), result["commentsLeftOut"]!.GetValue<int>()));
+        Assert.All(result["findings"]!.AsArray(), static f => Assert.EndsWith("...", f!["text"]!.GetValue<string>(), StringComparison.Ordinal));
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
+    }
+
+    [Fact]
+    public async Task Findings_that_still_do_not_fit_beside_many_unread_files_are_counted_in_more()
+    {
+        var files = new JsonArray([.. Enumerable.Range(0, 200).Select(static i => (JsonNode)string.Create(CultureInfo.InvariantCulture, $"src/{new string('p', 240)}{i}.cs"))]).ToJsonString();
+
+        var result = ResultOf(await Report("needsChanges", Full(new string('é', 1000), "c"), unread: files, files: files));
+
+        var listed = result["findings"]!.AsArray().Count;
+        Assert.InRange(listed, 1, 29);
+        Assert.Equal(("needsChanges", 30 - listed, 200), (result["verdict"]!.GetValue<string>(), result["more"]!.GetValue<int>(), result["unread"]!.AsArray().Count));
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
+    }
+
+    [Fact]
+    public async Task The_named_place_counts_toward_the_cap_and_stays_on_every_finding_that_is_kept()
+    {
+        var named = new string('é', 300);
+        var reported = "[" + string.Join(',', Enumerable.Repeat($$"""{"severity":"issue","path":"{{named}}","line":7,"text":"{{new string('é', 1000)}}"}""", 30)) + "]";
+
+        var result = ResultOf(await Report("needsChanges", reported));
+
+        var findings = result["findings"]!.AsArray();
+        Assert.InRange(findings.Count, 1, 29);
+        Assert.Equal(30 - findings.Count, result["more"]!.GetValue<int>());
+        Assert.All(findings, f => Assert.Equal((named, 7), (f!["namedPath"]!.GetValue<string>(), f["namedLine"]!.GetValue<int>())));
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
+    }
+
+    private static string Full(string text, string comment) =>
+        "[" + string.Join(',', Enumerable.Repeat($$"""{"severity":"issue","text":"{{text}}","comment":"{{comment}}"}""", 30)) + "]";
+
+    // why: what the 64 KB cap counts: the bytes of the run's result as GraphResultOutputs writes it, keyed by the step
+    private static int Stored(JsonObject result) =>
+        Encoding.UTF8.GetByteCount(new JsonObject { ["report"] = new JsonObject { ["result"] = result.DeepClone() } }.ToJsonString());
 
     [Fact]
     public async Task A_pass_on_a_pull_request_that_changes_no_file_is_no_pass()
