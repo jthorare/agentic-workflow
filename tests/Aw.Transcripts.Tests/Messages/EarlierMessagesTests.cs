@@ -217,22 +217,16 @@ public sealed class EarlierMessagesTests : IDisposable
         return read;
     }
 
+    // why: a derived FileStream sends every asynchronous read through this one overload
     private sealed class CountingStream(string path) : FileStream(path, FileMode.Open, FileAccess.Read)
     {
         public long BytesRead { get; private set; }
 
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            var read = await base.ReadAsync(buffer, cancellationToken);
+            var read = await base.ReadAsync(buffer, offset, count, cancellationToken);
             BytesRead += read;
             return read;
         }
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException("read asynchronously, so it is counted");
-
-        public override int Read(Span<byte> buffer) => throw new NotSupportedException("read asynchronously, so it is counted");
     }
 }
