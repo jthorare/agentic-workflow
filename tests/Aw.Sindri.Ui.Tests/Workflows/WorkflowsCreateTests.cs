@@ -83,6 +83,26 @@ public sealed class WorkflowsCreateTests
         Assert.Equal("weekday-check", page.SelectedTemplate);
     }
 
+    [Fact]
+    public async Task A_failed_read_of_an_earlier_open_leaves_no_note_over_the_later_list()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.NotFound, "{}");
+        var gate = _f.Server.WorkflowTemplatesGate = new TaskCompletionSource();
+        var page = await Opened();
+        var earlier = page.TemplatesRead;
+        page.CancelCreate();
+        _f.Server.WorkflowTemplatesGate = null;
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, """{"templates":[],"starters":[{"name":"pr-review","title":"Review of a pull request","description":"Reviews."}]}""");
+        page.OpenCreate();
+        await page.TemplatesRead;
+
+        gate.SetResult();
+        await earlier;
+
+        Assert.Equal(["pr-review"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Empty(page.TemplatesNote);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "{}")]
     [InlineData(HttpStatusCode.OK, """{"templates":[]}""")]
