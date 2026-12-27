@@ -204,7 +204,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     }
 
     /// <summary>Asks the launcher for the session.</summary>
-    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Start(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText, bool ForMessage) next, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -224,7 +224,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     }
 
     // why: in the launcher's turn, so nothing starts between the look at the item's sessions and the request
-    private async ValueTask<Result<Unit>> Ask(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText) next, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Ask(BoardCardId card, LaunchRow last, (LaunchId Id, bool HasText, bool ForMessage) next, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var launch = next.Id;
         var free = await Free(last, next.HasText, cancellationToken).ConfigureAwait(false);
@@ -252,7 +252,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             return known.Error;
         }
 
-        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, CardKnown = known.Value, NoViewer = true };   // the card shows the terminal itself
+        var requested = new ItemOpenRequested(launch, last.Item, LaunchMode.Resume, last.Target, "default") { Resumes = last.Id, Card = card, CardKnown = known.Value, NoViewer = true, ForMessage = next.ForMessage };   // the card shows the terminal itself
         var appended = await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, Key(launch), last.Item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {

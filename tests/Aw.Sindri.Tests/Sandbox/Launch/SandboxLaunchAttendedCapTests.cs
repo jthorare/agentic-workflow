@@ -48,6 +48,16 @@ public sealed class SandboxLaunchAttendedCapTests : IDisposable
     }
 
     [Fact]
+    public async Task A_full_cap_answers_a_person_who_brings_a_step_back_as_it_does_their_own_open()
+    {
+        var launch = Make(static () => Req.WriteScope with { ByPerson = true });
+
+        var result = await launch.Prepare(A.LaunchRequest().Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
+
+        Assert.Contains("Close one, then open again.", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_full_cap_still_tells_a_Step_to_wait()
     {
         var launch = Make(static () => Req.WriteScope);
