@@ -62,7 +62,7 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
     }
 
     // why: no cancellation from here: a caller that hangs up must not turn a merge into an unknown one
-    private async ValueTask<Result<MergeCardResponse>> Merge(CardPull pull, string head, MergeCardResponse done)
+    private async ValueTask<Result<MergeCardResponse>> Merge(CardMergeTarget pull, string head, MergeCardResponse done)
     {
         var live = await profile.Latest(CancellationToken.None).ConfigureAwait(false);
         if (live.IsError)
@@ -80,7 +80,7 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
         {
             PullMergeStatus.Merged => done,
             PullMergeStatus.HeadMoved => Moved(),
-            _ => await After(pull.Link, head, done, SindriErrors.MergeNotReady.With("GitHub refused the merge; nothing was merged (fix: look at the pull request)")).ConfigureAwait(false),
+            PullMergeStatus.Blocked or _ => await After(pull.Link, head, done, SindriErrors.MergeNotReady.With("GitHub refused the merge; nothing was merged (fix: look at the pull request)")).ConfigureAwait(false),
         };
     }
 

@@ -6,21 +6,15 @@ using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>A card's pull request as the forge holds it now, for the merge and for the question before it.</summary>
-/// <param name="Pr">The pull request ('owner/name#42').</param>
-/// <param name="Link">Its link.</param>
-/// <param name="View">What the forge says.</param>
-internal sealed record CardPull(string Pr, string Link, PullView View);
-
 /// <summary>Finds a card's one pull request and says what keeps it from merging.</summary>
 /// <param name="pulls">The forge.</param>
 internal sealed class CardMergeLook(IPullRequests pulls)
 {
     /// <summary>The card's one open pull request; with none open, the one that merged at <paramref name="head"/>.</summary>
-    internal async ValueTask<Result<CardPull>> Find(BoardCardDetail detail, string? head, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardMergeTarget>> Find(BoardCardDetail detail, string? head, CancellationToken cancellationToken)
     {
-        var open = new List<CardPull>();
-        CardPull? merged = null;
+        var open = new List<CardMergeTarget>();
+        CardMergeTarget? merged = null;
         foreach (var pr in MergedCards.Linked(detail.History, detail.Card.PrimaryPr))
         {
             var link = PrWaitBlock.LinkOf(pr);
@@ -32,11 +26,11 @@ internal sealed class CardMergeLook(IPullRequests pulls)
 
             if (read.Value.State == PullState.Open)
             {
-                open.Add(new CardPull(pr, link, read.Value));
+                open.Add(new CardMergeTarget(pr, link, read.Value));
             }
             else if (IsMergedAt(read.Value, head))
             {
-                merged = new CardPull(pr, link, read.Value);
+                merged = new CardMergeTarget(pr, link, read.Value);
             }
         }
 
@@ -76,7 +70,7 @@ internal sealed class CardMergeLook(IPullRequests pulls)
         PullChecksState.Passing => null,
         PullChecksState.Failing => NotReady("A check failed"),
         PullChecksState.Pending => NotReady("Its checks are still running"),
-        _ => NotReady("GitHub reports no checks on this head"),
+        PullChecksState.None or _ => NotReady("GitHub reports no checks on this head"),
     };
 
     private static Error NotReady(string why) => SindriErrors.MergeNotReady.With(why + "; nothing was merged");
