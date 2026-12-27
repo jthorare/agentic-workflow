@@ -71,7 +71,7 @@ public sealed class PhoneTerminalStillTests
     [InlineData(1.5)]
     public Task Why_it_ended_is_read_in_full_over_the_terminal(double text) => OnUi(text, async () =>
     {
-        _ = _terminals.Add(closeCode: 4401);
+        _ = _terminals.Add(closeCode: 4999);
         using var terminal = Terminal();
         _ = terminal.TakeTools();
         var window = Show(terminal.View, 381);
@@ -81,7 +81,7 @@ public sealed class PhoneTerminalStillTests
         var words = window.GetVisualDescendants().OfType<TextBlock>().First(static t => t is { IsEffectivelyVisible: true, Text.Length: > 20 });
         Assert.True(words.TextLayout.Height <= words.Bounds.Height + 0.5 && words.TextLayout.Width <= words.Bounds.Width + 0.5, $"'{words.Text}' is cut");
         Assert.InRange(words.TranslatePoint(new Point(0, words.Bounds.Height), window)!.Value.Y, 0, Screen(window).Bottom);
-        var retry = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.Content is "Retry");
+        var retry = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
         Assert.True(retry.Bounds.Height >= 44);
         window.Close();
     });
@@ -124,7 +124,7 @@ public sealed class PhoneTerminalStillTests
 
     private PhoneTerminal Terminal() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
-    private static Task OnUi(double text, Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalStillTests).Assembly).Dispatch(
+    private static Task<bool> OnUi(double text, Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalStillTests).Assembly).Dispatch(
         async () =>
         {
             PhoneTextScale.Apply(Application.Current!.Resources, text);
