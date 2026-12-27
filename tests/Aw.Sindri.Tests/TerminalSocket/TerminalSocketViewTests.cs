@@ -75,6 +75,28 @@ public sealed class TerminalSocketViewTests
         Assert.Equal((0, 0), (sockets.Active, sockets.Finishing));
     }
 
+    // why: the 1 s cut of the receive runs on the machine's clock, so this test waits past it
+    [Fact]
+    public async Task A_line_is_typed_when_Serve_reads_its_Enter_late_after_the_connection_went()
+    {
+        var (source, release) = Slow();
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var gone = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var channel = new FakeTerminalChannel(Hello, Text("ls"), Enter) { Late = (2, read.Task) };
+        var running = new TerminalSocketSession(source, static t => t == "good-token", _time.Provider)
+            .Run(new(AgentId.From("claude-code"), SessionId.From("live")), channel, gone.Token).AsTask();
+        await source.TextWaiting.WaitAsync(Cancel);
+
+        await gone.CancelAsync();
+        await Task.Delay(TimeSpan.FromSeconds(1.5), TimeProvider.System, Cancel);
+        channel.End();
+        read.SetResult();
+        release.SetResult();
+        await running.WaitAsync(_within, TimeProvider.System, Cancel);
+
+        Assert.Equal(["text:ls", "key:Enter"], source.Sent);
+    }
+
     private static async Task NoneLive(TerminalSocketLimiter sockets)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
