@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
