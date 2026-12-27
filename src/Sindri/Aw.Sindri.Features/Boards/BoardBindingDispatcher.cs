@@ -23,8 +23,11 @@ internal sealed partial class BoardBindingDispatcher(
     IBoardCards cards,
     ICardAutomationGate gate,
     IColumnSkills columns,
-    ICardColumnEntry columnEntries) : IBoardBindingDispatcher
+    ICardColumnEntry columnEntries,
+    ICardRuns? cardRuns = null) : IBoardBindingDispatcher
 {
+    private readonly ICardRuns? _cardRuns = cardRuns;
+
     /// <inheritdoc />
     public async ValueTask<Result<IReadOnlyList<WorkflowRunId>>> DispatchTransition(BoardBindingTransition transition, CancellationToken cancellationToken = default)
     {

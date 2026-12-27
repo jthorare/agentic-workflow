@@ -107,6 +107,35 @@ public sealed class CardStatusReadTests
         }
     }
 
+    // why: a run that waits for its turn has started nothing, so no event tells of it: the card has to read it from the run store
+    private async Task Waits(string id)
+    {
+        var trigger = $$$"""{"kind":"board_binding","payload":{"cardId":"{{{_card.Value}}}"}}""";
+        _ = await _runs.Insert(new WorkflowRun(WorkflowRunId.From(id), _workflow, Revision: 1, trigger, WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, Now, EndedAt: null), Token);
+    }
+
+    [Fact]
+    public async Task A_card_whose_run_waits_for_its_turn_says_so()
+    {
+        await Start();
+        await Waits("build@1:2");
+
+        var status = await OnTheBoard();
+
+        Assert.Equal((CardStatusWord.Waiting, "Waiting for its turn: the workflow is working on another card"), (status!.Word, status.Line));
+        Assert.Equal(status.Line, (await Alone())!.Line);
+    }
+
+    [Fact]
+    public async Task A_working_run_is_shown_before_a_waiting_one()
+    {
+        await Start();
+        await Run(WorkflowRunStatus.Running, "build", NodeRunStatus.Running);
+        await Waits("build@1:2");
+
+        Assert.Equal(CardStatusWord.Running, (await OnTheBoard())!.Word);
+    }
+
     private async Task<CardStatus?> OnTheBoard()
     {
         using var human = _h.Boards.Human();

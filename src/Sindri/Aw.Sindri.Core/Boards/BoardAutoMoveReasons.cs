@@ -54,6 +54,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The column's workflow runs for another card and its spec lets no run wait (issue 6927).</summary>
     public const string WorkflowBusy = "workflow-busy";
 
+    /// <summary>The rule of a waiting card was paused, changed or removed before its turn (issue 6927).</summary>
+    public const string RuleStopped = "rule-stopped";
+
     /// <summary>A column's skill was refused; the decision's detail says why.</summary>
     public const string SkillNotSent = "skill-not-sent";
 

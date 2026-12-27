@@ -22,10 +22,12 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="clock">The clock the run's start time comes from.</param>
 /// <param name="logger">Where a skipped trigger is logged.</param>
 /// <param name="cards">The per-card automation lock (boards spec REQ-9); null starts card-bound runs unchecked (a rig with no boards).</param>
-internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger, ICardAutomationGate? cards = null)
+/// <param name="rules">Says whether a waiting run's column rule still wants it; null asks nobody.</param>
+internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger, ICardAutomationGate? cards = null, IColumnRuleState? rules = null)
     : IGraphRunStarter, IGraphQueueAdvance, IDisposable
 {
     private readonly ICardAutomationGate? _cards = cards;
+    private readonly IColumnRuleState? _rules = rules;
     private readonly IWorkflowRunStore _runs = runs;
     private readonly IGraphRunLauncher _launcher = launcher;
     private readonly GraphMirror _mirror = mirror;

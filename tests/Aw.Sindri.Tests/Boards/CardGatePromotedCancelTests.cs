@@ -106,6 +106,31 @@ public sealed class CardGatePromotedCancelTests
         Assert.Equal(WorkflowRunStatus.Cancelled, (await runs.Get(waiting[0].Id, Token)).Value.Status);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_waiting_run_of_a_paused_rule_is_not_worked(bool paused)
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var card = BoardCardId.From("crd_paused_rule");
+        var trigger = "{\"kind\":\"board_binding\",\"bindingId\":\"bnd_1\",\"event\":\"enter\",\"column\":\"todo\",\"cardId\":\"" + card.Value + "\",\"payload\":{\"cardId\":\"" + card.Value + "\"}}";
+        var queued = QueuedRun(card, harness.Clock.GetUtcNow()) with { Trigger = trigger };
+        _ = (await runs.Insert(queued, Token)).Value;
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, HealthyGate(card, harness.Clock.GetUtcNow()), new Rule(paused));
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(paused ? 0 : 1, launcher.Launched.Count);
+    }
+
+    private sealed class Rule(bool stopped) : IColumnRuleState
+    {
+        public ValueTask<Result<bool>> Refuse(WorkflowRun run, CancellationToken cancellationToken) => ValueTask.FromResult<Result<bool>>(stopped);
+    }
+
     private static WorkflowRun QueuedRun(BoardCardId card, DateTimeOffset startedAt) =>
         new(WorkflowRunId.Of(_slug, 1, 1), _workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, startedAt, EndedAt: null);
 

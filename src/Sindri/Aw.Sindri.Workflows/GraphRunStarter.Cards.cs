@@ -32,7 +32,7 @@ internal sealed partial class GraphRunStarter
         {
             // the outer result is the card's answer, the inner one the launch's
             var waitedIn = BoardRunOrigin.EnteredColumn(run.Trigger);
-            var asked = await WithCard<Result<bool>>(run.Trigger, async (card, ct) =>
+            var asked = await WithCard(run.Trigger, async ValueTask<Result<Result<bool>>> (card, ct) =>
             {
                 if (card is not null && waitedIn is not null && (card.Archived || !string.Equals(card.Column, waitedIn, StringComparison.OrdinalIgnoreCase)))
                 {

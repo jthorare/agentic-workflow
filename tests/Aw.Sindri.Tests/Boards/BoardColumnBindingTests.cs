@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Views;
@@ -332,6 +333,19 @@ public sealed partial class BoardColumnBindingTests
 
         internal InMemoryWorkflowRunStore Runs => Starter.Runs;
 
+        internal FakeCardRuns CardRuns { get; } = new();
+
+        internal ICardRuns? Port { get; private set; }
+
+        // the real starter and card-runs port over one run store, for the tests that go all the way
+        internal void UseRealRuns(IGraphRunStarter real, ICardRuns port)
+        {
+            Starter.Real = real;
+            Port = port;
+            Dispatcher = BuildDispatcher();
+            Outcomes = BuildOutcomes();
+        }
+
         internal BoardRunOutcomes Outcomes { get; private set; }
 
         internal InMemoryWorkflowStore Workflows { get; }
@@ -394,7 +408,7 @@ public sealed partial class BoardColumnBindingTests
         internal RecordingColumnSkills Columns { get; } = new();
 
         private BoardBindingDispatcher BuildDispatcher() =>
-            new(Bindings, Starter, Cards, Gate, Columns, new CardHistoryEntries());
+            new(Bindings, Starter, Cards, Gate, Columns, new CardHistoryEntries(), Port ?? CardRuns);
 
         private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Workflows, Cards, Gate, Dispatcher, new BoardRunPass());
 
@@ -423,8 +437,15 @@ public sealed partial class BoardColumnBindingTests
         // The runs the starter began, each with the trigger the binding wrote: what the outcome step reads (issue 5567).
         internal InMemoryWorkflowRunStore Runs { get; } = runs;
 
+        internal IGraphRunStarter? Real { get; set; }
+
         public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
         {
+            if (Real is not null)
+            {
+                return await Real.Start(request, cancellationToken);
+            }
+
             var runId = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
             if (Busy)
             {

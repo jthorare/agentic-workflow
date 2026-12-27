@@ -92,4 +92,16 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.Equal(started + 1, rig.Starter.Started.Count);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_moved_out_and_back_while_its_run_works_does_not_wait_behind_itself()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        rig.CardRuns.Add((await rig.Runs.Get(run, Token)).Value);
+
+        await HumanMove(rig, card.Id, "To Do");
+        await HumanMove(rig, card.Id, "In Progress");
+
+        _ = Assert.Single(rig.Starter.Started);
+    }
 }
