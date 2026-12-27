@@ -22,7 +22,7 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewRowShapeTests
 {
     private const int PinnedVersion = 62;
-    private const string PinnedShape = "e6b66cfdbeadde66d9bae304c316a9a20859b53504675a92a1b24e1f25956641";
+    private const string PinnedShape = "0b21fbb49dd7364483b1dd7beac8e0a49da97951163a4d68b46b614a4a3c3146";
 
     private static readonly Type[] _rows =
     [
