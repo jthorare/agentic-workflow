@@ -86,7 +86,7 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
             var stream = Open();
             await using (stream.ConfigureAwait(false))
             {
-                return await EarlierMessages.Read(stream, before, most, () => reader.LineReader(file), cancellationToken).ConfigureAwait(false);
+                return await EarlierMessages.Read(new(stream, before, most, () => reader.LineReader(file)), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

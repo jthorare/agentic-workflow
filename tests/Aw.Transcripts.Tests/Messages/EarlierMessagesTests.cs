@@ -181,7 +181,7 @@ public sealed class EarlierMessagesTests : IDisposable
         var last = (await Newest(_roots.Messages())).Messages[^1].Seq;
         await using var stream = new CountingStream(path);
 
-        var read = await EarlierMessages.Read(stream, last, most: 50, static () => Lines(TranscriptProvider.ClaudeCode), Token);
+        var read = await EarlierMessages.Read(new(stream, last, Most: 50, static () => Lines(TranscriptProvider.ClaudeCode)), Token);
 
         Assert.Equal(50, read?.Messages.Count);
         Assert.InRange(stream.BytesRead, 1, 256 * 1024);
@@ -198,7 +198,7 @@ public sealed class EarlierMessagesTests : IDisposable
     private async Task<SessionMessages> Walk(long before, int most, int block, int budget, TranscriptProvider provider = TranscriptProvider.ClaudeCode)
     {
         await using var stream = File.OpenRead(Path.Combine(_roots.Root, provider == TranscriptProvider.Codex ? Codex : Claude));
-        var read = await EarlierMessages.Read(stream, before, most, () => Lines(provider), Token, block, budget);
+        var read = await EarlierMessages.Read(new(stream, before, most, () => Lines(provider), block, budget), Token);
         Assert.NotNull(read);
         return read;
     }

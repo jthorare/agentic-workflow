@@ -8,20 +8,17 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// </summary>
 internal static class EarlierMessages
 {
-    private const int Block = 64 * 1024;
-    private const int Budget = 4 * 1024 * 1024;
+    private const int DefaultBlock = 64 * 1024;
+    private const int DefaultBudget = 4 * 1024 * 1024;
 
     /// <summary>The newest messages that start before a place.</summary>
-    /// <param name="stream">The transcript.</param>
-    /// <param name="before">The place: where a line starts. It is not past the end of the file.</param>
-    /// <param name="most">The most messages to give.</param>
-    /// <param name="lines">Makes the provider's line reader.</param>
+    /// <param name="ask">The transcript, the place and how much to read.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <param name="block">The first window, and what stands before the first message of a full one.</param>
-    /// <param name="budget">The largest window.</param>
     /// <returns>The messages; null when no line starts at the place.</returns>
-    internal static async ValueTask<SessionMessages?> Read(Stream stream, long before, int most, Func<ILineReader> lines, CancellationToken cancellationToken, int block = Block, int budget = Budget)
+    internal static async ValueTask<SessionMessages?> Read(Ask ask, CancellationToken cancellationToken)
     {
+        var (stream, before, most, lines) = (ask.Stream, ask.Before, ask.Most, ask.Lines);
+        var (block, budget) = (ask.Block, ask.Budget);
         if (before == 0)
         {
             return new SessionMessages([], Earlier: false, More: false);
@@ -118,4 +115,12 @@ internal static class EarlierMessages
 
         return lines.Messages();
     }
+
+    /// <param name="Stream">The transcript.</param>
+    /// <param name="Before">The place: where a line starts. It is not past the end of the file.</param>
+    /// <param name="Most">The most messages to give.</param>
+    /// <param name="Lines">Makes the provider's line reader.</param>
+    /// <param name="Block">The first window, and what stands before the first message of a full one.</param>
+    /// <param name="Budget">The largest window.</param>
+    internal sealed record Ask(Stream Stream, long Before, int Most, Func<ILineReader> Lines, int Block = DefaultBlock, int Budget = DefaultBudget);
 }
