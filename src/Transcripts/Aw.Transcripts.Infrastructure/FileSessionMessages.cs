@@ -21,7 +21,15 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
     private (string Session, DateTimeOffset At)? _missed;
     private (string Session, FollowedFile File)? _followed;
 
-    public async ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken)
+    public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
+        Following(agentSession, file => ValueTask.FromResult<SessionMessages?>(file.Page(after, most)), cancellationToken);
+
+    public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) =>
+        Following(agentSession, file => file.PageBefore(before, most, cancellationToken), cancellationToken);
+
+    public void Dispose() => _oneAtATime.Dispose();
+
+    private async ValueTask<SessionMessages?> Following(string agentSession, Func<FollowedFile, ValueTask<SessionMessages?>> page, CancellationToken cancellationToken)
     {
         await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -33,7 +41,7 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
 
             if (await file.Follow(cancellationToken).ConfigureAwait(false))
             {
-                return file.Page(after, most);
+                return await page(file).ConfigureAwait(false);
             }
 
             // the file went away or can't be read: the next call searches again
@@ -45,10 +53,6 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
             _ = _oneAtATime.Release();
         }
     }
-
-    public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-    public void Dispose() => _oneAtATime.Dispose();
 
     private FollowedFile? Followed(string agentSession)
     {

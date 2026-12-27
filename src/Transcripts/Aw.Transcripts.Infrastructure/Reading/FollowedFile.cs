@@ -1,6 +1,4 @@
-using System.Text;
 using Aw.Transcripts.Core.Messages;
-using Aw.Transcripts.Core.Turns;
 using Aw.Transcripts.Infrastructure.Files;
 
 namespace Aw.Transcripts.Infrastructure.Reading;
@@ -16,11 +14,7 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
     private const int Tail = 4 * 1024 * 1024;
     private const int MostHeld = 16 * 1024 * 1024;
 
-    private ParsedFile _parsed = new();
-    private ILineReader _lines = reader.LineReader(file);
-
-    // The start of the line each entry first came from. why: Codex replaces an entry when its second record comes, and the message keeps its position
-    private List<long> _starts = [];
+    private MessageLines _lines = new(reader.LineReader(file));
     private long _first;
     private long _next;
     private bool _begun;
@@ -32,7 +26,7 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
     {
         try
         {
-            var stream = new FileStream(file.Path, new FileStreamOptions { Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.Asynchronous });
+            var stream = Open();
             await using (stream.ConfigureAwait(false))
             {
                 var length = stream.Length;
@@ -64,10 +58,7 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
     /// <returns>The messages.</returns>
     public SessionMessages Page(long? after, int most)
     {
-        var all = _parsed.Entries.Zip(_starts)
-            .Where(static e => e.First is { Kind: EntryKind.Human or EntryKind.Assistant, Text.Length: > 0 })
-            .Select(static e => new SessionMessage(e.Second, e.First.Kind == EntryKind.Human, e.First.At, e.First.Text))
-            .ToList();
+        var all = _lines.Messages();
         if (after is not { } position || position < _first)
         {
             return new SessionMessages([.. all.TakeLast(most)], Earlier: _first > 0 || all.Count > most, More: false);
@@ -77,7 +68,36 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
         return new SessionMessages([.. newer.Take(most)], Earlier: false, More: newer.Count > most);
     }
 
-    private void StartOver(long at) => (_parsed, _lines, _starts, _first, _next, _begun) = (new ParsedFile(), reader.LineReader(file), [], at, at, true);
+    /// <summary>The newest messages before a place; call <see cref="Follow"/> first, which also sees a file that was replaced.</summary>
+    /// <param name="before">The place.</param>
+    /// <param name="most">The most messages to give.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The messages; null when no whole line starts there or the file can't be read.</returns>
+    public async ValueTask<SessionMessages?> PageBefore(long before, int most, CancellationToken cancellationToken)
+    {
+        // why: the place comes from outside, so only one inside the whole lines of this file is read
+        if (before < 0 || before >= _next)
+        {
+            return null;
+        }
+
+        try
+        {
+            var stream = Open();
+            await using (stream.ConfigureAwait(false))
+            {
+                return await EarlierMessages.Read(stream, before, most, () => reader.LineReader(file), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private FileStream Open() => new(file.Path, new FileStreamOptions { Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.Asynchronous });
+
+    private void StartOver(long at) => (_lines, _first, _next, _begun) = (new MessageLines(reader.LineReader(file)), at, at, true);
 
     private void Take(ReadOnlySpan<byte> added)
     {
@@ -88,27 +108,12 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
         {
             if (!inside)
             {
-                Line(Encoding.UTF8.GetString(added[..end]));
+                _lines.Add(added[..end], _next);
             }
 
             inside = false;
             _next += end + 1;
             added = added[(end + 1)..];
-        }
-    }
-
-    private void Line(string line)
-    {
-        if (string.IsNullOrWhiteSpace(line))
-        {
-            return;
-        }
-
-        // the number is only a label here: a message is known by where its line starts
-        TranscriptFileReader.ReadLine(_lines, _starts.Count + 1, line, _parsed);
-        while (_starts.Count < _parsed.Entries.Count)
-        {
-            _starts.Add(_next);
         }
     }
 }

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
@@ -20,17 +21,51 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
             return refused;
         }
 
+        if (request is { Before: not null } and ({ After: not null } or { Conversation: null }))
+        {
+            return SindriErrors.InvalidInput.With("'before' needs 'conversation' and comes without 'after'");
+        }
+
         if (await seats.Now(cancellationToken).ConfigureAwait(false) is not { } seat)
         {
+            if (request.Before is not null)
+            {
+                return SindriErrors.MateChatUnavailable.With("there is no conversation to read older messages of");
+            }
+
             return new GetMateMessagesResponse(Conversation: null, Doing(SessionState.Unknown), [], Earlier: false, More: false, Continues: false);
         }
 
         // why: a place belongs to one transcript file; in another one it would hide messages
         var continues = MateConversation.SameTranscript(request.Conversation, seat.Conversation);
         var after = continues ? request.After : null;
-        var part = await transcript.Read(seat.Session.Ref.Id.Value, after, Most, cancellationToken).ConfigureAwait(false) ?? new MateTranscript([], Earlier: false, More: false);
+        var session = seat.Session.Ref.Id.Value;
+        MateTranscript part;
+        if (request.Before is { } before)
+        {
+            // why: never the newest messages in place of older ones, so a place that can't be used is refused
+            if (!continues)
+            {
+                return SindriErrors.MateConversationChanged.With("ask again without 'before'");
+            }
+
+            if (await transcript.ReadBefore(session, before, Most, cancellationToken).ConfigureAwait(false) is not { } older)
+            {
+                return SindriErrors.MatePlaceRefused.With("ask again without 'before'");
+            }
+
+            part = older;
+        }
+        else
+        {
+            part = await transcript.Read(session, after, Most, cancellationToken).ConfigureAwait(false) ?? new MateTranscript([], Earlier: false, More: false);
+        }
+
         return new GetMateMessagesResponse(seat.Conversation, Doing(seat.Session.State),
-            [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)], part.Earlier, part.More, continues);
+            [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)], part.Earlier, part.More, continues)
+        {
+            Before = part.Before,
+        };
     }
 
     // why: a question stands at the end, so a longer text loses its start
