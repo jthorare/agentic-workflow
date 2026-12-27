@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -30,40 +29,24 @@ internal static partial class Labels
         _ => "The review failed: " + (error ?? "no reason was given"),
     };
 
-    /// <summary>The verdict, the number of findings, and what was not read.</summary>
-    internal static string ReviewRunDone(ReviewRunResult result, bool current)
-    {
-        var count = result.Findings.Count;
-        var parts = new List<string>
-        {
-            current ? Verdict(result) : $"Made for {result.Head[..Math.Min(7, result.Head.Length)]}; the pull request has newer commits.",
-            Count(count, partly: result.More > 0 || result.Unread.Count > 0),
-        };
-        if (result.More > 0)
-        {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{result.More} more are not shown."));
-        }
-
-        if (result.Unread.Count > 0)
-        {
-            parts.Add("Files not read: " + string.Join(", ", result.Unread) + ".");
-        }
-
-        return string.Join(' ', parts);
-    }
+    internal static string ReviewMadeFor(string head) => $"Made for {head[..Math.Min(7, head.Length)]}; the pull request has newer commits.";
 
     // why: with files left out, no finding says nothing about them
-    private static string Count(int count, bool partly) => count switch
+    internal static string ReviewCount(int count, bool partly) => count switch
     {
         0 when partly => "No finding in what was read.",
         1 => "1 finding.",
         _ => string.Create(CultureInfo.InvariantCulture, $"{count} findings."),
     };
 
-    private static string Verdict(ReviewRunResult result) => result.Verdict switch
+    internal static string ReviewMore(int more) => string.Create(CultureInfo.InvariantCulture, $"{more} more are not shown.");
+
+    internal static string ReviewUnread(IEnumerable<string> files) => "Files not read: " + string.Join(", ", files) + ".";
+
+    internal static string ReviewVerdict(string verdict, string? reason) => verdict switch
     {
         "pass" => "Verdict: pass.",
         "needsChanges" => "Verdict: needs changes.",
-        _ => "Verdict: could not tell" + (result.Reason is { } why ? ": " + why + "." : "."),
+        _ => "Verdict: could not tell" + (reason is { } why ? ": " + why + "." : "."),
     };
 }

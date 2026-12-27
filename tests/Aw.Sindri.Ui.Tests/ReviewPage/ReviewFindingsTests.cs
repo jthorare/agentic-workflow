@@ -29,7 +29,9 @@ public sealed class ReviewFindingsTests
     [Fact]
     public async Task A_finding_on_a_changed_line_is_the_row_after_that_line()
     {
-        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "blocking", "Loses data."));
+        var finding = ReviewFindingsRun.Finding(File, 12, "blocking", "Loses data.");
+        finding["comment"] = "A field this page does not read.";
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
 
         var page = await Opened();
 

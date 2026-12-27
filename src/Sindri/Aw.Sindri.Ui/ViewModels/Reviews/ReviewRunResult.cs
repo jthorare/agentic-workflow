@@ -13,6 +13,27 @@ internal sealed record ReviewRunResult(string Head, bool Moved, string Verdict, 
             ? Of(result)
             : null;
 
+    /// <summary>The verdict, the number of findings, and what was not read.</summary>
+    internal string Words(bool current)
+    {
+        var parts = new List<string>
+        {
+            current ? Labels.ReviewVerdict(Verdict, Reason) : Labels.ReviewMadeFor(Head),
+            Labels.ReviewCount(Findings.Count, partly: More > 0 || Unread.Count > 0),
+        };
+        if (More > 0)
+        {
+            parts.Add(Labels.ReviewMore(More));
+        }
+
+        if (Unread.Count > 0)
+        {
+            parts.Add(Labels.ReviewUnread(Unread));
+        }
+
+        return string.Join(' ', parts);
+    }
+
     /// <summary>The pull request a run was started for; null when its trigger names none.</summary>
     internal static string? PullOf(WorkflowRunView run) =>
         run.Trigger is { ValueKind: JsonValueKind.Object } trigger && trigger.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.Object

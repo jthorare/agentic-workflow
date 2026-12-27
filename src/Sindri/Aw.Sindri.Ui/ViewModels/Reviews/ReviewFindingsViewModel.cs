@@ -90,7 +90,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
         var unplaced = diff.ShowFindings(current ? result.Findings : []);
         Above = current ? unplaced : result.Findings;
-        Status = Labels.ReviewRunDone(result, current);
+        Status = result.Words(current);
     }
 
     private void Apply(WorkflowRunView run)
