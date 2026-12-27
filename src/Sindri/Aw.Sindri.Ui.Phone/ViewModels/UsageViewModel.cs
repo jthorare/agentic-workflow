@@ -13,7 +13,6 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private const string Kind = "agent-limited";
     private const string Source = "home-lanes";
     private const string CantSee = "Sindri can't see which agents are stopped on this computer";
-    private const string KeptRows = "Sindri found no agent team on this computer, so these may be old.";
     private const int MaxPages = 5;
 
     private readonly ISindriApi _api;
@@ -114,9 +113,10 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
         Stops = stops;
-        // why: Sindri keeps the rows of a team it no longer finds, and no headline may say "none" over them
-        var kept = Is(lanes, "not-set-up") && stops.Count > 0;
-        Old = kept ? KeptRows : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
+        // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
+        var current = Is(lanes, "ok") || Is(lanes, "stale");
+        var kept = !current && stops.Count > 0;
+        Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         (Unseen, UnseenNext) = kept ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
@@ -134,6 +134,13 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         "unavailable" => (WithReason(CantSee, lanes.Reason), "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
         null => (CantSee, "The Sindri on it doesn't send this. Updating Sindri there may add it."),
         _ => (WithReason("No word on stopped agents", lanes.Reason), "Sindri sent a state this app doesn't know. A newer app may say more."),
+    };
+
+    private static string Kept(HomeSourceHealthView? lanes) => lanes?.State switch
+    {
+        "not-set-up" => "Sindri found no agent team on this computer, so these may be old.",
+        "unavailable" => WithReason("Sindri has no fresh read of the agents, so these may be old", lanes.Reason),
+        _ => "Sindri doesn't say when these were read, so they may be old.",
     };
 
     private static string WithReason(string words, string? reason) => reason is null ? words : words + ": " + reason;

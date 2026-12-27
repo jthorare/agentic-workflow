@@ -96,6 +96,24 @@ public sealed class UsageFlowTests : IDisposable
         Assert.False(_tab.IsEmpty);
     }
 
+    [Theory]
+    [InlineData(
+        """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"not read yet since Sindri started"}""",
+        "Sindri has no fresh read of the agents, so these may be old: not read yet since Sindri started")]
+    [InlineData(
+        """{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""",
+        "Sindri doesn't say when these were read, so they may be old.")]
+    public async Task Rows_without_a_current_read_are_said_to_be_old_under_no_headline(string source, string said)
+    {
+        HomeFrom(source, Row("lane:limited:api", "agent-limited", "api: stopped"));
+
+        await _tab.Load();
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.Equal((null, null, said), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
+        Assert.False(_tab.IsEmpty);
+    }
+
     [Fact]
     public async Task A_stale_read_keeps_its_rows_and_says_from_when_they_are()
     {
