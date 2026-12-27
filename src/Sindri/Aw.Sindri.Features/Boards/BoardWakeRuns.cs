@@ -25,9 +25,10 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     /// <summary>Reads the runs.</summary>
     /// <param name="ask">The pull request and the run that asks.</param>
     /// <param name="card">The pull request's card.</param>
+    /// <param name="aside">The card waits for the base branch and this is a conflict: a newer run that only waits is not waited for.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>Why nobody is woken now, or null; and whether the card has an open run.</returns>
-    internal async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> Read(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> Read(BoardWakeAsk ask, BoardCardId card, bool aside, CancellationToken cancellationToken)
     {
         var self = await runs.Get(ask.Run, cancellationToken).ConfigureAwait(false);
         if (self.IsError)
@@ -49,7 +50,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         }
 
         var others = open.Value.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal)).ToList();
-        var working = await SamePull(ask, self.Value, others.FindAll(r => IsAbout(r, ask)), cancellationToken).ConfigureAwait(false);
+        var working = await SamePull(ask, (self.Value, aside), others.FindAll(r => IsAbout(r, ask)), cancellationToken).ConfigureAwait(false);
         if (working.IsError || working.Value is not null)
         {
             return working.IsError ? working.Error : (working.Value, false);
@@ -60,8 +61,9 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
 
     // The other open runs an event of the pull request started.
     // why: two runs of this workflow that both ask see each other. The older one gives way and ends, and the newer one waits for that, so exactly one of them wakes somebody, for the newest commit
-    private async ValueTask<Result<BoardWakeBusy?>> SamePull(BoardWakeAsk ask, WorkflowRun self, List<WorkflowRun> about, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardWakeBusy?>> SamePull(BoardWakeAsk ask, (WorkflowRun Run, bool Aside) asking, List<WorkflowRun> about, CancellationToken cancellationToken)
     {
+        var self = asking.Run;
         var same = about.FindAll(r => r.WorkflowId == self.WorkflowId);
         foreach (var run in same)
         {
@@ -77,15 +79,16 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return new BoardWakeBusy($"the newer run {newer.Id.Value} asks for this pull request", AskAgain: false);
         }
 
-        return await Ahead(self, about, cancellationToken).ConfigureAwait(false);
+        return await Ahead(asking, about, cancellationToken).ConfigureAwait(false);
     }
 
     // why: two workflows use the block for one pull request (red checks and a conflict), and each would wait for the other for ever. The older run goes first and the newer one asks again after it
-    private async ValueTask<Result<BoardWakeBusy?>> Ahead(WorkflowRun self, List<WorkflowRun> about, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardWakeBusy?>> Ahead((WorkflowRun Run, bool Aside) asking, List<WorkflowRun> about, CancellationToken cancellationToken)
     {
+        var self = asking.Run;
         foreach (var run in about)
         {
-            var behind = run.WorkflowId == self.WorkflowId ? Results.Success(value: false) : await Behind(run, self, cancellationToken).ConfigureAwait(false);
+            var behind = run.WorkflowId == self.WorkflowId ? Results.Success(value: false) : await Behind(run, asking, cancellationToken).ConfigureAwait(false);
             if (behind.IsError)
             {
                 return behind.Error;
@@ -101,9 +104,9 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     }
 
     // true for a newer run of another workflow that uses the block and has woken nobody yet: it waits for this one
-    private async ValueTask<Result<bool>> Behind(WorkflowRun run, WorkflowRun self, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Behind(WorkflowRun run, (WorkflowRun Run, bool Aside) asking, CancellationToken cancellationToken)
     {
-        if (!IsNewer(run, self))
+        if (!asking.Aside && !IsNewer(run, asking.Run))
         {
             return false;
         }
