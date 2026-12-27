@@ -66,6 +66,34 @@ public sealed class AgentLaunchSeatTests
     }
 
     [Fact]
+    public async Task A_full_session_cap_is_still_asked_about_only_when_a_slot_is_due()
+    {
+        _ = await _slice.HoldLease();
+        var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
+        var options = new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SlotRetry = TimeSpan.FromHours(1), SlotSlice = TimeSpan.FromHours(3), SeatRetry = TimeSpan.FromMilliseconds(1) };
+        var launcher = new FakeLauncher();
+        launcher.FailNextWith(SindriErrors.LaunchSessionWait.With("the session cap is full"));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromMilliseconds(500));
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new AgentLaunchWaiting(launcher, options, recorder).Launch(Request(), limit.Token));
+    }
+
+    [Fact]
+    public async Task A_card_wait_lasts_the_whole_slice_however_often_it_asks()
+    {
+        _ = await _slice.HoldLease();
+        var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
+        var options = new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SlotRetry = TimeSpan.FromHours(1), SlotSlice = TimeSpan.FromMilliseconds(5), SeatRetry = TimeSpan.FromMilliseconds(1) };
+        var claims = 0;
+        var seat = new Taken { Claimed = () => claims++ };
+
+        _ = await new AgentLaunchWaiting(new Never(), options, recorder, seat).Launch(Request(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(6, claims);
+    }
+
+    [Fact]
     public async Task A_wait_that_is_cancelled_gives_the_seat_and_the_reason_up()
     {
         _ = await _slice.HoldLease();

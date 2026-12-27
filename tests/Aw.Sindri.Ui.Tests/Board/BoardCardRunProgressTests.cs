@@ -99,6 +99,8 @@ public sealed class BoardCardRunProgressTests
 
         Assert.Equal((false, true, $"⏳ {reason} · 12m"), (card.IsRunChipStale, card.ShowsRunChip, card.LatestRunText));
         Assert.Contains($"{reason} 12m", card.LatestRunTooltip, StringComparison.Ordinal);
+        var said = BoardSamples.Card("crd_line", "In Progress", "Waits") with { LatestRun = waiting, Status = new CardStatusView("waiting", "quiet", reason, Since: null, NeedsYou: false) };
+        Assert.False(new BoardCardViewModel(said, ports).ShowsRunChip);   // the line says it: once is enough
     }
 
     [Fact]

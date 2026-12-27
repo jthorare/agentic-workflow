@@ -27,7 +27,7 @@ internal sealed partial class BoardCardViewModel
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
     private bool IsActivityStale =>
-        IsRunRunning && !IsRunWaiting && _latestRun?.LockWait is null   // a queued run's wait file is its sign of life
+        IsRunRunning && !IsRunWaiting && _latestRun?.LockWait is null && _latestRun?.SeatWait is null   // a queued run's wait file is its sign of life, and a waiting step says why
         && BoardRunFormatting.ActivityAge(_latestRun, RunClockNow) is { } age
         && age >= BoardRunFormatting.StaleThreshold(_latestRun);
 
@@ -35,7 +35,10 @@ internal sealed partial class BoardCardViewModel
     public bool HasLatestRun => _latestRun is not null;
 
     /// <summary>The card's long run chip: only for what the served line can't say, a quiet agent or a queued test lock.</summary>
-    public bool ShowsRunChip => HasLatestRun && (!HasServedStatus || IsRunChipStale || _latestRun?.LockWait is not null || LineLeavesTheRunOut);
+    public bool ShowsRunChip => HasLatestRun && (!HasServedStatus || IsRunChipStale || _latestRun?.LockWait is not null || LineLeavesTheRunOut || ChipAloneSaysTheWait);
+
+    // the line says what the step waits for while nobody works; else the chip does
+    private bool ChipAloneSaysTheWait => _latestRun?.SeatWait is { } wait && !CardLine.Contains(BoardText.Clean(wait.Reason), StringComparison.Ordinal);
 
     /// <summary>True when the card's latest workflow run is currently queued or running.</summary>
     private bool IsRunRunning => _latestRun is not null
@@ -46,6 +49,9 @@ internal sealed partial class BoardCardViewModel
     private bool IsRunWaiting => _latestRun is not null
         && (string.Equals(_latestRun.Status, "waiting", StringComparison.OrdinalIgnoreCase)
             || (IsRunRunning && DecisionIds.Count > 0));
+
+    /// <summary>True while a step of the run waits for the card's agent: only a read of the board says that it is over.</summary>
+    internal bool HasSeatWait => _latestRun?.SeatWait is not null;
 
     /// <summary>True when the card's latest workflow run failed.</summary>
     private bool IsRunFailed => _latestRun is not null

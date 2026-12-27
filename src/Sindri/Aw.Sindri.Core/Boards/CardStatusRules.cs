@@ -33,7 +33,7 @@ public static class CardStatusRules
 
         if (facts.AtWork || Works(live))
         {
-            return Running(facts, live);
+            return Running(facts, live?.SeatWait is null ? live : null);   // why: the line is the agent's, not the step that waits for it
         }
 
         return live is null ? Resting(facts) : Waiting(live);
@@ -42,7 +42,7 @@ public static class CardStatusRules
     private static BoardCardRunSummary? Live(BoardCardRunSummary? run) => run is not null && RunWords.IsActive(run.Status) ? run : null;
 
     // running, at a step that does something; a queued run has not started
-    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && Is(live, WorkflowRunStatus.Running);
+    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false, SeatWait: null } && Is(live, WorkflowRunStatus.Running);
 
     private static DateTimeOffset? Began(BoardCardRunSummary live) =>
         live.CurrentStepStartedAt ?? (live.StartedAt == default ? null : live.StartedAt);
@@ -58,6 +58,11 @@ public static class CardStatusRules
     private static CardStatus Waiting(BoardCardRunSummary live)
     {
         var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Is(live, WorkflowRunStatus.Queued) ? null : Began(live));
+        if (live.SeatWait is { } wait)
+        {
+            return at with { Line = Line(wait.Reason), Since = wait.Since };
+        }
+
         return at.Stage is { } stage ? at with { Line = Line($"Waiting · {stage}") } : at;
     }
 
