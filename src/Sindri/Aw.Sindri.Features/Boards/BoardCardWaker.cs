@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Decides who works on a red pull request (issue 5979), under the lock of its card (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. A pull request without a card,
-/// a hands-off card and a card off its board wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's own agent gets the message (<see cref="BoardWakeMessenger"/>).
+/// a hands-off card, a card off its board and a card in its board's last column wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's own agent gets the message (<see cref="BoardWakeMessenger"/>).
 /// Only a card with no open run and no agent to go on gets a new one. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
@@ -74,6 +74,18 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
 
     private async ValueTask<Result<BoardWoken>> Held(BoardWakeAsk ask, BoardCardRow card, CancellationToken cancellationToken)
     {
+        // why: finished work stays finished: only a person writes to the agent of a card in the last column
+        var last = await lookup.LastColumn(card, cancellationToken).ConfigureAwait(false);
+        if (last.IsError)
+        {
+            return last.Error;
+        }
+
+        if (string.Equals(card.Column, last.Value, StringComparison.Ordinal))
+        {
+            return new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card is in the last column");
+        }
+
         var read = await runs.Read(ask, card.Id, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {

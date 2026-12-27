@@ -27,9 +27,10 @@ The step leaves by one branch. A branch with no edge ends the run as succeeded.
 The step takes `skip` in these cases:
 
 - No card holds the pull request as its primary pull request. A person's own pull request never starts an agent.
-- The card is hands-off, archived or removed from its board.
+- The card is hands-off, archived or removed from its board, or it is in the board's last column.
 - The pull request closed or merged, its head moved to another commit, or its checks pass now.
-- A run of the card is at a `pr-champion` step or a `pr_wait` step, so it works on the checks already.
+- A run of the card is at a `pr-champion` step, so it works on the pull request already.
+- A run of the card is at a `pr_wait` step, and the checks are red. That run works on them already.
 - An open run of this workflow already woke an agent for the pull request.
 - A newer run of this workflow asks for the same pull request.
 - An earlier run of this workflow took `start` or `told` for the same commit.
@@ -41,10 +42,11 @@ The line goes to the run's own agent while it is live. Only when no run's agent 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.
 
 - A run of the card is at a `review` or `root-cause` step. That agent only reads the code, so the step does not tell it to push.
+- A conflict while a run of the card is at a `pr_wait` step. That wait doesn't end on a conflict.
 - A run of the card is between two agents, or it waits for your answer and no agent runs. The line is kept.
 - The card's agent is not proven gone, or another session works on the card's item. The line is kept.
 - The card's agent runs and takes no line now. The line is kept.
-- Another open run started from an event of the same pull request.
+- Another open run started from an event of the same pull request. Of two workflows that use this step, the older run goes first.
 
 ## One message per commit
 
