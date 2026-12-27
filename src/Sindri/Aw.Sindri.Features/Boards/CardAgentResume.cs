@@ -96,20 +96,6 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         }
     }
 
-    /// <summary>
-    /// The launch of the card's linked conversations that a resume would be about: a step's agent that is not proven gone, else the newest of the card's
-    /// own, else the newest. A step's agent is not the card's own: once it is gone, the card's own conversation goes on (issue 6086).
-    /// </summary>
-    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, HashSet<string> links, CardAgentProof proof)
-    {
-        var started = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
-        return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
-    }
-
-    /// <summary>The linked sessions that no launch names.</summary>
-    internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
-        links.Where(id => !launches.Any(l => CardSessionLinks.Names(l, [id])));
-
     // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
     private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
     {
@@ -284,19 +270,6 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     }
 
     private static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
-
-    /// <summary>The card's last agent: not proven gone, gone and able to go on, or null when it can't.</summary>
-    internal static CardConversation? Proven(LaunchRow last, CardAgentProof proof)
-    {
-        if (!proof.Revivable(last))
-        {
-            return new CardConversation(last.Id.Value, Gone: null);
-        }
-
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
-            ? null
-            : new CardConversation(last.Id.Value, last);
-    }
 
     /// <summary>The id of the launch that continues <paramref name="from"/> on this attempt.</summary>
     internal static LaunchId Id(LaunchId from, int attempt) =>
