@@ -17,6 +17,8 @@ internal static partial class MateChatWords
     internal const string NewConversation = "New conversation";
     internal const string Older = "Older messages are in the terminal";
     internal const string LeftOut = "Some messages are left out";
+    internal const string LoadingOlder = "Loading older messages…";
+    internal const string OlderFailed = "Couldn't load older messages. Scroll up to try again.";
     internal const string TapAgain = "The Mate has a new conversation. Tap Send again to send this to it.";
     internal const string NotSent = "Not sent: ";
     internal const string Waiting = "Waiting for the Mate's chat…";
