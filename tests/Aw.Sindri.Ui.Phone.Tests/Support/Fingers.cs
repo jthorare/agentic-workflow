@@ -2,40 +2,39 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
+using Aw.Kernel.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Support;
 
 /// <summary>
-/// What a test's finger needs around it. A touch lands on the last frame drawn, and a scroller keeps coasting on the real clock after a
-/// finger lifts: a test that touches again at once lands where something was, not where it is (#6799).
+/// What a test's finger needs around it. A touch lands on the last frame drawn, and a scroller coasts on the real clock after a finger
+/// that lifts while moving: a test that touches again at once lands where something was, not where it is (#6799).
 /// </summary>
 internal static class Fingers
 {
-    /// <summary>Drags from <paramref name="from"/> by <paramref name="by"/> and returns when <paramref name="scroller"/> is at rest and drawn there.</summary>
-    internal static async Task Swipe(Window window, ScrollViewer scroller, Point from, Vector by)
+    // why: a scroller takes the finger to have stopped when its last move is more than 40 ms old at the lift, so a longer hold only makes that surer
+    private static readonly TimeSpan _still = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>Drags from <paramref name="from"/> by <paramref name="by"/>, holds still, lifts: the speed at the lift is zero and nothing coasts.</summary>
+    internal static void Swipe(Window window, Point from, Vector by)
     {
-        var (coasting, ended) = (false, false);
-        scroller.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
-        scroller.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => ended = true, handledEventsToo: true);
+        var coasted = false;
+        void Coasting(object? sender, RoutedEventArgs e) => coasted = true;
+        window.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting, handledEventsToo: true);
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 20; step++)
         {
             window.TouchMove(finger, from + (by * (step / 20d)));
         }
 
+        // why: headless stamps each move with its own real clock, and a stall between two moves can turn the coast backwards (#6860)
+        RealTime.Sleep(_still);
         window.TouchEnd(finger, from + by);
-        Dispatcher.UIThread.RunJobs();
-        // why: the coast is the control's own, on its own stopwatch: the test waits for it to say it ended. The count only ends a hang
-        for (var frame = 0; coasting && !ended && frame < 5000; frame++)
-        {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(!coasting || ended, "the scroller never came to rest");
+        window.RemoveHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting);
+        Assert.False(coasted, "the scroller coasted after a finger that held still");
         Draw(window);
     }
 

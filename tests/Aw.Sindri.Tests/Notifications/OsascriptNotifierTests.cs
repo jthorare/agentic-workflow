@@ -52,14 +52,7 @@ public sealed class OsascriptNotifierTests : IDisposable
 
     private string Script => Path.Combine(_dir, "terminal-notifier");
 
-    private void Ends(int code)
-    {
-        File.WriteAllText(Script, string.Create(CultureInfo.InvariantCulture, $"#!/bin/sh\nexit {code}\n"));
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(Script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-    }
+    private void Ends(int code) => _ = ExecutableScript.Write(Script, string.Create(CultureInfo.InvariantCulture, $"exit {code}\n"));
 
     private sealed class Warnings : ILogger<OsascriptNotifier>
     {

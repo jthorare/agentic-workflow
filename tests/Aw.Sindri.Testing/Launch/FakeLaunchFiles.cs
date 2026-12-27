@@ -34,6 +34,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _homes = [];
     private readonly HashSet<LaunchId> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
+    private Tuple<DateTimeOffset, Action>? _afterTurnRead;
 
     /// <summary>The lines Sindri said it types by itself, in order.</summary>
     public IList<(LaunchId Launch, string Line)> SindriLines { get; } = [];
@@ -183,8 +184,22 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <inheritdoc/>
     public DateTimeOffset? PromptedAt(LaunchId launch) => _prompts.TryGetValue(launch, out var at) ? at : null;
 
+    /// <summary>Runs <paramref name="step"/> once, right after a read has seen a turn end at <paramref name="turn"/> and before its caller has the answer: what a hook does between two reads.</summary>
+    /// <param name="turn">The turn end that the read must see.</param>
+    /// <param name="step">What happens then.</param>
+    public void OnceAfterTurnRead(DateTimeOffset turn, Action step) => Volatile.Write(ref _afterTurnRead, Tuple.Create(turn, step));
+
     /// <inheritdoc/>
-    public DateTimeOffset? TurnEndedAt(LaunchId launch) => _turns.TryGetValue(launch, out var at) ? at : null;
+    public DateTimeOffset? TurnEndedAt(LaunchId launch)
+    {
+        DateTimeOffset? read = _turns.TryGetValue(launch, out var at) ? at : null;
+        if (Volatile.Read(ref _afterTurnRead) is { } next && next.Item1 == read && ReferenceEquals(Interlocked.CompareExchange(ref _afterTurnRead, value: null, next), next))
+        {
+            next.Item2();
+        }
+
+        return read;
+    }
 
     /// <inheritdoc/>
     public DateTimeOffset? TurnFailedAt(LaunchId launch) => _failed.TryGetValue(launch, out var at) ? at : null;
