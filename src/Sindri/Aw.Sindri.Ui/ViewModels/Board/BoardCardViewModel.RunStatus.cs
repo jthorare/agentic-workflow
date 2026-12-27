@@ -135,6 +135,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when Auto-move left the card and says why.</summary>
     public bool HasAutoMoveNote => AutoMoveNote.Length > 0;
 
+    /// <summary>True when the note asks for the person, and so draws in the attention colour.</summary>
+    public bool AutoMoveWaits => HasAutoMoveNote;
+
     /// <summary>Cleaned question text when the run's live skill session waits on the owner, or empty.</summary>
     public string WaitingQuestion => _latestRun is { WaitingQuestion: { Length: > 0 } question } ? BoardText.Clean(question) : string.Empty;
 
