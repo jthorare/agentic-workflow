@@ -71,14 +71,7 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
         var waited = failsToo == true ? Results.Success(value: true) : await Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false);
         if (waited.IsError || !waited.Value)
         {
-            // why: this commit never waited, so a line that says the card waits is about an older one
-            if (waited.IsError || row.AutoMove?.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedGaveUp))
-            {
-                return waited;
-            }
-
-            var dropped = await Write(ask, card, BoardAutoMoveReasons.MainRedCleared, detail: null, cancellationToken).ConfigureAwait(false);
-            return dropped.IsError ? dropped.Error : false;
+            return await Clear(ask, row, waited, cancellationToken).ConfigureAwait(false);
         }
 
         var holds = failsToo ?? true;
@@ -88,9 +81,23 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
             return reason.Error;
         }
 
-        var written = await Write(ask, card, reason.Value, there.Commit is { Length: > 7 } sha ? sha[..7] : there.Commit, cancellationToken).ConfigureAwait(false);
+        var written = await Write(ask, card, reason.Value, Short(there.Commit), cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : holds;
     }
+
+    // why: this commit never waited, so a line that says the card waits is about an older one
+    private async ValueTask<Result<bool>> Clear(BoardWakeAsk ask, BoardCardRow row, Result<bool> waited, CancellationToken cancellationToken)
+    {
+        if (waited.IsError || row.AutoMove?.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedGaveUp))
+        {
+            return waited;
+        }
+
+        var dropped = await Write(ask, row.Id, BoardAutoMoveReasons.MainRedCleared, detail: null, cancellationToken).ConfigureAwait(false);
+        return dropped.IsError ? dropped.Error : false;
+    }
+
+    private static string? Short(string? commit) => commit is { Length: > 7 } sha ? sha[..7] : commit;
 
     private async ValueTask<Result<Unit>> Write(BoardWakeAsk ask, BoardCardId card, string reason, string? detail, CancellationToken cancellationToken)
     {
