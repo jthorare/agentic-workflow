@@ -67,7 +67,7 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 
     private CardConversation? Proven(LaunchRow last)
     {
-        if (!proof.Over(last))
+        if (!proof.Revivable(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }

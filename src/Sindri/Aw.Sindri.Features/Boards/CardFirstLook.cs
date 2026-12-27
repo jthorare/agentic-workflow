@@ -160,7 +160,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
     // why: only Claude Code's conversations can be resumed today; "can't be resumed" counts only for an agent that is proven over
     private bool UsedUp(LaunchRow row, bool lost) =>
-        row.State == LaunchState.Failed || (proof.Over(row) && (lost || row.ResumableId is null || !string.Equals(row.Target.Value, "claude-code", StringComparison.Ordinal)));
+        row.State == LaunchState.Failed || (proof.Revivable(row) && (lost || row.ResumableId is null || !string.Equals(row.Target.Value, "claude-code", StringComparison.Ordinal)));
 
     // why: a card that links any other session has an agent; one of its own that is proven over is no agent any more
     private bool OnlyOurs(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, int attempt, bool lost)
@@ -174,7 +174,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
     // why: a step's agent holds the seat until it can't go on, or a newer agent of the card's own took its place. An open run is refused before this
     private bool Gone(LaunchRow row, bool lost, long replaced) =>
-        string.IsNullOrEmpty(row.Step.Run) ? UsedUp(row, lost) || (lost && proof.Over(row)) : proof.Over(row) && (UsedUp(row, lost) || row.Sequence < replaced);
+        string.IsNullOrEmpty(row.Step.Run) ? UsedUp(row, lost) || (lost && proof.Revivable(row)) : proof.Revivable(row) && (UsedUp(row, lost) || row.Sequence < replaced);
 
     internal static string Key(LaunchId launch) => $"{EventTypes.ItemOpenRequested}:{launch.Value}";
 

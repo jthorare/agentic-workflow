@@ -281,7 +281,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
     /// <summary>The card's last agent: not proven gone, gone and able to go on, or null when it can't.</summary>
     internal static CardConversation? Proven(LaunchRow last, CardAgentProof proof)
     {
-        if (!proof.Over(last))
+        if (!proof.Revivable(last))
         {
             return new CardConversation(last.Id.Value, Gone: null);
         }
