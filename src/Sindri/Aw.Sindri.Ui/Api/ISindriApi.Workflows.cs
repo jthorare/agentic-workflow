@@ -157,6 +157,12 @@ internal partial interface ISindriApi
     /// <returns>The node's new agent state, a refusal as served, or SND-UI-002/003.</returns>
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows/templates: the templates a new workflow can start from.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The templates, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows/blocks: the block types by group, with the config fields the editor's form is made from.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

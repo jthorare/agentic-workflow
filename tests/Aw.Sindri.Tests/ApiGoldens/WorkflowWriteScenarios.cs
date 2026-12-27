@@ -25,7 +25,7 @@ internal static class WorkflowWriteScenarios
         ("workflows-slug", "replace-stale"), ("workflows-slug", "archived"), ("workflows-slug", "archive-not-found"), ("workflows-slug", "archive-active"), ("workflows-slug", "archive-in-flight"),
         ("workflows-slug-ops", "ops-stale"), ("workflows-slug-ops", "ops-missing-fields"),
         ("workflows-slug-pause", "paused"), ("workflows-slug-activate", "not-found"),
-        ("workflows-slug-ops", "ops-applied"), ("workflows-slug-activate", "activated"), ("workflows-blocks", "listed"), ("workflows-slug", "replaced"), ("workflows", "created"),
+        ("workflows-slug-ops", "ops-applied"), ("workflows-slug-activate", "activated"), ("workflows-blocks", "listed"), ("workflows-templates", "listed"), ("workflows-slug", "replaced"), ("workflows", "created"),
     ];
 
     /// <summary>Whether this class owns the scenario.</summary>
@@ -88,6 +88,7 @@ internal static class WorkflowWriteScenarios
         [("workflows-slug-ops", "ops-applied")] = Seeded(newerRevision: false, h => Post(Route + "/ops", $"{{\"baseRevision\":1,\"ops\":{Rename}}}", h)),
         [("workflows-slug-activate", "activated")] = Seeded(newerRevision: false, h => Post(Route + "/activate", json: null, h)),
         [("workflows-blocks", "listed")] = Plain(h => Get("/sindri/workflows/blocks", h)),
+        [("workflows-templates", "listed")] = Plain(h => Get("/sindri/workflows/templates", h)),
         [("workflows-slug", "replaced")] = Seeded(newerRevision: false, h => Put(Route, "{\"baseRevision\":1,\"spec\":{\"version\":1,\"name\":\"Morning check v2\",\"nodes\":[{\"id\":\"start\",\"type\":\"manual\",\"config\":{}}],\"edges\":[]}}", h)),
     };
 

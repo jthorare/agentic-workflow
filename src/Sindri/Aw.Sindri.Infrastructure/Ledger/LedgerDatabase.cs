@@ -19,6 +19,7 @@ internal sealed class LedgerDatabase : IDisposable
     public LedgerDatabase(SindriSettings settings, TimeProvider clock)
     {
         _settings = settings;
+        Clock = clock;
         var connections = new SqliteConnectionFactory(new SqliteOptions(settings.LedgerPath));
         Sessions = new SqliteUnitOfWorkFactory(connections);
         _runner = new MigrationRunner(connections, clock);
@@ -26,6 +27,9 @@ internal sealed class LedgerDatabase : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => _migrate.Dispose();
+
+    /// <summary>The time a row is stamped with.</summary>
+    public TimeProvider Clock { get; }
 
     /// <summary>Opens write and read sessions on the file.</summary>
     public SqliteUnitOfWorkFactory Sessions { get; }

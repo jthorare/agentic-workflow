@@ -23,6 +23,11 @@ internal static class AttendedOpen
     /// <returns>The namespace.</returns>
     public static string RunNamespace(LaunchRequest request)
     {
+        if (request.RefsOf is { } step)
+        {
+            return step.RefNamespace;
+        }
+
         var folder = Path.GetFileName(request.Worktree?.TrimEnd('/'));
         return folder is not null && folder.StartsWith(FolderPrefix, StringComparison.Ordinal)
             ? RunNamespace(LaunchId.From(folder[FolderPrefix.Length..]))
