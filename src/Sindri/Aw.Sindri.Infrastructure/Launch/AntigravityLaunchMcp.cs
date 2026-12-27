@@ -6,7 +6,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// What an Antigravity agent is given (issue 6774): agy takes no header from a variable and no MCP flag, but reads a plugin from an added folder. The owner's
-/// global 'sindri' entry shadows one of the same name, so the launch's server is 'sindri-launch' and the plain one's tools are denied for the session.
+/// global 'sindri' entry shadows one of the same name, so the launch's server is 'sindri-launch', and a start with its own '--settings' also denies the plain one's tools.
 /// </summary>
 internal static class AntigravityLaunchMcp
 {
@@ -39,7 +39,11 @@ internal static class AntigravityLaunchMcp
         return folder;
     }
 
-    /// <summary>The arguments go right after the program, since agy reads no flag behind the prompt; the denial joins the settings already there, since a second '--settings' would replace them. Settings we can't read (agy also takes a file path) stay as they are, and the plain server isn't denied.</summary>
+    /// <summary>
+    /// The arguments go right after the program, since agy reads no flag behind the prompt. The denial only joins a '--settings' the start already has: the flag replaces
+    /// the person's saved values (seen with Antigravity 1.6.4 for trustedWorkspaces), so a start without one gets none. Settings we can't read (agy also takes a file path)
+    /// stay as they are. In both cases the plain server isn't denied, and one line says so.
+    /// </summary>
     internal static IReadOnlyList<string> Join(IReadOnlyList<string> argv, IReadOnlyList<string> mcp, Action<string> warn)
     {
         if (mcp is not [AddDir, ..])
@@ -49,13 +53,13 @@ internal static class AntigravityLaunchMcp
 
         List<string> rest = [.. argv.Skip(1)];
         var at = rest.IndexOf(Settings);
-        if (Denying(at < 0 ? "{}" : rest.ElementAtOrDefault(at + 1)) is not { } settings)
+        if (at < 0)
+        {
+            warn("sindri: the plain 'sindri' tools aren't denied for this agent: its start has no --settings to add to");
+        }
+        else if (Denying(rest.ElementAtOrDefault(at + 1)) is not { } settings)
         {
             warn("sindri: the plain 'sindri' tools aren't denied for this agent: its --settings isn't an inline JSON object");
-        }
-        else if (at < 0)
-        {
-            rest.InsertRange(0, [Settings, settings]);
         }
         else
         {

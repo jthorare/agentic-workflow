@@ -18,7 +18,7 @@ public enum McpForm
     [JsonStringEnumMemberName("codex-overrides")]
     CodexOverrides,
 
-    /// <summary>'--add-dir &lt;folder&gt;' with a per-launch plugin naming the endpoint as 'sindri-launch', and the plain 'sindri' tools denied for the session.</summary>
+    /// <summary>'--add-dir &lt;folder&gt;' with a per-launch plugin naming the endpoint as 'sindri-launch'; a start with its own '--settings' also denies the plain 'sindri' tools.</summary>
     [JsonStringEnumMemberName("agy-plugin")]
     AntigravityPlugin,
 }
