@@ -22,10 +22,12 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="clock">The clock the run's start time comes from.</param>
 /// <param name="logger">Where a skipped trigger is logged.</param>
 /// <param name="cards">The per-card automation lock (boards spec REQ-9); null starts card-bound runs unchecked (a rig with no boards).</param>
-internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger, ICardAutomationGate? cards = null)
+/// <param name="rules">Says whether a waiting run's column rule still wants it; null asks nobody.</param>
+internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunLauncher launcher, GraphMirror mirror, TimeProvider clock, ILogger<GraphRunStarter> logger, ICardAutomationGate? cards = null, IColumnRuleState? rules = null)
     : IGraphRunStarter, IGraphQueueAdvance, IDisposable
 {
     private readonly ICardAutomationGate? _cards = cards;
+    private readonly IColumnRuleState? _rules = rules;
     private readonly IWorkflowRunStore _runs = runs;
     private readonly IGraphRunLauncher _launcher = launcher;
     private readonly GraphMirror _mirror = mirror;
@@ -50,7 +52,7 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
         ArgumentNullException.ThrowIfNull(request);
         // why: every trigger comes through here (a hand start, a re-run, a test, a schedule, a poll, a workflow_call), so this is where a run bound to a board card meets the card's
         // lock: the hands-off check, the admit and the launch are one step, and hands-off on (the same lock) lands before it or after it (NoBabysitterLaunchWhenHandsOff)
-        var tried = await WithCard(request.Trigger, ct => TryStart(request, ct), cancellationToken).ConfigureAwait(false);
+        var tried = await WithCard(request.Trigger, (_, ct) => TryStart(request, ct), cancellationToken).ConfigureAwait(false);
         if (tried.IsError)
         {
             return tried.Error;
