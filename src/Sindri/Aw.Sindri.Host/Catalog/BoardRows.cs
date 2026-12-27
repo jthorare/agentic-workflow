@@ -50,7 +50,7 @@ internal static class BoardRows
             "POST", "/sindri/board-cards/merge-permission", ShellRows.Form("sindri board card merge-permission <card> <permission>"), "pending:W11") { OwnerOnly = true },
         new(ActionId.From("MergeCard"), typeof(MergeCardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge <card> --head <sha>"), "pending:W11", SessionOk: true),
+            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge <card> --head <sha>"), "ready") { OwnerOnly = true },
         new(ActionId.From("AnswerForOwner"), typeof(AnswerForOwnerRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/answer", ShellRows.Form("sindri board card answer <card> --question <id> --choice <choice> --words <text>"), "pending:W9", SessionOk: true),

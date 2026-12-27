@@ -64,7 +64,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/missions/{id}/retry"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
         ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
-        ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
+        ["POST /sindri/board-cards/merge"] = "refused for every agent (MergeCardServiceTests); the owner's merge is on GitHub, and only the command.handled audit row names the caller",
         ["POST /sindri/board-cards/answer"] = "a contract stub (work W9): refuses SND-BOARD-012 and writes no event until W9 builds it",
         ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",

@@ -1501,14 +1501,13 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/merge",
       "cli": "sindri board card merge <card> --head <sha>",
-      "ui": "pending:W11",
+      "ui": "ready",
       "destructive": true,
       "readsViews": false,
       "shortcut": null,
