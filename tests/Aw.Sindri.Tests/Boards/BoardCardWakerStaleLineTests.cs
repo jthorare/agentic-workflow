@@ -21,4 +21,20 @@ public sealed class BoardCardWakerStaleLineTests
         Assert.Equal(BoardWakeBranch.Skip, woken.Branch);
         Assert.Equal(["kept-1"], rig.Wakes.Cancelled);
     }
+
+    // why: a conflict is still true after a new commit, and a person's message is nobody's to take back
+    [Fact]
+    public async Task Only_an_older_checks_line_is_taken_back()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        rig.OnForge().FailingChecks.Add("build");
+        rig.Wakes.Waiting.Add(new CardWake(card, "older", "hash", "CI is red", CardWakeState.Waiting) { EventKey = "checks:0ld" });
+        rig.Wakes.Waiting.Add(new CardWake(card, "conflict", "hash", "The branch conflicts", CardWakeState.Waiting) { EventKey = "conflict:0ld:ba5e" });
+        rig.Wakes.Waiting.Add(new CardWake(card, "person", "hash", "Try the other way", CardWakeState.Waiting));
+
+        _ = await rig.Red();
+
+        Assert.Equal(["older"], rig.Wakes.Cancelled);
+    }
 }

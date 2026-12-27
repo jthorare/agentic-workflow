@@ -33666,6 +33666,9 @@ static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> 
 Aw.Sindri.Core.Attachments.AttachmentCard
 static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestMerged = "pull-request-merged" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRed = "main-red" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedOver = "main-red-over" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedGaveUp = "main-red-gave-up" -> string!
 Aw.Sindri.Core.Events.BoardPrClosed.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.BoardPrClosed.At.init -> void
 Aw.Sindri.Core.Forge.PullEnding
@@ -33798,6 +33801,8 @@ Aw.Sindri.Core.Boards.BoardPrStatus.NotRun.init -> void
 Aw.Sindri.Core.Forge.CheckConclusions
 static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
+static Aw.Sindri.Core.Forge.CheckConclusions.IsPassed(string! conclusion) -> bool
+static Aw.Sindri.Core.Forge.CheckConclusions.IsUnfinished(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.KeepsStepTime.get -> bool
@@ -33810,6 +33815,25 @@ Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Forge.BaseBranchChecks
+Aw.Sindri.Core.Forge.BranchCommitChecks
+Aw.Sindri.Core.Forge.BranchCommitChecks.BranchCommitChecks(string! Sha, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! Runs, bool Truncated = false) -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.<Clone>$() -> Aw.Sindri.Core.Forge.BranchCommitChecks!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! Runs, out bool Truncated) -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Equals(Aw.Sindri.Core.Forge.BranchCommitChecks? other) -> bool
+Aw.Sindri.Core.Forge.BranchCommitChecks.Runs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Runs.init -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Sha.get -> string!
+Aw.Sindri.Core.Forge.BranchCommitChecks.Sha.init -> void
+Aw.Sindri.Core.Forge.BranchCommitChecks.Truncated.get -> bool
+Aw.Sindri.Core.Forge.BranchCommitChecks.Truncated.init -> void
+Aw.Sindri.Core.Forge.IPullRequests.RecentChecks(string! link, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.BranchCommitChecks!>!>!>
+override Aw.Sindri.Core.Forge.BranchCommitChecks.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.BranchCommitChecks.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.BranchCommitChecks.ToString() -> string!
+static Aw.Sindri.Core.Forge.BaseBranchChecks.FailsToo(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.BranchCommitChecks!>! newestFirst, System.Collections.Generic.IReadOnlySet<string!>! failed) -> string?
+static Aw.Sindri.Core.Forge.BranchCommitChecks.operator !=(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool
+static Aw.Sindri.Core.Forge.BranchCommitChecks.operator ==(Aw.Sindri.Core.Forge.BranchCommitChecks? left, Aw.Sindri.Core.Forge.BranchCommitChecks? right) -> bool
 static Aw.Sindri.Core.Launches.ResumeChain.OfAStep(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> bool
 Aw.Sindri.Core.Launch.SessionMarks
 const Aw.Sindri.Core.Launch.SessionMarks.ClaudeSession = "CLAUDECODE" -> string!
