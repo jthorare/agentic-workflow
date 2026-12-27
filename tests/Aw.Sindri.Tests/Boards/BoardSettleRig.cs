@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -15,6 +14,7 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
@@ -62,7 +62,7 @@ internal sealed class BoardSettleRig : IDisposable
         ObservedSession[] seen = cwd is null
             ? []
             : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
-        SessionProblem[] problems = unread is null ? [] : [new SessionProblem(unread, SindriErrors.SessionSourceFailed.Code, $"The {unread} source couldn't be read in the last pass")];
+        SessionProblem[] problems = unread is null ? [] : [SessionProblems.Source(unread)];
         sessions.Publish(new SessionSnapshot(seen, [], problems, Cards.H.Boards.Slice.Clock.GetUtcNow() - age));
         return sessions;
     }
