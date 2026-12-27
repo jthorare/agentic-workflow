@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Input;
@@ -23,6 +22,9 @@ internal static class CoastGuard
 
     // why: in points a second. Slower than this a list moves less than 5 points while a finger taps, and a person takes it to stand
     private const double Standing = 30;
+
+    /// <summary>Gets or sets the clock a coast's age is read from.</summary>
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>Watches every scroll gesture from now on.</summary>
     internal static void Watch()
@@ -100,7 +102,7 @@ internal static class CoastGuard
             var down = scrolls.Exists(static r => r.CanVerticallyScroll);
             drag.Back = drag.Path.Against(e.Inertia, across, down);
             drag.Speed = drag.Back ? 0 : new Vector(across ? e.Inertia.X : 0, down ? e.Inertia.Y : 0).Length;
-            drag.Since = Stopwatch.GetTimestamp();
+            drag.Since = Clock.GetTimestamp();
         }
     }
 
@@ -118,6 +120,6 @@ internal static class CoastGuard
         internal long Since { get; set; }
 
         // why: the way Avalonia itself slows a coast down
-        internal bool Rolls => Speed * Math.Pow(ScrollGestureRecognizer.InertialResistance, Stopwatch.GetElapsedTime(Since).TotalSeconds) > Standing;
+        internal bool Rolls => Speed * Math.Pow(ScrollGestureRecognizer.InertialResistance, Clock.GetElapsedTime(Since).TotalSeconds) > Standing;
     }
 }

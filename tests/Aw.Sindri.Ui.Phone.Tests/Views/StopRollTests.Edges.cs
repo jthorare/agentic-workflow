@@ -82,6 +82,7 @@ public sealed partial class StopRollTests
 
         Fingers.Draw(phone.Window);
         Tick();
+        Assert.Equal(1, coast.Ended);
         page.IsVisible = true;
         phone.View.Slot.Content = page;
         Fingers.Draw(phone.Window);

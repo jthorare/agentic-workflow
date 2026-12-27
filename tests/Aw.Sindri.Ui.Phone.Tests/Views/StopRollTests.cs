@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -19,20 +21,29 @@ public sealed partial class StopRollTests
 {
     // a card of the boards, and a button that answers at once, on the closed and the open phone
     [Theory]
-    [InlineData("6b-boards-left-behind", "card", 381, 500)]
-    [InlineData("6b-boards-left-behind", "card", 866, 450)]
-    [InlineData("7b-needs-you-choices", "small", 381, 500)]
-    [InlineData("7b-needs-you-choices", "small", 866, 450)]
+    [InlineData("6b-boards-left-behind", "row", 381, 678)]
+    [InlineData("6b-boards-left-behind", "row", 866, 669)]
+    [InlineData("7b-needs-you-choices", "small", 381, 678)]
+    [InlineData("7b-needs-you-choices", "small", 866, 669)]
     public Task On_a_real_page_the_stopping_touch_presses_nothing(string fixture, string kind, double width, double height) => OnUi(() =>
     {
         using var phone = new Phone(PhoneFixtures.Make(fixture), width, height);
-        var button = phone.Window.GetVisualDescendants().OfType<Button>()
-            .First(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && b.Classes.Any(c => c.Contains(kind, StringComparison.Ordinal)));
-        button.BringIntoView();
-        Fingers.Draw(phone.Window);
-        var roller = button.FindAncestorOfType<ScrollContentPresenter>()!;
+        List<Button> Found() => [.. phone.Window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && b.Classes.Contains(kind))];
 
-        using var coast = new Coast(roller);
+        var roller = Found()[0].FindAncestorOfType<ScrollContentPresenter>()!;
+
+        // why: the sample board and questions are too few to scroll, and a list with no room ends its coast at once
+        roller.Child!.Margin += new Thickness(0, 0, 0, 2000);
+        Fingers.Draw(phone.Window);
+
+        using var coast = new Coast(roller, moves: 3);
+
+        // a page with no room to scroll ends the coast at once, and would prove nothing
+        Assert.Equal(0, coast.Ended);
+
+        // one that the finger can reach now that the list has moved
+        var button = Found().First(b => phone.Window.GetVisualAt(Fingers.Middle(phone.Window, b)) is { } hit && b.IsVisualAncestorOf(hit));
         phone.Touch(button);
 
         Assert.Equal((0, false), (phone.Clicks, button.Classes.Contains(":pressed")));
@@ -78,17 +89,28 @@ public sealed partial class StopRollTests
         Assert.Equal(1, phone.Clicks);
     });
 
-    // why: under 30 points a second a person takes the list to stand; this one rolls at 25
+    // why: under 30 points a second a person takes the list to stand; this one left the finger at 500 and is two seconds old
     [Fact]
     public Task A_list_that_only_creeps_takes_the_touch_as_any_other() => OnUi(() =>
     {
-        using var phone = Lists(381);
-        var button = phone.Button("left 2");
+        var clock = new FakeTimeProvider();
+        var real = CoastGuard.Clock;
+        CoastGuard.Clock = clock;
+        try
+        {
+            using var phone = Lists(381);
+            var button = phone.Button("left 2");
 
-        using var coast = new Coast(Phone.Roller(button), step: -0.4, moves: 30);
-        phone.Touch(button);
+            using var coast = new Coast(Phone.Roller(button));
+            clock.Advance(TimeSpan.FromSeconds(2));
+            phone.Touch(button);
 
-        Assert.Equal(1, phone.Clicks);
+            Assert.Equal(1, phone.Clicks);
+        }
+        finally
+        {
+            CoastGuard.Clock = real;
+        }
     });
 
     [Fact]
