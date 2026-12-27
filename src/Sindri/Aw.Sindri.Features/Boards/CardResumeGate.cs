@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -40,7 +42,12 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return Results.Success<CardResumeHold?>(value: null);
         }
 
-        var note = $"The repo '{name}' isn't in Sindri's settings, so the agent can't come back yet. Add it and the agent comes back by itself. Your message waits.";
+        return Absent(name);
+    }
+
+    private static CardResumeHold Absent(string repo)
+    {
+        var note = $"The repo '{repo}' isn't in Sindri's settings, so the agent can't come back yet. Add it and the agent comes back by itself. Your message waits.";
         return new CardResumeHold(SindriErrors.LaunchRepoMissing.With(note), note);
     }
 
@@ -58,31 +65,55 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return listed.Error;
         }
 
-        var (step, whole) = ResumeChain.StepRow(last, listed.Value);
+        // why: the launch plan refuses a conversation it can't trace to its opening, so it is asked nothing and the card says why
+        var whole = ResumeChain.StepRow(last, listed.Value).Whole;
+        var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
         if (step is null)
         {
-            return whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
+            return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
         }
 
-        return await Readable(step.Step, cancellationToken).ConfigureAwait(false) ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
+        return await Written(step.Step, cancellationToken).ConfigureAwait(false) is { } config
+            ? await Lacking(config, cancellationToken).ConfigureAwait(false)
+            : Hold(Unknown);
     }
 
-    // whether the run's own revision still says what the step's run_agent node was: a resume takes its settings from it
-    private async ValueTask<bool> Readable(LaunchStep step, CancellationToken cancellationToken)
+    // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
+    private async ValueTask<Result<CardResumeHold?>> Lacking(JsonObject written, CancellationToken cancellationToken)
+    {
+        var approved = await profiles.Latest(cancellationToken).ConfigureAwait(false);
+        if (approved.IsError)
+        {
+            return approved.Error;
+        }
+
+        var config = RunAgentConfig.Parse(written);
+        if (config.IsError || approved.Value?.Profile.Repos is not { } repos)
+        {
+            return Results.Success<CardResumeHold?>(value: null);
+        }
+
+        var missing = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo)
+            .FirstOrDefault(name => !name.Contains("${", StringComparison.Ordinal) && !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal)));
+        return missing is null ? Results.Success<CardResumeHold?>(value: null) : Absent(missing);
+    }
+
+    // what the run's own revision still says the step's run_agent node was, or null: a resume takes its settings from it
+    private async ValueTask<JsonObject?> Written(LaunchStep step, CancellationToken cancellationToken)
     {
         if (step.Node is not { } node || !WorkflowRunId.TryFrom(step.Run ?? string.Empty, out var id))
         {
-            return false;
+            return null;
         }
 
         var run = await runs.Get(id, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
         {
-            return false;
+            return null;
         }
 
         var revision = await workflows.GetRevision(run.Value.WorkflowId, run.Value.Revision, cancellationToken).ConfigureAwait(false);
-        return !revision.IsError && revision.Value.Spec.Nodes.Any(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal));
+        return revision.IsError ? null : revision.Value.Spec.Nodes.FirstOrDefault(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal))?.Config;
     }
 
     private static CardResumeHold Hold(string note) => new(SindriErrors.WakeAgentUnreachable.With(note), note);

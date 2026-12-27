@@ -692,6 +692,12 @@ public sealed partial class CardReplyServiceTests
 
         public NeverCards Cards { get; }
 
+        /// <summary>The runs a resume reads a step's settings from.</summary>
+        public InMemoryWorkflowRunStore? StepRuns { get; set; }
+
+        /// <summary>The revisions of those runs.</summary>
+        public InMemoryWorkflowStore? StepWorkflows { get; set; }
+
         public FakeStartChecks Checks { get; } = new();
 
         /// <summary>The outputs the card's skills reported.</summary>
@@ -801,7 +807,7 @@ public sealed partial class CardReplyServiceTests
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock));
+            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock));
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(

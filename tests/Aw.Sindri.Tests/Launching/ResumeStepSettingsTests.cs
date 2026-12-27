@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -100,6 +101,24 @@ public sealed class ResumeStepSettingsTests
         Assert.Equal([_step], _rig.Steps.Asked);
     }
 
+    // why: 'no session' would tell a card the conversation is lost, though its folder is only somewhere else than the settings now say
+    [Fact]
+    public async Task A_step_whose_repo_path_moved_is_refused_and_not_as_a_lost_conversation()
+    {
+        await _rig.Boot();
+        await _rig.Item();
+        _ = await _rig.Tick();
+        _rig.Launcher.PreChosenSession = _session;
+        await Stepped(_step, A.FirstItemId, "dev@3:1", "/old/demo/.claude/worktrees/wf-dev-1");
+
+        Assert.False(await Resume(_resume, _step));
+
+        var failed = Assert.Single(_rig.Failures);
+        Assert.Equal(SindriErrors.LaunchRepoMissing.Code, failed.Code);
+        Assert.Contains("/old/demo/", failed.Message, StringComparison.Ordinal);
+        Assert.Empty(_rig.Launcher.Requests);
+    }
+
     [Fact]
     public async Task A_second_resume_goes_back_to_the_steps_own_launch()
     {
@@ -193,7 +212,7 @@ public sealed class ResumeStepSettingsTests
         await Stepped(_step, A.FirstItemId, "dev@3:1");
     }
 
-    private async Task Stepped(LaunchId launch, ItemId item, string run)
+    private async Task Stepped(LaunchId launch, ItemId item, string run, string? folder = null)
     {
         _rig.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         var started = new LaunchStarted(
@@ -202,6 +221,7 @@ public sealed class ResumeStepSettingsTests
         {
             Run = run,
             Node = "build",
+            Folder = folder,
         };
         await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + launch.Value, item);
         await _rig.Append(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), "session.ended:" + launch.Value, item);

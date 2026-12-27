@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -125,6 +126,21 @@ public sealed class AgentStepRebuildTests
             document.RootElement.GetProperty("permissions").GetRawText().Replace(home.Path, "~", StringComparison.Ordinal));
     }
 
+    // why: 'no session' tells a card the conversation is lost for good; a setting that is missing can be put back
+    [Fact]
+    public async Task A_missing_setting_is_not_a_lost_conversation()
+    {
+        var config = Config();
+        config["readOnlyRepos"] = new JsonArray("nowhere");
+        var (launching, _) = await Setup("run_agent", """{"kind":"manual"}""", config);
+
+        var again = await launching.Rebuild(Row(_next, "claude-code"), _next, _session, Token);
+
+        Assert.True(again.IsError);
+        Assert.NotEqual(SindriErrors.LaunchNoSession.Code, again.Error.Code, StringComparer.Ordinal);
+        Assert.Contains("nowhere", again.Error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("run_skill", "claude-code")]
     public async Task What_cant_be_brought_back_says_to_run_the_step_again(string type, string target)
@@ -135,6 +151,7 @@ public sealed class AgentStepRebuildTests
 
         Assert.True(again.IsError);
         Assert.Contains("Run the step again", again.Error.Message, StringComparison.Ordinal);
+        Assert.NotEqual(SindriErrors.LaunchNoSession.Code, again.Error.Code, StringComparer.Ordinal);
     }
 
     [Theory]

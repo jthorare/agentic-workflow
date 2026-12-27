@@ -33688,6 +33688,7 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.get -> bool
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.init -> void
 Aw.Sindri.Core.Launches.ResumeChain
 static Aw.Sindri.Core.Launches.ResumeChain.RepoOfFolder(string? folder, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? repos) -> string?
+static Aw.Sindri.Core.Launches.ResumeChain.Origin(Aw.Sindri.Core.Launches.LaunchRow! ended, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Known)
 static Aw.Sindri.Core.Launches.ResumeChain.StepRow(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Whole)
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.get -> bool
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.init -> void

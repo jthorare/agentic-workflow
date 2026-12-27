@@ -81,7 +81,7 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
         var made = again.IsError ? again.Error : await resources.Ensure(read.Run.WorkflowId, read.Spec, cancellationToken).ConfigureAwait(false);
         if (again.IsError || made.IsError)
         {
-            return Refused((again.IsError ? again.Error : made.Error).Message);
+            return Refused(again.IsError ? again.Error : made.Error);
         }
 
         return ByHand(again.Value.Request, made.Value);
@@ -116,5 +116,9 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
         return (request, placed.Value);
     }
 
-    private static Error Refused(string why) => SindriErrors.LaunchNoSession.With($"{why} {Again}");
+    // why: never SND-LAUNCH-006, which tells a card the conversation is lost and gets it a new agent without this step's settings
+    private static Error Refused(string why) => SindriErrors.WakeAgentUnreachable.With($"{why} {Again}");
+
+    private static Error Refused(Error why) =>
+        string.Equals(why.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal) ? Refused(why.Message) : why with { Message = $"{why.Message} {Again}" };
 }

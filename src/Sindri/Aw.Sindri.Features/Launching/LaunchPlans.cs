@@ -73,12 +73,17 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        if (history.IsError || Ended(request, history.Value) is not { } ended)
+        if (history.IsError)
+        {
+            return (null, (Result<LaunchRequest>)history.Error);   // why: read as 'no session', one failed read would give the conversation up for good
+        }
+
+        if (Ended(request, history.Value) is not { } ended)
         {
             return (null, null);
         }
 
-        var (step, known) = Origin(ended, history.Value);
+        var (step, known) = ResumeChain.Origin(ended, history.Value);
         return step is null && known
             ? (ended, null)
             : (ended, await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false));
@@ -102,35 +107,21 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         request.Resumes is { } from ? history.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
             : LaunchRules.ResumeCandidate(history.Where(row => row.Target == request.Target));
 
-    // The step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step. 'Known' is false when the
-    // launch that opened the conversation is not in the history and a launch of it ran in a run's worktree.
-    private static (LaunchRow? Step, bool Known) Origin(LaunchRow ended, IReadOnlyList<LaunchRow> history)
-    {
-        if (ended.ResumableId is not { } session)
-        {
-            return (null, true);   // there is nothing to resume, which is refused below
-        }
-
-        var conversation = history.Where(row => row.ResumableId == session).ToList();
-        var step = ResumeChain.StepRow(ended, history).Step   // the chain holds across a new session id; the id holds where a resume names no earlier launch
-            ?? conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MaxBy(static row => row.RequestedAt);
-        return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open) || !conversation.Exists(InARunsFolder));
-    }
-
-    // a run's worktree is 'wf-…' or 'sindri-…'; 'sindri-open-…' is a person's own
-    private static bool InARunsFolder(LaunchRow row) =>
-        row.Folder is { } folder && (folder.Contains("/.claude/worktrees/wf-", StringComparison.Ordinal)
-            || (folder.Contains("/.claude/worktrees/sindri-", StringComparison.Ordinal) && !folder.Contains("/.claude/worktrees/sindri-open-", StringComparison.Ordinal)));
-
     // why: a step's agent comes back as the launch its step made
     private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)
     {
         if (step is null || steps is null || ended.ResumableId is not { } session)
         {
-            return SindriErrors.LaunchNoSession.With("Sindri can't tell what settings this agent had, so it can't come back. Run its step again, or open the item again.");
+            return SindriErrors.WakeAgentUnreachable.With("Sindri can't tell what settings this agent had, so it can't come back. Run its step again, or open the item again.");
         }
 
         var again = await steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
+        if (again.IsSuccess && ended.Folder is { } was && again.Value.Worktree is { } now && !string.Equals(was, now, StringComparison.Ordinal))
+        {
+            // why: the step's folder is made from the repo's path in the settings; a moved path is no lost conversation
+            return SindriErrors.LaunchRepoMissing.With($"This step's agent worked in '{was}', and the repo's path in Sindri's settings now leads to another folder. Put the path back.");
+        }
+
         return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer, KeepsStepTime = request.ForMessage };
     }
 

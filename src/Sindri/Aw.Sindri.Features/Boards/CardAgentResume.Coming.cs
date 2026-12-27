@@ -134,4 +134,17 @@ internal sealed partial class CardAgentResume
             ? null
             : new CardConversation(last.Id.Value, last);
     }
+
+    /// <summary>Whether the ended agent's conversation is a workflow step's, or may be one: a new agent would not have the step's settings.</summary>
+    internal async ValueTask<Result<bool>> OfAStep(LaunchRow last, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
+        return step is not null || !known || !ResumeChain.StepRow(last, listed.Value).Whole;
+    }
 }

@@ -214,9 +214,15 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return next.Value.Asked ? Coming(next.Value.Launch) : ended;
         }
 
-        return CardAgentStarts.Lost(next.Error)
-            ? await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false)
-            : next.Error;
+        if (!CardAgentStarts.Lost(next.Error))
+        {
+            return next.Error;
+        }
+
+        var step = await resume.OfAStep(gone, cancellationToken).ConfigureAwait(false);
+        return step.IsError ? step.Error
+            : step.Value ? ended with { Resumable = false, Route = None, Refusal = NotBuilt("The conversation of this step's agent is lost, and no other agent takes its place.", "Start the card's workflow.") }
+            : await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there

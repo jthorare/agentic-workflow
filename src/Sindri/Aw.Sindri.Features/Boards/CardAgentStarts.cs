@@ -13,6 +13,8 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
 
+    private const string StepLost = "The conversation of this step's agent can't go on, and no other agent takes its place. Your message is kept. Take it back, or run the card's workflow again.";
+
     private const string Closing = "The card's run is still open. Your message goes in after the run ends.";
 
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
@@ -149,14 +151,33 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return held.IsError ? held.Error : SindriErrors.WakeAgentUnreachable.With($"The card's agent is not proven gone, so nothing starts beside it. Your message is kept (fix: look at {seen}, or take the message back)");
     }
 
+    // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774). Never in place of a step's agent
+    private async ValueTask<Result<CardAgentTold>> Gone(BoardCardDetail card, LaunchRow last, NewCardWake message, Error why, CancellationToken cancellationToken)
+    {
+        var step = await resume.OfAStep(last, cancellationToken).ConfigureAwait(false);
+        return step.IsError ? step.Error
+            : step.Value ? await Stays(message, why, cancellationToken).ConfigureAwait(false)
+            : await Replace(card, message, why, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<CardAgentTold>> Stays(NewCardWake message, Error why, CancellationToken cancellationToken)
+    {
+        if (message.Payload.Length == 0)
+        {
+            return why;
+        }
+
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, StepLost) { Held = true };
+    }
+
     // why: the message is kept first, so a session never starts for a message the queue refuses; what would fail the start is asked before that
     private async ValueTask<Result<CardAgentTold>> Resume(BoardCardDetail card, LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
     {
         var next = await resume.Next(last, cancellationToken).ConfigureAwait(false);
         if (next.IsError && Lost(next.Error))
         {
-            // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774)
-            return await Replace(card, message, next.Error, cancellationToken).ConfigureAwait(false);
+            return await Gone(card, last, message, next.Error, cancellationToken).ConfigureAwait(false);
         }
 
         if (await Blocked(last, message, next, cancellationToken).ConfigureAwait(false) is { } blocked)
