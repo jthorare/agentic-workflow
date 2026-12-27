@@ -67,7 +67,8 @@ jobs:
     # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
     # and they're what this job exists to catch.
     runs-on: macos-15
-    timeout-minutes: 45
+    # A normal run takes 33 to 35 min. On a slow Mac run 52087633293 passed every suite and hit the old limit of 45 (#6868).
+    timeout-minutes: 70
     env:
       CHANGED: ${{ needs.changes.outputs.bash }}
     steps:
@@ -89,8 +90,15 @@ jobs:
         # The SDK stays for the suites that dotnet-build a tool themselves: forge-fixture and cutover-clean-ts (#4276).
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # why: a step of its own, not setup-dotnet's `cache: true`. That one runs `dotnet nuget locals` after the last step and
+        # turns the job red when it is killed (#6868). continue-on-error covers the save after the job too.
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Run every tracked bash test suite
         if: env.CHANGED == 'true'
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
@@ -198,8 +206,13 @@ jobs:
           # With rollForward: disable, setup-dotnet v6 installs sdk.version exactly
           # (only latestPatch/latestFeature/latestMinor/latestMajor widen it).
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: steps.sln.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: The SDK is exactly the global.json pin
         if: steps.sln.outputs.run == 'true'
         run: |
@@ -385,8 +398,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: dotnet restore (locked, signature-verified)
         if: env.CHANGED == 'true'
         run: bash scripts/dotnet-verify-packages.sh
@@ -421,8 +439,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: dotnet restore (locked, signature-verified)
         if: env.CHANGED == 'true'
         run: bash scripts/dotnet-verify-packages.sh
@@ -492,8 +515,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Scaffold, build and test a small cli and a full http package, then remove them
         if: env.CHANGED == 'true'
         # docs/csharp/scaffolds/new-package.md "Done criteria": the generators' own CI test, against the real root

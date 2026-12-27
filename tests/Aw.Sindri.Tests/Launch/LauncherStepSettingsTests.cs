@@ -45,6 +45,8 @@ public sealed class LauncherStepSettingsTests : IDisposable
         Assert.Contains("AskUserQuestion", permissions.GetProperty("deny").EnumerateArray().Select(static e => e.GetString()), StringComparer.Ordinal);
         Assert.Contains("Bash(git status:*)", permissions.GetProperty("allow").EnumerateArray().Select(static e => e.GetString()), StringComparer.Ordinal);
         Assert.Equal("resume", document.RootElement.GetProperty("hooks").GetProperty("SessionStart")[0].GetProperty("matcher").GetString());
+        var onAnyStart = document.RootElement.GetProperty("hooks").GetProperty("SessionStart").EnumerateArray().Where(static g => !g.TryGetProperty("matcher", out _)).ToList();
+        Assert.Contains(".started", Assert.Single(onAnyStart).GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);   // a message waits until it ran
     }
 
     [Theory]

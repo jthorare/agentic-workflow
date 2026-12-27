@@ -83,8 +83,8 @@ public static class ResumeChain
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(history);
-        var chain = StepRow(launch, history);   // why: first, so a step's own launch counts also when it has no session id
-        if (chain.Step is not null || !chain.Whole)
+        var (own, whole) = StepRow(launch, history);   // why: first, so a step's own launch counts also when it has no session id
+        if (own is not null || !whole)
         {
             return true;
         }
