@@ -1,18 +1,41 @@
+using Aw.Sindri.Ui.Api.Boards;
+
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 internal sealed partial class BoardHubViewModel
 {
     /// <summary>Reads what Merge would merge, and has the card ask about exactly that.</summary>
-    internal Task AskMerge(BoardCardViewModel card, CancellationToken cancellationToken)
+    internal async Task AskMerge(BoardCardViewModel card, CancellationToken cancellationToken)
     {
-        _ = (_api, _url, card, cancellationToken);
-        return Task.CompletedTask;
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        var read = await _api.GetCardMerge(url, card.Id, cancellationToken).ConfigureAwait(true);
+        if (read.IsError)
+        {
+            card.EndMerge(read.Error.Message);
+            return;
+        }
+
+        card.AskMerge(read.Value);
     }
 
     /// <summary>Merges the head the card asked about.</summary>
-    internal Task Merge(BoardCardViewModel card, CancellationToken cancellationToken)
+    internal async Task Merge(BoardCardViewModel card, CancellationToken cancellationToken)
     {
-        _ = (_api, _url, card, cancellationToken);
-        return Task.CompletedTask;
+        if (_url is not { } url || card.TakeMerge() is not { } asked)
+        {
+            return;
+        }
+
+        var body = new CardMergeBody(card.Id, asked.Head, Guid.NewGuid().ToString("D"));
+        var merged = await _api.MergeBoardCard(url, body, cancellationToken).ConfigureAwait(true);
+        card.EndMerge(merged.IsError ? merged.Error.Message : Labels.BoardMerged(merged.Value.Pull));
+        if (!merged.IsError)
+        {
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+        }
     }
 }
