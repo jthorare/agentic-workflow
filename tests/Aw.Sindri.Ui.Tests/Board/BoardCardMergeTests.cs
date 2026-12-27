@@ -67,6 +67,22 @@ public sealed class BoardCardMergeTests
     }
 
     [Fact]
+    public async Task A_merged_pull_request_has_no_merge_button_while_the_board_still_calls_it_open()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+        await hub.AskMerge(card, Token);
+        await hub.Merge(card, Token);
+        var pr = BoardSamples.Pr(1);
+
+        // why: a later read with the old record, changed enough that the card is drawn again
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route", pr with { UpdatedAt = pr.UpdatedAt.AddMinutes(1) })], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal(("Merged acme/api#1.", false), (card.QuickActionStatusText, card.ShowMergeButton));
+    }
+
+    [Fact]
     public async Task A_pull_request_that_changed_drops_the_old_question()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
