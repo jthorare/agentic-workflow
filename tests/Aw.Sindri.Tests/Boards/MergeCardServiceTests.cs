@@ -79,6 +79,24 @@ public sealed partial class MergeCardServiceTests
         Assert.Equal("SND-MERGE-005", refused.Error.Code);
     }
 
+    [Theory]
+    [InlineData("build", "The check 'build' did not finish as a pass; nothing was merged")]
+    [InlineData(null, "A check failed; nothing was merged")]
+    public async Task A_failed_check_is_named_when_the_forge_names_it(string? name, string said)
+    {
+        var pull = Green(1);
+        pull.ChecksState = PullChecksState.Failing;
+        if (name is not null)
+        {
+            pull.FailingChecks.Add(name);
+        }
+
+        var refused = await Press(await Card(pull));
+
+        Assert.Empty(_forge.Merges);
+        Assert.Contains(said, refused.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_draft_merges_nothing()
     {
