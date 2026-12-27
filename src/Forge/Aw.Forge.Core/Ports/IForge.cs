@@ -143,6 +143,13 @@ public interface IForge
     /// <returns>The branch name.</returns>
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken);
 
+    /// <summary>Reads the newest commits of a branch with their checks: at most <see cref="ForgeLimits.RecentCommits"/>.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="branch">The branch, such as a pull request's base branch.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The commits, newest first; not found when the branch isn't there.</returns>
+    public ValueTask<Result<IReadOnlyList<CommitChecks>>> RecentChecks(ForgeRepo repo, string branch, CancellationToken cancellationToken);
+
     /// <summary>Lists the files a pull request changes, up to ForgeLimits.PullFileCap.</summary>
     /// <param name="pull">The pull request.</param>
     /// <param name="cancellationToken">Cancellation.</param>

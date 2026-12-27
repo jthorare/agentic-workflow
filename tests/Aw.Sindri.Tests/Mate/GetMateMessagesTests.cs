@@ -149,6 +149,17 @@ public sealed class GetMateMessagesTests
         Assert.Null((await Read(3, MateChatWorld.Conversation())).Before);
     }
 
+    // why: without a message there is no seq to go on from, and the chat would look empty for good (issue 6936)
+    [Fact]
+    public async Task A_newest_read_with_only_hidden_messages_gives_the_next_place()
+    {
+        Said([new(1, Yours: false, At(0), "old"), .. Enumerable.Range(2, 50).Select(static i => new MateLine(i, Yours: true, At(i), MateSession.WatchTask))]);
+
+        var read = await Read();
+
+        Assert.Equal((0, true, 2L), (read.Messages.Count, read.Earlier, read.Before));
+    }
+
     [Theory]
     [InlineData(2L, "same", 1L, "SND-CLI-003")]
     [InlineData(null, null, 1L, "SND-CLI-003")]

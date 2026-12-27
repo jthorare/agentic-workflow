@@ -39,6 +39,19 @@ internal sealed partial class CardAgentResume
         return row.IsError ? row.Error : row.Value is { Live: true } running && old.Proof.Unwritten(running);
     }
 
+    /// <summary>Why nothing is typed into a running agent that has said nothing: it has had no turn yet, or Sindri has not heard from it; null when neither.</summary>
+    internal async ValueTask<Result<string?>> Silent(string launch, CancellationToken cancellationToken)
+    {
+        var turn = await NoTurnYet(launch, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError || turn.Value)
+        {
+            return turn.IsError ? turn.Error : CardWakeSentences.NoTurn;
+        }
+
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success(row.Value is { } running && old.Proof.Unheard(running) ? CardWakeSentences.NotHeard : null);
+    }
+
     internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken);
 
     /// <summary>True when the agent of the launch had a turn, so its conversation is there to go on: one without may sit at Claude Code's trust question.</summary>
