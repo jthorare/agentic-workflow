@@ -32612,7 +32612,7 @@ override Aw.Sindri.Core.Launches.LaunchSessionNote.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchSessionNote.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator !=(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator ==(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
-const Aw.Sindri.Core.Views.ViewSchema.Version = 59 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 60 -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Ids.MissionId
 Aw.Sindri.Core.Ids.MissionId.Equals(Aw.Sindri.Core.Ids.MissionId other) -> bool
@@ -33676,6 +33676,11 @@ Aw.Sindri.Core.Forge.PullEnding.<Clone>$() -> Aw.Sindri.Core.Forge.PullEnding!
 Aw.Sindri.Core.Forge.PullEnding.Deconstruct(out Aw.Sindri.Core.Forge.PullState State, out System.DateTimeOffset? At) -> void
 Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullEnding!>!>
 Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.get -> Aw.Sindri.Core.Launch.NodeRunAddress?
+Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.init -> void
+Aw.Sindri.Core.Launches.ResumeChain
+static Aw.Sindri.Core.Launches.ResumeChain.RepoOfFolder(string? folder, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? repos) -> string?
+static Aw.Sindri.Core.Launches.ResumeChain.StepRow(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Whole)
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.get -> bool
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.init -> void
 Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.StampedCardOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>

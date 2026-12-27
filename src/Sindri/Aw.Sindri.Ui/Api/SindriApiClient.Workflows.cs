@@ -87,6 +87,9 @@ internal sealed partial class SindriApiClient
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
         Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.HandBack(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
 
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
+        Get<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), cancellationToken);
+
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), cancellationToken);
 

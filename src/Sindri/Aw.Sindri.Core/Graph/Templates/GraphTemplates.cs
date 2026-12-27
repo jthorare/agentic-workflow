@@ -18,17 +18,20 @@ public static partial class GraphTemplates
             "A button you press: it sends one notification. The smallest workflow to start from.",
             """{"version":1,"name":"Manual notify","nodes":[ {"id":"start","type":"manual","title":"Run now","config":{}}, {"id":"tell","type":"notify","title":"Tell me","config":{"title":"Hello from a workflow"}} ],"edges":[ {"from":"start","to":"tell"} ]}"""),
         (
-            "pr-failed-logs",
-            "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads.",
-            """{"version":1,"name":"Failed checks of a pull request","concurrency":"unlimited","nodes":[ {"id":"start","type":"manual","title":"Which pull request","config":{"inputs":{"pull":"string"}}}, {"id":"failed","type":"pr_failed_checks","title":"Read the failed checks","config":{"pull":"{{trigger.payload.pull}}"}} ],"edges":[ {"from":"start","to":"failed"} ],"result":"failed"}"""),
+            "hello-sindri",
+            "Four steps with no account, model or network: make a greeting in code, tell you, and add an item. The setup service makes this one for the first repo.",
+            """{"version":1,"name":"hello-sindri","nodes":[ {"id":"start","type":"manual","title":"Start","config":{}}, {"id":"greet","type":"code","title":"Make a greeting","config":{"code":"return \"Hello from Sindri\";","timeout":"60s"}}, {"id":"tell","type":"notify","title":"Tell me","config":{"title":"hello-sindri","body":"{{greet.result}}"}}, {"id":"add_item","type":"create_item","title":"Add an item","config":{"title":"Hello from Sindri"}} ],"edges":[ {"from":"start","to":"greet"}, {"from":"greet","to":"tell"}, {"from":"tell","to":"add_item"} ]}"""),
         new(
             "pr-review",
             "A tool for agents (workflow_call with 'pull'): a fresh agent that wrote none of the code reviews the pull request's newest head and answers a verdict and findings. It posts nothing.",
             PrReviewJson),
         (
-            "hello-sindri",
-            "Four steps with no account, model or network: make a greeting in code, tell you, and add an item. The setup service makes this one for the first repo.",
-            """{"version":1,"name":"hello-sindri","nodes":[ {"id":"start","type":"manual","title":"Start","config":{}}, {"id":"greet","type":"code","title":"Make a greeting","config":{"code":"return \"Hello from Sindri\";","timeout":"60s"}}, {"id":"tell","type":"notify","title":"Tell me","config":{"title":"hello-sindri","body":"{{greet.result}}"}}, {"id":"add_item","type":"create_item","title":"Add an item","config":{"title":"Hello from Sindri"}} ],"edges":[ {"from":"start","to":"greet"}, {"from":"greet","to":"tell"}, {"from":"tell","to":"add_item"} ]}"""),
+            "pr-failed-logs",
+            "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads.",
+            """{"version":1,"name":"Failed checks of a pull request","concurrency":"unlimited","nodes":[ {"id":"start","type":"manual","title":"Which pull request","config":{"inputs":{"pull":"string"}}}, {"id":"failed","type":"pr_failed_checks","title":"Read the failed checks","config":{"pull":"{{trigger.payload.pull}}"}} ],"edges":[ {"from":"start","to":"failed"} ],"result":"failed"}"""),
+        (BoardPipeline.Project, "Produce scope, technical design, system design, tickets or alpha QA for a board card. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.Project)),
+        (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.Plan)),
+        (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.FollowUp)),
         (
             SteeringMiner.Name,
             "Reads the human turns of your agent sessions from the last 7 days: a model labels each turn, and each mistake you corrected at least twice comes back as one finding with its turns.",
@@ -49,9 +52,6 @@ public static partial class GraphTemplates
             ToolkitMaintenance.Name,
             "Run it by hand with the six run pins, 'repo' and an inventory of 'candidates': it proposes at most one deletion, only of a target nothing could still depend on and a deterministic check covers.",
             ToolkitMaintenance.Json()),
-        (BoardPipeline.Project, "Produce scope, technical design, system design, tickets or alpha QA for a board card.", BoardPipeline.Json(BoardPipeline.Project)),
-        (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently.", BoardPipeline.Json(BoardPipeline.Plan)),
-        (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision.", BoardPipeline.Json(BoardPipeline.FollowUp)),
     ];
 
     /// <summary>Every template, in the order they are listed.</summary>
