@@ -47,7 +47,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 | Field | Values |
 |---|---|
 | `requestId`, `card` | as sent or found |
-| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (the old conversation goes on in a new session), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks), `cancelled` (taken back before it was sent) |
+| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (Sindri has asked for the start of a new session that goes on with the old conversation), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks), `cancelled` (taken back before it was sent) |
 | `occupant` | `step` or `mate` |
 | `launch`, `run`, `node` | the launch; run and node only for a step |
 | `session` | the launch's terminal session, `claude-code/snd-<launch>`, for `GET /sindri/agents/claude-code/snd-<launch>/terminal`; null without a launch. Attach to it at once: it can take some seconds until the session is there |
