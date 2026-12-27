@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Views.Controls;
 namespace Aw.Sindri.Ui.Tests.Views;
 
 /// <summary>The tick bar's counts (#2779): one tick per record up to 40, then a tick stands for several; the lit share is Value of Total.</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class TickBarTests
 {
     [Theory]

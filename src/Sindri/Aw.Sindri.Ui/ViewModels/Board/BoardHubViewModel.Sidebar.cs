@@ -212,11 +212,21 @@ internal sealed partial class BoardHubViewModel
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsToneActive;
             entry.StatusText = card.StatusWord;
+            entry.IsSelected = card.IsSelected;
             entries.Add(entry);
         }
 
         Patch.To(SidebarAgents, entries);
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
+    }
+
+    // the frame under LIVE AGENTS follows the panel, also between two board reads
+    private void MarkSelectedAgent()
+    {
+        foreach (var entry in SidebarAgents)
+        {
+            entry.IsSelected = string.Equals(entry.CardId, SelectedCard?.Id, StringComparison.Ordinal);
+        }
     }
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)

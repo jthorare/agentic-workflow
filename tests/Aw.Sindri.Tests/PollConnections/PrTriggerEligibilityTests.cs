@@ -96,15 +96,17 @@ public sealed class PrTriggerEligibilityTests
     }
 
     // An agent starts only when the card has none (#5979): the trigger no longer reaches the fix step by itself.
-    [Fact]
-    public void A_red_pull_request_reaches_the_fix_step_only_through_the_cards_agent()
+    [Theory]
+    [InlineData("event-pr-ci-failed", "checks")]
+    [InlineData("event-pr-conflict", "conflict")]
+    public void A_pull_request_event_reaches_the_fix_step_only_through_the_cards_agent(string slug, string trigger)
     {
-        var ops = GraphOpJson.Parse(Ops("event-pr-ci-failed")).Value;
+        var ops = GraphOpJson.Parse(Ops(slug)).Value;
 
         var added = Assert.Single(ops.OfType<AddNodeOp>());
         Assert.Equal(BoardCardWakeBlock.TypeName, added.Type);
-        Assert.Contains(new DisconnectOp(NodeId.From("checks"), NodeId.From("fix")), ops);
-        Assert.Contains(new ConnectOp(NodeId.From("checks"), added.Id), ops);
+        Assert.Contains(new DisconnectOp(NodeId.From(trigger), NodeId.From("fix")), ops);
+        Assert.Contains(new ConnectOp(NodeId.From(trigger), added.Id), ops);
         Assert.Contains(new ConnectOp(added.Id, NodeId.From("fix"), BoardCardWakeBlock.Name(BoardWakeBranch.Start)), ops);
     }
 }

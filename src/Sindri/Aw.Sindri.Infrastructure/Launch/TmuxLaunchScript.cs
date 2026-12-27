@@ -100,6 +100,7 @@ internal static class TmuxLaunchScript
 
         // why: the server keeps the environment of whoever started it, so this can name a Rex pane this agent does not run in
         _ = script.Append("unset REX_BLOCK\n");
+        AppendUnsetMarks(script);
         foreach (var (key, value) in session.Env)
         {
             _ = script.Append("export ").Append(key).Append('=').Append(Quote(SafeValue(key, value))).Append('\n');
@@ -107,6 +108,12 @@ internal static class TmuxLaunchScript
 
         _ = script.Append("exec ").AppendJoin(' ', session.Argv.Select(Quote)).Append("\n}\n");
     }
+
+    // why: and it can name the session that started Sindri, also one an older Sindri left in a server that still runs (issue 6944); this launch's own values are exported after
+    private static void AppendUnsetMarks(StringBuilder script) =>
+        _ = script.Append("if [ -n \"${").Append(SessionMarks.ClaudeSession).Append(":-}\" ]; then unset ").AppendJoin(' ', SessionMarks.FromAClaudeSession).Append("; fi\n")
+            .Append("unset ").AppendJoin(' ', SessionMarks.Always).Append('\n')
+            .Append("for v in $(env | sed -n 's/^\\(").Append(SessionMarks.PluginPrefix).Append("[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset \"$v\"; done\n");
 
     private static string SafeValue(string key, string value) =>
         string.Equals(key, "TERM", StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(value) || string.Equals(value, "dumb", StringComparison.OrdinalIgnoreCase))
