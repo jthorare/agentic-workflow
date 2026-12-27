@@ -140,7 +140,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
 
     private static IEnumerable<string> Texts(JsonNode? list) => (list as JsonArray ?? []).Select(ConfigValues.Text).OfType<string>();
 
-    // why: a model wrote it: only these four fields go out, in one shape, and an entry without text says nothing
+    // why: a model wrote it: only these fields go out, in one shape, and an entry without text says nothing
     private (int Rank, JsonObject Node)? Finding(JsonObject found, HashSet<string> shown)
     {
         if (ConfigValues.Text(found["text"]) is not { Length: > 0 } text)
@@ -158,6 +158,11 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
             ["severity"] = rank switch { 0 => "blocking", 2 => "suggestion", _ => "issue" },
             ["text"] = Short(text, MaxTextCharacters),
         };
+        if (found["comment"] is JsonValue said && said.TryGetValue<string>(out var comment) && !string.IsNullOrWhiteSpace(comment))
+        {
+            node["comment"] = Short(comment, MaxTextCharacters);
+        }
+
         return (rank, node);
     }
 
