@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
@@ -104,7 +105,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_step_does_not_wait_for_a_red_check_line_to_an_agent_that_ended_idle()
+    public async Task A_step_waits_for_the_agent_that_a_red_check_line_brings_back_and_not_for_ever()
     {
         var (w, first, asked) = await Running();
         var seat = await StepSeat(w, first, new FakeLauncher());
@@ -113,10 +114,68 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
         first.Scan(there: null);
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var whileItComes = await seat.Claim();
 
-        var claimed = await seat.Claim();
+        var back = (await Requests(w))[^1];
+        first.Views.Launches.Add(Running(back));
+        _ = w.Files.Reporting.Add(back.Launch);
+        Rest(w, first, back.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = back.Launch, Item = back.Item, Mode = LaunchMode.Resume, Resumes = asked.Launch, Sequence = 2 });
+        first.Scan(there: null);
+        var afterwards = await seat.Claim();
 
-        Assert.Equal((BoardWakeBranch.Told, null), (woken.Value?.Branch, claimed));
+        Assert.Equal((BoardWakeBranch.Told, CardWaits.Starting, null), (woken.Value?.Branch, whileItComes, afterwards));
+        Assert.Equal([Red], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_red_check_held_for_a_repo_outside_the_settings_ends_the_step_and_is_sent_once()
+    {
+        var (w, first, asked) = await Running();
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app") });
+        await Repos(w, "web");
+
+        var woken = await first.Messenger.Tell(Check(), _card, Token);
+        await Repos(w, "app", "web");
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var resumed = (await Requests(w))[^1];
+        first.Views.Launches.Add(Running(resumed));
+        _ = w.Files.Reporting.Add(resumed.Launch);
+        Rest(w, first, resumed.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        _ = await first.Messenger.Tell(Check(run: 2), _card, Token);
+        Rest(w, first, resumed.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Value?.Branch, woken.Value?.AskAgain));
+        Assert.Contains("isn't in Sindri's settings", woken.Value!.Reason, StringComparison.Ordinal);
+        Assert.Equal([Red], w.Terminal.Sent);
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task A_red_check_held_for_a_step_that_may_not_come_back_ends_the_step_and_keeps_one_line()
+    {
+        var (w, first, asked) = await Running();
+        var run = WorkflowRunId.From("dev@3:1");
+        first.Views.Runs.Add(new WorkflowRunRow(run, WorkflowId.From("WF-00000000000000000000000000000003"), 1,
+            """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""", "succeeded", Error: null, w.Slice.Clock.GetUtcNow(), EndedAt: w.Slice.Clock.GetUtcNow(), LastNodeId: null, ItemId: null, Sequence: 1));
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Step = new LaunchStep(Instance: null, State: null, Attempt: null, run.Value, "build") });
+
+        var woken = await first.Messenger.Tell(Check(), _card, Token);
+        _ = await first.Messenger.Tell(Check(run: 2), _card, Token);
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Value?.Branch, woken.Value?.AskAgain));
+        Assert.Contains("doesn't come back by itself", woken.Value!.Reason, StringComparison.Ordinal);
+        var kept = Assert.Single((await w.Wakes.Open(_card, Token)).Value, static m => m.Payload.Length > 0);
+        Assert.Equal(Red, kept.Payload);
+        _ = Assert.Single(await Requests(w));
     }
 
     [Fact]

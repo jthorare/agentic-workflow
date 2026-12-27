@@ -49,9 +49,18 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
     }
 
     // why: a kept line that waits for no agent may never be typed (a run that asks the owner can end with no agent), so it is not "told" and the run asks again
-    private static Result<BoardWoken?> Taken(CardAgentTold told, BoardCardId card) => told.Launch is null
-        ? new BoardWoken(BoardWakeBranch.Skip, card, "no agent of the card takes a line yet; the message is kept") { AskAgain = true }
-        : new BoardWoken(BoardWakeBranch.Told, card, told.Resumed ? "the card's agent goes on and gets the message" : "the card's agent gets the message");
+    private static Result<BoardWoken?> Taken(CardAgentTold told, BoardCardId card)
+    {
+        if (told.Launch is null)
+        {
+            return new BoardWoken(BoardWakeBranch.Skip, card, "no agent of the card takes a line yet; the message is kept") { AskAgain = true };
+        }
+
+        // why: only a person lifts what holds a resume back (#6796), so asking until the time limit helps nobody: the step ends and says why
+        return told.Held
+            ? new BoardWoken(BoardWakeBranch.Skip, card, told.Note ?? "the card's agent can't come back by itself; the message is kept")
+            : new BoardWoken(BoardWakeBranch.Told, card, told.Resumed ? "the card's agent goes on and gets the message" : "the card's agent gets the message");
+    }
 
     /// <summary>Takes back a line that waits for no agent, before the workflow starts one.</summary>
     /// <param name="ask">The pull request and the run that asks.</param>
