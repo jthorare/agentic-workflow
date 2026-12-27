@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>The value of the card that a column's skill gets as its argument.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ColumnSkillInput>))]

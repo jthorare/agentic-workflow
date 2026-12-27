@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>One skill in a column's list: the installed name of the skill and which of the card's values it gets.</summary>
 /// <param name="Skill">The installed name, <c language="text">name</c> or <c language="text">plugin:name</c>.</param>

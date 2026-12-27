@@ -25,8 +25,4 @@
     <InternalsVisibleTo Include="Aw.Sindri.Testing" />
     <InternalsVisibleTo Include="sindri" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- One set of words for a refused start, said by the app and the server -->
-    <Compile Include="../Shared/CardRefusalWords.cs" Link="Shared/CardRefusalWords.cs" />
-  </ItemGroup>
 </Project>

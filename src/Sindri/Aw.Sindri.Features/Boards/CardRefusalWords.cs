@@ -1,8 +1,8 @@
-namespace Aw.Sindri.Words;
+namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The plain sentences for a refused start (SND-WAKE). Linked into the app and the server, which share no assembly: the app says them for a
-/// pressed Start, the server for a column's skill (issues 6086 and 6782).
+/// The plain sentences for a refused start (SND-WAKE), said for a column's skill (issues 6086 and 6782). The app has the same words for a
+/// pressed Start and shares no layer with this project; an architecture test holds the two together.
 /// </summary>
 internal static class CardRefusalWords
 {

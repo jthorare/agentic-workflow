@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Words;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -20,7 +19,7 @@ internal static partial class Labels
     internal const string CardStartCancelled = "That start was taken back. Press Start to ask again.";
 
     /// <summary>Nothing failed: the card names no repository yet (SND-WAKE-017). The list is under the line.</summary>
-    internal const string CardChooseRepo = CardRefusalWords.ChooseRepository;
+    internal const string CardChooseRepo = "Choose a repository, and the agent starts there.";
 
     /// <summary>The same, on a computer that has none to choose.</summary>
     internal const string CardAddRepo = "Add a repository in Settings, and the agent can start there.";
@@ -69,16 +68,16 @@ internal static partial class Labels
         "SND-WAKE-017" => CardChooseRepo,
         "SND-WAKE-001" => "This card already has an agent that Sindri can't type into. Look at it before you start another.",
         "SND-WAKE-004" or "SND-WAKE-005" => "The card changed meanwhile. Press the button again.",
-        "SND-WAKE-006" => CardRefusalWords.QueueFull,
-        "SND-WAKE-008" => CardRefusalWords.UncertainEarlier,
-        "SND-WAKE-009" => CardRefusalWords.AgentUnavailable,
-        "SND-WAKE-010" => CardRefusalWords.OutOfUsage,
-        "SND-WAKE-011" => CardRefusalWords.TriesUsed,
+        "SND-WAKE-006" => "Too many messages wait for this card. Try again when the agent has taken one.",
+        "SND-WAKE-008" => "An earlier message to this card may not have arrived. Check the agent's terminal, then release it.",
+        "SND-WAKE-009" => "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.",
+        "SND-WAKE-010" => "The agent is out of usage. Try again when it resets.",
+        "SND-WAKE-011" => "Three tries on this card failed. Look at its last agent before you try again.",
         "SND-WAKE-012" => "Only you, or your paired phone, can do that.",
         "SND-WAKE-013" => "That was sent already.",
         "SND-WAKE-015" => "The chosen model doesn't offer that effort. Pick another, then try again.",
         "SND-WAKE-018" => "A skill this needs isn't installed for the card's agent. Install it, then try again.",
-        "SND-WAKE-019" => CardRefusalWords.SkillValueMissing,
+        "SND-WAKE-019" => "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.",
         "SND-WAKE-099" => "Sindri can't bring this agent back yet.",
         _ => code.StartsWith("SND-WAKE-", StringComparison.Ordinal) ? "Sindri refused that. Look at the card's agent, then try again." : null,
     };

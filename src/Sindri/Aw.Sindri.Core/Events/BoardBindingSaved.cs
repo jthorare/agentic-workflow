@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 

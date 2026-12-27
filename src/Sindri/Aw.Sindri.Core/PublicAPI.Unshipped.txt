@@ -33698,25 +33698,25 @@ static Aw.Sindri.Core.CardTies.LaunchCard.operator !=(Aw.Sindri.Core.CardTies.La
 static Aw.Sindri.Core.CardTies.LaunchCard.operator ==(Aw.Sindri.Core.CardTies.LaunchCard? left, Aw.Sindri.Core.CardTies.LaunchCard? right) -> bool
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?
-Aw.Sindri.Core.Boards.BoardColumnSkill
-Aw.Sindri.Core.Boards.BoardColumnSkill.<Clone>$() -> Aw.Sindri.Core.Boards.BoardColumnSkill!
-Aw.Sindri.Core.Boards.BoardColumnSkill.BoardColumnSkill(string! Skill, Aw.Sindri.Core.Boards.ColumnSkillInput Input = Aw.Sindri.Core.Boards.ColumnSkillInput.None) -> void
-Aw.Sindri.Core.Boards.BoardColumnSkill.Deconstruct(out string! Skill, out Aw.Sindri.Core.Boards.ColumnSkillInput Input) -> void
-Aw.Sindri.Core.Boards.BoardColumnSkill.Equals(Aw.Sindri.Core.Boards.BoardColumnSkill? other) -> bool
-Aw.Sindri.Core.Boards.BoardColumnSkill.Input.get -> Aw.Sindri.Core.Boards.ColumnSkillInput
-Aw.Sindri.Core.Boards.BoardColumnSkill.Input.init -> void
-Aw.Sindri.Core.Boards.BoardColumnSkill.Output.get -> string?
-Aw.Sindri.Core.Boards.BoardColumnSkill.Output.init -> void
-Aw.Sindri.Core.Boards.BoardColumnSkill.Skill.get -> string!
-Aw.Sindri.Core.Boards.BoardColumnSkill.Skill.init -> void
-override Aw.Sindri.Core.Boards.BoardColumnSkill.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Boards.BoardColumnSkill.GetHashCode() -> int
-override Aw.Sindri.Core.Boards.BoardColumnSkill.ToString() -> string!
-static Aw.Sindri.Core.Boards.BoardColumnSkill.operator !=(Aw.Sindri.Core.Boards.BoardColumnSkill? left, Aw.Sindri.Core.Boards.BoardColumnSkill? right) -> bool
-static Aw.Sindri.Core.Boards.BoardColumnSkill.operator ==(Aw.Sindri.Core.Boards.BoardColumnSkill? left, Aw.Sindri.Core.Boards.BoardColumnSkill? right) -> bool
-Aw.Sindri.Core.Boards.BoardBindingRow.Skills.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardColumnSkill!>?
+Aw.Sindri.Core.Events.BoardColumnSkill
+Aw.Sindri.Core.Events.BoardColumnSkill.<Clone>$() -> Aw.Sindri.Core.Events.BoardColumnSkill!
+Aw.Sindri.Core.Events.BoardColumnSkill.BoardColumnSkill(string! Skill, Aw.Sindri.Core.Events.ColumnSkillInput Input = Aw.Sindri.Core.Events.ColumnSkillInput.None) -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Deconstruct(out string! Skill, out Aw.Sindri.Core.Events.ColumnSkillInput Input) -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Equals(Aw.Sindri.Core.Events.BoardColumnSkill? other) -> bool
+Aw.Sindri.Core.Events.BoardColumnSkill.Input.get -> Aw.Sindri.Core.Events.ColumnSkillInput
+Aw.Sindri.Core.Events.BoardColumnSkill.Input.init -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Output.get -> string?
+Aw.Sindri.Core.Events.BoardColumnSkill.Output.init -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Skill.get -> string!
+Aw.Sindri.Core.Events.BoardColumnSkill.Skill.init -> void
+override Aw.Sindri.Core.Events.BoardColumnSkill.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardColumnSkill.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardColumnSkill.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardColumnSkill.operator !=(Aw.Sindri.Core.Events.BoardColumnSkill? left, Aw.Sindri.Core.Events.BoardColumnSkill? right) -> bool
+static Aw.Sindri.Core.Events.BoardColumnSkill.operator ==(Aw.Sindri.Core.Events.BoardColumnSkill? left, Aw.Sindri.Core.Events.BoardColumnSkill? right) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.Skills.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>?
 Aw.Sindri.Core.Boards.BoardBindingRow.Skills.init -> void
-Aw.Sindri.Core.Events.BoardBindingSaved.Skills.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardColumnSkill!>?
+Aw.Sindri.Core.Events.BoardBindingSaved.Skills.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>?
 Aw.Sindri.Core.Events.BoardBindingSaved.Skills.init -> void
 Aw.Sindri.Core.Events.BoardBindingSettled.Detail.get -> string?
 Aw.Sindri.Core.Events.BoardBindingSettled.Detail.init -> void

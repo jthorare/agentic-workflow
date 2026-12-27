@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;

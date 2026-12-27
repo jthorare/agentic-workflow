@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Words;
 
 namespace Aw.Sindri.Features.Boards;
 
