@@ -33812,3 +33812,4 @@ override Aw.Sindri.Core.Boards.ColumnSequence.ToString() -> string!
 Aw.Sindri.Core.Boards.ColumnSequence.Equals(Aw.Sindri.Core.Boards.ColumnSequence? other) -> bool
 static Aw.Sindri.Core.Boards.ColumnSequence.operator !=(Aw.Sindri.Core.Boards.ColumnSequence? left, Aw.Sindri.Core.Boards.ColumnSequence? right) -> bool
 static Aw.Sindri.Core.Boards.ColumnSequence.operator ==(Aw.Sindri.Core.Boards.ColumnSequence? left, Aw.Sindri.Core.Boards.ColumnSequence? right) -> bool
+Aw.Sindri.Core.Boards.ColumnSequence.<Clone>$() -> Aw.Sindri.Core.Boards.ColumnSequence!
