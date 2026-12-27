@@ -45,8 +45,8 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
 
     private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), new NoInstances(), _s.Files));
 
-    private SkillNodeWatching Watching(IQuestionPort? questions = null) =>
-        new(_sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock), new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock, questions: questions);
+    private SkillNodeWatching Watching(IQuestionPort? questions = null, IAgentSessions? sessions = null) =>
+        new(sessions ?? _sessions, _s.Files, new AgentLaunchRecorder(_s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events, _s.Liveness, _s.Views.Slice.Clock), new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), _s.Views.Slice.Clock, questions: questions);
 
     private void Question()
     {
@@ -212,6 +212,38 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal(1, OwnerWaitingRows());
     }
 
+    // why: a poll reads the prompt and the turn's end one after the other, and the owner's whole turn can fall between the two (issue 6601)
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 2)]
+    public async Task A_turn_that_ends_between_the_watchs_two_reads_is_read_with_the_owners_prompt(bool backgroundWork, bool waits, int rows)
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        Question();
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10));
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
+        var sessions = new BetweenTheReads(_sessions);
+        var watched = Watching(sessions: sessions).Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+
+        sessions.Once(() =>
+        {
+            _s.Files.StartTurn(Launch);
+            _s.Files.Prompt(Launch, settled.AddSeconds(-2));
+            _s.Files.SetBackgroundRunning(Launch, backgroundWork);
+            _s.Files.EndTurn(Launch, settled.AddSeconds(-1));
+        });
+        await TwoMorePolls(stop.Token);
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        _ = await watched;
+
+        Assert.Equal((waits, rows), (_s.Files.OwnerWaiting(Launch), OwnerWaitingRows()));
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Idle)]
     [InlineData(SessionEndReason.Exit)]
@@ -248,6 +280,22 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         var ended = await watched;
 
         Assert.Null(ended.Question);
+    }
+
+    // The session's state, with a step run inside one poll: after it has read the owner's prompt and before it reads the turn's end.
+    private sealed class BetweenTheReads(IAgentSessions sessions) : IAgentSessions
+    {
+        private Action? _next;
+
+        public void Once(Action step) => Volatile.Write(ref _next, step);
+
+        public ValueTask<Kernel.Result<AgentSessionState>> Watch(LaunchId launch, CancellationToken cancellationToken)
+        {
+            Interlocked.Exchange(ref _next, value: null)?.Invoke();
+            return sessions.Watch(launch, cancellationToken);
+        }
+
+        public ValueTask<Kernel.Result<long>> Usage(LaunchId launch, CancellationToken cancellationToken) => sessions.Usage(launch, cancellationToken);
     }
 
     private sealed class NoInstances : IInstanceReader
