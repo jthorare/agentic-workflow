@@ -37,7 +37,10 @@ public sealed partial class StopRollTests
     {
         private readonly TimeProvider _real = CoastGuard.Clock;
 
-        internal Frozen() => CoastGuard.Clock = Time;
+        internal Frozen()
+        {
+            CoastGuard.Clock = Time;
+        }
 
         internal FakeTimeProvider Time { get; } = new();
 
