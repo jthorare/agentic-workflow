@@ -1,9 +1,11 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>A line about a commit that is no longer the red head is not typed later.</summary>
+[Lane(TestLane.Unit)]
 public sealed class BoardCardWakerStaleLineTests
 {
     [Fact]
