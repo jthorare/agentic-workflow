@@ -2,7 +2,7 @@ namespace Aw.Sindri.Core.Forge;
 
 /// <summary>
 /// The one rule for what a check run's conclusion says (#6883), shared by the board, the review page and the workflow blocks. A cancelled check ran nothing to the end (no free runner, a superseded run),
-/// so it is neither a failure nor a pass.
+/// so it is neither a failure nor a pass. A job that ran past its time limit is a failure: the forge adapter reads it as timed_out, not as cancelled.
 /// </summary>
 public static class CheckConclusions
 {

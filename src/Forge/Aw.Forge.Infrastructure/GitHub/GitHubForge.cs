@@ -182,7 +182,13 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         }
 
         var statuses = await CommitStatuses(pull, sha, cancellationToken).ConfigureAwait(false);
-        return statuses.IsError ? statuses.Error : Summarise(sha, [.. runs.Value.Select(r => AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
+        if (statuses.IsError)
+        {
+            return statuses.Error;
+        }
+
+        var timedOut = await TimedOut(pull, runs.Value, cancellationToken).ConfigureAwait(false);
+        return Summarise(sha, [.. runs.Value.Select(r => timedOut.Contains(r.Long("id")) ? AsRun(r, sha) with { Conclusion = "timed_out" } : AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
     }
 
     private static CheckRun AsRun(JsonElement json, string sha, bool isStatus = false)
