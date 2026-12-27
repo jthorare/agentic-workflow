@@ -19,10 +19,8 @@ internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets
         }
 
         var typed = await terminal.Send(launch, line, cancellationToken).ConfigureAwait(false);
-        return typed switch
-        {
-            CardReplySend.Asking => (CardReplySend.Refused, SindriErrors.InvalidInput.With("The agent is asking you to pick an option. Open its terminal to answer.")),
-            _ => (typed, SindriErrors.InvalidInput.With("The agent's terminal took no input.")),
-        };
+        return typed == CardReplySend.Asking
+            ? (CardReplySend.Refused, SindriErrors.InvalidInput.With("The agent is asking you to pick an option. Open its terminal to answer."))
+            : (typed, SindriErrors.InvalidInput.With("The agent's terminal took no input."));
     }
 }
