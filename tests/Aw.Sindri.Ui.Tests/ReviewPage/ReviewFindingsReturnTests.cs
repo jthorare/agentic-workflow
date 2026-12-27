@@ -72,7 +72,7 @@ public sealed class ReviewFindingsReturnTests
         _server.WorkflowRunsAnswers["pr-review"] = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
 
         shell.GoTo(PageId.Reviews);
-        await findings.Work;
+        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), Token);   // a watch that was never ended would wait for the clock
 
         Assert.Equal((true, string.Empty), (findings.CanReview, findings.Status));
     }, Token);
