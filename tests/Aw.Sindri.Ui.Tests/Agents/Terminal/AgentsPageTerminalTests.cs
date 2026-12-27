@@ -230,6 +230,44 @@ public sealed class AgentsPageTerminalTests
     }
 
     [Fact]
+    public async Task Leaving_the_page_closes_the_terminals_socket_and_coming_back_opens_it_with_the_fit_again()
+    {
+        var (page, socket) = await WithOpenPane(staysOpen: true);
+        _ = await page.FitPane(100, 50);
+        await Until(() => socket.Sent.Count == 1);
+
+        page.SetShown(shown: false);
+        await Until(() => socket.Live == 0);
+
+        Assert.Equal((0, 1, true), (socket.Live, socket.Connected.Count, page.IsTerminalOpen));
+        page.SetShown(shown: true);
+        await Until(() => socket.Sent.Count == 2);
+        Assert.Equal((1, 2), (socket.Live, socket.Connected.Count));
+        Assert.Equal([TerminalSocketMessages.Size(100, 50), TerminalSocketMessages.Size(100, 50)], socket.Sent);
+    }
+
+    [Fact]
+    public async Task A_page_that_was_left_asks_for_no_terminal_until_it_is_shown()
+    {
+        var (page, socket) = await WithOpenPane(staysOpen: true);
+        page.SetShown(shown: false);
+
+        page.Terminal.RetryNow();
+        var other = page.Groups.SelectMany(g => g.Rows).Last(r => r.Row.Host.Pane is { Length: > 0 }).Ref;
+        Assert.True(page.OpenTerminalByKey(other));
+
+        _ = Assert.Single(socket.Connected);
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10, Token);
+        }
+    }
+
+    [Fact]
     public async Task A_new_session_opens_with_the_stored_fit_and_sends_it_after_ready()
     {
         var socket = await OpenAfterFit(100, 50);
