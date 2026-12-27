@@ -149,7 +149,7 @@ public sealed class EarlierMessagesTests : IDisposable
 
     // why: a huge tool result fills the window; the answer has to move back anyway, or the same place is asked for ever
     [Theory]
-    [InlineData(200)]
+    [InlineData(600)]
     [InlineData(2048)]
     public async Task A_window_without_messages_still_moves_back(int budget)
     {
