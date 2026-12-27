@@ -6,7 +6,7 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <summary>
 /// The idle sweep over the Step sessions this process tracks, one <see cref="IdleRules.Decide"/> each. A session whose Stop hook says the turn ended <see cref="LaunchRules.IdleAfter"/> ago ends as idle: the agent has
 /// nothing more to do and never reported, and its wrap still beats, so the silence sweep never sees it. A session an API error stopped (StopFailure) is typed one re-prompt first and ends as idle only if it stays idle;
-/// so does a session with no hook marker that the collector's snapshot has seen idle for <see cref="LaunchRules.StalledAfter"/> (a state read from Claude's own record, never the transcript guess). A tool call in flight
+/// a session with no hook marker that the collector's snapshot has seen idle for <see cref="LaunchRules.StalledAfter"/> (a state read from Claude's own record, never the transcript guess) gets nothing typed, since nothing shows it would read it, and ends the same way. A tool call in flight
 /// is never touched, and a session whose turn ended with background work still running (issue 6198) is reminded once after <see cref="LaunchRules.StalledAfter"/> and never ended: its Step's own time limit ends one that never finishes. A prompt or a tool call deletes the hook's files, so a session that works again starts the clock over. A Step a person took over (the takeover pauses its timer), or one whose instance can't be read
 /// right now, is left alone.
 /// </summary>

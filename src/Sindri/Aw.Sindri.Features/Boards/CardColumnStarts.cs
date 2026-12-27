@@ -44,7 +44,7 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
 
         // why: a column's line whose launch was asked for is not asked again, the column repeats its key. Any other message is looked at again after a
         // pause, so a launch that is refused later does not leave it waiting for ever; the ledger keeps a second look from asking twice
-        turns.Asked(wake.Request, refused: !CardColumnLines.Is(wake));
+        turns.Asked(wake.Request, refused: told.Value.Held || !CardColumnLines.Is(wake));
         return string.Empty;
     }
 

@@ -767,13 +767,14 @@ public sealed partial class CardReplyServiceTests
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = new CardWakeTurns(slice.Clock);
-            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first);
+            var held = new CardResumeGate(Views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock));
+            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
+            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look, held);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);

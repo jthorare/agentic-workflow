@@ -64,7 +64,8 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return resume.Error;
         }
 
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+        var refs = await RefsOf(request, ended, cancellationToken).ConfigureAwait(false);
+        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { RefsOf = refs, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
     }
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
@@ -105,12 +106,19 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
 
     // why: a step works in the repo its node names, which need not be the item's, and a run without an item has none at all. A resume of its conversation
     // belongs to no step any more, so the repo comes from the folder whoever recorded it (issue 6752)
-    private static string? PathOf(LaunchRow? ended, ItemRow? item, IReadOnlyList<RepoEntry>? repos)
+    private static string? PathOf(LaunchRow? ended, ItemRow? item, IReadOnlyList<RepoEntry>? repos) =>
+        ResumeChain.RepoOfFolder(ended?.Folder, repos) ?? RepoPath(item?.Repo, repos);
+
+    // why: the resumed agent's refs are the step's, or it can't commit on the step's branch
+    private async ValueTask<NodeRunAddress?> RefsOf(Core.Events.ItemOpenRequested request, LaunchRow? ended, CancellationToken cancellationToken)
     {
-        var ofFolder = ended is { Folder: { } folder }
-            ? repos?.FirstOrDefault(r => folder.StartsWith(r.Path.TrimEnd('/') + "/.claude/worktrees/", StringComparison.Ordinal))?.Path
-            : null;
-        return ofFolder ?? RepoPath(item?.Repo, repos);
+        if (ended is null)
+        {
+            return null;
+        }
+
+        var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
+        return history.IsError || ResumeChain.StepRow(ended, history.Value).Step is not { } step ? null : StepOf(step);
     }
 
     private static NodeRunAddress? StepOf(LaunchRow launch) =>

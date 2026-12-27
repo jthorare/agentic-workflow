@@ -736,3 +736,5 @@ Aw.Sindri.Core.Boards.TerminalInput.Ended = 2 -> Aw.Sindri.Core.Boards.TerminalI
 Aw.Sindri.Core.Boards.TerminalInput.Scrolled = 3 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Boards.TerminalInput.Missing = 4 -> Aw.Sindri.Core.Boards.TerminalInput
 Aw.Sindri.Core.Sessions.TerminalInputTimes.At(Aw.Sindri.Core.Sessions.SessionRef seen, Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void

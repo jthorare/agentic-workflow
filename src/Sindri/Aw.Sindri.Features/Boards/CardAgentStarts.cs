@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null)
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
 
@@ -126,6 +126,11 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
             return await Replace(card, message, next.Error, cancellationToken).ConfigureAwait(false);
         }
 
+        if (await Blocked(last, message, next, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            return blocked;
+        }
+
         var kept = next.IsError ? next.Error : await Keep(last, message, next.Value, cancellationToken).ConfigureAwait(false);
         if (kept.IsError || (kept.Value.Known && kept.Value.Wake.State != CardWakeState.Waiting))
         {
@@ -134,6 +139,35 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         var started = await Ask(card, last, (next.Value.Launch, next.Value.Asked), message, cancellationToken).ConfigureAwait(false);
         return started.IsError ? started.Error : await Resumed(card.Card.Id, kept.Value.Wake, (next.Value.Launch.Value, next.Value.Asked)).ConfigureAwait(false);
+    }
+
+    // why: what holds a resume back can change, so the message is kept and the delivery pass asks again; no resume is asked for until then
+    private async ValueTask<Result<CardAgentTold>?> Blocked(LaunchRow last, NewCardWake message, Result<(LaunchId Launch, bool Asked)> next, CancellationToken cancellationToken)
+    {
+        // why: a resume that is asked for already is held by nothing
+        if (gate is null || next.IsError || next.Value.Asked)
+        {
+            return null;
+        }
+
+        var hold = await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        if (hold.IsError)
+        {
+            return hold.Error;
+        }
+
+        if (hold.Value is not { } held)
+        {
+            return null;
+        }
+
+        if (message.Payload.Length == 0)
+        {
+            return held.Error;
+        }
+
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, held.Note) { Held = true };
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

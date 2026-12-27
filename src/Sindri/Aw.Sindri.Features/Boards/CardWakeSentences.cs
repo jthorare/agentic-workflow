@@ -8,7 +8,8 @@ internal static class CardWakeSentences
 {
     internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
     internal const string ComesBack = "The agent has ended. It comes back with your message once Sindri has recorded the end.";
-    internal const string AtTrust = "Claude Code asks in the terminal whether to trust the folder. Answer it there; your message waits.";
+    internal const string AtTrust = "The agent ended before its first turn, perhaps at Claude Code's question whether to trust the folder. Send a message or press Resume to start it again. Your message waits.";
+    internal const string NoTurn = "The agent has had no turn yet. If it asks something, such as whether to trust the folder, answer it in the terminal. Your message waits.";
 
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
 
