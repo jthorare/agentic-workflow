@@ -64,6 +64,14 @@ public sealed class CardStatusRulesTests
     public void A_step_that_waits_while_the_cards_agent_works_leaves_the_line_to_the_agent() =>
         Assert.Equal("Running|Active|Running|False", Told(_quiet with { AtWork = true, Run = SeatWaiting() }));
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Build")]
+    [InlineData(null)]
+    public void A_step_that_waits_for_a_step_of_its_own_run_leaves_the_card_the_step_at_work(string? other) =>
+        Assert.Equal(
+            "Running|Active|Build · step 3 of 4|False",
+            Told(_quiet with { AtWork = true, Run = Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.OtherStep(other), _stepStarted) } }));
+
     [Fact, Trait("Lane", "unit")]
     public void An_agent_that_asks_wins_over_the_step_that_waits() =>
         Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = SeatWaiting() }));

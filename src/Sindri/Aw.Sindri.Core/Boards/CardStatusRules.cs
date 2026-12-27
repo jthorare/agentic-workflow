@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Boards;
@@ -33,7 +34,8 @@ public static class CardStatusRules
 
         if (facts.AtWork || Works(live))
         {
-            return Running(facts, live?.SeatWait is null ? live : null);   // why: the line is the agent's, not the step that waits for it
+            // why: the line is the agent's, so it names the run's step only when that agent is one of the run's own
+            return Running(facts, live?.SeatWait is { } wait && !CardWaits.IsOtherStep(wait.Reason) ? null : live);
         }
 
         return live is null ? Resting(facts) : Waiting(live);

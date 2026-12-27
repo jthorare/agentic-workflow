@@ -33714,3 +33714,4 @@ static Aw.Sindri.Core.Boards.BoardCardSeatWait.operator ==(Aw.Sindri.Core.Boards
 Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.get -> Aw.Sindri.Core.Boards.BoardCardSeatWait?
 Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.init -> void
 Aw.Sindri.Core.Boards.BoardCardSeatWait.Equals(Aw.Sindri.Core.Boards.BoardCardSeatWait? other) -> bool
+static Aw.Sindri.Core.Launch.CardWaits.IsOtherStep(string! reason) -> bool
