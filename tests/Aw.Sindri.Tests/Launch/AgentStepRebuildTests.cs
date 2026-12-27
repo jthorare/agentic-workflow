@@ -16,7 +16,6 @@ using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
-using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -117,7 +116,10 @@ public sealed class AgentStepRebuildTests
         launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From(target), "engine", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, _session, ReportedSessionId: null,
         TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
-        new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep { Run = RunId().Value, Node = _agent.Value }, Sequence: 1) { Model = "opus" };
+        new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep { Run = RunId().Value, Node = _agent.Value }, Sequence: 1)
+    {
+        Model = "opus",
+    };
 
     private static WorkflowRunId RunId() => WorkflowRunId.Of(WorkflowSlug.From("timer-test"), revision: 1, occurrence: 1);
 

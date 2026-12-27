@@ -33,14 +33,14 @@ public sealed class LauncherStepSettingsTests : IDisposable
 
         var argv = Assert.Single(_host.Started).Argv.ToList();
         Assert.Equal(_home.Path, started.Folder);
-        Assert.Contains("opus", argv);
-        Assert.DoesNotContain("-p", argv);
-        Assert.DoesNotContain("--print", argv);
+        Assert.Contains("opus", argv, StringComparer.Ordinal);
+        Assert.DoesNotContain("-p", argv, StringComparer.Ordinal);
+        Assert.DoesNotContain("--print", argv, StringComparer.Ordinal);
         Assert.DoesNotContain(argv, static a => a.Contains("run_agent", StringComparison.Ordinal));
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(argv[argv.IndexOf("--settings") + 1], Token));
         var permissions = document.RootElement.GetProperty("permissions");
-        Assert.Contains("AskUserQuestion", permissions.GetProperty("deny").EnumerateArray().Select(static e => e.GetString()));
-        Assert.Contains("Bash(git status:*)", permissions.GetProperty("allow").EnumerateArray().Select(static e => e.GetString()));
+        Assert.Contains("AskUserQuestion", permissions.GetProperty("deny").EnumerateArray().Select(static e => e.GetString()), StringComparer.Ordinal);
+        Assert.Contains("Bash(git status:*)", permissions.GetProperty("allow").EnumerateArray().Select(static e => e.GetString()), StringComparer.Ordinal);
         Assert.Equal("resume", document.RootElement.GetProperty("hooks").GetProperty("SessionStart")[0].GetProperty("matcher").GetString());
     }
 

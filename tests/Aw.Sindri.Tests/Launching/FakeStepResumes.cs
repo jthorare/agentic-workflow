@@ -3,7 +3,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Launching;
 
@@ -27,6 +26,9 @@ internal sealed class FakeStepResumes : IStepResumes
         var policy = new StepPolicy(["Bash(git status:*)"], StepPermissionMode.Default, Worktree);
         var args = new StepArgs(Model: "opus", policy, new StepRef("build", "run_agent"), "brief");
         return ValueTask.FromResult<Result<LaunchRequest>>(new LaunchRequest(
-            launch, step.Item, step.Target, LaunchMode.Resume, Attended: false, "/work/demo", Instance: null, Worktree, args, Run: null, session) { ByPerson = true });
+            launch, step.Item, step.Target, LaunchMode.Resume, Attended: false, "/work/demo", Instance: null, Worktree, args, Run: null, session)
+        {
+            ByPerson = true,
+        });
     }
 }

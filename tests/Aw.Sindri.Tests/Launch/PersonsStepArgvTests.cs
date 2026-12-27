@@ -19,9 +19,9 @@ public sealed class PersonsStepArgvTests
     {
         var argv = Build(AgentEntries.Cursor with { PolicyForm = PolicyForm.CursorConfig });
 
-        Assert.DoesNotContain("-p", argv);
-        Assert.Contains("--yolo", argv);
-        Assert.Contains("--workspace", argv);
+        Assert.DoesNotContain("-p", argv, StringComparer.Ordinal);
+        Assert.Contains("--yolo", argv, StringComparer.Ordinal);
+        Assert.Contains("--workspace", argv, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -29,9 +29,9 @@ public sealed class PersonsStepArgvTests
     {
         var argv = Build(AgentEntries.Antigravity with { PolicyForm = PolicyForm.Antigravity, Resume = ["{bin}", "--conversation", "{sessionId}"] });
 
-        Assert.Contains("--settings", argv);
-        Assert.Equal(["--conversation", _session.Value], argv.TakeLast(2));
-        Assert.DoesNotContain("--print", argv);
+        Assert.Contains("--settings", argv, StringComparer.Ordinal);
+        Assert.Equal(["--conversation", _session.Value], argv.TakeLast(2), StringComparer.Ordinal);
+        Assert.DoesNotContain("--print", argv, StringComparer.Ordinal);
     }
 
     private static List<string> Build(AgentEntry entry)
