@@ -18,7 +18,7 @@ public sealed class SessionMarkLaunchTests : IDisposable
     [Fact]
     public async Task An_agent_gets_none_of_the_marks_of_the_session_that_started_the_server()
     {
-        string[] marks = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_PLUGIN_ROOT", "CLAUDE_EFFORT", "CLAUDE_CODE_SUBAGENT_MODEL", "CODEX_THREAD_ID", "AW_SINDRI_LAUNCH_SECRET", "AW_SINDRI_PR_REF"];
+        string[] marks = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_PLUGIN_ROOT", "CLAUDE_EFFORT", "CLAUDE_CODE_SUBAGENT_MODEL", "CODEX_THREAD_ID", "AW_SINDRI_LAUNCH_SECRET", "AW_SINDRI_PR_REF", "AW_META_LANE"];
         string[] persons = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "AW_SESSION_HEAVY_SLOTS"];
 
         var seen = await AgentOfAServerWith([.. marks, .. persons]);
