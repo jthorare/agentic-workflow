@@ -13,5 +13,5 @@ public interface IStepResumes
     /// <param name="session">The conversation to resume.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The launch, or why the agent can't come back and what to do instead.</returns>
-    ValueTask<Result<LaunchRequest>> Rebuild(LaunchRow step, LaunchId launch, SessionId session, CancellationToken cancellationToken);
+    public ValueTask<Result<LaunchRequest>> Rebuild(LaunchRow step, LaunchId launch, SessionId session, CancellationToken cancellationToken);
 }

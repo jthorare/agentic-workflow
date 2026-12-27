@@ -13,10 +13,9 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="profile">The profile, which names each repo's path and each agent's daily budget.</param>
 /// <param name="spend">What each agent has spent today, for the budget re-check (screens spec E-28).</param>
 /// <param name="launches">The 'launches' view, for the session a resume addresses.</param>
+/// <param name="steps">Rebuilds a step's launch; with none, a step's agent is not resumed.</param>
 internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches, IStepResumes? steps = null)
 {
-    private readonly IStepResumes? _steps = steps;
-
     private static string? RepoPath(RepoName? repo, IReadOnlyList<RepoEntry>? repos) =>
         repo is { } named ? repos?.FirstOrDefault(r => string.Equals(r.Name, named.Value, StringComparison.Ordinal))?.Path : null;
 
@@ -51,30 +50,44 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return refused;   // the spend moved since the open (E-28): an attach starts no process, so only a start is held to it
         }
 
-        var history = request.Mode == LaunchMode.Resume ? await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<LaunchRow>>([]);
-        var ended = history.IsError ? null : Ended(request, history.Value);
-        if (ended is not null)
+        var (ended, again) = await Earlier(request, cancellationToken).ConfigureAwait(false);
+        if (again is { } asStep)
         {
-            var (step, known) = Origin(ended, history.Value);
-            if (step is not null || !known)
-            {
-                return await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false);
-            }
+            return asStep;
         }
 
         var path = RepoPath(item.Value?.Repo, approved.Value?.Profile.Repos);
-        if (path is null)
+        return path is null
+            ? SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)")
+            : AsOpened(request, ended, path);
+    }
+
+    // the ended launch a resume goes on with and, when that conversation is a step's, the launch for it
+    private async ValueTask<(LaunchRow? Ended, Result<LaunchRequest>? AsStep)> Earlier(Core.Events.ItemOpenRequested request, CancellationToken cancellationToken)
+    {
+        if (request.Mode != LaunchMode.Resume)
         {
-            return SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)");
+            return (null, null);
         }
 
+        var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
+        if (history.IsError || Ended(request, history.Value) is not { } ended)
+        {
+            return (null, null);
+        }
+
+        var (step, known) = Origin(ended, history.Value);
+        return step is null && known
+            ? (ended, null)
+            : (ended, await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static Result<LaunchRequest> AsOpened(Core.Events.ItemOpenRequested request, LaunchRow? ended, string path)
+    {
         var resume = ResumeFor(request, ended, path);
-        if (resume.IsError)
-        {
-            return resume.Error;
-        }
-
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+        return resume.IsError
+            ? resume.Error
+            : new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
     }
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
@@ -109,12 +122,12 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
     // why: a step's agent comes back as the launch its step made, never as a plain session of the item
     private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)
     {
-        if (step is null || _steps is null || ended.ResumableId is not { } session)
+        if (step is null || steps is null || ended.ResumableId is not { } session)
         {
             return SindriErrors.LaunchNoSession.With("Sindri can't tell what settings this agent had, so it can't come back. Run its step again, or open the item again.");
         }
 
-        var again = await _steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
+        var again = await steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
         return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request) };
     }
 

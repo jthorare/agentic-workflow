@@ -5,6 +5,8 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Resources;
+using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -82,13 +84,15 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
             return Refused((again.IsError ? again.Error : made.Error).Message);
         }
 
-        var request = again.Value.Request;
-        return RunAgentLaunches.WithResources(request, made.Value) with
-        {
-            ByPerson = true,
-            Step = request.Step is { } args ? args with { Brief = null, Policy = args.Policy is { } policy ? policy with { ResumeHook = true } : null } : null,
-        };
+        return ByHand(again.Value.Request, made.Value);
     }
+
+    // a person sits at it: no first line, and its settings report the resume as a person's session does
+    private static LaunchRequest ByHand(LaunchRequest request, ProvisionedResources resources) => RunAgentLaunches.WithResources(request, resources) with
+    {
+        ByPerson = true,
+        Step = request.Step is { } args ? args with { Brief = null, Policy = args.Policy is { } policy ? policy with { ResumeHook = true } : null } : null,
+    };
 
     // the request the step's first launch made, on the worktree it had, as a resume of one conversation
     private async ValueTask<Result<(LaunchRequest Request, Placed Placed)>> Rebuilt(AgentNodeRead read, AgentNodeRef node, RunAgentConfig run, (LaunchId Launch, SessionId Session, string? Model) next, CancellationToken cancellationToken)

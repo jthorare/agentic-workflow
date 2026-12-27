@@ -33572,7 +33572,7 @@ Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! a
 Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.get -> bool
 Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.init -> void
 Aw.Sindri.Core.Launches.IStepResumes
-Aw.Sindri.Core.Launches.IStepResumes.Rebuild(Aw.Sindri.Core.Launches.LaunchRow! step, Aw.Sindri.Core.Ids.LaunchId launch, Aw.Sindri.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.LaunchRequest!>>
+Aw.Sindri.Core.Launches.IStepResumes.Rebuild(Aw.Sindri.Core.Launches.LaunchRow! step, Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.LaunchRequest!>!>
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.get -> bool
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.init -> void
 Aw.Sindri.Core.Launch.StepPolicy.ResumeHook.get -> bool

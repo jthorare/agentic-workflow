@@ -63,16 +63,15 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
-            ByPerson = request.ByPerson,
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
-        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request.Task);
+        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request);
     }
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).
-    private static SandboxRequest WithTask(SandboxRequest built, AgentTask? task) =>
-        task is null ? built : built with { AddGroups = task.HostGroups, ResourceMounts = task.ResourceMounts, ResourceLimits = task.ResourceLimits };
+    private static SandboxRequest WithTask(SandboxRequest built, LaunchRequest request) =>
+        built with { ByPerson = request.ByPerson, AddGroups = request.Task?.HostGroups, ResourceMounts = request.Task?.ResourceMounts, ResourceLimits = request.Task?.ResourceLimits };
 
     // The skill block's variables: AW_DIR is computed here, once, from the repo's origin remote, the way skills/_shared/repo-slug.sh would (D8). A 'pr' input adds the branch PrHeadFetch fetched the PR head to, which the cleared sandbox environment would otherwise lose.
     private async ValueTask<IReadOnlyDictionary<string, string>?> SkillEnvironment(LaunchRequest request, string run, CancellationToken cancellationToken)
