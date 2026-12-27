@@ -60,6 +60,9 @@ internal sealed class BoardWakeRig : IDisposable
         return rig;
     }
 
+    /// <summary>A new process: what it read of the base branches is gone, the ledger is not.</summary>
+    internal void Restart() => _base = null;
+
     internal BoardCardWaker Waker()
     {
         var slice = Cards.H.Boards.Slice;

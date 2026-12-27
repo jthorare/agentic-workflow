@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -109,6 +110,85 @@ public sealed class BoardCardWakerMainRedTests
         var woken = (await rig.Wake(run)).Value;
 
         Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+    }
+
+    [Fact]
+    public async Task A_card_that_waits_keeps_waiting_while_the_base_cant_be_read()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        rig.Forge.RecentFailure = SindriErrors.ViewsStalled.With("down");
+        Later(rig);
+        var woken = (await rig.Wake(run)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+        Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    // why the restart and the unread base: a new process knows only the ledger, and a card that was told does not go back to waiting
+    [Fact]
+    public async Task A_card_told_that_the_base_is_green_does_not_wait_for_it_again()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+        Branch(rig, Commit("bbb2222", Run("build", "success")), Commit("aaa1111", Run("build", "failure")));
+        Later(rig);
+        _ = await rig.Wake(run);
+
+        rig.Restart();
+        var again = (await rig.Wake(run)).Value;
+        rig.Restart();
+        rig.Forge.RecentFailure = SindriErrors.ViewsStalled.With("down");
+        var unread = (await rig.Wake(run)).Value;
+
+        Assert.Equal((false, false), (again.AskAgain, unread.AskAgain));
+        Assert.Equal(BoardAutoMoveReasons.MainRedOver, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    [Fact]
+    public async Task A_first_look_at_a_base_that_cant_be_read_wakes()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        rig.Forge.RecentFailure = SindriErrors.ViewsStalled.With("down");
+
+        var woken = (await rig.Red()).Value;
+
+        Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
+        Assert.Null((await rig.Cards.Row(card)).AutoMove);
+    }
+
+    [Fact]
+    public async Task After_the_base_passed_the_agent_gets_one_message_also_after_a_restart()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        await rig.Agent(await rig.StageRun(card, "build"), "build");
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+        Assert.Empty(rig.Live.Messages);
+        Branch(rig, Commit("bbb2222", Run("build", "success")));
+        Later(rig);
+
+        Assert.Equal(BoardWakeBranch.Told, (await rig.Wake(run)).Value.Branch);
+        await rig.End(run, BoardWakeBranch.Told);
+        rig.Restart();
+        var again = (await rig.Wake(await rig.EventRun())).Value;
+
+        Assert.Equal(BoardWakeBranch.Skip, again.Branch);
+        _ = Assert.Single(rig.Live.Messages);
     }
 
     // why: on a quiet base branch a rerun on the same commit is the only thing that changes
