@@ -10,4 +10,8 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Merged">Whether its pull request merged.</param>
 /// <param name="AskingSince">When the asking agent or the open decision began to wait; null when unknown. A run's own question counts from its step.</param>
 /// <param name="WorkingSince">When an agent of the card began to work; null when none does or it is unknown.</param>
-public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCardRunSummary? Run, bool Finished, bool Shipped, bool Merged, DateTimeOffset? AskingSince = null, DateTimeOffset? WorkingSince = null);
+public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCardRunSummary? Run, bool Finished, bool Shipped, bool Merged, DateTimeOffset? AskingSince = null, DateTimeOffset? WorkingSince = null)
+{
+    /// <summary>Since when an agent of the card ended its turn with background work of its own still running; null when none did, or no hook said so.</summary>
+    public DateTimeOffset? BackgroundSince { get; init; }
+}
