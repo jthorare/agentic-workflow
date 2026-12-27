@@ -1,8 +1,8 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -95,7 +95,7 @@ public sealed class PhoneTerminalStripTests
         Dispatcher.UIThread.RunJobs();
 
         var retry = Retry(window)!;
-        Assert.True(Top(pane, window) >= retry.TranslatePoint(new Point(0, retry.Bounds.Height), window)!.Value.Y - 0.5, $"the picture starts at {Top(pane, window)}, under the words");
+        Assert.True(Top(pane, window) >= retry.TranslatePoint(new Point(0, retry.Bounds.Height), window)!.Value.Y - 0.5, "the picture starts at " + Top(pane, window).ToString(CultureInfo.InvariantCulture) + ", under the words");
         Assert.Equal(key, Place(window, "Esc"));
         window.Close();
     });
@@ -106,7 +106,7 @@ public sealed class PhoneTerminalStripTests
         window.GetVisualDescendants().OfType<TerminalPaneControl>().Single().GetVisualAncestors().OfType<ScrollViewer>().First();
 
     private static Button? Retry(Window window) => window.GetVisualDescendants().OfType<Button>()
-        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && b.Content is "Retry" or "Try again");
+        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && (string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) || string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)));
 
     private static Point Place(Window window, string name) => window.GetVisualDescendants().OfType<Button>()
         .Single(b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal))
