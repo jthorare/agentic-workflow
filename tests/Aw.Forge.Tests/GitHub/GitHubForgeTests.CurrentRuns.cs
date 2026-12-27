@@ -7,8 +7,9 @@ namespace Aw.Forge.Tests.GitHub;
 /// <summary>Which of several runs of one check on a head counts (#6883): the newest, where one check is a job of one workflow.</summary>
 public sealed partial class GitHubForgeTests
 {
-    private const string SameWorkflow = """{"workflow_runs":[{"check_suite_id":10,"workflow_id":5},{"check_suite_id":20,"workflow_id":5}]}""";
-    private const string OtherWorkflow = """{"workflow_runs":[{"check_suite_id":10,"workflow_id":5},{"check_suite_id":20,"workflow_id":6}]}""";
+    private const string SameWorkflow = """{"workflow_runs":[{"check_suite_id":10,"workflow_id":5,"event":"pull_request"},{"check_suite_id":20,"workflow_id":5,"event":"pull_request"}]}""";
+    private const string OtherWorkflow = """{"workflow_runs":[{"check_suite_id":10,"workflow_id":5,"event":"pull_request"},{"check_suite_id":20,"workflow_id":6,"event":"pull_request"}]}""";
+    private const string OtherEvent = """{"workflow_runs":[{"check_suite_id":10,"workflow_id":5,"event":"pull_request"},{"check_suite_id":20,"workflow_id":5,"event":"push"}]}""";
 
     private static string SuiteRun(int id, int suite, string conclusion, string name = "PR description")
     {
@@ -44,6 +45,7 @@ public sealed partial class GitHubForgeTests
     [InlineData("failure", "cancelled")]
     [InlineData("failure", "skipped")]
     [InlineData("failure", "neutral")]
+    [InlineData("failure", "stale")]
     [InlineData("timed_out", "skipped")]
     [InlineData("cancelled", "skipped")]
     [InlineData("cancelled", "neutral")]
@@ -56,11 +58,13 @@ public sealed partial class GitHubForgeTests
     }
 
     [Theory]
-    [InlineData("failure")]
-    [InlineData("cancelled")]
-    public async Task A_newer_run_of_another_workflow_with_the_same_job_name_hides_nothing(string older)
+    [InlineData("failure", OtherWorkflow)]
+    [InlineData("cancelled", OtherWorkflow)]
+    [InlineData("failure", OtherEvent)]
+    [InlineData("cancelled", OtherEvent)]
+    public async Task A_newer_run_of_another_workflow_or_event_with_the_same_job_name_hides_nothing(string older, string workflows)
     {
-        var checks = await ChecksOf(HeadWith(SuiteRun(1, 10, older), SuiteRun(2, 20, "success")).On(HttpMethod.Get, "/repos/acme/widgets/actions/runs?head_sha=abc123", HttpStatusCode.OK, OtherWorkflow));
+        var checks = await ChecksOf(HeadWith(SuiteRun(1, 10, older), SuiteRun(2, 20, "success")).On(HttpMethod.Get, "/repos/acme/widgets/actions/runs?head_sha=abc123", HttpStatusCode.OK, workflows));
 
         Assert.Equal((ChecksState.Failing, 2), (checks.State, checks.Runs!.Count));
     }
@@ -81,5 +85,18 @@ public sealed partial class GitHubForgeTests
         _ = await ChecksOf(http);
 
         Assert.DoesNotContain(http.Seen, static s => s.Url.AbsolutePath.EndsWith("/actions/runs", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """[{"message":"The job has exceeded the maximum execution time of 45m0s"},{"message":"The operation was canceled."}]""", "timed_out")]
+    [InlineData(HttpStatusCode.OK, """[{"message":"The operation was canceled."}]""", "cancelled")]
+    [InlineData(HttpStatusCode.OK, "[]", "cancelled")]
+    [InlineData(HttpStatusCode.Forbidden, """{"message":"Resource not accessible"}""", "cancelled")]
+    public async Task A_cancelled_run_that_ran_past_its_time_limit_is_a_timed_out_one(HttpStatusCode status, string notes, string conclusion)
+    {
+        var checks = await ChecksOf(HeadWith(SuiteRun(1, 10, "cancelled"), SuiteRun(2, 10, "success", "unit")).On(HttpMethod.Get, "/repos/acme/widgets/check-runs/1/annotations", status, notes));
+
+        Assert.Equal(conclusion, Assert.Single(checks.Runs!, static r => r.Name == "PR description").Conclusion);
+        Assert.Equal(ChecksState.Failing, checks.State);
     }
 }
