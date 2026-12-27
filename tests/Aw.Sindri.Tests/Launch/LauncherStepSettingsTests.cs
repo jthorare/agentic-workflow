@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
@@ -48,18 +50,18 @@ public sealed class LauncherStepSettingsTests : IDisposable
     public async Task A_person_never_waits_for_memory()
     {
         var request = A.LaunchRequest().InDirectory(_home.Path).InWorktree(_home.Path).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "run_agent"))).Resuming(SessionId.From("5e55e55e-0000-4000-8000-000000000001")).Build() with { ByPerson = true };
-        var full = Launcher(static (_, _) => ValueTask.FromResult<Aw.Kernel.Error?>(Aw.Sindri.Core.SindriErrors.LaunchSessionWait.With("no memory")));
+        var full = Launcher(static (_, _) => ValueTask.FromResult<Error?>(SindriErrors.LaunchSessionWait.With("no memory")));
 
         _ = Assert.IsType<StartedLaunch>(await full.Launch(request, Token));
     }
 
-    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Aw.Kernel.Error?>>? memory = null)
+    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Error?>>? memory = null)
     {
         var options = new LauncherOptions(_home.Path) { SindriHome = _home.Path };
         return new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _host, new FakeTerminalViewer(), options, new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
-            MemoryWait = memory ?? (static (_, _) => ValueTask.FromResult<Aw.Kernel.Error?>(null)),
+            MemoryWait = memory ?? (static (_, _) => ValueTask.FromResult<Error?>(null)),
         });
     }
 }
