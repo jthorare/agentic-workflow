@@ -60,11 +60,15 @@ public static class BoardAutoMoveReasons
     /// <summary>The base branch still failed the same checks when the run stopped asking, so nobody was told for the commit (issue 6950).</summary>
     public const string MainRedGaveUp = "main-red-gave-up";
 
+    /// <summary>A column's skill was refused; the decision's detail says why.</summary>
+    public const string SkillNotSent = "skill-not-sent";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
+    /// <param name="detail">Why a column's skill was not sent.</param>
     /// <returns>One sentence, or null.</returns>
-    public static string? Text(string reason, string? column) => reason switch
+    public static string? Text(string reason, string? column, string? detail = null) => reason switch
     {
         MovedByPerson => $"Auto-move left this card here: it was moved by hand while its workflow ran{Instead(column)}.",
         MovedMeanwhile => $"Auto-move left this card here: something else moved it while its workflow ran{Instead(column)}.",
@@ -80,6 +84,7 @@ public static class BoardAutoMoveReasons
         MainRedGaveUp => "The checks are red and the base branch fails the same ones; nobody was told for this commit.",
         MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
+        SkillNotSent => detail is null ? null : $"The column's skill was not sent. {detail}",
         _ => null,
     };
 

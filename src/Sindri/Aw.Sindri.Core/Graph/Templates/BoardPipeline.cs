@@ -24,6 +24,14 @@ internal static partial class BoardPipeline
         + "denied and mixed-role requests, a cancel or retry during a write, a query per row and the actual production entry point. "
         + "Show before/after evidence for changed behavior. Identify anything you could not run. ";
 
+    private static string Title(string kind) => kind switch
+    {
+        Project => "Work on a project stage",
+        Plan => "Plan and build a card",
+        FollowUp => "Follow up on a card's pull request",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     internal static string Json(string kind)
     {
         var nodes = new JsonArray();
@@ -62,7 +70,7 @@ internal static partial class BoardPipeline
             AddEndings(nodes, edges);
         }
 
-        return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
+        return new JsonObject { ["version"] = 1, ["name"] = Title(kind), ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
     }
 
     private static void AddEndings(JsonArray nodes, JsonArray edges)

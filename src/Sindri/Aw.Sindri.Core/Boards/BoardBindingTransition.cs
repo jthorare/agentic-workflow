@@ -19,4 +19,8 @@ public sealed record BoardBindingTransition(
     string? ToColumn,
     string? ActionName = null,
     BoardBindingId? OriginBinding = null,
-    int RetryAttempt = 0);
+    int RetryAttempt = 0)
+{
+    /// <summary>True for a move Sindri made itself that sends the column's skill and starts no workflow.</summary>
+    public bool SkillsOnly { get; init; }
+}

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -35,7 +36,7 @@ public sealed partial class CardReplyServiceTests
         var uncertain = string.Equals(queue, "uncertain", StringComparison.Ordinal);
         for (var i = 0; i < (uncertain ? 1 : 32); i++)
         {
-            _ = await w.Wakes.Add(new NewCardWake(_card, $"earlier-{i}", "hash", "an earlier line", "owner"), Token);
+            _ = await w.Wakes.Add(new NewCardWake(_card, string.Create(CultureInfo.InvariantCulture, $"earlier-{i}"), "hash", "an earlier line", "owner"), Token);
         }
 
         if (uncertain)

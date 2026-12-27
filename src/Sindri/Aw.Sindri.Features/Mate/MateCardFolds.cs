@@ -67,7 +67,7 @@ internal static class MateCardFolds
         // why: a red base branch holds every red card at once, and no move is waited for
         if (!p.Moved && p.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedOver or BoardAutoMoveReasons.MainRedGaveUp))
         {
-            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column) is not null
+            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not null
                 || _quietReasons.Contains(p.Reason, StringComparer.Ordinal);
             f.Offer(MateEventKind.MoveBlocked, p.Card, p.Run?.Value, known ? p.Reason : "other");
         }

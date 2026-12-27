@@ -196,8 +196,7 @@ public sealed class StartSessionTests : IDisposable
 
         Assert.True(failed.IsError);
         Assert.Equal(SindriErrors.AgentStartFailed.Code, failed.Error.Code);
-        Assert.Contains("tmux is not installed", failed.Error.Message, StringComparison.Ordinal);
-        Assert.Contains("install tmux", failed.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(TmuxProblem.Of(TmuxProblem.NotInstalled, OperatingSystem.IsMacOS()).Text, failed.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_r.Worktrees.Names);
     }
 

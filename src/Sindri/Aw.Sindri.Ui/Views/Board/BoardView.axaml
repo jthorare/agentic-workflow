@@ -380,7 +380,14 @@
                                         AutomationProperties.Name="{Binding LatestRunText}"
                                         AutomationProperties.AccessibilityView="Control"
                                         AutomationProperties.ControlTypeOverride="Text">
-                                  <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                  <!-- what a step waits for is at the end of its sentence, so that one wraps (issue 6886) -->
+                                  <TextBlock Classes.whole="{Binding HasSeatWait}" Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
+                                    <TextBlock.Styles>
+                                      <Style Selector="TextBlock.whole">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                      </Style>
+                                    </TextBlock.Styles>
+                                  </TextBlock>
                                 </Border>
 
                                 <!-- Why the run stopped, and what to do next -->

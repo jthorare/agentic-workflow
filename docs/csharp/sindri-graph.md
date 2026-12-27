@@ -378,7 +378,7 @@ A person makes one from its starter template (`sindri wf create <slug> --templat
 | Template | Inputs | Result |
 |---|---|---|
 | `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
-| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head's diff by a model with no tools (Claude only): `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text, comment?}]` (`comment` is the text it suggests posting; it may be missing), `more`, `unread`, `reason`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), [`prompt`](../workflows/block-prompt.md), [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
+| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head's diff by a model with no tools (Claude only): `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text, comment?}]` (`comment` is the text it suggests posting; it may be missing), `more`, `commentsLeftOut` (comments dropped so that the result fits), `unread`, `reason`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), [`prompt`](../workflows/block-prompt.md), [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
 
 ### The recovery of a step (teams seam 4)
 
