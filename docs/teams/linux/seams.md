@@ -323,7 +323,7 @@ A card has one agent: its own, which this page calls the Mate, or the agent of o
 2. is in a turn, or nothing says that the turn ended;
 3. has a text typed to it whose turn has not begun, or text typed in Sindri's own terminal that is not submitted (10 minutes after the last key in both cases);
 4. asks the owner something, or has background work;
-5. has a message to take;
+5. is live and has a message to take;
 6. has a terminal open on it (until 30 minutes with no key), or the owner typed in its terminal in the last 5 minutes.
 
 An agent that was started or resumed with no words ends no turn. Ten minutes after its start it counts as at rest.
