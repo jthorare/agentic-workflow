@@ -22,16 +22,12 @@ internal static class UsageCards
 
         var now = clock.GetUtcNow();
         var old = found.ObservedAt is not { } at || now - at > _old;
-        return new(name, Unknown: null, AsOf(found.ObservedAt, now, clock.LocalTimeZone), old, [.. found.Windows.Select(w => Bar(w, now, clock.LocalTimeZone))]);
+        return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + When(seen, now, clock.LocalTimeZone) : "time not known", old, [.. found.Windows.Select(w => Bar(w, now, clock.LocalTimeZone))]);
     }
 
-    private static string AsOf(DateTimeOffset? observed, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>A time that has been, as the page says it: the day only when it isn't today.</summary>
+    internal static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
     {
-        if (observed is not { } at)
-        {
-            return "time not known";
-        }
-
         var local = TimeZoneInfo.ConvertTime(at, zone);
         var day = DaysAhead(local, now, zone) switch
         {
@@ -39,7 +35,7 @@ internal static class UsageCards
             -1 => "yesterday ",
             _ => Text(local, "MMM d") + " ",
         };
-        return "as of " + day + Time(local);
+        return day + Time(local);
     }
 
     // why: a share read before the window started over says nothing about the new one, so there is no bar

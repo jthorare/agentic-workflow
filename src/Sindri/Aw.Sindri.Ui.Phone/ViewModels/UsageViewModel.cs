@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.ViewModels;
@@ -13,6 +12,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 {
     private const string Kind = "agent-limited";
     private const string Source = "home-lanes";
+    private const string CantSee = "Sindri can't see agent usage on this computer";
     private const int MaxPages = 5;
 
     private readonly ISindriApi _api;
@@ -114,19 +114,23 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     {
         Stops = stops;
         Old = Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
-        Unseen = Unseeable(lanes);
+        (Unseen, UnseenNext) = Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
 
-    private static string? Unseeable(HomeSourceHealthView? lanes) => Is(lanes, "ok") || Is(lanes, "stale") ? null : CantSee(lanes?.Reason);
+    // why: the state says which case it is, so no sentence of the server's is read. "unavailable" is a failed read and also the time before the first one.
+    private static (string? Unseen, string? Next) Unseeable(HomeSourceHealthView? lanes) => lanes?.State switch
+    {
+        "ok" or "stale" => (null, null),
+        "not-set-up" => ("No agents to show", "This page shows the agents of an aw\u2011meta team. None is set up on this computer, and nothing is wrong."),
+        null => (CantSee, "The Sindri on it doesn't send this. Updating Sindri there may add it."),
+        _ => (lanes.Reason is null ? CantSee : CantSee + ": " + lanes.Reason, "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
+    };
 
-    private static string CantSee(string? reason) =>
-        reason is null ? "Sindri can't see agent usage on this computer" : "Sindri can't see agent usage on this computer: " + reason;
-
-    private static string Since(DateTimeOffset? read) => read is { } at
-        ? "Not read lately. This is from " + at.UtcDateTime.ToString("MMM d HH:mm 'UTC'", CultureInfo.InvariantCulture) + "."
+    private string Since(DateTimeOffset? read) => read is { } at
+        ? "Not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
         : "Not read lately.";
 }
