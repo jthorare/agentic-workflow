@@ -27,7 +27,7 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
 - **Hand composition, no container.** The app has a handful of view models and one client; the head builds its adapters
   and hands them to `SindriApp.Create(platform, clock)`, which builds the shell view model and the API client (a loopback
   `HttpClient` that never uses a proxy). A service locator outside a Host would fail `ARCH-DI-001`.
-- **Packages.** MIT Avalonia packages only, all `[12.1.4]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
+- **Packages.** MIT Avalonia packages only, all `[12.1.6]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
   (the library), `Avalonia.Desktop` (the head), `Avalonia.Headless` and `Avalonia.Skia` (tests).
 
 ## U0: theme, ports and preferences (UI spec §14, §15, §18 U0)
@@ -263,11 +263,13 @@ VoiceOver pass below confirms or refutes it.
   `_NSAccessibilityPostNotificationWithUserInfo`, and holds `AXARIALive`, `AXLiveRegionChanged` and
   `raiseLiveRegionChanged`.
 - History: PR #20473 (2026-01) added the attribute ("problems getting VoiceOver to actually handle the events");
-  PR #21045 (2026-04) added the announcement. Open issue #22312 (2026-09): setting a live element's name to `""`
+  PR #21045 (2026-04) added the announcement. Issue #22312 (2026-09): up to 12.1.4, a live element's name set to `""`
   crashes the app (`NSInvalidArgumentException`) once VoiceOver or Accessibility Inspector has read the window.
+  PR #22463 fixes it from 12.1.5: `raiseLiveRegionChanged` still posts `AXLiveRegionChanged`, but announces nothing
+  for an empty name. No headless test can show it.
 
 **Rules for later phases' announcements** ("N now need you", "<id> cleared", §12.4): a dedicated `TextBlock` with
-`LiveSetting="Polite"` whose `Text` changes; never set it to `""` (hide it instead); give it no separate
+`LiveSetting="Polite"` whose `Text` changes; an empty `Text` is safe and announces nothing; give it no separate
 `AutomationProperties.Name` (the peer announces the name, and a second binding may lag the text); only in a top-level
 window (popups aren't `AvnWindow`s). Two more from the source: once assistive tech has read the element, every `Text`
 change is announced even while it is hidden, so a text that must not be spoken (a resting text, set so the next
