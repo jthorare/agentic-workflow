@@ -68,6 +68,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((0, CardWakeState.Waiting), whileTheStepRuns);
         Assert.Equal((asked.Launch, asked.Launch, asked.Launch, CardWakeState.Waiting), afterTheRun);
         Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Equal(2, (await Requests(w)).Count);   // why: brought back once
     }
 
     [Fact]
