@@ -18,7 +18,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>The list "Live agents" frames the agent of the card the panel shows, and no other (issue 6945).</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class BoardLiveAgentsFrameTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
