@@ -16,6 +16,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardId? Card { get; init; }
 
+    /// <summary>Sindri itself knows <see cref="Card"/> from the launch, not from data a run was given: a run the agent starts then sees that card's files.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CardKnown { get; init; }
+
     /// <summary>The ended launch whose conversation this one continues (a wake of a card, issue 6030), or null: the item's newest one then.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }

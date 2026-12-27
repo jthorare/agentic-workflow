@@ -159,6 +159,12 @@ internal static partial class Labels
     /// <summary>Quick-add card title placeholder.</summary>
     internal const string BoardAddCardPrompt = "Title, issue key or link…";
 
+    /// <summary>The button that adds a card and starts its agent.</summary>
+    internal const string BoardAddAndStart = "Add and start";
+
+    /// <summary>Why a long message adds no card.</summary>
+    internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
+
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";
 
@@ -268,6 +274,12 @@ internal static partial class Labels
 
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");
+
+    internal const string BoardNothingStarted = "Nothing was started.";
+
+    internal const string BoardNotesFull = "With this text the card's notes would be over 8,000 characters. Nothing was written.";
+
+    internal const string BoardNotesAdded = "The owner added to the card's notes. Read the card and go on.";
 
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);
