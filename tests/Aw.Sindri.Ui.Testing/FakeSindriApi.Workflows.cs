@@ -327,6 +327,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>GET /sindri/workflows/templates's answer: a refusal until a test serves a list.</summary>
     public RouteAnswer WorkflowTemplatesAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no templates served");
 
+    /// <summary>Holds GET /sindri/workflows/templates until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? WorkflowTemplatesGate { get; set; }
+
     /// <summary>GET /sindri/workflows/blocks's answer: a refusal until a test serves a block list.</summary>
     public RouteAnswer WorkflowBlocksAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no blocks served");
 
@@ -394,8 +397,12 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowValidated>(api, WorkflowRoutes.Validate(), answer);
     }
 
-    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
-        Task.FromResult(Answer<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), WorkflowTemplatesAnswer));
+    public async Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken)
+    {
+        var answer = Answer<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), WorkflowTemplatesAnswer);   // taken at the call: a held read answers what was served then
+        await WaitFor(WorkflowTemplatesGate, cancellationToken).ConfigureAwait(false);
+        return answer;
+    }
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Task.FromResult(Answer<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), WorkflowBlocksAnswer));
