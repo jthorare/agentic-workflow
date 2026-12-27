@@ -64,7 +64,8 @@ internal static class MateCardFolds
     // a move that happened is the card's own 'board.card.moved'; only a card left where it was is news here
     internal static Error? Settled(MateScanFold fold) => fold.With<BoardBindingSettled>(static (p, f) =>
     {
-        if (!p.Moved)
+        // why: a red base branch holds every red card at once, and no move is waited for
+        if (!p.Moved && p.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedOver))
         {
             var known = BoardAutoMoveReasons.Text(p.Reason, p.Column) is not null
                 || _quietReasons.Contains(p.Reason, StringComparer.Ordinal);
