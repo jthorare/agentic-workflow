@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Events;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -157,6 +159,26 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("isn't in Sindri's settings", woken.Value!.Reason, StringComparison.Ordinal);
         Assert.Equal([Red], w.Terminal.Sent);
         Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    // why: the request that resumes the step's launch is what the step's settings are built from; asked by a workflow, it keeps the step's time limit
+    [Fact]
+    public async Task A_red_check_brings_back_an_ended_steps_own_conversation_with_its_settings()
+    {
+        var (w, first, asked) = await Running();
+        await Recorded(first.StepWorkflows = new InMemoryWorkflowStore(w.Slice.Clock), first.StepRuns = new InMemoryWorkflowRunStore(w.Slice.Clock), new JsonObject { ["repo"] = "app", ["prompt"] = "go" });
+        first.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From("dev@3:1"), WorkflowId.From("WF-00000000000000000000000000000003"), 1,
+            """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""", "succeeded", Error: null, w.Slice.Clock.GetUtcNow(), EndedAt: w.Slice.Clock.GetUtcNow(), LastNodeId: null, ItemId: null, Sequence: 1));
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") });
+
+        _ = first.Waker();
+        var woken = await first.Messenger.Tell(Check(), _card, Token);
+
+        Assert.Equal(BoardWakeBranch.Told, woken.Value?.Branch);
+        var requests = await Requests(w);
+        Assert.Equal([LaunchMode.Open, LaunchMode.Resume], requests.Select(static r => r.Mode));
+        Assert.Equal((asked.Launch, true), (requests[^1].Resumes, requests[^1].ForMessage));
     }
 
     [Fact]
