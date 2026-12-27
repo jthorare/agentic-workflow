@@ -33805,12 +33805,12 @@ Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
-Aw.Sindri.Core.Boards.ColumnReport
-Aw.Sindri.Core.Boards.ColumnReport.Blocked = 1 -> Aw.Sindri.Core.Boards.ColumnReport
-Aw.Sindri.Core.Boards.ColumnReport.Done = 0 -> Aw.Sindri.Core.Boards.ColumnReport
-Aw.Sindri.Core.Boards.ColumnReport.NeedsAnswer = 2 -> Aw.Sindri.Core.Boards.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.Blocked = 1 -> Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.Done = 0 -> Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.NeedsAnswer = 2 -> Aw.Sindri.Core.Events.ColumnReport
 Aw.Sindri.Core.Boards.ColumnSequence
-Aw.Sindri.Core.Boards.ColumnSequence.ColumnSequence(long Entry, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>! Skills, int Position = 1, string? Launch = null, Aw.Sindri.Core.Boards.ColumnReport? Reported = null) -> void
+Aw.Sindri.Core.Boards.ColumnSequence.ColumnSequence(long Entry, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>! Skills, int Position = 1, string? Launch = null, Aw.Sindri.Core.Events.ColumnReport? Reported = null) -> void
 Aw.Sindri.Core.Boards.ColumnSequence.Entry.get -> long
 Aw.Sindri.Core.Boards.ColumnSequence.Entry.init -> void
 Aw.Sindri.Core.Boards.ColumnSequence.Skills.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>!
@@ -33819,11 +33819,11 @@ Aw.Sindri.Core.Boards.ColumnSequence.Position.get -> int
 Aw.Sindri.Core.Boards.ColumnSequence.Position.init -> void
 Aw.Sindri.Core.Boards.ColumnSequence.Launch.get -> string?
 Aw.Sindri.Core.Boards.ColumnSequence.Launch.init -> void
-Aw.Sindri.Core.Boards.ColumnSequence.Reported.get -> Aw.Sindri.Core.Boards.ColumnReport?
+Aw.Sindri.Core.Boards.ColumnSequence.Reported.get -> Aw.Sindri.Core.Events.ColumnReport?
 Aw.Sindri.Core.Boards.ColumnSequence.Reported.init -> void
 Aw.Sindri.Core.Boards.ColumnSequence.Line() -> string!
-Aw.Sindri.Core.Boards.ColumnSequence.Finish(string! skill, Aw.Sindri.Core.Boards.ColumnReport report, string! launch, long entry) -> Aw.Kernel.Result<Aw.Sindri.Core.Boards.ColumnSequence!>!
-Aw.Sindri.Core.Boards.ColumnSequence.Deconstruct(out long Entry, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>! Skills, out int Position, out string? Launch, out Aw.Sindri.Core.Boards.ColumnReport? Reported) -> void
+Aw.Sindri.Core.Boards.ColumnSequence.Finish(string! skill, Aw.Sindri.Core.Events.ColumnReport report, string! launch, long entry) -> Aw.Kernel.Result<Aw.Sindri.Core.Boards.ColumnSequence!>!
+Aw.Sindri.Core.Boards.ColumnSequence.Deconstruct(out long Entry, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>! Skills, out int Position, out string? Launch, out Aw.Sindri.Core.Events.ColumnReport? Reported) -> void
 override Aw.Sindri.Core.Boards.ColumnSequence.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.ColumnSequence.GetHashCode() -> int
 override Aw.Sindri.Core.Boards.ColumnSequence.ToString() -> string!
@@ -33836,11 +33836,11 @@ Aw.Sindri.Core.Boards.BoardCardRow.ColumnRun.init -> void
 Aw.Sindri.Core.Boards.ColumnSequence.Request.get -> string!
 Aw.Sindri.Core.Boards.ColumnSequence.Request.init -> void
 Aw.Sindri.Core.Events.BoardColumnReported
-Aw.Sindri.Core.Events.BoardColumnReported.BoardColumnReported(Aw.Sindri.Core.Ids.BoardCardId Card, long Entry, int Position, Aw.Sindri.Core.Boards.ColumnReport Report, string? Note = null) -> void
+Aw.Sindri.Core.Events.BoardColumnReported.BoardColumnReported(Aw.Sindri.Core.Ids.BoardCardId Card, long Entry, int Position, Aw.Sindri.Core.Events.ColumnReport Report, string? Note = null) -> void
 Aw.Sindri.Core.Events.BoardColumnReported.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardColumnReported.Card.init -> void
 Aw.Sindri.Core.Events.BoardColumnReported.<Clone>$() -> Aw.Sindri.Core.Events.BoardColumnReported!
-Aw.Sindri.Core.Events.BoardColumnReported.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out long Entry, out int Position, out Aw.Sindri.Core.Boards.ColumnReport Report, out string? Note) -> void
+Aw.Sindri.Core.Events.BoardColumnReported.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out long Entry, out int Position, out Aw.Sindri.Core.Events.ColumnReport Report, out string? Note) -> void
 Aw.Sindri.Core.Events.BoardColumnReported.Entry.get -> long
 Aw.Sindri.Core.Events.BoardColumnReported.Entry.init -> void
 Aw.Sindri.Core.Events.BoardColumnReported.Equals(Aw.Sindri.Core.Events.BoardColumnReported? other) -> bool
@@ -33848,7 +33848,7 @@ Aw.Sindri.Core.Events.BoardColumnReported.Note.get -> string?
 Aw.Sindri.Core.Events.BoardColumnReported.Note.init -> void
 Aw.Sindri.Core.Events.BoardColumnReported.Position.get -> int
 Aw.Sindri.Core.Events.BoardColumnReported.Position.init -> void
-Aw.Sindri.Core.Events.BoardColumnReported.Report.get -> Aw.Sindri.Core.Boards.ColumnReport
+Aw.Sindri.Core.Events.BoardColumnReported.Report.get -> Aw.Sindri.Core.Events.ColumnReport
 Aw.Sindri.Core.Events.BoardColumnReported.Report.init -> void
 Aw.Sindri.Core.Events.BoardColumnStarted
 Aw.Sindri.Core.Events.BoardColumnStarted.BoardColumnStarted(Aw.Sindri.Core.Ids.BoardCardId Card, long Entry, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Events.BoardColumnSkill!>! Skills, string! Request) -> void

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>What a card's agent says about the skill its column sent (issue 6774).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ColumnReport>))]

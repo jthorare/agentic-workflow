@@ -274,12 +274,12 @@ Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ApplyBoardDefinitionRespo
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ApplyBoardDefinitionRequest(string! Board, string! Definition, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, bool DryRun = false, bool Adopt = false) -> void
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FinishColumnSkillRequest!
-Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Deconstruct(out string! Skill, out Aw.Sindri.Core.Boards.ColumnReport Outcome, out string? Note) -> void
+Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Deconstruct(out string! Skill, out Aw.Sindri.Core.Events.ColumnReport Outcome, out string? Note) -> void
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Equals(Aw.Sindri.Features.Boards.FinishColumnSkillRequest? other) -> bool
-Aw.Sindri.Features.Boards.FinishColumnSkillRequest.FinishColumnSkillRequest(string! Skill, Aw.Sindri.Core.Boards.ColumnReport Outcome, string? Note = null) -> void
+Aw.Sindri.Features.Boards.FinishColumnSkillRequest.FinishColumnSkillRequest(string! Skill, Aw.Sindri.Core.Events.ColumnReport Outcome, string? Note = null) -> void
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Note.get -> string?
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Note.init -> void
-Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Outcome.get -> Aw.Sindri.Core.Boards.ColumnReport
+Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Outcome.get -> Aw.Sindri.Core.Events.ColumnReport
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Outcome.init -> void
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Skill.get -> string!
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Skill.init -> void
