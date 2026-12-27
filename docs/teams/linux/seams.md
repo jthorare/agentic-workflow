@@ -130,6 +130,8 @@ The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cance
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 
+**Which moves send (F9, the column rule).** A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't.
+
 **What F9 must do.** Nothing else shows a refusal or a failed start. F9 shows `SND-WAKE-018`, `-019` and a `cancelled` answer on the card. After a start that failed, F9 sends the same key again.
 
 **What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.

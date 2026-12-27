@@ -16,6 +16,7 @@ internal sealed partial class BoardBindingDispatcher
     private static readonly Dictionary<string, string> _plain = new(StringComparer.Ordinal)
     {
         [SindriErrors.WakeQueueFull.Code] = CardRefusalWords.QueueFull,
+        [SindriErrors.WakeUncertainEarlier.Code] = CardRefusalWords.UncertainEarlier,
         [SindriErrors.WakeAgentUnavailable.Code] = CardRefusalWords.AgentUnavailable,
         [SindriErrors.WakeOutOfUsage.Code] = CardRefusalWords.OutOfUsage,
         [SindriErrors.WakeTriesUsed.Code] = CardRefusalWords.TriesUsed,

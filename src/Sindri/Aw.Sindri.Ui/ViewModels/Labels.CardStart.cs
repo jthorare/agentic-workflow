@@ -70,7 +70,7 @@ internal static partial class Labels
         "SND-WAKE-001" => "This card already has an agent that Sindri can't type into. Look at it before you start another.",
         "SND-WAKE-004" or "SND-WAKE-005" => "The card changed meanwhile. Press the button again.",
         "SND-WAKE-006" => CardRefusalWords.QueueFull,
-        "SND-WAKE-008" => "An earlier message to this card may not have arrived. Check the agent's terminal, then release it.",
+        "SND-WAKE-008" => CardRefusalWords.UncertainEarlier,
         "SND-WAKE-009" => CardRefusalWords.AgentUnavailable,
         "SND-WAKE-010" => CardRefusalWords.OutOfUsage,
         "SND-WAKE-011" => CardRefusalWords.TriesUsed,

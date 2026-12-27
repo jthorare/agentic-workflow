@@ -7,6 +7,7 @@ namespace Aw.Sindri.Words;
 internal static class CardRefusalWords
 {
     internal const string QueueFull = "Too many messages wait for this card. Try again when the agent has taken one.";
+    internal const string UncertainEarlier = "An earlier message to this card may not have arrived. Check the agent's terminal, then release it.";
     internal const string AgentUnavailable = "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.";
     internal const string OutOfUsage = "The agent is out of usage. Try again when it resets.";
     internal const string TriesUsed = "Three tries on this card failed. Look at its last agent before you try again.";

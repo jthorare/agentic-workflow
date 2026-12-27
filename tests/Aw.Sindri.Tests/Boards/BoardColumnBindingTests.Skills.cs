@@ -113,6 +113,7 @@ public sealed partial class BoardColumnBindingTests
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("SND-WAKE-017", "Choose a repository, and the agent starts there.")]
+    [InlineData("SND-WAKE-008", "An earlier message to this card may not have arrived. Check the agent's terminal, then release it.")]
     [InlineData("SND-WAKE-009", "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.")]
     [InlineData("SND-WAKE-010", "The agent is out of usage. Try again when it resets.")]
     [InlineData("SND-WAKE-011", "Three tries on this card failed. Look at its last agent before you try again.")]
