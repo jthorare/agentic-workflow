@@ -11,6 +11,7 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     private readonly List<string> _sent = [];
     private readonly List<string> _connected = [];
     private readonly List<TerminalOpen> _opens = [];
+    private int _live;
 
     /// <summary>Every file kept, in order.</summary>
     public IReadOnlyList<(string Session, string Name, byte[] Bytes)> Kept => _kept;
@@ -51,6 +52,9 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     /// <summary>Every open request a connect carried, in order (the size a hello opens with).</summary>
     public IReadOnlyList<TerminalOpen> Opens => _opens;
 
+    /// <summary>The links that were opened and are not yet disposed.</summary>
+    public int Live => Volatile.Read(ref _live);
+
     /// <summary>Every session connected, provider/id.</summary>
     public IReadOnlyList<string> Connected => _connected;
 
@@ -90,6 +94,7 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
 
         _connected.Add(open.Provider + "/" + open.Id);
         _opens.Add(open);
+        _ = Interlocked.Increment(ref _live);
         return Task.FromResult<ITerminalLink?>(new Link(this));
     }
 
@@ -134,6 +139,10 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
             return true;
         }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            _ = Interlocked.Decrement(ref owner._live);
+            return ValueTask.CompletedTask;
+        }
     }
 }

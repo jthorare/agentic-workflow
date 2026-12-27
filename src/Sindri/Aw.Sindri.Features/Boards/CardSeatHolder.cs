@@ -12,6 +12,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Who has a card's seat for a workflow step, as far as a message for the card needs it (issue 6086).</summary>
 internal sealed class CardSeatHolder(CardStepSeats seats, IViewReader views, IWorkflowRunStore runs, CardAgentProof proof)
 {
+    internal void Waits((WorkflowRunId Run, LaunchId Step) asked, string reason) => seats.Waits(asked.Step, asked.Run, reason);
+
+    internal void Passed(LaunchId step) => seats.Passed(step);
+
     internal void Release(LaunchId launch) => seats.Release(launch);
 
     internal void Take(BoardCardId card, LaunchId launch, WorkflowRunId run) => seats.Take(card, launch, run);

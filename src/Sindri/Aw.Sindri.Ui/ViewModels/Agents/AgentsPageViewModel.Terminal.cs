@@ -111,6 +111,7 @@ internal sealed partial class AgentsPageViewModel
     internal TerminalViewViewModel Terminal => field ??= NewTerminal();
 
     private (string Provider, string Id)? _dial;   // the session the pane shows, for a retry
+    private bool _left;   // the page was left: the pane stays as it was, with no socket
 
     /// <summary>True while the terminal view is open beside the list.</summary>
     public bool IsTerminalOpen { get; private set => Set(ref field, value); }
@@ -250,7 +251,7 @@ internal sealed partial class AgentsPageViewModel
     private void Dial()
     {
         StopSession();
-        if (connector is null || Url is not { } api || _dial is not { } dial)
+        if (_left || connector is null || Url is not { } api || _dial is not { } dial)
         {
             return;
         }
