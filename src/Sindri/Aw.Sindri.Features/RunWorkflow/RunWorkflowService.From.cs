@@ -51,5 +51,25 @@ internal sealed partial class RunWorkflowService
             ? SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot start a run for another card ({asked.Value}).")
             : null;
 
+    private static void Under(JsonObject trigger, WorkflowRun parent, LaunchId? asker)
+    {
+        CardBoundRun.Inherit(trigger, parent);
+        if (CardBoundRun.CardOf(parent.Trigger) is not null)
+        {
+            AskedBy(trigger, asker);
+        }
+
+        trigger[CardBoundRun.LaunchRunField] = parent.Id.Value;
+    }
+
+    // why: only a session on the card is an asker whose seat the run works under
+    private static void AskedBy(JsonObject trigger, LaunchId? asker)
+    {
+        if (asker is { } launch)
+        {
+            trigger[CardBoundRun.AskedByField] = launch.Value;
+        }
+    }
+
     private sealed record Origin(WorkflowRunId? Run, BoardCardId? Card, bool Known);
 }

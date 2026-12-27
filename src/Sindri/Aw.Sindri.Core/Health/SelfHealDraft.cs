@@ -14,7 +14,7 @@ public static partial class SelfHealDraft
     public static IReadOnlyList<string> ExpectedRefusals { get; } =
     [
         "SND-AUTH-002", "SND-BOARD-003", "SND-SETUP-009", "SND-WT-004", "SND-QUOTA-001",
-        "SND-REMOTE-001", "SND-REMOTE-002", "SND-REMOTE-003", "SND-REMOTE-004",
+        "SND-REMOTE-001", "SND-REMOTE-002", "SND-REMOTE-003", "SND-REMOTE-004", "SND-REMOTE-024",
     ];
 
     /// <summary>The first expected refusal code the failure names, or null when it names none.</summary>

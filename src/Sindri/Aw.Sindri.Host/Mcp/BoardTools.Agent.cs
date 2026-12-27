@@ -33,7 +33,7 @@ internal static partial class BoardTools
     private static Tool AgentGetTool { get; } = new()
     {
         Name = AgentGet,
-        Description = "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get.",
+        Description = "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works.",
         InputSchema = ContextTools.Schema(new JsonObject { ["card"] = CardIdProp }, required: ["card"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };

@@ -31,6 +31,7 @@ internal static class PhoneFixtures
         ["3b-fingerprint-changed"] = () => new FingerprintViewModel(
             _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
+        ["4a-connecting-starting"] = ConnectingStarting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
         ["4e-home-still-away"] = StillAway,
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
@@ -46,6 +47,10 @@ internal static class PhoneFixtures
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8d-card-terminal"] = static () => CardTerminal("Retry the order export when the bucket is slow"),
         ["8e-card-terminal-80"] = static () => CardTerminal("Retry the order export when the bucket is slow", columns: 80),
+        ["8f-terminal-connecting"] = static () => CardTerminal("Retry the order export when the bucket is slow", state: "connecting"),
+        ["8g-terminal-ended"] = static () => CardTerminal("Retry the order export when the bucket is slow", state: "ended"),
+        ["8h-terminal-full-screen"] = static () => CardTerminal("Retry the order export when the bucket is slow", state: "full-screen"),
+        ["8i-terminal-view-only"] = static () => CardTerminal("Retry the order export when the bucket is slow", state: "view-only"),
         ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
@@ -71,6 +76,7 @@ internal static class PhoneFixtures
         ["5.13-local-network"] = () => Failure(LinkFailure.Unreachable, asksForLocalNetwork: true),
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
+        ["5.16-still-starting"] = () => Failure(LinkFailure.SindriStarting),
         ["11-remove"] = () => Remove(problem: null),
         ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
         ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
@@ -106,6 +112,13 @@ internal static class PhoneFixtures
     private static ComputerFormViewModel Form(FormMode mode, string host) =>
         new(mode, _studio, new OneTimePassword(), new FormActions(static _ => Task.CompletedTask, static _ => Task.CompletedTask, Skip, Skip)) { Host = host };
 
+    private static ConnectingViewModel ConnectingStarting()
+    {
+        var view = Connecting();
+        view.Follow(LinkState.WaitingForSindri);
+        return view;
+    }
+
     private static ConnectingViewModel Connecting()
     {
         var view = new ConnectingViewModel(_studio, Wait);
@@ -131,12 +144,12 @@ internal static class PhoneFixtures
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk");
 
     // A card's terminal, over the tabs.
-    private static HomeViewModel CardTerminal(string title, int columns = 40)
+    private static HomeViewModel CardTerminal(string title, int columns = 40, string? state = null)
     {
         Action<PhonePage>? show = null;
         var home = Home(LinkState.Connected(7415), shows: s => show = s);
         // why: the home screen hands its way to show a page to the pages as it is made, above
-        show!(WallFixtures.Sheet(title, columns));
+        show!(WallFixtures.Sheet(title, columns, state));
         return home;
     }
 

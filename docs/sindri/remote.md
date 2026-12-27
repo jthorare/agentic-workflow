@@ -44,6 +44,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `running` | Sindri answered. |
 | `listening` | The remote port is open now. |
 | `closedReason` | Why the port is closed while `enabled` is true, with the fix. `null` when the port listens, is off, or is still opening. |
+| `closedCode` | `SND-REMOTE-024` while the port is still opening, so a client can wait and ask again. Left out otherwise, and by an older Sindri. |
 | `remotePort` | The port on `127.0.0.1` to forward to. Read it on every connect: it is 7411, a port the owner named, or a free port Sindri picked when 7411 was taken. `null` when Sindri isn't running. |
 | `installId` | 32 hex characters, made once per Sindri home. |
 | `version` | The build stamp, or `dev`. |

@@ -33,6 +33,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile int _port = options.Port;
+    private volatile bool _opening = true;   // until the first open or close has ended
 
     public int Port => _port;
 
@@ -41,6 +42,8 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     public string SshTarget { get; } = string.IsNullOrWhiteSpace(options.SshTarget) ? Environment.UserName + "@" + Dns.GetHostName() : options.SshTarget.Trim();
 
     public string? ClosedReason { get; private set; }
+
+    public bool Opening => _opening;
 
     private string Url => string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{_port}");
 
@@ -51,12 +54,14 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            _opening = true;
             var opened = await OpenLocked(cancellationToken).ConfigureAwait(false);
             ClosedReason = opened.IsError ? opened.Error.Message : null;
             return opened;
         }
         finally
         {
+            _opening = false;   // after the reason: whoever sees the end also sees why
             _ = _gate.Release();
         }
     }
@@ -66,7 +71,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ClosedReason = null;
+            (ClosedReason, _opening) = (null, false);
             if (source.Url is null && !Listening)
             {
                 return Unit.Value;

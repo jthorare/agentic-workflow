@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
 /// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
 /// </summary>
-internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardFirstLook? first = null) : ICardSeats
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, ITextScrubber scrubber, CardFirstLook? first = null) : ICardSeats
 {
     private const string None = "none";
     private const string Step = "step";
@@ -45,7 +46,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 continue;
             }
 
-            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
+            waiting.Add(Listed(wake, stays.Value));
         }
 
         var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
@@ -54,8 +55,11 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
-            : listed;
+            : await CardStartFailure.Tell(views, scrubber, card, listed, cancellationToken).ConfigureAwait(false);
     }
+
+    private static CardWaitingMessage Listed(CardWake wake, string? stays) =>
+        new(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = wake.Failed ? CardWakeSentences.GivenUp : stays };
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues
     private static string? Known(CardAgentSeat seat) => string.Equals(seat.State, Starting, StringComparison.Ordinal) ? null : seat.Launch;
@@ -68,8 +72,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Results.Success<string?>(value: null);
         }
 
-        var same = await targets.Conversation(meant, cancellationToken).ConfigureAwait(false);
-        return same.IsError ? same.Error : same.Value.Contains(live) ? null : "Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again.";
+        var reaches = await targets.Reaches(meant, live, cancellationToken).ConfigureAwait(false);
+        return reaches.IsError ? reaches.Error : reaches.Value ? null : "Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again.";
     }
 
     private static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);

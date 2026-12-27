@@ -169,7 +169,10 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
-            _ = _pauses.Release();
+            if (dueTime == TimeSpan.FromMilliseconds(500))   // the pause between the text and its Enter: a call's time limit is a timer too
+            {
+                _ = _pauses.Release();
+            }
             return timer;
         }
     }

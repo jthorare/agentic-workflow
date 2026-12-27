@@ -17,17 +17,19 @@ public sealed class TmuxSlowStartTests : IDisposable
 
     // why: 4 s was the limit until a busy Mac took longer than that; the default is the one a launch uses
     [Theory]
-    [InlineData(4, false)]
-    [InlineData(null, true)]
-    public async Task A_tmux_that_answers_after_six_seconds_starts_the_session(int? seconds, bool starts)
+    [InlineData("new-session", 4, false)]
+    [InlineData("new-session", null, true)]
+    [InlineData("-V", null, true)]
+    public async Task A_tmux_that_answers_after_six_seconds_starts_the_session(string slow, int? seconds, bool starts)
     {
         var asked = Path.Combine(_temp.Path, "asked");
         var answer = Path.Combine(_temp.Path, "answer");
+        var wait = $"{{ : > '{asked}'; while [ ! -f '{answer}' ]; do sleep 0.05; done; }}";
         var tmux = ExecutableScript.Write(Path.Combine(_temp.Path, "tmux"), string.Join(
             '\n',
             "case \"$*\" in",
-            "  -V) echo 'tmux 3.4' ;;",
-            $"  *new-session*) : > '{asked}'; while [ ! -f '{answer}' ]; do sleep 0.05; done ;;",
+            $"  -V) {(string.Equals(slow, "-V", StringComparison.Ordinal) ? wait + "; " : string.Empty)}echo 'tmux 3.4' ;;",
+            $"  *new-session*) {(string.Equals(slow, "new-session", StringComparison.Ordinal) ? wait : ":")} ;;",
             "  *has-session*|*kill-session*) echo \"can't find session\" >&2; exit 1 ;;",
             "esac",
             string.Empty));
