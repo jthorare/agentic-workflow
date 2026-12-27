@@ -80,14 +80,7 @@ public sealed class PhoneWallOneKeyRowTests
         var row = Row(wall);
         var from = wall.Area(row).Center;
 
-        var finger = wall.Window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            wall.Window.TouchMove(finger, from - new Point(5 * step, 0));
-        }
-
-        wall.Window.TouchEnd(finger, from - new Point(100, 0));
-        Dispatcher.UIThread.RunJobs();
+        Fingers.Swipe(wall.Window, from, new Vector(-100, 0));
 
         Assert.Same(row, Row(wall));
         Assert.Equal((0, 0), Sent(wall));
