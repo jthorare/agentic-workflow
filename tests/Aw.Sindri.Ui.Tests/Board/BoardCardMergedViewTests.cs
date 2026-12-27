@@ -87,7 +87,8 @@ public sealed class BoardCardMergedViewTests
     private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardMergedViewTests).Assembly).Dispatch(async () =>
         {
-            _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github));
+            var board = BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github);
+            _server.SeedBoards(board with { Board = board.Board with { Columns = ["To Do", "In Progress", "Done"] } });
             _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
             await hub.Refresh(_url, Token);

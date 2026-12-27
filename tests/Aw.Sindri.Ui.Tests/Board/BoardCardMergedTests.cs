@@ -95,7 +95,7 @@ public sealed class BoardCardMergedTests
     {
         var card = Card(Merged("To Do", sessions: 1), ["To Do", finished, "In Progress"]);
 
-        Assert.Equal((("Move to " + finished), finished), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal(("Move to " + finished, finished), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.TargetColumn));
     }
 
     [Fact]
