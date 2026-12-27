@@ -46,4 +46,31 @@ public sealed class WorkflowsRunStepCardsFramesTests : FrameHost
         await shell.Workflows.Run.Groups.Single(g => g.Node == "agent").Runs[0].EditStep(CancellationToken.None);
         await Until(window, () => shell.Workflows.IsSettingsOpen && Visible(window, "EditorSheet"), "Edit step never opened the sheet");
     });
+
+    [Fact]
+    public Task An_ended_agent_step_draws_its_last_message_above_its_input() => OnUi(async () =>
+    {
+        const string said = "The export can go out as CSV or as JSON.\n\nWhich one do you want?\n- CSV opens in a spreadsheet\n- JSON keeps the nested fields";
+        Server.WorkflowAnswers[Slug] = RouteAnswer.Api("workflows-slug", "found");
+        Server.WorkflowRunsAnswers[Slug] = RouteAnswer.Api("workflows-slug-runs", "list-three");
+        Server.WorkflowRunAnswers[RunId] = RouteAnswer.Api("workflow-runs-run", "finished");
+        Server.StepMessageAnswers[RunId + " agent 0"] = new RouteAnswer(System.Net.HttpStatusCode.OK, new JsonObject { ["state"] = "said", ["node"] = "agent", ["item"] = 0, ["text"] = said, ["cut"] = false }.ToJsonString());
+        var (window, shell) = await Connected(width: 1280, height: 1000);
+        shell.GoTo(PageId.Workflows);
+        await Until(window, () => shell.Workflows.Rows.Count > 0, "the Workflows page never read the list");
+        await shell.Workflows.OpenWorkflow(Slug, CancellationToken.None);
+        await shell.Workflows.OpenRun(RunId, CancellationToken.None);
+        await Until(window, () => Visible(window, "StepLastMessageText"), "the message never showed");
+        Settle(window);
+
+        var text = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(static t => t.Name == "StepLastMessageText" && t.IsEffectivelyVisible);
+        Assert.Equal(said, text.Text);
+        var input = window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Text == "Input" && t.IsEffectivelyVisible);
+        Assert.True(text.TranslatePoint(default, window)!.Value.Y < input.TranslatePoint(default, window)!.Value.Y);
+        FrameFile.Save(window, "run-last-message");
+
+        shell.Workflows.Run.Groups.Single(static g => g.Node == "agent").Runs[0].LastMessage = null;
+        Settle(window);
+        FrameFile.Save(window, "run-without-message");
+    });
 }

@@ -185,8 +185,9 @@ public sealed class BoardCardRailHeightTests : FrameHost
         card.LastMessage = null;
         Settle(window);
         var before = panel.ChatTerminal.Bounds;
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-without-message-{width}"));
 
-        var message = new StepMessageViewModel(static _ => Task.FromResult(Results.Success(new StepMessageView("said", "plan", 0, "Plan it", string.Join('\n', Enumerable.Repeat("Which export format do you want?", 200))))));
+        var message = new StepMessageViewModel(static _ => Task.FromResult(Results.Success(new StepMessageView("said", "plan", 0, "Plan it", "The export can go out as CSV or as JSON.\n\nWhich one do you want?\n" + string.Join('\n', Enumerable.Range(1, 200).Select(static i => string.Create(CultureInfo.InvariantCulture, $"- file {i} of the delivery list")))))));
         await message.Load(Token);
         card.LastMessage = message;
         Settle(window);
@@ -196,12 +197,14 @@ public sealed class BoardCardRailHeightTests : FrameHost
         Assert.Equal(before, panel.ChatTerminal.Bounds);
         Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
         await TypesAtTheAgent(window, open: true);
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-last-message-button-{width}"));
 
         Click(window, open);
         var flyout = Assert.IsType<Flyout>(open.Flyout);
         Assert.True(flyout.IsOpen);
         var text = Assert.IsType<Control>(flyout.Content, exactMatch: false).GetVisualDescendants().OfType<SelectableTextBlock>().Single(static t => string.Equals(t.Name, "LastMessageText", StringComparison.Ordinal));
         Assert.Equal(message.Text, text.Text);
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-last-message-open-{width}"));
         Assert.Equal(before, panel.ChatTerminal.Bounds);
     });
 

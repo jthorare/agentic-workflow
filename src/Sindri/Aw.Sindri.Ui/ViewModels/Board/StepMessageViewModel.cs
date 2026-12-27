@@ -7,8 +7,6 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="read">Asks Sindri for the message.</param>
 internal sealed class StepMessageViewModel(Func<CancellationToken, Task<Result<StepMessageView>>> read) : ObservableObject
 {
-    private bool _answered;
-
     /// <summary>The message, cleaned; empty while there is none.</summary>
     public string Text { get; private set; } = string.Empty;
 
@@ -31,10 +29,12 @@ internal sealed class StepMessageViewModel(Func<CancellationToken, Task<Result<S
     public bool IsReading { get; private set; }
 
     /// <summary>True when a press reads the message: it was not asked for, or the read failed.</summary>
-    public bool CanLoad => !IsReading && !_answered;
+    public bool CanLoad => !IsReading && !IsAnswered;
 
     /// <summary>The button's words.</summary>
     public string LoadText { get; private set; } = Labels.StepMessageShow;
+
+    private bool IsAnswered { get; set; }
 
     /// <summary>False when Sindri answered that no agent step has ended, or that one still runs.</summary>
     internal bool HasEndedStep { get; private set; } = true;
@@ -72,7 +72,7 @@ internal sealed class StepMessageViewModel(Func<CancellationToken, Task<Result<S
 
     private void Show(StepMessageView message)
     {
-        _answered = true;
+        IsAnswered = true;
         HasEndedStep = message.State is not ("running" or "none");
         TitleText = BoardText.Clean(message.Title);
         Text = BoardText.CleanLines(message.Text);
