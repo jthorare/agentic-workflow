@@ -417,12 +417,20 @@ public sealed partial class BoardColumnBindingTests
     {
         internal List<(GraphStartRequest Request, WorkflowRunId RunId)> Started { get; } = [];
 
+        // every place taken and a spec that lets no run wait
+        internal bool Busy { get; set; }
+
         // The runs the starter began, each with the trigger the binding wrote: what the outcome step reads (issue 5567).
         internal InMemoryWorkflowRunStore Runs { get; } = runs;
 
         public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
         {
             var runId = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
+            if (Busy)
+            {
+                return new GraphStart(GraphStartKind.Skipped, runId);
+            }
+
             Started.Add((request, runId));
             _ = await Runs.Insert(new WorkflowRun(runId, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, clock.GetUtcNow(), EndedAt: null), cancellationToken);
             return new GraphStart(GraphStartKind.Started, runId);

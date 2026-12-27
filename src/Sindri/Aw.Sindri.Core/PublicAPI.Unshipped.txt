@@ -32231,6 +32231,7 @@ Aw.Sindri.Core.Mate.IMateScanIndex.Read(long after, int max) -> Aw.Kernel.Result
 Aw.Sindri.Core.Mate.IMateScanIndexFactory
 Aw.Sindri.Core.Mate.IMateScanIndexFactory.Open() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.IMateScanIndex!>!
 Aw.Sindri.Core.Boards.BoardRunOrigin
+Aw.Sindri.Core.Graph.Runs.ICardRuns.CancelQueued(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! by, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static Aw.Sindri.Core.Boards.BoardRunOrigin.Card(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 static Aw.Sindri.Core.Boards.BoardRunOrigin.Of(string? trigger) -> System.Text.Json.Nodes.JsonObject?
 Aw.Sindri.Core.Connections.ConnectionEvents.PrObserved(Aw.Sindri.Core.Events.BoardPrObserved! observed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
@@ -33790,3 +33791,4 @@ Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.WorkflowBusy = "workflow-busy" -> string!

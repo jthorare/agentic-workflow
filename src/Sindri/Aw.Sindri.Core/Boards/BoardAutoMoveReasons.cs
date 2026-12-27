@@ -51,6 +51,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The card's pull request merged and the board's Auto-move is off (issue 6811).</summary>
     public const string PullRequestMerged = "pull-request-merged";
 
+    /// <summary>The column's workflow runs for another card and its spec lets no run wait (issue 6927).</summary>
+    public const string WorkflowBusy = "workflow-busy";
+
     /// <summary>A column's skill was refused; the decision's detail says why.</summary>
     public const string SkillNotSent = "skill-not-sent";
 

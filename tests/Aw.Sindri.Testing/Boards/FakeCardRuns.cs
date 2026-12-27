@@ -84,4 +84,7 @@ public sealed class FakeCardRuns : ICardRuns
     }
 
     private static bool InFlight(WorkflowRun run) => run.Status is WorkflowRunStatus.Queued or WorkflowRunStatus.Running or WorkflowRunStatus.Waiting;
+
+    /// <inheritdoc/>
+    public ValueTask<Result<Unit>> CancelQueued(WorkflowRunId run, string by, CancellationToken cancellationToken) => Cancel(run, by, cancellationToken);
 }

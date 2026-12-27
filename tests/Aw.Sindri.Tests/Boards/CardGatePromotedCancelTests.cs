@@ -58,6 +58,27 @@ public sealed class CardGatePromotedCancelTests
         Assert.Equal(WorkflowRunStatus.Running, (await runs.Get(queued.Id, Token)).Value.Status);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("todo", true)]
+    [InlineData("Doing", false)]
+    public async Task A_waiting_run_is_worked_only_while_its_card_is_still_in_the_column(string enteredColumn, bool starts)
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var card = BoardCardId.From("crd_left_column");
+        var trigger = "{\"kind\":\"board_binding\",\"event\":\"enter\",\"column\":\"" + enteredColumn + "\",\"cardId\":\"" + card.Value + "\",\"payload\":{\"cardId\":\"" + card.Value + "\"}}";
+        var queued = QueuedRun(card, harness.Clock.GetUtcNow()) with { Trigger = trigger };
+        _ = (await runs.Insert(queued, Token)).Value;
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, HealthyGate(card, harness.Clock.GetUtcNow()));
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(starts ? 1 : 0, launcher.Launched.Count);
+        Assert.Equal(starts ? WorkflowRunStatus.Running : WorkflowRunStatus.Cancelled, (await runs.Get(queued.Id, Token)).Value.Status);
+    }
+
     private static WorkflowRun QueuedRun(BoardCardId card, DateTimeOffset startedAt) =>
         new(WorkflowRunId.Of(_slug, 1, 1), _workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, startedAt, EndedAt: null);
 

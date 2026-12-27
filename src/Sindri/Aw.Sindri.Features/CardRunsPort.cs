@@ -30,4 +30,6 @@ internal sealed class CardRunsPort(IWorkflowRunStore runs, CancelWorkflowRunServ
         // why: a run that ended on its own between the read and the cancel is as stopped as a cancelled one
         return cancelled.IsError && !string.Equals(cancelled.Error.Code, SindriErrors.GraphRunEnded.Code, StringComparison.Ordinal) ? cancelled.Error : Unit.Value;
     }
+
+    public ValueTask<Result<Unit>> CancelQueued(WorkflowRunId run, string by, CancellationToken cancellationToken) => Cancel(run, by, cancellationToken);
 }
