@@ -40,7 +40,7 @@ internal static class RunWorkflowWait
     /// <param name="failure">The activity's failure.</param>
     /// <returns>True for a stopped worker.</returns>
     // why: running the block again starts nothing, so a wait can go on; a 'command_gate' must not ask this
-    internal static bool Stopped(ActivityFailureException failure) => failure.InnerException is ApplicationFailureException { ErrorType: "WorkerShutdown" };
+    internal static bool Stopped(ActivityFailureException failure) => failure.InnerException is ApplicationFailureException application && string.Equals(application.ErrorType, "WorkerShutdown", StringComparison.Ordinal);
 
     /// <summary>The patch id of one node run.</summary>
     /// <param name="patch">What the patch is for.</param>
@@ -56,6 +56,13 @@ internal static class RunWorkflowWait
     /// <param name="failure">The activity's failure.</param>
     /// <returns>True for a time limit.</returns>
     internal static bool Cut(ActivityFailureException failure) => failure.InnerException is TimeoutFailureException;
+
+    /// <summary>Whether a later pass that the worker stopped under is run again.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="item">The loop item, 0 outside a loop.</param>
+    /// <param name="failure">The activity's failure.</param>
+    /// <returns>True for a stopped worker.</returns>
+    internal static bool RunAgain(GraphNode node, int item, ActivityFailureException failure) => Stopped(failure) && Workflow.Patched(PatchOf(Patch + "-stopped", node, item));
 
     /// <summary>Runs passes until one has the answer, or the passes that 'waitSeconds' needs are done.</summary>
     /// <param name="first">What the first pass gave; null when it was cut.</param>

@@ -135,4 +135,67 @@ public sealed class LongRunWorkflowWaitTests
         Assert.Equal("succeeded", (await rig.NodeOutput(run.Id, "call"))!["status"]!.GetValue<string>());
         Assert.Equal("succeeded", (await rig.NodeOutput(run.Id, "next"))!["status"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task A_restart_after_the_called_run_started_and_before_its_id_is_known_takes_up_that_run()
+    {
+        // why: no cache: the time-skipping server leaves the next task on the stopped worker's queue
+        await using var rig = await GraphRig.StartAsync(agents: null!, static o => o.MaxCachedWorkflows = 0);
+        var callee = await Callee(rig);
+        var workflow = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual"), Call(callee)], [GraphRig.Edge("start", "call")]));
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var starts = 0;
+        rig.Calls.Started = async cancel =>
+        {
+            if (Interlocked.Increment(ref starts) == 1)
+            {
+                _ = held.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancel);
+            }
+        };
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, """{"kind":"manual"}""");
+        await held.Task.WaitAsync(TimeSpan.FromMinutes(1), Token);
+
+        await rig.RestartWorker();
+        var run = await rig.Final(started.RunId, TimeSpan.FromMinutes(1));
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
+        Assert.Equal(2, starts);
+        var called = Assert.Single(await Callees(rig));
+        Assert.Equal(called.Id.Value, (await rig.NodeOutput(run.Id, "call"))!["runId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Six_restarts_in_a_row_do_not_end_a_wait_of_one_pass()
+    {
+        const int Restarts = 6;
+        // why: no cache: the time-skipping server leaves the next task on the stopped worker's queue
+        await using var rig = await GraphRig.StartAsync(agents: null!, static o => o.MaxCachedWorkflows = 0);
+        var callee = await Callee(rig);
+        var call = GraphRig.Node("call", "run_workflow", config: new JsonObject { ["workflow"] = callee.Value, ["wait"] = true, ["waitSeconds"] = 600 });
+        var workflow = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual"), call], [GraphRig.Edge("start", "call")]));
+        var held = new SemaphoreSlim(0);
+        rig.Calls.Waiting = async (number, cancel) =>
+        {
+            if (number <= Restarts)
+            {
+                _ = held.Release();
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancel);
+            }
+
+            return null;
+        };
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, """{"kind":"manual"}""");
+        for (var restart = 0; restart < Restarts; restart++)
+        {
+            Assert.True(await held.WaitAsync(TimeSpan.FromMinutes(1), Token));
+            await rig.RestartWorker();
+        }
+
+        var run = await rig.Final(started.RunId, TimeSpan.FromMinutes(1));
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
+        Assert.Equal(Restarts + 1, rig.Calls.Waits);
+        _ = Assert.Single(await Callees(rig));
+    }
 }

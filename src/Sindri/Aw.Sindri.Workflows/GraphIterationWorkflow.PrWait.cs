@@ -38,7 +38,9 @@ internal sealed partial class GraphIterationWorkflow
         }
         catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, item, e))
         {
-            return await RunWorkflowWait.Passes(first: null, () => WaitPass(node, item)).ConfigureAwait(true);
+            // why: a restart costs no pass and no cut, a time limit costs one cut
+            var first = RunWorkflowWait.Stopped(e) ? await WaitPass(node, item).ConfigureAwait(true) : null;
+            return await RunWorkflowWait.Passes(first, () => WaitPass(node, item)).ConfigureAwait(true);
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
@@ -57,7 +59,7 @@ internal sealed partial class GraphIterationWorkflow
         {
             return null;
         }
-        catch (ActivityFailureException e) when (RunWorkflowWait.Stopped(e))
+        catch (ActivityFailureException e) when (RunWorkflowWait.RunAgain(node, item, e))
         {
             return await WaitPass(node, item).ConfigureAwait(true);   // why: a restart costs no pass and no cut
         }

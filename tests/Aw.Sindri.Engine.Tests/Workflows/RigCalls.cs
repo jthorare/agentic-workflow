@@ -17,7 +17,19 @@ public sealed class RigCalls(IGraphCallPort real) : IGraphCallPort
 
     public ValueTask<int> MaxDepth(CancellationToken cancellationToken) => real.MaxDepth(cancellationToken);
 
-    public ValueTask<Result<GraphCalled>> Start(GraphCall call, CancellationToken cancellationToken) => real.Start(call, cancellationToken);
+    /// <summary>Runs after the real port started the called run and before the block has its id.</summary>
+    public Func<CancellationToken, Task>? Started { get; set; }
+
+    public async ValueTask<Result<GraphCalled>> Start(GraphCall call, CancellationToken cancellationToken)
+    {
+        var called = await real.Start(call, cancellationToken);
+        if (Started is { } started)
+        {
+            await started(cancellationToken);
+        }
+
+        return called;
+    }
 
     public async ValueTask<Result<GraphCallEnd>> Wait(WorkflowRunId run, TimeSpan timeout, CancellationToken cancellationToken)
     {
