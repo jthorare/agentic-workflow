@@ -103,6 +103,10 @@ internal static class McpLaunchConfig
         return removed;
     }
 
+    internal static IReadOnlyList<string> Join(IReadOnlyList<string> argv, IReadOnlyList<string> mcp) => throw new NotSupportedException();
+
+    internal static string Write(McpForm form, string directory, LaunchId launch, McpTarget target) => throw new NotSupportedException();
+
     /// <summary>A TOML basic string: quoted, with the backslash and the quote escaped and control characters written as \uXXXX, so a value can't end the string or the table early.</summary>
     /// <param name="value">The text.</param>
     /// <returns>The quoted string.</returns>
@@ -141,7 +145,7 @@ internal static class McpLaunchConfig
                 "-c", $"mcp_servers.{McpScope.ServerName}.url={Toml(Url(target.Port))}",
                 "-c", $"mcp_servers.{McpScope.ServerName}.http_headers={{ {string.Join(", ", Headers(target, launch).Select(static h => $"{h.Key} = {Toml(h.Value)}"))} }}",
             ],
-            McpForm.None or McpForm.ClaudeConfigFile => [],
+            McpForm.None or McpForm.ClaudeConfigFile or McpForm.AntigravityPlugin => [],
             _ => [],
         };
     }

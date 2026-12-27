@@ -17,4 +17,8 @@ public enum McpForm
     /// <summary>Typed '-c mcp_servers.sindri.*' overrides: the endpoint and the repo header, no file and no token.</summary>
     [JsonStringEnumMemberName("codex-overrides")]
     CodexOverrides,
+
+    /// <summary>'--add-dir &lt;folder&gt;' with a per-launch plugin naming the endpoint as 'sindri-launch', and the plain 'sindri' tools denied for the session.</summary>
+    [JsonStringEnumMemberName("agy-plugin")]
+    AntigravityPlugin,
 }
