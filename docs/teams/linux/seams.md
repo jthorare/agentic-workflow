@@ -130,7 +130,7 @@ The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cance
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 
-**Which moves send (F9, the column rule).** A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. Neither does a merge that moves the card to Done, the settle step for a merged card, or a draft pull request that moves the card to Drafts.
+**Which moves send (F9, the column rule).** A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. Neither does a merge that moves the card to Done, the settle step for a merged card, or a draft pull request that moves the card to Drafts. A circle stops: a move by an agent, a run or a pull request into a column that such a move already brought the card into, with no move by a person in between, sends nothing, and the card says why.
 
 **What F9 must do.** Nothing else shows a refusal or a failed start. F9 shows `SND-WAKE-018`, `-019` and a `cancelled` answer on the card. After a start that failed, F9 sends nothing by itself; the card says what to do.
 
