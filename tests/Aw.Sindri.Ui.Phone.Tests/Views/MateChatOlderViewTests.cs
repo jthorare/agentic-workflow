@@ -42,9 +42,9 @@ public sealed class MateChatOlderViewTests
         var rows = Talk(window).GetRealizedContainers().ToList().Count;
         var first = Row(window, "message 91 ");
 
-        // why: the same job takes the offset and then adds rows, so the place is read before it runs
+        // why: the job that takes the offset also adds the rows, so where the row then belongs is computed from before
+        var y = first.TranslatePoint(default, scroll)!.Value.Y + scroll.Offset.Y - 100;
         scroll.Offset = new Vector(0, 100);
-        var y = first.TranslatePoint(default, scroll)!.Value.Y;
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Talk(window).GetRealizedContainers().Count() is var now && now > rows);
@@ -105,8 +105,9 @@ public sealed class MateChatOlderViewTests
     [InlineData(Open, Closed)]
     public Task A_fold_while_a_page_is_on_its_way_keeps_the_message(double before, double after) => OnUi(() =>
     {
-        var computer = new Computer(120) { Holds = true };
-        var (window, _) = Show(before, computer);
+        var computer = new Computer(100) { Holds = true };
+        var (window, chat) = Show(before, computer);
+        ToTop(window);
         var scroll = Scroll(window);
         scroll.Offset = new Vector(0, 200);
         Dispatcher.UIThread.RunJobs();
@@ -118,6 +119,7 @@ public sealed class MateChatOlderViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(top, AtTop(window));
+        Assert.Equal((1, 100), (computer.Asked.Count, chat.Lines.Count));
         window.Close();
     });
 
