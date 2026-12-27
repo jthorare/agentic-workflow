@@ -49,15 +49,13 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
         }
 
         // why last: an agent the look did find in the tree is the better reason
-        if (unplaced is not null)
-        {
-            return $"Sindri can't read the folder of the agent {unplaced.Ref}, so it may be in {path}";
-        }
+        return unplaced is not null ? $"Sindri can't read the folder of the agent {unplaced.Ref}, so it may be in {path}" : Hidden(seen, path);
+    }
 
-        return seen.Problems.FirstOrDefault(CardAgentProof.Hides) is { } hidden
+    private static string? Hidden(SessionSnapshot seen, string path) =>
+        seen.Problems.FirstOrDefault(CardAgentProof.Hides) is { } hidden
             ? $"Sindri can't tell whether an agent works in {path}: {hidden.Text} ({hidden.Source})"
             : null;
-    }
 
     // why the climb: a folder that is gone or can't be read has no real path of its own, and its written path never matches a tree's real one through a link.
     // The nearest folder above it that resolves gives the real start, and the rest is kept as written. Nothing resolves: null, and the tree stays.
