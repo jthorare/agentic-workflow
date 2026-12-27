@@ -18,5 +18,6 @@
   "question": null,
   "ownerPrompt": null,
   "recovery": null,
-  "session": "claude-code/snd-LCH-00000000000000000000000000000007"
+  "session": "claude-code/snd-LCH-00000000000000000000000000000007",
+  "lastFailure": null
 }

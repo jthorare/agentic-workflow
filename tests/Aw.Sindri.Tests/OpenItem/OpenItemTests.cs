@@ -469,6 +469,22 @@ public sealed class OpenItemTests : IDisposable
         Assert.True(third.IsSuccess, third.IsError ? third.Error.ToString() : null);
     }
 
+    // why: a view that is far behind must not let a second start in while the first launch is being stopped
+    [Fact]
+    public async Task An_open_the_view_has_not_shown_stays_in_progress_while_its_launch_is_stopped()
+    {
+        await Seed();
+        using var entered = Human();
+        var service = Service();
+        Assert.True((await service.Handle(A.OpenItemRequest().Build(), Token)).IsSuccess);
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(17));
+
+        var second = await service.Handle(A.OpenItemRequest().Build(), Token);
+
+        Assert.True(second.IsError);
+        Expect.Equal(SindriErrors.LaunchInProgress.Code, second.Error.Code);
+    }
+
     [Fact]
     public async Task A_closed_item_is_SND_ITEM_409()
     {
