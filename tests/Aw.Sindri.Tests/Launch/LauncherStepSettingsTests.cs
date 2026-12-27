@@ -49,17 +49,44 @@ public sealed class LauncherStepSettingsTests : IDisposable
 
     [Theory]
     [InlineData(HostKind.Tmux, false, 1)]
-    [InlineData(HostKind.None, false, 1)]   // no session host: the window is where the agent runs
+    [InlineData(HostKind.None, false, 1)]   // a host that starts nothing: the window is where the agent runs
     [InlineData(HostKind.Tmux, true, 0)]    // a card shows the terminal itself
     public async Task A_person_gets_a_window_unless_their_card_shows_the_terminal(HostKind host, bool card, int windows)
     {
-        var sessions = new FakeSessionHost { Kind = host };
+        _host.Kind = host;
+        var theirs = new FakeSessionHost { Kind = HostKind.None };   // whatever host the person configured
         var request = ByHand(_home.Path) with { NoViewer = card };
 
-        var started = Assert.IsType<StartedLaunch>(await Launcher(sessions: sessions).Launch(request, Token));
+        var started = Assert.IsType<StartedLaunch>(await Launcher(theirs: theirs).Launch(request, Token));
 
+        Assert.Empty(theirs.Started);   // it would not be given the step's arguments and environment
         Assert.Equal(windows, _viewer.Requests.Count);
+        Assert.Equal(host == HostKind.Tmux ? 1 : 0, _host.Started.Count);
         Assert.Equal(windows == 0 ? ViewerOutcomeKind.Skipped : ViewerOutcomeKind.Opened, started.Viewer.Kind);
+    }
+
+    [Fact]
+    public async Task A_step_agent_nobody_brought_back_by_hand_gets_no_window_and_the_steps_host()
+    {
+        var theirs = new FakeSessionHost { Kind = HostKind.None };
+
+        _ = Assert.IsType<StartedLaunch>(await Launcher(theirs: theirs).Launch(ByHand(_home.Path) with { ByPerson = false }, Token));
+
+        _ = Assert.Single(_host.Started);
+        Assert.Empty(theirs.Started);
+        Assert.Empty(_viewer.Requests);
+    }
+
+    [Fact]
+    public async Task A_person_is_told_why_when_tmux_cant_start_the_steps_agent()
+    {
+        var missing = new TmuxSessionHost(new TmuxHostOptions(Path.Combine(_home.Path, "no-tmux")));
+
+        var failed = Assert.IsType<FailedLaunch>(await Launcher(steps: missing).Launch(ByHand(_home.Path), Token));
+
+        Assert.Equal(SindriErrors.LaunchTimedOut.Code, failed.Error.Code);
+        Assert.Contains("tmux", failed.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_viewer.Requests);
     }
 
     [Fact]
@@ -83,10 +110,10 @@ public sealed class LauncherStepSettingsTests : IDisposable
     private LaunchRequest ByHand(string folder) =>
         A.LaunchRequest().InDirectory(_home.Path).InWorktree(folder).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "run_agent"))).Resuming(SessionId.From("5e55e55e-0000-4000-8000-000000000001")).Build() with { ByPerson = true };
 
-    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Error?>>? memory = null, FakeSessionHost? sessions = null)
+    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Error?>>? memory = null, FakeSessionHost? theirs = null, ISessionHost? steps = null)
     {
         var options = new LauncherOptions(_home.Path) { SindriHome = _home.Path };
-        return new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => sessions ?? _host, _viewer, options, new FakeTimeProvider(KnownInstants.Epoch))
+        return new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), attended => attended ? theirs ?? _host : steps ?? _host, _viewer, options, new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             MemoryWait = memory ?? (static (_, _) => ValueTask.FromResult<Error?>(null)),

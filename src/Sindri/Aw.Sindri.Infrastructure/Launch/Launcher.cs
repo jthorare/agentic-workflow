@@ -82,6 +82,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         }
 
         var entry = resolved.Value;
+        // why: not AtTheSession. A step's agent stays on tmux when a person brings it back: only that host is given the arguments and environment that carry its settings (t3 passes neither, none drops the environment)
         var host = parts.HostFor(request.Attended);
         if (((LaunchResult?)await Running(request, entry, host, cancellationToken).ConfigureAwait(false) ?? await Held(request, cancellationToken).ConfigureAwait(false)) is { } answered)
         {
@@ -234,7 +235,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         ViewerOutcome viewer;
         try
         {
-            viewer = request.Attended && !(request.NoViewer && host.Kind == HostKind.Tmux)   // a card can show a tmux session only
+            viewer = AtTheSession(request) && !(request.NoViewer && host.Kind == HostKind.Tmux)   // a card can show a tmux session only
                 ? await OpenViewer(new ViewerRequest(started.Value, host.AttachArgv(started.Value), $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = prepared.WorkDir }, cancellationToken).ConfigureAwait(false)
                 : await Background(cancellationToken).ConfigureAwait(false);
         }
@@ -251,7 +252,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private async ValueTask<LaunchResult> RunOnViewer(LaunchRequest request, ISessionHost host, (string Name, string WorkDir, List<string> Argv) session, ((CatalogSource Source, string Hash) Entry, string? Chosen, SandboxSummary? Sandbox) started, CancellationToken cancellationToken)
     {
         var none = new HostRef(host.Kind, session.Name);
-        var outcome = request.Attended
+        var outcome = AtTheSession(request)
             ? await OpenViewer(new ViewerRequest(none, session.Argv, $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = session.WorkDir }, cancellationToken).ConfigureAwait(false)
             : await Background(cancellationToken).ConfigureAwait(false);
         if (outcome.Kind != ViewerOutcomeKind.Failed)
@@ -281,6 +282,9 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     // The run directory the Step got (AW_SINDRI_RUN_DIR): the same pure rule Prepare used, so a relaunch that stays on a live session names it too.
     private string? RunDirectoryOf(LaunchRequest request) => request.Attended ? null : StepEnvironment.RunDirectoryOf(request, parts.Options.SindriHome);
 
+    // why: a person who opens or brings back a session gets a window, a step's agent too. Its host stays the step's: only that one is given the arguments and environment that carry its settings
+    private static bool AtTheSession(LaunchRequest request) => request.Attended || request.ByPerson;
+
     // The folder a person's session works in: what Prepare uses as its working directory.
-    private static string? FolderOf(LaunchRequest request) => request.Attended || request.ByPerson ? request.Worktree ?? request.RepoPath : null;
+    private static string? FolderOf(LaunchRequest request) => AtTheSession(request) ? request.Worktree ?? request.RepoPath : null;
 }

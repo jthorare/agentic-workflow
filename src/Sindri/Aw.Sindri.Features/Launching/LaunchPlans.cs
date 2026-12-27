@@ -128,7 +128,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var again = await steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
-        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request) };
+        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
     }
 
     /// <summary>The session a resume addresses (nulls for any other mode): the picked ended session, and the worktree its conversation began in (null for the checkout).</summary>

@@ -36,9 +36,9 @@ public sealed class ResumeStepSettingsTests
     }
 
     [Theory]
-    [InlineData(false, "warp")]   // 'sindri open --resume': the recorded viewer is the person's
-    [InlineData(true, "none")]    // a card asks for no window
-    public async Task A_person_gets_the_viewer_their_request_asks_for(bool card, string viewer)
+    [InlineData(false)]   // 'sindri open --resume'
+    [InlineData(true)]    // a card asks for no window (the launcher's test says none opens)
+    public async Task A_persons_resume_keeps_what_its_request_asks_and_is_recorded_with_their_viewer(bool card)
     {
         await StepRan();
 
@@ -46,7 +46,7 @@ public sealed class ResumeStepSettingsTests
 
         Assert.Equal(card, _rig.Launcher.Requests[^1].NoViewer);
         var started = Assert.Single(_rig.Recorded(EventTypes.LaunchStarted).Select(_rig.Payload<LaunchStarted>), s => s.Launch == _resume);
-        Assert.Equal(viewer, started.Viewer.Kind);
+        Assert.Equal("warp", started.Viewer.Kind);   // as for a card's own agent: the viewer this computer has, opened or not
     }
 
     [Fact]

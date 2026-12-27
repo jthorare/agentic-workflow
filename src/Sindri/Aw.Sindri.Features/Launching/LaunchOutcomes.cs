@@ -99,7 +99,7 @@ internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, I
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(started);
-        var shown = await ViewerOf(started.Viewer, request.Attended, cancellationToken).ConfigureAwait(false);
+        var shown = await ViewerOf(started.Viewer, request.Attended || request.ByPerson, cancellationToken).ConfigureAwait(false);
         return await Recorded(request.Launch, AppendStarted(grant,
             new LaunchStarted(request.Launch, request.Item, request.Mode, request.Agent, SessionIdOf(started), TabTitle(request.Item), shown, started.Attach, started.CatalogSource, started.ArgvHash,
                 request.Instance, StateOf(request), request.Run?.Number, started.Sandbox)
