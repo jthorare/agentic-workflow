@@ -16,18 +16,20 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     [Theory]
-    [InlineData(false, "dev@3:1", false)]
-    [InlineData(true, "dev@3:1", true)]
-    [InlineData(false, "other@1:1", true)]
-    public async Task Only_a_step_known_to_have_no_limits_comes_back_by_itself(bool readOnly, string run, bool held)
+    [InlineData("", "dev@3:1", false)]
+    [InlineData("noPush", "dev@3:1", true)]
+    [InlineData("push", "dev@3:1", false)]
+    [InlineData("readOnly", "dev@3:1", true)]
+    [InlineData("", "other@1:1", true)]
+    public async Task Only_a_step_known_to_have_no_limits_comes_back_by_itself(string limit, string run, bool held)
     {
         var slice = (await World.Start(_home.Path)).Slice;
         var workflows = new InMemoryWorkflowStore(slice.Clock);
         var runs = new InMemoryWorkflowRunStore(slice.Clock);
         var config = new JsonObject { ["repo"] = "app", ["prompt"] = "go" };
-        if (readOnly)
+        if (limit.Length > 0)
         {
-            config["readOnlyRepos"] = new JsonArray("web");
+            config[limit == "readOnly" ? "readOnlyRepos" : "allowPush"] = limit == "readOnly" ? new JsonArray("web") : JsonValue.Create(limit == "push");
         }
 
         var spec = new GraphSpec(1, "Dev", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("build"), "run_agent", Title: null, config)], []);
@@ -72,5 +74,25 @@ public sealed partial class CardReplyServiceTests
         var told = await first.Teller().Tell(card, new NewCardWake(_card, Second, "h2", "second words", "owner"), Token);
 
         Assert.DoesNotContain("comes back", told.IsError ? told.Error.Message : told.Value.Note ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    // why: an agent that ended before its first turn may sit at Claude Code's trust question, and after two of those no pass starts another
+    [Fact]
+    public async Task An_ended_agent_that_never_had_a_turn_is_not_promised_to_come_back()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        first.Views.Launches.Add(Running(Assert.Single(await Requests(w))));
+        _ = first.Transcripts.Without(EndedConversation);
+        w.Terminal.Now = TerminalInput.Ended;
+
+        var told = await waker.Handle(Wake(Second, text: "second words"), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.DoesNotContain("comes back", told.Value.Note, StringComparison.Ordinal);
+        Assert.Contains("kept", told.Value.Note, StringComparison.Ordinal);
     }
 }
