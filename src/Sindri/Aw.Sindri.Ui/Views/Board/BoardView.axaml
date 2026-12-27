@@ -516,7 +516,7 @@
                       <!-- Inline "+ Add card" at the bottom of each column -->
                       <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
                               AutomationProperties.Name="{Binding AddCardText}" />
-                      <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged">
+                      <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged" PropertyChanged="OnAddFormPropertyChanged">
                         <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
                         <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
                                  AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />

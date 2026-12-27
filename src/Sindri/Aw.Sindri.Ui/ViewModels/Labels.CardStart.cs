@@ -86,6 +86,9 @@ internal static partial class Labels
     private static bool IsStartUnanswered(Error error) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
 
+    /// <summary>The server's note about a text that waits (CardWakeSentences.Waiting).</summary>
+    internal const string CardWaitingSentence = "Your message is waiting and goes in when the agent takes it.";
+
     /// <summary>What became of a Start that Sindri took. None of these speaks of a message: a text that went with a Start is listed under the terminal.</summary>
     /// <param name="outcome">The wake call's outcome.</param>
     /// <returns>The words.</returns>

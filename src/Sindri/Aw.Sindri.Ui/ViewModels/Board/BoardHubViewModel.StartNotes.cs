@@ -43,7 +43,13 @@ internal sealed partial class BoardHubViewModel
     {
         var listed = body.Text.Length > 0;
         var outcome = listed && string.Equals(woke.Outcome, "queued", StringComparison.Ordinal) ? string.Empty : Labels.CardStartOutcome(woke.Outcome);
-        return string.Join(' ', new[] { outcome, listed ? string.Empty : BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
+        var note = BoardText.Clean(woke.Note);
+        if (listed)
+        {
+            note = note.Replace(Labels.CardWaitingSentence, string.Empty, StringComparison.Ordinal).Trim();
+        }
+
+        return string.Join(' ', new[] { outcome, note, BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
     }
 
     private void SayAgentRuns(BoardCardViewModel card)

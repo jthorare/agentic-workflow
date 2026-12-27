@@ -276,6 +276,38 @@ public sealed class BoardAddCardTests
         height: 500,
         width: 900);
 
+    [Fact]
+    public Task The_add_box_shows_its_button_again_when_it_is_opened_a_second_time() => OnBoard(
+        (window, hub) =>
+        {
+            var column = hub.Columns.First(static c => c.Cards.Count > 0);
+            _ = Draft(window, hub, string.Empty, column);
+            column.CancelAddCard();
+            Settle(window);
+
+            AssertButtonShows(window, Draft(window, hub, string.Empty, column));
+            return Task.CompletedTask;
+        },
+        more: 6,
+        height: 500,
+        width: 900);
+
+    // a text that is queued stays unsaid, but the server's other news still reaches the person
+    [Fact]
+    public Task The_start_line_keeps_what_the_server_says_besides_the_waiting() => OnBoard(async (window, hub) =>
+    {
+        const string News = "The earlier conversation of the card's agent can't be continued, so a new agent started.";
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+        _server.Wake = static body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "queued", Note: "Your message is waiting and goes in when the agent takes it. " + News));
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "AW-12\nplease look", column);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1 && hub.SelectedCard is { CanStart: true });
+
+        Assert.Equal(News, hub.SelectedCard!.StartResult);
+    });
+
     private static void AssertButtonShows(Window window, TextBox box)
     {
         var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Add and start", StringComparison.Ordinal));

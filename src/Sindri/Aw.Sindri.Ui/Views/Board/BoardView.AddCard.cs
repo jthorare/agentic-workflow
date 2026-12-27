@@ -22,6 +22,15 @@ internal sealed partial class BoardView
         }
     }
 
+    // why: a form opened again at the same size raises no size change
+    private void OnAddFormPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (sender is Control form && e.Property == IsVisibleProperty && form.IsVisible)
+        {
+            ShowAddForm(form, ScrollPasses);
+        }
+    }
+
     private static void ShowAddForm(Control form, int passes) => Dispatcher.UIThread.Post(
         () =>
         {
