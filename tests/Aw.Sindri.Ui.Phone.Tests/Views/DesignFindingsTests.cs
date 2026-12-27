@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -58,7 +57,7 @@ public sealed class DesignFindingsTests
     {
         var (window, _) = Open("10b-usage-unseen", width, height);
 
-        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text == "Sindri reads this from aw-meta. Run aw-meta status on the computer to check it.");
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text == "Sindri reads this from aw\u2011meta. Run aw\u2011meta status on the computer to check it.");
         window.Close();
     });
 
@@ -123,15 +122,30 @@ public sealed class DesignFindingsTests
     private static void AssertPaintedToTheEdges(Window window, List<Border> bars)
     {
         // why: the boxes alone don't say what is painted; an ancestor that clips cuts the colour off at the safe area
+        foreach (var bar in bars)
+        {
+            foreach (var above in bar.GetVisualAncestors().OfType<Control>().Where(static a => a.ClipToBounds))
+            {
+                var corner = bar.TranslatePoint(new Point(bar.Bounds.Width, bar.Bounds.Height), above)!.Value;
+                Assert.True(corner.X <= above.Bounds.Width + 1 && corner.Y <= above.Bounds.Height + 1, $"{above.GetType().Name} cuts the bar's colour off at {above.Bounds}");
+            }
+        }
+
+        // only a run that draws (AW_UI_FRAMES=1) has pixels to read
+        using var frame = window.CaptureRenderedFrame();
+        if (frame is null)
+        {
+            return;
+        }
+
         var width = (int)window.Width;
         var height = (int)window.Height;
-        using var frame = window.CaptureRenderedFrame()!;
         using var pixels = frame.Lock();
         int At(int x, int y) => Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
         foreach (var bar in bars)
         {
             var row = (int)bar.TranslatePoint(default, window)!.Value.Y + 4;
-            var path = string.Join(" < ", bar.GetVisualAncestors().Select(static a => string.Create(CultureInfo.InvariantCulture, $"{a.GetType().Name}(clips={a.ClipToBounds}, {a.Bounds})")));
+            var path = string.Join(" < ", bar.GetVisualAncestors().Select(static a => $"{a.GetType().Name}(clips={a.ClipToBounds}, {a.Bounds})"));
             Assert.True(At(2, row) == At(width - 3, row), $"the bar's colour stops before the right edge; {path}");
             if (bar.Classes.Contains("tab-bar"))
             {

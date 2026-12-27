@@ -4,7 +4,8 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
-             x:DataType="vm:HomeViewModel">
+             x:DataType="vm:HomeViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
     <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
     <Style Selector="v|PhoneView.typing Panel.tabs">

@@ -45,19 +45,25 @@ internal static class UsageCards
     // why: a share read before the window started over says nothing about the new one, so there is no bar
     private static UsageBar Bar(UsageWindowView window, DateTimeOffset now, TimeZoneInfo zone)
     {
+        var name = window.Name switch
+        {
+            "5h" => "5 hours",
+            "weekly" => "Week",
+            _ => window.Name,
+        };
         if (window.ResetsAt is { } passed && passed <= now)
         {
-            return new(window.Name, Used: null, Passed(TimeZoneInfo.ConvertTime(passed, zone), now, zone));
+            return new(name, Used: null, Passed(TimeZoneInfo.ConvertTime(passed, zone), now, zone));
         }
 
         if (window.UsedPct is not { } used)
         {
-            return new(window.Name, Used: null, NotKnown);
+            return new(name, Used: null, NotKnown);
         }
 
         var share = string.Create(CultureInfo.InvariantCulture, $"{used:0}% used, ");
         var resets = window.ResetsAt is { } at ? "resets " + Coming(TimeZoneInfo.ConvertTime(at, zone), now, zone) : "reset time not known";
-        return new(window.Name, used, share + resets);
+        return new(name, used, share + resets);
     }
 
     private static string Passed(DateTimeOffset local, DateTimeOffset now, TimeZoneInfo zone)

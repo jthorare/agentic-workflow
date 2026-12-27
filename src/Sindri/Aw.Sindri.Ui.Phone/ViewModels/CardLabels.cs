@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -43,6 +44,9 @@ internal static class CardLabels
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
+
+    // why: without brackets, as the columns beside it; the desktop keeps its own words
+    internal static string LeftBehindPill(int count) => string.Create(CultureInfo.InvariantCulture, $"PRs left behind {count}");
 
     internal const string NotLeftBehind = "This PR isn't left behind anymore. Pick another from the list.";
 
