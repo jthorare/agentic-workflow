@@ -77,7 +77,7 @@ public sealed class RunWorkflowCutPassTests
             catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, e))
             {
                 var outcome = await RunWorkflowWait.Passes(first: null, Pass);
-                return $"{outcome.Status} after {passes} passes";
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{outcome.Status} after {passes} passes");
             }
 
             return "the first pass was not cut";
