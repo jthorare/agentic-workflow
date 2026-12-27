@@ -63,7 +63,7 @@ internal static partial class SteeringMiner
         return new JsonObject
         {
             ["version"] = 1,
-            ["name"] = "Steering miner",
+            ["name"] = fromTranscripts ? "Steering miner from your sessions" : "Steering miner fed by hand",
             ["description"] = "Labels the human turns of past agent sessions and lists each mistake the human corrected at least twice.",
             ["nodes"] = new JsonArray(nodes),
             ["edges"] = Chain(nodes),

@@ -42,7 +42,7 @@ public interface ICardWakes
     /// <returns>The message, or null when it may not go.</returns>
     public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
 
-    /// <summary>Notes the launch a message being sent goes to.</summary>
+    /// <summary>Notes the launch a message that waits or is being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

@@ -39,6 +39,8 @@ internal static partial class Labels
 
     internal const string ReviewCheckRunning = "running";
 
+    internal const string ReviewCheckNotRun = "didn't run";
+
     internal const string ReviewCheckClaimed = "claimed in body";
 
     internal const string ReviewCheckPass = "pass";
