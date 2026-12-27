@@ -47,4 +47,52 @@ public sealed class BoardHeadPullsSkippedViewTests
         Assert.True(waiting);
         Assert.Equal(shown ? words : null, shownLine);
     }
+
+    [Fact]
+    public async Task A_read_that_finds_no_board_takes_the_line_off_the_head()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var left = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardHeadPullsSkippedViewTests).Assembly).Dispatch(async () =>
+        {
+            var server = new FakeSindriApi();
+            server.SeedBoards(BoardTopLineSamples.Board(BoardTopLineSamples.Quiet("crd_b", "Round fees")) with { PullsSkipped = "Sindri doesn't look for pull requests from web-app's branches." });
+            var hub = new BoardHubViewModel(server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(new Uri("http://127.0.0.1:7410/"), ct);
+            Assert.True(hub.HasPullsSkipped);
+
+            server.SeedBoards();
+            await hub.Refresh(new Uri("http://127.0.0.1:7410/"), ct);
+            return hub.PullsSkipped;
+        }, ct);
+
+        Assert.Empty(left);
+    }
+
+    // why the held read: while the picked board loads, the head must not speak for the board that was left
+    [Theory]
+    [InlineData("Sindri doesn't look for pull requests from web-app's branches.", null)]
+    [InlineData(null, "Sindri doesn't look for pull requests from web-app's branches.")]
+    public async Task A_switch_to_another_board_shows_that_boards_line_only(string? left, string? picked)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (loading, loaded) = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardHeadPullsSkippedViewTests).Assembly).Dispatch(async () =>
+        {
+            var server = new FakeSindriApi();
+            var first = BoardTopLineSamples.Board(BoardTopLineSamples.Quiet("crd_a", "Export totals"));
+            var second = BoardTopLineSamples.Board(BoardTopLineSamples.Quiet("crd_b", "Round fees"));
+            server.SeedBoards(first with { PullsSkipped = left }, second with { Board = second.Board with { Id = "brd_2" }, PullsSkipped = picked });
+            var hub = new BoardHubViewModel(server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(new Uri("http://127.0.0.1:7410/"), ct);
+            var held = new TaskCompletionSource();
+            server.HoldBoardCall("get brd_2", held.Task);
+
+            var pick = hub.Pick("brd_2", ct);
+            var during = hub.PullsSkipped;
+            held.SetResult();
+            await pick;
+            return (during, hub.PullsSkipped);
+        }, ct);
+
+        Assert.Equal((string.Empty, picked ?? string.Empty), (loading, loaded));
+    }
 }
