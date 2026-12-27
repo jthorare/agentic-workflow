@@ -8,8 +8,8 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>A check that the base branch fails too wakes no agent (issue 6950).</summary>
 public sealed class BoardCardWakerMainRedTests
 {
-    private const string Tip = "ba5e111";
-    private const string OtherTip = "ba5e222";
+    private const string Main = "main";
+    private const string OldBase = "ba5e111";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -18,8 +18,8 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        Red(rig, Tip, "build");
-        Base(rig, Tip, "build", "lint");
+        Red(rig, "build");
+        Base(rig, "build", "lint");
 
         var woken = (await rig.Red()).Value;
 
@@ -35,8 +35,8 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        Red(rig, Tip, head.Split(','));
-        Base(rig, Tip, onBase.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        Red(rig, head.Split(','));
+        Base(rig, onBase.Split(',', StringSplitOptions.RemoveEmptyEntries));
 
         var woken = (await rig.Red()).Value;
 
@@ -50,13 +50,13 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        var pull = Red(rig, Tip, "build");
-        Base(rig, Tip, "build");
+        var pull = Red(rig, "build");
+        Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        pull.BaseSha = OtherTip;
-        Base(rig, OtherTip);
+        Base(rig);
+        Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
         Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
@@ -64,12 +64,12 @@ public sealed class BoardCardWakerMainRedTests
     }
 
     [Fact]
-    public async Task One_base_tip_is_read_once()
+    public async Task The_base_branch_is_read_once_in_five_minutes()
     {
         using var rig = await BoardWakeRig.Start();
         _ = await rig.Card();
-        Red(rig, Tip, "build");
-        Base(rig, Tip, "build");
+        Red(rig, "build");
+        Base(rig, "build");
         var run = await rig.EventRun();
 
         _ = await rig.Wake(run);
@@ -83,9 +83,9 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         _ = await rig.Card();
-        var pull = Red(rig, Tip, "build");
+        var pull = Red(rig, "build");
         pull.Mergeable = false;
-        Base(rig, Tip, "build");
+        Base(rig, "build");
         _ = await rig.Wake(await rig.EventRun());
         rig.Later();
 
@@ -99,13 +99,13 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         _ = await rig.Card();
-        var pull = Red(rig, Tip, "build");
-        Base(rig, Tip, "build");
+        var pull = Red(rig, "build");
+        Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        pull.BaseSha = OtherTip;
-        rig.Forge.CommitChecks[OtherTip] = new PullChecks(PullChecksState.Pending, OtherTip, [], Passed: 0, Pending: 2);
+        rig.Forge.CommitChecks[Main] = new PullChecks(PullChecksState.Pending, Main, [], Passed: 0, Pending: 2);
+        Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
         Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
@@ -117,13 +117,13 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         _ = await rig.Card();
-        _ = Red(rig, Tip, "build");
-        Base(rig, Tip, "build");
+        _ = Red(rig, "build");
+        Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
-        Base(rig, Tip);
-        rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
+        Base(rig);
+        Later(rig);
         var woken = (await rig.Wake(run)).Value;
 
         Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
@@ -134,8 +134,8 @@ public sealed class BoardCardWakerMainRedTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        _ = Red(rig, Tip, "build");
-        Base(rig, Tip, "build");
+        _ = Red(rig, "build");
+        Base(rig, "build");
         var run = await rig.EventRun();
         _ = await rig.Wake(run);
 
@@ -145,10 +145,27 @@ public sealed class BoardCardWakerMainRedTests
         Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
 
-    private static FakePull Red(BoardWakeRig rig, string tip, params string[] failing)
+    private static void Later(BoardWakeRig rig) => rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
+
+    // why: the forge keeps the base commit the pull request was last pushed against, also after the branch moved
+    [Fact]
+    public async Task A_card_that_waits_takes_back_the_line_of_an_older_head()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        rig.Wakes.Waiting.Add(new CardWake(card, "older", "hash", "CI is red", CardWakeState.Waiting) { EventKey = "checks:0ld" });
+
+        _ = await rig.Red();
+
+        Assert.Equal(["older"], rig.Wakes.Cancelled);
+    }
+
+    private static FakePull Red(BoardWakeRig rig, params string[] failing)
     {
         var pull = rig.OnForge();
-        pull.BaseSha = tip;
+        pull.BaseSha = OldBase;
         foreach (var check in failing)
         {
             pull.FailingChecks.Add(check);
@@ -157,6 +174,6 @@ public sealed class BoardCardWakerMainRedTests
         return pull;
     }
 
-    private static void Base(BoardWakeRig rig, string tip, params string[] failing) =>
-        rig.Forge.CommitChecks[tip] = new PullChecks(failing.Length > 0 ? PullChecksState.Failing : PullChecksState.Passing, tip, failing, Passed: 1, Pending: 0);
+    private static void Base(BoardWakeRig rig, params string[] failing) =>
+        rig.Forge.CommitChecks[Main] = new PullChecks(failing.Length > 0 ? PullChecksState.Failing : PullChecksState.Passing, Main, failing, Passed: 1, Pending: 0);
 }
