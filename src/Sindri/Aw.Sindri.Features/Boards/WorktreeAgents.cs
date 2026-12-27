@@ -14,7 +14,7 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
 
     /// <summary>Why the tree counts as in use.</summary>
     /// <param name="path">The worktree's folder.</param>
-    /// <returns>The reason, or null when no agent works in it. Without a look in the last minute nobody knows, so that is a reason too.</returns>
+    /// <returns>The reason, or null when no agent works in it. Without a look in the last minute, or with one that may have missed an agent, nobody knows, so that is a reason too.</returns>
     internal string? In(string path)
     {
         if (sessions.Current is not { } seen || clock.GetUtcNow() - seen.ObservedAt > _fresh)
@@ -45,7 +45,10 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
             }
         }
 
-        return null;
+        // why last: an agent the look did find is the better reason
+        return seen.Problems.FirstOrDefault(CardAgentProof.Hides) is { } hidden
+            ? $"Sindri can't tell whether an agent works in {path}: {hidden.Text} ({hidden.Source})"
+            : null;
     }
 
     // why the climb: a folder that is gone or can't be read has no real path of its own, and its written path never matches a tree's real one through a link.
