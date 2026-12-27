@@ -30,8 +30,9 @@ public sealed class PhoneTerminalStripTests
     [Fact]
     public Task Words_about_the_history_go_by_themselves_and_a_swipe_brings_them_back() => OnUi(async () =>
     {
+        var link = _terminals.Add();
         using var terminal = Terminal();
-        var window = await Told(terminal);
+        var window = await Told(terminal, link);
 
         _clock.Advance(TimeSpan.FromSeconds(3.9));
         Dispatcher.UIThread.RunJobs();
@@ -50,10 +51,21 @@ public sealed class PhoneTerminalStripTests
     [InlineData(-100)]
     public Task A_tap_or_another_swipe_takes_them_away(int down) => OnUi(async () =>
     {
+        var link = _terminals.Add();
         using var terminal = Terminal();
-        var window = await Told(terminal);
+        var window = await Told(terminal, link);
 
-        TerminalHistoryTests.Swipe(window, _low, right: 0, down: down);
+        if (down == 0)
+        {
+            var finger = window.TouchBegin(_low);
+            Dispatcher.UIThread.RunJobs();
+            window.TouchEnd(finger, _low);
+            Dispatcher.UIThread.RunJobs();
+        }
+        else
+        {
+            TerminalHistoryTests.Swipe(window, _low, right: 0, down: down);
+        }
 
         Assert.False(Says(window, Full));
         window.Close();
@@ -62,8 +74,9 @@ public sealed class PhoneTerminalStripTests
     [Fact]
     public Task A_finger_on_the_words_reaches_the_terminal() => OnUi(async () =>
     {
+        var link = _terminals.Add();
         using var terminal = Terminal();
-        var window = await Told(terminal);
+        var window = await Told(terminal, link);
         var words = Words(window, Full)!;
 
         var hit = (Visual?)window.InputHitTest(words.TranslatePoint(new Point(20, words.Bounds.Height / 2), window)!.Value);
@@ -84,9 +97,9 @@ public sealed class PhoneTerminalStripTests
         _ = terminal.TakeTools();
         var window = Show(terminal, height);
         link.Say(TerminalHistoryTests.Screen(rows, back: 0, hist: 0));
-        await Until(() => !Says(window, "Connecting…"));
+        var pane = Pane(window);
+        await Until(() => pane.Height > 100);
         var key = Place(window, "Esc");
-        var pane = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         Assert.True(Top(pane, window) <= Screen(window).TranslatePoint(default, window)!.Value.Y);
 
         link.Break();
@@ -100,10 +113,12 @@ public sealed class PhoneTerminalStripTests
         window.Close();
     });
 
+    private static TerminalPaneControl Pane(Window window) => window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+
     private static double Top(Control pane, Window window) => pane.TranslatePoint(default, window)!.Value.Y;
 
     private static ScrollViewer Screen(Window window) =>
-        window.GetVisualDescendants().OfType<TerminalPaneControl>().Single().GetVisualAncestors().OfType<ScrollViewer>().First();
+        Pane(window).GetVisualAncestors().OfType<ScrollViewer>().First();
 
     private static Button? Retry(Window window) => window.GetVisualDescendants().OfType<Button>()
         .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && (string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) || string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)));
@@ -138,12 +153,11 @@ public sealed class PhoneTerminalStripTests
     }
 
     // a live full-screen program, and one swipe for older lines
-    private async Task<Window> Told(PhoneTerminal terminal)
+    private static async Task<Window> Told(PhoneTerminal terminal, FakeTerminals.FakeLink link)
     {
-        var link = _terminals.Add();
         var window = Show(terminal, 678);
         link.Say(TerminalHistoryTests.Screen(20, back: 0, hist: 0, alt: true));
-        await Until(() => !Says(window, "Connecting…"));
+        await Until(() => Pane(window).Height > 100);
         TerminalHistoryTests.Swipe(window, _low, right: 0, down: 100);
         Assert.True(Says(window, Full));
         return window;
