@@ -44,6 +44,12 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return starting;
         }
 
+        var older = ask.Conflict ? Unit.Value : await DropOlder(ask, card, cancellationToken).ConfigureAwait(false);
+        if (older.IsError)
+        {
+            return older.Error;
+        }
+
         using var entered = callers.EnterService("workflow");
         var told = await agents.Tell(detail, Message(ask, card), cancellationToken).ConfigureAwait(false);
         return told.IsError ? Refused(told.Error, card) : Taken(told.Value, card);
@@ -78,6 +84,28 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
 
         var cancelled = await wakes.Cancel(kept.Request, cancellationToken).ConfigureAwait(false);
         return cancelled.IsError ? cancelled.Error : Unit.Value;
+    }
+
+    // why: a red head replaces the one before it, so a line that still waits for an older one is stale
+    private async ValueTask<Result<Unit>> DropOlder(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
+        {
+            return open.Error;
+        }
+
+        foreach (var old in open.Value.Where(w => w.State == CardWakeState.Waiting && w.EventKey is { } key
+            && key.StartsWith("checks:", StringComparison.Ordinal) && !string.Equals(key, ask.EventKey, StringComparison.Ordinal)))
+        {
+            var cancelled = await wakes.Cancel(old.Request, cancellationToken).ConfigureAwait(false);
+            if (cancelled.IsError)
+            {
+                return cancelled.Error;
+            }
+        }
+
+        return Unit.Value;
     }
 
     // what a message that was not taken means for the run

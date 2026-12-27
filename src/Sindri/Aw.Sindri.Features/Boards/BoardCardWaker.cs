@@ -63,7 +63,18 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
 
         var now = ask.Conflict ? ask with { BaseSha = read.Value.BaseSha } : ask;
         var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
-        return (now, MovedOn(ask, read.Value) ? new BoardWoken(BoardWakeBranch.Skip, card, why) : null);
+        if (!MovedOn(ask, read.Value))
+        {
+            return (now, null);
+        }
+
+        if (!ask.Conflict)
+        {
+            // why: a line that still waits for this commit would tell the agent later that CI is red; a failed take back leaves it as it was
+            _ = await messenger.Drop(ask, card, cancellationToken).ConfigureAwait(false);
+        }
+
+        return (now, new BoardWoken(BoardWakeBranch.Skip, card, why));
     }
 
     // why: a forge that still computes whether the pull request merges leaves it a conflict, because its event said so
