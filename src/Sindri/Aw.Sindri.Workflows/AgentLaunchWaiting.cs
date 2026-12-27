@@ -21,7 +21,21 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
     /// <returns>The launcher's answer; a resource wait when the slice ended and it still waits.</returns>
     public async Task<LaunchResult?> Launch(LaunchRequest request, CancellationToken cancellationToken)
     {
-        for (var waited = TimeSpan.Zero; ; waited += options.SlotRetry)
+        try
+        {
+            return await Asked(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            seat?.Release(request.Launch);   // why: a wait that is cancelled holds nothing, and its card says it no longer
+            throw;
+        }
+    }
+
+    private async Task<LaunchResult?> Asked(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        var waited = TimeSpan.Zero;
+        while (true)
         {
             var result = await Seated(request, cancellationToken).ConfigureAwait(false);
             if (result is not FailedLaunch failed || SandboxCodes.KindOf(failed.Error.Code) != LaunchCodeKind.ResourceWait)
@@ -31,12 +45,15 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
 
             await recorder.Waiting(request, failed, cancellationToken).ConfigureAwait(false);   // idempotent: the first wait is the one recorded
             // why: a resume holds the card's lock here, so it does not wait for the seat under it; the workflow waits and asks again
-            if (waited + options.SlotRetry > options.SlotSlice || (request.Mode == LaunchMode.Resume && failed.Error.Message.StartsWith(CardWaits.Sentence, StringComparison.Ordinal)))
+            var onCard = failed.Error.Message.StartsWith(CardWaits.Sentence, StringComparison.Ordinal);
+            var pause = onCard ? options.SeatRetry : options.SlotRetry;   // why: the card says the reason, so it is asked for again within seconds
+            if (waited + pause > options.SlotSlice || (request.Mode == LaunchMode.Resume && onCard))
             {
                 return result;
             }
 
-            await Task.Delay(options.SlotRetry, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
+            waited += pause;
         }
     }
 
