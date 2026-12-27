@@ -100,6 +100,31 @@ public sealed class BoardBindingsHttpAndMcpTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_binding_save_takes_a_columns_skills_and_no_workflow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Skill Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var unknownInput = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"everything"}]}""", ct);
+        var saved = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"pull"}]}""", ct);
+
+        Assert.Equal(true, unknownInput.IsError);
+        Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(unknownInput), StringComparison.Ordinal);
+        Assert.True(saved.IsError != true, ToolText(saved));
+        var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
+        // why: an app from before this reads every row of 'bindings' and refuses the whole list at one without a workflow, so a skills rule has a field of its own
+        Assert.Empty(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());
+        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("skillRules").EnumerateArray());
+        var skill = Assert.Single(rule.GetProperty("skills").EnumerateArray());
+        Assert.Equal(("prChampion", "pull"), (skill.GetProperty("skill").GetString(), skill.GetProperty("input").GetString()));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task Mcp_board_binding_and_settings_tools_drive_full_lifecycle_and_fence_responses()
     {
         var ct = TestContext.Current.CancellationToken;

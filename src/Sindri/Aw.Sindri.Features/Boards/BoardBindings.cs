@@ -25,6 +25,8 @@ internal sealed partial class BoardBindings(
     IWorkflowStore workflows,
     TimeProvider clock) : IBoardBindingSync
 {
+    private const int MaxSkills = 20;
+
     internal IViewReader Views { get; } = views;
 
     internal ILedgerStore Ledger { get; } = ledger;
@@ -148,7 +150,10 @@ internal sealed partial class BoardBindings(
         var actionName = NormalizedAction(r.Event, request.Binding.ActionName);
         var candidate = new BoardBindingRow(
             previewId, r.Board.Id, r.Column, r.Event, actionName, request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
-            request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow());
+            request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
+        {
+            Skills = r.Skills,
+        };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
         return new PreviewBoardBindingResponse(decision.ShouldDispatch, decision.Code, decision.Reason, r.ActiveRevision, r.SpecHash, r.Board.Repo, decision.MappedInputs);
@@ -213,11 +218,20 @@ internal sealed partial class BoardBindings(
             return circle;
         }
 
+        // why: an older build reads only one of the two kinds, so a rule never turns into the other
+        if (existing.Value is { } prior && (prior.Skills is null) != (r.Skills is null))
+        {
+            return SindriErrors.InvalidInput.With($"the rule {id.Value} holds a column's skills; nothing was saved (fix: leave the id out, or remove that rule first)");
+        }
+
         var nextRev = (existing.Value?.Revision ?? 0) + 1;
         var saved = new BoardBindingSaved(
             id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
-            request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev);
-        var entry = Events.Entry(EventTypes.BoardBindingSaved, saved, RevisionKey(id, nextRev));
+            request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
+        {
+            Skills = r.Skills,
+        };
+        var entry = Events.Entry(SavedType(saved), saved, RevisionKey(id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
@@ -235,7 +249,12 @@ internal sealed partial class BoardBindings(
     private static BoardBindingRow Row(BoardBindingSaved saved, BoardBindingRow? before, DateTimeOffset at) => new(
         saved.Id, saved.Board, saved.Column, saved.Event, saved.ActionName, saved.Filter, saved.Workflow, saved.WorkflowRevision,
         saved.SpecHash, saved.Repo, saved.InputMap, saved.OutcomeDestination,
-        Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at);
+        Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at)
+    {
+        Skills = saved.Skills,
+    };
+
+    private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
 
     private static Error Conflict(BoardBindingId id, long revision) =>
         SindriErrors.CardConflict.With(string.Create(CultureInfo.InvariantCulture, $"Binding '{id.Value}' changed concurrently at revision {revision}; retry"));
@@ -243,8 +262,8 @@ internal sealed partial class BoardBindings(
     private static string RevisionKey(BoardBindingId id, long revision) => string.Create(CultureInfo.InvariantCulture, $"board.binding:{id.Value}:r{revision}");
     private static BoardBindingId ParseOrDeriveId(SaveBoardBindingRequest request, ResolvedBinding r) =>
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
-            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, request.ActionName);
+            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug?.Value ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
-    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug Slug, int ActiveRevision, string SpecHash, string Column, string Event, string? OutcomeDestination);
+    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills);
     internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

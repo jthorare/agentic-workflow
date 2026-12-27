@@ -43,12 +43,12 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
     }
 
     // why: a start with no words is kept too, and nothing of it is ever typed. A waiting message can be typed only into
-    // a live agent; a step that waited for one to any other agent would wait for ever.
+    // a live agent, and a column's line only when no run of the card is open; a step that waited for one of those would wait for ever.
     private async ValueTask<Result<bool>> TextWaits(BoardCardId card, bool live, CancellationToken cancellationToken)
     {
         var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
         return open.IsError ? open.Error
-            : open.Value.Any(w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0 && live));
+            : open.Value.Any(w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0 && live && !CardColumnLines.Is(w)));
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests

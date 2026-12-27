@@ -27,10 +27,6 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.HoverBorder}" />
   </Style>
-  <Style Selector="Button.board-side-item.selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
-  </Style>
   <Style Selector="Border.board-badge-amber">
     <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
@@ -47,14 +43,22 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Button.board-agent-row.running">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  <Style Selector="Button.board-side-item.selected, Button.board-agent-row.selected">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
   </Style>
-  <Style Selector="Button.board-agent-row.waiting">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  <!-- The frame says "open on the right" and nothing else; the state is the dot and the word (#6945) -->
+  <Style Selector="Button.board-agent-row TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
-  <Style Selector="Button.board-agent-row.failed">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  <Style Selector="Button.board-agent-row.running TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.waiting TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.failed TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
   </Style>
 
   <!-- Stats strip + Filter -->

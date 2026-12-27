@@ -35,7 +35,7 @@ Request:
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
 | `text` | up to 4,000 characters | May be empty or left out for Start and Resume (the owner, the paired phone or an agent session): an agent that is missing starts or resumes, and nothing is typed. A live agent is only named. No terminal window opens for an agent that a wake starts or resumes in tmux: the card shows the terminal. With `host` `none` in launcher.json the viewer still opens, because there it starts the agent. With `host` `t3` the T3 app opens, because the card cannot show that session. Else 1 to 4,000 characters; may be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
-| `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
+| `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `checks:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
@@ -96,7 +96,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-WAKE-008` | 409 | An earlier message to this card is `uncertain`. Look at the terminal, then release it. |
 | `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
 | `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
-| `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). For `pr-event` only failed checks (`ci_failed:`) are refused; a comment or a conflict still reaches the agent. `mate` and `workflow` are refused. A message of the owner starts the count again. |
+| `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). For `pr-event` only failed checks (`checks:`) are refused; a comment or a conflict still reaches the agent. `mate` and `workflow` are refused. A message of the owner starts the count again. |
 | `SND-WAKE-012` | 403 | The caller is not the owner or the paired phone, and wants one of these: `when` as `now` or `interrupt`, another `provider`, `model` or `effort`, a message taken back, an uncertain message released, or `source` as `owner` or `phone`. |
 | `SND-WAKE-013` | 409 | The message to take back is being sent, delivered already, or `uncertain`. |
 | `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
@@ -119,7 +119,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
 
-It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting: the same key starts again, and a later agent of the card gets the line typed, never inside its first message.
+It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
 
@@ -130,7 +130,9 @@ The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cance
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 
-**What F9 must do.** Nothing else shows a refusal or a failed start. F9 shows `SND-WAKE-018`, `-019` and a `cancelled` answer on the card. After a start that failed, F9 sends the same key again.
+**Which moves send (F9, the column rule).** A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. Neither does a merge that moves the card to Done, the settle step for a merged card, or a draft pull request that moves the card to Drafts. A circle stops: a move by an agent, a run or a pull request into a column that such a move already brought the card into, with no move by a person in between, sends nothing, and the card says why.
+
+**What F9 must do.** Nothing else shows a refusal or a failed start. F9 shows `SND-WAKE-018`, `-019` and a `cancelled` answer on the card. After a start that failed, F9 sends nothing by itself; the card says what to do.
 
 **What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.
 
@@ -227,7 +229,7 @@ L4 then adds to it. A graph written for the first form keeps its meaning:
 | Addition | Meaning |
 |---|---|
 | config `event` | `checks` (default), `conflict` or `comment`. It picks the sentence the agent reads (#6003). |
-| config `eventKey` | Default `<event>:<headSha>`. For a comment, use the comment id, so that two comments on one commit are two events (#6003). |
+| config `eventKey` | Default `checks:<head sha>`, or `conflict:<head sha>:<base sha>` for a conflict. For a comment, use the comment id, so that two comments on one commit are two events (#6003). |
 | config `whenNone` | `leave` (default): leave by `start`, and the workflow starts the agent, as today. `wake`: the server resumes or starts the card's Mate itself and the block leaves by `told`. |
 | output `launch`, `conversation` | as in the answer above |
 
@@ -323,7 +325,7 @@ A card has one agent: its own, which this page calls the Mate, or the agent of o
 2. is in a turn, or nothing says that the turn ended;
 3. has a text typed to it whose turn has not begun, or text typed in Sindri's own terminal that is not submitted (10 minutes after the last key in both cases);
 4. asks the owner something, or has background work;
-5. is live and has a message to take;
+5. is live and has a message to take (a column's skill line that still waits does not count, because it is typed only when no run of the card is open);
 6. has a terminal open on it (until 30 minutes with no key), or the owner typed in its terminal in the last 5 minutes.
 
 An agent that was started or resumed with no words ends no turn. Ten minutes after its start it counts as at rest.

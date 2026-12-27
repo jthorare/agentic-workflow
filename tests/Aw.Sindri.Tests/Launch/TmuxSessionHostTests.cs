@@ -184,8 +184,9 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
         var facts = await host.Probe(CancellationToken.None);
         var started = await host.Start(Session("snd-old"), _deadline, CancellationToken.None);
 
-        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, version, "too-old"), facts);
+        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, version, TmuxProblem.TooOld), facts);
         Expect.True(started.IsError && started.Error.Code == SindriErrors.LaunchTimedOut.Code);
+        Assert.Contains(TmuxProblem.Of(TmuxProblem.TooOld, OperatingSystem.IsMacOS()).Text, started.Error.Message, StringComparison.Ordinal);
         Expect.True(fake.Calls().All(c => !c.Contains("new-session", StringComparison.Ordinal)));
     }
 
@@ -195,8 +196,37 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
         var host = new TmuxSessionHost(new TmuxHostOptions(Path.Combine(_tmux.Scratch, "no-such-tmux")));
 
         var facts = await host.Probe(CancellationToken.None);
+        var started = await host.Start(Session("snd-none"), _deadline, CancellationToken.None);
 
-        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed"), facts);
+        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NotInstalled), facts);
+        Expect.True(started.IsError && started.Error.Code == SindriErrors.LaunchTimedOut.Code);
+        Assert.Contains(TmuxProblem.Of(TmuxProblem.NotInstalled, OperatingSystem.IsMacOS()).Text, started.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tmux_that_ends_with_an_error_is_not_called_missing()
+    {
+        var path = Path.Combine(_tmux.Scratch, "broken-tmux");
+        _ = ExecutableScript.Write(path, "echo 'libevent is gone' >&2\nexit 127\n");
+
+        var facts = await new TmuxSessionHost(new TmuxHostOptions(path)).Probe(CancellationToken.None);
+
+        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.Broken), facts);
+    }
+
+    [Fact]
+    public async Task A_tmux_that_answers_too_late_is_not_called_missing()
+    {
+        var path = Path.Combine(_tmux.Scratch, "stuck-tmux");
+        var asked = Path.Combine(_tmux.Scratch, "stuck-asked");
+        _ = ExecutableScript.Write(path, $"echo asked > '{asked}'\nexec sleep 60\n");
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+
+        var probe = new TmuxSessionHost(new TmuxHostOptions(path), clock).Probe(CancellationToken.None).AsTask();
+        _ = await ReadWhenWritten(asked);
+        clock.Advance(TimeSpan.FromSeconds(16));
+
+        Expect.Equal(new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NoAnswer), await probe);
     }
 
     [Fact]

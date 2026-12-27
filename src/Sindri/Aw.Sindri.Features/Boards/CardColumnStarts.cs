@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Starts or resumes the card's own agent for a waiting message that has none (issues 6782 and 6752): it was kept while a run had the seat, or the
 /// agent it was queued for has ended. A column's line may start a card's first agent; any other message only resumes one. A refused start is tried
-/// again after a pause, an asked one is not.
+/// again after a pause, an asked one is not: when a column's start fails the card says why, and a press or a move back sends the line.
 /// </summary>
 internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts starts, CardWakeTurns turns)
 {
@@ -73,7 +73,8 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
     private static NewCardWake Message(BoardCardDetail card, CardWake wake) =>
         new(card.Card.Id, wake.Request, wake.Hash, wake.Payload, wake.Source) { Actor = wake.Actor, MayStart = CardColumnLines.Is(wake) || CardWakeSentences.IsPerson(wake.Source) };
 
-    // a line aimed at an agent is due once that agent ran and ended, was refused or never came; one aimed at none, when no start was ever asked for it
+    // a message aimed at an agent is due once that agent ran and ended, was refused or never came; a column's line only once it ran and ended, so a
+    // failed start is not asked again. One aimed at none is due when no start was ever asked for it
     private async ValueTask<Result<int?>> Due(CardWake wake, CancellationToken cancellationToken)
     {
         if (wake.Launch is not { } meant)
@@ -82,9 +83,21 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return requested.IsError ? requested.Error : Results.Success<int?>(requested.Value ? null : 0);
         }
 
-        var over = await targets.Over(meant, cancellationToken).ConfigureAwait(false);
+        var over = await Over(wake, meant, cancellationToken).ConfigureAwait(false);
         var spent = over.IsError ? over.Error : await starts.Spent(meant, wake.At ?? DateTimeOffset.MinValue, cancellationToken).ConfigureAwait(false);
-        return spent.IsError ? spent.Error : Results.Success<int?>(over.Value || spent.Value.Stalled ? spent.Value.Starts : null);
+        return spent.IsError ? spent.Error : Results.Success<int?>(over.Value || (spent.Value.Stalled && !CardColumnLines.Is(wake)) ? spent.Value.Starts : null);
+    }
+
+    // why: a column's line is not asked again after a failed start, so a launch that was refused is not over for it
+    private async ValueTask<Result<bool>> Over(CardWake wake, string launch, CancellationToken cancellationToken)
+    {
+        if (!CardColumnLines.Is(wake))
+        {
+            return await targets.Over(launch, cancellationToken).ConfigureAwait(false);
+        }
+
+        var row = await starts.Row(launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is { StartedProcess: true, Live: false };
     }
 
     /// <inheritdoc cref="CardAgentResume.Coming"/>
