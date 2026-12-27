@@ -247,7 +247,10 @@ public sealed class BoardCardWakerMainRedTests
         var card = await rig.Card();
         var pull = Red(rig, "build");
         Base(rig, "build");
-        _ = await rig.Red();
+        var older = await rig.EventRun();
+        _ = await rig.Wake(older);
+        // why: the older run ends when the head has moved on, and the newer one waits for that
+        await rig.End(older, BoardWakeBranch.Skip);
 
         pull.HeadSha = "feed5678";
         pull.FailingChecks.Clear();
