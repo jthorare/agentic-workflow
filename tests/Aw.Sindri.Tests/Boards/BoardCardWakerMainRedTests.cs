@@ -335,6 +335,25 @@ public sealed class BoardCardWakerMainRedTests
         Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
 
+    // why: the card holds one line and the newest news wins: the next ask for the base branch must not write over a later one, and green checks take only the base's own
+    [Fact]
+    public async Task A_later_line_about_the_cards_turn_stays_over_the_wait_for_the_base()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+        await rig.Cards.H.Record(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, BoardAutoMoveReasons.WorkflowBusy, "In Progress"), "test.busy");
+
+        Later(rig);
+        _ = await rig.Wake(run);
+        await Green(rig, "d-1");
+
+        Assert.Equal(BoardAutoMoveReasons.WorkflowBusy, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
     private static Task Green(BoardWakeRig rig, string delivery) =>
         rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", delivery, "green"), "test.pr-observed:" + delivery);
 
