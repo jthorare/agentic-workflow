@@ -85,7 +85,7 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
             return BoardBindings.NotRunning();
         }
 
-        var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, reason.Value), Key(reason.Value, ask.Pr, ask.HeadSha, card));
+        var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, reason.Value) { Detail = there.Commit is { Length: > 7 } sha ? sha[..7] : there.Commit }, Key(reason.Value, ask.Pr, ask.HeadSha, card));
         var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : holds;
     }
