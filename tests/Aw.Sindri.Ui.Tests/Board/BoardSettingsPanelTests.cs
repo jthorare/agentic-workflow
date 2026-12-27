@@ -203,6 +203,62 @@ public sealed class BoardSettingsPanelTests
         Assert.Equal((false, true), (list.IsDropDownOpen, hub.IsSettingsOpen));
     }, BoardSamples.Typical);
 
+    [Theory]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Enter)]
+    public Task Closing_the_panel_by_keyboard_gives_the_focus_back_to_Settings(PhysicalKey close) => OnBoard(async (window, _) =>
+    {
+        var settings = OpenByKeyboard(window);
+
+        window.KeyPressQwerty(close, RawInputModifiers.None);   // Enter presses the close button, which has the focus
+        Settle(window);
+
+        Assert.Same(settings, window.FocusManager?.GetFocusedElement());
+        await Task.CompletedTask;
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Shift_Tab_from_the_close_button_lands_on_a_control_that_shows_the_focus() => OnBoard(async (window, _) =>
+    {
+        var settings = OpenByKeyboard(window);
+        Assert.NotNull(settings);
+
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+        Settle(window);
+
+        var held = Assert.IsType<Control>(window.FocusManager?.GetFocusedElement(), exactMatch: false);
+        Assert.NotEqual("BoardSettingsRoot", held.Name, StringComparer.Ordinal);
+        Assert.Contains(":focus-visible", held.Classes, StringComparer.Ordinal);
+        await Task.CompletedTask;
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task A_clicked_card_opens_over_the_settings_and_Escape_then_closes_it() => OnBoard(async (window, hub) =>
+    {
+        _ = OpenByKeyboard(window);
+        var face = window.GetVisualDescendants().OfType<Border>().First(b => b.IsEffectivelyVisible && b.DataContext is BoardCardViewModel && b.Classes.Contains("board-card"));
+        var at = face.TranslatePoint(new Point(20, 14), window)!.Value;   // the title
+
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+        Assert.Equal((false, true), (hub.IsSettingsOpen, hub.HasSelectedCard));
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+        Assert.False(hub.HasSelectedCard, "focus: " + window.FocusManager?.GetFocusedElement());
+        await Task.CompletedTask;
+    }, BoardSamples.Typical);
+
+    private static Button OpenByKeyboard(Window window)
+    {
+        var settings = window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "BoardSettingsButton", StringComparison.Ordinal));
+        _ = settings.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle(window);
+        return settings;
+    }
+
     private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
     {
         hub.DraftColumn = column;

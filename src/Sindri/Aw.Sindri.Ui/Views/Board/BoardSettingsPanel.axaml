@@ -5,7 +5,7 @@
              x:DataType="board:BoardHubViewModel">
   <!-- Right Board Settings & Stage Workflows panel (issue 5524):
        Auto-move toggle, quick-add column-to-workflow binding form, and configured bindings list with Pause/Resume and Remove. -->
-  <Border x:Name="BoardSettingsRoot" Classes="board-detail-panel" IsVisible="{Binding IsSettingsOpen}" Focusable="True"
+  <Border x:Name="BoardSettingsRoot" Classes="board-detail-panel" IsVisible="{Binding IsSettingsOpen}" Focusable="True" IsTabStop="False"
           AutomationProperties.Name="{Binding SettingsTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
     <Grid RowDefinitions="Auto,*" RowSpacing="12">
       <!-- Header: Title + Close. Outside the scrolled part, so the scroll bar never lies on the close button -->

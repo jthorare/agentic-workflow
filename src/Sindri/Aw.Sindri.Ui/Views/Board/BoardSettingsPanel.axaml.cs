@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
@@ -11,19 +12,50 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>The right-side Board Settings &amp; Stage Workflows panel (issue 5524): Auto-move toggle, quick-add column-to-workflow form, and Pause/Resume/Remove controls.</summary>
 internal sealed partial class BoardSettingsPanel : UserControl
 {
+    private Control? _opener;
+
     public BoardSettingsPanel()
     {
         InitializeComponent();
         BoardSettingsRoot.PropertyChanged += OnShown;
     }
 
-    // why: Escape reaches the board only from a control inside it, and the button that opened the panel may be gone
+    // why: Escape reaches the board only from a control inside it, so the open panel takes the focus and gives it back when it goes
     private void OnShown(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == IsVisibleProperty && e.NewValue is true)
+        if (e.Property != IsVisibleProperty)
         {
-            Dispatcher.UIThread.Post(() => SettingsCloseButton.Focus());
+            return;
         }
+
+        if (e.NewValue is true)
+        {
+            _opener = Held;
+            var how = _opener?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+            Dispatcher.UIThread.Post(() => SettingsCloseButton.Focus(how));
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ReturnFocus, DispatcherPriority.Loaded);
+        }
+    }
+
+    private Control? Held => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+
+    // A click elsewhere that closed the panel left the focus on what was clicked: that one keeps it.
+    private void ReturnFocus()
+    {
+        var opener = _opener;
+        _opener = null;
+        if (Held is { IsEffectivelyVisible: true } and not TopLevel)
+        {
+            return;
+        }
+
+        var next = opener is { IsEffectivelyVisible: true } && TopLevel.GetTopLevel(opener) is not null
+            ? opener
+            : this.FindAncestorOfType<BoardView>()?.FindControl<Button>("BoardSettingsButton");
+        _ = next?.Focus(NavigationMethod.Tab);
     }
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
