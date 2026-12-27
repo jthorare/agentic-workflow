@@ -173,11 +173,9 @@ public sealed partial class LargestTextScrollTests
         words.Background = Avalonia.Media.Brushes.Transparent;
         Settle();
         var chat = words.FindAncestorOfType<ScrollViewer>()!;
-        // why: at this size the chat shows a few lines, and the word's line can start above them
-        var above = chat.TranslatePoint(default, window)!.Value.Y + 22 - On(window, words, "checks").Y;
-        chat.Offset = chat.Offset.WithY(chat.Offset.Y - Math.Max(0, above));
-        Settle();
+        // why: at this size the chat shows a few lines and cuts the word's line at its top, so the finger takes the part that shows
         var at = On(window, words, "checks");
+        at = at.WithY(Math.Max(at.Y, chat.TranslatePoint(default, window)!.Value.Y + 3));
         var before = chat.Offset;
 
         Drag(window, at, []);
