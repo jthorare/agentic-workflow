@@ -1,11 +1,12 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
-using Xunit;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -153,7 +154,7 @@ public sealed class MergeCardServiceTests
 
     private FakePull Green(int number)
     {
-        var pull = _forge.Add(_repo, number, "work/" + number, Head);
+        var pull = _forge.Add(_repo, number, string.Create(CultureInfo.InvariantCulture, $"work/{number}"), Head);
         pull.ChecksState = PullChecksState.Passing;
         return pull;
     }
