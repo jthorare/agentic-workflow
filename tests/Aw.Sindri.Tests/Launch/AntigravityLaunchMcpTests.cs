@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Launch.Config;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Microsoft.Extensions.Time.Testing;
 
@@ -67,6 +68,10 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
         Assert.Equal("web", (string?)server["headers"]!["X-Sindri-Repo"]);
         Assert.Contains("\"sindri-launch\"", await File.ReadAllTextAsync(Path.Combine(plugin, "plugin.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_built_in_antigravity_entry_names_its_launch() =>
+        Assert.Equal(McpForm.AntigravityPlugin, LauncherText.Entry(LauncherText.Strict("""{ "schema": 1 }"""), "antigravity").McpForm);
 
     [Fact]
     public async Task A_sandboxed_launch_stays_as_it_was()
