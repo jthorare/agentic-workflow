@@ -23,9 +23,10 @@ public sealed class RunWorkflowUpgradedRunTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_later_wait_of_a_run_with_an_old_cut_wait_goes_on_until_it_has_the_answer(bool cutAgain)
+    [InlineData(false, "second", 0)]
+    [InlineData(true, "second", 0)]
+    [InlineData(true, "first", 1)]
+    public async Task A_later_wait_of_a_run_with_an_old_cut_wait_goes_on_until_it_has_the_answer(bool cutAgain, string laterNode, int laterItem)
     {
         var server = new SindriTimeSkippingServer();
         await server.InitializeAsync();
@@ -39,7 +40,7 @@ public sealed class RunWorkflowUpgradedRunTests
             run = await before.ExecuteAsync(
                 async () =>
                 {
-                    var started = await client.StartWorkflowAsync((UpgradedRun w) => w.Run(cutAgain), new WorkflowOptions(Queue, Queue));
+                    var started = await client.StartWorkflowAsync((UpgradedRun w) => w.Run(), new WorkflowOptions(Queue, Queue));
                     await passes.Cut.WaitAsync(TimeSpan.FromMinutes(1), Token);
                     while (!await started.QueryAsync(w => w.Parked))
                     {
@@ -56,13 +57,16 @@ public sealed class RunWorkflowUpgradedRunTests
         var answer = await after.ExecuteAsync(
             async () =>
             {
-                await run.SignalAsync(w => w.GoOn());
+                await run.SignalAsync(w => w.GoOn(new Later(cutAgain, laterNode, laterItem)));
                 return await run.GetResultAsync();
             },
             Token);
 
         Assert.Equal("""old: failed; later: {"status":"succeeded"}""", answer);
     }
+
+    /// <summary>The wait after the update: whether it is cut too, and which node and loop item it is.</summary>
+    private sealed record Later(bool CutAgain, string Node, int Item);
 
     private sealed class HangingPass
     {
@@ -92,13 +96,11 @@ public sealed class RunWorkflowUpgradedRunTests
     [Workflow("UpgradedRun")]
     private sealed class RunBeforeTheUpdate
     {
-        private bool _parked;
-
         [WorkflowQuery]
-        public bool Parked => _parked;
+        public bool Parked { get; private set; }
 
         [WorkflowRun]
-        public async Task<string> Run(bool cutAgain)
+        public async Task<string> Run()
         {
             try
             {
@@ -106,10 +108,10 @@ public sealed class RunWorkflowUpgradedRunTests
             }
             catch (ActivityFailureException)
             {
-                _parked = true;
+                Parked = true;
             }
 
-            await Workflow.WaitConditionAsync(() => !_parked);
+            await Workflow.WaitConditionAsync(() => !Parked);
             return string.Empty;
         }
     }
@@ -117,52 +119,52 @@ public sealed class RunWorkflowUpgradedRunTests
     [Workflow]
     private sealed class UpgradedRun
     {
-        private bool _parked;
-        private bool _go;
+        private Later? _later;
 
         [WorkflowQuery]
-        public bool Parked => _parked;
+        public bool Parked { get; private set; }
 
         [WorkflowSignal]
-        public Task GoOn()
+        public Task GoOn(Later later)
         {
-            _go = true;
+            _later = later;
             return Task.CompletedTask;
         }
 
         [WorkflowRun]
-        public async Task<string> Run(bool cutAgain)
+        public async Task<string> Run()
         {
             var old = "ended";
             try
             {
                 _ = await Pass();
             }
-            catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(Node("first"), e))
+            catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(Node("first"), 0, e))
             {
                 old = "waited on";
             }
             catch (ActivityFailureException)
             {
                 old = "failed";
-                _parked = true;
+                Parked = true;
             }
 
-            await Workflow.WaitConditionAsync(() => _go);
-            var later = cutAgain ? await CutLater() : await RunWorkflowWait.After(Node("second"), Answer("""{"runId":"build@1:7","stillOpen":true,"waitSeconds":600}"""), Ended);
+            await Workflow.WaitConditionAsync(() => _later is not null);
+            var (cutAgain, laterNode, laterItem) = _later!;
+            var later = cutAgain ? await CutLater(laterNode, laterItem) : await RunWorkflowWait.After(Node(laterNode), Answer("""{"runId":"build@1:7","stillOpen":true,"waitSeconds":1200}"""), Ended);
             return $"old: {old}; later: {(later.Status == NodeRunStatus.Succeeded ? later.Output : "failed")}";
         }
 
         private static Task<GraphBlockOutcome?> Ended() => Task.FromResult<GraphBlockOutcome?>(Answer("""{"status":"succeeded"}"""));
 
-        private static async Task<GraphBlockOutcome> CutLater()
+        private static async Task<GraphBlockOutcome> CutLater(string node, int item)
         {
             try
             {
                 _ = await Pass();
                 return Answer("unexpected");
             }
-            catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(Node("second"), e))
+            catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(Node(node), item, e))
             {
                 return await RunWorkflowWait.Passes(first: null, Ended);
             }

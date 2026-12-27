@@ -36,7 +36,7 @@ internal sealed partial class GraphIterationWorkflow
             var first = await Agents.RunSession(node, item, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
             return await RunWorkflowWait.After(node, first, () => WaitPass(node, item)).ConfigureAwait(true);
         }
-        catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, e))
+        catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, item, e))
         {
             return await RunWorkflowWait.Passes(first: null, () => WaitPass(node, item)).ConfigureAwait(true);
         }
@@ -56,6 +56,10 @@ internal sealed partial class GraphIterationWorkflow
         catch (ActivityFailureException e) when (RunWorkflowWait.Cut(e))
         {
             return null;
+        }
+        catch (ActivityFailureException e) when (RunWorkflowWait.Stopped(e))
+        {
+            return await WaitPass(node, item).ConfigureAwait(true);   // why: a restart costs no pass and no cut
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {

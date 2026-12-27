@@ -15,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 internal static class RunWorkflowWait
 {
-    /// <summary>The name of the Temporal patch: a run that began before this goes on as before.</summary>
+    /// <summary>The first part of the Temporal patch id of a cut first pass, one id per node and item (<see cref="PatchOf"/>).</summary>
     internal const string Patch = "graph-run-workflow-passes-1";
 
     private const int MaxCutPasses = 5;
@@ -25,15 +25,30 @@ internal static class RunWorkflowWait
     /// <param name="first">The first pass.</param>
     /// <param name="again">Runs the block once more; null when the pass was cut.</param>
     /// <returns>The node's outcome.</returns>
-    // why: the patch is asked for only when the block says the called run is still open, which no earlier build did: an old history replays as it was
+    // why: no patch: no earlier build answered 'stillOpen', so no old history gets here
     internal static Task<GraphBlockOutcome> After(GraphNode node, GraphBlockOutcome first, Func<Task<GraphBlockOutcome?>> again) =>
-        IsRunWorkflow(node) && Open(first) is not null && Workflow.Patched(Patch) ? Passes(first, again) : Task.FromResult(first);
+        IsRunWorkflow(node) && Open(first) is not null ? Passes(first, again) : Task.FromResult(first);
 
     /// <summary>Whether the first pass was cut and the node waits on in passes.</summary>
     /// <param name="node">The node.</param>
+    /// <param name="item">The loop item, 0 outside a loop.</param>
     /// <param name="failure">The activity's failure.</param>
-    /// <returns>True for a 'run_workflow' that ran past its time limit.</returns>
-    internal static bool CutFirst(GraphNode node, ActivityFailureException failure) => Cut(failure) && IsRunWorkflow(node) && Workflow.Patched(Patch);
+    /// <returns>True for a 'run_workflow' that ran past its time limit or that the worker stopped under.</returns>
+    internal static bool CutFirst(GraphNode node, int item, ActivityFailureException failure) => (Cut(failure) || Stopped(failure)) && IsRunWorkflow(node) && Workflow.Patched(PatchOf(Patch, node, item));
+
+    /// <summary>Whether the worker stopped while the activity ran, as at a restart of Sindri.</summary>
+    /// <param name="failure">The activity's failure.</param>
+    /// <returns>True for a stopped worker.</returns>
+    // why: running the block again starts nothing, so a wait can go on; a 'command_gate' must not ask this
+    internal static bool Stopped(ActivityFailureException failure) => failure.InnerException is ApplicationFailureException { ErrorType: "WorkerShutdown" };
+
+    /// <summary>The patch id of one node run.</summary>
+    /// <param name="patch">What the patch is for.</param>
+    /// <param name="node">The node.</param>
+    /// <param name="item">The loop item, 0 outside a loop.</param>
+    /// <returns>The id.</returns>
+    // why: Temporal keeps the first answer of an id for the whole execution; one id for the run would give a cut after an update the answer of a cut before it
+    internal static string PatchOf(string patch, GraphNode node, int item) => string.Create(CultureInfo.InvariantCulture, $"{patch}:{node.Id.Value}:{item}");
 
     private static bool IsRunWorkflow(GraphNode node) => string.Equals(node.Type, RunWorkflowBlock.TypeName, StringComparison.Ordinal);
 
