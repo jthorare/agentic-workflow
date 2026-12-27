@@ -187,6 +187,22 @@ public sealed class BoardSettingsPanelTests
         Assert.False(hub.IsSettingsOpen);
     }, BoardSamples.Typical);
 
+    [Fact]
+    public Task Escape_in_an_open_list_of_the_panel_closes_the_list_and_not_the_panel() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        var list = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "SettingsColumnPicker", StringComparison.Ordinal));
+        _ = list.Focus();
+        list.IsDropDownOpen = true;
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal((false, true), (list.IsDropDownOpen, hub.IsSettingsOpen));
+    }, BoardSamples.Typical);
+
     private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
     {
         hub.DraftColumn = column;

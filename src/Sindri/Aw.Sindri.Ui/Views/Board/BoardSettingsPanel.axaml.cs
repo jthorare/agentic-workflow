@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
@@ -13,6 +14,16 @@ internal sealed partial class BoardSettingsPanel : UserControl
     public BoardSettingsPanel()
     {
         InitializeComponent();
+        BoardSettingsRoot.PropertyChanged += OnShown;
+    }
+
+    // why: Escape reaches the board only from a control inside it, and the button that opened the panel may be gone
+    private void OnShown(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && e.NewValue is true)
+        {
+            Dispatcher.UIThread.Post(() => SettingsCloseButton.Focus());
+        }
     }
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
