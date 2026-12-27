@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -74,6 +75,26 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.False(shell.Create.IsOpen);
         Assert.Equal("cab", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
         Assert.DoesNotContain(_connector.Sent, static m => m.Contains("\"c\"", StringComparison.Ordinal));
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Enter)]
+    public Task The_terminal_does_not_get_the_keys_back_when_the_add_field_closes(PhysicalKey key) => OnRail(Running, open: true, async (window, shell) =>
+    {
+        await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+        _ = Panel(window).ChatTerminal.Focus(NavigationMethod.Tab);
+        Settle(window);
+        Click(window, window.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("board-add-card") && b.IsEffectivelyVisible));
+        Settle(window);
+        Type(window, PhysicalKey.C, "c");
+
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        await Until(window, () => shell.Board.Columns.All(static c => !c.IsAddingCard));
+        Type(window, PhysicalKey.B, "b");
+
+        Assert.False(Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+        Assert.DoesNotContain(_connector.Sent, static m => m.Contains("\"b\"", StringComparison.Ordinal));
     });
 
     [Theory]
@@ -255,6 +276,91 @@ public sealed class BoardCardRailShellTests : FrameHost
 
         Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
     });
+
+    // a banner's click: from another page, the card is opened and its terminal takes the keys
+    [Fact]
+    public Task A_card_link_opens_the_board_on_the_card_with_the_keys_in_its_terminal() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+
+        Follow(shell, "card/brd_1/crd_1");
+        await Until(window, () => shell.Board.IsBoard && shell.IsWork && shell.Board.SelectedCard?.Id == "crd_1");
+        await Until(window, () => Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+    });
+
+    [Theory]
+    [InlineData("card/brd_1/crd_9")]
+    [InlineData("card/brd_9/crd_1")]
+    public Task A_link_to_a_card_that_is_gone_says_so(string link) => OnRail(Card, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+
+        Follow(shell, link);
+
+        await Until(window, () => shell.Toast.Text == "That card is no longer on a board.");
+        Assert.Null(shell.Board.SelectedCard);
+    });
+
+    // the board drawn before the person left still holds the card
+    [Fact]
+    public Task A_link_to_a_card_removed_while_the_board_was_not_shown_says_so() => OnRail(Card, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+        Server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
+
+        Follow(shell, "card/brd_1/crd_1");
+
+        await Until(window, () => shell.Toast.Text == "That card is no longer on a board.");
+        Assert.Null(shell.Board.SelectedCard);
+    });
+
+    [Fact]
+    public Task A_card_link_whose_read_failed_is_let_go_when_the_person_opens_another_page() => OnRail(Card, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+        Server.BoardsError = new Error("SND-API-001", ErrorKind.Unavailable, "not running");
+        Follow(shell, "card/brd_1/crd_1");
+        await shell.Board.CatchUp;
+        Settle(window);
+
+        shell.GoTo(PageId.Home);
+        Server.BoardsError = null;
+        _ = shell.OpenBoard();
+        await shell.Board.CatchUp;
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+        Settle(window);
+
+        Assert.Null(shell.Board.SelectedCard);
+    });
+
+    // the app was closed: the link is followed before Sindri has answered anything
+    [Fact]
+    public Task A_card_link_followed_before_the_first_read_opens_the_card_when_it_arrives() => OnUi(async () =>
+    {
+        Terminal = _connector;
+        ServeUp = false;
+        Server.SeedBoards(BoardSamples.Board([Running], [], leftBehind: 0, BoardSamples.Github));
+        Server.CardReplies = FakeSindriApi.NoAgentRead;
+        var (window, shell) = await Connected(width: 1400, height: 900);
+
+        Follow(shell, "card/brd_1/crd_1");
+        Settle(window);
+        Records.Write(A.Record());
+        Clock.Advance(TimeSpan.FromSeconds(5));
+
+        await Until(window, () => shell.Board.SelectedCard?.Id == "crd_1");
+        await Until(window, () => Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+    });
+
+    private static void Follow(ShellViewModel shell, string text)
+    {
+        Assert.True(DeepLink.TryParse(text, out var link), text);
+        shell.Navigate(link);
+    }
 
     // one way into a start: the press is made and Sindri has not answered; the board is read again meanwhile
     private async Task Press(Window window, ShellViewModel shell, Way way)

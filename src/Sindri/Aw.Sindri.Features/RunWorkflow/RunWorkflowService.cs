@@ -227,6 +227,11 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
             }
 
             CardBoundRun.Bind(trigger.Json, card);
+            if (trigger.From.Known)
+            {
+                CardBoundRun.Stamp(trigger.Json, card);
+            }
+
             AskedBy(trigger.Json, asker);
         }
 

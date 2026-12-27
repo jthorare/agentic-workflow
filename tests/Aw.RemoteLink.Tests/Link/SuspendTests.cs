@@ -149,8 +149,10 @@ public sealed class SuspendTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
+        f.Rig.Gate.PauseAt(FakeStep.HttpCheck);   // why: a check that has ended by the time Resume reads the state reads connected, and rightly
 
         Assert.Equal(LinkPhase.CheckingLink, f.Link.Resume().Phase);
+        f.Rig.Gate.Release(FakeStep.HttpCheck);
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
         _ = await f.Link.Disconnect();

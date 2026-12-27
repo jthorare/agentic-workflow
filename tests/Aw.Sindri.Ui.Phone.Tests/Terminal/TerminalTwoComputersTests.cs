@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using Avalonia.Headless;
@@ -168,9 +169,12 @@ public sealed class TerminalTwoComputersTests
         _ = Assert.Single(_terminals.Opened);
     });
 
-    // why: the terminal is held by the test, so it outlives the tabs: the longest that a dial of it can come after the switch
-    [Fact]
-    public Task Nothing_of_one_computer_reaches_the_other() => OnUi(async () =>
+    // why: the terminal is held by the test, so it outlives the tabs: the longest that a dial of it can come after the switch.
+    // The first computer's link closes on the side, so both orders are held: its port is still the address at the break, or is gone.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Nothing_of_one_computer_reaches_the_other(bool stillClosing) => OnUi(async () =>
     {
         var (mineListener, mine) = Loopback.Listen();
         var (otherListener, other) = Loopback.Listen();
@@ -179,21 +183,19 @@ public sealed class TerminalTwoComputersTests
         _rig.Transport.PortOfNextForward = mine.Port;
         var home = await AtStudio();
         await _rig.Known(PhoneRig.Work);
+        using var closing = HoldTheClose(stillClosing);
         using var terminal = (PhoneTerminal)PhoneTerminal.For(_studio!)(_session);
-        var dial = await first.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
-        using var socket = (await dial.AcceptWebSocketAsync(subProtocol: null)).WebSocket;
-        _ = await socket.ReceiveAsync(new byte[4096], Token);
-        await socket.SendAsync(Encoding.UTF8.GetBytes(FakeTerminals.Frame), WebSocketMessageType.Text, endOfMessage: true, Token);
-        await socket.SendAsync(Encoding.UTF8.GetBytes(Ping), WebSocketMessageType.Text, endOfMessage: true, Token);
-        _ = await socket.ReceiveAsync(new byte[4096], Token).WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
+        using var socket = await Drawn(first);
         await home.OpenComputers.Run();
         _rig.Transport.PortOfNextForward = other.Port;
         await _rig.Tap(row: 1);
-        await _rig.Until(() => AtWork());
+        await _rig.Until(() => AtWork() && (stillClosing || _studio!.Address().Port == 0));
+        Assert.Equal(stillClosing ? mine.Port : 0, _studio!.Address().Port);
         var reached = second.GetContextAsync();
+        var again = first.GetContextAsync();
 
         await socket.CloseOutputAsync(WebSocketCloseStatus.InternalServerError, statusDescription: null, Token);
-        _ = await Task.WhenAny(reached, terminal.Streaming).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
+        await UntilTheStreamEnds(terminal, again, reached);
 
         var got = string.Empty;
         if (reached.IsCompletedSuccessfully)
@@ -203,5 +205,40 @@ public sealed class TerminalTwoComputersTests
         }
 
         Assert.False(reached.IsCompleted, "the other computer was dialled: " + got);
+        Assert.Equal(stillClosing, again.IsCompletedSuccessfully);
+        closing.Set();
     });
+
+    // The connected computer's link stops half way through its close until the test sets this. Its wait is bounded, so a failed test ends too.
+    private ManualResetEventSlim HoldTheClose(bool held)
+    {
+        var closing = new ManualResetEventSlim(initialState: !held);
+        _rig.Transport.Sessions.Single(static s => !s.Disposed).OnDispose = () => closing.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+        return closing;
+    }
+
+    // Takes the dial and its hello, draws a picture, and waits for the pong that says the phone has drawn it.
+    private static async Task<WebSocket> Drawn(HttpListener listener)
+    {
+        var dial = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
+        var socket = (await dial.AcceptWebSocketAsync(subProtocol: null)).WebSocket;
+        _ = await socket.ReceiveAsync(new byte[4096], Token);
+        await socket.SendAsync(Encoding.UTF8.GetBytes(FakeTerminals.Frame), WebSocketMessageType.Text, endOfMessage: true, Token);
+        await socket.SendAsync(Encoding.UTF8.GetBytes(Ping), WebSocketMessageType.Text, endOfMessage: true, Token);
+        _ = await socket.ReceiveAsync(new byte[4096], Token).WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
+        return socket;
+    }
+
+    // A dial that comes back to the first computer is told that the session is gone: unanswered, it would wait for the connect's own limit of 15 s.
+    private static async Task UntilTheStreamEnds(PhoneTerminal terminal, Task<HttpListenerContext> again, Task reached)
+    {
+        if (await Task.WhenAny(again, reached, terminal.Streaming).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token) == again)
+        {
+            var response = (await again).Response;
+            response.StatusCode = (int)HttpStatusCode.NotFound;
+            response.Close();
+        }
+
+        _ = await Task.WhenAny(reached, terminal.Streaming).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
+    }
 }

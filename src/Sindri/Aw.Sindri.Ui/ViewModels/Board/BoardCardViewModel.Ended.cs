@@ -37,6 +37,8 @@ internal sealed partial class BoardCardViewModel
                 Set(ref field, value);
                 OnChanged(nameof(CanOpenInRex));
                 OnChanged(nameof(RexTip));
+                OnChanged(nameof(CanPeek));
+                RefreshQuickAction();
             }
         }
     }

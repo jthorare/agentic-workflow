@@ -21,9 +21,10 @@
     <DataTemplate x:DataType="vm:LockViewModel"><v:LockView Classes="column" /></DataTemplate>
     <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView Classes="column" /></DataTemplate>
   </UserControl.DataTemplates>
+  <!-- Neither the slot nor HomeView clips: Home's bars paint past the safe area to the screen's edges. -->
   <!-- The shade is opaque and keeps no edge free: it takes the status column, the safe area and the keyboard's place too. -->
   <Panel>
-    <ContentControl x:Name="Slot" Content="{Binding Page}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <ContentControl x:Name="Slot" ClipToBounds="False" Content="{Binding Page}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     <Border x:Name="Shade" Background="{DynamicResource Brush.Canvas}" IsVisible="False">
       <ContentControl x:Name="Cover" Content="{Binding Cover}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Border>

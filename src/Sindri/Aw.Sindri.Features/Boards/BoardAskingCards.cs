@@ -1,0 +1,79 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Core.WaitingNotices;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <inheritdoc cref="IAskingCards"/>
+/// <remarks>It composes no board: composing reads pull requests, which needs a caller, and the look that calls this has none.</remarks>
+internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessions) : IAskingCards
+{
+    public async ValueTask<Result<IReadOnlyList<AskingCard>>> Due(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (Asking(sessions.Current, now) is not { } only)
+        {
+            return Array.Empty<AskingCard>();
+        }
+
+        var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
+        if (boards.IsError)
+        {
+            return boards.Error;
+        }
+
+        var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
+        if (local.IsError)
+        {
+            return local.Error;
+        }
+
+        var live = boards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id);
+        var cards = local.Value.Cards.Where(c => !c.Archived && !c.Removed && live.TryGetValue(c.Board, out var board) && board.Shows(c.Id)).ToList();
+        var launched = await CardLaunches.Read(views, cards, only, now, cancellationToken).ConfigureAwait(false);
+        return launched.IsError ? launched.Error : Told(cards, live, local.Value, (only, launched.Value), now);
+    }
+
+    // the fresh scan cut down to its asking sessions; null when none has asked for long enough
+    private static SessionSnapshot? Asking(SessionSnapshot? current, DateTimeOffset now)
+    {
+        if (BoardWorkingSessions.Fresh(current, now) is not { } scan)
+        {
+            return null;
+        }
+
+        var asking = scan.Sessions.Where(static s => s.State == SessionState.Asking && s.Since != default).ToList();
+        return asking.Exists(s => IsDue(s.Since, now)) ? scan with { Sessions = asking } : null;
+    }
+
+    // why: every asking session of a card that has one due, so a second one is marked with the first and is not told on its own later
+    private static List<AskingCard> Told(List<BoardCardRow> cards, Dictionary<BoardId, BoardRow> boards, LocalWork local, (SessionSnapshot Asking, CardLaunches Launched) at, DateTimeOffset now)
+    {
+        var told = new List<AskingCard>();
+        // why: a session that a link or a launch holds is that card's, whatever issue its title names
+        var held = local.Links.Select(static l => BoardLiveSessionMetadata.BareId(l.Session.Value)).Concat(at.Launched.Claimed).ToHashSet(StringComparer.Ordinal);
+        foreach (var card in cards)
+        {
+            var since = On(card, local, at, held).Select(static s => s.Since).Distinct().ToList();
+            if (since.Exists(s => IsDue(s, now)))
+            {
+                var waiting = new WaitingCard(card.Id, card.Title, card.Board, boards[card.Board].Name);
+                told.AddRange(since.Select(s => new AskingCard(waiting, s)));
+            }
+        }
+
+        return told;
+    }
+
+    // the card's linked and launched sessions, and those named after its issue that nothing holds
+    private static IEnumerable<ObservedSession> On(BoardCardRow card, LocalWork local, (SessionSnapshot Asking, CardLaunches Launched) at, HashSet<string> held)
+    {
+        var mine = at.Launched.Add(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey)).Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
+        var own = at.Asking.Sessions.Where(s => mine.Overlaps(BoardWorkingSessions.Names(s)));
+        return own.Union(BoardWorkingSessions.On(card, local, at.Asking).Where(s => !held.Overlaps(BoardWorkingSessions.Names(s))));
+    }
+
+    private static bool IsDue(DateTimeOffset since, DateTimeOffset now) => now - since >= WaitingRule.Delay;
+}

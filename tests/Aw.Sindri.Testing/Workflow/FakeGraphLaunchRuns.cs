@@ -17,10 +17,21 @@ public sealed class FakeGraphLaunchRuns : IGraphLaunchRuns
 
     private readonly ConcurrentDictionary<LaunchId, BoardCardId> _cards = new();
 
+    private readonly ConcurrentDictionary<LaunchId, bool> _known = new();
+
     /// <summary>Records <paramref name="launch"/> as the agent of <paramref name="card"/>.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="card">The card.</param>
-    public void Tie(LaunchId launch, BoardCardId card) => _cards[launch] = card;
+    /// <param name="known">Whether Sindri itself knows the card from the launch.</param>
+    public void Tie(LaunchId launch, BoardCardId card, bool known = true)
+    {
+        _cards[launch] = card;
+        _known[launch] = known;
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<BoardCardId?>> StampedCardOf(LaunchId launch, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Fault is { } fault ? (Result<BoardCardId?>)fault : Results.Success<BoardCardId?>(_known.GetValueOrDefault(launch) ? _cards[launch] : null));
 
     /// <inheritdoc/>
     public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) =>

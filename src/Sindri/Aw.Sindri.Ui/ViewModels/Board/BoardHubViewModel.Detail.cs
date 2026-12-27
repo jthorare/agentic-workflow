@@ -165,6 +165,7 @@ internal sealed partial class BoardHubViewModel
 
         if (card is not null)
         {
+            (_linked, KeysFor) = (null, null);
             CloseSettings();
         }
 
@@ -172,7 +173,7 @@ internal sealed partial class BoardHubViewModel
         if (SelectedCard is { } leaving)
         {
             _ = SaveDetails(leaving, CancellationToken.None);
-            leaving.SeatSession = null;
+            Unseat(leaving);
         }
 
         SelectedCard?.IsSelected = false;
