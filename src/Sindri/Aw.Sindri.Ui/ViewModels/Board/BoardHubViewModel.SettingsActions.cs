@@ -235,7 +235,10 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
     {
-        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => Same(p.First, p.Second)))
+        // why: a rule that holds a column's skills has no workflow and no place on screen yet
+        rows = [.. rows.Where(static b => b.Workflow is not null)];
+
+        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => p.First.Same(p.Second)))
         {
             return;
         }
@@ -247,9 +250,6 @@ internal sealed partial class BoardHubViewModel
         RefreshCardQuickActions();
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
-
-    // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
-    private static bool Same(BoardBindingRowView a, BoardBindingRowView b) => (a with { InputMap = null }) == (b with { InputMap = null });
 
     private void ApplyColumnBadges()
     {
