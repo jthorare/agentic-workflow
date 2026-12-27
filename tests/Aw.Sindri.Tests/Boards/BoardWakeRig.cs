@@ -44,6 +44,8 @@ internal sealed class BoardWakeRig : IDisposable
 
     internal FakeLiveAgent Live { get; } = new();
 
+    internal NoWakes Wakes { get; } = new();
+
     /// <summary>The forge; it doesn't know the pull request until <see cref="OnForge"/>.</summary>
     internal FakePullRequests Forge { get; } = new(["github.com"]);
 
@@ -69,7 +71,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), new NoWakes()),
+            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes),
             new BoardMainRed(_base, store));
     }
 
