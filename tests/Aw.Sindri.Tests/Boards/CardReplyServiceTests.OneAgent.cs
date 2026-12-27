@@ -12,6 +12,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -292,6 +293,28 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((CardWakeState.Waiting, Line), ((await w.Wakes.Find(First, Token)).Value!.State, (await w.Wakes.Find(First, Token)).Value!.Payload));
     }
 
+    // why: the other direction of the open run: the return was decided and its launch is only asked for, so no row says that an agent is on its way
+    [Fact]
+    public async Task A_step_waits_while_the_return_of_the_cards_agent_is_only_asked_for()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        await w.Keep(Second, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(asked.Launch, (await Requests(w))[^1].Resumes);
+        Assert.Equal(CardWaits.Starting, claimed);
+        Assert.Empty(launcher.Stops);
+    }
+
     private static LaunchRow OfStep(LaunchRow row) => row with { Id = _step, Step = new LaunchStep { Run = "stage-in-review-v1-1" }, Sequence = 2 };
 
     // a card whose own agent runs, in the middle of its first turn
@@ -305,6 +328,35 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(Running(asked));
         _ = w.Files.Reporting.Add(asked.Launch);
         return (w, first, asked);
+    }
+
+    // why: what was typed is only in memory, so after a restart nobody can tell, and the step waits out the quiet time, then goes
+    [Theory]
+    [InlineData(0, CardWaits.Unsent, 10)]
+    [InlineData(1, CardWaits.Held, 30)]
+    public async Task A_step_waits_out_the_quiet_time_after_a_restart_and_then_goes(int attached, string waits, int minutes)
+    {
+        var (w, first, asked) = await Running();
+        var seat = await StepSeat(w, first, new FakeLauncher(), input: new TerminalInputTimes(w.Slice.Clock));
+        Rest(w, first, asked.Launch);
+        Watched(w, first, attached);
+        var early = await seat.Claim();
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(minutes));
+        Watched(w, first, attached);
+        var late = await seat.Claim();
+
+        Assert.Equal((waits, null), (early, late));
+    }
+
+    // a fresh scan of the same agent, with this many terminals attached
+    private static void Watched(World w, Never first, int attached)
+    {
+        var seen = first.Snapshot.Current!.Sessions[0] with
+        {
+            Host = new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts(Socket: null, "default", "s", "%1") { AttachedClients = attached } },
+        };
+        first.Snapshot.Publish(new SessionSnapshot([seen], [], [], w.Slice.Clock.GetUtcNow()));
     }
 
     // the turn ended and a fresh scan sees the agent idle
@@ -324,7 +376,7 @@ public sealed partial class CardReplyServiceTests
         var run = new WorkflowRun(WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, sequence), WorkflowId.From("WF-00000000000000000000000000000003"), 1, trigger,
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode);
         var kept = (await runs.Insert(run, Token)).Value;
-        var rest = new CardAgentRest(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, first.Turns!), input ?? new TerminalInputTimes(w.Slice.Clock));
+        var rest = new CardAgentRest(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, first.Turns!), input ?? new TerminalInputTimes(new FakeTimeProvider(w.Slice.Clock.GetUtcNow() - TimeSpan.FromHours(1))));   // nobody typed, and no restart just now
         var stop = new CardOwnAgentStop(first.Proof, rest, launcher, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
         var seat = new CardStepSeat(runs, first.Gate, first.Cards, first.Own, stop, first.Holder);
         return new StepClaim(seat, kept.Id);

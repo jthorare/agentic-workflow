@@ -38,6 +38,7 @@ internal sealed partial class ReviewHeadHost(ReviewHeadReads asked, ReviewSummar
         }
         finally
         {
+            asked.Answered(ask.Pulls);   // also after a failed read: a red head waits its few minutes, a running or unread one is asked about by the next list anyway
             await signal.Changed(Volatile.Read(ref changed), stoppingToken).ConfigureAwait(false);   // also after a pass that threw halfway: what it stored is there
         }
     }

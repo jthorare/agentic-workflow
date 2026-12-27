@@ -158,7 +158,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         var pages = await _api.Pages(pull.Host, $"{RepoPath(pull)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page=100&filter=latest", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
         return pages.IsError
             ? pages.Error
-            : Results.Success<IReadOnlyList<JsonElement>>([.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())]);
+            : Results.Success(await Current(pull, sha, [.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())], cancellationToken).ConfigureAwait(false));
     }
 
     // why: a repo with no commit statuses (or a pull request whose commit the status API does not know) answers 404; that is no statuses, not a failure.
@@ -182,7 +182,13 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         }
 
         var statuses = await CommitStatuses(pull, sha, cancellationToken).ConfigureAwait(false);
-        return statuses.IsError ? statuses.Error : Summarise(sha, [.. runs.Value.Select(r => AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
+        if (statuses.IsError)
+        {
+            return statuses.Error;
+        }
+
+        var timedOut = await TimedOut(pull, runs.Value, cancellationToken).ConfigureAwait(false);
+        return Summarise(sha, [.. runs.Value.Select(r => timedOut.Contains(r.Long("id")) ? AsRun(r, sha) with { Conclusion = "timed_out" } : AsRun(r, sha)), .. statuses.Value.Select(s => AsRun(s, sha, isStatus: true))]);
     }
 
     private static CheckRun AsRun(JsonElement json, string sha, bool isStatus = false)
