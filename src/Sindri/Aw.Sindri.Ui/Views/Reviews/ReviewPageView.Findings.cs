@@ -1,8 +1,8 @@
-using Aw.Sindri.Ui.ViewModels.Reviews;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.Views.Reviews;
 
