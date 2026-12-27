@@ -8,10 +8,26 @@ internal sealed class BoardAgentEntry(string cardId) : ObservableObject
     public string CardId { get; } = cardId;
 
     /// <summary>Short headline (issue key or card title).</summary>
-    public string Headline { get; set => Set(ref field, value); } = string.Empty;
+    public string Headline
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(AccessibleName));
+        }
+    } = string.Empty;
 
     /// <summary>Secondary status line (e.g. "Waiting · Open Rex" or "Running · blk_42").</summary>
-    public string StatusText { get; set => Set(ref field, value); } = string.Empty;
+    public string StatusText
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(AccessibleName));
+        }
+    } = string.Empty;
 
     /// <summary>The Rex block id, if any.</summary>
     public string? RexBlock { get; set => Set(ref field, value); }
@@ -26,8 +42,16 @@ internal sealed class BoardAgentEntry(string cardId) : ObservableObject
     public bool IsFailed { get; set => Set(ref field, value); }
 
     /// <summary>True while the panel on the right shows this agent's card.</summary>
-    public bool IsSelected { get; set => Set(ref field, value); }
+    public bool IsSelected
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(AccessibleName));
+        }
+    }
 
     /// <summary>Accessible name for screen readers and UI automation.</summary>
-    public string AccessibleName => string.IsNullOrEmpty(StatusText) ? Headline : Headline + ", " + StatusText;
+    public string AccessibleName => (string.IsNullOrEmpty(StatusText) ? Headline : Headline + ", " + StatusText) + (IsSelected ? ", " + Labels.BoardAgentOpen : string.Empty);
 }
