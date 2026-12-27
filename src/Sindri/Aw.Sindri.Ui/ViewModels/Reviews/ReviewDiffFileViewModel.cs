@@ -79,6 +79,9 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
         }
     }
 
+    /// <summary>How many findings of a review sit in this file ("2 findings"), said on its header so a folded file hides none; empty for none.</summary>
+    public string FindingsNote { get; internal set => Set(ref field, value); } = string.Empty;
+
     /// <summary>"Viewed", the box's words.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string ViewedText => Labels.ReviewViewed;
