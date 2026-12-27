@@ -15,7 +15,7 @@ internal sealed partial class BoardCardViewModel
 
     public bool IsAskingMerge => AskedMerge is not null;
 
-    public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked.Pull, asked.Head, asked.Review);
+    public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked.Pull, asked.Head, asked.Review, asked.Checks);
 
     public bool CanConfirmMerge => AskedMerge is { Blocker: null } && !Merging;
 

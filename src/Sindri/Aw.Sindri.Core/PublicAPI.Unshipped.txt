@@ -33680,3 +33680,4 @@ Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.Cancell
 Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?
+static Aw.Sindri.Core.Reviews.Readiness.ReviewReadiness.Reviewed(Aw.Kernel.Result<Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt?>! receipt, Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string? diff) -> bool

@@ -17,7 +17,6 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
     public async ValueTask<Result<MergeCardResponse>> Handle(MergeCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        _ = receipts;
 
         // why: before every read, so nobody but the owner learns or moves anything through this call
         if (callers.Current is not { } caller || !OwnerCaller.IsPerson(caller))
@@ -42,7 +41,8 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return read.IsError ? read.Error : SindriErrors.CardNotFound.With($"No card {card.Value}");
         }
 
-        var found = await new CardMergeLook(pulls).Find(detail, head, cancellationToken).ConfigureAwait(false);
+        var look = new CardMergeLook(pulls, receipts);
+        var found = await look.Find(detail, head, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
@@ -60,7 +60,8 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return Moved();
         }
 
-        return CardMergeLook.Blocker(pull.View) is { } blocker ? blocker : await Merge(pull, head, done).ConfigureAwait(false);
+        var clear = await look.Clear(pull, cancellationToken).ConfigureAwait(false);
+        return clear.IsError ? clear.Error : await Merge(pull, head, done).ConfigureAwait(false);
     }
 
     // why: no cancellation from here: a caller that hangs up must not turn a merge into an unknown one
