@@ -9,11 +9,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed class TmuxSessionNudges(TmuxSessionHost tmux, ILaunchFiles files) : ISessionNudges
 {
     /// <inheritdoc/>
-    public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken)
-    {
-        _ = files;
-        return tmux.SendLine(Host(launch), text, cancellationToken);
-    }
+    // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
+    public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken) =>
+        files.Started(launch) ? tmux.SendLine(Host(launch), text, cancellationToken) : ValueTask.FromResult(false);
 
     /// <inheritdoc/>
     public bool Busy(LaunchId launch) => tmux.Typing(Host(launch));
