@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Attachments;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -98,6 +99,21 @@ public sealed class CardGateSessionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_a_runs_session_starts_on_its_card_names_that_run()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _ = await rig.Callable(Child, 2);
+        var parent = (await rig.Fire(card, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, parent);
+        using var session = Session(rig);
+
+        var trigger = await Trigger(rig, (await Run(rig)).Value.Run);
+
+        Assert.Equal(parent.Value, (string?)JsonNode.Parse(trigger)!.AsObject()["launchRun"]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_run_the_owner_starts_carries_no_card_and_asks_for_no_launch()
     {
         var rig = await CardGateRig.Start();
@@ -154,7 +170,10 @@ public sealed class CardGateSessionTests
 
         var again = await Rerun(rig, source);
 
-        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+        var trigger = await Trigger(rig, again.Value.Run);
+        Assert.Equal(card, CardBoundRun.CardOf(trigger));
+        var caller = (await _launches.RunOf(A.FirstLaunchId, Token)).Value;
+        Assert.Equal(caller!.Value.Value, CardBoundRun.StartedBy(trigger));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -311,6 +330,44 @@ public sealed class CardGateSessionTests
 
         Assert.True(tested.IsSuccess, tested.IsError ? tested.Error.Message : null);
         Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, tested.Value.Run)));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_run_by_a_cards_own_agent_sees_its_files_only_when_Sindri_knows_the_card(bool known)
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card, known);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, $$"""{"cardId":"{{card.Value}}"}""");
+
+        Assert.True(tested.IsSuccess, tested.IsError ? tested.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, tested.Value.Run)));   // hands-off finds it either way
+        Assert.Equal(known ? card : null, AttachmentCard.Of(await Trigger(rig, tested.Value.Run), beganTrigger: null));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_workflow_a_cards_own_agent_runs_sees_its_files_only_when_Sindri_knows_the_card(bool known)
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card, known);
+        using var session = Session(rig);
+
+        var ran = await Run(rig);
+
+        Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, ran.Value.Run)));
+        Assert.Equal(known ? card : null, AttachmentCard.Of(await Trigger(rig, ran.Value.Run), beganTrigger: null));
     }
 
     // a workflow the test's checker accepts: the other tests' workflows hold block types it does not know

@@ -49,6 +49,22 @@ public sealed class ResumeStepSettingsTests
         Assert.Equal("warp", started.Viewer.Kind);   // as for a card's own agent: the viewer this computer has, opened or not
     }
 
+    // why: the two ways back, a person's Resume and the return for a waiting message, both take the step's kept settings; only the second keeps its time limit
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_resume_and_a_return_for_a_message_both_have_the_steps_settings(bool forMessage)
+    {
+        await StepRan();
+
+        Assert.True(await Resume(_resume, _step, noViewer: forMessage, forMessage));
+
+        Assert.Equal([_step], _rig.Steps.Asked);
+        var asked = _rig.Launcher.Requests[^1];
+        Assert.NotNull(asked.Step?.Policy);
+        Assert.Equal((true, forMessage, forMessage), (asked.ByPerson, asked.KeepsStepTime, asked.NoViewer));
+    }
+
     [Fact]
     public async Task A_second_resume_goes_back_to_the_steps_own_launch()
     {
@@ -144,10 +160,10 @@ public sealed class ResumeStepSettingsTests
         await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
     }
 
-    private async Task<bool> Resume(LaunchId launch, LaunchId? from, bool noViewer = false)
+    private async Task<bool> Resume(LaunchId launch, LaunchId? from, bool noViewer = false, bool forMessage = false)
     {
         using var caller = _rig.Caller();
-        var asked = new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "default") { Resumes = from, NoViewer = noViewer };
+        var asked = new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "default") { Resumes = from, NoViewer = noViewer, ForMessage = forMessage };
         await _rig.Append(EventTypes.ItemOpenRequested, asked, "item.open-requested:" + launch.Value, A.FirstItemId);
         return await _rig.Launch(Assert.Single(await _rig.Tick(), p => p.Request.Launch == launch));
     }

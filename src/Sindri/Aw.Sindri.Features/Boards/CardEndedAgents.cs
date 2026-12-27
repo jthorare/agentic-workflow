@@ -46,14 +46,14 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
     private LaunchRow? Resumes(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
     {
         var followed = CardSessionLinks.Follow(launches, ids);
-        var last = CardAgentResume.Last(launches, ids);
+        var last = CardAgentResume.Last(launches, ids, proof);
         if (last is null || followed.Any(l => CardLaunches.Alive(l, proof.Now)))
         {
             return null;
         }
 
         // why: only the card's last agent, with all links Sindri's, is what a wake resumes; elsewhere the seat offers no route
-        return !CardAgentResume.Foreign(launches, ids).Any() && CardAgentResume.Proven(last, proof) is { Gone: { } gone } && NotAskedFor(launches, gone) ? gone : null;
+        return !CardAgentResume.Foreign(launches, ids).Any() && CardAgentResume.Proven(last, proof) is { Gone: { } gone } && proof.Over(gone) && NotAskedFor(launches, gone) ? gone : null;
     }
 
     // false while a resume starts or runs, and once one found the conversation lost

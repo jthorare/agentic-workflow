@@ -45,6 +45,7 @@ internal static class PhoneLabels
     internal const string SendAnswer = "Send your answer";
 
     internal const string NotSent = "Your answer didn't go through";
+    internal const string CheckAnswer = "Check your answer";
 
     internal const string QuestionChanged = "The question changed. Check your answer.";
 
@@ -72,6 +73,8 @@ internal static class PhoneLabels
     internal static string SigningIn(string user) => $"Signing in as {user}";
 
     internal static string SignedIn(string user) => $"Signed in as {user}";
+
+    internal static string StillStarting(string name) => $"{name} is still starting. This phone tries again by itself.";
 
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
 

@@ -376,7 +376,7 @@ A person makes one from its starter template (`sindri wf create <slug> --templat
 | Template | Inputs | Result |
 |---|---|---|
 | `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
-| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head's diff by a model with no tools (Claude only): `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text}]`, `more`, `unread`, `reason`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), [`prompt`](../workflows/block-prompt.md), [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
+| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head's diff by a model with no tools (Claude only): `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text, comment?}]` (`comment` is the text it suggests posting; it may be missing), `more`, `unread`, `reason`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), [`prompt`](../workflows/block-prompt.md), [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
 
 ### The recovery of a step (teams seam 4)
 
@@ -589,6 +589,6 @@ An agent arms a timer on its `run_agent` node with the MCP tool `workflow_schedu
 The same node and key give the same timer. When it fires, a live session that can be typed into gets one line; a session that ended while the timer was pending left the node open, and Sindri resumes it once with its saved context, policy and model.
 A run or step that ended only records it. With no saved context the timer is `failed` and posted as a notification. `run_skill` nodes take no timers, and there is no cancel yet.
 
-A step's agent keeps its settings when it comes back (Resume on a card, `sindri open --resume`, a card wake or a timer): Sindri builds them again from the run's own revision and recorded outputs and the live profile. When you bring it back by hand it has no time limit; a timer's resume has the step's. If Sindri can't build the settings, it says so, and you run the step again. A `run_skill` step's agent can't come back.
+A step's agent keeps its settings when it comes back (Resume on a card, `sindri open --resume`, a card wake or a timer): Sindri builds them again from the run's own revision and recorded outputs and the live profile. When you ask for it by hand (Resume, `sindri open --resume`) it has no time limit; a timer's resume, or a return to take a waiting message, has the step's. If Sindri can't build the settings, it says so, and you run the step again. A `run_skill` step's agent can't come back.
 
 While a person holds a step (takeover), its fired timers are neither typed nor resumed; they are delivered after the handback. A resume runs under the card's lock, so a hands-off card starts no agent and the timer is recorded as failed.

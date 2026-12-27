@@ -83,6 +83,9 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     /// <summary>Gets the yes button's words.</summary>
     public string YesLabel => IsStopped ? "Start" : "Restart";
 
+    /// <summary>Gets a value indicating whether a yes stops something: a restart does, a start doesn't.</summary>
+    public bool YesStops => !IsStopped;
+
     /// <summary>Gets the no button's words.</summary>
     public string NoLabel => IsStopped ? "Not now" : "Keep it";
 
@@ -215,7 +218,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
 
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(YesStops), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
         {
             OnChanged(name);
         }

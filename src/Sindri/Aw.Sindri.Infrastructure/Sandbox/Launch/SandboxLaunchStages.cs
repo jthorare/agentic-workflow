@@ -71,7 +71,7 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).
     private static SandboxRequest WithTask(SandboxRequest built, LaunchRequest request) =>
-        built with { ByPerson = request.ByPerson, AddGroups = request.Task?.HostGroups, ResourceMounts = request.Task?.ResourceMounts, ResourceLimits = request.Task?.ResourceLimits };
+        built with { ByPerson = request.ByPerson, KeepsStepTime = request.KeepsStepTime, AddGroups = request.Task?.HostGroups, ResourceMounts = request.Task?.ResourceMounts, ResourceLimits = request.Task?.ResourceLimits };
 
     // The skill block's variables: AW_DIR is computed here, once, from the repo's origin remote, the way skills/_shared/repo-slug.sh would (D8). A 'pr' input adds the branch PrHeadFetch fetched the PR head to, which the cleared sandbox environment would otherwise lose.
     private async ValueTask<IReadOnlyDictionary<string, string>?> SkillEnvironment(LaunchRequest request, string run, CancellationToken cancellationToken)

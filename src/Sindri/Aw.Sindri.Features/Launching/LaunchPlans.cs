@@ -1,5 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -56,7 +58,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return asStep;
         }
 
-        var path = RepoPath(item.Value?.Repo, approved.Value?.Profile.Repos);
+        var path = PathOf(ended, item.Value, approved.Value?.Profile.Repos);
         return path is null
             ? SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)")
             : AsOpened(request, ended, path);
@@ -110,7 +112,8 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var conversation = history.Where(row => row.ResumableId == session).ToList();
-        var step = conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MinBy(static row => row.RequestedAt);
+        var step = ResumeChain.StepRow(ended, history).Step   // the chain holds across a new session id; the id holds where a resume names no earlier launch
+            ?? conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MinBy(static row => row.RequestedAt);
         return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open) || !conversation.Exists(InARunsFolder));
     }
 
@@ -128,10 +131,10 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var again = await steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
-        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer, KeepsStepTime = request.ForMessage };
     }
 
-    /// <summary>The session a resume addresses (nulls for any other mode): the picked ended session, and the worktree its conversation began in (null for the checkout).</summary>
+    /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
     private static Result<(SessionId? Session, string? Folder)> ResumeFor(Core.Events.ItemOpenRequested request, LaunchRow? ended, string repoPath)
     {
         if (request.Mode != LaunchMode.Resume)
@@ -144,7 +147,15 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume
         }
 
-        var folder = LaunchFolders.Of(repoPath, ended.Id, ended.Folder, ended.Sandbox is not null);
+        var folder = ended.Folder is null && StepOf(ended) is { } step ? RunAgentLaunches.WorktreeFor(step, repoPath) : LaunchFolders.Of(repoPath, ended.Id, ended.Folder, ended.Sandbox is not null);
         return (found, string.Equals(folder.TrimEnd('/'), repoPath.TrimEnd('/'), StringComparison.Ordinal) ? null : folder);
     }
+
+    // why: a step works in the repo its node names, which need not be the item's, and a run without an item has none at all. A resume of its conversation
+    // belongs to no step any more, so the repo comes from the folder whoever recorded it (issue 6752)
+    private static string? PathOf(LaunchRow? ended, ItemRow? item, IReadOnlyList<RepoEntry>? repos) =>
+        ResumeChain.RepoOfFolder(ended?.Folder, repos) ?? RepoPath(item?.Repo, repos);
+
+    private static NodeRunAddress? StepOf(LaunchRow launch) =>
+        launch.Step is { Run: { } run, Node: { } node } ? NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From(node), launch.Step.LoopItem) : null;
 }

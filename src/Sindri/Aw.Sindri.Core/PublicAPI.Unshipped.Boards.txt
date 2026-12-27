@@ -119,11 +119,13 @@ Aw.Sindri.Core.WaitingNotices.WaitingBatch
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.<Clone>$() -> Aw.Sindri.Core.WaitingNotices.WaitingBatch!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.At.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.CardTitle.get -> string?
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.CardTitle.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.get -> int
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.init -> void
-Aw.Sindri.Core.WaitingNotices.WaitingBatch.Deconstruct(out string! Identity, out int Count, out System.Collections.Generic.IReadOnlyList<string!>! Boards, out int Unboarded, out string! DeepLink, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Deconstruct(out string! Identity, out int Count, out System.Collections.Generic.IReadOnlyList<string!>! Boards, out int Unboarded, out string! DeepLink, out System.DateTimeOffset At, out string? CardTitle) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(Aw.Sindri.Core.WaitingNotices.WaitingBatch? other) -> bool
@@ -131,7 +133,7 @@ Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.get -> int
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.init -> void
-Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At, string? CardTitle = null) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingRule
 const Aw.Sindri.Core.Profile.NotificationSettings.BannersKey = "notifications.banners" -> string!
 override Aw.Sindri.Core.Profile.NotificationSettings.Equals(object? obj) -> bool
@@ -148,6 +150,7 @@ static Aw.Sindri.Core.WaitingNotices.WaitingBatch.operator ==(Aw.Sindri.Core.Wai
 static Aw.Sindri.Core.WaitingNotices.WaitingRule.Delay.get -> System.TimeSpan
 static Aw.Sindri.Core.WaitingNotices.WaitingRule.Due(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>! rows, System.DateTimeOffset now) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
 static Aw.Sindri.Core.WaitingNotices.WaitingRule.Mark(Aw.Sindri.Core.NeedsYou.NeedsYouRow! row) -> string!
+static Aw.Sindri.Core.WaitingNotices.WaitingRule.Mark(Aw.Sindri.Core.Ids.BoardCardId card, System.DateTimeOffset since) -> string!
 Aw.Sindri.Core.Boards.BoardNumbers
 Aw.Sindri.Core.Boards.BoardNumbers.<Clone>$() -> Aw.Sindri.Core.Boards.BoardNumbers!
 Aw.Sindri.Core.Boards.BoardNumbers.BoardNumbers(int Cards, int Finished, Aw.Sindri.Core.Boards.BoardRescues! Rescues, int? ContinuedBySindri, Aw.Sindri.Core.Boards.BoardWait! WaitForPerson, Aw.Sindri.Core.Boards.BoardWait! WaitForMachine, Aw.Sindri.Core.Boards.BoardRepeats! Repeats) -> void
@@ -732,6 +735,8 @@ static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.CardAgentSeat.Session.get -> string?
 Aw.Sindri.Core.Boards.CardAgentSeat.Session.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.LastFailure.get -> Aw.Sindri.Core.Boards.CardSeatRefusal?
+Aw.Sindri.Core.Boards.CardAgentSeat.LastFailure.init -> void
 Aw.Sindri.Core.Events.ItemOpenRequested.Brief.get -> string?
 Aw.Sindri.Core.Events.ItemOpenRequested.Brief.init -> void
 static Aw.Sindri.Core.Launch.LaunchFolders.Branch(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
@@ -765,3 +770,37 @@ Aw.Sindri.Core.Boards.ICardLaunchNames
 Aw.Sindri.Core.Boards.ICardLaunchNames.Of(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.get -> bool
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard
+Aw.Sindri.Core.WaitingNotices.WaitingCard.WaitingCard(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, Aw.Sindri.Core.Ids.BoardId BoardId, string! Board) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out Aw.Sindri.Core.Ids.BoardId BoardId, out string! Board) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Card.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Title.get -> string!
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Title.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.BoardId.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.WaitingNotices.WaitingCard.BoardId.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Board.get -> string!
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Board.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingCard.<Clone>$() -> Aw.Sindri.Core.WaitingNotices.WaitingCard!
+Aw.Sindri.Core.WaitingNotices.WaitingCard.Equals(Aw.Sindri.Core.WaitingNotices.WaitingCard? other) -> bool
+override Aw.Sindri.Core.WaitingNotices.WaitingCard.Equals(object? obj) -> bool
+override Aw.Sindri.Core.WaitingNotices.WaitingCard.GetHashCode() -> int
+override Aw.Sindri.Core.WaitingNotices.WaitingCard.ToString() -> string!
+static Aw.Sindri.Core.WaitingNotices.WaitingCard.operator !=(Aw.Sindri.Core.WaitingNotices.WaitingCard? left, Aw.Sindri.Core.WaitingNotices.WaitingCard? right) -> bool
+static Aw.Sindri.Core.WaitingNotices.WaitingCard.operator ==(Aw.Sindri.Core.WaitingNotices.WaitingCard? left, Aw.Sindri.Core.WaitingNotices.WaitingCard? right) -> bool
+Aw.Sindri.Core.WaitingNotices.AskingCard
+Aw.Sindri.Core.WaitingNotices.AskingCard.AskingCard(Aw.Sindri.Core.WaitingNotices.WaitingCard! Card, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Deconstruct(out Aw.Sindri.Core.WaitingNotices.WaitingCard! Card, out System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Card.get -> Aw.Sindri.Core.WaitingNotices.WaitingCard!
+Aw.Sindri.Core.WaitingNotices.AskingCard.Card.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.WaitingNotices.AskingCard.Since.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.<Clone>$() -> Aw.Sindri.Core.WaitingNotices.AskingCard!
+Aw.Sindri.Core.WaitingNotices.AskingCard.Equals(Aw.Sindri.Core.WaitingNotices.AskingCard? other) -> bool
+override Aw.Sindri.Core.WaitingNotices.AskingCard.Equals(object? obj) -> bool
+override Aw.Sindri.Core.WaitingNotices.AskingCard.GetHashCode() -> int
+override Aw.Sindri.Core.WaitingNotices.AskingCard.ToString() -> string!
+static Aw.Sindri.Core.WaitingNotices.AskingCard.operator !=(Aw.Sindri.Core.WaitingNotices.AskingCard? left, Aw.Sindri.Core.WaitingNotices.AskingCard? right) -> bool
+static Aw.Sindri.Core.WaitingNotices.AskingCard.operator ==(Aw.Sindri.Core.WaitingNotices.AskingCard? left, Aw.Sindri.Core.WaitingNotices.AskingCard? right) -> bool
+Aw.Sindri.Core.WaitingNotices.IAskingCards
+Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>

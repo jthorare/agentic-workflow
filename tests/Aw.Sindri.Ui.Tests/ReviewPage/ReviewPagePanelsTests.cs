@@ -107,9 +107,10 @@ public sealed class ReviewPagePanelsTests
 
     [Theory]
     [InlineData("skipped", "neutral", "Ok", "Ok", "Ok")]
-    [InlineData("cancelled", "neutral", "Down", "Ok", "Down")]
+    [InlineData("cancelled", "neutral", "Warning", "Ok", "Warning")]   // #6883: it ran nothing to the end
+    [InlineData("cancelled", "failure", "Warning", "Down", "Down")]
     [InlineData("skipped", "timed_out", "Ok", "Down", "Down")]
-    public async Task Skipped_and_neutral_runs_are_fine_and_cancelled_and_timed_out_runs_are_down_in_the_panel_and_the_strip(string first, string second, string firstGlyph, string secondGlyph, string strip)
+    public async Task Skipped_and_neutral_runs_are_fine_a_cancelled_one_warns_and_a_timed_out_one_is_down_in_the_panel_and_the_strip(string first, string second, string firstGlyph, string secondGlyph, string strip)
     {
         var page = await _f.Opened("full", json =>
         {

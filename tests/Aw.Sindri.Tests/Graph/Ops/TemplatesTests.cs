@@ -67,6 +67,14 @@ public sealed class TemplatesTests
     }
 
     [Fact]
+    public void The_review_template_asks_for_an_optional_comment_on_each_finding()
+    {
+        var prompt = GraphTemplates.Find("pr-review")!.Spec.Nodes.Single(static n => n.Type == "prompt").Config["prompt"]!.GetValue<string>();
+
+        Assert.Contains("comment (optional", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Template_names_are_unique_and_Find_returns_each_by_name()
     {
         var names = GraphTemplates.All.Select(t => t.Name).ToList();

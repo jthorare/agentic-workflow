@@ -20,8 +20,8 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
                 return tie.Error;
             }
 
-            // why: no later opening takes a column's line along, so the one of a failed start is typed to the card's next agent
-            if (tie.Value is not { Carried: true } carried || (carried.Unstarted && wake.Source == CardColumnLines.Source))
+            // why: nothing takes along what a failed start held except the card's next first start; any other next agent is typed it
+            if (tie.Value is not { Carried: true, Unstarted: false } carried)
             {
                 rest.Add(wake);
                 continue;
@@ -35,6 +35,13 @@ internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
         }
 
         return Results.Success<IReadOnlyList<CardWake>>(rest);
+    }
+
+    /// <summary>Whether the message went with a start that no agent got it from.</summary>
+    internal async ValueTask<Result<bool>> Unheard(CardWake wake, CancellationToken cancellationToken)
+    {
+        var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
+        return tie.IsError ? tie.Error : tie.Value is { Unstarted: true };
     }
 
     private async ValueTask<Result<Unit>> Delivered(CardWake wake, FirstTie tie, CancellationToken cancellationToken)

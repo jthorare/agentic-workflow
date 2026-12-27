@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -43,6 +44,7 @@ public sealed class OpenItemCardTests : IDisposable
         var opened = await Open(rig, LaunchMode.Resume);
 
         Assert.Equal(card, opened.Card);
+        Assert.True(opened.CardKnown);
     }
 
     [Fact]
@@ -55,6 +57,22 @@ public sealed class OpenItemCardTests : IDisposable
         var opened = await Open(rig, LaunchMode.Resume);
 
         Assert.Equal(card, opened.Card);
+        Assert.False(opened.CardKnown);   // the run has the card from its payload only
+    }
+
+    [Fact]
+    public async Task A_resume_of_a_stamped_steps_agent_knows_the_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        var trigger = $$"""{"kind":"board","payload":{"cardId":"{{card.Value}}"},"boardCard":"{{card.Value}}"}""";
+        var run = await rig.Starter.Start(new GraphStartRequest(CardGateRig.Workflow, CardGateRig.Slug, Revision: 1, Occurrence: 1, trigger, GraphConcurrency.Unlimited), Token);
+        await Ended(rig, run.Value.RunId);
+
+        var opened = await Open(rig, LaunchMode.Resume);
+
+        Assert.Equal(card, opened.Card);
+        Assert.True(opened.CardKnown);
     }
 
     [Fact]
@@ -69,6 +87,22 @@ public sealed class OpenItemCardTests : IDisposable
         var opened = await Open(rig, LaunchMode.Open, item);
 
         Assert.Equal(card, opened.Card);
+        Assert.True(opened.CardKnown);
+    }
+
+    [Fact]
+    public async Task An_open_on_an_item_a_card_holds_by_issue_key_only_names_it_without_knowing_it()
+    {
+        const string Issue = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+        var rig = await CardGateRig.Start();
+        var card = (await rig.H.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Linear(Issue) ?? throw new InvalidOperationException(Issue), "Linked"), Token)).Value.Card.Id;
+        await rig.H.Boards.CatchUp();
+        await Item(rig, A.FirstItemId, RecordKey.From("linear:issue/" + Issue));
+
+        var opened = await Open(rig, LaunchMode.Open);
+
+        Assert.Equal(card, opened.Card);
+        Assert.False(opened.CardKnown);
     }
 
     [Fact]
@@ -98,6 +132,26 @@ public sealed class OpenItemCardTests : IDisposable
         var opened = await Open(rig, LaunchMode.Open, item);
 
         Assert.Null(opened.Card);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_card_a_run_on_the_item_names_is_known_only_when_the_run_is_stamped(bool stamped)
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        await rig.H.Boards.CatchUp();
+        await Item(rig, A.FirstItemId, link: null);
+        var trigger = $$"""{"kind":"manual","payload":{"cardId":"{{card.Value}}"}{{(stamped ? $",\"boardCard\":\"{card.Value}\"" : string.Empty)}}}""";
+        var run = WorkflowRunId.From("nightly@1:1");
+        var id = WorkflowId.From("WF-" + new string('0', 32));
+        await rig.H.Boards.Views.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, id, Revision: 1, trigger, "owner", WorkflowRunMode.Live), A.FirstItemId);
+
+        var opened = await Open(rig, LaunchMode.Open);
+
+        Assert.Equal(card, opened.Card);
+        Assert.Equal(stamped, opened.CardKnown);
     }
 
     private static ItemId WorkItemOf(BoardCardId card) => LaunchCards.WorkItemOf(card, _repo);

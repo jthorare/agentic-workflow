@@ -16,14 +16,18 @@ internal static class GitProcess
     internal static Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null) =>
         Execute(Start(repository, args, guarded: hardened, systemConfig: !hardened), budget ?? _budget, cancellationToken);
 
+    /// <summary><see cref="Run"/> with the executable <paramref name="git"/> (a path or a name on PATH) and no time bound: it ends with git or with the caller's cancellation.</summary>
+    internal static Task<GitRun> RunUnbounded(string git, string repository, string[] args, CancellationToken cancellationToken) =>
+        Execute(Start(repository, args, guarded: false, systemConfig: true, git), Timeout.InfiniteTimeSpan, cancellationToken);
+
     /// <summary>A hardened <see cref="Run"/> that keeps the system config, for a read that must apply its content filters and ignore rules.</summary>
     internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken, TimeSpan? budget = null) =>
         Execute(Start(repository, args, guarded: true, systemConfig: true), budget ?? _budget, cancellationToken);
 
-    private static ProcessStartInfo Start(string repository, string[] args, bool guarded, bool systemConfig)
+    private static ProcessStartInfo Start(string repository, string[] args, bool guarded, bool systemConfig, string git = "git")
     {
         string[] guard = guarded ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
-        var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
+        var start = ChildEnvironment.Start(git, ["-C", repository, .. guard, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.Environment["LC_ALL"] = "C";   // git's messages are matched in English

@@ -100,7 +100,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return wrapped.Error;
         }
 
-        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), AtTheSession(request));
+        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), AtTheSession(request) && !request.KeepsStepTime);
         var written = WriteWrapLimits(plan, limits);
         if (written.IsError)
         {

@@ -23,6 +23,12 @@ public sealed record LinkState
     /// <summary>Gets the state while Sindri's status is read.</summary>
     public static LinkState CheckingSindri { get; } = new(LinkPhase.CheckingSindri);
 
+    /// <summary>Gets the state between two tries at a Sindri whose remote port is still opening.</summary>
+    public static LinkState WaitingForSindri { get; } = new(LinkPhase.CheckingSindri) { IsSindriStarting = true };
+
+    /// <summary>Gets a value indicating whether the computer is still starting and the next try waits, in <see cref="WaitingForSindri"/>.</summary>
+    public bool IsSindriStarting { get; private init; }
+
     /// <summary>Gets the state while the phone pairs.</summary>
     public static LinkState Pairing { get; } = new(LinkPhase.Pairing);
 

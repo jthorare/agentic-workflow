@@ -45,6 +45,27 @@ public sealed class StoredReviewSummariesTests : IDisposable
         return has;
     }
 
+    [Theory]
+    [InlineData(ReviewCi.Fail)]
+    [InlineData(ReviewCi.Cancelled)]
+    public async Task A_red_or_cancelled_head_is_asked_about_every_few_minutes_because_a_check_can_run_again_on_it(ReviewCi ci)
+    {
+        var stored = Summary(Head, ci);
+        await Store(stored);
+
+        Assert.Equal(stored, (await _stored.Read([Pull(number: 1, url: Link)], review: null, Token))[("acme/api", 1)]);
+        Assert.True(await HasAsk());
+        _behind.Answered([Pull(number: 1, url: Link)]);
+
+        _clock.Advance(ReviewHeadReads.RerunEvery - TimeSpan.FromSeconds(1));
+        _ = await _stored.Read([Pull(number: 1, url: Link)], review: null, Token);
+        Assert.False(await HasAsk());
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _ = await _stored.Read([Pull(number: 1, url: Link)], review: null, Token);
+        Assert.True(await HasAsk());
+    }
+
     [Fact]
     public async Task A_finished_summary_is_shown_and_nothing_is_asked()
     {

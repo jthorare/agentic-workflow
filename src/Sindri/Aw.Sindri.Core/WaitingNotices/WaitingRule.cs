@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.NeedsYou;
 
 namespace Aw.Sindri.Core.WaitingNotices;
@@ -26,6 +27,13 @@ public static class WaitingRule
         ArgumentNullException.ThrowIfNull(row);
         return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{row.Id.Value}@{row.Since.UtcTicks}");
     }
+
+    /// <summary>The mark of a card whose agent asks: a new ask is a new wait.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="since">When the agent began to ask.</param>
+    /// <returns>The mark.</returns>
+    public static string Mark(BoardCardId card, DateTimeOffset since) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card:{card.Value}@{since.UtcTicks}");
 
     // work stands still until the person answers these; a failed run or a note blocks nothing
     private static bool Blocks(NeedsYouKind kind) => kind is NeedsYouKind.Question or NeedsYouKind.Decision;

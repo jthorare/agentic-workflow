@@ -9,8 +9,8 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 /// </summary>
 internal sealed class KeyRow : ScrollViewer
 {
-    // why: a finger's 44, and the key's margin of 1 at each side
-    private const double Least = 46;
+    // why: a finger's 44, and the point between two keys
+    private const double Least = 45;
 
     private readonly Line _line = new();
 
@@ -56,7 +56,7 @@ internal sealed class KeyRow : ScrollViewer
             }
 
             var share = Room / Children.Count;
-            // why: a share may be under 44 (43 on the closed Wall), as in the approved picture: eight keys in one row, none to swipe to
+            // why: eight keys in one row, none to swipe to, also where the share is a little under what Least asks of a swiped row
             _each = widest <= share ? share : Room / (Math.Max(1, Math.Floor((Room / Math.Max(widest, Least)) - 0.5)) + 0.5);
             return new Size(_each * Children.Count, height);
         }

@@ -69,6 +69,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ByPerson { get; init; }
 
+    /// <summary>True when a step's time limit still holds for a session brought back <see cref="ByPerson"/>: it came back to take a message, not because someone asked for it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool KeepsStepTime { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

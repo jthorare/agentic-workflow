@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -30,9 +31,20 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
+            field?.PropertyChanged -= OnSelectedNote;
             Set(ref field, value);
+            value?.PropertyChanged += OnSelectedNote;
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
             FollowDecision();
+        }
+    }
+
+    // why: the rail shows one reason, so it steps back when the open card gets a note of a newer press, and returns when the note goes
+    private void OnSelectedNote(object? sender, PropertyChangedEventArgs change)
+    {
+        if (string.Equals(change.PropertyName, nameof(BoardCardViewModel.HasNote), StringComparison.Ordinal))
+        {
+            RailChanged();
         }
     }
 
@@ -153,6 +165,7 @@ internal sealed partial class BoardHubViewModel
 
         if (card is not null)
         {
+            (_linked, KeysFor) = (null, null);
             CloseSettings();
         }
 
@@ -160,11 +173,16 @@ internal sealed partial class BoardHubViewModel
         if (SelectedCard is { } leaving)
         {
             _ = SaveDetails(leaving, CancellationToken.None);
-            leaving.SeatSession = null;
+            Unseat(leaving);
         }
 
         SelectedCard?.IsSelected = false;
         SelectedCard?.StartResult = string.Empty;
+        if (SelectedCard is { } left && !ReferenceEquals(left, card))
+        {
+            ForgetStart(left);
+        }
+
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);

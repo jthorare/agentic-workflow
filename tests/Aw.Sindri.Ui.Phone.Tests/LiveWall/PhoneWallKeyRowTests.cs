@@ -37,7 +37,7 @@ public sealed class PhoneWallKeyRowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(text > 1, row.Extent.Width > row.Viewport.Width + 0.5);
 
-        Drag(window, row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value, by);
+        Fingers.Swipe(window, row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value, new Vector(by, 0));
 
         Assert.Same(row, Row(window));
         Assert.Empty(_terminals.Sent);
@@ -57,25 +57,13 @@ public sealed class PhoneWallKeyRowTests
         screen.Offset = new Vector(screen.Extent.Width, 0);   // nothing left to pan to, so the drag is the wall's
         Dispatcher.UIThread.RunJobs();
 
-        Drag(window, new Point(250, 300), -150);
+        Fingers.Swipe(window, new Point(250, 300), new Vector(-150, 0));
 
         Assert.NotSame(row, Row(window));
         window.Close();
     });
 
     private static KeyRow Row(Window window) => Assert.Single(window.GetVisualDescendants().OfType<KeyRow>());
-
-    private static void Drag(Window window, Point from, int by)
-    {
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(by * step / 20d, 0));
-        }
-
-        window.TouchEnd(finger, from + new Point(by, 0));
-        Dispatcher.UIThread.RunJobs();
-    }
 
     // The closed phone's wall over two sessions, its terminal's picture live.
     private async Task<(PhoneWallViewModel Wall, Window Window)> Shown(bool second)

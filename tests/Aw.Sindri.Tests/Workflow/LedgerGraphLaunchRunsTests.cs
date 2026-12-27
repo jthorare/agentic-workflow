@@ -60,7 +60,19 @@ public sealed class LedgerGraphLaunchRunsTests : GraphLaunchRunsContract
     }
 
     protected override ValueTask Tie(IGraphLaunchRuns subject, LaunchId launch, Core.Ids.BoardCardId? card) =>
-        Append(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Open, _agent, "default") { Card = card }, $"{EventTypes.ItemOpenRequested}:{launch.Value}");
+        Append(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Open, _agent, "default") { Card = card, CardKnown = card is not null }, $"{EventTypes.ItemOpenRequested}:{launch.Value}");
+
+    // why: an event written before the field has none, and such a card gets no files
+    [Fact]
+    public async Task A_request_without_the_known_field_stamps_nothing()
+    {
+        var subject = await Create();
+        var card = Core.Ids.BoardCardId.From("brd-card-1");
+        await Append(EventTypes.ItemOpenRequested, new ItemOpenRequested(A.FirstLaunchId, A.FirstItemId, LaunchMode.Open, _agent, "default") { Card = card }, $"{EventTypes.ItemOpenRequested}:{A.FirstLaunchId.Value}");
+
+        Assert.Equal(card, (await subject.CardOf(A.FirstLaunchId, TestContext.Current.CancellationToken)).Value);
+        Assert.Null((await subject.StampedCardOf(A.FirstLaunchId, TestContext.Current.CancellationToken)).Value);
+    }
 
     protected override ValueTask Converse(IGraphLaunchRuns subject, LaunchId launch, string session) =>
         Append(EventTypes.LaunchStarted, Started(launch) with { SessionId = Core.Ids.SessionId.From(session) }, $"launch.outcome:{launch.Value}");

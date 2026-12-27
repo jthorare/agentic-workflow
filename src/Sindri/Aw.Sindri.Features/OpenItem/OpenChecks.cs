@@ -61,12 +61,12 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         if (history.Value.FirstOrDefault(row => LaunchRules.InFlight(row, clock.GetUtcNow())) is { } inFlight)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         if (requests.Unseen(item.Id, history.Value) is { } unseen)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about {LaunchRules.Deadline.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         var session = SessionFor(request, history.Value);
@@ -80,7 +80,7 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
     }
 
     // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
-    private async ValueTask<Result<BoardCardId?>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
+    private async ValueTask<Result<LaunchCard>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
     {
         if (mode == LaunchMode.Open)
         {
@@ -89,7 +89,7 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         return mode == LaunchMode.Resume && session is not null
             ? await cards.OfLaunch(session, cancellationToken).ConfigureAwait(false)
-            : Results.Success<BoardCardId?>(value: null);
+            : Results.Success(new LaunchCard(Card: null, Known: false));
     }
 
     private static Error? Refusal(ItemRow item, long seenVersion)

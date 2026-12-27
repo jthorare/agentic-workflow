@@ -58,9 +58,10 @@ public sealed class SandboxWrapLimitsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task The_scope_of_a_step_a_person_brought_back_has_no_wall_time(bool byPerson)
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public async Task The_scope_has_the_steps_wall_time_unless_a_person_asked_for_it_back(bool byPerson, bool forMessage, bool walled)
     {
         var sindriHome = Path.Combine(_dir, "sindri-home");
         var runArea = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "areas", "run-1")).FullName;
@@ -70,6 +71,7 @@ public sealed class SandboxWrapLimitsTests : IDisposable
             Paths = SandboxRequests.WriteScope.Paths with { RunDirectory = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "runs", "1")).FullName, RunArea = runArea },
             StepTimeout = TimeSpan.FromMinutes(45),
             ByPerson = byPerson,
+            KeepsStepTime = forMessage,
         };
         var secrets = Directory.CreateDirectory(Path.Combine(_dir, "secrets")).FullName;
         await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
@@ -80,7 +82,7 @@ public sealed class SandboxWrapLimitsTests : IDisposable
         var prepared = await launch.Prepare(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
 
         Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
-        Assert.Equal(byPerson, WrapLimits.Read(Path.Combine(prepared.Value.RunArea, "wrap-limits.json")).Value.WallSeconds is null);
+        Assert.Equal(walled, WrapLimits.Read(Path.Combine(prepared.Value.RunArea, "wrap-limits.json")).Value.WallSeconds is not null);
     }
 
     [Fact]

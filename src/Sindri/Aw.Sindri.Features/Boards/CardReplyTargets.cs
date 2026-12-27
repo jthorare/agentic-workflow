@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of a live launch
 /// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
-internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchFiles files, CardRunIndex? cardRuns = null)
+internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchFiles files, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
@@ -77,6 +77,17 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return (false, Pick(own, run: null, detail.History, automatic: true)?.Id);
     }
 
+    /// <summary>Whether a launch is over: its session ran and ended, or it was refused.</summary>
+    internal async ValueTask<Result<bool>> Over(string launch, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is { State: LaunchState.Failed } or { StartedProcess: true, Live: false };
+    }
+
+    /// <summary>Whether the agent in the launch's terminal is known to have ended, also before its end is recorded.</summary>
+    internal async ValueTask<bool> Ended(LaunchId launch, CancellationToken cancellationToken) =>
+        await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
+
     internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 
@@ -129,19 +140,6 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             .Where(l => CanComeBack(l, sessions))
             .OrderByDescending(static l => l.Sequence).FirstOrDefault();
         return last is null ? none : (last.Id, Token("wait", "launch:" + last.Id.Value, 0));
-    }
-
-    /// <summary>The launches of one conversation: the given one and every launch that shares a session id with it.</summary>
-    internal async ValueTask<Result<IReadOnlySet<string>>> Conversation(string launch, CancellationToken cancellationToken)
-    {
-        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
-        {
-            return listed.Error;
-        }
-
-        var sessions = Ids(listed.Value.Where(l => string.Equals(l.Id.Value, launch, StringComparison.Ordinal))).ToHashSet(StringComparer.Ordinal);
-        return Results.Success<IReadOnlySet<string>>(listed.Value.Where(l => Ids([l]).Any(sessions.Contains)).Select(static l => l.Id.Value).Append(launch).ToHashSet(StringComparer.Ordinal));
     }
 
     internal static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
@@ -223,7 +221,16 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        return Pick(listed.Value, run?.Id.Value, detail.History, automatic);
+        var index = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
+        if (index.IsError)
+        {
+            return index.Error;
+        }
+
+        // why: the step agent of an agent's own run is never the card's agent
+        var triggers = index.Value.Of(detail.Card.Id.Value).ToDictionary(static r => r.Id.Value, static r => r.Trigger, StringComparer.Ordinal);
+        var cards = listed.Value.Where(l => !CardToolRuns.Is(l.Step.Run, triggers.GetValueOrDefault, listed.Value)).ToList();
+        return Pick(cards, run?.Id.Value, detail.History, automatic);
     }
 
     /// <summary>

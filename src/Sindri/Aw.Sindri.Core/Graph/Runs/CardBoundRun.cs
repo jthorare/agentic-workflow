@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Graph.Runs;
 
@@ -15,13 +16,56 @@ public static class CardBoundRun
     /// <summary>The field that names the card, in the payload and beside 'parentRun'.</summary>
     public const string Field = "cardId";
 
-    /// <summary>The field only Sindri writes: the board stamps it on a run it starts, and <see cref="Inherit"/> hands it on. A step's files follow it.</summary>
+    /// <summary>The field only Sindri writes: the board stamps it on a run it starts, and <see cref="Inherit"/> hands it on to a run that counts for the same card. A step's files follow it.</summary>
     public const string StampedField = "boardCard";
 
     private const string ParentField = "parentRun";
 
     // why: a run an agent session started has no 'parentRun' (that field is a workflow call's, and the self-start guard reads it), so its card has a field of its own
     private const string LaunchField = "launchCard";
+
+    /// <summary>The field that names the run whose agent session started a run.</summary>
+    public const string LaunchRunField = "launchRun";
+
+    /// <summary>The field that names the launch whose agent session asked for a run on its own card. Only Sindri writes it.</summary>
+    public const string AskedByField = "sindriAskedBy";
+
+    /// <summary>The launch that asked for a run.</summary>
+    /// <param name="trigger">The run's trigger as JSON.</param>
+    /// <returns>The launch, or null when no agent session asked or the trigger is not a JSON object.</returns>
+    public static LaunchId? AskedBy(string? trigger)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(trigger) && JsonNode.Parse(trigger) is JsonObject parsed && parsed[AskedByField] is JsonValue value
+                && value.TryGetValue<string>(out var text) && LaunchId.TryFrom(text, out var launch) ? launch : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no launch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The run that started a run: the one whose agent session started or ran it again, else the one that called it.</summary>
+    /// <param name="trigger">The run's trigger as JSON.</param>
+    /// <returns>The run's id, or null when no run started it or the trigger is not a JSON object.</returns>
+    public static string? StartedBy(string? trigger)
+    {
+        if (string.IsNullOrEmpty(trigger))
+        {
+            return null;
+        }
+
+        try
+        {
+            var parsed = JsonNode.Parse(trigger) as JsonObject;
+            return (parsed?[LaunchRunField] ?? parsed?[ParentField]) is JsonValue value && value.TryGetValue<string>(out var run) ? run : null;
+        }
+        catch (JsonException)   // boundary: a stored trigger that is not JSON names no run
+        {
+            return null;
+        }
+    }
 
     /// <summary>The card a trigger names.</summary>
     /// <param name="trigger">The run's trigger as JSON ('{"kind":"manual","payload":{"cardId":"..."}}').</param>
@@ -71,14 +115,22 @@ public static class CardBoundRun
     {
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentNullException.ThrowIfNull(from);
-        if (StampedCardOf(from.Trigger) is { } stamped)
-        {
-            trigger[StampedField] = stamped.Value;
-        }
-
         if (CardOf(from.Trigger) is { } card)
         {
             trigger[trigger[ParentField] is JsonValue ? Field : LaunchField] = card.Value;
+        }
+
+        // why: a step sees the files of its own card, so the stamp goes on only when the new run counts for that card
+        if (StampedCardOf(from.Trigger) is { } stamped)
+        {
+            if (CardOf(trigger.ToJsonString()) == stamped)
+            {
+                trigger[StampedField] = stamped.Value;
+            }
+            else
+            {
+                _ = trigger.Remove(StampedField);
+            }
         }
     }
 
@@ -89,6 +141,15 @@ public static class CardBoundRun
     {
         ArgumentNullException.ThrowIfNull(trigger);
         trigger[LaunchField] = card.Value;
+    }
+
+    /// <summary>Lets a bound run see <paramref name="card"/>'s files: only for a card Sindri itself knows, never one a payload names.</summary>
+    /// <param name="trigger">The new run's trigger.</param>
+    /// <param name="card">The card the run is bound to.</param>
+    public static void Stamp(JsonObject trigger, BoardCardId card)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        trigger[StampedField] = card.Value;
     }
 
     private static BoardCardId? Named(JsonObject? holder, string field = Field) =>

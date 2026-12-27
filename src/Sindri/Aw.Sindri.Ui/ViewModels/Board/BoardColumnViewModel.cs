@@ -152,6 +152,9 @@ internal sealed class BoardColumnViewModel : ObservableObject
 
     /// <summary>Placeholder for the inline quick-add input.</summary>
     public string AddCardPrompt => Labels.BoardAddCardPrompt;
+
+    /// <summary>The button under the input that also starts the card's agent.</summary>
+    public string AddAndStartText => Labels.BoardAddAndStart;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Every card of the column, whatever the filter.</summary>
@@ -164,12 +167,25 @@ internal sealed class BoardColumnViewModel : ObservableObject
     internal void BeginAddCard()
     {
         IsCollapsed = false;
+        AddProblem = string.Empty;
         IsAddingCard = true;
     }
+
+    /// <summary>The card an add stored while the box kept its message; the next press goes on with it.</summary>
+    internal (string Board, string Title, BoardCardRowView Card, bool Existing)? Unfinished { get; set; }
+
+    /// <summary>What the last add could not do; a board read leaves it, the next press clears it.</summary>
+    public string AddProblem
+    {
+        get;
+        set => Set(ref field, value);
+    } = string.Empty;
 
     /// <summary>Cancels inline quick-add and clears draft text.</summary>
     internal void CancelAddCard()
     {
+        Unfinished = null;
+        AddProblem = string.Empty;
         NewCardTitle = string.Empty;
         IsAddingCard = false;
     }

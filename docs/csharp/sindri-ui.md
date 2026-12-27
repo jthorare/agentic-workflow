@@ -575,7 +575,8 @@ U3'.
   and `system/<dependency>` go to Context, Agents and System; `item/`, `decision/`, `service/` and
   `job/` open their sheet over the page shown; `needs-you/<row>` (the row's item, decision, service or job) opens that row's sheet;
   `workflow-run/<run id>` opens that run's page on Workflows (a workflow's note and failed-run rows open it; a question row opens its run too, which shows the whole question with one button per choice, and the inbox card has the same button);
-  `home/needs-you` is Home. `ShellViewModel.Navigate` routes them and the
+  `card/<board id>/<card id>` opens the board on that card and gives its terminal the keys (a waiting banner's click; a removed card or an archived board shows "That card is no longer on a board.");
+  `home/needs-you` is Home. A link given to the first launch is followed once the window shows. `ShellViewModel.Navigate` routes them and the
   sheet and its subject live in `ShellViewModel.Sheet.cs`.
 
 ## Lane anchors (U3', U8, U9 and U11a)

@@ -78,6 +78,61 @@ public sealed class AgentTimerResumeCardTests : IDisposable
         Assert.False(links.WasLocked);
     }
 
+    [Fact]
+    public async Task A_timer_that_wakes_a_step_waits_while_the_card_is_taken_and_starts_nothing()
+    {
+        var slice = new SliceHarness();
+        _ = await slice.HoldLease();
+        var workflows = new InMemoryWorkflowStore(slice.Clock);
+        var runs = new InMemoryWorkflowRunStore(slice.Clock);
+        var id = WorkflowId.From("WF-00000000000000000000000000000001");
+        var slug = WorkflowSlug.From("timer-test");
+        var agent = new GraphNode(NodeId.From("agent"), "run_agent", Title: null, new JsonObject { ["repo"] = "web", ["prompt"] = "Watch CI" }, OnFailure: null);
+        var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, agent.Id)]);
+        _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
+        var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);
+        _ = (await runs.Insert(new WorkflowRun(runId, id, Revision: 1, """{"kind":"manual","payload":{"cardId":"crd_one"}}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;
+        using var database = new LedgerDatabase(new SindriSettings(_home.Path, Path.Combine(_home.Path, "profile.yaml")), slice.Clock);
+        var timers = new SqliteWorkflowTimers(database, slice.Clock);
+        var first = NodeRunAddress.Of(runId, agent.Id).Launch();
+        var timer = (await timers.Add(new WorkflowTimer { Id = WorkflowTimerId.From("tmr_1"), Run = runId, Node = agent.Id, ItemIndex = 0, Key = "k", Note = "check CI", FireAt = slice.Clock.GetUtcNow(), State = WorkflowTimer.Fired, Launch = first, ArmedBy = "owner" }, Token)).Value;
+        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web")], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
+        var launcher = new FakeLauncher();
+        var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
+        var gate = new Gate();
+        var links = new Links(gate);
+        var ended = new Ended(first);
+        var launching = new AgentNodeLaunching(
+            new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
+            new GraphResourceEnsurer(provisioner: null, workflows),
+            new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")),
+            new AgentLaunchStart(
+                new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder, new Taken()),
+                recorder, new FakeRunDiff(), new AgentLaunchEnded(ended, new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
+            launcher: launcher,
+            cards: links);
+        var activities = new AgentTimerActivities(timers, runs, launching, null!, ended, null!, gate);
+
+        var resumed = await new ActivityEnvironment().RunAsync(() => activities.ResumeAsync(new AgentNodeRef(runId, agent.Id, ItemIndex: 0), timer.Id.Value, first.Value));
+
+        Assert.Equal(CardWaits.Turn, resumed.Launched.Launched.WaitText);
+        Assert.Empty(launcher.Requests);
+        Assert.Equal(WorkflowTimer.Fired, (await timers.Get(timer.Id, Token)).Value!.State);
+    }
+
+    // the card is taken: only the claim that does not take the card's lock is answered
+    private sealed class Taken : ICardStepSeat
+    {
+        public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<string?>> ClaimHeld(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Success<string?>(CardWaits.Turn));
+
+        public void Release(LaunchId step)
+        {
+        }
+    }
+
     private sealed class Gate : ICardAutomationGate
     {
         public bool Held { get; private set; }
