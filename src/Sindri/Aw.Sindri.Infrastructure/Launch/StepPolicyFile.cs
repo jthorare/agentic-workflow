@@ -57,11 +57,17 @@ internal static class StepPolicyFile
     }
 
     private static ClaudeSettingsDocument Document(ClaudePermissions permissions, StepPolicy policy, SandboxPolicyOverlay? sandbox) => sandbox is null
-        ? new ClaudeSettingsDocument(permissions, TurnHooks(policy.TurnMarkers))
-        : new ClaudeSettingsDocument(SandboxPolicyFiles.Merge(permissions, policy.Mode, sandbox), TurnHooks(policy.TurnMarkers))
+        ? new ClaudeSettingsDocument(permissions, HooksOf(policy))
+        : new ClaudeSettingsDocument(SandboxPolicyFiles.Merge(permissions, policy.Mode, sandbox), HooksOf(policy))
         {
             Sandbox = new ClaudeSandbox(sandbox.InnerSandboxOn),
         };
+
+    private static ClaudeHooks HooksOf(StepPolicy policy) =>
+        policy.ResumeHook ? TurnHooks(policy.TurnMarkers) with { SessionStart = ResumedThenStarted } : TurnHooks(policy.TurnMarkers);
+
+    // why: the start mark too, for nothing is typed into a resumed agent before it reports
+    private static ClaudeHookGroup[] ResumedThenStarted => [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }, .. StartOnly];
 
     // The Step's session tells Sindri when its turn ends and starts through marker files (TurnHookCommands); Claude Code runs them as settings hooks.
     // StopFailure, which runs instead of Stop when an API error ends the turn, touches .turn-failed.
@@ -145,11 +151,10 @@ internal static class StepPolicyFile
     {
         OwnerOnly.EnsureDirectory(directory);
         var path = PathFor(directory, launch);
-        var hooks = TurnHooks(markers: false) with { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }, .. StartOnly] };
+        var hooks = TurnHooks(markers: false) with { SessionStart = ResumedThenStarted };
         OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
         return path;
     }
-
 
     /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
     internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));

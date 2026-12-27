@@ -33681,10 +33681,19 @@ Aw.Sindri.Core.Forge.PullEnding.<Clone>$() -> Aw.Sindri.Core.Forge.PullEnding!
 Aw.Sindri.Core.Forge.PullEnding.Deconstruct(out Aw.Sindri.Core.Forge.PullState State, out System.DateTimeOffset? At) -> void
 Aw.Sindri.Core.Forge.IPullRequests.Ending(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullEnding!>!>
 Aw.Sindri.Core.Sessions.ITranscripts.Missing(Aw.Sindri.Core.Launch.AgentEntry! agent, Aw.Sindri.Core.Ids.SessionId session) -> bool
-Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.get -> Aw.Sindri.Core.Launch.NodeRunAddress?
-Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.get -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.ByPerson.init -> void
+Aw.Sindri.Core.Launches.IStepResumes
+Aw.Sindri.Core.Launches.IStepResumes.Rebuild(Aw.Sindri.Core.Launches.LaunchRow! step, Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Ids.SessionId session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.LaunchRequest!>!>
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.get -> bool
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.ByPerson.init -> void
+Aw.Sindri.Core.Launch.StepPolicy.ResumeHook.get -> bool
+Aw.Sindri.Core.Launch.StepPolicy.ResumeHook.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.ByPerson.init -> void
 Aw.Sindri.Core.Launches.ResumeChain
 static Aw.Sindri.Core.Launches.ResumeChain.RepoOfFolder(string? folder, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? repos) -> string?
+static Aw.Sindri.Core.Launches.ResumeChain.Origin(Aw.Sindri.Core.Launches.LaunchRow! ended, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Known)
 static Aw.Sindri.Core.Launches.ResumeChain.StepRow(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Whole)
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.get -> bool
 Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.init -> void
@@ -33788,11 +33797,18 @@ static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> 
 static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.KeepsStepTime.get -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.KeepsStepTime.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.KeepsStepTime.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.KeepsStepTime.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.ForMessage.get -> bool
+Aw.Sindri.Core.Events.ItemOpenRequested.ForMessage.init -> void
 Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.WorkflowBusy = "workflow-busy" -> string!
+static Aw.Sindri.Core.Launches.ResumeChain.OfAStep(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> bool
 Aw.Sindri.Core.Launch.SessionMarks
 const Aw.Sindri.Core.Launch.SessionMarks.ClaudeSession = "CLAUDECODE" -> string!
 const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> string!

@@ -22,4 +22,8 @@ public sealed record ArgvInputs(
     SessionId? SessionId = null,
     string? McpConfigPath = null,
     StepArgs? Step = null,
-    string? PolicyFilePath = null);
+    string? PolicyFilePath = null)
+{
+    /// <summary>A person sits at the session: a Step's forms apply without a first line.</summary>
+    public bool ByPerson { get; init; }
+}
