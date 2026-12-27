@@ -2,6 +2,7 @@ using Aw.Kernel.Events;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -16,7 +17,13 @@ internal static class BoardRunOutcomeRules
     /// <summary>The idempotency key of the recorded stop of a chain: one per version of the card.</summary>
     /// <param name="card">The card as it entered the column.</param>
     /// <returns>The key.</returns>
-    internal static string Key(BoardCardRow card) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.binding.settled:{card.Id.Value}:v{card.Version}");
+    internal static string Key(BoardCardRow card) => Key(card.Id, card.Version);
+
+    /// <summary>The same key from a card's id and version.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="version">Its version.</param>
+    /// <returns>The key.</returns>
+    internal static string Key(BoardCardId card, long version) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"board.binding.settled:{card.Value}:v{version}");
 
     /// <summary>Decides whether the card moves. What a person did to the card, its board or the binding since the run started wins.</summary>
     /// <param name="trigger">What the binding wrote at the start.</param>
