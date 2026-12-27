@@ -780,3 +780,8 @@ Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.DeliveredSince(Aw.Sindri.Core.Ids.BoardCardId card, string! keyPrefix, System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.init -> void

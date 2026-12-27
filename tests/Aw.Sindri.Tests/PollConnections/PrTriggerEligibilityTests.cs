@@ -44,6 +44,11 @@ public sealed class PrTriggerEligibilityTests
             fields["conclusion"] = "red";
         }
 
+        if (kind == "github.pr.comment")
+        {
+            fields["commenter"] = "jthorare";
+        }
+
         var polled = new PolledEvent("github:27569", new EventKind(kind), DateTimeOffset.UnixEpoch, fields);
         Assert.True(TriggerMatch.Wants(filter, connection, polled));
 
@@ -67,11 +72,27 @@ public sealed class PrTriggerEligibilityTests
         {
             ["repo"] = "jthorare/agentic-workflow",
             ["author"] = "jthorare",
+            ["commenter"] = "jthorare",
             ["prState"] = state,
         };
         var polled = new PolledEvent("github:27571", new EventKind("github.pr.comment"), DateTimeOffset.UnixEpoch, fields);
 
         Assert.Equal(wanted, TriggerMatch.Wants(Filter("event-pr-review-comment", "comment"), ConnectionSamples.Name("github", "personal"), polled));
+    }
+
+    // the repo is public: a stranger's comment on the owner's pull request must not reach an agent
+    [Fact]
+    public void A_strangers_comment_starts_no_run()
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["repo"] = "jthorare/agentic-workflow",
+            ["author"] = "jthorare",
+            ["commenter"] = "other-author",
+        };
+        var polled = new PolledEvent("github:27572", new EventKind("github.pr.comment"), DateTimeOffset.UnixEpoch, fields);
+
+        Assert.False(TriggerMatch.Wants(Filter("event-pr-review-comment", "comment"), ConnectionSamples.Name("github", "personal"), polled));
     }
 
     // The event comes from the real poller, so the filter can't ask for a word it never sends (#5974).
@@ -99,14 +120,15 @@ public sealed class PrTriggerEligibilityTests
     [Theory]
     [InlineData("event-pr-ci-failed", "checks")]
     [InlineData("event-pr-conflict", "conflict")]
-    public void A_pull_request_event_reaches_the_fix_step_only_through_the_cards_agent(string slug, string trigger)
+    [InlineData("event-pr-review-comment", "comment", "address")]
+    public void A_pull_request_event_reaches_the_fix_step_only_through_the_cards_agent(string slug, string trigger, string step = "fix")
     {
         var ops = GraphOpJson.Parse(Ops(slug)).Value;
 
         var added = Assert.Single(ops.OfType<AddNodeOp>());
         Assert.Equal(BoardCardWakeBlock.TypeName, added.Type);
-        Assert.Contains(new DisconnectOp(NodeId.From(trigger), NodeId.From("fix")), ops);
+        Assert.Contains(new DisconnectOp(NodeId.From(trigger), NodeId.From(step)), ops);
         Assert.Contains(new ConnectOp(NodeId.From(trigger), added.Id), ops);
-        Assert.Contains(new ConnectOp(added.Id, NodeId.From("fix"), BoardCardWakeBlock.Name(BoardWakeBranch.Start)), ops);
+        Assert.Contains(new ConnectOp(added.Id, NodeId.From(step), BoardCardWakeBlock.Name(BoardWakeBranch.Start)), ops);
     }
 }

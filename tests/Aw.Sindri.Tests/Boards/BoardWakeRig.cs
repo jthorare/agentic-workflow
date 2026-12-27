@@ -30,6 +30,8 @@ internal sealed class BoardWakeRig : IDisposable
     private static readonly WorkflowSlug _stageSlug = WorkflowSlug.From("stage-in-review");
     private static readonly WorkflowId _conflicts = WorkflowId.From("WF-00000000000000000000000000000004");
     private static readonly WorkflowSlug _conflictSlug = WorkflowSlug.From("event-pr-conflict");
+    private static readonly WorkflowId _comments = WorkflowId.From("WF-00000000000000000000000000000005");
+    private static readonly WorkflowSlug _commentSlug = WorkflowSlug.From("event-pr-review-comment");
     private static readonly NodeId _wake = NodeId.From("wake");
 
     private BoardBaseChecks? _base;
@@ -56,6 +58,7 @@ internal sealed class BoardWakeRig : IDisposable
         var rig = new BoardWakeRig(await CardGateRig.Start());
         await rig.Workflow(_events, _eventSlug, Node("checks", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
         await rig.Workflow(_conflicts, _conflictSlug, Node("conflict", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
+        await rig.Workflow(_comments, _commentSlug, Node("comment", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("address", "address-review"));
         await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("review", "review"), Skill("diagnose", "root-cause"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
         return rig;
     }
@@ -99,6 +102,17 @@ internal sealed class BoardWakeRig : IDisposable
         Run(_conflicts, _conflictSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["headSha"] = Sha, ["kind"] = "connection_event", ["event"] = "github.pr.conflict" });
 
     internal ValueTask<Result<BoardWoken>> WakeConflict(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token);
+
+    /// <summary>A running run a comment on the pull request started.</summary>
+    internal Task<WorkflowRunId> CommentRun() =>
+        Run(_comments, _commentSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });
+
+    /// <summary>What the wake node of a comment run decides; the comment's own run when none is given.</summary>
+    internal async ValueTask<Result<BoardWoken>> Comment(WorkflowRunId? run = null, string delivery = "d1")
+    {
+        var asking = run ?? await CommentRun();
+        return await Waker().Wake(new BoardWakeAsk(asking, _wake, Pr, string.Empty) { Comment = true, CommentKey = "comment:" + delivery }, Token);
+    }
 
     /// <summary>The pull request is open, red and does not merge.</summary>
     internal void RedAndConflicting()

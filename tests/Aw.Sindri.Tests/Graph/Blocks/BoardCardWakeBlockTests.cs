@@ -50,6 +50,47 @@ public sealed class BoardCardWakeBlockTests
         Assert.True(Assert.Single(_port.Asked).Conflict);
     }
 
+    private static JsonObject CommentConfig(string body = "please rename this") => new()
+    {
+        ["pr"] = "acme/api#42",
+        ["headSha"] = string.Empty,
+        ["event"] = "comment",
+        ["eventKey"] = "comment:github:123",
+        ["body"] = body,
+    };
+
+    // a conversation comment carries no head commit
+    [Fact]
+    public async Task A_comment_asks_without_a_head_commit_and_with_its_own_key()
+    {
+        _ = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(CommentConfig()), Token);
+
+        var asked = Assert.Single(_port.Asked);
+        Assert.Equal((true, "comment:github:123"), (asked.Comment, asked.EventKey));
+    }
+
+    [Fact]
+    public async Task A_comment_that_an_agent_wrote_wakes_nobody()
+    {
+        var done = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(CommentConfig("Done. <!-- sindri-agent -->")), Token);
+
+        Assert.Equal(["skip"], done.Value.Taken, StringComparer.Ordinal);
+        Assert.Empty(_port.Asked);
+    }
+
+    [Fact]
+    public void A_comment_needs_its_key_and_no_head_commit()
+    {
+        var block = new BoardCardWakeBlock(_port);
+        var config = CommentConfig("{{comment.body}}");
+        config["eventKey"] = "comment:{{comment.deliveryId}}";
+        _ = config.Remove("headSha");
+
+        Assert.Empty(block.CheckConfig(config));
+        _ = config.Remove("eventKey");
+        Assert.Equal(["eventKey"], block.CheckConfig(config).Select(static p => p.Field), StringComparer.Ordinal);
+    }
+
     [Fact]
     public async Task A_pull_request_without_a_card_succeeds_by_skip()
     {

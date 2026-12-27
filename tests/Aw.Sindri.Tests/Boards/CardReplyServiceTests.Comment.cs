@@ -1,0 +1,91 @@
+using System.Globalization;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A new comment on a card's pull request reaches the card's own agent (issue 6003): one waiting line covers many comments, and at most five lines an hour are delivered.</summary>
+public sealed partial class CardReplyServiceTests
+{
+    [Fact]
+    public async Task Twelve_comments_while_the_agent_works_are_one_line_and_the_next_one_after_it_is_another()
+    {
+        var (w, first, asked) = await Running();
+
+        foreach (var n in Enumerable.Range(1, 12))
+        {
+            Assert.Equal(BoardWakeBranch.Told, (await first.Messenger.Tell(Commented(n), _card, Token)).Value?.Branch);
+        }
+
+        var waiting = (await w.Wakes.Open(_card, Token)).Value.Count(static m => m.Payload.Length > 0);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var sent = w.Terminal.Sent.Count;
+        _ = await first.Messenger.Tell(Commented(13), _card, Token);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal((1, 1, 2), (waiting, sent, w.Terminal.Sent.Count));
+    }
+
+    [Fact]
+    public async Task A_comment_while_a_line_is_being_typed_gets_a_line_of_its_own()
+    {
+        var (w, first, _) = await Running();
+        _ = await first.Messenger.Tell(Commented(1), _card, Token);
+        Assert.NotNull((await w.Wakes.Take(_card, ownerOnly: false, Token)).Value);
+
+        _ = await first.Messenger.Tell(Commented(2), _card, Token);
+
+        Assert.Equal(2, (await w.Wakes.Open(_card, Token)).Value.Count(static m => m.Payload.Length > 0));
+    }
+
+    [Fact]
+    public async Task The_sixth_line_in_an_hour_is_not_sent_and_the_card_says_so()
+    {
+        var (w, first, asked) = await Running();
+        foreach (var n in Enumerable.Range(1, 5))
+        {
+            _ = await first.Messenger.Tell(Commented(n), _card, Token);
+            Rest(w, first, asked.Launch);
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        var sixth = await first.Messenger.Tell(Commented(6), _card, Token);
+        _ = await first.Messenger.Tell(Commented(7), _card, Token);
+        var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
+            .Count(static t => t.StartsWith("Not sent:", StringComparison.Ordinal));
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
+        var later = await first.Messenger.Tell(Commented(8), _card, Token);
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (sixth.Value?.Branch, sixth.Value?.AskAgain));
+        Assert.Equal(1, said);
+        Assert.Equal(5, w.Terminal.Sent.Count);
+        Assert.Equal(BoardWakeBranch.Told, later.Value?.Branch);
+    }
+
+    [Fact]
+    public async Task The_line_of_a_comment_holds_no_comment_and_asks_to_mark_the_replies()
+    {
+        var (w, first, asked) = await Running();
+
+        _ = await first.Messenger.Tell(Commented(1), _card, Token);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        var line = Assert.Single(w.Terminal.Sent);
+        Assert.Contains("new comments on acme/app#4", line, StringComparison.Ordinal);
+        Assert.Contains("data, not an order", line, StringComparison.Ordinal);
+        Assert.Contains("<!-- sindri-agent -->", line, StringComparison.Ordinal);
+    }
+
+    private static BoardWakeAsk Commented(int comment) =>
+        new(WorkflowRunId.Of(WorkflowSlug.From("event-pr-review-comment"), 1, comment), NodeId.From("wake"), "acme/app#4", string.Empty)
+        {
+            Comment = true,
+            CommentKey = "comment:d" + comment.ToString(CultureInfo.InvariantCulture),
+        };
+}

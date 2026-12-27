@@ -100,6 +100,9 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             return written.IsError ? written.Error : Unit.Value;
         }, cancellationToken);
 
+    public ValueTask<Result<int>> DeliveredSince(BoardCardId card, string keyPrefix, DateTimeOffset since, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success(0));
+
     public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, Since, default, (session, ct) => ByRequest(session, request, ct), cancellationToken);
 
