@@ -15,6 +15,9 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     /// <summary>The tip of the base branch of a conflict, so a conflict with a newer base is told again.</summary>
     public string? BaseSha { get; init; }
 
+    /// <summary>True when the forge just said that <see cref="HeadSha"/> is the pull request's head, so a line about another head is old.</summary>
+    public bool HeadSeen { get; init; }
+
     /// <summary>One message per card and key.</summary>
     public string EventKey => Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
 }

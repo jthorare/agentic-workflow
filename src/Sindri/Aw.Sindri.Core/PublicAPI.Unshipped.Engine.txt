@@ -771,6 +771,8 @@ Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.BaseSha.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Conflict.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.EventKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.HeadSeen.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.EventKeyField = "eventKey" -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardWoken.EventKey.init -> void

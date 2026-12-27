@@ -61,7 +61,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null);
         }
 
-        var now = ask.Conflict ? ask with { BaseSha = read.Value.BaseSha } : ask;
+        var now = ask with { BaseSha = ask.Conflict ? read.Value.BaseSha : ask.BaseSha, HeadSeen = true };
         var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
         if (!MovedOn(ask, read.Value))
         {
