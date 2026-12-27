@@ -13,7 +13,9 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+/// <param name="trust">The agent CLI's trust list, which a removed worktree leaves; null leaves it alone.</param>
+/// <param name="git">The git executable that runs the 'worktree add' (a path or a name on PATH).</param>
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git = "git") : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -49,7 +51,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
         string[] add = plan.BranchExists
             ? ["worktree", "add", "--quiet", request.Path, request.Branch]
             : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
-        var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
+        var made = await GitProcess.RunUnbounded(git, request.RepoRoot, add, cancellationToken).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
         if (made.Exit == 0)
         {
             _repos[Normal(request.Path)] = request.RepoRoot;
