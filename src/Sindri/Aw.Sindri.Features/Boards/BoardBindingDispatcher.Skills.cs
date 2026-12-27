@@ -22,6 +22,10 @@ internal sealed partial class BoardBindingDispatcher
         [SindriErrors.WakeSkillValue.Code] = "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.",
     };
 
+    // why: a move Sindri made itself sends the column's skill and starts no workflow
+    private static IReadOnlyList<BoardBindingRow> Rules(BoardBindingTransition transition, IReadOnlyList<BoardBindingRow> bindings) =>
+        transition.SkillsOnly ? [.. bindings.Where(static b => b.Skills is not null)] : bindings;
+
     private async ValueTask<Result<List<SkillPlan>>> PlanSkills(
         IEnumerable<BoardBindingRow> bindings, PlanContext context, List<BoardBindingDispatchEntry> skipped, CancellationToken ct)
     {
