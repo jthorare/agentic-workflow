@@ -12,14 +12,27 @@ namespace Aw.Sindri.Ui.Views;
 /// means the app acted on it.
 /// </summary>
 /// <param name="instance">The claimed instance.</param>
-internal sealed class InstanceListener(ISingleInstance instance)
+/// <param name="launched">The command line this launch was started with: its link, if it has one, is followed once the window shows.</param>
+internal sealed class InstanceListener(ISingleInstance instance, IReadOnlyList<string>? launched = null)
 {
     // The UI dispatcher, taken where the listener is built (on the UI thread). Listen resumes on pool threads, and the static
     // Dispatcher.UIThread read from one binds an unbound dispatcher to it (the headless tests reset it for every test).
     private readonly Dispatcher _ui = Dispatcher.UIThread;
     private readonly Lock _gate = new();
     private Action<string>? _receive;
-    private string? _kept;
+    private string? _kept = LinkOf(launched);
+
+    private static string? LinkOf(IReadOnlyList<string>? args)
+    {
+        const string scheme = "sindri://";
+        if (args is not [var only])
+        {
+            return null;
+        }
+
+        var link = only.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ? only[scheme.Length..] : only;
+        return DeepLink.TryParse(link, out _) ? link : null;
+    }
 
     /// <summary>Reads the instance's messages until cancelled or the instance ends.</summary>
     /// <param name="cancellationToken">Stops listening.</param>
