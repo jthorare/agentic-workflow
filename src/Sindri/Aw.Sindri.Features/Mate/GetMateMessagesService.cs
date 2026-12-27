@@ -38,34 +38,36 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
 
         // why: a place belongs to one transcript file; in another one it would hide messages
         var continues = MateConversation.SameTranscript(request.Conversation, seat.Conversation);
-        var after = continues ? request.After : null;
-        var session = seat.Session.Ref.Id.Value;
-        MateTranscript part;
-        if (request.Before is { } before)
+        var read = await Part(request, seat.Session.Ref.Id.Value, continues, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            // why: never the newest messages in place of older ones, so a place that can't be used is refused
-            if (!continues)
-            {
-                return SindriErrors.MateConversationChanged.With("ask again without 'before'");
-            }
-
-            if (await transcript.ReadBefore(session, before, Most, cancellationToken).ConfigureAwait(false) is not { } older)
-            {
-                return SindriErrors.MatePlaceRefused.With("ask again without 'before'");
-            }
-
-            part = older;
-        }
-        else
-        {
-            part = await transcript.Read(session, after, Most, cancellationToken).ConfigureAwait(false) ?? new MateTranscript([], Earlier: false, More: false);
+            return read.Error;
         }
 
+        var part = read.Value;
         return new GetMateMessagesResponse(seat.Conversation, Doing(seat.Session.State),
             [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)], part.Earlier, part.More, continues)
         {
             Before = part.Before,
         };
+    }
+
+    // why: never the newest messages in place of older ones, so a place that can't be used is refused
+    private async ValueTask<Result<MateTranscript>> Part(GetMateMessagesRequest request, string session, bool continues, CancellationToken cancellationToken)
+    {
+        if (request.Before is not { } before)
+        {
+            return await transcript.Read(session, continues ? request.After : null, Most, cancellationToken).ConfigureAwait(false) ?? new MateTranscript([], Earlier: false, More: false);
+        }
+
+        if (!continues)
+        {
+            return SindriErrors.MateConversationChanged.With("ask again without 'before'");
+        }
+
+        return await transcript.ReadBefore(session, before, Most, cancellationToken).ConfigureAwait(false) is { } older
+            ? older
+            : SindriErrors.MatePlaceRefused.With("ask again without 'before'");
     }
 
     // why: a question stands at the end, so a longer text loses its start

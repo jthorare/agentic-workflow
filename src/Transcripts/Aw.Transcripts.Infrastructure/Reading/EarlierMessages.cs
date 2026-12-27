@@ -69,7 +69,7 @@ internal static class EarlierMessages
     // why: one line fills the whole window (a huge tool result): step over it, or the same place would be asked for ever
     private static async ValueTask<SessionMessages> Over(Stream stream, long end, int block, CancellationToken cancellationToken)
     {
-        byte[] piece = new byte[block];
+        var piece = new byte[block];
         var start = 0L;
         while (end > 0)
         {
