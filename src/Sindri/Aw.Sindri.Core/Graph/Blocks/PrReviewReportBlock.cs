@@ -152,7 +152,7 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         var rank = severity switch { "blocking" => 0, "suggestion" => 2, _ => 1 };
         var named = ConfigValues.Text(found["path"]);
         var path = named is not null && shown.Contains(named) ? named : null;   // why: a path the model was not shown is no place to draw or post a finding
-        var at = found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : (int?)null;
+        var at = LineOf(found);
         var node = new JsonObject
         {
             ["path"] = path,
@@ -160,11 +160,9 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
             ["severity"] = rank switch { 0 => "blocking", 2 => "suggestion", _ => "issue" },
             ["text"] = Short(text, MaxTextCharacters),
         };
-        if (path is null && named is { Length: > 0 })
+        if (path is null)
         {
-            // for a person to read only, under other names: whoever places a finding reads 'path' and 'line'
-            node["namedPath"] = Short(named, MaxPathCharacters);
-            node["namedLine"] = at;
+            SayNamed(node, named, at);
         }
 
         if (found["comment"] is JsonValue said && said.TryGetValue<string>(out var comment) && !string.IsNullOrWhiteSpace(comment))
@@ -173,6 +171,18 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         }
 
         return (rank, node);
+    }
+
+    private static int? LineOf(JsonObject found) => found["line"] is JsonValue value && value.TryGetValue<int>(out var line) ? line : null;
+
+    // for a person to read only, under other names: whoever places a finding reads 'path' and 'line'
+    private void SayNamed(JsonObject node, string? named, int? at)
+    {
+        if (named is { Length: > 0 })
+        {
+            node["namedPath"] = Short(named, MaxPathCharacters);
+            node["namedLine"] = at;
+        }
     }
 
     // why: redacted before it is cut, so a cut never leaves half a secret
