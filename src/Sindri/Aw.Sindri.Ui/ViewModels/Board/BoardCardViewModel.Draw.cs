@@ -285,7 +285,7 @@ internal sealed partial class BoardCardViewModel
             chips.Add(new BoardChip(review, pr.Review switch { "approved" => BoardTone.Ok, "waiting" or "changes_requested" => BoardTone.Waiting, _ => BoardTone.Neutral }));
         }
 
-        chips.Add(new BoardChip(Labels.BoardCi(pr.Ci, pr.NotRun), pr.Ci switch { "pass" => BoardTone.Ok, "fail" => BoardTone.Error, "running" => BoardTone.Running, _ => BoardTone.Neutral }));
+        chips.Add(new BoardChip(Labels.BoardCi(pr.Ci, BoardText.Clean(pr.NotRun)), pr.Ci switch { "pass" => BoardTone.Ok, "fail" => BoardTone.Error, "running" => BoardTone.Running, _ => BoardTone.Neutral }));
         if (pr.Conflict == true && !string.Equals(Bucket?.Key, "conflicts_idle", StringComparison.Ordinal))
         {
             chips.Add(new BoardChip(Labels.BoardBucketConflicts, BoardTone.Error, StateGlyph.Warning));

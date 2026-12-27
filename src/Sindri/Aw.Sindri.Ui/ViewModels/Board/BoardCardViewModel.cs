@@ -146,7 +146,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool HasPrReview => PrReviewLabel.Length > 0;
 
     /// <summary>Plain-word CI status for the PR popover and detail drawer.</summary>
-    public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci, _pr.NotRun);
+    public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci, BoardText.Clean(_pr.NotRun));
 
     /// <summary>True when the CI word draws in green: never for a failing or cancelled one; a done card draws a failing one without a color.</summary>
     public bool IsPrCiOk => !IsPrBroken && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal) && !string.Equals(_pr?.Ci, "cancelled", StringComparison.Ordinal);

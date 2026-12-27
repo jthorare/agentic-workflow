@@ -73,7 +73,7 @@ internal sealed partial class BoardsViewModel
     [
         .. BoardBucket.Of(pr.Radar) is { } bucket ? (PhoneChip[])[new(bucket.Label, BucketTone(bucket.Tone))] : [],
         .. Plain(Some(pr.Pr, pr.Draft ? "draft" : null)),
-        .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new(string.Equals(pr.Ci, "cancelled", StringComparison.Ordinal) ? Labels.CheckNotRun(pr.NotRun) : "checks " + pr.Ci, CiTone(pr.Ci))],
+        .. string.IsNullOrEmpty(pr.Ci) || string.Equals(pr.Ci, "none", StringComparison.Ordinal) ? [] : (PhoneChip[])[new(string.Equals(pr.Ci, "cancelled", StringComparison.Ordinal) ? Labels.CheckNotRun(BoardText.Clean(pr.NotRun)) : "checks " + pr.Ci, CiTone(pr.Ci))],
         .. Labels.BoardReview(pr.Review) is { Length: > 0 } review ? (PhoneChip[])[new(review, ReviewTone(pr.Review))] : [],
         .. pr.Conflict is true ? (PhoneChip[])[new("conflict", PhoneTone.Error)] : [],
     ];

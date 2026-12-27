@@ -20,7 +20,6 @@ public sealed class ReviewsNotRunTests
     [Theory]
     [InlineData("Bash tests", "Bash tests didn't run")]
     [InlineData(null, "A check didn't run")]
-    [InlineData("Bash\u202e tests\u001b", "Bash tests didn't run")]
-    public void The_words_name_the_check_without_control_or_direction_characters(string? served, string words) =>
+    public void The_words_name_the_check(string? served, string words) =>
         Assert.Equal(words, Labels.BoardCi("cancelled", served));
 }

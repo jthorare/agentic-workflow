@@ -309,7 +309,7 @@ public sealed class BoardCardViewModelTests
     [Fact]
     public void A_cancelled_check_is_named_and_the_card_is_not_red()
     {
-        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(44, "Fix CI", ci: "cancelled") with { NotRun = "Bash tests" }), Ports);
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(44, "Fix CI", ci: "cancelled") with { NotRun = "Bash\u202e tests\u001b" }), Ports);
 
         Assert.Equal(("Bash tests didn't run \u00b7 #44", "Bash tests didn't run", false, false, false), (card.StatusLine, card.PrCiLabel, card.IsFailed, card.IsPrBroken, card.IsPrCiOk));
         var chip = Assert.Single(card.Chips, static c => c.Text.Contains("didn't run", StringComparison.Ordinal));
