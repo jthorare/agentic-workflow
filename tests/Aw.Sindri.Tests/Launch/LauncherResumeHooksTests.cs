@@ -38,17 +38,26 @@ public sealed class LauncherResumeHooksTests : IDisposable
         Assert.Equal("resume", hooks.GetProperty("SessionStart")[0].GetProperty("matcher").GetString());
         Assert.True(hooks.TryGetProperty("Stop", out _));
         Assert.True(files.ReportsTurnEnds(A.FirstLaunchId));
+        var onAnyStart = hooks.GetProperty("SessionStart").EnumerateArray().Where(static g => !g.TryGetProperty("matcher", out _)).ToList();
+        Assert.Contains(".started", Assert.Single(onAnyStart).GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
     }
 
+    // why: the one hook lets Sindri hear that the session started; it reports no turns
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public async Task A_session_a_person_opens_fresh_gets_no_hooks()
+    public async Task A_session_a_person_opens_fresh_gets_only_the_start_hook()
     {
         var (launcher, files) = Start();
 
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(A.LaunchRequest().InDirectory(_home.Path).Build(), Token));
 
-        Assert.DoesNotContain("--settings", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
+        var argv = Assert.Single(_host.Started).Argv.ToList();
+        var settings = argv.IndexOf("--settings");
+        Assert.True(settings >= 0);
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(argv[settings + 1], Token));
+        var hooks = Assert.Single(document.RootElement.GetProperty("hooks").EnumerateObject().ToList());
+        Assert.Equal("SessionStart", hooks.Name);
+        Assert.Contains(".started", hooks.Value[0].GetProperty("hooks")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
         Assert.False(files.ReportsTurnEnds(A.FirstLaunchId));
     }
 

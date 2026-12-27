@@ -223,6 +223,20 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
         Expect.Equal((0, true), (removed, File.Exists(kept)));
     }
 
+    // why: the second is an agent that already ran when this version was installed; it has no start mark
+    [Theory]
+    [InlineData(".started")]
+    [InlineData(".turn-ended")]
+    [InlineData(".prompted")]
+    [InlineData(".tool-running")]
+    public void Any_report_of_the_session_says_the_agent_started_also_after_a_restart(string report)
+    {
+        var before = Create().Started(A.FirstLaunchId);
+        _ = Seed(A.FirstLaunchId.Value + report, KnownInstants.Epoch);
+
+        Expect.Equal((false, true), (before, Create().Started(A.FirstLaunchId)));
+    }
+
     [Fact]
     public void The_secret_hash_directory_is_not_under_launches() => Expect.True(!Options.SecretsDirectory.StartsWith(Launches, StringComparison.Ordinal));
 }
