@@ -81,7 +81,7 @@ internal sealed partial class LinkKeeper
         if (running is null)
         {
             // A return or a changed network ends the wait: what failed before it says nothing about now.
-            if (!atOnce && await Pause(LinkRules.Backoff(_attempt), stop).ConfigureAwait(false))
+            if (!atOnce && await Pause(_lastTry == LinkFailure.SindriStarting ? LinkRules.StartingRetry : LinkRules.Backoff(_attempt), stop).ConfigureAwait(false))
             {
                 // why: what a try met before a return or a changed network says nothing about now; a person's ask changes nothing about it
                 (_attempt, _fresh) = (1, true);
