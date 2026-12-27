@@ -787,7 +787,7 @@ public sealed partial class CardReplyServiceTests
             var slice = World.Slice;
             var opening = new OpenRequests(slice.Clock);
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
-            var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
+            var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);

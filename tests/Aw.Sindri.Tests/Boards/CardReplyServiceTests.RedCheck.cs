@@ -1,7 +1,11 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -96,6 +100,67 @@ public sealed partial class CardReplyServiceTests
         Assert.True(woken.IsSuccess, woken.IsError ? woken.Error.Message : null);
         Assert.Null(woken.Value);
         Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_run_that_asks_with_no_agent_is_asked_again_and_the_ended_agent_then_gets_the_line_once()
+    {
+        var (w, first, asked) = await Running();
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
+        var run = await Asks(w, first);
+
+        var waiting = await first.Messenger.Tell(Check(), _card, Token);
+        first.Views.Runs.Clear();
+        _ = (await first.WorkflowRuns.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
+        var again = await first.Messenger.Tell(Check(run: 2), _card, Token);
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (waiting.Value?.Branch, waiting.Value?.AskAgain));
+        Assert.Equal(BoardWakeBranch.Told, again.Value?.Branch);
+        var requests = await Requests(w);
+        Assert.Equal([LaunchMode.Open, LaunchMode.Resume], requests.Select(static r => r.Mode));
+        first.Views.Launches.Add(Running(requests[^1]));
+        _ = w.Files.Reporting.Add(requests[^1].Launch);
+        Rest(w, first, requests[^1].Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Rest(w, first, requests[^1].Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Red], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_line_that_no_agent_will_take_is_dropped_when_the_workflow_starts_one()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        var run = await Asks(w, first);
+
+        var waiting = await first.Messenger.Tell(Check(), _card, Token);
+        first.Views.Runs.Clear();
+        _ = (await first.WorkflowRuns.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
+        var none = await first.Messenger.Tell(Check(run: 2), _card, Token);
+        Assert.True((await first.Messenger.Drop(Check(run: 2), _card, Token)).IsSuccess);
+
+        Assert.Equal(BoardWakeBranch.Skip, waiting.Value?.Branch);
+        Assert.Null(none.Value);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+    }
+
+    // a run of the card that waits at a step which asks the owner
+    private static async Task<WorkflowRunId> Asks(World w, Never first)
+    {
+        var id = WorkflowRunId.From("nightly@3:12");
+        var node = NodeId.From("signoff");
+        var trigger = """{"kind":"board_binding","payload":{"cardId":"crd-1"}}""";
+        var run = new WorkflowRun(id, WorkflowId.From("WF-00000000000000000000000000000001"), 3, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null);
+        _ = (await first.WorkflowRuns.Insert(run, Token)).Value;
+        _ = (await first.WorkflowRuns.RecordNodeRun(new NodeRun(id, node, 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+        var question = new WorkflowQuestionPayload(id, node, "Approve the design?", ["approve-build", "hold"], "hold", TimeoutAt: null, "service:workflow");
+        _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.WorkflowQuestion, question, QuestionAsks.Key(EventTypes.WorkflowQuestion, id, node)), w.Slice.Held.Current!, Token)).Value;
+        first.Views.Runs.Add(new WorkflowRunRow(id, run.WorkflowId, 3, trigger, "running", Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: node, ItemId: null, Sequence: 1));
+        return id;
     }
 
     private static BoardWakeAsk Check(int run = 1) =>

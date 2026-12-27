@@ -45,12 +45,29 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
 
         using var entered = callers.EnterService("workflow");
         var told = await agents.Tell(detail, Message(ask, card), cancellationToken).ConfigureAwait(false);
-        if (!told.IsError)
+        return told.IsError ? Refused(told.Error, card) : Taken(told.Value, card);
+    }
+
+    // why: a kept line that waits for no agent may never be typed (a run that asks the owner can end with no agent), so it is not "told" and the run asks again
+    private static Result<BoardWoken?> Taken(CardAgentTold told, BoardCardId card) => told.Launch is null
+        ? new BoardWoken(BoardWakeBranch.Skip, card, "no agent of the card takes a line yet; the message is kept") { AskAgain = true }
+        : new BoardWoken(BoardWakeBranch.Told, card, told.Resumed ? "the card's agent goes on and gets the message" : "the card's agent gets the message");
+
+    /// <summary>Takes back a line that waits for no agent, before the workflow starts one.</summary>
+    /// <param name="ask">The pull request and the run that asks.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the read and the write.</param>
+    /// <returns>Success.</returns>
+    internal async ValueTask<Result<Unit>> Drop(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var found = await wakes.Find(Message(ask, card).Request, cancellationToken).ConfigureAwait(false);
+        if (found.IsError || found.Value is not { State: CardWakeState.Waiting } kept)
         {
-            return new BoardWoken(BoardWakeBranch.Told, card, told.Value.Resumed ? "the card's agent goes on and gets the message" : "the card's agent gets the message");
+            return found.IsError ? found.Error : Unit.Value;
         }
 
-        return Refused(told.Error, card);
+        var cancelled = await wakes.Cancel(kept.Request, cancellationToken).ConfigureAwait(false);
+        return cancelled.IsError ? cancelled.Error : Unit.Value;
     }
 
     // what a message that was not taken means for the run

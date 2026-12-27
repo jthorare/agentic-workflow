@@ -39,7 +39,7 @@ The line goes to the run's own agent while it is live. Only when no run's agent 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.
 
 - A run of the card is at a `review` or `root-cause` step. That agent only reads the code, so the step does not tell it to push.
-- A run of the card is between two agents.
+- A run of the card is between two agents, or it waits for your answer and no agent runs. The line is kept.
 - The card's agent is not proven gone, or another session works on the card's item. The line is kept.
 - The card's agent runs and takes no line now. The line is kept.
 - Another open run started from an event of the same pull request.

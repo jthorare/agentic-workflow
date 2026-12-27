@@ -185,7 +185,7 @@ internal sealed class BoardWakeRig : IDisposable
 
             Messages.Add(message);
             var wake = new CardWake(message.Card, message.Request, message.Hash, message.Payload, CardWakeState.Waiting);
-            return ValueTask.FromResult<Result<CardAgentTold>>(new CardAgentTold(wake, Launch: null, Run: null, Node: null, Note: null));
+            return ValueTask.FromResult<Result<CardAgentTold>>(new CardAgentTold(wake, A.FirstLaunchId.Value, Run: null, Node: null, Note: null));
         }
 
         public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();

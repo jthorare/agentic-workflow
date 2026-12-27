@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -70,8 +71,20 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return told.Error;
         }
 
-        return told.Value ?? (read.Value.CardRun
+        if (told.Value is { } answer)
+        {
+            return answer;
+        }
+
+        return read.Value.CardRun
             ? new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card's run is between two agents and goes on by itself") { AskAgain = true }
-            : new BoardWoken(BoardWakeBranch.Start, card.Id, "no agent of the card is running"));
+            : await Start(ask, card.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a line kept while nobody could take it goes back first, so the new agent is not told a second time by a later one
+    private async ValueTask<Result<BoardWoken>> Start(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var dropped = await messenger.Drop(ask, card, cancellationToken).ConfigureAwait(false);
+        return dropped.IsError ? dropped.Error : new BoardWoken(BoardWakeBranch.Start, card, "no agent of the card is running");
     }
 }
