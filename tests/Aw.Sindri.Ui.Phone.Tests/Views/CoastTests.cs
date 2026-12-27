@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -25,7 +26,7 @@ public sealed class CoastTests
     [Fact]
     public Task A_finger_that_turned_round_is_followed_the_new_way() => Lifted(
         Moves([.. Enumerable.Repeat(-16d, 10), .. Enumerable.Repeat(16d, 8)]),
-        static (lifted, later, _) => Assert.True(later < lifted, $"lifted at {lifted}, rolled to {later}"));
+        static (lifted, later, _) => Assert.True(later < lifted, Told(lifted, later)));
 
     // a page that scrolls up and down only: what the finger does sideways has no say
     [Fact]
@@ -61,7 +62,9 @@ public sealed class CoastTests
         Assert.Equal(1, ended);
     }
 
-    private static void RollsOn(double lifted, double later, int ended) => Assert.True(later > lifted, $"lifted at {lifted}, rolled to {later}");
+    private static void RollsOn(double lifted, double later, int ended) => Assert.True(later > lifted, Told(lifted, later));
+
+    private static string Told(double lifted, double later) => string.Create(CultureInfo.InvariantCulture, $"lifted at {lifted}, rolled to {later}");
 
     // where the finger is after each step, down and sideways
     private static IReadOnlyList<Point> Moves(IEnumerable<double> down, IEnumerable<double>? across = null)
@@ -72,7 +75,7 @@ public sealed class CoastTests
         return [.. steps.Select((step, i) => at += new Point(sideways[i], step))];
     }
 
-    private static Task OnUi(Func<Task> test) => HeadlessUnitTestSession
+    private static Task<bool> OnUi(Func<Task> test) => HeadlessUnitTestSession
         .GetOrStartForAssembly(typeof(CoastTests).Assembly)
         .Dispatch(
             async () =>
@@ -83,7 +86,7 @@ public sealed class CoastTests
             TestContext.Current.CancellationToken);
 
     // the offset at the lift, the offset once the coast has moved it or ended, and how often the gesture ended
-    private static Task Lifted(IReadOnlyList<Point> moves, Action<double, double, int> check) => OnUi(async () =>
+    private static Task<bool> Lifted(IReadOnlyList<Point> moves, Action<double, double, int> check) => OnUi(async () =>
     {
         using var page = new CoastingPage();
         var lifted = page.Swipe(moves);
