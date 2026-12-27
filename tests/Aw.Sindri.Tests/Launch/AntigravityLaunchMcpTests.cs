@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Workflow.Effects;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -15,16 +16,21 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("aw-agy-mcp-").FullName;
     private readonly FakeSessionHost _host = new();
+    private TempGitRepo? _repo;
 
     private string Launched => Path.Combine(_dir, "home", "launch");
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose()
+    {
+        Directory.Delete(_dir, recursive: true);
+        _repo?.Dispose();
+    }
 
     private static string After(IReadOnlyList<string> argv, string flag) => argv[argv.ToList().IndexOf(flag) + 1];
 
     private Launcher Make(ISandboxLaunch? sandbox)
     {
-        var agent = AgentEntries.ClaudeCode with { McpForm = McpForm.AntigravityPlugin, Open = ["{bin}", "--prompt-interactive", "{seed}"] };
+        var agent = AgentEntries.Antigravity with { McpForm = McpForm.AntigravityPlugin, Open = ["{bin}", "--prompt-interactive", "{seed}"] };   // the built-in entry's template
         return new(new LauncherParts(new AgentCatalog([agent]), _ => _host, new FakeTerminalViewer(), new LauncherOptions(Path.Combine(_dir, "home")) { SindriHome = Path.Combine(_dir, "sindri") }, new FakeTimeProvider(KnownInstants.Epoch))
         {
             Sandbox = sandbox,
@@ -35,9 +41,14 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
 
     private async Task<(LaunchRequest Request, IReadOnlyList<string> Argv)> Launch(ISandboxLaunch? sandbox)
     {
-        var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("scoping", "agent"))).InDirectory(_dir).Build();
-        _ = await Make(sandbox).Launch(request, TestContext.Current.CancellationToken);
-        return (request, Assert.Single(_host.Started).Argv);
+        _repo = await TempGitRepo.Create();   // a card's open works in a worktree of its own
+        _ = await _repo.Git("config", "core.hooksPath", Path.Combine(_repo.Path, ".git", "hooks"));
+        var request = A.LaunchRequest().WithAgent(AgentEntries.Antigravity.Id).InDirectory(_repo.Path).Build();   // a card's open: no Step
+        var result = await Make(sandbox).Launch(request, TestContext.Current.CancellationToken);
+        Assert.True(result is StartedLaunch, result.ToString());
+        var argv = Assert.Single(_host.Started).Argv;
+        Assert.Contains(argv, a => string.Equals(a, "agy", StringComparison.Ordinal));
+        return (request, [.. argv.SkipWhile(a => !string.Equals(a, "agy", StringComparison.Ordinal))]);   // what follows Sindri's own wrapper
     }
 
     [Fact]
@@ -47,10 +58,9 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
 
         var folder = Path.Combine(Launched, "agy-" + request.Launch.Value);
         var plugin = Path.Combine(folder, ".agents", "plugins", "sindri-launch");
-        Assert.Equal(folder, After(argv, "--add-dir"));
-        Assert.Contains(argv, a => string.Equals(a, "--no-server", StringComparison.Ordinal));
-        Assert.Equal("""{"permissions":{"deny":["mcp(sindri/*)"]}}""", After(argv, "--settings"));
-        Assert.Equal("--prompt-interactive", argv[^2]);   // agy reads no flag after the prompt
+        // every flag before the prompt's own: agy reads none behind it, and the prompt stays right behind its flag
+        Assert.Equal(["agy", "--add-dir", folder, "--no-server", "--settings", """{"permissions":{"deny":["mcp(sindri/*)"]}}""", "--dangerously-skip-permissions", "--prompt-interactive"], argv.Take(argv.Count - 1), StringComparer.Ordinal);
+        Assert.StartsWith("Sindri item ", argv[^1], StringComparison.Ordinal);
         var server = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(plugin, "mcp_config.json"), TestContext.Current.CancellationToken))!["mcpServers"]!["sindri-launch"]!;
         Assert.Equal("http://127.0.0.1:7410/sindri/mcp", (string?)server["url"]);
         Assert.Equal(request.Launch.Value, (string?)server["headers"]!["X-Sindri-Launch"]);
@@ -70,14 +80,28 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
     [Fact]
     public void A_step_s_own_settings_keep_their_permissions_and_gain_the_denial()
     {
-        var argv = McpLaunchConfig.Join(["agy", "--settings", """{"permissions":{"allow":["mcp(sindri/*)"]}}""", "--print", "go"], ["--add-dir", "/l/agy", "--no-server"]);
+        var argv = McpLaunchConfig.Join(["agy", "--settings", """{"permissions":{"allow":["mcp(sindri/*)"]}}""", "--print", "go"], ["--add-dir", "/l/agy", "--no-server"], static _ => { });
 
         Assert.Equal(["agy", "--add-dir", "/l/agy", "--no-server", "--settings", """{"permissions":{"allow":["mcp(sindri/*)"],"deny":["mcp(sindri/*)"]}}""", "--print", "go"], argv);
     }
 
+    [Theory]
+    [InlineData("{broken")]
+    [InlineData("/home/x/settings.json")]
+    [InlineData("[]")]
+    public void Settings_that_are_no_inline_object_stay_as_they_are_and_one_line_says_the_plain_server_is_not_denied(string settings)
+    {
+        var lines = new List<string>();
+
+        var argv = McpLaunchConfig.Join(["agy", "--settings", settings, "--print", "go"], ["--add-dir", "/l/agy", "--no-server"], lines.Add);
+
+        Assert.Equal(["agy", "--add-dir", "/l/agy", "--no-server", "--settings", settings, "--print", "go"], argv);
+        Assert.Contains("aren't denied", Assert.Single(lines), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Another_form_s_arguments_stay_last() =>
-        Assert.Equal(["claude", "go", "--mcp-config", "/f"], McpLaunchConfig.Join(["claude", "go"], ["--mcp-config", "/f"]));
+        Assert.Equal(["claude", "go", "--mcp-config", "/f"], McpLaunchConfig.Join(["claude", "go"], ["--mcp-config", "/f"], static _ => { }));
 
     [Fact]
     public async Task The_folder_goes_when_its_launch_is_swept_or_deleted()
