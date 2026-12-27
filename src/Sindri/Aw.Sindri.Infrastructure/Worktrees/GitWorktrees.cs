@@ -81,12 +81,12 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git
     }
 
     /// <summary>
-    /// Whether a prune beside the add deleted the folder under '.git/worktrees' that the add was just making (issue 6852): git's own maintenance starts one after a fetch or a commit.
-    /// The folder goes before the add writes 'locked' in it, or right after; git has a message for each.
+    /// Whether a prune beside the add deleted a folder that the add was using (issue 6852): git's own maintenance starts one after a fetch or a commit. It can take '.git/worktrees' while that is
+    /// empty, or the add's own folder in it, and git names whatever it missed next. So the rule is the place and not each message: something under '.git/worktrees/' is gone.
     /// </summary>
     private static bool PruneBroke(string failure) =>
-        failure.Contains("/worktrees/", StringComparison.Ordinal)
-        && (failure.Contains("/locked' for writing: No such file or directory", StringComparison.Ordinal) || failure.Contains("fatal: not a git repository: ", StringComparison.Ordinal));
+        failure.Contains(".git/worktrees/", StringComparison.Ordinal)
+        && (failure.Contains("No such file or directory", StringComparison.Ordinal) || failure.Contains("not a git repository: ", StringComparison.Ordinal));
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)
     {
