@@ -39,6 +39,19 @@ internal sealed partial class CardAgentResume
         return row.IsError ? row.Error : row.Value is { Live: true } running && old.Proof.Unwritten(running);
     }
 
+    /// <summary>Why nothing is typed into a running agent that has said nothing: it has had no turn yet, or Sindri has not heard from it; null when neither.</summary>
+    internal async ValueTask<Result<string?>> Silent(string launch, CancellationToken cancellationToken)
+    {
+        var turn = await NoTurnYet(launch, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError || turn.Value)
+        {
+            return turn.IsError ? turn.Error : CardWakeSentences.NoTurn;
+        }
+
+        var row = await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success(row.Value is { } running && old.Proof.Unheard(running) ? CardWakeSentences.NotHeard : null);
+    }
+
     internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken);
 
     /// <summary>True when the agent of the launch had a turn, so its conversation is there to go on: one without may sit at Claude Code's trust question.</summary>
@@ -116,6 +129,26 @@ internal sealed partial class CardAgentResume
     {
         var started = CardSessionLinks.Follow(launches, links).Where(static l => l.StartedProcess).OrderByDescending(static l => l.Sequence).ToList();
         return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
+    }
+
+    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
+    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                return false;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
+            {
+                return asked.IsError ? asked.Error : false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The linked sessions that no launch names.</summary>

@@ -17,6 +17,8 @@ The file for `event-pr-ci-failed` also adds a [`board_card_wake`](../../../workf
 A red pull request then wakes the agent of its card. A new agent starts only when the card has none, and a pull request without a card starts nobody.
 Apply the file with `--base 2`, and only with a Sindri build that has the step.
 
+The file for `event-pr-conflict` adds the same step, with `event: conflict`, between the trigger and the fix (#6003). Apply it with `--base 2` too, and only with a build that has the setting.
+
 The comment trigger also skips a pull request that was closed or merged when the poll read the comment (`prState`, #5825).
 That clause is in the file but not yet live: once this build is installed, apply it with `--base` set to the current revision.
 

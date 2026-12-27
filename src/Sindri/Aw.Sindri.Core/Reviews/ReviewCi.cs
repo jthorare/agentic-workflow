@@ -26,7 +26,7 @@ public enum ReviewCi
     [JsonStringEnumMemberName("notRead")]
     NotRead,
 
-    /// <summary>No run on the head failed, and at least one was cancelled: that check ran nothing to the end, so the head neither failed nor passed (#6883).</summary>
+    /// <summary>No run on the head failed or still runs, and at least one was cancelled: that check ran nothing to the end, so the head neither failed nor passed (#6883).</summary>
     [JsonStringEnumMemberName("cancelled")]
     Cancelled,
 }

@@ -45,10 +45,11 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
         }
 
         var part = read.Value;
-        return new GetMateMessagesResponse(seat.Conversation, Doing(seat.Session.State),
-            [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)], part.Earlier, part.More, continues)
+        List<MateMessage> said = [.. part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }).Select(Message)];
+        return new GetMateMessagesResponse(seat.Conversation, Doing(seat.Session.State), said, part.Earlier, part.More, continues)
         {
-            Before = part.Before,
+            // why: without a message the caller has no seq to go on from (issue 6936)
+            Before = part.Before ?? (part is { Earlier: true, Lines: [var first, ..] } && said.Count == 0 ? first.Seq : null),
         };
     }
 

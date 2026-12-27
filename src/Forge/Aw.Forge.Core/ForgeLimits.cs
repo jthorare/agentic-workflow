@@ -12,6 +12,9 @@ public static class ForgeLimits
     /// <summary>The most bytes of a file's text FileText returns; an adapter cuts the rest.</summary>
     public const int FileTextBytes = 1024 * 1024;
 
+    /// <summary>The most commits RecentChecks reads.</summary>
+    public const int RecentCommits = 20;
+
     /// <summary>The most files Files lists: GitHub's own cap on a pull request's file list.</summary>
     public const int PullFileCap = 3000;
 }

@@ -19,7 +19,10 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
     /// The step's agent: gone and able to go on, not proven gone, or ended as idle in a run that hasn't closed yet; null when there is nothing to
     /// continue.
     /// </summary>
-    internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken)
+    internal ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken) => Find(card, besideForeign: false, cancellationToken);
+
+    /// <inheritdoc cref="CardAgentResume.Find(BoardCardDetail, bool, CancellationToken)"/>
+    internal async ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, bool besideForeign, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -30,7 +33,7 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
         }
 
         var ofCard = runs.Value.Of(card.Card.Id.Value);
-        if (Last(card, listed.Value, ofCard.Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal)) is not { } last)
+        if (Last(card, listed.Value, (ofCard.Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal), besideForeign)) is not { } last)
         {
             return Results.Success<CardConversation?>(value: null);
         }
@@ -41,13 +44,13 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 
     // the newest agent of the card's runs that may still be the card's: none beside a session Sindri did not start, and none once an agent of the
     // card's own came after it
-    private static LaunchRow? Last(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, HashSet<string> runs)
+    private static LaunchRow? Last(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (HashSet<string> Runs, bool BesideForeign) at)
     {
         var links = CardSessionLinks.Of(card);
 
         // why: nothing proves a linked session gone that Sindri did not start
-        var step = NewestStep(launches, runs);
-        return step is null || !links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id])) || Unasked(step, id)) || OwnAfter(step, launches, links) ? null : step;
+        var step = NewestStep(launches, at.Runs);
+        return step is null || (!at.BesideForeign && !links.All(id => launches.Any(l => CardSessionLinks.Names(l, [id])) || Unasked(step, id))) || OwnAfter(step, launches, links) ? null : step;
     }
 
     // why: a resume is linked before it is asked for, so after a restart between the two the card links a session that never was one
