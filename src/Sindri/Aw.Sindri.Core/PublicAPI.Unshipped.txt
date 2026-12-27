@@ -33841,3 +33841,16 @@ const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> stri
 static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.AgentAsks = 11 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+Aw.Sindri.Core.NeedsYou.SubjectKind.Card = 10 -> Aw.Sindri.Core.NeedsYou.SubjectKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRoutes.Card(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Ids.BoardCardId card) -> string!
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentAsks(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.get -> Aw.Sindri.Core.Sessions.AskingReason?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.get -> string?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.init -> void
+Aw.Sindri.Core.WaitingNotices.IAskingCards.All(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>

@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Decisions;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.FileRequest;
@@ -210,6 +211,17 @@ public sealed class CliRequestVerbsTests : IDisposable
         var code = await Verbs(api, Human).Run(["needs-you"], Token);
 
         Assert.Equal((0, $"decision · re-scope  {row.Title}  since 2026-01-01T00:00:00Z\n  {row.Reason}\n  {row.Notice}\n  {row.Cli}\n"), (code, Out));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Cli_needs_you_reads_and_prints_the_row_of_an_asking_agent()
+    {
+        var row = A.NeedsYouRow().Build() with { Kind = NeedsYouKind.AgentAsks, Subject = new NeedsYouSubject(SubjectKind.Card, SubjectId.From("crd-1")), Label = "agent · asks", Notice = null };
+        var api = new RoutedApi().On("/sindri/needs-you", HttpStatusCode.OK, new GetNeedsYouResponse([row], Empty: null, _fresh));
+
+        var code = await Verbs(api, Human).Run(["needs-you"], Token);
+
+        Assert.Equal((0, $"agent · asks  {row.Title}  since 2026-01-01T00:00:00Z\n  {row.Reason}\n  {row.Cli}\n"), (code, Out));
     }
 
     [Fact, Trait("Lane", "unit")]

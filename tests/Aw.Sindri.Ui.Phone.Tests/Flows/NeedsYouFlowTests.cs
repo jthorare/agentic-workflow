@@ -29,6 +29,11 @@ public sealed class NeedsYouFlowTests : IDisposable
         "repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}
         """;
 
+    private const string AgentAsks = $$"""
+        {"rows":[{"id":"agent-asks:crd-1","kind":"agent-asks","label":"agent · asks","subject":{"kind":"card","id":"crd-1"},"item":null,"title":"Print the delivery list","reason":"The agent asked you a question.",
+        "repo":"demo","urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"sindri board card agent crd-1"}],"empty":null,"asOf":{{AsOf}}}
+        """;
+
     private readonly CannedSindri _sindri = new();
     private readonly FakeAppLock _owner = new();
     private readonly HttpClient _http;
@@ -56,6 +61,18 @@ public sealed class NeedsYouFlowTests : IDisposable
         Assert.Equal(("Approve push to main?", "Push?"), (card.Title, card.Question));
         Assert.Equal(["Decline", "Approve"], card.Choices.Select(static c => c.Label), StringComparer.Ordinal);
         Assert.All(_sindri.Tokens, static t => Assert.Equal("made-up", t));
+    }
+
+    [Fact]
+    public async Task An_asking_agent_shows_its_cards_title_and_words_and_offers_no_answer()
+    {
+        _sindri.On("GET /sindri/needs-you", AgentAsks);
+
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal(("Print the delivery list", "The agent asked you a question."), (card.Title, card.Line));
+        Assert.Empty(card.Choices);
     }
 
     [Fact]

@@ -36,6 +36,9 @@ internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessi
         return launched.IsError ? launched.Error : Told(cards, live, local.Value, (only, launched.Value), now);
     }
 
+    public ValueTask<Result<IReadOnlyList<AskingCard>>> All(DateTimeOffset now, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<IReadOnlyList<AskingCard>>>(Array.Empty<AskingCard>());
+
     // the fresh scan cut down to its asking sessions; null when none has asked for long enough
     private static SessionSnapshot? Asking(SessionSnapshot? current, DateTimeOffset now)
     {

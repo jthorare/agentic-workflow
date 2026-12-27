@@ -25,6 +25,10 @@ internal sealed partial class HealthViewModel
     /// <param name="view">Reads the view from the API's base URL.</param>
     internal void Follow(Func<Uri, CancellationToken, Task> view) => _views.Add(new Followed(view));
 
+    /// <summary>As <see cref="Follow"/>, and also re-read at each ping: for what changes with no event.</summary>
+    /// <param name="view">Reads the view from the API's base URL.</param>
+    internal void FollowOnBeat(Func<Uri, CancellationToken, Task> view) => Follow(view);
+
     /// <summary>
     /// Re-reads the context map (once on connect, on System, or after a context/map/profile event) and every followed view at once (#2775): each read starts here, in the order the views were added, and
     /// the reads overlap; each answer is shown back on this thread. A view still reading for an earlier round is not started again: it reads once more when its answer is in.

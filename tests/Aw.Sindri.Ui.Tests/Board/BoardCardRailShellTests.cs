@@ -5,11 +5,13 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Board;
 
@@ -285,6 +287,22 @@ public sealed class BoardCardRailShellTests : FrameHost
         Settle(window);
 
         Follow(shell, "card/brd_1/crd_1");
+        await Until(window, () => shell.Board.IsBoard && shell.IsWork && shell.Board.SelectedCard?.Id == "crd_1");
+        await Until(window, () => Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+    });
+
+    // issue 6878: the same link, from the Needs you row of a card whose agent asks
+    [Fact]
+    public Task A_click_on_an_asking_agents_row_opens_the_card_with_the_keys_in_its_terminal() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+        shell.ShowNeedsYou(NeedsYouMapper.Map(new NeedsYouList([new NeedsYouRowView("agent-asks:crd_1", "agent-asks", "agent · asks", new SubjectRefView("card", "crd_1"), Item: null, "Print the delivery list",
+            "The agent asked you a question.", Repo: null, "colour", Clock.GetUtcNow(), RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: null, [], "x",
+            Chip: null, Open: new NeedsYouOpenView("card/brd_1/crd_1", "Answer in its terminal"))], Empty: null, new AsOfView(1, 1, Clock.GetUtcNow(), Rebuilding: false, Stalled: false)), new CommandList([]), default!));
+
+        shell.OpenNeedsYouRow("agent-asks:crd_1");
+
         await Until(window, () => shell.Board.IsBoard && shell.IsWork && shell.Board.SelectedCard?.Id == "crd_1");
         await Until(window, () => Panel(window).ChatTerminal.IsKeyboardFocusWithin);
     });

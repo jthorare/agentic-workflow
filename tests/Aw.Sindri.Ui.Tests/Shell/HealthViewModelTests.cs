@@ -166,6 +166,29 @@ public sealed class HealthViewModelTests : IAsyncDisposable
 
     // A token removed or replaced while the app follows: the next ping's refusal ends the follow (a definite answer, not
     // silence), so the window says why within one ping beat instead of only going stale.
+    // issue 6878: an agent answered in its terminal writes no event, so what shows it is read again on the ping's beat, and only while Sindri answers
+    [Fact]
+    public async Task A_view_followed_on_the_beat_is_read_again_at_a_ping_and_not_once_sindri_stops()
+    {
+        var reads = 0;
+        _records.Write(A.Record());
+        _vm.FollowOnBeat((_, _) => Task.FromResult(++reads));
+        Start();
+        await Eventually(() => _vm.IsRunning && reads > 0, "first read");
+        var first = reads;
+
+        _clock.Advance(HealthViewModel.PingEvery);
+        await Eventually(() => reads == first + 1, "the beat's read");
+
+        _server.GoDown();
+        await Eventually(() => _vm.Headline == "Not running", "down");
+        var stopped = reads;
+        _clock.Advance(HealthViewModel.PingEvery);
+        await Settle();
+
+        Assert.Equal(stopped, reads);
+    }
+
     [Fact]
     public async Task A_ping_refused_while_following_shows_the_refusal()
     {

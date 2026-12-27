@@ -52,6 +52,12 @@ public static class NeedsYouRoutes
     /// <returns>The route.</returns>
     public static string Row(NeedsYouRowId id) => "needs-you/" + id.Value;
 
+    /// <summary>A board card: 'card/&lt;board&gt;/&lt;card&gt;'. The app opens it with the keys in its terminal.</summary>
+    /// <param name="board">The card's board.</param>
+    /// <param name="card">The card.</param>
+    /// <returns>The route.</returns>
+    public static string Card(BoardId board, BoardCardId card) => "card/" + board.Value + "/" + card.Value;
+
     /// <summary>The route of a graph run.</summary>
     /// <param name="run">The run.</param>
     /// <returns>The route.</returns>
