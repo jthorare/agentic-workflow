@@ -7,7 +7,7 @@ using Aw.Sindri.Features.GetStepMessage;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>GET /sindri/workflow-runs/{run}/last-message[?node=&amp;item=] (issue 6762; query): what an agent step said last, of the step named or of the one that ended last. A session reads its own repo's steps only, with the text fenced. Not open to a paired device, like the run read.</summary>
+/// <summary>GET /sindri/workflow-runs/{run}/last-message[?node=&amp;item=] (issue 6762; query): what an agent step said last, of the step named or of the one that ended last. A session reads the steps of its own repo only. An agent, the Mate too, gets the text fenced. Not open to a paired device, like the run read.</summary>
 internal static class StepMessageEndpoint
 {
     internal static RouteGroupBuilder MapStepMessage(this RouteGroupBuilder group)
@@ -22,7 +22,7 @@ internal static class StepMessageEndpoint
             }
 
             var answer = await service.Handle(asked.Value, ct).ConfigureAwait(false);
-            return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Message(answer.Value);
+            return answer.IsSuccess && callers.Current is { Class: CallerClass.Session } or { IsMate: true } ? fencing.Message(answer.Value) : answer.ToHttpResult();
         });
         return group;
     }

@@ -74,6 +74,7 @@ internal static class WorkflowReadScenarios
             case ("workflow-runs-run-last-message", "not-found"):
                 return await Ask(host, Get(RunRoute(9) + "/last-message", human));
             case ("workflow-runs-run-last-message", _):
+                await Create(host, _morning, _morningSlug, "Morning check", activate: true, ct);
                 await FinishedRun(host, ct);
                 return await Ask(host, Get(RunRoute(1) + "/last-message", human));
             default:

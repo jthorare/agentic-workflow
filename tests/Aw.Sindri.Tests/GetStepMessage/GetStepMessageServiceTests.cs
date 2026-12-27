@@ -177,6 +177,7 @@ public sealed class GetStepMessageServiceTests
     public async Task A_step_a_rerun_copied_answers_the_message_of_the_run_it_ran_in()
     {
         await Run();
+        await Step("start");
         await Step("build");
         Launch("build", Mine);
         _said.Say(Mine, "from the first run");
