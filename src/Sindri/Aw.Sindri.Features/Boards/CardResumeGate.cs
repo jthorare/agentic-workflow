@@ -77,7 +77,7 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         return Folder(reach == FolderReach.Gone
-            ? $"The folder {path} is missing, so put it back or change the repo's path in Sindri's settings and the agent comes back by itself. Your message waits."
+            ? $"The folder {path} is missing, so put it back and the agent comes back by itself. Your message waits."
             : $"Sindri can't read the folder {path}, so let your user read it and the agent comes back by itself. Your message waits.");
     }
 

@@ -1,6 +1,8 @@
+using Aw.Kernel.Json;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Testing;
 
@@ -41,6 +43,31 @@ public sealed partial class CardReplyServiceTests
         w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
         Assert.Equal((LaunchId?)asked.Launch, (await Requests(w))[^1].Resumes);
+    }
+
+    [Fact]
+    public async Task Changing_the_repos_path_leaves_the_card_asking_for_the_old_folder()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app"), Folder = "/src/app" });
+        await Repos(w, "app");
+        _ = w.Folders.Reaching("/src/app", FolderReach.Gone);
+        _ = await waker.Handle(Wake(Second, text: "second words"), Token);
+        var before = (await first.Seat()).Value.Waiting.Select(w => w.Note).ToList();
+
+        var moved = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("app", "/new/app")])).Value;
+        _ = await w.Slice.Profiles.Save(new LoadedProfile(moved, ProfileHashing.Of(AwJson.Serialize(moved, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.All(before, note => Assert.DoesNotContain("settings", note, StringComparison.Ordinal));
+        _ = Assert.Single(await Requests(w));
+        Assert.All((await first.Seat()).Value.Waiting, waiting => Assert.Contains("put it back", waiting.Note, StringComparison.Ordinal));
     }
 
     private sealed partial record World
