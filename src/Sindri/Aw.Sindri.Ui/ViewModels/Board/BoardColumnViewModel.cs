@@ -172,7 +172,7 @@ internal sealed class BoardColumnViewModel : ObservableObject
     }
 
     /// <summary>The card an add stored while the box kept its message; the next press goes on with it.</summary>
-    internal (string Board, string Title, BoardCardRowView Card)? Unfinished { get; set; }
+    internal (string Board, string Title, BoardCardRowView Card, bool Existing)? Unfinished { get; set; }
 
     /// <summary>What the last add could not do; a board read leaves it, the next press clears it.</summary>
     public string AddProblem

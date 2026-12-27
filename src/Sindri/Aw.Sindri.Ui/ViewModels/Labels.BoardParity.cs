@@ -279,7 +279,7 @@ internal static partial class Labels
 
     internal const string BoardNotesFull = "With this text the card's notes would be over 8,000 characters. Nothing was written.";
 
-    internal const string BoardAgentRuns = "That card's agent is running, so nothing was started.";
+    internal const string BoardNotesAdded = "The owner added to the card's notes. Read the card and go on.";
 
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);

@@ -23,6 +23,8 @@ public sealed class BoardAddCardTests
 {
     private const string Message = "Fix the gate\r\nIt says no twice.\n\nSee the log.";
 
+    private const string Added = "The owner added to the card's notes. Read the card and go on.";
+
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
     private readonly FakeSindriApi _server = new();
@@ -117,6 +119,7 @@ public sealed class BoardAddCardTests
         var added = Assert.Single(_server.AddedCards);
         Assert.Equal(("AW-12", true), (added.Title, added.TitleMayNameIssue));
         Assert.Equal("mine\n\nplease look", Assert.Single(_server.DetailSaves).Notes);
+        Assert.All(_server.Woken, static w => Assert.Equal(Added, w.Text));
     });
 
     [Fact]
@@ -182,22 +185,56 @@ public sealed class BoardAddCardTests
         int Lists() => _server.BoardCallLog.Count(static c => string.Equals(c, "list", StringComparison.Ordinal));
     });
 
-    [Fact]
-    public Task A_card_whose_agent_runs_gets_the_lines_and_no_start() => OnBoard(
+    // a linked session may be running or long ended, and the server tells them apart: it types to the one and resumes the other
+    [Theory]
+    [InlineData(0, "started")]
+    [InlineData(1, "resumed")]
+    [InlineData(1, "queued")]
+    public Task A_card_that_is_there_gets_one_wake_that_says_to_read_the_notes(int sessions, string outcome) => OnBoard(
         async (window, hub) =>
         {
             _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+            _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, "claude-code/snd-1"));
             var column = hub.Columns.First(static c => c.Cards.Count > 0);
             _ = Draft(window, hub, "AW-12\nplease look", column);
 
             AddAndStart(window);
-            await Until(window, () => Line(window).Length > 0);
+            await Until(window, () => _server.Woken.Count == 1 && hub.SelectedCard is { CanStart: true });
 
             Assert.Equal("please look", Assert.Single(_server.DetailSaves).Notes);
-            Assert.Empty(_server.Woken);
-            Assert.Equal("That card's agent is running, so nothing was started.", Line(window));
+            Assert.Equal(Added, Assert.Single(_server.Woken).Text);
         },
-        BoardSamples.Card("crd_1", "To Do", "Plan the route", sessions: 1));
+        BoardSamples.Card("crd_1", "To Do", "Plan the route", sessions: sessions));
+
+    [Fact]
+    public Task A_key_with_no_new_lines_starts_the_card_with_no_text() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "AW-12", column);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(string.Empty, _server.Woken[0].Text);
+    });
+
+    [Fact]
+    public Task A_refused_wake_says_why_and_nothing_is_sent_later() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-021", ErrorKind.Conflict, "the seat is taken"));
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "AW-12\nplease look", column);
+
+        AddAndStart(window);
+        await Until(window, () => hub.SelectedCard is { CanStart: true, HasNote: true });
+        await hub.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Contains("The seat is taken", hub.SelectedCard!.NoteText, StringComparison.Ordinal);
+        _ = Assert.Single(_server.Woken);
+    });
 
     [Fact]
     public Task A_long_first_line_is_cut_at_a_word_and_stays_whole_in_the_notes() => OnBoard(async (window, hub) =>

@@ -305,7 +305,7 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
-            return Held(call, AddedIs is { } stored ? new BoardCardChangedResult(stored) : UpsertFakeCard(body));
+            return Held(call, AddedIs is { } stored ? new BoardCardChangedResult(stored, Changed: false) : UpsertFakeCard(body));
         }
     }
 

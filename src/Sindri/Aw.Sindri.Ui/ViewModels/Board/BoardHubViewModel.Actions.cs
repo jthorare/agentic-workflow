@@ -91,14 +91,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         // why: a newer board read may be on its way, or the board doesn't draw this card, so the answer of the add stands in for it
-        var card = _cards.TryGetValue((0, added.Id), out var drawn) ? drawn : Undrawn(added);
-        if (card.HasAgent && !card.AgentEnded)
-        {
-            column.AddProblem = Labels.BoardAgentRuns;
-            return;
-        }
-
-        await card.Start(cancellationToken).ConfigureAwait(true);
+        var card = _cards.TryGetValue((0, added.Card.Id), out var drawn) ? drawn : Undrawn(added.Card);
+        await card.Start(cancellationToken, say: added.Say).ConfigureAwait(true);
     }
 
     private BoardCardViewModel Undrawn(BoardCardRowView row)
@@ -108,8 +102,8 @@ internal sealed partial class BoardHubViewModel
         return _cards[(0, row.Id)] = card;
     }
 
-    // the card, when the server stored it and its notes hold the text
-    private async Task<BoardCardRowView?> AddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
+    // the card, when the server stored it and its notes hold the text, and what a start of it says
+    private async Task<(BoardCardRowView Card, string Say)?> AddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(column);
         var message = NewCardMessage.Of(column.NewCardTitle);
@@ -141,21 +135,22 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private async Task<BoardCardRowView?> StoreCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
+    private async Task<(BoardCardRowView Card, string Say)?> StoreCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
     {
-        if ((UnfinishedCard(column, boardId, message.Title) ?? await PostCard(url, boardId, column, message, cancellationToken).ConfigureAwait(true)) is not { } card)
+        if ((UnfinishedCard(column, boardId, message.Title) ?? await PostCard(url, boardId, column, message, cancellationToken).ConfigureAwait(true)) is not var (card, existing))
         {
             return null;
         }
 
-        var why = await WriteNotes(url, card, message.Notes, cancellationToken).ConfigureAwait(true);
+        var notes = NotesWith(card.Notes, message.Notes);
+        var why = notes is null ? null : await WriteNotes(url, card.Id, notes, cancellationToken).ConfigureAwait(true);
         if (why is null)
         {
             column.CancelAddCard();
         }
         else
         {
-            column.Unfinished = (boardId, message.Title, card);
+            column.Unfinished = (boardId, message.Title, card, existing);
         }
 
         await Refresh(url, cancellationToken).ConfigureAwait(true);
@@ -165,16 +160,17 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
-        return card;
+        // why: an agent the card had before knows nothing of new notes; a new card's first message holds them
+        return (card, existing && notes is not null ? Labels.BoardNotesAdded : string.Empty);
     }
 
     // why: a second press must not make a second card, and must not write over notes the card got in between
-    private BoardCardRowView? UnfinishedCard(BoardColumnViewModel column, string boardId, string title) =>
+    private (BoardCardRowView Card, bool Existing)? UnfinishedCard(BoardColumnViewModel column, string boardId, string title) =>
         column.Unfinished is { } held && string.Equals(held.Board, boardId, StringComparison.Ordinal) && string.Equals(held.Title, title, StringComparison.Ordinal)
-            ? held.Card with { Notes = _cards.TryGetValue((0, held.Card.Id), out var drawn) ? drawn.Notes : held.Card.Notes }
+            ? (held.Card with { Notes = _cards.TryGetValue((0, held.Card.Id), out var drawn) ? drawn.Notes : held.Card.Notes }, held.Existing)
             : null;
 
-    private async Task<BoardCardRowView?> PostCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
+    private async Task<(BoardCardRowView Card, bool Existing)?> PostCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
     {
         var added = await _api.AddBoardCard(url, new AddBoardCardBody(boardId, message.Title, column.Key, TitleMayNameIssue: true), cancellationToken).ConfigureAwait(true);
         if (added.IsError)
@@ -195,25 +191,25 @@ internal sealed partial class BoardHubViewModel
             await Refresh(url, cancellationToken).ConfigureAwait(true);
         }
 
-        return added.Value.Card;
+        // why: a card the server found as asked, or one written to before, was there; a new one is changed and at its first version
+        return added.Value.Card is { } stored ? (stored, !added.Value.Changed || stored.Version > 1) : null;
     }
 
-    // why: a pasted issue key may answer a card that has notes, so the text goes under them; the line says why when it could not
-    private async Task<string?> WriteNotes(Uri url, BoardCardRowView card, string? notes, CancellationToken cancellationToken)
-    {
-        var old = card.Notes ?? string.Empty;
-        if (notes is null || string.Equals(old, notes, StringComparison.Ordinal) || old.EndsWith("\n\n" + notes, StringComparison.Ordinal))
-        {
-            return null;
-        }
+    // what the notes become with the pasted lines under them; null when there is nothing to write
+    private static string? NotesWith(string? old, string? added) =>
+        added is null || string.Equals(old, added, StringComparison.Ordinal) || old?.EndsWith("\n\n" + added, StringComparison.Ordinal) == true
+            ? null
+            : string.IsNullOrEmpty(old) ? added : old + "\n\n" + added;
 
-        var all = old.Length == 0 ? notes : old + "\n\n" + notes;
-        if (all.Length > NewCardMessage.MaxNotes)
+    // the line that says why the notes were not written, or null
+    private async Task<string?> WriteNotes(Uri url, string card, string notes, CancellationToken cancellationToken)
+    {
+        if (notes.Length > NewCardMessage.MaxNotes)
         {
             return Labels.BoardNotesFull;
         }
 
-        var saved = await _api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(card.Id, all, Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
+        var saved = await _api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(card, notes, Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
         return saved.IsError ? Labels.BoardActionFailed("add the notes", saved.Error) + " " + Labels.BoardNothingStarted : null;
     }
 
