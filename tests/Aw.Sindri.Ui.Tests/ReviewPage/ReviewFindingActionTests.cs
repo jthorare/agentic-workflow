@@ -134,6 +134,38 @@ public sealed class ReviewFindingActionTests
         Assert.False(Placed(again).CanPost);
     }
 
+    [Theory]
+    [InlineData("""{"already":false,"unsure":true}""", System.Net.HttpStatusCode.OK)]
+    [InlineData("""{"code":"SND-UI-002","detail":"nothing answered"}""", System.Net.HttpStatusCode.ServiceUnavailable)]
+    public async Task A_post_with_a_lost_answer_says_it_is_not_sure_and_can_be_pressed_again(string body, System.Net.HttpStatusCode status)
+    {
+        Serve();
+        var page = await Opened();
+        _f.Server.ReviewFindingAnswer = new RouteAnswer(status, body);
+
+        await page.Findings.Post(Placed(page), Token);
+        var (note, posted, again) = (Placed(page).PostNote, Placed(page).IsPosted, Placed(page).CanPost);
+        _f.Server.ReviewFindingAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, """{"already":true}""");
+        await page.Findings.Post(Placed(page), Token);
+
+        Assert.Equal(("Not sure it was posted, look on GitHub.", false, true), (note, posted, again));
+        Assert.True(Placed(page).IsPosted);
+        Assert.Equal(2, _f.Server.FindingSends.Count);
+    }
+
+    [Fact]
+    public async Task The_same_finding_in_a_later_review_at_its_place_shows_as_posted()
+    {
+        Serve();
+        var page = await Opened();
+        await page.Findings.Post(Placed(page), Token);
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", head: "0123456789abcdef", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));
+
+        var later = await Opened();
+
+        Assert.True(Assert.Single(later.Findings.Above).IsPosted);
+    }
+
     private void Serve() => ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));
 
     private static ReviewFindingViewModel Placed(ReviewPageViewModel page) => Assert.Single(page.Diff.Rows.OfType<ReviewDiffFindingRow>()).Finding;

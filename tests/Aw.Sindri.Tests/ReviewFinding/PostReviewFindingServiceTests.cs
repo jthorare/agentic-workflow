@@ -98,15 +98,41 @@ public sealed class PostReviewFindingServiceTests
         Assert.Empty(_pull.Reviews);
     }
 
+    [Fact]
+    public async Task A_lost_answer_is_said_as_unsure_and_the_next_press_posts_nothing_twice()
+    {
+        _forge.ReviewAnswerLost = SindriErrors.ForgeUnavailable.With("GitHub did not answer");
+
+        var first = await Post();
+        _forge.ReviewAnswerLost = null;
+        var again = await Post();
+
+        Assert.True(first.Value.Unsure);
+        Assert.True(again.Value.Already);
+        _ = Assert.Single(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task The_same_finding_of_a_later_commit_at_its_place_is_already_posted()
+    {
+        _ = await Post();
+        _pull.HeadSha = new string('b', 40);
+
+        var later = await Post(head: new string('b', 40));
+
+        Assert.True(later.Value.Already);
+        _ = Assert.Single(_pull.Reviews);
+    }
+
     private static ReviewPull Pull() =>
         new("acme/api", 1, "Add retry budget", "someone-else", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
 
-    private async Task<Result<PostReviewFindingResponse>> Post(CallerClass who = CallerClass.Human, int line = 42, string text = Text, string finding = Text)
+    private async Task<Result<PostReviewFindingResponse>> Post(CallerClass who = CallerClass.Human, int line = 42, string text = Text, string finding = Text, string? head = null)
     {
         var profile = ProfileRules.Check(new SindriProfile(1, "thor", Review: new PrReviewSettings("joi-example"))).Value;
         _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
         using var caller = _h.Callers.Enter(new CallerContext(who, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null));
-        return await Service().Handle(new PostReviewFindingRequest("acme", "api", 1, _head, "src/Sync.cs", line, text, finding), Token);
+        return await Service().Handle(new PostReviewFindingRequest("acme", "api", 1, head ?? _head, "src/Sync.cs", line, text, finding), Token);
     }
 
     private PostReviewFindingService Service()
