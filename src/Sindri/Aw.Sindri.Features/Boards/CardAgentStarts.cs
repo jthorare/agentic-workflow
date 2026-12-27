@@ -123,8 +123,11 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         var row = await resume.Row(launch.Value, cancellationToken).ConfigureAwait(false);
         var hold = row.IsError || row.Value is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(row.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
+        return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null && ComesByItself(row.Value);
     }
+
+    // why: an unknown launch is left to what holds it
+    private static bool ComesByItself(LaunchRow? ended) => ended is null || CardAgents.ComesBackUnasked(ended.Target.Value);
 
     /// <inheritdoc cref="CardAgentResume.Row"/>
     internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => resume.Row(launch, cancellationToken);
@@ -221,12 +224,12 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     private async ValueTask<Result<CardAgentTold>?> Blocked(LaunchRow last, NewCardWake message, Result<(LaunchId Launch, bool Asked)> next, CancellationToken cancellationToken)
     {
         // why: a resume that is asked for already is held by nothing
-        if (gate is null || next.IsError || next.Value.Asked)
+        if (next.IsError || next.Value.Asked)
         {
             return null;
         }
 
-        var hold = await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        var hold = await Hold(last, message, cancellationToken).ConfigureAwait(false);
         if (hold.IsError)
         {
             return hold.Error;
@@ -244,6 +247,16 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, held.Note) { Held = true };
+    }
+
+    private async ValueTask<Result<CardResumeHold?>> Hold(LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
+    {
+        if (!CardWakeSentences.IsPress(message) && !CardAgents.ComesBackUnasked(last.Target.Value))
+        {
+            return CardAgents.OnlyByPress(last.Target.Value);
+        }
+
+        return gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

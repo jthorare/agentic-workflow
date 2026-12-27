@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Features.Boards;
@@ -16,6 +17,19 @@ internal static class CardAgents
     /// <param name="reportsTurnEnds">Whether the launch reports the end of a turn.</param>
     /// <param name="agent">The launch's agent, or null when no launch is known.</param>
     internal static bool OnlyInTerminal(bool reportsTurnEnds, string? agent) => !reportsTurnEnds && agent is not null && !string.Equals(agent, Claude, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether an ended conversation of the agent comes back without a person's press (issue 6916). Only Claude Code: another agent reports no turn end yet,
+    /// and the id it saved can miss, so a message, a red check, a timer or an agent's wake is kept and starts nothing.
+    /// </summary>
+    internal static bool ComesBackUnasked(string agent) => string.Equals(agent, Claude, StringComparison.Ordinal);
+
+    /// <summary>What holds back an agent that does not come back unasked.</summary>
+    internal static CardResumeHold OnlyByPress(string agent)
+    {
+        var note = $"This {Name(agent)} agent has ended. It comes back only when you press Resume or Start; your message waits.";
+        return new CardResumeHold(SindriErrors.WakeAgentUnreachable.With(note), note);
+    }
 
     internal static string Name(string agent) => agent switch
     {

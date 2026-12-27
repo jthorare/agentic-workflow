@@ -198,7 +198,7 @@ internal sealed partial class CardAgentResume
             return Results.Success<(string, string)?>(value: null);
         }
 
-        var claude = string.Equals(newest.Target.Value, Agent, StringComparison.Ordinal);
+        var claude = string.Equals(newest.Target.Value, CardAgents.Claude, StringComparison.Ordinal);
         var why = !claude ? $"This step ran in {newest.Target.Value} and can't come back."
             : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
             : null;
