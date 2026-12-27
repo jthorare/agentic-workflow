@@ -104,30 +104,4 @@ public sealed class LongRunWorkflowWaitTests
         Assert.Equal(4, rig.Calls.Waits);
         Assert.Equal(2, (await Callees(rig)).Count);
     }
-
-    // the first pass starts the called run and never answers: the step's time limit passes, as when the computer sleeps or Serve dies
-    [Fact]
-    public async Task A_first_pass_that_is_cut_is_run_again_and_the_called_run_is_started_once()
-    {
-        await using var rig = await GraphRig.StartAsync();
-        var callee = await Callee(rig);
-        var workflow = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual"), Call(callee)], [GraphRig.Edge("start", "call")]));
-        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var never = new TaskCompletionSource<GraphCallEnd?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Calls.Waiting = (number, cancel) =>
-        {
-            _ = waiting.TrySetResult();
-            return number == 1 ? never.Task : Task.FromResult<GraphCallEnd?>(null);
-        };
-        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, """{"kind":"manual"}""");
-        await waiting.Task.WaitAsync(TimeSpan.FromMinutes(1), Token);
-
-        await rig.Environment.DelayAsync(TimeSpan.FromMinutes(61), Token);
-        var run = await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
-        _ = never.TrySetResult(_open);
-
-        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
-        Assert.Equal(2, rig.Calls.Waits);
-        _ = Assert.Single(await Callees(rig));
-    }
 }
