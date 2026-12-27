@@ -1,0 +1,54 @@
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+internal sealed partial class BoardCardViewModel
+{
+    private static readonly string[] _mergeProps = [nameof(IsAskingMerge), nameof(MergeQuestion), nameof(CanConfirmMerge), nameof(ShowMergeButton)];
+    private bool _merging;
+
+    /// <summary>What the card asks about before it merges; null when it asks nothing.</summary>
+    internal CardMergeView? AskedMerge { get; private set; }
+
+    public bool ShowMergeButton => HasPr && !IsDoneColumn && AskedMerge is null;
+
+    public bool IsAskingMerge => AskedMerge is not null;
+
+    public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked.Pull, asked.Head, asked.Review);
+
+    public bool CanConfirmMerge => AskedMerge is { Blocker: null } && !_merging;
+
+    internal void AskMerge(CardMergeView? asked)
+    {
+        (AskedMerge, _merging) = (asked, false);
+        QuickActionStatusText = string.Empty;
+        MergeChanged();
+    }
+
+    /// <summary>The press that was asked about, once; null when there is none to send.</summary>
+    internal CardMergeView? TakeMerge()
+    {
+        if (!CanConfirmMerge)
+        {
+            return null;
+        }
+
+        _merging = true;
+        MergeChanged();
+        return AskedMerge;
+    }
+
+    internal void EndMerge(string said)
+    {
+        AskMerge(asked: null);
+        QuickActionStatusText = said;
+    }
+
+    private void MergeChanged()
+    {
+        foreach (var name in _mergeProps)
+        {
+            OnChanged(name);
+        }
+    }
+}

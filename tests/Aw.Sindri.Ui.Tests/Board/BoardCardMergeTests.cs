@@ -1,0 +1,55 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Xunit;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>Merge on a card asks first, and sends the head it asked about.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardMergeTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_question_names_the_pull_request_the_head_and_the_review_and_the_press_sends_that_head()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+
+        await hub.AskMerge(card, Token);
+        Assert.Equal("Merge acme/api#1 at 0123456? No review yet.", card.MergeQuestion);
+        Assert.Empty(_server.Merged);
+        await hub.Merge(card, Token);
+        await hub.Merge(card, Token);
+
+        Assert.Equal("0123456789abcdef0123456789abcdef01234567", Assert.Single(_server.Merged).Head);
+    }
+
+    [Fact]
+    public async Task A_pull_request_that_cannot_merge_says_why_and_takes_no_press()
+    {
+        _server.MergeLook = new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567", Blocker: "This pull request is a draft; nothing was merged");
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+
+        await hub.AskMerge(card, Token);
+        await hub.Merge(card, Token);
+
+        Assert.Equal(("This pull request is a draft; nothing was merged", false), (card.MergeQuestion, card.CanConfirmMerge));
+        Assert.Empty(_server.Merged);
+    }
+
+    private async Task<BoardCardViewModel> Card(BoardHubViewModel hub)
+    {
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route")], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        return hub.Columns.SelectMany(static c => c.Cards).Single();
+    }
+}

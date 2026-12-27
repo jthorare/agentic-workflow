@@ -143,6 +143,12 @@ internal partial interface ISindriApi
     /// <returns>The outcome or an error.</returns>
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken);
 
+    /// <summary>What a press on a card's Merge would merge now.</summary>
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken);
+
+    /// <summary>The owner's press on Merge.</summary>
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/agents/wake/cancel: takes back a reply that still waits.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The reply's id.</param>

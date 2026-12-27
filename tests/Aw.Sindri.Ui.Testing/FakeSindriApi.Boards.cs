@@ -405,6 +405,19 @@ internal sealed partial class FakeSindriApi
         return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
+    internal CardMergeView? MergeLook { get; set; }
+
+    internal List<CardMergeBody> Merged { get; } = [];
+
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardMergeView>>(MergeLook ?? new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567"));
+
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken)
+    {
+        Merged.Add(body);
+        return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult("acme/api#1", body.Head));
+    }
+
     internal List<string> TakenBack { get; } = [];
 
     public string? TakenBackText { get; set; }

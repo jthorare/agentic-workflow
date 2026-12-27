@@ -37,6 +37,10 @@ internal static class BoardRoutes
 
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
+    internal const string CardMerge = "/sindri/board-cards/merge";
+
+    internal static string CardMergeLook(string card) => $"{CardDetail(card)}/merge";
+
     internal const string Wake = "/sindri/agents/wake";
 
     internal const string WakeCancel = "/sindri/agents/wake/cancel";
