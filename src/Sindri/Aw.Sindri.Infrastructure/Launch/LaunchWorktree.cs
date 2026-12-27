@@ -23,8 +23,9 @@ internal static class LaunchWorktree
     /// <param name="request">The launch.</param>
     /// <param name="cancellationToken">Cancels the git or clove calls.</param>
     /// <param name="prStartRef">Optional fetched PR head commit or ref to start a fresh PR-scoped worktree at instead of the default branch.</param>
+    /// <param name="git">The git executable that runs a detached checkout's 'worktree add' (a path or a name on PATH).</param>
     /// <returns>Null when the worktree is there; SND-LAUNCH-004 naming the path when it could not be made.</returns>
-    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null)
+    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null, string git = "git")
     {
         if (request.Worktree is not { } worktree)
         {
@@ -41,11 +42,12 @@ internal static class LaunchWorktree
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
-        return await Make(worktrees, request, worktree, prStartRef, cancellationToken).ConfigureAwait(false);
+        return await Make(worktrees, request, (worktree, prStartRef, git), cancellationToken).ConfigureAwait(false);
     }
 
-    private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
+        var (worktree, prStartRef, _) = target;
         string? why = null;
         try
         {
@@ -61,7 +63,7 @@ internal static class LaunchWorktree
 
                 why = made.Message;
             }
-            else if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
+            else if (await Detached(request, target, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -86,12 +88,13 @@ internal static class LaunchWorktree
     }
 
     // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.
-    private static async ValueTask<bool> Detached(LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    private static async ValueTask<bool> Detached(LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
+        var (worktree, prStartRef, git) = target;
         string[] start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? [prStartRef]
             : IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? [trunk]
             : [];
-        return await ViewerProcess.Output("git", ["-C", request.RepoPath, "worktree", "add", "--detach", worktree, .. start], _gitBudget, cancellationToken).ConfigureAwait(false) is not null;
+        return await ViewerProcess.Output(git, ["-C", request.RepoPath, "worktree", "add", "--detach", worktree, .. start], _gitBudget, cancellationToken).ConfigureAwait(false) is not null;
     }
 
     // A graph node's worktree starts on its own new branch from the fetched PR head (for PR-scoped skills) else the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
