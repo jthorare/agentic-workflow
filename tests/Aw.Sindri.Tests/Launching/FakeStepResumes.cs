@@ -10,6 +10,9 @@ internal sealed class FakeStepResumes : IStepResumes
 {
     public const string Worktree = "/work/demo/.claude/worktrees/wf-dev-1";
 
+    /// <summary>The step's repo and worktree; set both to folders that exist for a test that really starts the agent.</summary>
+    public (string Repo, string Worktree) Folders { get; set; } = ("/work/demo", Worktree);
+
     public List<LaunchId> Asked { get; } = [];
 
     /// <summary>Set to make every rebuild fail.</summary>
@@ -23,10 +26,10 @@ internal sealed class FakeStepResumes : IStepResumes
             return ValueTask.FromResult<Result<LaunchRequest>>(SindriErrors.LaunchNoSession.With(why));
         }
 
-        var policy = new StepPolicy(["Bash(git status:*)"], StepPermissionMode.Default, Worktree);
+        var policy = new StepPolicy(["Bash(git status:*)"], StepPermissionMode.Default, Folders.Worktree);
         var args = new StepArgs(Model: "opus", policy, new StepRef("build", "run_agent"), "brief");
         return ValueTask.FromResult<Result<LaunchRequest>>(new LaunchRequest(
-            launch, step.Item, step.Target, LaunchMode.Resume, Attended: false, "/work/demo", Instance: null, Worktree, args, Run: null, session)
+            launch, step.Item, step.Target, LaunchMode.Resume, Attended: false, Folders.Repo, Instance: null, Folders.Worktree, args, Run: null, session)
         {
             ByPerson = true,
         });
