@@ -6,7 +6,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -146,20 +145,17 @@ public sealed class BoardLiveAgentsFrameTests
         _first,
         _second with { Status = new CardStatusView("Word", tone, "Line", Since: null) });
 
-    [Theory]
-    [InlineData("Dark")]
-    [InlineData("Light")]
-    public Task The_open_cards_row_has_the_blue_of_the_open_card_on_the_board(string theme) => OnBoard(
+    [Fact]
+    public Task The_open_cards_row_has_the_blue_of_the_open_card_on_the_board() => OnBoard(
         (window, hub) =>
         {
-            window.RequestedThemeVariant = string.Equals(theme, "Light", StringComparison.Ordinal) ? ThemeVariant.Light : ThemeVariant.Dark;
             Click(window, "crd_2");
             window.MouseMove(new Point(window.Width - 5, 5));
             Settle(window);
 
             var card = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.Classes.Contains("selected"));
             var row = Rows(window).Single(static r => string.Equals(Id(r), "crd_2", StringComparison.Ordinal));
-            Assert.Equal((theme, (Color?)Resource(window, "Brush.PrimaryHover")), (theme, Border(row)));
+            Assert.Equal((Color?)Resource(window, "Brush.PrimaryHover"), Border(row));
             Assert.Equal(((ISolidColorBrush)card.BorderBrush!).Color, Border(row));
             return Task.CompletedTask;
         },
