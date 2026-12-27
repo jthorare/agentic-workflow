@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -54,14 +55,15 @@ internal sealed class BoardSettleRig : IDisposable
     /// <summary>How far the views are for the card writer; null for a wait that folds the ledger into them.</summary>
     internal IProjectorStatus? WriterProgress { get; set; }
 
-    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none.</summary>
-    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default)
+    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none, and couldn't read the source <paramref name="unread"/>.</summary>
+    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default, string? unread = null)
     {
         var sessions = new InMemorySessionSnapshot();
         ObservedSession[] seen = cwd is null
             ? []
             : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
-        sessions.Publish(new SessionSnapshot(seen, [], [], Cards.H.Boards.Slice.Clock.GetUtcNow() - age));
+        SessionProblem[] problems = unread is null ? [] : [new SessionProblem(unread, SindriErrors.SessionSourceFailed.Code, $"The {unread} source couldn't be read in the last pass")];
+        sessions.Publish(new SessionSnapshot(seen, [], problems, Cards.H.Boards.Slice.Clock.GetUtcNow() - age));
         return sessions;
     }
 
