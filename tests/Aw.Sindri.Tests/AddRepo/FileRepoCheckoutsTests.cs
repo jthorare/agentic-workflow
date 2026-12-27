@@ -15,7 +15,16 @@ public sealed class FileRepoCheckoutsTests : RepoCheckoutsContract, IDisposable
 {
     private readonly TempHome _home = new();
 
-    public void Dispose() => _home.Dispose();
+    public void Dispose()
+    {
+        var locked = Path.Combine(_home.Path, "locked");
+        if (!OperatingSystem.IsWindows() && Directory.Exists(locked))
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        _home.Dispose();
+    }
 
     protected override IRepoCheckouts Create() => new FileRepoCheckouts();
 
@@ -38,6 +47,17 @@ public sealed class FileRepoCheckoutsTests : RepoCheckoutsContract, IDisposable
     protected override string PlainFolderInside(string clone) => Directory.CreateDirectory(Path.Combine(clone, "notes")).FullName;
 
     protected override string MissingFolder() => Path.Combine(_home.Path, "gone");
+
+    protected override string UnreadableFolder()
+    {
+        var locked = Folder("locked");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.None);
+        }
+
+        return locked;
+    }
 
     private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_home.Path, name)).FullName;
 }

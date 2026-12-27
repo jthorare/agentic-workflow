@@ -29,6 +29,12 @@ public sealed class FakeRepoCheckoutsContractTests : RepoCheckoutsContract
 
     protected override string MissingFolder() => Named("/gone/repo", RepoCheckout.Missing);
 
+    protected override string UnreadableFolder()
+    {
+        _ = _checkouts.Reaching("/work/locked", FolderReach.Unreadable);
+        return "/work/locked";
+    }
+
     private string Named(string path, RepoCheckout kind)
     {
         _ = _checkouts.At(path, kind);
