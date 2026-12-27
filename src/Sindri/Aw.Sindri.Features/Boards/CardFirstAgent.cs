@@ -110,7 +110,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     {
         var place = await places.Find(card, first.Tried, message.Repo, cancellationToken).ConfigureAwait(false);
         var brief = place.IsError ? place.Error : await readiness.Instructions(card, message, cancellationToken).ConfigureAwait(false);
-        var open = brief.IsError ? brief.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        var open = brief.IsError ? brief.Error : await Ready(card, message, brief.Value.Agent, cancellationToken).ConfigureAwait(false);
         if (open.IsError)
         {
             return open.Error;
@@ -133,11 +133,20 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
-        var chosen = message.Agent is not null && !string.Equals(agent, card.Card.Agent, StringComparison.Ordinal);
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, chosen), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
+    }
+
+    private static bool Chosen(BoardCardDetail card, NewCardWake message, string agent) =>
+        message.Agent is not null && !string.Equals(agent, card.Card.Agent, StringComparison.Ordinal);
+
+    // why: the choice is on the card before the message is kept, so a later pass of a start that stopped takes the same agent
+    private async ValueTask<Result<IReadOnlyList<CardWake>>> Ready(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    {
+        var stored = await requests.Keep(card, agent, Chosen(card, message, agent), message.Request, cancellationToken).ConfigureAwait(false);
+        return stored.IsError ? stored.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
     }
 
     private const string CheckoutFirst = " Before anything else, check out in this worktree the pull request or the branch that the card's file names. If another worktree has it checked out, leave it there, work on a new branch that starts from it, and say so.";

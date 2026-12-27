@@ -34,6 +34,25 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(await Requests(w));
     }
 
+    // why: text typed before the agent has started can get lost (#6931)
+    [Fact]
+    public async Task A_red_check_waits_until_the_agent_has_started()
+    {
+        var (w, first, asked) = await Running();
+        _ = w.Files.Reporting.Remove(asked.Launch);
+        w.Files.Await(asked.Launch);
+
+        _ = await first.Messenger.Tell(Check(), _card, Token);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var typedEarly = w.Terminal.Sent.Count;
+        w.Files.Start(asked.Launch);
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(0, typedEarly);
+        Assert.Equal([Red], w.Terminal.Sent);
+    }
+
     [Fact]
     public async Task The_same_check_twice_reaches_the_agent_once()
     {
