@@ -33644,8 +33644,6 @@ static Aw.Sindri.Core.Graph.Runs.CardBoundRun.Bind(System.Text.Json.Nodes.JsonOb
 Aw.Sindri.Core.CardTies.LaunchCards
 Aw.Sindri.Core.CardTies.LaunchCards.LaunchCards(Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns! launches, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Views.IViewReader! views) -> void
 static Aw.Sindri.Core.CardTies.LaunchCards.WorkItemOf(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Ids.ItemId
-Aw.Sindri.Core.CardTies.LaunchCards.OfLaunch(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
-Aw.Sindri.Core.CardTies.LaunchCards.Holding(Aw.Sindri.Core.Views.ItemRow! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
 Aw.Sindri.Core.CardTies.SessionRunCard
 static Aw.Sindri.Core.CardTies.SessionRunCard.Bound(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Commands.ICallerContextAccessor? callers, Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns? launches, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Boards.BoardIssueRef.TryGitHub(out string? repo, out int number) -> bool
@@ -33683,5 +33681,25 @@ Aw.Sindri.Core.Launch.LaunchRequest.RefsOf.init -> void
 Aw.Sindri.Core.Launches.ResumeChain
 static Aw.Sindri.Core.Launches.ResumeChain.RepoOfFolder(string? folder, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>? repos) -> string?
 static Aw.Sindri.Core.Launches.ResumeChain.StepRow(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> (Aw.Sindri.Core.Launches.LaunchRow? Step, bool Whole)
+Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.get -> bool
+Aw.Sindri.Core.Events.ItemOpenRequested.CardKnown.init -> void
+Aw.Sindri.Core.Graph.Runs.IGraphLaunchRuns.StampedCardOf(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ids.BoardCardId?>!>
+Aw.Sindri.Core.CardTies.LaunchCards.OfLaunch(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.CardTies.LaunchCard!>!>
+Aw.Sindri.Core.CardTies.LaunchCards.Holding(Aw.Sindri.Core.Views.ItemRow! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.CardTies.LaunchCard!>!>
+Aw.Sindri.Core.CardTies.LaunchCard
+Aw.Sindri.Core.CardTies.LaunchCard.LaunchCard(Aw.Sindri.Core.Ids.BoardCardId? Card, bool Known) -> void
+Aw.Sindri.Core.CardTies.LaunchCard.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.CardTies.LaunchCard.Card.init -> void
+Aw.Sindri.Core.CardTies.LaunchCard.Known.get -> bool
+Aw.Sindri.Core.CardTies.LaunchCard.Known.init -> void
+static Aw.Sindri.Core.Graph.Runs.CardBoundRun.Stamp(System.Text.Json.Nodes.JsonObject! trigger, Aw.Sindri.Core.Ids.BoardCardId card) -> void
+Aw.Sindri.Core.CardTies.LaunchCard.<Clone>$() -> Aw.Sindri.Core.CardTies.LaunchCard!
+Aw.Sindri.Core.CardTies.LaunchCard.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId? Card, out bool Known) -> void
+Aw.Sindri.Core.CardTies.LaunchCard.Equals(Aw.Sindri.Core.CardTies.LaunchCard? other) -> bool
+override Aw.Sindri.Core.CardTies.LaunchCard.Equals(object? obj) -> bool
+override Aw.Sindri.Core.CardTies.LaunchCard.GetHashCode() -> int
+override Aw.Sindri.Core.CardTies.LaunchCard.ToString() -> string!
+static Aw.Sindri.Core.CardTies.LaunchCard.operator !=(Aw.Sindri.Core.CardTies.LaunchCard? left, Aw.Sindri.Core.CardTies.LaunchCard? right) -> bool
+static Aw.Sindri.Core.CardTies.LaunchCard.operator ==(Aw.Sindri.Core.CardTies.LaunchCard? left, Aw.Sindri.Core.CardTies.LaunchCard? right) -> bool
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?

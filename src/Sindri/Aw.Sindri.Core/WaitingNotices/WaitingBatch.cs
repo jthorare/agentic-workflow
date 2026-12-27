@@ -7,4 +7,5 @@ namespace Aw.Sindri.Core.WaitingNotices;
 /// <param name="Unboarded">How many of the rows are on no board that could be named.</param>
 /// <param name="DeepLink">Where the app should open.</param>
 /// <param name="At">When they were told.</param>
-public sealed record WaitingBatch(string Identity, int Count, IReadOnlyList<string> Boards, int Unboarded, string DeepLink, DateTimeOffset At);
+/// <param name="CardTitle">The one waiting card's title; null when the banner counts instead.</param>
+public sealed record WaitingBatch(string Identity, int Count, IReadOnlyList<string> Boards, int Unboarded, string DeepLink, DateTimeOffset At, string? CardTitle = null);

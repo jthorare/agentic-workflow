@@ -264,7 +264,7 @@ public sealed class BoardCardViewModelTests
             BoardSamples.Card("crd_1", "To Do", "Plan the sprint"),
             Ports with
             {
-                StartCard = (_, _) =>
+                StartCard = (_, _, _) =>
                 {
                     started++;
                     return Task.FromResult<Error?>(null);

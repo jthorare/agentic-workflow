@@ -51,6 +51,23 @@ public sealed class NotifierCommandTests
         Assert.Equal(Path.Combine("/opt/sindri", "sindri-ui"), NotifierCommand.UiBinary(_ => null, "/opt/sindri"));
     }
 
+    // terminal-notifier reads each value as a property list or a new option, so these first characters need a backslash, which it takes off
+    [Theory]
+    [InlineData("[FRN] fix", @"\[FRN] fix")]
+    [InlineData("(draft) fix", @"\(draft) fix")]
+    [InlineData("{x} fix", @"\{x} fix")]
+    [InlineData("\"Quoted\" fix", @"\""Quoted"" fix")]
+    [InlineData("<b> fix", @"\<b> fix")]
+    [InlineData("-n is ignored", @"\-n is ignored")]
+    [InlineData(@"\o/ fix", @"\\o/ fix")]
+    [InlineData("Fix [this]", "Fix [this]")]
+    public void A_value_that_terminal_notifier_would_misread_is_escaped(string written, string passed)
+    {
+        var command = NotifierCommand.For(written, written, "card/brd-1/crd-1", Notifier, Ui);
+
+        Assert.Equal((passed, passed), (command.Arguments[1], command.Arguments[3]));
+    }
+
     [Fact]
     public void A_banner_is_shown_only_when_its_click_opens_the_app()
     {

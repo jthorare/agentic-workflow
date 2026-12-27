@@ -31,7 +31,8 @@ internal sealed class WaitingBanner(IDeskNotices notices, IApprovedProfile profi
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(batch.Identity)), 0, 8);
         var item = ItemKey.From("WAIT-" + hash);
-        var notice = new DeskNotice(batch.Identity, InstanceAddress.From(item.Value + "/waiting/1"), item, NoticeClass.Interrupt, Text(batch.Count, [.. batch.Boards.Select(Name)], batch.Unboarded),
+        var notice = new DeskNotice(batch.Identity, InstanceAddress.From(item.Value + "/waiting/1"), item, NoticeClass.Interrupt,
+            batch.CardTitle is { } title ? Name(title) + " waits for you." : Text(batch.Count, [.. batch.Boards.Select(Name)], batch.Unboarded),
             batch.At, DeepLink: batch.DeepLink, ItemTitle: "Waiting for you");
         try
         {
@@ -66,5 +67,5 @@ internal sealed class WaitingBanner(IDeskNotices notices, IApprovedProfile profi
         return $"{what}{where} boards {string.Join(", ", boards.Take(MaxNames))}{more}.";
     }
 
-    private string Name(string board) => SafeText.Clean(scrubber, board, MaxName);
+    private string Name(string name) => SafeText.Clean(scrubber, name, MaxName);
 }

@@ -247,6 +247,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         card.RailSession = _railSessions.GetValueOrDefault(card.Id);
+        var seated = card.SeatSession;
         card.SeatSession = Seat?.Agent is { Session.Length: > 0 } seat && !IsFree(seat.State) ? seat.Session : null;
         card.ConversationLost = ConversationLost;
         var known = KnownEnded(card);
@@ -255,10 +256,15 @@ internal sealed partial class BoardHubViewModel
             card.StartResult = string.Empty;   // "Agent started." was about the one that ended
         }
 
-        if (known is { } ended && card.AgentEnded != ended)
+        var endedChanged = known is { } ended && card.AgentEnded != ended;
+        if (endedChanged)
         {
-            card.AgentEnded = ended;
-            RebuildSidebarAgents([.. Columns.SelectMany(static c => c.Cards)]);
+            card.AgentEnded = known == true;
+        }
+
+        if (endedChanged || !string.Equals(seated, card.SeatSession, StringComparison.Ordinal))
+        {
+            ListAgentsAgain();
         }
     }
 

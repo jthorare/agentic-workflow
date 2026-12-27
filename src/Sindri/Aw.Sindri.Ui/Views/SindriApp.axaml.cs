@@ -130,7 +130,7 @@ public sealed partial class SindriApp : Application, IDisposable
         {
             // A later launch is answered from now on, while the window is still being built (ShellOpened hands the
             // messages to the window's lifetime); reading ends when the head disposes the instance.
-            _listener = new InstanceListener(platform.Instance);
+            _listener = new InstanceListener(platform.Instance, desktop.Args);
             _ = _listener.Listen(_listening.Token);
             WatchEarlyActivation(desktop);
             desktop.Exit += (_, _) => Dispose();

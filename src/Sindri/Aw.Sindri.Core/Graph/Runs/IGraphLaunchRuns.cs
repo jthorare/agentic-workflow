@@ -23,6 +23,12 @@ public interface IGraphLaunchRuns
     /// <returns>The card, or null for the launch of no card.</returns>
     public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken);
 
+    /// <summary>The card of <see cref="CardOf"/> when Sindri itself knows it from the launch (<see cref="Events.ItemOpenRequested.CardKnown"/>): only that card's files follow a run the agent starts.</summary>
+    /// <param name="launch">The session's launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The card, or null.</returns>
+    public ValueTask<Result<BoardCardId?>> StampedCardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
     /// <summary>The agent conversation a launch runs: a launch that resumes a conversation answers the same text as the launch that began it.</summary>
     /// <param name="launch">The session's launch.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

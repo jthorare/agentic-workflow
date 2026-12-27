@@ -40,6 +40,7 @@ internal sealed partial class BoardHubViewModel
     internal Task Pick(string board, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
+        _linked = null;
         if (string.Equals(board, _board, StringComparison.Ordinal))
         {
             return Task.CompletedTask;
@@ -121,6 +122,7 @@ internal sealed partial class BoardHubViewModel
 
         Patch.To(Boards, choices);
         PruneBoardCache(choices);
+        PickLinked();
         if (SelectedBoard is null)
         {
             _board = boards.Count > 0 ? boards[0].Id : null;
