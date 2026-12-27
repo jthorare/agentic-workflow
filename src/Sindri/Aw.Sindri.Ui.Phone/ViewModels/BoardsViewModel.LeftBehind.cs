@@ -30,7 +30,7 @@ internal sealed partial class BoardsViewModel
         }
 
         var count = board.LeftBehind;
-        LeftBehind = SourceText is null && (count > 0 || _radar) ? new PhoneChoice(Labels.BoardLeftBehind(count), _radar, new PhoneCommand(ToggleRadar)) : null;
+        LeftBehind = SourceText is null && (count > 0 || _radar) ? new PhoneChoice(CardLabels.LeftBehindPill(count), _radar, new PhoneCommand(ToggleRadar)) : null;
     }
 
     private static string? ColumnOf(ComposedBoardView board, string? id) =>

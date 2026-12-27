@@ -76,7 +76,18 @@ public static class SessionRunCard
             return refused;
         }
 
+        var stamped = await launches.StampedCardOf(launch, cancellationToken).ConfigureAwait(false);
+        if (stamped.IsError)
+        {
+            return stamped.Error;
+        }
+
         CardBoundRun.Bind(trigger, own);
+        if (stamped.Value == own)
+        {
+            CardBoundRun.Stamp(trigger, own);
+        }
+
         trigger[CardBoundRun.AskedByField] = launch.Value;
         return trigger.ToJsonString();
     }
