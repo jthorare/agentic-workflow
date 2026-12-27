@@ -32,7 +32,7 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return Results.Success<string?>(CardWaits.Typing);
         }
 
-        var waiting = await TextWaits(card, cancellationToken).ConfigureAwait(false);
+        var waiting = await TextWaits(card, row.Live, cancellationToken).ConfigureAwait(false);
         if (waiting.IsError || waiting.Value)
         {
             return waiting.IsError ? waiting.Error : Results.Success<string?>(CardWaits.Text);
@@ -42,13 +42,13 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
         return Results.Success(row.Live || !Gone(row) ? Working(row) : null);
     }
 
-    // why: a start with no words is kept too, and nothing of it is ever typed. A column's waiting line is typed only
-    // when no run of the card is open, so a step that waited for it would wait for ever.
-    private async ValueTask<Result<bool>> TextWaits(BoardCardId card, CancellationToken cancellationToken)
+    // why: a start with no words is kept too, and nothing of it is ever typed. A waiting message can be typed only into
+    // a live agent, and a column's line only when no run of the card is open; a step that waited for one of those would wait for ever.
+    private async ValueTask<Result<bool>> TextWaits(BoardCardId card, bool live, CancellationToken cancellationToken)
     {
         var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
         return open.IsError ? open.Error
-            : open.Value.Any(static w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0 && !CardColumnLines.Is(w)));
+            : open.Value.Any(w => w.State == CardWakeState.Dispatched || (w.State == CardWakeState.Waiting && !w.Failed && w.Payload.Length > 0 && live && !CardColumnLines.Is(w)));
     }
 
     // why: the hooks say that a turn ended, the last scan of the sessions says whether the agent asks something; both have to say it rests

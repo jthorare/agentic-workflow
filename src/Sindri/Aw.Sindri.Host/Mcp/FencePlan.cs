@@ -93,7 +93,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>GET /sindri/reviews for a session: each PR's forge-sourced title and author, and each unreadable library folder with its reason.</summary>
     internal static FencePlan Reviews { get; } = new("sindri:review",
     [
-        new("groups[].sections[].rows[].title"), new("groups[].sections[].rows[].author"),
+        new("groups[].sections[].rows[].title"), new("groups[].sections[].rows[].author"), new("groups[].sections[].rows[].notRun"),
         new("library.unreadable[].root"), new("library.unreadable[].reason"),
     ]);
 
@@ -217,11 +217,11 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
         new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"),
         .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
         .. RunTexts("board.cards[].latestRun."),
-        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
+        new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("board.prOnly[].pr.notRun"),
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),

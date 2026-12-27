@@ -33,4 +33,8 @@ public enum RequiredCheckStatus
     /// <summary>A manual check the owner ticked on this head.</summary>
     [JsonStringEnumMemberName("ticked")]
     Ticked,
+
+    /// <summary>A CI run that was cancelled: it ran nothing to the end, so it is neither a failure nor a pass (#6883).</summary>
+    [JsonStringEnumMemberName("cancelled")]
+    Cancelled,
 }

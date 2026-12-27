@@ -9,9 +9,11 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardSeatHolder? seat = null)
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
+
+    private const string Closing = "The card's run is still open. Your message goes in after the run ends.";
 
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
@@ -35,7 +37,9 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
-        var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
+        var found = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal)
+            ? await resume.FindOwn(card, cancellationToken).ConfigureAwait(false)
+            : await resume.Find(card, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
@@ -48,6 +52,11 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         // why: a person's message is for the agent they saw, so it is aimed at it: only a launch that continues that conversation takes it
         var aimed = message with { Launch = conversation.Seen };
+        if (conversation.Closing)
+        {
+            return await Held(aimed, cancellationToken).ConfigureAwait(false);
+        }
+
         return conversation.Gone is { } last
             ? await Resume(card, last, aimed, cancellationToken).ConfigureAwait(false)
             : await Unproven(aimed, conversation.Seen, cancellationToken).ConfigureAwait(false);
@@ -78,6 +87,36 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
         first is null ? false : await first.Never(card, cancellationToken).ConfigureAwait(false);
 
+    /// <inheritdoc cref="CardAgentResume.Spent"/>
+    internal ValueTask<Result<(int Starts, bool Stalled)>> Spent(string launch, DateTimeOffset since, CancellationToken cancellationToken) =>
+        resume.Spent(launch, since, cancellationToken);
+
+    /// <summary>Whether the ended agent of the launch can be said to come back by itself.</summary>
+    internal async ValueTask<Result<bool>> Promised(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var written = await resume.Written(launch.Value, cancellationToken).ConfigureAwait(false);
+        if (written.IsError || !written.Value || gate is null)
+        {
+            return written;
+        }
+
+        var row = await resume.Row(launch.Value, cancellationToken).ConfigureAwait(false);
+        var hold = row.IsError || row.Value is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(row.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
+    }
+
+    /// <inheritdoc cref="CardAgentResume.Coming"/>
+    internal ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken) => resume.AtTrust(card, cancellationToken);
+
+    internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => resume.Coming(launch, cancellationToken);
+
+    /// <summary>
+    /// A new agent in place of an ended one that can never go on. The message and the ones that still wait for the card go into its first message,
+    /// in the order they were sent. <paramref name="why"/> when the card gets none.
+    /// </summary>
+    internal ValueTask<Result<CardAgentTold>> Replace(BoardCardDetail card, NewCardWake message, Error why, CancellationToken cancellationToken) =>
+        Start(card, message with { Launch = null }, lost: true, why, cancellationToken);
+
     /// <summary>The first agent, when the card gets one; else <paramref name="otherwise"/>.</summary>
     internal async ValueTask<Result<CardAgentTold>> Start(BoardCardDetail card, NewCardWake message, bool lost, Error otherwise, CancellationToken cancellationToken)
     {
@@ -90,6 +129,13 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         }
 
         return started.Value is { } told ? told : otherwise;
+    }
+
+    // why: the run has only not closed yet, so the message is kept and the delivery pass brings the agent back (issue 6752)
+    private async ValueTask<Result<CardAgentTold>> Held(NewCardWake message, CancellationToken cancellationToken)
+    {
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, Closing);
     }
 
     private async ValueTask<Result<CardAgentTold>> Unproven(NewCardWake message, string seen, CancellationToken cancellationToken)
@@ -110,7 +156,12 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         if (next.IsError && Lost(next.Error))
         {
             // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774)
-            return await Start(card, message with { Launch = null }, lost: true, next.Error, cancellationToken).ConfigureAwait(false);
+            return await Replace(card, message, next.Error, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (await Blocked(last, message, next, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            return blocked;
         }
 
         var kept = next.IsError ? next.Error : await Keep(last, message, next.Value, cancellationToken).ConfigureAwait(false);
@@ -119,8 +170,46 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
             return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, kept.Value.Wake.Launch, Run: null, Node: null, Note: null);
         }
 
-        var started = next.Value.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Value.Launch, message.Payload.Length > 0), cancellationToken).ConfigureAwait(false);
+        var started = await Ask(card, last, (next.Value.Launch, next.Value.Asked), message, cancellationToken).ConfigureAwait(false);
         return started.IsError ? started.Error : await Resumed(card.Card.Id, kept.Value.Wake, (next.Value.Launch.Value, next.Value.Asked)).ConfigureAwait(false);
+    }
+
+    // why: what holds a resume back can change, so the message is kept and the delivery pass asks again; no resume is asked for until then
+    private async ValueTask<Result<CardAgentTold>?> Blocked(LaunchRow last, NewCardWake message, Result<(LaunchId Launch, bool Asked)> next, CancellationToken cancellationToken)
+    {
+        // why: a resume that is asked for already is held by nothing
+        if (gate is null || next.IsError || next.Value.Asked)
+        {
+            return null;
+        }
+
+        var hold = await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        if (hold.IsError)
+        {
+            return hold.Error;
+        }
+
+        if (hold.Value is not { } held)
+        {
+            return null;
+        }
+
+        if (message.Payload.Length == 0)
+        {
+            return held.Error;
+        }
+
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, held.Note) { Held = true };
+    }
+
+    private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var hasText = message.Payload.Length > 0;
+        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText), cancellationToken).ConfigureAwait(false);
+
+        // why: from here on the message is for the session asked for it, over a restart too; the idle sweep keeps that one
+        return started.IsError || !hasText ? started : await wakes.Aim(message.Request, next.Launch.Value, CancellationToken.None).ConfigureAwait(false);
     }
 
     // why: with no text nothing is stored for a resume that is refused; a message with text is kept, and the refusal says so

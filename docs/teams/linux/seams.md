@@ -47,7 +47,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 | Field | Values |
 |---|---|
 | `requestId`, `card` | as sent or found |
-| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (the old conversation goes on in a new session), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks), `cancelled` (taken back before it was sent) |
+| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (Sindri has asked for the start of a new session that goes on with the old conversation), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks), `cancelled` (taken back before it was sent) |
 | `occupant` | `step` or `mate` |
 | `launch`, `run`, `node` | the launch; run and node only for a step |
 | `session` | the launch's terminal session, `claude-code/snd-<launch>`, for `GET /sindri/agents/claude-code/snd-<launch>/terminal`; null without a launch. Attach to it at once: it can take some seconds until the session is there |
@@ -325,7 +325,7 @@ A card has one agent: its own, which this page calls the Mate, or the agent of o
 2. is in a turn, or nothing says that the turn ended;
 3. has a text typed to it whose turn has not begun, or text typed in Sindri's own terminal that is not submitted (10 minutes after the last key in both cases);
 4. asks the owner something, or has background work;
-5. has a message to take (a column's skill line that still waits does not count, because it is typed only when no run of the card is open);
+5. is live and has a message to take (a column's skill line that still waits does not count, because it is typed only when no run of the card is open);
 6. has a terminal open on it (until 30 minutes with no key), or the owner typed in its terminal in the last 5 minutes.
 
 An agent that was started or resumed with no words ends no turn. Ten minutes after its start it counts as at rest.

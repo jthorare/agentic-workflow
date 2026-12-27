@@ -2067,7 +2067,7 @@
   },
   {
     "name": "workflow_create",
-    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

@@ -88,6 +88,22 @@ public sealed class ReviewSummaryReaderTests : IDisposable
         Assert.Equal((ReviewCi.Fail, (DateTimeOffset?)first), (read[("acme/api", 1)].Ci, read[("acme/api", 1)].FailedAt));
     }
 
+    [Theory]
+    [InlineData("Bash tests", "Bash tests")]
+    [InlineData("Bash tests and 1 more", "Bash tests", "lane budgets")]
+    [InlineData("Bash tests", "Bash tests", "Bash tests")]   // two workflows that name a job alike
+    public async Task A_head_with_only_cancelled_checks_names_them_and_is_read_again(string said, params string[] cancelled)
+    {
+        var pull = Seed(1, Head, [new PullCheckRun("unit", "github-actions", "success", Head), .. cancelled.Select(static n => new PullCheckRun(n, "github-actions", "cancelled", Head))]);
+
+        var first = (await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token))[("acme/api", 1)];
+        pull.Checks = new PullChecks(PullChecksState.Passing, Head, [], Passed: 1, Pending: 0, [new PullCheckRun("Bash tests", "github-actions", "success", Head)]);
+        var second = (await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token))[("acme/api", 1)];
+
+        Assert.Equal((ReviewCi.Cancelled, said, null), (first.Ci, first.NotRun, first.FailedAt));
+        Assert.Equal((ReviewCi.Pass, null), (second.Ci, second.NotRun));
+    }
+
     [Fact]
     public async Task A_failing_head_whose_runs_carry_no_time_has_no_failed_at()
     {
