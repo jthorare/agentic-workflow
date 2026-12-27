@@ -31,9 +31,6 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("SND-LAUNCH-009", "tmux is not installed", "tmux is not installed, or did not run.", "Install tmux, then press Start.")]
-    [InlineData("SND-LAUNCH-009", "The session host is not usable here: tmux not-installed", "tmux is not installed, or did not run.", "Install tmux, then press Start.")]
-    [InlineData("SND-LAUNCH-009", "The session host is not usable here: tmux too-old (3.0; 3.2 or newer is needed)", "tmux is too old. Sindri needs tmux 3.2 or newer.", "Update tmux, then press Start.")]
     [InlineData("SND-LAUNCH-009", "tmux could not start the session: no space for new pane", "tmux could not start the session.", "Press Start to try again.")]
     [InlineData("SND-LAUNCH-009", "the launcher did not answer within its limit", "The agent didn't start in time.", "Press Start to try again.")]
     [InlineData("SND-LAUNCH-003", "codex is not in the catalog", "The agent's program was not found: codex is not in the catalog.", "Install it, then press Start.")]
@@ -60,6 +57,27 @@ public sealed partial class CardReplyServiceTests
         var seat = (await first.Seat()).Value;
 
         Assert.Equal((code, detail, fix), (seat.LastFailure?.Code, seat.LastFailure?.Detail, seat.LastFailure?.Fix));
+    }
+
+    [Theory]
+    [InlineData("tmux is not installed", TmuxProblem.NotInstalled)]   // why: this row and the next two are what an older Sindri recorded
+    [InlineData("The session host is not usable here: tmux not-installed", TmuxProblem.NotInstalled)]
+    [InlineData("The session host is not usable here: tmux too-old (3.0; 3.2 or newer is needed)", TmuxProblem.TooOld)]
+    [InlineData(null, TmuxProblem.NotInstalled)]
+    [InlineData(null, TmuxProblem.TooOld)]
+    [InlineData(null, TmuxProblem.NoAnswer)]
+    [InlineData(null, TmuxProblem.Broken)]
+    public async Task A_tmux_that_cannot_run_an_agent_is_said_in_the_shared_words(string? recorded, string problem)
+    {
+        var words = TmuxProblem.Of(problem, OperatingSystem.IsMacOS());
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, asked) = await OneStart(w);
+        first.Views.Launches.Add(Failed(asked) with { Code = SindriErrors.LaunchTimedOut.Code, Message = recorded ?? words.Text });
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal((words.What, words.Fix is null ? "Press Start to try again." : words.Fix + ", then press Start."), (seat.LastFailure?.Detail, seat.LastFailure?.Fix));
     }
 
     [Theory]

@@ -28,6 +28,9 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     /// <summary>When true, <see cref="Probe"/> reports tmux as not installed.</summary>
     public bool TmuxMissing { get; set; }
 
+    /// <summary>What <see cref="Probe"/> answers instead; null keeps the usual answer.</summary>
+    public HostFacts? Probed { get; set; }
+
     /// <summary>How many sessions are live now.</summary>
     public int LiveCount => _clients.Count;
 
@@ -117,7 +120,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
 
     /// <inheritdoc/>
     public ValueTask<HostFacts> Probe(CancellationToken cancellationToken) =>
-        ValueTask.FromResult(TmuxMissing ? new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed") : new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null));
+        ValueTask.FromResult(Probed ?? (TmuxMissing ? new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NotInstalled) : new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null)));
 
     /// <inheritdoc/>
     public ValueTask<TmuxPaneId?> PaneId(HostRef host, CancellationToken cancellationToken)

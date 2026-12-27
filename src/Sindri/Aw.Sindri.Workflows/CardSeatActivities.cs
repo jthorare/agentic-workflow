@@ -16,8 +16,21 @@ internal sealed class CardSeatActivities(ICardStepSeat seat, AgentRuntimeOptions
     {
         ArgumentNullException.ThrowIfNull(node);
         var context = ActivityExecutionContext.Current;
-        var cancel = context.CancellationToken;
         var id = LaunchId.From(launch);
+        try
+        {
+            await Wait(node, id, context).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            seat.Release(id);   // why: a cancelled wait holds nothing, and its card says it no longer
+            throw;
+        }
+    }
+
+    private async Task Wait(AgentNodeRef node, LaunchId id, ActivityExecutionContext context)
+    {
+        var cancel = context.CancellationToken;
         while (true)
         {
             // why: the cancel of a taken-over wait arrives with a heartbeat, so this wait looks itself and gives the seat back
