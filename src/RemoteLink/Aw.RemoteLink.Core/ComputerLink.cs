@@ -6,7 +6,8 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The ssh link from this phone to one computer's Sindri. One object per computer; the view model reads <see cref="State"/> (the observer is told of
 /// every change) and makes the calls. Calls end in a resting state: connected, waiting for the person to trust a host key, or failed. One call runs at a
-/// time (a second one is refused with 'AW-LINK-002'); <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
+/// time: a second one is refused with 'AW-LINK-002', but one made after the running call has told how it ended waits until the link is free.
+/// <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
 /// Disposing it is a <see cref="Disconnect"/>.
 /// </summary>
 public sealed partial class ComputerLink : IAsyncDisposable
@@ -17,6 +18,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     private readonly LinkStateBox _box;
     private readonly LinkDialer _dialer;
     private bool _busy;
+    private int _busySince;   // how many states were told when the running call began
     private Task _active = Task.CompletedTask;
     private CancellationTokenSource? _running;
     private LinkKeeper? _keeper;
@@ -101,7 +103,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
         var finished = false;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(caller);
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!TryBegin(cts, done.Task))
+        if (!await Begins(cts, done.Task, caller).ConfigureAwait(false))
         {
             return RemoteLinkErrors.Busy.With("another call on this computer's link is still running");
         }
@@ -143,17 +145,42 @@ public sealed partial class ComputerLink : IAsyncDisposable
         _ => LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"),
     };
 
-    private bool TryBegin(CancellationTokenSource running, Task active)
+    // why: a call tells how it ended before it lets go of the link, and the person can tap in between. That tap waits here (#6987); a Disconnect
+    // asked in the meantime drops it, so it never dials after the Disconnect
+    private async ValueTask<bool> Begins(CancellationTokenSource running, Task active, CancellationToken caller)
     {
+        int closes;
         lock (_lock)
         {
-            if (_busy)
+            closes = _closes;
+        }
+
+        while (true)
+        {
+            var told = _box.Told;   // why: read outside the lock. The observer is told under the box's lock and may call back into this one
+            Task other;
+            int since;
+            lock (_lock)
+            {
+                if (!_busy)
+                {
+                    (_busy, _busySince, _running, _active) = (true, told, running, active);
+                    return true;
+                }
+
+                (other, since) = (_active, _busySince);
+            }
+
+            if (!_box.EndedSince(since))
             {
                 return false;
             }
 
-            (_busy, _running, _active) = (true, running, active);
-            return true;
+            await other.WaitAsync(caller).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (caller.IsCancellationRequested || ClosedSince(closes))
+            {
+                return false;
+            }
         }
     }
 
