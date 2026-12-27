@@ -8,8 +8,24 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// </summary>
 internal static class EarlierMessages
 {
-    private const int DefaultBlock = 64 * 1024;
+    internal const int DefaultBlock = 64 * 1024;
     private const int DefaultBudget = 4 * 1024 * 1024;
+
+    /// <summary>Reads back from a place, one full window after the other, until one holds a message.</summary>
+    /// <param name="ask">The transcript, the place and how much to read.</param>
+    /// <param name="windows">The most windows to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The messages, or none and the place to go on from; null when no line starts at the place.</returns>
+    internal static async ValueTask<SessionMessages?> Search(Ask ask, int windows, CancellationToken cancellationToken)
+    {
+        var read = await Read(ask, cancellationToken).ConfigureAwait(false);
+        for (var done = 1; done < windows && read is { Messages.Count: 0, Before: { } place }; done++)
+        {
+            read = await Read(ask with { Before = place }, cancellationToken).ConfigureAwait(false);
+        }
+
+        return read;
+    }
 
     /// <summary>The newest messages that start before a place.</summary>
     /// <param name="ask">The transcript, the place and how much to read.</param>
@@ -69,8 +85,19 @@ internal static class EarlierMessages
     // why: one line fills the whole window (a huge tool result): step over it, or the same place would be asked for ever
     private static async ValueTask<SessionMessages> Over(Stream stream, long end, int block, CancellationToken cancellationToken)
     {
+        var start = await LineStart(stream, end, block, cancellationToken).ConfigureAwait(false);
+        return new SessionMessages([], Earlier: start > 0, More: false) { Before = start > 0 ? start : null };
+    }
+
+    /// <summary>Where the line starts that holds the byte before a position, or that starts at the position.</summary>
+    /// <param name="stream">The transcript.</param>
+    /// <param name="end">The position.</param>
+    /// <param name="block">How much to read at a time.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The start of the line.</returns>
+    internal static async ValueTask<long> LineStart(Stream stream, long end, int block, CancellationToken cancellationToken)
+    {
         var piece = new byte[block];
-        var start = 0L;
         while (end > 0)
         {
             var size = (int)Math.Min(end, block);
@@ -78,12 +105,11 @@ internal static class EarlierMessages
             await Fill(stream, end, piece.AsMemory(0, size), cancellationToken).ConfigureAwait(false);
             if (piece.AsSpan(0, size).LastIndexOf((byte)'\n') is var found and >= 0)
             {
-                start = end + found + 1;
-                break;
+                return end + found + 1;
             }
         }
 
-        return new SessionMessages([], Earlier: start > 0, More: false) { Before = start > 0 ? start : null };
+        return 0;
     }
 
     private static async ValueTask<byte[]> Grow(Stream stream, long before, byte[] window, int size, CancellationToken cancellationToken)

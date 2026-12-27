@@ -187,6 +187,24 @@ public sealed class EarlierMessagesTests : IDisposable
         Assert.InRange(stream.BytesRead, 1, 256 * 1024);
     }
 
+    // why: the search for a message has an end, and the caller can go on from there (issue 6936)
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(16, 1)]
+    public async Task A_search_that_finds_no_message_gives_the_place_to_go_on_from(int windows, int found)
+    {
+        var result = ClaudeLines.ToolResult(_t, new string('x', 1024 * 1024));
+        var path = _roots.Write(Claude, _t, [ClaudeLines.Assistant(_t, "first"), .. Enumerable.Repeat(result, 12)]);
+        var file = new FollowedFile(new TranscriptFile(TranscriptProvider.ClaudeCode, path, _t, ParentPath: null), new TranscriptFileReader(Redactor.Default), windows);
+        Assert.True(await file.Follow(Token));
+
+        var read = await file.Page(after: null, most: 50, Token);
+
+        Assert.NotNull(read);
+        Assert.Equal((found, found == 0, found == 0), (read.Messages.Count, read.Earlier, read.Before is not null));
+        Assert.True(read.Before is not { } place || await file.PageBefore(place, most: 50, Token) is not null);
+    }
+
     public void Dispose() => _roots.Dispose();
 
     private static string Name(int i) => "m" + i.ToString(CultureInfo.InvariantCulture);

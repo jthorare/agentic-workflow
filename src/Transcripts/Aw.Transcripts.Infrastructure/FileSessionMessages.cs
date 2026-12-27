@@ -22,7 +22,7 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
     private (string Session, FollowedFile File)? _followed;
 
     public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
-        Following(agentSession, file => ValueTask.FromResult<SessionMessages?>(file.Page(after, most)), cancellationToken);
+        Following(agentSession, file => file.Page(after, most, cancellationToken), cancellationToken);
 
     public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) =>
         Following(agentSession, file => file.PageBefore(before, most, cancellationToken), cancellationToken);
