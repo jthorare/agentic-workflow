@@ -49,4 +49,19 @@ public sealed partial class CardReplyServiceTests
         Assert.True(woken.IsSuccess, woken.IsError ? woken.Error.Message : null);
         Assert.Equal((BoardWakeBranch.Skip, true), (woken.Value?.Branch, woken.Value?.AskAgain));
     }
+
+    [Fact]
+    public async Task A_line_that_waits_for_an_older_head_is_taken_back_when_a_newer_head_is_told()
+    {
+        var (w, first, asked) = await Running();
+
+        _ = await first.Messenger.Tell(Check(), _card, Token);
+        _ = await first.Messenger.Tell(Check(run: 2) with { HeadSha = "def5678" }, _card, Token);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Contains("def5678", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+    }
 }
