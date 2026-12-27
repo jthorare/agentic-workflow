@@ -49,6 +49,36 @@ public sealed class BoardCardEndedReadTests
         Assert.Equal((true, Labels.RailResume), Says(card));
     }
 
+    private static readonly CardSeatRefusalView _held = new("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Look at the agent's terminal, then release it.");
+
+    private const string HeldLine = "An earlier message to this card may not have arrived. Look at the agent's terminal, then release it.";
+
+    [Fact]
+    public async Task A_card_whose_resume_is_refused_offers_none_and_says_why()
+    {
+        var (hub, card) = await Shown(Ended with { ResumeRefusal = _held });
+        using var owned = hub;
+
+        Assert.Equal((true, (string?)null, HeldLine), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
+
+        await Read(hub, Ended);
+
+        Assert.Equal((true, Labels.RailResume, string.Empty), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
+    }
+
+    [Fact]
+    public async Task What_the_opened_card_refuses_its_column_refuses_too()
+    {
+        var (hub, card) = await Shown(Ended);
+        using var owned = hub;
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: "ended", Route: "none", Resumable: true, Refusal: _held) };
+
+        hub.SelectCard(card);
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(((string?)null, HeldLine), (card.PrimaryQuickActionLabel, card.ResumeRefusedText));
+    }
+
     [Fact]
     public async Task A_read_without_the_field_means_unknown_and_changes_nothing()
     {

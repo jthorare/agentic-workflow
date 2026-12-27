@@ -23,6 +23,9 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    /// <summary>Why Resume would be refused, and what to do, in the words the opened card uses; empty when nothing refuses it.</summary>
+    public string ResumeRefusedText { get; } = string.Empty;
+
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }
 

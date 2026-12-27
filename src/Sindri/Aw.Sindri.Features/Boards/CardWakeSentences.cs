@@ -18,6 +18,9 @@ internal static class CardWakeSentences
 
     internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
 
+    /// <summary>Why nothing more goes to the card while an earlier message may not have arrived (SND-WAKE-008), or null. The opened card and the column both read it.</summary>
+    internal static CardSeatRefusal? Held(BoardCardId card, IReadOnlyList<CardWake> open) => null;
+
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
     // why: a press of Start sends no words, and a message without words is never kept, so no later pass repeats it
     internal static bool IsPress(NewCardWake message) => message.Payload.Length == 0 && IsPerson(message.Source);

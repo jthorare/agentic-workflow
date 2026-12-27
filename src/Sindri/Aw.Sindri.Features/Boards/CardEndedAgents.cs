@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
-internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent)
+internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes)
 {
     public async ValueTask<Result<IReadOnlySet<BoardCardId>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
@@ -27,6 +27,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
             return listed.Error;
         }
 
+        _ = wakes;
         var ended = new HashSet<BoardCardId>();
         foreach (var card in linked)
         {

@@ -7,7 +7,10 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>An empty queue of messages, for reads of a card.</summary>
 internal sealed class NoWakes : ICardWakes
 {
-    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>([]));
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Queued));
+
+    /// <summary>What a read by card finds; an empty queue by default.</summary>
+    public IReadOnlyList<CardWake> Queued { get; set; } = [];
 
     /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
     public Error? Unreadable { get; init; }
