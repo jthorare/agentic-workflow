@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -153,6 +155,36 @@ public sealed class BoardSettingsPanelTests
 
         Assert.False(hub.IsSettingsOpen);
         Assert.True(hub.HasSelectedCard);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task The_close_button_of_a_long_settings_panel_takes_a_real_click() => OnBoard(async (window, hub) =>
+    {
+        window.Height = 560;
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        var close = window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "SettingsCloseButton", StringComparison.Ordinal));
+        var middle = close.TranslatePoint(new Point(close.Bounds.Width / 2, close.Bounds.Height / 2), window)!.Value;
+
+        window.MouseMove(middle);
+        Settle(window);
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Settle(window);
+
+        Assert.False(hub.IsSettingsOpen);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Escape_closes_the_settings_panel_when_nothing_on_the_board_had_the_focus() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.False(hub.IsSettingsOpen);
     }, BoardSamples.Typical);
 
     private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
