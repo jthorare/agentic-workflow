@@ -47,14 +47,21 @@ internal static class LiveStream
             }
             else if (drawn)
             {
-                // why: a computer that draws and breaks every time would be dialled without rest, which empties the battery
-                breaks = events.Clock.GetElapsedTime(since) < _silence ? breaks + 1 : 1;
-                if (breaks > 1)
-                {
-                    await Pause(events, KeepsStopping, breaks - 1, cancellationToken).ConfigureAwait(true);
-                }
+                breaks = await Broke(events, since, breaks, cancellationToken).ConfigureAwait(true);
             }
         }
+    }
+
+    // why: a computer that draws and breaks every time would be dialled without rest, which empties the battery. A link that held for a while starts over
+    private static async Task<int> Broke(LiveEvents events, long since, int breaks, CancellationToken cancellationToken)
+    {
+        breaks = events.Clock.GetElapsedTime(since) < _silence ? breaks + 1 : 1;
+        if (breaks > 1)
+        {
+            await Pause(events, KeepsStopping, breaks - 1, cancellationToken).ConfigureAwait(true);
+        }
+
+        return breaks;
     }
 
     private static Task Pause(LiveEvents events, string words, int attempt, CancellationToken cancellationToken)
