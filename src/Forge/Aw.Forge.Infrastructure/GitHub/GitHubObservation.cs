@@ -13,7 +13,11 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// could not be read completely becomes a gap. A throttle stops the reading at once. Lists: GitHubObservation.Lists.cs;
 /// threads: .Threads.cs; policy: .Policy.cs; the target: .Target.cs.
 /// </summary>
-internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, TimeProvider clock)
+internal sealed partial class GitHubObservation(
+    GitHubApi api,
+    ForgeRef pull,
+    TimeProvider clock,
+    Func<string, IReadOnlyList<JsonElement>, CancellationToken, ValueTask<IReadOnlyList<JsonElement>>> current)
 {
     /// <summary>The most pages one list may take: 100 items a page, so 3000 items, GitHub's own cap on a pull request's files.</summary>
     internal const int PageLimit = 30;
@@ -81,7 +85,9 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
 
         var writers = await Writers(reviews, cancellationToken).ConfigureAwait(false);
         var threads = Threads(inline, flags);
-        var checks = Checks(target.Head, runs, statuses);
+        // why: a replaced run is marked and kept, so what else reads the observation judges every run as before
+        var counted = (await current(target.Head, runs, cancellationToken).ConfigureAwait(false)).Select(static r => r.Long("id")).ToHashSet();
+        var checks = Checks(target.Head, runs, counted, statuses);
         return new ObservationParts(
             target,
             threads,
@@ -100,14 +106,14 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
 
     private void Add(ObservationGapKind kind, string source, string detail) => _gaps.Add(new ObservationGap(kind, source, detail));
 
-    private List<ObservedCheck> Checks(string head, List<JsonElement> runs, List<JsonElement> statuses)
+    private List<ObservedCheck> Checks(string head, List<JsonElement> runs, HashSet<long> counted, List<JsonElement> statuses)
     {
         var checks = new List<ObservedCheck>();
         foreach (var run in runs)
         {
             if (ObservationParts.Run(run, head) is { } check)
             {
-                checks.Add(check);
+                checks.Add(check with { Replaced = !counted.Contains(run.Long("id")) });
             }
             else
             {

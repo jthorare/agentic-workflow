@@ -13,6 +13,6 @@ internal sealed partial class GitHubForge
             return refused;
         }
 
-        return await new GitHubObservation(_api, pull, _clock).Run(cancellationToken).ConfigureAwait(false);
+        return await new GitHubObservation(_api, pull, _clock, (sha, runs, token) => Current(pull, sha, runs, token)).Run(cancellationToken).ConfigureAwait(false);
     }
 }

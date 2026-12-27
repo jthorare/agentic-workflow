@@ -58,6 +58,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>The check runs on the head, as JSON objects.</summary>
     internal List<string> CheckRuns { get; } = [Run("build", BuildApp, "success")];
 
+    /// <summary>What the read of the head's workflow runs answers.</summary>
+    internal string Workflows { get; set; } = "{\"workflow_runs\":[]}";
+
     /// <summary>The commit statuses on the head, as JSON objects, newest first.</summary>
     internal List<string> Statuses { get; } = [];
 
@@ -127,6 +130,7 @@ internal sealed class ObserveServer : HttpMessageHandler
             Repo + "/rules/branches/main" => List(request.RequestUri, "rules/branches/main", Items(Rules), page),
             _ when path.StartsWith(Repo + "/compare/", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Inv($"{{\"merge_base_commit\":{{\"sha\":\"{MergeBase}\"}}}}")),
             _ when path.EndsWith("/check-runs", StringComparison.Ordinal) => Checks(request.RequestUri, page),
+            _ when path.EndsWith("/actions/runs", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Workflows),
             _ when path.EndsWith("/statuses", StringComparison.Ordinal) => List(request.RequestUri, "statuses", Statuses, page),
             _ when path.EndsWith("/permission", StringComparison.Ordinal) && Permissions.TryGetValue(path.Split('/')[^2], out var held) => Reply(HttpStatusCode.OK, Inv($"{{\"permission\":\"{held}\"}}")),
             _ => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),

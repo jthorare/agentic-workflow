@@ -137,7 +137,24 @@ public sealed partial class MergeCardServiceTests
         Assert.Equal(("reviewer", "main"), (looked.Value.Reviewer, looked.Value.Base));
     }
 
+    [Fact]
+    public async Task A_cancelled_run_that_a_newer_one_replaced_does_not_hold_the_merge()
+    {
+        var pull = Green(1);
+        Reviewed(1, pull, "APPROVED", pull.HeadSha);
+        _forge.Observations[Link(1)] = _forge.Observations[Link(1)] with
+        {
+            Checks = [new ObservedPullCheck("build", IsStatus: false, 1, "cancelled") { Replaced = true }, new ObservedPullCheck("build", IsStatus: false, 1, "success")],
+        };
+
+        var merged = await Press(await Card(pull));
+
+        Assert.True(merged.IsSuccess, merged.IsError ? merged.Error.Message : string.Empty);
+        _ = Assert.Single(_forge.Merges);
+    }
+
     [Theory]
+    [InlineData("cancelled")]
     [InlineData("skipped")]
     [InlineData("stale")]
     [InlineData("startup_failure")]

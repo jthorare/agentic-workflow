@@ -1009,3 +1009,5 @@ Aw.Forge.Core.Pulls.PullEnd.Deconstruct(out Aw.Forge.Core.Pulls.PullStatus Statu
 Aw.Forge.Core.Ports.IForge.GetPullEnd(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullEnd!>!>
 Aw.Forge.Core.Pulls.ObservedReview.CanWrite.get -> bool
 Aw.Forge.Core.Pulls.ObservedReview.CanWrite.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.get -> bool
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.init -> void

@@ -158,7 +158,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
         }
 
         // why: a skipped or stale check ran nothing, so the forge's 'passing' is not enough
-        if (!RanToAPass(seen.Value.Checks))
+        if (!RanToAPass([.. seen.Value.Checks.Where(static c => !c.Replaced)]))
         {
             return NotReady("No check of this head ran to a pass, or one did not finish as one");
         }

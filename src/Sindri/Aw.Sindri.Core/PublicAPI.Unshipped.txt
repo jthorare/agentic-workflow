@@ -33719,3 +33719,5 @@ static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> 
 static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullCheck.Replaced.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullCheck.Replaced.init -> void
