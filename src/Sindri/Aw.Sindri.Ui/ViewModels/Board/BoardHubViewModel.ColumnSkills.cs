@@ -100,4 +100,7 @@ internal sealed partial class BoardHubViewModel
             column.Skill.Rule = _skillRules.FirstOrDefault(r => string.Equals(r.Column, column.Key, StringComparison.OrdinalIgnoreCase));
         }
     }
+
+    // why: the server answers the rules with skills apart; the board keeps one list, and ApplyBindings takes them out again
+    private static IReadOnlyList<BoardBindingRowView> AllRules(BoardBindingsListView listed) => [.. listed.Bindings ?? [], .. listed.SkillRules ?? []];
 }

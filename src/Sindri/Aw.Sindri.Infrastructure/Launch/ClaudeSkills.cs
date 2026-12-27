@@ -49,7 +49,7 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
     }
 
     private static bool Has(string root, string name) =>
-        Found(root).Any(s => string.Equals(s.Name, name, StringComparison.Ordinal) || string.Equals(s.Folder, name, StringComparison.Ordinal));
+        Found(root).Exists(s => string.Equals(s.Name, name, StringComparison.Ordinal) || string.Equals(s.Folder, name, StringComparison.Ordinal));
 
     // the skills and commands of one root a person can type: the name each goes by, its folder or file name, which finds it too, and its file
     private static List<(string Name, string Folder, string File)> Found(string root)
@@ -76,7 +76,7 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
     {
         try
         {
-            return File.ReadLines(file).FirstOrDefault() is "---" && Front(file, "description") is { } said && said is not (['>', ..] or ['|', ..])
+            return string.Equals(File.ReadLines(file).FirstOrDefault(), "---", StringComparison.Ordinal) && Front(file, "description") is { } said && said is not (['>', ..] or ['|', ..])
                 ? said[..Math.Min(said.Length, DescriptionMax)]
                 : string.Empty;
         }

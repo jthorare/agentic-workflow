@@ -214,8 +214,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         _bound = asked;
-        // why: the server answers the rules with skills apart; the board keeps one list, and ApplyBindings takes them out again
-        IReadOnlyList<BoardBindingRowView> rows = [.. listed.Value.Bindings ?? [], .. listed.Value.SkillRules ?? []];
+        var rows = AllRules(listed.Value);
         _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
         _circles = listed.Value.Circles ?? [];

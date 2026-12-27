@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -60,7 +61,7 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
 
     /// <summary>'/name' for the column's header; empty with no skill.</summary>
     public string Badge => Rule?.Skills is [var first, ..] rest
-        ? "/" + BoardText.Clean(first.Skill) + (rest.Count > 1 ? $" +{rest.Count - 1}" : string.Empty) + (Rule.Paused ? " (paused)" : string.Empty)
+        ? "/" + BoardText.Clean(first.Skill) + (rest.Count > 1 ? $" +{(rest.Count - 1).ToString(CultureInfo.InvariantCulture)}" : string.Empty) + (Rule.Paused ? " (paused)" : string.Empty)
         : string.Empty;
 
     /// <summary>True when the column has a skill.</summary>
@@ -113,11 +114,18 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
     internal void Offer(IReadOnlyList<InstalledSkillView> offered)
     {
         Patch.To(Choices, [.. offered]);
-        var held = Rule?.Skills is [var first] && Ours([first]) ? first : null;
+        var held = Editable();
         Chosen = held is not null && offered.Any(o => string.Equals(o.Name, held.Skill, StringComparison.Ordinal)) ? held.Skill : null;
         OnChanged(nameof(Picked));
         ValueIndex = Math.Max(0, Array.IndexOf(_inputs, held?.Input ?? _inputs[0]));
         Note = offered.Count == 0 ? "Claude Code has no installed skill to choose here." : string.Empty;
+    }
+
+    // the skill this screen can show as chosen: the rule's only one, with a value offered here
+    private ColumnSkillView? Editable()
+    {
+        var skills = Rule?.Skills;
+        return skills is { Count: 1 } && Ours(skills) ? skills[0] : null;
     }
 
     // one skill with a value this screen offers
