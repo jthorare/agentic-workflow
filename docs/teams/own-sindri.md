@@ -28,7 +28,7 @@ Only the team's lead does it, and only to a version that State of main calls `go
 1. Look for running agents and open runs. Wait for them, or choose another time. Never end an agent of the owner.
 2. In a clean worktree at the tag, run `scripts/install-cs.sh --publish`. It switches nothing yet, and it takes the build lock by itself.
 3. When the new version adds a ledger migration, there is no way back. Run `sindri stop`, then copy `ledger.db` and `views.db` to a folder that only you can read.
-4. In the same worktree, run `scripts/install-cs.sh --link`, then `sindri restart --wait`. If you stopped it in step 3, run `sindri --headless` instead.
+4. In the same worktree, run `scripts/install-cs.sh --link`, then `sindri restart --wait`. If you stopped it in step 3, run `sindri --headless` instead. Do this in a plain terminal, not inside an agent's session, because the cards' agents would inherit its model and effort. Drop this rule once you install [#6944](https://github.com/jthorare/agentic-workflow/issues/6944).
 5. Open the app, look at the board, and run `sindri doctor`. Post the `commit=` line of `~/.agentic-workflow/bin/cs/current/build-info`.
 
 A start that fails is the first thing to repair. Never run `./setup.sh` without the owner's yes.
