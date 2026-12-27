@@ -8,11 +8,10 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Microsoft.Extensions.Time.Testing;
-
-using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Tests.Boards;
 
