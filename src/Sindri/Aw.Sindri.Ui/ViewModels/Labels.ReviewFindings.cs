@@ -8,6 +8,8 @@ internal static partial class Labels
 {
     internal const string ReviewThisChange = "Review this change";
 
+    internal const string ReviewTurnsOn = "This turns on the workflow 'Review of a pull request'. Each review costs one model call.";
+
     internal const string ReviewRunRunning = "The review is running. Its findings show here when it ends.";
 
     internal static string ReviewSeverity(string severity) => severity switch
@@ -35,7 +37,7 @@ internal static partial class Labels
         var parts = new List<string>
         {
             current ? Verdict(result) : string.Create(CultureInfo.InvariantCulture, $"Made for {result.Head[..Math.Min(7, result.Head.Length)]}; the pull request has newer commits."),
-            count == 1 ? "1 finding." : string.Create(CultureInfo.InvariantCulture, $"{count} findings."),
+            Count(count, partly: result.More > 0 || result.Unread.Count > 0),
         };
         if (result.More > 0)
         {
@@ -49,6 +51,14 @@ internal static partial class Labels
 
         return string.Join(' ', parts);
     }
+
+    // why: with files left out, no finding says nothing about them
+    private static string Count(int count, bool partly) => count switch
+    {
+        0 when partly => "No finding in what was read.",
+        1 => "1 finding.",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} findings."),
+    };
 
     private static string Verdict(ReviewRunResult result) => result.Verdict switch
     {

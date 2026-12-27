@@ -23,6 +23,9 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     /// <summary>Running, failed with why, or the verdict; empty before any run.</summary>
     public string Status { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>What a press changes besides running a review; empty when it only runs one.</summary>
+    public string Notice { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The findings the diff has no line for.</summary>
     public IReadOnlyList<ReviewFindingViewModel> Above { get; private set => Set(ref field, value); } = [];
 
@@ -71,7 +74,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     internal void Clear()
     {
         Stop();
-        (_url, _pull, _head) = (null, string.Empty, string.Empty);
+        (_url, _pull, _head, Notice) = (null, string.Empty, string.Empty, string.Empty);
         Forget();
     }
 
@@ -79,7 +82,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
 
     private void Draw(ReviewRunResult result)
     {
-        var current = string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
+        var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
         var unplaced = diff.ShowFindings(current ? result.Findings : []);
         Above = current ? unplaced : result.Findings;
         Status = Labels.ReviewRunDone(result, current);

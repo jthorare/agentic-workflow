@@ -22,18 +22,18 @@ internal static class ReviewFindingsRun
     };
 
     /// <summary>The fake serves one run: <paramref name="status"/>, and a result with these findings when it succeeded.</summary>
-    internal static void Serve(FakeSindriApi server, string status, string head = Head, string? error = null, params JsonObject[] findings)
+    internal static void Serve(FakeSindriApi server, string status, string head = Head, string? error = null, Action<JsonObject>? edit = null, params JsonObject[] findings)
     {
         server.WorkflowRunsAnswers["pr-review"] = Ok(new JsonObject
         {
             ["slug"] = "pr-review",
             ["runs"] = new JsonArray(new JsonObject { ["id"] = Id, ["revision"] = 1, ["status"] = status, ["trigger"] = "manual", ["startedAt"] = "2026-01-01T00:00:00Z", ["endedAt"] = null, ["error"] = null }),
         });
-        server.WorkflowRunAnswers[Id] = Ok(Run(status, head, error, findings));
+        server.WorkflowRunAnswers[Id] = Ok(Run(status, head, error, edit, findings));
         server.StartWorkflowRunAnswer = Ok(new JsonObject { ["run"] = Id, ["status"] = "started", ["reason"] = null });
     }
 
-    private static JsonObject Run(string status, string head, string? error, JsonObject[] findings)
+    private static JsonObject Run(string status, string head, string? error, Action<JsonObject>? edit, JsonObject[] findings)
     {
         var result = new JsonObject
         {
@@ -45,6 +45,7 @@ internal static class ReviewFindingsRun
             ["more"] = 0,
             ["unread"] = new JsonArray(),
         };
+        edit?.Invoke(result);
         var done = string.Equals(status, "succeeded", StringComparison.Ordinal);
         return new JsonObject
         {

@@ -42,6 +42,8 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
+        var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : string.Empty;
         var runs = await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true);
         foreach (var row in runs.IsError ? [] : runs.Value.Runs.Take(RunsLookedAt))
         {
@@ -59,11 +61,14 @@ internal sealed partial class ReviewFindingsViewModel
         _ = diff.ShowFindings([]);
         Forget();
         Status = Labels.ReviewRunRunning;
-        if (await Ready(url, cancellationToken).ConfigureAwait(true) is { } refused)
+        var ready = await Ready(url, cancellationToken).ConfigureAwait(true);
+        if (ready.IsError || !ready.Value)
         {
-            Status = Labels.ReviewRunEnded("failed", refused.Message);
+            Status = ready.IsError ? Labels.ReviewRunEnded("failed", ready.Error.Message) : string.Empty;
             return;
         }
+
+        Notice = string.Empty;
 
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
         var started = await api.StartWorkflowRun(url, Slug, payload, cancellationToken).ConfigureAwait(true);
@@ -83,22 +88,23 @@ internal sealed partial class ReviewFindingsViewModel
         await Watch(url, run.Value, cancellationToken).ConfigureAwait(true);
     }
 
-    // The workflow exists and is on; null when it is, else why not.
-    private async Task<Error?> Ready(Uri url, CancellationToken cancellationToken)
+    // True when the workflow runs as it is. It is made or turned on only after the page has said that a press does so; else false, and the page says it now.
+    private async Task<Result<bool>> Ready(Uri url, CancellationToken cancellationToken)
     {
         var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
-        if (workflow.IsSuccess && workflow.Value.ActiveRevision is not null)
+        if (!TurnsOn(workflow))
         {
-            return null;
+            return workflow.IsError ? workflow.Error : true;
+        }
+
+        if (Notice.Length == 0)
+        {
+            Notice = Labels.ReviewTurnsOn;
+            return false;
         }
 
         if (workflow.IsError)
         {
-            if (!string.Equals(workflow.Error.Code, "SND-GRAPH-008", StringComparison.Ordinal))
-            {
-                return workflow.Error;
-            }
-
             var made = await api.CreateWorkflow(url, Slug, Slug, cancellationToken).ConfigureAwait(true);
             if (made.IsError)
             {
@@ -107,8 +113,12 @@ internal sealed partial class ReviewFindingsViewModel
         }
 
         var on = await api.ActivateWorkflow(url, Slug, cancellationToken).ConfigureAwait(true);
-        return on.IsError ? on.Error : null;
+        return on.IsError ? on.Error : true;
     }
+
+    // Whether a press has to make the workflow or turn it on first.
+    private static bool TurnsOn(Result<WorkflowView> workflow) =>
+        workflow.IsError ? string.Equals(workflow.Error.Code, "SND-GRAPH-008", StringComparison.Ordinal) : workflow.Value.ActiveRevision is null;
 
     private async Task Watch(Uri url, WorkflowRunView run, CancellationToken cancellationToken)
     {

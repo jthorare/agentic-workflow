@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -64,6 +65,39 @@ public sealed class ReviewFindingsTests
         Assert.Empty(Drawn(page));
         Assert.Equal(["Old news."], page.Findings.Above.Select(static f => f.Reason), StringComparer.Ordinal);
         Assert.Contains("Made for 0123456; the pull request has newer commits", page.Findings.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_head_that_moved_while_the_review_ran_is_called_an_older_commit()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", edit: static r => r["moved"] = true, findings: ReviewFindingsRun.Finding(File, 12, "issue", "Old news."));
+
+        var page = await Opened();
+
+        Assert.Empty(Drawn(page));
+        Assert.Contains("the pull request has newer commits", page.Findings.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task What_the_review_left_out_is_named_and_no_finding_is_no_clean_bill()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", edit: static r => (r["unread"], r["more"]) = (new JsonArray("src/big.cs"), 2));
+
+        var page = await Opened();
+
+        Assert.Contains("No finding in what was read.", page.Findings.Status, StringComparison.Ordinal);
+        Assert.Contains("2 more are not shown.", page.Findings.Status, StringComparison.Ordinal);
+        Assert.Contains("Files not read: src/big.cs.", page.Findings.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_page_says_what_a_press_turns_on_before_the_press()
+    {
+        var page = await Opened();
+
+        Assert.Equal("This turns on the workflow 'Review of a pull request'. Each review costs one model call.", page.Findings.Notice);
+        Assert.Empty(_f.Server.CreatedWorkflows);
+        Assert.Empty(_f.Server.ActivatedWorkflows);
     }
 
     [Fact]
