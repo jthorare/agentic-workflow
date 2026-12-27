@@ -167,7 +167,7 @@ internal sealed partial class Launcher
         var policyPath = policyFile.Value;
         var session = request.Mode == LaunchMode.Resume && request.Resume is { } resumed ? resumed : PreChosen(entry);
         var seed = SeedFor(request, step);
-        var (staged, stagedArguments) = McpLaunchConfig.Prepare(entry.McpForm, entry.McpForm == McpForm.None ? null : ForStep(await parts.McpFor(request.RepoPath, cancellationToken).ConfigureAwait(false), request), parts.Options.LaunchDirectory, request.Launch);
+        var (staged, stagedArguments) = McpLaunchConfig.Prepare(McpLaunchConfig.FormFor(entry.McpForm, sandboxEnabled), entry.McpForm == McpForm.None ? null : ForStep(await parts.McpFor(request.RepoPath, cancellationToken).ConfigureAwait(false), request), parts.Options.LaunchDirectory, request.Launch);
         var (mcpPath, mcpArguments) = InSessionHome(staged, stagedArguments, request.Launch, sandboxEnabled);
         var built = ArgvBuilder.Build(entry, request.Mode, new ArgvInputs(request.Item, workDir, SessionName(request.Launch), seed, session, mcpPath, step, policyPath));
         if (built.IsError)
@@ -181,7 +181,7 @@ internal sealed partial class Launcher
             return card.Error;
         }
 
-        IReadOnlyList<string> argv = [.. built.Value, .. mcpArguments, .. PersonsHooks(request, entry), .. card.Value];
+        IReadOnlyList<string> argv = [.. McpLaunchConfig.Join(built.Value, mcpArguments, parts.Warn), .. PersonsHooks(request, entry), .. card.Value];
         return (argv, session, seed);
     }
 

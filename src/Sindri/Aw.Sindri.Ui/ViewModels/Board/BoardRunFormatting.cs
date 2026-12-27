@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>Pure formatting and step-strip projection helpers for <see cref="BoardCardViewModel"/>'s workflow run progress.</summary>
-internal static class BoardRunFormatting
+internal static partial class BoardRunFormatting
 {
     private const int DefaultStaleAfterSeconds = 120;
 
@@ -75,9 +75,9 @@ internal static class BoardRunFormatting
     internal static string FormatRunningText(BoardCardRunSummaryView run, string wf, DateTimeOffset now, bool stale)
     {
         var step = ActiveStepLabel(run);
-        if (run.LockWait is { } wait)
+        if (FormatHeldText(run, step, wf, now) is { } held)
         {
-            return FormatQueuedText(wait, step, wf, now);
+            return held;
         }
 
         var elapsed = FormatElapsed(run.CurrentStepStartedAt ?? run.StartedAt, now);
@@ -102,17 +102,6 @@ internal static class BoardRunFormatting
 
         return string.Join(" · ", parts);
     }
-
-    private static string FormatQueuedText(BoardCardLockWaitView wait, string step, string wf, DateTimeOffset now)
-    {
-        var target = step.Length > 0 ? step : wf;   // the step, as the running line names it
-        var queued = FormatElapsed(wait.Since, now);
-        var label = $"⏳ {LockWaitLabel(wait)}";
-        return queued.Length > 0 ? $"{label} · {queued} · {target}" : $"{label} · {target}";
-    }
-
-    private static string LockWaitLabel(BoardCardLockWaitView wait) =>
-        string.Equals(wait.Lock, "heavy-job", StringComparison.Ordinal) ? "Queued for a heavy-job slot" : "Queued for the QA stack";
 
     internal static string FormatWaitingText(BoardCardRunSummaryView run, string wf, DateTimeOffset now)
     {
@@ -154,7 +143,7 @@ internal static class BoardRunFormatting
             : string.Equals(run.Status, "cancelled", StringComparison.OrdinalIgnoreCase) ? BoardStopReason.Redact(run.Error)
             : string.Empty;
         var status = stale ? "stale"
-            : run.LockWait is { } wait && active ? $"{LockWaitLabel(wait)} {FormatElapsed(wait.Since, now)}".TrimEnd()
+            : active && HeldStatus(run, now) is { } held ? held
             : BoardText.Clean(run.Status);
         var parts = new List<string>(5)
         {

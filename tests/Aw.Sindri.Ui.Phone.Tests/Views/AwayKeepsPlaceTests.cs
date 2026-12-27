@@ -69,6 +69,8 @@ public sealed class AwayKeepsPlaceTests
     [Fact]
     public Task The_open_card_and_both_places_are_kept_side_by_side() => OnUi(Open, async window =>
     {
+        // why: the card's sample is short, and fits the whole height of the open phone
+        window.Height = 621;
         Pick(window, "Boards");
         Tap(window, Shown<Button>(window).First(static b => b.Classes.Contains("row")));
         var panes = Scrolling(window);
