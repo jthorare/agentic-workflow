@@ -10,6 +10,8 @@ internal sealed class RecordingColumnSkills : IColumnSkills
 
     internal Error? Refuses { get; set; }
 
+    internal Action? OnSend { get; set; }
+
     public ValueTask<Result<ColumnSkillSent>> Send(ColumnSkill skill, CancellationToken cancellationToken)
     {
         if (Refuses is { } error)
@@ -17,6 +19,7 @@ internal sealed class RecordingColumnSkills : IColumnSkills
             return ValueTask.FromResult<Result<ColumnSkillSent>>(error);
         }
 
+        OnSend?.Invoke();
         Sent.Add(skill);
         return ValueTask.FromResult<Result<ColumnSkillSent>>(new ColumnSkillSent("delivered", Launch: null));
     }

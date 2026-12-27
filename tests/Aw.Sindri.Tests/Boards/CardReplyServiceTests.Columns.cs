@@ -406,6 +406,24 @@ public sealed partial class CardReplyServiceTests
         public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
+    [Fact]
+    public async Task A_line_of_a_failed_first_start_says_what_to_do_and_a_move_out_and_back_sends_it()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        var note = Assert.Single((await card.Seat()).Value.Waiting!).Note; // why: the line is listed
+        card.Move("Review");
+        card.Move("Doing");
+        var again = await columns.Send(Champion("column:Doing:2:1:1"), Token);
+
+        Assert.Equal("The column does not try again by itself. Move the card out of the column and back.", note);
+        Assert.Equal("started", again.Value.Outcome);
+        Assert.Equal(Line42, (await Requests(w))[1].Say);
+    }
+
     // why: the line waits for the run to end, so a step that waited for the line would wait for ever
     [Fact]
     public async Task A_step_does_not_wait_for_a_columns_line_which_is_kept_for_after_the_run()
