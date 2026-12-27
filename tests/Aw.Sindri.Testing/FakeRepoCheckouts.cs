@@ -12,6 +12,25 @@ public sealed class FakeRepoCheckouts(RepoCheckout otherwise = RepoCheckout.Chec
 {
     private readonly Dictionary<string, RepoCheckout> _paths = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, FolderReach> _reach = new(StringComparer.Ordinal);
+
+    /// <summary>Records whether <paramref name="path"/> can be used; a path not named is gone when it is <see cref="RepoCheckout.Missing"/>, else there.</summary>
+    /// <param name="path">A folder.</param>
+    /// <param name="reach">There, gone, or unreadable.</param>
+    /// <returns>This fake.</returns>
+    public FakeRepoCheckouts Reaching(string path, FolderReach reach)
+    {
+        _reach[path] = reach;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public FolderReach Reach(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return _reach.TryGetValue(path, out var reach) ? reach : Of(path) == RepoCheckout.Missing ? FolderReach.Gone : FolderReach.Present;
+    }
+
     /// <summary>Records what <paramref name="path"/> holds.</summary>
     /// <param name="path">A repo path, as the profile writes it.</param>
     /// <param name="kind">What the path holds.</param>
