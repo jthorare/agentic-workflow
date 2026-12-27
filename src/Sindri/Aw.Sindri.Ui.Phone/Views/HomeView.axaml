@@ -11,6 +11,14 @@
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- The screen's top left corner is round. What stands on the top row, a tab's head, a page's "Back" and "Hide keyboard", is this far
+         down, together. At the largest text, where the computer's row is away, the message being typed needs those points. -->
+    <Style Selector="Panel.screen">
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+    <Style Selector="v|PhoneView.cramped Panel.screen">
+      <Setter Property="Margin" Value="0" />
+    </Style>
     <!-- While a message is typed, the row's right end is the keyboard's button. -->
     <Style Selector="v|PhoneView.composing ItemsControl#TitleTools">
       <Setter Property="IsVisible" Value="False" />
@@ -64,9 +72,7 @@
       </ItemsControl>
     </Border>
     </Panel>
-    <!-- The screen's top left corner is round. What stands on the top row, a tab's head, a page's "Back" and "Hide keyboard", is this far
-         down, together. -->
-    <Panel Margin="0,6,0,0">
+    <Panel Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
            the tab that shows puts beside the computer. One row where they fit. -->
