@@ -248,12 +248,14 @@ public sealed class BoardAddCardTests
     {
         _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
         _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: null, Note: "Your message is waiting and goes in when the agent takes it."));
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(Occupant: "mate", State: "working", Route: "wake") };
         var column = hub.Columns.First(static c => c.Cards.Count > 0);
         _ = Draft(window, hub, "AW-12\nplease look", column);
 
         AddAndStart(window);
         await Until(window, () => _server.Woken.Count == 1 && hub.SelectedCard is { CanStart: true });
 
+        await Until(window, () => !string.Equals(hub.SelectedCard!.StartResult, "Starting agent…", StringComparison.Ordinal));
         Assert.Equal(line, hub.SelectedCard!.StartResult);
     });
 
