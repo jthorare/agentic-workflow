@@ -142,9 +142,15 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         }
 
         // why: an agent that has ended comes back with the message once the end is recorded, so there is nothing for the person to wait for or do
-        return !card.Card.HandsOff && !card.Card.Archived && await targets.Ended(seen, cancellationToken).ConfigureAwait(false)
-            ? new CardAgentTold(kept.Value.Wake, seen.Value, Run: null, Node: null, CardWakeSentences.ComesBack)
-            : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: wait, or take the message back)");
+        if (!card.Card.HandsOff && !card.Card.Archived && await targets.Ended(seen, cancellationToken).ConfigureAwait(false))
+        {
+            var promised = await starts.Promised(seen, cancellationToken).ConfigureAwait(false);
+            return promised.IsError
+                ? promised.Error
+                : new CardAgentTold(kept.Value.Wake, seen.Value, Run: null, Node: null, promised.Value ? CardWakeSentences.ComesBack : CardWakeSentences.EndedKept);
+        }
+
+        return SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: wait, or take the message back)");
     }
 
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch

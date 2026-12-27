@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
@@ -20,7 +21,7 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 {
     private const string Unknown = "Sindri can't tell what limits this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 
-    private const string Limited = "This step's agent may only read some folders, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
+    private const string Limited = "This step limits what its agent may do, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 
     internal async ValueTask<Result<CardResumeHold?>> Blocks(LaunchRow last, CancellationToken cancellationToken)
     {
@@ -67,17 +68,17 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
         }
 
-        var config = await Config(step.Step, cancellationToken).ConfigureAwait(false);
-        if (config is null)
+        var limited = await AuthorLimited(step.Step, cancellationToken).ConfigureAwait(false);
+        if (limited is not { } some)
         {
             return Hold(Unknown);
         }
 
-        return config.ReadOnlyRepos.Count > 0 ? Hold(Limited) : Results.Success<CardResumeHold?>(value: null);
+        return some ? Hold(Limited) : Results.Success<CardResumeHold?>(value: null);
     }
 
-    // the config of the run_agent node as the run's own revision has it, or null when that can't be read
-    private async ValueTask<RunAgentConfig?> Config(LaunchStep step, CancellationToken cancellationToken)
+    // whether the author limited the run_agent node, as the run's own revision has it; null when that can't be read
+    private async ValueTask<bool?> AuthorLimited(LaunchStep step, CancellationToken cancellationToken)
     {
         if (step.Node is not { } node || !WorkflowRunId.TryFrom(step.Run ?? string.Empty, out var id))
         {
@@ -97,9 +98,13 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return null;
         }
 
+        // why: defaults every step has don't count, a Resume by hand drops those too; a rule the author wrote does
         var config = RunAgentConfig.Parse(found.Config);
-        return config.IsError ? null : config.Value;
+        return config.IsError ? null : AuthorWrote(found.Config, config.Value);
     }
+
+    private static bool AuthorWrote(JsonObject written, RunAgentConfig config) =>
+        config.ReadOnlyRepos.Count > 0 || (written.ContainsKey("allowPush") && !config.AllowPush);
 
     private static CardResumeHold Hold(string note) => new(SindriErrors.WakeAgentUnreachable.With(note), note);
 }

@@ -65,7 +65,12 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var refs = await RefsOf(request, ended, cancellationToken).ConfigureAwait(false);
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { RefsOf = refs, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+        if (refs.IsError)
+        {
+            return refs.Error;
+        }
+
+        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { RefsOf = refs.Value, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
     }
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
@@ -110,15 +115,15 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         ResumeChain.RepoOfFolder(ended?.Folder, repos) ?? RepoPath(item?.Repo, repos);
 
     // why: the resumed agent's refs are the step's, or it can't commit on the step's branch
-    private async ValueTask<NodeRunAddress?> RefsOf(Core.Events.ItemOpenRequested request, LaunchRow? ended, CancellationToken cancellationToken)
+    private async ValueTask<Result<NodeRunAddress?>> RefsOf(Core.Events.ItemOpenRequested request, LaunchRow? ended, CancellationToken cancellationToken)
     {
         if (ended is null)
         {
-            return null;
+            return Results.Success<NodeRunAddress?>(value: null);
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        return history.IsError || ResumeChain.StepRow(ended, history.Value).Step is not { } step ? null : StepOf(step);
+        return history.IsError ? history.Error : Results.Success(ResumeChain.StepRow(ended, history.Value).Step is { } step ? StepOf(step) : null);
     }
 
     private static NodeRunAddress? StepOf(LaunchRow launch) =>
