@@ -33703,6 +33703,27 @@ static Aw.Sindri.Core.CardTies.LaunchCard.operator !=(Aw.Sindri.Core.CardTies.La
 static Aw.Sindri.Core.CardTies.LaunchCard.operator ==(Aw.Sindri.Core.CardTies.LaunchCard? left, Aw.Sindri.Core.CardTies.LaunchCard? right) -> bool
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?
+const Aw.Sindri.Core.Launch.TmuxProblem.Broken = "broken" -> string!
+const Aw.Sindri.Core.Launch.TmuxProblem.NoAnswer = "no-answer" -> string!
+const Aw.Sindri.Core.Launch.TmuxProblem.NotInstalled = "not-installed" -> string!
+const Aw.Sindri.Core.Launch.TmuxProblem.TooOld = "too-old" -> string!
+Aw.Sindri.Core.Launch.TmuxProblem
+Aw.Sindri.Core.Launch.TmuxProblem.<Clone>$() -> Aw.Sindri.Core.Launch.TmuxProblem!
+Aw.Sindri.Core.Launch.TmuxProblem.Deconstruct(out string! What, out string? Fix) -> void
+Aw.Sindri.Core.Launch.TmuxProblem.Equals(Aw.Sindri.Core.Launch.TmuxProblem? other) -> bool
+Aw.Sindri.Core.Launch.TmuxProblem.Fix.get -> string?
+Aw.Sindri.Core.Launch.TmuxProblem.Fix.init -> void
+Aw.Sindri.Core.Launch.TmuxProblem.Text.get -> string!
+Aw.Sindri.Core.Launch.TmuxProblem.TmuxProblem(string! What, string? Fix) -> void
+Aw.Sindri.Core.Launch.TmuxProblem.What.get -> string!
+Aw.Sindri.Core.Launch.TmuxProblem.What.init -> void
+override Aw.Sindri.Core.Launch.TmuxProblem.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launch.TmuxProblem.GetHashCode() -> int
+override Aw.Sindri.Core.Launch.TmuxProblem.ToString() -> string!
+static Aw.Sindri.Core.Launch.TmuxProblem.In(string! message, bool mac) -> Aw.Sindri.Core.Launch.TmuxProblem?
+static Aw.Sindri.Core.Launch.TmuxProblem.Of(string? code, bool mac) -> Aw.Sindri.Core.Launch.TmuxProblem!
+static Aw.Sindri.Core.Launch.TmuxProblem.operator !=(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
+static Aw.Sindri.Core.Launch.TmuxProblem.operator ==(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
 Aw.Sindri.Core.Boards.BoardCardSeatWait
 Aw.Sindri.Core.Boards.BoardCardSeatWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardSeatWait!
 Aw.Sindri.Core.Boards.BoardCardSeatWait.BoardCardSeatWait(string! Reason, System.DateTimeOffset Since) -> void

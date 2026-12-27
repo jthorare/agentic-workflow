@@ -129,14 +129,9 @@ internal static partial class CardStartFailure
     // one code, several causes: the launch's message tells them apart
     private static (string What, string? First) Slow(string message, string code, string reason)
     {
-        if (Has(message, "tmux is not installed") || Has(message, "tmux not-installed"))
+        if (TmuxProblem.In(message, OperatingSystem.IsMacOS()) is { } tmux)
         {
-            return ("tmux is not installed, or did not run.", "Install tmux");
-        }
-
-        if (Has(message, "tmux too-old"))
-        {
-            return ("tmux is too old. Sindri needs tmux 3.2 or newer.", "Update tmux");
+            return (tmux.What, tmux.Fix);
         }
 
         if (Has(message, "tmux did not start the session within"))
