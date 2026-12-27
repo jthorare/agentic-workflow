@@ -60,8 +60,12 @@ internal static partial class CardStartFailure
             .FirstOrDefault();
 
         // why: a workflow step's launch is not the card's start: it only clears an older reason
-        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) } } : seat;
+        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) }, Waiting = Columns(seat.Waiting) } : seat;
     }
+
+    // why: a column does not ask again after a failed start, so its waiting line says how to send it
+    private static IReadOnlyList<CardWaitingMessage> Columns(IReadOnlyList<CardWaitingMessage> waiting) =>
+        [.. waiting.Select(static w => string.Equals(w.Source, CardColumnLines.Source, StringComparison.Ordinal) ? w with { Note = "The column does not try again by itself. Move the card out of the column and back." } : w)];
 
     // why: 'First' is what to do before a press helps: null when pressing again is enough, a whole sentence when it ends with a full stop
     private static (string Code, string What, string? First)? Why(LaunchRow launch, ITextScrubber scrubber)
