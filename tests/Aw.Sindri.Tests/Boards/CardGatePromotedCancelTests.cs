@@ -79,6 +79,33 @@ public sealed class CardGatePromotedCancelTests
         Assert.Equal(starts ? WorkflowRunStatus.Running : WorkflowRunStatus.Cancelled, (await runs.Get(queued.Id, Token)).Value.Status);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_archived_card_s_waiting_run_is_not_worked_and_the_next_in_line_starts()
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var at = harness.Clock.GetUtcNow();
+        var gate = new FakeCardAutomationGate();
+        var waiting = new List<WorkflowRun>();
+        foreach (var (occurrence, name, archived) in new[] { (1, "crd_archived", true), (2, "crd_next", false) })
+        {
+            var card = BoardCardId.From(name);
+            gate.Put(new BoardCardRow(card, _board, "todo", "Card", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, at) { Archived = archived });
+            var trigger = "{\"kind\":\"board_binding\",\"event\":\"enter\",\"column\":\"todo\",\"cardId\":\"" + name + "\",\"payload\":{\"cardId\":\"" + name + "\"}}";
+            var run = QueuedRun(card, at.AddSeconds(occurrence)) with { Id = WorkflowRunId.Of(_slug, 1, occurrence), Trigger = trigger };
+            waiting.Add((await runs.Insert(run, Token)).Value);
+        }
+
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, gate);
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(waiting[1].Id, Assert.Single(launcher.Launched).Id);
+        Assert.Equal(WorkflowRunStatus.Cancelled, (await runs.Get(waiting[0].Id, Token)).Value.Status);
+    }
+
     private static WorkflowRun QueuedRun(BoardCardId card, DateTimeOffset startedAt) =>
         new(WorkflowRunId.Of(_slug, 1, 1), _workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, startedAt, EndedAt: null);
 

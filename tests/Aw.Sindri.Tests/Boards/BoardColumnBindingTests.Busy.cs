@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.Boards;
@@ -45,5 +46,45 @@ public sealed partial class BoardColumnBindingTests
         }
 
         Assert.Equal(run, Assert.Single(runs.Cancelled).Run);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_that_left_without_a_dispatch_and_comes_back_has_one_waiting_run()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        _ = (await rig.Runs.SetStatus(run, WorkflowRunStatus.Queued, outputs: null, error: null, Token)).Value;
+        var runs = new FakeCardRuns();
+        runs.Add((await rig.Runs.Get(run, Token)).Value);
+        var current = (await rig.Harness.Detail(card.Id)).Card;
+        var synced = (await rig.Cards.Move(new BoardCardMoving(card.Id, "To Do", current.Version), Token)).Value.Card;
+
+        using (rig.Harness.Boards.Human())
+        {
+            var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher, runs);
+            Assert.True((await move.Handle(new MoveBoardCardRequest(card.Id.Value, "In Progress", synced.Version), Token)).IsSuccess);
+        }
+
+        Assert.Equal(run, Assert.Single(runs.Cancelled).Run);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cancel_that_fails_never_stops_the_new_columns_start()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        _ = (await rig.Runs.SetStatus(run, WorkflowRunStatus.Queued, outputs: null, error: null, Token)).Value;
+        var runs = new FakeCardRuns();
+        runs.Add((await rig.Runs.Get(run, Token)).Value);
+        runs.Failing[run] = SindriErrors.NotRunning.With("no lease");
+        var current = (await rig.Harness.Detail(card.Id)).Card;
+        var synced = (await rig.Cards.Move(new BoardCardMoving(card.Id, "To Do", current.Version), Token)).Value.Card;
+        var started = rig.Starter.Started.Count;
+
+        using (rig.Harness.Boards.Human())
+        {
+            var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher, runs);
+            Assert.True((await move.Handle(new MoveBoardCardRequest(card.Id.Value, "In Progress", synced.Version), Token)).IsSuccess);
+        }
+
+        Assert.Equal(started + 1, rig.Starter.Started.Count);
     }
 }
