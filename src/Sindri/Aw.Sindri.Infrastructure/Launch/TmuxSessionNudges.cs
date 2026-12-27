@@ -1,14 +1,19 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Types the idle sweep's one re-prompt into a Step session's tmux pane. A session another host runs (T3) is not typed into: the sweep then counts it nudged and ends it if it stays idle.</summary>
 /// <param name="tmux">The tmux host the Step sessions run on.</param>
-internal sealed class TmuxSessionNudges(TmuxSessionHost tmux) : ISessionNudges
+/// <param name="files">The launch notes, which say whether the agent has reported its start.</param>
+internal sealed class TmuxSessionNudges(TmuxSessionHost tmux, ILaunchFiles files) : ISessionNudges
 {
     /// <inheritdoc/>
-    public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken) =>
-        tmux.SendLine(Host(launch), text, cancellationToken);
+    public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken)
+    {
+        _ = files;
+        return tmux.SendLine(Host(launch), text, cancellationToken);
+    }
 
     /// <inheritdoc/>
     public bool Busy(LaunchId launch) => tmux.Typing(Host(launch));
