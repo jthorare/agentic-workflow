@@ -723,14 +723,14 @@ public sealed partial class CardReplyServiceTests
 
         public CardLiveAgent Live { get; private set; } = null!;
 
-        private CardStepSeats Taken { get; } = new();
+        public CardStepSeats Taken { get; private set; } = null!;
 
         public CardSeatHolder Holder { get; private set; } = null!;
 
         public InMemoryWorkflowRunStore WorkflowRuns { get; private set; } = null!;
 
         /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
-        public CardWakeTurns? Turns { get; private set; }
+        public CardWakeTurns? Turns { get; set; }
 
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
@@ -756,12 +756,12 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
-        public ColumnSkills Columns()
+        public ColumnSkills Columns(ICardLiveAgent? live = null)
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
             var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
-            return new ColumnSkills(Cards, Gate, World.Wakes, waker.Live, waker.Lines, line);
+            return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
         public void Move(string column)
@@ -800,6 +800,7 @@ public sealed partial class CardReplyServiceTests
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
+            Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var held = new CardResumeGate(Views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock));
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);

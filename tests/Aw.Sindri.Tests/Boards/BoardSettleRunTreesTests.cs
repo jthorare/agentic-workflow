@@ -51,6 +51,7 @@ public sealed class BoardSettleRunTreesTests
     [InlineData("a run that goes on", "has not ended")]
     [InlineData("a branch somebody took it for", "feat/else")]
     [InlineData("no look at the agents yet", "has not looked for agents")]
+    [InlineData("a look at the agents that couldn't read tmux", "The tmux source couldn't be read")]
     [InlineData("a look at the agents two minutes ago", "has not looked for agents")]
     [InlineData("an agent's report", "out/")]   // git names the ignored folder, not the file in it
     [InlineData("a file of secrets", ".env")]
@@ -281,6 +282,9 @@ public sealed class BoardSettleRunTreesTests
                 break;
             case "no look at the agents yet":
                 rig.Sessions = new InMemorySessionSnapshot();
+                break;
+            case "a look at the agents that couldn't read tmux":
+                rig.Sessions = rig.Seen(unread: "tmux");
                 break;
             case "a look at the agents two minutes ago":
                 rig.Sessions = rig.Seen(age: TimeSpan.FromMinutes(2));

@@ -50,6 +50,16 @@ internal sealed partial class TerminalViewViewModel
         Refresh();
     }
 
+    /// <summary>The socket was let go while the pane is off screen: keys wait for the next one instead of going nowhere.</summary>
+    public void SocketReleased()
+    {
+        if (State is TerminalState.Attached or TerminalState.Starting)
+        {
+            State = TerminalState.Connecting;
+            Refresh();
+        }
+    }
+
     /// <summary>The `ready` message arrived.</summary>
     /// <returns>The keys that waited for it and are still fresh, in order.</returns>
     public IReadOnlyList<string> Ready()

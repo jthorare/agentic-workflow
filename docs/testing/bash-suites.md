@@ -168,6 +168,7 @@ bash scripts/tests/readiness-baseline.test.sh
 bash scripts/tests/agent-token.test.sh
 bash scripts/tests/signal-suites-ignored-hup.test.sh   # agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh started with SIGHUP ignored (a `nohup` gate) all pass: each wrapper resets every signal it sends (#2377, #2566)
 bash scripts/tests/ci-main-build.test.sh   # .github/workflows/main-build.yml builds with ci.yml's command (-warnaserror included) and restore, and ci.yml groups main runs by branch (#5561)
+bash scripts/tests/ci-nuget-cache.test.sh   # every setup-dotnet step in .github/workflows/ is followed by an actions/cache step with continue-on-error under the same `if`, and none uses its own `cache: true`, so a killed cache save cannot turn a job red (#6868)
 bash scripts/tests/ci-changed-areas.test.sh
 bash scripts/tests/ci-test-branch.test.sh   # scripts/ci/test-branch.sh on a scratch repo with a stub dotnet (linux only): which test projects a change reaches (references, imported props, linked files), the split into runners, refused inputs (a filter word with a `*` in the middle), the result table and its three sentences: wrong filter, no test matched, a test failed
 bash scripts/tests/ci-draft-skip.test.sh   # ci.yml skips the long jobs on a draft PR, ready_for_review starts them, and the draft result check is named "skipped: draft" and passes only for those skips (#5936)

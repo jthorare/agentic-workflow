@@ -61,6 +61,7 @@ internal sealed partial class BoardHubViewModel
     {
         "owner" => "You",
         "phone" => "You, from your phone",
+        "column" => "The column",
         _ => BoardText.Clean(from),
     };
 
