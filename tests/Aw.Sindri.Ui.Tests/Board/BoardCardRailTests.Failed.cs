@@ -135,6 +135,41 @@ public sealed partial class BoardCardRailTests
         Assert.Empty(hub.SidebarAgents);
     });
 
+    [Fact]
+    public Task A_card_the_filter_hides_stays_under_live_agents() => OnRail(Running, frame: null, seat: Seated("working", "claude-code/snd-2").Agent, body: async (hub, panel, window) =>
+    {
+        _server.SeedBoards(BoardSamples.Board([Running, BoardSamples.Card("crd_2", "In Progress", "Fix the date picker", sessions: 1)], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        hub.FilterQuery = "route";
+        Settle(window);
+
+        hub.CloseDetail();
+
+        Assert.Equal("crd_1 crd_2", string.Join(' ', hub.SidebarAgents.Select(static a => a.CardId)));
+    });
+
+    // the board read dropped the failed launch, and the card is left before the seat says so too
+    [Fact]
+    public Task A_card_left_after_a_failed_start_leaves_live_agents() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        NotThereYet();
+        _server.CardReplies = Starting("claude-code/snd-2");
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Plan the route", sessions: 1)], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        await hub.LoadReplies(Token);
+        Settle(window);
+        var card = hub.SelectedCard!;
+        _server.SeedBoards(BoardSamples.Board([Fresh], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        _ = Assert.Single(hub.SidebarAgents);
+
+        hub.CloseDetail();
+        Settle(window);
+
+        Assert.Equal((Labels.RailStart, false), (card.PrimaryQuickAction?.Label, card.CanPeek));
+        Assert.Empty(hub.SidebarAgents);
+    });
+
     private void TakeStart(string session) =>
         _server.Wake = _ => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(Outcome: "started", Note: Lost, Session: session));
 
