@@ -103,15 +103,22 @@ public sealed class DuoLayoutTests
     public Task A_terminal_fixture_shows_its_words(string name, string words) => OnUi(1, () =>
     {
         var window = Show(name, Closed);
-        for (var i = 0; i < 20 && !Shows(window, words); i++)
+        // why: a window left open after a failed assert keeps its terminal alive under the tests that follow
+        try
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-        }
+            for (var i = 0; i < 20 && !Shows(window, words); i++)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
 
-        FrameFile.Save(window, "layout-words-" + name);
-        Assert.True(Shows(window, words), "the words don't show");
-        window.Close();
+            FrameFile.Save(window, "layout-words-" + name);
+            Assert.True(Shows(window, words), "the words don't show");
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     private static bool Shows(Window window, string words) =>
