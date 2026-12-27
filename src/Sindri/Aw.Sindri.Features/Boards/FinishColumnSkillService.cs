@@ -12,10 +12,12 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Takes the word of a card's own agent on the skill its column sent to it.</summary>
-internal sealed class FinishColumnSkillService(BoardBindings store, IBoardCards cards, ICardColumnEntry columns, ICardWakes wakes, ICardAutomationGate gate, ICallerContextAccessor callers, ITextScrubber scrubber)
+internal sealed class FinishColumnSkillService(BoardBindings store, IBoardCards cards, ICardColumnEntry columns, ICardWakes wakes, ICardAutomationGate gate, ICallerContextAccessor callers, ITextScrubber scrubber, IViewReader views)
     : IService<FinishColumnSkillRequest, FinishColumnSkillResponse>
 {
     private const int NoteMax = 500;
+
+    private IViewReader Launches => views;
 
     public async ValueTask<Result<FinishColumnSkillResponse>> Handle(FinishColumnSkillRequest request, CancellationToken cancellationToken)
     {
