@@ -1,0 +1,188 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>Issue 7012: the main button of a card whose pull request is merged moves it to the finished column, and never back to work.</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardMergedTests
+{
+    private static readonly string[] _columns = ["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"];
+    private static readonly string[] _unfinished = ["Backlog", "To Do", "In Progress", "Drafts", "In Review"];
+
+    private readonly List<string> _moves = [];
+    private readonly List<string> _starts = [];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private BoardCardPorts Ports => new(
+        (_, _) => Task.FromResult<Error?>(null),
+        new FakeLauncher().OpenUri,
+        StartCard: (card, _, _) =>
+        {
+            _starts.Add(card.Id);
+            return Task.FromResult<Error?>(null);
+        },
+        MoveCard: (card, column, _) =>
+        {
+            _moves.Add(column);
+            card.ApplyColumn(column);
+            return Task.FromResult<Error?>(null);
+        });
+
+    private static BoardCardView Merged(string column, int sessions = 0)
+    {
+        var card = BoardSamples.Card("crd_1", column, "Rate limit the export", sessions: sessions, working: 0);
+        return card with { Card = card.Card with { PrimaryPr = "acme/app#42" }, PrMerged = true };
+    }
+
+    private static BoardBindingRowView Bound(string column) => new(
+        "bnd_1", "brd_1", column, "enter", ActionName: null, Filter: null, "build-it", WorkflowRevision: 1, SpecHash: "sha256:test", Repo: "acme/app",
+        InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, UpdatedAt: BoardSamples.Noon);
+
+    private BoardCardViewModel Card(BoardCardView served, string[]? columns = null, bool bound = false)
+    {
+        var card = new BoardCardViewModel(served, Ports);
+        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoardCardQuickActionResolver.DraftsDefaultWorkflow, BoardCardQuickActionResolver.InReviewDefaultWorkflow };
+        card.SetQuickActionContext(new BoardCardQuickActionContext(columns ?? _columns, bound ? [Bound(served.Card.Column)] : [], active));
+        return card;
+    }
+
+    private static string[] MovesInMenu(BoardCardViewModel card) =>
+        [.. card.QuickActionMenuItems.Where(static a => a.Kind == BoardCardQuickActionKind.MoveToColumn).Select(static a => a.Label)];
+
+    [Theory]
+    [InlineData("Backlog")]
+    [InlineData("To Do")]
+    [InlineData("In Progress")]
+    [InlineData("Drafts")]
+    [InlineData("In Review")]
+    public async Task A_merged_card_moves_to_done_with_one_press(string column)
+    {
+        var card = Card(Merged(column, sessions: 1));
+
+        Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
+        Assert.Equal(["Move to Done"], MovesInMenu(card), StringComparer.Ordinal);
+
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        Assert.Equal((false, "Done"), (card.IsAskingAdvance, card.Column));
+        Assert.Equal(["Done"], _moves, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_card_offers_done_once_its_pull_request_merges()
+    {
+        var open = BoardSamples.Card("crd_1", "To Do", "Rate limit the export", BoardSamples.Pr(42), sessions: 1);
+        var card = Card(open);
+        Assert.Equal("Move to In Progress", card.PrimaryQuickActionLabel);
+
+        card.Update(Merged("To Do", sessions: 1));
+
+        Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
+    }
+
+    [Theory]
+    [InlineData("Merged")]
+    [InlineData("Shipped")]
+    [InlineData("Closed")]
+    public void The_finished_column_goes_by_what_it_means_and_not_by_its_place(string finished)
+    {
+        var card = Card(Merged("To Do", sessions: 1), ["To Do", finished, "In Progress"]);
+
+        Assert.Equal((("Move to " + finished), finished), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.TargetColumn));
+    }
+
+    [Fact]
+    public async Task An_ended_agent_leaves_done_on_the_button_and_resume_in_the_menu()
+    {
+        var card = Card(Merged("In Progress") with { AgentEnded = true });
+
+        Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
+        var resume = Assert.Single(card.QuickActionMenuItems, static a => string.Equals(a.Label, Labels.RailResume, StringComparison.Ordinal));
+        Assert.True(resume.IsEnabledFor(card));
+
+        await card.ExecuteQuickActionAsync(resume, Token);
+
+        Assert.Equal(["crd_1"], _starts, StringComparer.Ordinal);
+        Assert.Empty(_moves);
+    }
+
+    [Fact]
+    public void A_columns_workflow_leaves_done_on_the_button_and_the_run_in_the_menu()
+    {
+        foreach (var column in _unfinished)
+        {
+            var card = Card(Merged(column, sessions: 1), bound: true);
+
+            Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
+            Assert.Contains(card.QuickActionMenuItems, static a => string.Equals(a.WorkflowSlug, "build-it", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("To Do")]
+    [InlineData("In Review")]
+    public void No_move_stands_in_front_of_an_open_question(string column)
+    {
+        var asks = new BoardCardRunSummaryView("build@1:1", "build", "waiting", StartedAt: BoardSamples.Noon, WaitingQuestion: "Ship it?");
+
+        var card = Card(Merged(column, sessions: 1) with { LatestRun = asks });
+
+        Assert.True(card.HasWaitingQuestion);
+        Assert.False(card.HasPrimaryQuickAction);
+        Assert.Equal(["Move to Done"], MovesInMenu(card), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, Labels.RailResume)]
+    public void A_board_without_a_finished_column_offers_no_move(bool ended, string label)
+    {
+        foreach (var column in new[] { "To Do", "Drafts", "In Review" })
+        {
+            var card = Card(Merged(column) with { AgentEnded = ended }, ["To Do", "Drafts", "In Review", "Later"], bound: true);
+
+            Assert.Equal(label, card.PrimaryQuickActionLabel);
+            Assert.Empty(MovesInMenu(card));
+        }
+    }
+
+    [Fact]
+    public async Task A_hands_off_card_still_moves_because_a_person_presses()
+    {
+        var served = Merged("In Progress", sessions: 1);
+        var card = Card(served with { Card = served.Card with { HandsOff = true } });
+
+        Assert.Equal((true, "Move to Done", true, "Move to Done"), (card.IsHandsOff, card.PrimaryQuickActionLabel, card.CanRunPrimaryQuickAction, card.PrimaryQuickActionTip));
+
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        Assert.Equal(["Done"], _moves, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_run_that_did_not_do_the_work_holds_the_next_column_and_not_done()
+    {
+        var stopped = new BoardCardRunSummaryView("build@1:1", "build", "succeeded") { Outcome = new RunOutcomeView("stopped", "Nothing was built.", "person") };
+
+        var card = Card(Merged("In Progress", sessions: 1) with { LatestRun = stopped });
+
+        Assert.True(card.HoldsNextColumn);
+        Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
+    }
+
+    [Fact]
+    public void A_merged_card_in_a_finished_column_offers_no_move_out_of_it()
+    {
+        var card = Card(Merged("Done", sessions: 1), ["To Do", "Done", "Drafts"]);
+
+        Assert.NotEqual(BoardCardQuickActionKind.MoveToColumn, card.PrimaryQuickAction?.Kind);
+        Assert.Empty(MovesInMenu(card));
+    }
+}
