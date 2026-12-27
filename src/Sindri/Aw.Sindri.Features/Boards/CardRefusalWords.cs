@@ -12,5 +12,5 @@ internal static class CardRefusalWords
     internal const string OutOfUsage = "The agent is out of usage. Try again when it resets.";
     internal const string TriesUsed = "Three tries on this card failed. Look at its last agent before you try again.";
     internal const string ChooseRepository = "Choose a repository, and the agent starts there.";
-    internal const string SkillValueMissing = "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.";
+    internal const string SkillValueMissing = "The card has no usable value for a skill, such as a ticket or a pull request. Add or correct it, then try again.";
 }
