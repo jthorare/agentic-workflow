@@ -138,7 +138,7 @@ internal sealed partial class BoardHubViewModel
     // why: what the opened card refuses, its column refuses too (issue 6887)
     private void TellRefusal(BoardCardViewModel card)
     {
-        if (card.AgentEnded && Seat?.Agent is { State: "ended" })
+        if (card.AgentEnded && string.Equals(Seat?.Agent?.State, "ended", StringComparison.Ordinal))
         {
             card.ResumeRefusal = Refused;
         }
