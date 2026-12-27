@@ -11,4 +11,9 @@ public interface IRepoCheckouts
     /// <param name="path">The repo's path as the profile writes it.</param>
     /// <returns>The kind of folder.</returns>
     public RepoCheckout Of(string path);
+
+    /// <summary>Whether the folder is there and can be read: what tells a moved folder from one Sindri may not open (#6964).</summary>
+    /// <param name="path">The folder.</param>
+    /// <returns>There, gone, or unreadable.</returns>
+    public FolderReach Reach(string path);
 }
