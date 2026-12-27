@@ -2,8 +2,10 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -115,5 +117,38 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(2, (await Requests(w)).Count);
         Assert.Empty(w.Terminal.Sent);
         Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
+    // why: the step takes the card of an idle agent although a message waits, and the message waits for the run: neither may wait for the other
+    [Fact]
+    public async Task A_step_gets_the_card_of_an_idle_agent_and_the_waiting_message_goes_to_its_conversation_after_the_run()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        await w.Keep(Second, asked.Launch);
+        var seat = await StepSeat(w, first, new FakeLauncher());
+        RunOpen(w, first, seat.Run);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var beforeTheScan = await seat.Claim();
+        first.Scan(there: null);
+        var claimed = await seat.Claim();
+        _ = Assert.Single(await Requests(w));
+
+        first.Views.Runs.Clear();
+        for (var pass = 0; pass < 3; pass++)
+        {
+            w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        var requests = await Requests(w);
+        Assert.Equal(CardWaits.Unknown, beforeTheScan);   // why: an idle end is no proof; the next scan is
+        Assert.Null(claimed);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(asked.Launch, requests[1].Resumes);
     }
 }
