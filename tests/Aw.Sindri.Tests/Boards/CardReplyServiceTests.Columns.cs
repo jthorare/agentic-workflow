@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -403,6 +404,26 @@ public sealed partial class CardReplyServiceTests
         public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    // why: the line waits for the run to end, so a step that waited for the line would wait for ever
+    [Fact]
+    public async Task A_step_does_not_wait_for_a_columns_line_which_is_kept_for_after_the_run()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, card, launcher);
+        var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        Rest(w, card, launch);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal("queued", sent.Value.Outcome);
+        Assert.Null(claimed);
+        _ = Assert.Single(launcher.Stops);
+        Assert.Contains((await w.Wakes.Open(_card, Token)).Value, static x => x.State == CardWakeState.Waiting && string.Equals(x.Payload, Line42, StringComparison.Ordinal));
     }
 
     private static ColumnSkill Champion(string key) => new(_card, "prChampion", ColumnSkillInput.Pull, key);
