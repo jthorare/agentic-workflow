@@ -39,6 +39,8 @@ internal sealed partial class WorkflowsPageViewModel
     /// <summary>What the picked template does, in one line.</summary>
     public string SelectedDescription => SelectedChoice?.Description ?? string.Empty;
 
+    private int _newestTemplatesRead;   // each open starts a read: an earlier one that answers late writes nothing
+
     // The templates Sindri serves replace the ones the form opened with. A read that fails, or a Sindri that serves no starters, leaves those and says so.
     private async Task ReadTemplates()
     {
@@ -47,7 +49,13 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
+        var read = ++_newestTemplatesRead;
         var served = await Api.WorkflowTemplates(url, CancellationToken.None).ConfigureAwait(true);
+        if (read != _newestTemplatesRead)
+        {
+            return;
+        }
+
         if (served.IsError || served.Value.Starters is not { Count: > 0 } starters)
         {
             TemplatesNote = Labels.WfTemplatesUnread;
