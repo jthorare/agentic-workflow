@@ -38,6 +38,14 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: a text sent with a start is listed under the terminal while it waits and leaves that list when the agent takes it; said here too, it would stay
+    private static string StartLineFor(CardWakeBody body, CardWakeResult woke)
+    {
+        var listed = body.Text.Length > 0;
+        var outcome = listed && string.Equals(woke.Outcome, "queued", StringComparison.Ordinal) ? string.Empty : Labels.CardStartOutcome(woke.Outcome);
+        return string.Join(' ', new[] { outcome, listed ? string.Empty : BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
+    }
+
     private void SayAgentRuns(BoardCardViewModel card)
     {
         if (_taken.Remove(card.Id, out var taken))

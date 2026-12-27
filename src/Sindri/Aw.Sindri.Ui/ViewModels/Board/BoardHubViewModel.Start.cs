@@ -134,8 +134,7 @@ internal sealed partial class BoardHubViewModel
             NotePressNote(card, press);
         }
 
-        var more = string.Join(' ', new[] { BoardText.Clean(woke.Note), BoardText.Clean(woke.Warning) }.Where(static t => t.Length > 0));
-        SayTaken(card, press, woke.Outcome, string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0)));
+        SayTaken(card, press, woke.Outcome, StartLineFor(body, woke));
         if (arrived)
         {
             card.AgentEnded = false;

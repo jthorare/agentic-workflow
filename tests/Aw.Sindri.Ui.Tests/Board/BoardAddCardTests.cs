@@ -1,7 +1,11 @@
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -223,7 +227,7 @@ public sealed class BoardAddCardTests
     public Task A_refused_wake_says_why_and_nothing_is_sent_later() => OnBoard(async (window, hub) =>
     {
         _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
-        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-021", ErrorKind.Conflict, "the seat is taken"));
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-BOARD-021", ErrorKind.Conflict, "the seat is taken"));
         var column = hub.Columns.First(static c => c.Cards.Count > 0);
         _ = Draft(window, hub, "AW-12\nplease look", column);
 
@@ -235,6 +239,52 @@ public sealed class BoardAddCardTests
         Assert.Contains("The seat is taken", hub.SelectedCard!.NoteText, StringComparison.Ordinal);
         _ = Assert.Single(_server.Woken);
     });
+
+    // the text of this start is listed under the terminal while it waits; a second copy of "waiting" in the Start line would stay after it went in
+    [Theory]
+    [InlineData("queued", "")]
+    [InlineData("resumed", "Agent started.")]
+    public Task The_start_line_does_not_keep_saying_that_the_message_waits(string outcome, string line) => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+        _server.Wake = body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: null, Note: "Your message is waiting and goes in when the agent takes it."));
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "AW-12\nplease look", column);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1 && hub.SelectedCard is { CanStart: true });
+
+        Assert.Equal(line, hub.SelectedCard!.StartResult);
+    });
+
+    [Fact]
+    public Task The_add_box_of_a_full_column_shows_its_whole_button_above_the_scrollbar() => OnBoard(
+        (window, hub) =>
+        {
+            var column = hub.Columns.First(static c => c.Cards.Count > 0);
+            var box = Draft(window, hub, string.Empty, column);
+            AssertButtonShows(window, box);
+
+            box.Text = "Fix the oven timer\nIt stops at nine minutes.\n\nSee the log.\nfive\nsix\nseven";
+            Settle(window);
+            AssertButtonShows(window, box);
+            return Task.CompletedTask;
+        },
+        more: 6,
+        height: 500,
+        width: 900);
+
+    private static void AssertButtonShows(Window window, TextBox box)
+    {
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Add and start", StringComparison.Ordinal));
+        var column = box.FindAncestorOfType<ScrollViewer>()!;
+        var bar = window.GetVisualDescendants().OfType<ScrollViewer>().Single(static v => string.Equals(v.Name, "BoardScroll", StringComparison.Ordinal))
+            .GetVisualDescendants().OfType<ScrollBar>().First(static b => b.Orientation == Orientation.Horizontal && b.IsEffectivelyVisible);
+        var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), window)!.Value.Y;
+
+        Assert.True(box.TranslatePoint(default, window)!.Value.Y >= column.TranslatePoint(default, window)!.Value.Y, "the box starts above its column");
+        Assert.True(bottom <= bar.TranslatePoint(default, window)!.Value.Y, "the button ends under the scrollbar or below it");
+    }
 
     [Fact]
     public Task A_long_first_line_is_cut_at_a_word_and_stays_whole_in_the_notes() => OnBoard(async (window, hub) =>
@@ -286,13 +336,13 @@ public sealed class BoardAddCardTests
         window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Add and start", StringComparison.Ordinal))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, BoardCardView? card = null) =>
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, BoardCardView? card = null, int more = 0, int height = 800, int width = 1400) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardAddCardTests).Assembly).Dispatch(async () =>
         {
-            _server.SeedBoards(BoardSamples.Board([card ?? BoardSamples.Card("crd_1", "To Do", "Plan the route")], [], leftBehind: 0, BoardSamples.Github));
+            _server.SeedBoards(BoardSamples.Board([card ?? BoardSamples.Card("crd_1", "To Do", "Plan the route"), .. Enumerable.Range(2, more).Select(static n => BoardSamples.Card(string.Create(CultureInfo.InvariantCulture, $"crd_{n}"), "To Do", "Another card"))], [], leftBehind: 0, BoardSamples.Github));
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
             await hub.Refresh(_url, Token);
-            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1400, Height = 800 };
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = width, Height = height };
             try
             {
                 window.Show();
