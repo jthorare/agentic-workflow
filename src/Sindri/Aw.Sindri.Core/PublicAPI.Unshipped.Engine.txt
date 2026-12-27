@@ -194,6 +194,8 @@ Aw.Sindri.Core.Boards.CardWake
 Aw.Sindri.Core.Boards.CardWake.<Clone>$() -> Aw.Sindri.Core.Boards.CardWake!
 Aw.Sindri.Core.Boards.CardWake.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.CardWake.Card.init -> void
+Aw.Sindri.Core.Boards.CardWake.EventKey.get -> string?
+Aw.Sindri.Core.Boards.CardWake.EventKey.init -> void
 Aw.Sindri.Core.Boards.CardWake.CardWake(Aw.Sindri.Core.Ids.BoardCardId Card, string! Request, string! Hash, string! Payload, Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Request, out string! Hash, out string! Payload, out Aw.Sindri.Core.Boards.CardWakeState State) -> void
 Aw.Sindri.Core.Boards.CardWake.Equals(Aw.Sindri.Core.Boards.CardWake? other) -> bool
