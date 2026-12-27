@@ -372,6 +372,27 @@ public sealed class OpenItemTests : IDisposable
         Expect.Equal((LaunchMode.Resume, _codex), (Requested().Mode, Requested().Target));
     }
 
+    // why: a step's time limit is left out only for a person's own press; whatever an agent asks keeps it
+    [Theory]
+    [InlineData("human", false)]
+    [InlineData("session", true)]
+    [InlineData("mate", true)]
+    public async Task Only_a_persons_resume_leaves_a_steps_time_limit_out(string who, bool keeps)
+    {
+        await Seed();
+        await _h.Request(_earlier, target: _codex);
+        await _h.Start(_earlier, target: _codex, session: SessionId.From("sess-1"));
+        await _h.End(launch: _earlier);
+        var caller = who switch { "session" => A.Caller().Session(), "mate" => A.Caller().Mate(), _ => A.Caller().Human() };
+        using var entered = _h.Slice.Callers.Enter(caller.Build());
+
+        var asked = await Service().Handle(A.OpenItemRequest().InMode(LaunchMode.Resume).Build(), Token);
+
+        Assert.True(asked.IsSuccess, asked.IsError ? asked.Error.ToString() : null);
+        var appended = _h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.ItemOpenRequested, StringComparison.Ordinal));
+        Assert.Equal(keeps, _h.Slice.Events.Payload<ItemOpenRequested>(appended).Value.ForMessage);
+    }
+
     [Fact]
     public async Task Resume_of_a_session_that_still_runs_is_refused_and_points_at_attach()
     {

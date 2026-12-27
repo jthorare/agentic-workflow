@@ -185,6 +185,7 @@ internal sealed partial class BoardHubViewModel
 
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
+        MarkSelectedAgent();
         SyncDetailChat(card);
         ClearIssueDraft();
         ClearPrDraft();

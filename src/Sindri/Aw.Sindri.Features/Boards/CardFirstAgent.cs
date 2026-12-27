@@ -23,7 +23,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     /// <param name="cancellationToken">Cancels the reads and writes.</param>
     internal async ValueTask<Result<CardAgentTold?>> Tell(BoardCardDetail card, NewCardWake message, Func<string, string> scrub, bool lost, CancellationToken cancellationToken)
     {
-        var found = await look.Look(card, lost, message.Agent, cancellationToken).ConfigureAwait(false);
+        var found = await look.Look(card, lost, cancellationToken, CardWakeSentences.IsPress(message), message.Agent).ConfigureAwait(false);
         if (found.IsError || found.Value is not { } first)
         {
             return found.IsError ? found.Error : Results.Success<CardAgentTold?>(value: null);

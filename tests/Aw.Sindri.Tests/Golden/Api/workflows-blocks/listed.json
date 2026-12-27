@@ -4099,13 +4099,21 @@
               "required": true,
               "caption": "Head commit",
               "advanced": false
+            },
+            {
+              "name": "event",
+              "type": "text",
+              "required": false,
+              "caption": "Event",
+              "advanced": false
             }
           ],
           "outputs": {
             "outcome": "string",
             "cardId": "string",
             "reason": "string",
-            "askAgain": "boolean"
+            "askAgain": "boolean",
+            "eventKey": "string"
           },
           "branches": [
             "start",
