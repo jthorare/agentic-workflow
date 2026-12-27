@@ -91,6 +91,27 @@ public sealed class EndedRunTreesTests
         Assert.False(Directory.Exists(path));
     }
 
+    // why the second pass: what couldn't be read is read again, so a tree is not kept for ever by one failed look, or by an agent that ended during it
+    [Theory]
+    [InlineData("cwd", true, "can't read the folder of the agent claude-code/s-1")]
+    [InlineData("claude-records", false, "(claude-records)")]
+    public async Task A_tree_stays_while_a_look_could_not_read_an_agent(string unread, bool folderUnread, string reason)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        var kept = new EndedRunKept();
+        rig.Sessions = rig.Seen(unread: unread, folderUnread: folderUnread);
+
+        Assert.Equal(0, await Pass(rig, kept));
+        Assert.True(Directory.Exists(path));
+        Assert.Contains(reason, kept.For(path), StringComparison.Ordinal);
+
+        rig.Sessions = rig.Seen();
+
+        Assert.Equal(1, await Pass(rig, kept));
+        Assert.False(Directory.Exists(path));
+    }
+
     [Theory]
     [InlineData("failed")]
     [InlineData("cancelled")]
