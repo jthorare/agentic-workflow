@@ -105,6 +105,16 @@ public sealed class ReviewSummaryReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_check_beside_one_that_still_runs_reads_as_running_and_names_nothing_yet()
+    {
+        var pull = Seed(1, Head, new PullCheckRun("Bash tests", "github-actions", "cancelled", Head), new PullCheckRun("unit", "github-actions", "pending", Head));
+
+        var read = (await _reader.Read([Pull(number: 1, url: pull.Link)], Strict(), Token))[("acme/api", 1)];
+
+        Assert.Equal((ReviewCi.Running, null), (read.Ci, read.NotRun));
+    }
+
+    [Fact]
     public async Task A_failing_head_whose_runs_carry_no_time_has_no_failed_at()
     {
         var pull = Seed(1, Head, new PullCheckRun("ui-tests", "github-actions", "failure", Head));

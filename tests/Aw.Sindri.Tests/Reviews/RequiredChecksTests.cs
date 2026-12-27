@@ -157,7 +157,7 @@ public sealed class RequiredChecksTests
 
     [Theory]
     [InlineData(ReviewCi.Cancelled, "success", "cancelled")]
-    [InlineData(ReviewCi.Cancelled, "pending", "cancelled")]   // said at once, not only when the rest is done
+    [InlineData(ReviewCi.Running, "pending", "cancelled")]   // CI is still going; the cancelled check is named once the rest has ended (#6903)
     [InlineData(ReviewCi.Fail, "failure", "cancelled")]
     [InlineData(ReviewCi.Fail, "timed_out", "cancelled")]
     public void A_cancelled_run_is_neither_a_failure_nor_a_pass_and_a_real_failure_beside_it_wins(ReviewCi ci, params string[] conclusions) =>
