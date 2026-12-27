@@ -33,6 +33,9 @@ internal static partial class BoardTools
     /// <summary>board_card_link's name.</summary>
     internal const string CardLink = "board_card_link";
 
+    /// <summary>board_card_finish's name.</summary>
+    internal const string CardFinish = "board_card_finish";
+
     /// <summary>board_card_move's name.</summary>
     internal const string CardMove = "board_card_move";
 
@@ -162,6 +165,19 @@ internal static partial class BoardTools
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
+    private static Tool CardFinishTool { get; } = new()
+    {
+        Name = CardFinish,
+        Description = "Call this when the skill a board column sent you has ended: done, blocked (you can't finish it) or needs-answer (you wait for the person). A turn that ends is not taken as done. The card comes from your own session.",
+        InputSchema = ContextTools.Schema(new JsonObject
+        {
+            ["skill"] = ContextTools.Property("string", "The skill's name, such as review"),
+            ["outcome"] = ContextTools.Property("string", "done, blocked or needs-answer"),
+            ["note"] = ContextTools.Property("string", "What you can't do, or what you ask"),
+        }, required: ["skill", "outcome"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
+    };
+
     private static Tool CardMoveTool { get; } = new()
     {
         Name = CardMove,
@@ -264,5 +280,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardDetailsTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool, AgentWakeTool, AgentGetTool, RepoListTool, LinearTeamListTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardDetailsTool, CardLinkTool, CardFinishTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool, AgentWakeTool, AgentGetTool, RepoListTool, LinearTeamListTool];
 }

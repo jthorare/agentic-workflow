@@ -51,4 +51,8 @@ public sealed record BoardCardRow(
     /// <summary>The labels as typed, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Labels { get; init; }
+
+    /// <summary>Gets where the card stands in its column's skills, as of the last stay a skill was sent for.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColumnSequence? ColumnRun { get; init; }
 }

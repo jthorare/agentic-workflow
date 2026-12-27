@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 
@@ -11,9 +12,25 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Reported">What the agent said about the current skill; null while it has said nothing.</param>
 public sealed record ColumnSequence(long Entry, IReadOnlyList<BoardColumnSkill> Skills, int Position = 1, string? Launch = null, ColumnReport? Reported = null)
 {
+    /// <summary>The queue id of the line that sent the current skill; it says which launch the line went to.</summary>
+    public string Request { get; init; } = string.Empty;
+
+    private string Current => Skills[Position - 1].Skill;
+
     /// <summary>The card's line, such as "2 of 3: review".</summary>
     /// <returns>The line.</returns>
-    public string Line() => throw new NotSupportedException();
+    public string Line()
+    {
+        var said = Reported switch
+        {
+            null => string.Empty,
+            ColumnReport.Done => " - done",
+            ColumnReport.Blocked => " - blocked",
+            ColumnReport.NeedsAnswer => " - needs your answer",
+            _ => " - reported something this build does not know",
+        };
+        return string.Create(CultureInfo.InvariantCulture, $"{Position} of {Skills.Count}: {Current}{said}");
+    }
 
     /// <summary>The agent's report about the current skill.</summary>
     /// <param name="skill">The skill the agent names.</param>
@@ -21,5 +38,16 @@ public sealed record ColumnSequence(long Entry, IReadOnlyList<BoardColumnSkill> 
     /// <param name="launch">The caller's launch.</param>
     /// <param name="entry">The stay the card is in now.</param>
     /// <returns>The sequence with the report, or why it changes nothing.</returns>
-    public Result<ColumnSequence> Finish(string skill, ColumnReport report, string launch, long entry) => throw new NotSupportedException();
+    public Result<ColumnSequence> Finish(string skill, ColumnReport report, string launch, long entry) =>
+        Refusal(skill, launch, entry) is { } why ? SindriErrors.InvalidInput.With(why + "; nothing changed") : this with { Reported = report };
+
+    private string? Refusal(string skill, string launch, long entry) => true switch
+    {
+        _ when entry != Entry => "the card moved on",
+        _ when Launch is null => $"{Current} was not sent yet",
+        _ when !string.Equals(Launch, launch, StringComparison.Ordinal) => "the skill was sent to another agent",
+        _ when !string.Equals(skill, Current, StringComparison.Ordinal) => $"the column's current skill is {Current}",
+        _ when Reported is not null => $"{Current} was already reported",
+        _ => null,
+    };
 }

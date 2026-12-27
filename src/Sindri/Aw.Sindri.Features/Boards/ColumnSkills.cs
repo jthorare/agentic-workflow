@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -22,7 +23,7 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
             return SindriErrors.InvalidInput.With("a column's skill needs an event key of 200 characters at most; nothing was sent");
         }
 
-        var request = Request(skill);
+        var request = Request(skill.Card, skill.EventKey);
         var known = await wakes.Find(request, cancellationToken).ConfigureAwait(false);
         if (known.IsError)
         {
@@ -36,9 +37,10 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
             : await gate.Automated(skill.Card, (_, held) => Held(skill, request, known.Value, held), cancellationToken).ConfigureAwait(false);
     }
 
-    private static string Request(ColumnSkill skill)
+    // the queue id of a column's line
+    internal static string Request(BoardCardId card, string eventKey)
     {
-        var hex = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"column|{skill.Card.Value}|{skill.EventKey}")));
+        var hex = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"column|{card.Value}|{eventKey}")));
         return $"{hex[..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..32]}";
     }
 
@@ -83,8 +85,10 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
         }
 
         var line = await skillLine.Of(card, skill, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value));
+        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, skill.AsksReport ? line.Value + Ask(skill.Skill) : line.Value));
     }
+
+    private static string Ask(string skill) => $" When this skill has ended, call board_card_finish with skill {skill} and outcome done, blocked or needs-answer.";
 
     // a line that was kept and not typed: dropped when the card moved on, else the same line again
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)

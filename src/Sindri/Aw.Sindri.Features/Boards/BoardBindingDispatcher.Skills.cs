@@ -78,10 +78,16 @@ internal sealed partial class BoardBindingDispatcher
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry, AsksReport = plan.Binding.Skills is { Count: > 1 } };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
+            var started = await Started(plan, key, sent.Value.Outcome, grant, ct).ConfigureAwait(false);
+            if (started.IsError)
+            {
+                return started.Error;
+            }
+
             return new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: sent.Value.Outcome is not "cancelled", Deduplicated: false, Code: sent.Value.Outcome);
         }
 
@@ -91,6 +97,19 @@ internal sealed partial class BoardBindingDispatcher
         return recorded.IsError
             ? recorded.Error
             : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: false, sent.Error.Code, sent.Error.Message);
+    }
+
+    // why: what the agent may report about, written only for a line that asked for it (a skill after it waits) and went out or waits
+    private async ValueTask<Result<Unit>> Started(SkillPlan plan, string key, string outcome, LeaseGrant grant, CancellationToken ct)
+    {
+        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal) || plan.Binding.Skills is not { Count: > 1 } skills)
+        {
+            return Unit.Value;
+        }
+
+        var started = new BoardColumnStarted(plan.Card.Id, plan.Entry, skills, ColumnSkills.Request(plan.Card.Id, key));
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardColumnStarted, started, string.Create(CultureInfo.InvariantCulture, $"board.column.started:{plan.Card.Id.Value}:{plan.Binding.Id.Value}:{plan.Entry}")), grant, ct).ConfigureAwait(false);
+        return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
     // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
