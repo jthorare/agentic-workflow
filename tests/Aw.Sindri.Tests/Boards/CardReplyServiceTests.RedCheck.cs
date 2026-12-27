@@ -86,7 +86,7 @@ public sealed partial class CardReplyServiceTests
         _ = await first.Messenger.Tell(Check(run: 3) with { Conflict = true, BaseSha = "ba5e222" }, _card, Token);
 
         var kept = (await w.Wakes.Open(_card, Token)).Value.Where(static m => m.Payload.Length > 0).ToList();
-        Assert.Equal(["conflict:abc1234:ba5e111", "conflict:abc1234:ba5e222"], kept.Select(static m => m.EventKey!), StringComparer.Ordinal);
+        Assert.Equal(["conflict:abc1234:ba5e111", "conflict:abc1234:ba5e222"], kept.Select(static m => m.EventKey), StringComparer.Ordinal);
         Assert.All(kept, static m => Assert.Contains("conflicts with its base branch", m.Payload, StringComparison.Ordinal));
         _ = Assert.Single(await Requests(w));
     }
