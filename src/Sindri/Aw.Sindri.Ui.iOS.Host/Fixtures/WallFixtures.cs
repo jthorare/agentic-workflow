@@ -80,6 +80,8 @@ internal static class WallFixtures
 
     private sealed class CannedTerminals(bool older, int columns = 40, string? state = null) : ITerminalConnector
     {
+        private int _dialled;
+
         public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
         {
             if (string.Equals(state, "connecting", StringComparison.Ordinal))
@@ -87,7 +89,8 @@ internal static class WallFixtures
                 await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             }
 
-            return new CannedLink(older, columns, state);
+            // why: a break after a picture is dialled again; nothing listening then is what ends the view
+            return string.Equals(state, "ended", StringComparison.Ordinal) && _dialled++ > 0 ? null : new CannedLink(older, columns, state);
         }
     }
 
@@ -104,7 +107,7 @@ internal static class WallFixtures
         // A program that fills the screen: every row of it holds something, the first ones too. Few enough to fit, or a swipe would pan instead.
         private static readonly string _full = """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, 16).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"{i,2}  order {4100 + i}  exported\""))) + """],"cursor":{"x":0,"y":15},"w":40,"h":16,"inMode":0,"alt":1,"dead":0}""";
 
-        // why: any code that says nothing about the link or the access ends the view with "Retry"
+        // why: any code that says nothing about the link or the access is a break
         public int? CloseCode => string.Equals(state, "ended", StringComparison.Ordinal) ? 4999 : null;
 
         public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)

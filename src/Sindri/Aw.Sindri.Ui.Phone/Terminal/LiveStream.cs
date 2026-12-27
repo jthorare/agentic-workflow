@@ -13,7 +13,8 @@ internal static class LiveStream
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
 
-    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke. A break is dialled again too when
+    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke; links that keep breaking
+    /// soon after a picture are dialled after a growing pause. A break is dialled again too when
     /// the address changed meanwhile. A computer that didn't answer in time is asked again, after a growing pause and also over a break, until it draws, says why not,
     /// or the view closes.</summary>
     /// <param name="connector">Opens the socket.</param>
@@ -24,8 +25,10 @@ internal static class LiveStream
     internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, CancellationToken cancellationToken)
     {
         var unanswered = 0;   // in a row, since the last picture
+        var breaks = 0;   // links in a row that drew and then broke soon
         while (true)
         {
+            var since = events.Clock.GetTimestamp();
             var dialled = open();
             var (end, drawn) = await Once(connector, dialled, events, cancellationToken).ConfigureAwait(true);
             cancellationToken.ThrowIfCancellationRequested();   // a view that closed says nothing more
@@ -41,6 +44,15 @@ internal static class LiveStream
             else if (end != LiveEnd.Dropped || (!drawn && open().Api == dialled.Api))
             {
                 return end;
+            }
+            else if (drawn)
+            {
+                // why: a computer that draws and breaks every time would be dialled without rest, which empties the battery
+                breaks = events.Clock.GetElapsedTime(since) < _silence ? breaks + 1 : 1;
+                if (breaks > 1)
+                {
+                    await Task.Delay(LinkRules.Backoff(breaks - 1), events.Clock, cancellationToken).ConfigureAwait(true);
+                }
             }
         }
     }
