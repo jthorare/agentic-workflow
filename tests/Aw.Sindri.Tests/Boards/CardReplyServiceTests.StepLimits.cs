@@ -203,6 +203,113 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(await Requests(w));
     }
 
+    // why: the person pressed once; what the delivery pass tries again later is not a second press
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_new_agent_takes_a_steps_place_only_after_a_persons_press(bool there)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await EndedStepAgent(w);
+        await CutOffPress(w, first);
+        if (!there)
+        {
+            _ = first.Transcripts.Without(EndedConversation);
+        }
+
+        // past every wait the delivery pass knows: the next try, a start that stalled, and long after
+        foreach (var wait in new[] { TimeSpan.FromSeconds(31), TimeSpan.FromMinutes(11), TimeSpan.FromHours(2) })
+        {
+            w.Slice.Clock.Advance(wait);
+            var pass = await first.Delivery.Pass(Token);
+            Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
+            _ = Assert.Single(await Requests(w));
+        }
+    }
+
+    // why: the press that was cut off stays in the queue and must stand in nobody's way
+    [Theory]
+    [InlineData("a press")]
+    [InlineData("a message")]
+    [InlineData("a press, then a message")]
+    [InlineData("the same press sent again")]
+    public async Task After_a_press_that_was_cut_off_the_card_still_takes(string next)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await EndedStepAgent(w);
+        await CutOffPress(w, first);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+
+        if (next != "a message")
+        {
+            var pressed = await first.Waker().Handle(Wake(string.Equals(next, "the same press sent again", StringComparison.Ordinal) ? Second : Third, text: string.Empty), Token);
+            Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        }
+
+        if (next.EndsWith("a message", StringComparison.Ordinal))
+        {
+            var written = await first.Waker().Handle(Wake(Extra, text: Typed), Token);
+            Assert.True(written.IsSuccess, written.IsError ? written.Error.Message : null);
+        }
+
+        var requests = await Requests(w);
+        Assert.Equal([LaunchMode.Open, LaunchMode.Resume], requests.Select(static r => r.Mode));
+        if (next.EndsWith("a message", StringComparison.Ordinal))
+        {
+            first.Views.Launches.Add(Running(requests[^1]));
+            _ = w.Files.Reporting.Add(requests[^1].Launch);
+            Rest(w, first, requests[^1].Launch);
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+            Assert.Equal([Typed], w.Terminal.Sent);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_persons_press_gives_a_card_whose_conversation_is_gone_a_new_agent(bool cutOffBefore)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await EndedStepAgent(w);
+        _ = first.Transcripts.Without(EndedConversation);
+        if (cutOffBefore)
+        {
+            await CutOffPress(w, first);
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        }
+
+        var pressed = await first.Waker().Handle(Wake(Third, text: string.Empty), Token);
+
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        Assert.Equal([LaunchMode.Open, LaunchMode.Open], (await Requests(w)).Select(static r => r.Mode));
+    }
+
+    // a card whose first link is a resume of a step's agent, which has ended
+    private async Task<Never> EndedStepAgent(World w)
+    {
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        await Recorded(first.StepWorkflows = new InMemoryWorkflowStore(w.Slice.Clock), first.StepRuns = new InMemoryWorkflowRunStore(w.Slice.Clock), new JsonObject { ["repo"] = "app", ["prompt"] = "go" });
+        var step = Ended(SessionEndReason.Exit) with { Id = LaunchId.From("LCH-" + new string('a', 32)), Item = asked.Item, Repo = RepoName.From("app"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        first.Views.Launches.Add(step);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app"), Mode = LaunchMode.Resume, Resumes = step.Id });
+        await Repos(w, "app", "web");
+        return first;
+    }
+
+    // the press is taken and kept, and Sindri stops before it asks for the launch
+    private async Task CutOffPress(World w, Never first)
+    {
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await first.Waker().Handle(Wake(Second, text: string.Empty), Token));
+        first.Cards.Stops = false;
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
