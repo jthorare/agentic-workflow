@@ -33,6 +33,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
     public Error? DetailsError { get; set; }
 
+    /// <summary>When set, only SetBoardBindingState answers this refusal.</summary>
+    public Error? BoardStateError { get; set; }
+
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
     public Error? SyncLinearError { get; set; }
 
@@ -666,7 +669,7 @@ internal sealed partial class FakeSindriApi
             return Held(call, unanswered);
         }
 
-        if (BoardWriteError is { } refused)
+        if ((BoardStateError ?? BoardWriteError) is { } refused)
         {
             return Held<BoardBindingResult>(call, refused);
         }

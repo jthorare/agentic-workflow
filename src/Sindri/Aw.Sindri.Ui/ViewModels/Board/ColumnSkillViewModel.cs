@@ -56,6 +56,8 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
             OnChanged(nameof(SaveText));
             OnChanged(nameof(Held));
             OnChanged(nameof(HasHeld));
+            OnChanged(nameof(Filtered));
+            OnChanged(nameof(HasFiltered));
         }
     }
 
@@ -74,6 +76,12 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
 
     /// <summary>True when <see cref="Held"/> says something.</summary>
     public bool HasHeld => Held.Length > 0;
+
+    /// <summary>One line when the API or MCP put a filter on the rule; a save keeps it. Else empty.</summary>
+    public string Filtered => Rule?.Filter is null ? string.Empty : "This rule has a filter: only a card that passes it gets the skill.";
+
+    /// <summary>True when <see cref="Filtered"/> says something.</summary>
+    public bool HasFiltered => Filtered.Length > 0;
 
     /// <summary>The save button's word.</summary>
     public string SaveText => HasHeld ? "Replace" : "Save";
@@ -128,7 +136,7 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
         return skills is { Count: 1 } && Ours(skills) ? skills[0] : null;
     }
 
-    // one skill with a value this screen offers
+    // one skill with a value this screen offers and no output, which a save from here would drop
     private static bool Ours(IReadOnlyList<ColumnSkillView> skills) =>
-        skills is [var only] && _inputs.Contains(only.Input ?? _inputs[0], StringComparer.Ordinal);
+        skills is [{ Output: null } only] && _inputs.Contains(only.Input ?? _inputs[0], StringComparer.Ordinal);
 }

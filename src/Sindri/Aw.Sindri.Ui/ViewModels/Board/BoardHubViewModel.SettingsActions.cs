@@ -249,8 +249,6 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
 
-    // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
-
     private void ApplyColumnBadges()
     {
         foreach (var col in Columns)

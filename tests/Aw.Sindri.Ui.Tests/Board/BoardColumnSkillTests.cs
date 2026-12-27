@@ -101,6 +101,7 @@ public sealed class BoardColumnSkillTests
     public Task A_save_switches_a_paused_rule_on() => OnBoard([Rule("review") with { Paused = true }], async (_, hub) =>
     {
         var column = Column(hub);
+        Assert.Equal("/review (paused)", column.Skill.Badge);
         await hub.OpenColumnSkillAsync(column, Token);
 
         await hub.SaveColumnSkillAsync(column, Token);
@@ -110,15 +111,28 @@ public sealed class BoardColumnSkillTests
     });
 
     [Fact]
+    public Task A_save_whose_switch_on_fails_says_the_rule_is_still_paused() => OnBoard([Rule("review") with { Paused = true }], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+        _server.BoardStateError = new Error("SND-CLI-003", ErrorKind.Invalid, "the rule changed");
+
+        await hub.SaveColumnSkillAsync(column, Token);
+
+        Assert.Contains("still paused", column.Skill.Note, StringComparison.Ordinal);
+        Assert.Equal("/review (paused)", column.Skill.Badge);
+    });
+
+    [Fact]
     public Task A_save_keeps_the_rules_filter_and_says_so() => OnBoard([Rule("review") with { Filter = new BoardBindingFilterView(HasPr: true) }], async (_, hub) =>
     {
         var column = Column(hub);
         await hub.OpenColumnSkillAsync(column, Token);
 
+        Assert.Contains("has a filter", column.Skill.Filtered, StringComparison.Ordinal);
         await hub.SaveColumnSkillAsync(column, Token);
 
         Assert.Equal(new BoardBindingFilterView(HasPr: true), column.Skill.Rule?.Filter);
-        Assert.Contains("filter stays", column.Skill.Note, StringComparison.Ordinal);
     });
 
     [Fact]

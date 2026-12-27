@@ -39,7 +39,9 @@ internal sealed partial class BoardHubViewModel
         skill.Busy = true;
         try
         {
-            var body = new SaveBoardBindingBody(column.Key, "enter", Workflow: null, Skills: [new ColumnSkillView(chosen, skill.Input)]);
+            var before = skill.Rule;
+            var filter = before?.Filter;
+            var body = new SaveBoardBindingBody(column.Key, "enter", Workflow: null, Filter: filter, Skills: [new ColumnSkillView(chosen, skill.Input)]);
             var saved = await _api.SaveBoardBinding(url, board, body, cancellationToken).ConfigureAwait(true);
             if (saved.IsError)
             {
@@ -47,8 +49,14 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
+            // why: the server keeps a rule paused over a save, and this screen has no button that switches it on
+            var on = before is { Paused: true }
+                ? await _api.SetBoardBindingState(url, board, before.Id, new SetBoardBindingStateBody(Paused: false, Disabled: false), cancellationToken).ConfigureAwait(true)
+                : saved;
             await LoadBoardBindingsAsync(url, board, _asked, cancellationToken).ConfigureAwait(true);
-            skill.Note = $"A card moved into {column.Name} now gets /{BoardText.Clean(chosen)}.";
+            skill.Note = on.IsError
+                ? "The skill is saved, but the rule is still paused. " + Labels.BoardActionFailed("switch it on", on.Error)
+                : $"A card moved into {column.Name} now gets /{BoardText.Clean(chosen)}.";
         }
         finally
         {
