@@ -39,22 +39,23 @@ public sealed partial class GitHubForgeTests
         Assert.Equal(2, Asked(http));
     }
 
-    // why: GitHub may write the annotation a moment after the run ended, so an early "no time limit" is not the last word
-    [Fact]
-    public async Task A_run_that_ended_just_now_is_asked_about_again_until_two_minutes_have_passed()
+    // why: GitHub may write the annotation a moment after the run ended, so an early "no time limit" is not the last word; a "yes" is
+    [Theory]
+    [InlineData("[]", StoppedNote, "cancelled", "cancelled", 3)]
+    [InlineData("[]", HungNote, "cancelled", "timed_out", 3)]
+    [InlineData(HungNote, HungNote, "timed_out", "timed_out", 1)]
+    public async Task A_missing_time_limit_note_is_trusted_only_two_minutes_after_the_run_ended(string early, string late, string first, string last, int asked)
     {
         var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-26T10:00:30Z", System.Globalization.CultureInfo.InvariantCulture));
         var http = HeadWith(SuiteRun(1, 10, "cancelled").Replace("\"status\"", "\"completed_at\":\"2026-12-26T10:00:00Z\",\"status\"", StringComparison.Ordinal))
-            .Sequence(HttpMethod.Get, Notes, (HttpStatusCode.OK, "[]"), (HttpStatusCode.OK, StoppedNote));
+            .Sequence(HttpMethod.Get, Notes, (HttpStatusCode.OK, early), (HttpStatusCode.OK, early), (HttpStatusCode.OK, late));
         var credentials = new CountingCredentials(Secret);
         var forge = new GitHubForge(new GitHubApi(new HttpClient(http), credentials, new ForgeHosts(["github.com"])), credentials, new GitPusher(Redactor.Default), Redactor.Default, clock);
 
-        _ = await Conclusion(forge);
+        Assert.Equal((first, first), (await Conclusion(forge), await Conclusion(forge)));
         clock.Advance(TimeSpan.FromMinutes(2));
-        _ = await Conclusion(forge);
-        _ = await Conclusion(forge);
-
-        Assert.Equal(2, Asked(http));
+        Assert.Equal((last, last), (await Conclusion(forge), await Conclusion(forge)));
+        Assert.Equal(asked, Asked(http));
     }
 
     [Fact]

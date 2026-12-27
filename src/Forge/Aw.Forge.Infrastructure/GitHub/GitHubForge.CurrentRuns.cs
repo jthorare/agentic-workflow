@@ -10,6 +10,11 @@ internal sealed partial class GitHubForge
     // The conclusions that replace an older run's; empty is a run that hasn't finished.
     private static readonly FrozenSet<string> _decided = new[] { "success", "failure", "timed_out", "startup_failure", "action_required", "" }.ToFrozenSet(StringComparer.Ordinal);
 
+    // why: GitHub may write a run's annotations a moment after it ended
+    private static readonly TimeSpan _annotationsSettle = TimeSpan.FromMinutes(2);
+
+    private readonly RunAnswers _timedOut = new(bound: 500);
+
     // The runs without each red, cancelled or unfinished one that a newer run of the same check replaced. Only a run that succeeded, failed or is unfinished replaces one.
     // why: GitHub's own 'latest' filter works inside one check suite, and a workflow that starts twice on a head has two. A job of another workflow, or of the same one started by another event, may have the same name, and its green must not hide this one's red,
     // so the workflows are read, and only when there is something to replace. Without them (a token that can't read Actions) every run counts.
@@ -50,15 +55,34 @@ internal sealed partial class GitHubForge
     private async ValueTask<HashSet<long>> TimedOut(ForgeRef pull, IReadOnlyList<JsonElement> runs, CancellationToken cancellationToken)
     {
         var found = new HashSet<long>();
-        foreach (var id in runs.Where(static r => r.Str("conclusion") == "cancelled").Select(static r => r.Long("id")))
+        foreach (var run in runs.Where(static r => r.Str("conclusion") == "cancelled"))
         {
-            var notes = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/check-runs/{id}/annotations"), cancellationToken).ConfigureAwait(false);
-            if (!notes.IsError && notes.Value.Any(static n => n.Str("message").Contains("exceeded the maximum execution time", StringComparison.OrdinalIgnoreCase)))
+            if (_timedOut.Of(run.Long("id")) ?? await AskTimedOut(pull, run, cancellationToken).ConfigureAwait(false))
             {
-                _ = found.Add(id);
+                _ = found.Add(run.Long("id"));
             }
         }
 
         return found;
+    }
+
+    // why: every read of a pull request's checks comes through here and each request counts against GitHub's hourly limit, so an answer is kept. A refused request is no answer, and neither is a "no" right after the run ended.
+    private async ValueTask<bool> AskTimedOut(ForgeRef pull, JsonElement run, CancellationToken cancellationToken)
+    {
+        var id = run.Long("id");
+        var notes = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/check-runs/{id}/annotations"), cancellationToken).ConfigureAwait(false);
+        if (notes.IsError)
+        {
+            return false;
+        }
+
+        var timedOut = notes.Value.Any(static n => n.Str("message").Contains("exceeded the maximum execution time", StringComparison.OrdinalIgnoreCase));
+        var endedJustNow = _clock.GetUtcNow() - run.Time("completed_at") < _annotationsSettle;
+        if (timedOut || !endedJustNow)
+        {
+            _timedOut.Keep(id, timedOut);
+        }
+
+        return timedOut;
     }
 }
