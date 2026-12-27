@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -192,16 +193,23 @@ internal static partial class Labels
         _ => review,
     };
 
+    /// <summary>A cancelled check in words: "Bash tests didn't run" (#6883).</summary>
+    /// <param name="notRun">The check, as served; null when the server didn't name it.</param>
+    /// <returns>The words.</returns>
+    internal static string CheckNotRun(string? notRun) => BoardText.Clean(notRun) is { Length: > 0 } name ? $"{name} didn't run" : "A check didn't run";
+
     /// <summary>A PR's CI state in words.</summary>
-    /// <param name="ci">none, pass, fail or running, as served; null when unknown.</param>
+    /// <param name="ci">none, pass, fail, running or cancelled, as served; null when unknown.</param>
+    /// <param name="notRun">The cancelled check, as served.</param>
     /// <returns>The words; a word this build doesn't know shows as itself.</returns>
-    internal static string BoardCi(string? ci) => ci switch
+    internal static string BoardCi(string? ci, string? notRun = null) => ci switch
     {
         null or "" => "CI unknown",
         "none" => "No CI",
         "pass" => "CI passing",
         "fail" => "CI failing",
         "running" => "CI running",
+        "cancelled" => CheckNotRun(notRun),
         _ => ci,
     };
 

@@ -33688,3 +33688,8 @@ Aw.Sindri.Core.Reviews.ReviewRow.NotRun.get -> string?
 Aw.Sindri.Core.Reviews.ReviewRow.NotRun.init -> void
 Aw.Sindri.Core.Boards.BoardPrStatus.NotRun.get -> string?
 Aw.Sindri.Core.Boards.BoardPrStatus.NotRun.init -> void
+Aw.Sindri.Core.Forge.CheckConclusions
+static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> bool
+static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
+static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
+static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?

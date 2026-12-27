@@ -158,7 +158,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         var pages = await _api.Pages(pull.Host, $"{RepoPath(pull)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page=100&filter=latest", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
         return pages.IsError
             ? pages.Error
-            : Results.Success<IReadOnlyList<JsonElement>>([.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())]);
+            : Results.Success(await Current(pull, sha, [.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())], cancellationToken).ConfigureAwait(false));
     }
 
     // why: a repo with no commit statuses (or a pull request whose commit the status API does not know) answers 404; that is no statuses, not a failure.
