@@ -78,10 +78,10 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
             return Unit.Value;
         }
 
-        var dropped = await DropWaiting(moved.Id, by, cancellationToken).ConfigureAwait(false);
-        if (dropped.IsError || dispatcher is null)
+        await DropWaiting(moved.Id, by, cancellationToken).ConfigureAwait(false);
+        if (dispatcher is null)
         {
-            return dropped;
+            return Unit.Value;
         }
 
         var exit = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventExit, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
@@ -94,29 +94,24 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
         return enter.IsError ? enter.Error : Unit.Value;
     }
 
-    // why: a run that still waits was for a column the card has left; dropped before the new column's run is asked for, so a card moved out and back waits once
-    private async ValueTask<Result<Unit>> DropWaiting(BoardCardId card, string by, CancellationToken cancellationToken)
+    // why: a run that still waits was for a column the card has left; dropped before the new column's run is asked for, so a card moved out and back waits once.
+    // A failure here never stops that start: a stale run is ended when its turn comes (GraphRunStarter).
+    private async ValueTask DropWaiting(BoardCardId card, string by, CancellationToken cancellationToken)
     {
         if (runs is null)
         {
-            return Unit.Value;
+            return;
         }
 
         var active = await runs.Active(card, cancellationToken).ConfigureAwait(false);
         if (active.IsError)
         {
-            return active.Error;
+            return;
         }
 
         foreach (var run in active.Value.Where(static r => r.Status == WorkflowRunStatus.Queued && BoardRunOrigin.EnteredColumn(r.Trigger) is not null))
         {
-            var cancelled = await runs.CancelQueued(run.Id, by, cancellationToken).ConfigureAwait(false);
-            if (cancelled.IsError)
-            {
-                return cancelled.Error;
-            }
+            _ = await runs.CancelQueued(run.Id, by, cancellationToken).ConfigureAwait(false);
         }
-
-        return Unit.Value;
     }
 }

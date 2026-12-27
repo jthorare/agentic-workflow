@@ -34,7 +34,7 @@ internal sealed partial class GraphRunStarter
             var waitedIn = BoardRunOrigin.EnteredColumn(run.Trigger);
             var asked = await WithCard<Result<bool>>(run.Trigger, async (card, ct) =>
             {
-                if (card is not null && waitedIn is not null && !string.Equals(card.Column, waitedIn, StringComparison.OrdinalIgnoreCase))
+                if (card is not null && waitedIn is not null && (card.Archived || !string.Equals(card.Column, waitedIn, StringComparison.OrdinalIgnoreCase)))
                 {
                     return SindriErrors.CardConflict.With($"the card left '{waitedIn}' before the run's turn");
                 }

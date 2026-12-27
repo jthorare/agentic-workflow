@@ -57,6 +57,8 @@ public sealed partial class BoardColumnBindingTests
         runs.Add((await rig.Runs.Get(run, Token)).Value);
         var current = (await rig.Harness.Detail(card.Id)).Card;
         var synced = (await rig.Cards.Move(new BoardCardMoving(card.Id, "To Do", current.Version), Token)).Value.Card;
+        await rig.CatchUp();   // the views have the sync's move before the person moves the card again
+        var started = rig.Starter.Started.Count;
 
         using (rig.Harness.Boards.Human())
         {
@@ -64,7 +66,9 @@ public sealed partial class BoardColumnBindingTests
             Assert.True((await move.Handle(new MoveBoardCardRequest(card.Id.Value, "In Progress", synced.Version), Token)).IsSuccess);
         }
 
+        // why: the old run carries the card's old version, so its success would no longer move the card: it goes and a new one takes its turn
         Assert.Equal(run, Assert.Single(runs.Cancelled).Run);
+        Assert.Equal(started + 1, rig.Starter.Started.Count);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -77,6 +81,7 @@ public sealed partial class BoardColumnBindingTests
         runs.Failing[run] = SindriErrors.NotRunning.With("no lease");
         var current = (await rig.Harness.Detail(card.Id)).Card;
         var synced = (await rig.Cards.Move(new BoardCardMoving(card.Id, "To Do", current.Version), Token)).Value.Card;
+        await rig.CatchUp();   // the views have the sync's move before the person moves the card again
         var started = rig.Starter.Started.Count;
 
         using (rig.Harness.Boards.Human())
