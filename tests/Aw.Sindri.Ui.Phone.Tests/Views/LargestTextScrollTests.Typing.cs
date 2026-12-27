@@ -58,10 +58,10 @@ public sealed partial class LargestTextScrollTests
     {
         var (window, view, _) = TypeIn("6p-card-reply-can-wait", open: false, SeenKeyboard);
 
-        Assert.Equal(shows, view.GetVisualDescendants().OfType<NameRow>().Any(static r => r.IsEffectivelyVisible));
+        Assert.Equal(shows, view.GetVisualDescendants().OfType<Button>().Any(static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible));
         view.Fit(default, 0);
         Settle();
-        Assert.Contains(view.GetVisualDescendants().OfType<NameRow>(), static r => r.IsEffectivelyVisible);
+        Assert.True(view.GetVisualDescendants().OfType<Button>().Any(static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible));
         window.Close();
     });
 

@@ -243,8 +243,8 @@ public sealed class KeyboardAwayTests
             case "title":
                 return title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
             case "empty":
-                // left of the title, where nothing is
-                return new Point(20, title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value.Y);
+                // right of the title, where nothing is
+                return title.TranslatePoint(new Point(title.Bounds.Width + 24, title.Bounds.Height / 2), window)!.Value;
             case "bubble":
                 var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
                 return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;

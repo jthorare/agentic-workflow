@@ -37,9 +37,9 @@ public sealed class ComputerRowTests
                 var buttons = window.GetVisualDescendants().OfType<MateRowView>().SelectMany(static r => r.GetVisualDescendants().OfType<Button>()).Where(static b => b.IsEffectivelyVisible).ToList();
                 Assert.Equal(2, buttons.Count);
                 Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(b.Bounds.Width, 0), window)!.Value.X, 0, width));
-                if (text <= 1)
+                if (text <= 1 && open)
                 {
-                    // as before: one row
+                    // one row: the closed phone has the buttons under the title's row
                     Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, -4, 4));
                 }
             }
