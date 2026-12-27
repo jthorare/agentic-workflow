@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -142,6 +143,27 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         }
 
         Expect.Equal("carry on;", await File.ReadAllTextAsync(read, TestContext.Current.CancellationToken));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task A_nudge_is_typed_only_after_the_agent_reported_its_start()
+    {
+        var (host, log) = Recording();
+        var files = new FakeLaunchFiles();
+        files.Await(A.FirstLaunchId);
+        var nudges = new TmuxSessionNudges(host, files);
+
+        var early = nudges.Send(A.FirstLaunchId, "carry on", TestContext.Current.CancellationToken).AsTask();
+        Assert.True(early.IsCompleted, "a line is on its way to an agent that has not reported its start");
+        Assert.False(await early);
+        Assert.False(File.Exists(log));
+        files.Start(A.FirstLaunchId);
+        var send = nudges.Send(A.FirstLaunchId, "carry on", TestContext.Current.CancellationToken).AsTask();
+        await _clock.Paused();
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        Assert.True(await send);
+        Assert.Equal(2, Keys(log).Length);
     }
 
     private static string[] Keys(string log) => [.. File.ReadAllLines(log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))];

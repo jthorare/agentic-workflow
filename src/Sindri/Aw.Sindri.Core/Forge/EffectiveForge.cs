@@ -21,6 +21,11 @@ public sealed class EffectiveForge(IApprovedProfile approved, IConnectionStore? 
     private readonly Lock _gate = new();
     private (bool HasGitHub, DateTimeOffset ExpiresAt)? _cached;
 
+    /// <summary>True for the settings <see cref="Current"/> takes from the 'github' connection, not from the profile.</summary>
+    /// <param name="forge">Settings <see cref="Current"/> returned.</param>
+    /// <returns>True when the profile names no adapter.</returns>
+    public static bool IsConnectedGitHub(ForgeSettings forge) => ReferenceEquals(forge, _connectedGitHub);
+
     /// <summary>Returns the effective forge settings, or null when no forge is configured.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The effective forge settings, null when unconfigured, or the profile/connection store error.</returns>

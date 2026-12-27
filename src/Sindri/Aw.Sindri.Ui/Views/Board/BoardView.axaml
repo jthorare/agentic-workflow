@@ -76,7 +76,7 @@
                           Classes.selected="{Binding IsSelected}" Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Spacing="2">
                       <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="eyebrow agent-state" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow agent-state" Text="{Binding StatusText, StringFormat='● {0}'}" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>

@@ -34,5 +34,11 @@ internal sealed partial class BoardHubViewModel
                 card.RefreshLine();
             }
         }
+
+        // why: the live list copies the text, and this one counts minutes
+        if (_cards.Values.Any(static c => c.SaysBackgroundWork))
+        {
+            ListAgentsAgain();
+        }
     }
 }
