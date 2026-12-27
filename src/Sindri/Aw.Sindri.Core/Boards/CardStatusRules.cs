@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Boards;
@@ -33,7 +34,8 @@ public static class CardStatusRules
 
         if (facts.AtWork || Works(live))
         {
-            return Running(facts, live);
+            // why: the line is the agent's, so it names the run's step only when that agent is one of the run's own
+            return Running(facts, live?.SeatWait is { } wait && !CardWaits.IsOtherStep(wait.Reason) ? null : live);
         }
 
         return live is null ? Resting(facts) : Waiting(live);
@@ -42,7 +44,7 @@ public static class CardStatusRules
     private static BoardCardRunSummary? Live(BoardCardRunSummary? run) => run is not null && RunWords.IsActive(run.Status) ? run : null;
 
     // running, at a step that does something; a queued run has not started
-    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && Is(live, WorkflowRunStatus.Running);
+    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false, SeatWait: null } && Is(live, WorkflowRunStatus.Running);
 
     private static DateTimeOffset? Began(BoardCardRunSummary live) =>
         live.CurrentStepStartedAt ?? (live.StartedAt == default ? null : live.StartedAt);
@@ -58,6 +60,11 @@ public static class CardStatusRules
     private static CardStatus Waiting(BoardCardRunSummary live)
     {
         var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Is(live, WorkflowRunStatus.Queued) ? null : Began(live));
+        if (live.SeatWait is { } wait)
+        {
+            return at with { Line = Line(wait.Reason), Since = wait.Since };
+        }
+
         return at.Stage is { } stage ? at with { Line = Line($"Waiting · {stage}") } : at;
     }
 

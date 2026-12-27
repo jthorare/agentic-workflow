@@ -25,16 +25,16 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
     private readonly TempHome _temp = new();
     private TempGitRepo _repo = null!;
     private string _head = null!;
+    private AddFailingGit _git = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    private string Log => Path.Combine(_temp.Path, "git.log");
 
     public async ValueTask InitializeAsync()
     {
         _repo = await TempGitRepo.Create();
         _head = await _repo.Git("rev-parse", "HEAD");
         _ = Directory.CreateDirectory(_temp.Path);
+        _git = new AddFailingGit(_temp.Path);
     }
 
     public ValueTask DisposeAsync()
@@ -56,7 +56,7 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
         Assert.Equal(_head, await TempGitRepo.GitOut(made.Value.Path, "rev-parse", "HEAD"));
         Assert.Equal("feat/x", await TempGitRepo.GitOut(made.Value.Path, "branch", "--show-current"));
-        Assert.Equal(2, await Adds());
+        Assert.Equal(2, await _git.Adds());
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
         var made = await Create(BeforeLocked, failures: 1);
 
         Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
-        Assert.Equal(2, await Adds());
+        Assert.Equal(2, await _git.Adds());
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
         Assert.True(made.IsError);
         Assert.Equal(SindriErrors.WorktreeGitFailed.Code, made.Error.Code);
         Assert.Contains(BeforeLocked, made.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(2, await Adds());
+        Assert.Equal(2, await _git.Adds());
     }
 
     [Theory]
@@ -94,28 +94,9 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
         Assert.True(made.IsError);
         Assert.Equal(SindriErrors.WorktreeGitFailed.Code, made.Error.Code);
         Assert.Contains(message, made.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(1, await Adds());
+        Assert.Equal(1, await _git.Adds());
     }
 
     private async Task<Result<WorktreeCheckout>> Create(string message, int failures) =>
-        await new GitWorktrees(git: StandIn(message, failures)).Create(new WorktreeRequest(_repo.Path, _head, "feat/x", Path.Combine(_temp.Path, "feat-x")), Token);
-
-    private async Task<int> Adds() => (await File.ReadAllLinesAsync(Log, Token)).Length;
-
-    // The first adds make the branch, as git does before it makes the folder, print the message and exit 128; the later ones are the real git's.
-    private string StandIn(string message, int failures)
-    {
-        var said = Path.Combine(_temp.Path, "message");
-        File.WriteAllText(said, message + "\n");
-        string[] lines =
-        [
-            $"printf '%s\\n' \"$*\" >> '{Log}'",
-            $"[ \"$(wc -l < '{Log}')\" -gt {failures.ToString(System.Globalization.CultureInfo.InvariantCulture)} ] && exec git \"$@\"",
-            $"git -C '{_repo.Path}' branch feat/x {_head} 2>/dev/null",   // there already when the test made it, or on the second add
-            $"cat '{said}' >&2",
-            "exit 128",
-            string.Empty,
-        ];
-        return ExecutableScript.Write(Path.Combine(_temp.Path, "git"), string.Join('\n', lines));
-    }
+        await new GitWorktrees(git: _git.Write(message, failures, $"git -C '{_repo.Path}' branch feat/x {_head} 2>/dev/null")).Create(new WorktreeRequest(_repo.Path, _head, "feat/x", Path.Combine(_temp.Path, "feat-x")), Token);   // the branch is there already when the test made it, or on the second add
 }

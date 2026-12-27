@@ -172,8 +172,10 @@ public sealed partial class LargestTextScrollTests
         var words = view.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
         words.Background = Avalonia.Media.Brushes.Transparent;
         Settle();
-        var at = On(window, words, "checks");
         var chat = words.FindAncestorOfType<ScrollViewer>()!;
+        // why: at this size the chat shows a few lines and cuts the word's line at its top, so the finger takes the part that shows
+        var at = On(window, words, "checks");
+        at = at.WithY(Math.Max(at.Y, chat.TranslatePoint(default, window)!.Value.Y + 3));
         var before = chat.Offset;
 
         Drag(window, at, []);

@@ -117,10 +117,68 @@ public sealed class GetMateMessagesTests
         Assert.Equal((MateChatWorld.Conversation(), 0), (read.Conversation, read.Messages.Count));
     }
 
+    [Fact]
+    public async Task Older_messages_come_before_the_asked_place_with_the_next_one()
+    {
+        Said([.. Enumerable.Range(1, 120).Select(static i => new MateLine(i, Yours: false, At(i), "m"))]);
+
+        var read = await Read(conversation: MateChatWorld.Conversation(), before: 71);
+
+        Assert.Equal((50, 21L, 70L), (read.Messages.Count, read.Messages[0].Seq, read.Messages[^1].Seq));
+        Assert.Equal((true, 21L, false, true), (read.Earlier, read.Before, read.More, read.Continues));
+        Assert.Equal((MateChatWorld.Conversation(), "idle"), (read.Conversation, read.State));
+    }
+
+    // why: the next place comes from the transcript, so a page that is only Sindri's own message still moves back
+    [Fact]
+    public async Task A_page_with_only_hidden_messages_still_gives_the_next_place()
+    {
+        Said([new(1, Yours: false, At(0), "old"), .. Enumerable.Range(2, 50).Select(static i => new MateLine(i, Yours: true, At(i), MateSession.WatchTask)), new(52, Yours: false, At(52), "new")]);
+
+        var read = await Read(conversation: MateChatWorld.Conversation(), before: 52);
+
+        Assert.Equal((0, true, 2L), (read.Messages.Count, read.Earlier, read.Before));
+    }
+
+    [Fact]
+    public async Task A_newest_or_after_read_has_no_next_place()
+    {
+        Said([.. Enumerable.Range(1, 60).Select(static i => new MateLine(i, Yours: false, At(i), "m"))]);
+
+        Assert.Null((await Read()).Before);
+        Assert.Null((await Read(3, MateChatWorld.Conversation())).Before);
+    }
+
+    [Theory]
+    [InlineData(2L, "same", 1L, "SND-CLI-003")]
+    [InlineData(null, null, 1L, "SND-CLI-003")]
+    [InlineData(null, "before", 1L, "SND-MATE-010")]
+    [InlineData(null, "same", 900L, "SND-MATE-014")]
+    public async Task A_before_that_cant_be_answered_is_refused(long? after, string? conversation, long before, string code)
+    {
+        Said(new MateLine(1, Yours: true, At(1), "one"));
+        var name = conversation switch { "same" => MateChatWorld.Conversation(), null => null, _ => MateChatWorld.Conversation(conversation) };
+
+        var read = await _world.Read().Handle(new GetMateMessagesRequest(after, name, before), Token);
+
+        Assert.Equal(code, read.Error.Code);
+    }
+
+    [Fact]
+    public async Task Without_a_mate_there_is_nothing_to_read_older_messages_of()
+    {
+        _world.Observe();
+
+        var read = await _world.Read().Handle(new GetMateMessagesRequest(Conversation: MateChatWorld.Conversation(), Before: 5), Token);
+
+        Assert.Equal("SND-MATE-009", read.Error.Code);
+        Assert.Empty(_world.Transcript.EarlierReads);
+    }
+
     private void Said(params MateLine[] lines) => _world.Transcript.Lines[MateChatWorld.Session] = lines;
 
     private static DateTimeOffset At(int second) => KnownInstants.Epoch.AddSeconds(second);
 
-    private async Task<GetMateMessagesResponse> Read(long? after = null, string? conversation = null) =>
-        (await _world.Read().Handle(new GetMateMessagesRequest(after, conversation), Token)).Value;
+    private async Task<GetMateMessagesResponse> Read(long? after = null, string? conversation = null, long? before = null) =>
+        (await _world.Read().Handle(new GetMateMessagesRequest(after, conversation, before), Token)).Value;
 }

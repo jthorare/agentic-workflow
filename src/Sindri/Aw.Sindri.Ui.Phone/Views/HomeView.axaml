@@ -11,6 +11,14 @@
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- The screen's top left corner is round. What stands on the top row, a tab's head, a page's "Back" and "Hide keyboard", is this far
+         down, together. At the largest text, where the computer's row is away, the message being typed needs those points. -->
+    <Style Selector="Panel.screen">
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+    <Style Selector="v|PhoneView.cramped Panel.screen">
+      <Setter Property="Margin" Value="0" />
+    </Style>
     <!-- While a message is typed, the row's right end is the keyboard's button. -->
     <Style Selector="v|PhoneView.composing ItemsControl#TitleTools">
       <Setter Property="IsVisible" Value="False" />
@@ -22,8 +30,8 @@
     <Style Selector="v|PhoneView.composing Button.hide-keyboard">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <!-- At the largest text the row is as tall as what the keyboard leaves to type in, and it can wait until the keyboard closes. -->
-    <Style Selector="v|PhoneView.cramped v|NameRow">
+    <!-- At the largest text the computer's row is as tall as what the keyboard leaves to type in, and it can wait until the keyboard closes. -->
+    <Style Selector="v|PhoneView.cramped Button.computer, v|PhoneView.cramped ItemsControl#ComputerTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
   </UserControl.Styles>
@@ -64,11 +72,27 @@
       </ItemsControl>
     </Border>
     </Panel>
-    <Panel>
+    <Panel Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
-      <!-- The page's name, and on its row what the page puts there: the Mate's terminal has "Type" and "Fit to phone". -->
-      <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
-        <TextBlock Classes="phone-title" Text="{Binding Title}" />
+      <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
+           the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->
+      <l:TitleRow DockPanel.Dock="Top" HasTools="{Binding HasTools}">
+        <!-- As wide as the widest tab's name, so that the computer stands in the same place on every tab. -->
+        <Panel TextElement.FontSize="{DynamicResource Phone.Size.Body}" TextElement.FontWeight="SemiBold">
+          <ItemsControl ItemsSource="{Binding Pages}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhonePage"><l:WordRoom Word="{Binding Label}" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="phone-title" Text="{Binding Title}" />
+        </Panel>
+        <Button Classes="phone pill computer" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <Border Classes="dot" Classes.ok="{Binding IsLive}" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </Button>
         <ItemsControl x:Name="TitleTools" ItemsSource="{Binding Pages}" Margin="0,0,8,0">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -77,16 +101,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </l:NameAndTools>
-      <!-- The computer on the left; on the right, or under a long name, what the tab that shows puts beside it. -->
-      <v:NameRow DockPanel.Dock="Top" Margin="16,0,16,12">
-        <Button Classes="phone pill" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-            <Border Classes="dot" Classes.ok="{Binding IsLive}" />
-            <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-          </Grid>
-        </Button>
-        <ItemsControl ItemsSource="{Binding Pages}">
+        <ItemsControl x:Name="ComputerTools" ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhonePage">
@@ -96,7 +111,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </v:NameRow>
+      </l:TitleRow>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

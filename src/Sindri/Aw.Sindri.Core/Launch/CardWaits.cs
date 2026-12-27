@@ -39,6 +39,18 @@ public static class CardWaits
     /// <summary>The agent did not stop.</summary>
     public const string Stopping = Sentence + " to stop.";
 
+    private const string Step = Sentence + " of the step '";
+    private const string SomeStep = Sentence + " of another step of this run";
+
+    /// <summary>Whether the sentence is one of <see cref="OtherStep"/>: the agent in the way is the run's own.</summary>
+    /// <param name="reason">A sentence a step waits with.</param>
+    /// <returns>True for another step of the same run.</returns>
+    public static bool IsOtherStep(string reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return reason.StartsWith(Step, StringComparison.Ordinal) || reason.StartsWith(SomeStep, StringComparison.Ordinal);
+    }
+
     /// <summary>The agent of another step of the same run has the card.</summary>
     /// <param name="step">The other step's node, or null while nothing says which.</param>
     /// <returns>The sentence.</returns>
