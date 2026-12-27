@@ -145,20 +145,14 @@ public sealed class PhoneTerminalBarTests
                 var window = Show(terminal);
                 window.Width = width;
                 link.Say(FakeTerminals.Frame);
-                var row = window.GetVisualDescendants().OfType<BesideOrUnder>().First();   // the row above the terminal; the paste question is one too, under it
-                var (sentence, held) = ((TextBlock)row.Children[0], ((Panel)row.Children[1]).Children);
+                var row = terminal.View;
+                var strip = window.GetVisualDescendants().OfType<BesideOrUnder>().Single(static b => b.Children[1] is Button);   // what is said, over the terminal; the paste question is one too
+                var (sentence, retry) = ((TextBlock)strip.Children[0], strip.Children[1]);
+                var type = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Content is Panel && b.Parent is WrapPanel);
+                var held = ((Panel)type.Parent!).Children;
                 await Until(() => !sentence.IsVisible && held.Where(static b => b.IsVisible).Take(3).Count() == 2);   // the picture is live
                 (sentence.Text, sentence.IsVisible) = (said ? "Your computer didn't answer in time." : null, said);
-                for (var shown = 0; shown < 1 << held.Count; shown++)
-                {
-                    for (var i = 0; i < held.Count; i++)
-                    {
-                        held[i].IsVisible = (shown & (1 << i)) != 0;
-                    }
-
-                    Dispatcher.UIThread.RunJobs();
-                    AssertInside(row, sentence, [.. held.Where(static b => b.IsVisible)]);
-                }
+                Every(row, strip, sentence, said, [retry, .. held]);
 
                 window.Close();
             }
@@ -170,6 +164,24 @@ public sealed class PhoneTerminalBarTests
             return true;
         },
         TestContext.Current.CancellationToken);
+
+    private static void Every(Control row, Control strip, TextBlock sentence, bool said, List<Control> all)
+    {
+        var (retry, type) = (all[0], all[1]);
+        for (var shown = 0; shown < 1 << all.Count; shown++)
+        {
+            for (var i = 0; i < all.Count; i++)
+            {
+                all[i].IsVisible = (shown & (1 << i)) != 0;
+            }
+
+            // why: the terminal shows the buttons' row and the words' strip only while something is in them
+            strip.GetVisualAncestors().OfType<Border>().First().IsVisible = said || retry.IsVisible;
+            ((Control)type.Parent!).IsVisible = all.Skip(1).Any(static b => b.IsVisible);
+            Dispatcher.UIThread.RunJobs();
+            AssertInside(row, sentence, [.. all.Where(static b => b.IsVisible)]);
+        }
+    }
 
     // 16 is the margin the sentence has at each side. At the right, the last button brings its own: "Type" has 8, for the "Fit to phone" that follows it.
     private static void AssertInside(Control row, TextBlock sentence, List<Control> buttons)

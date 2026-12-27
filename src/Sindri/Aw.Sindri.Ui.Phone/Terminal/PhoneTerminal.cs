@@ -54,7 +54,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _fit.Click += (_, _) => FitTapped();
         // why: the two buttons lie here until a screen takes them to the row of the session's name, which leaves the terminal this room
         _buttons = new WrapPanel { Children = { _type, _fit } };
-        (_buttons.Margin, _buttons.HorizontalAlignment) = (new(0, 8, 0, 0), HorizontalAlignment.Right);
+        (_buttons.Margin, _buttons.HorizontalAlignment) = (new(0, 8, 8, 0), HorizontalAlignment.Right);   // why: 8 at the right for buttons that wrap
         DockPanel.SetDock(_buttons, Dock.Top);
         _said.Child = new BesideOrUnder { WrappedEnd = 8, Children = { _status, _retry } };
         _ = _said.Bind(Border.BackgroundProperty, _said.GetResourceObservable("Brush.Canvas"));
