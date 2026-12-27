@@ -16,7 +16,8 @@ namespace Aw.Sindri.Tests.Worktrees;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class WorktreeAddPrunedTests : IAsyncLifetime
 {
-    // Both were seen with a real git beside a loop of 'git worktree prune': the folder went before 'locked' was written, or right after.
+    // Each was seen with a real git beside a loop of 'git worktree prune': '.git/worktrees' itself went while it was empty, or the add's folder in it went before 'locked' was written, or right after.
+    private const string NoParent = "fatal: could not create directory of '.git/worktrees/feat-x': No such file or directory";
     private const string BeforeLocked = "fatal: could not open '.git/worktrees/feat-x/locked' for writing: No such file or directory";
     private const string AfterLocked = "fatal: not a git repository: /repo/.git/worktrees/feat-x";
 
@@ -43,6 +44,7 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(NoParent)]
     [InlineData(BeforeLocked)]
     [InlineData(AfterLocked)]
     public async Task An_add_that_a_prune_broke_is_tried_once_more_with_a_new_branch(string message)
@@ -79,6 +81,7 @@ public sealed class WorktreeAddPrunedTests : IAsyncLifetime
 
     [Theory]
     [InlineData("fatal: could not create leading directories of '/x/.git': Permission denied")]
+    [InlineData("fatal: could not create directory of '.git/worktrees/feat-x': Permission denied")]
     [InlineData("fatal: could not open '.git/worktrees/feat-x/locked' for writing: No space left on device")]
     [InlineData("fatal: not a git repository: /somewhere/else")]
     public async Task Another_failure_of_the_add_is_not_tried_again(string message)
