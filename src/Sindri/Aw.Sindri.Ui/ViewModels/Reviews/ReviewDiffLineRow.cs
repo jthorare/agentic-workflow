@@ -8,4 +8,7 @@ internal sealed class ReviewDiffLineRow(ReviewDiffLineViewModel line, bool isLas
 
     /// <summary>The line.</summary>
     public ReviewDiffLineViewModel Line { get; } = line;
+
+    /// <inheritdoc />
+    internal override object Content => Line;
 }
