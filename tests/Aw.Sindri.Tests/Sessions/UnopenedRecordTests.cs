@@ -1,5 +1,7 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using static Aw.Sindri.Tests.Sessions.SessionData;
 
 namespace Aw.Sindri.Tests.Sessions;
@@ -28,6 +30,20 @@ public sealed class UnopenedRecordTests
         var row = Assert.Single(now.Problems);
         Assert.Equal(("claude-records", "SND-SESSION-001"), (row.Source, row.Code));
         Assert.Contains("/h/.claude/sessions/x.json", row.Text, StringComparison.Ordinal);
+    }
+
+    // why no terminal: a headless agent (claude -p) is listed only through its record, so with that unread nothing shows it works in the tree
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_worktree_stays_when_the_unread_record_may_be_the_one_of_its_agent()
+    {
+        _ = _c.Fake.With(Proc(10, 1, "claude", argv0: "claude", tty: 0, ticks: 100), cwd: "/w/api");
+        _ = _c.Records.With(new ClaudeRecord(10, ProcStart: null) { Unopened = "/h/.claude/sessions/10.json" });
+        _ = await _c.Pass();
+
+        var kept = new WorktreeAgents(_c.Snapshot, new FakeRepoScanTree().Folder("/w/api"), _c.Base.Clock).In("/w/api");
+
+        Assert.Empty(_c.Snapshot.Current!.Sessions);
+        Assert.Contains("/h/.claude/sessions/10.json", kept, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
