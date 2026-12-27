@@ -1,0 +1,70 @@
+using System.Runtime.CompilerServices;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+
+namespace Aw.Sindri.Ui.Phone.Views;
+
+/// <summary>
+/// Ends a coast that starts against the finger, in every scroller of the phone app (#6900). Avalonia 12.1.4 fits a curve to the last
+/// move times, and after a hard brake the speed it reads there can point backwards. A class handler runs before the handlers that move a
+/// page, so not one frame of such a coast is seen.
+/// </summary>
+internal static class CoastGuard
+{
+    private static readonly ConditionalWeakTable<Interactive, Drag> Drags = [];
+    private static bool _watching;
+
+    /// <summary>Watches every scroll gesture from now on.</summary>
+    internal static void Watch()
+    {
+        if (_watching)
+        {
+            return;
+        }
+
+        _watching = true;
+        _ = InputElement.ScrollGestureEvent.AddClassHandler<Interactive>(Scrolled);
+        _ = InputElement.ScrollGestureInertiaStartingEvent.AddClassHandler<Interactive>(Lifted);
+    }
+
+    // only where the gesture is raised: further up the same event comes by again
+    private static void Scrolled(Interactive at, ScrollGestureEventArgs e)
+    {
+        if (!ReferenceEquals(at, e.Source))
+        {
+            return;
+        }
+
+        var drag = Drags.GetOrCreateValue(at);
+        if (drag.Id != e.Id)
+        {
+            (drag.Id, drag.Path, drag.Back) = (e.Id, new FingerPath(), false);
+        }
+
+        if (drag.Back)
+        {
+            // the recognizer ends the gesture itself, so those who wait for its end still hear it
+            (e.ShouldEndScrollGesture, e.Handled) = (true, true);
+            return;
+        }
+
+        drag.Path.Moved(e.Delta);
+    }
+
+    private static void Lifted(Interactive at, ScrollGestureInertiaStartingEventArgs e)
+    {
+        if (ReferenceEquals(at, e.Source) && Drags.TryGetValue(at, out var drag) && drag.Id == e.Id)
+        {
+            drag.Back = drag.Path.Against(e.Inertia);
+        }
+    }
+
+    private sealed class Drag
+    {
+        internal int Id { get; set; }
+
+        internal FingerPath Path { get; set; } = new();
+
+        internal bool Back { get; set; }
+    }
+}
