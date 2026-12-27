@@ -11,13 +11,24 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>A rule with skills: a card that enters gets the column's first skill and no run starts (<see cref="BoardBindingDispatcher"/>, continued).</summary>
 internal sealed partial class BoardBindingDispatcher
 {
-    private static readonly string[] _ourRefusals = [SindriErrors.WakeSkillMissing.Code, SindriErrors.WakeSkillValue.Code, SindriErrors.WakeQueueFull.Code];
+    // why: the words a card's Start shows for these refusals in the app; Sindri's own name card ids and API arguments
+    private static readonly Dictionary<string, string> _plain = new(StringComparer.Ordinal)
+    {
+        [SindriErrors.WakeQueueFull.Code] = "Too many messages wait for this card. Try again when the agent has taken one.",
+        [SindriErrors.WakeAgentUnavailable.Code] = "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.",
+        [SindriErrors.WakeOutOfUsage.Code] = "The agent is out of usage. Try again when it resets.",
+        [SindriErrors.WakeTriesUsed.Code] = "Three tries on this card failed. Look at its last agent before you try again.",
+        [SindriErrors.WakeNoRepo.Code] = "Choose a repository, and the agent starts there.",
+        [SindriErrors.WakeSkillValue.Code] = "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.",
+    };
 
     private async ValueTask<Result<List<SkillPlan>>> PlanSkills(
         IEnumerable<BoardBindingRow> bindings, PlanContext context, List<BoardBindingDispatchEntry> skipped, CancellationToken ct)
     {
         List<SkillPlan> skills = [];
-        foreach (var binding in bindings.Where(static b => b.Skills is not null))
+
+        // why: a card that was just added has no column it came from, and adding many at once would start as many agents
+        foreach (var binding in bindings.Where(b => b.Skills is not null && context.Transition.FromColumn is not null))
         {
             var planned = await PlanSkill(binding, context, ct).ConfigureAwait(false);
             if (planned.IsError)
@@ -62,7 +73,7 @@ internal sealed partial class BoardBindingDispatcher
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output };
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
@@ -93,10 +104,14 @@ internal sealed partial class BoardBindingDispatcher
             : move.Sequence;
     }
 
-    // why: the ledger keeps this for good, so only the sentences of our own refusals go in; another error's text can name a path
-    private static string Said(Error error) => _ourRefusals.Contains(error.Code, StringComparer.Ordinal)
-        ? $"{error.Code}: {error.Message}"
-        : $"{error.Code}: the card's agent could not be told. Move the card out and back to try again.";
+    // why: the ledger keeps this for good, so another error's text, which can name a path, stays out
+    private static string Said(Error error)
+    {
+        // why: our sentence for a missing skill names the skill and nothing of this computer
+        var why = _plain.GetValueOrDefault(error.Code)
+            ?? (string.Equals(error.Code, SindriErrors.WakeSkillMissing.Code, StringComparison.Ordinal) ? error.Message.TrimEnd('.') + "." : "The card's agent could not be told.");
+        return why + " Then move the card out of the column and back.";
+    }
 
     private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry);
 }

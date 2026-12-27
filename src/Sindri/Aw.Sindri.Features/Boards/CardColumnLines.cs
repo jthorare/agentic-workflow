@@ -19,6 +19,10 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         return entry.IsError ? entry.Error : string.Create(CultureInfo.InvariantCulture, $"column:{entry.Value.Entry}:{entry.Value.Column}");
     }
 
+    /// <summary>Whether <paramref name="stamp"/> is of the stay <paramref name="stay"/>; any stay when none was planned.</summary>
+    internal static bool SameStay(string stamp, long? stay) =>
+        stay is null || stamp.StartsWith(string.Create(CultureInfo.InvariantCulture, $"column:{stay}:"), StringComparison.Ordinal);
+
     /// <summary>Asks for the card's agent when a line waited for a run that is over now and no agent of its own runs.</summary>
     internal ValueTask<Result<Unit>> Start(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken) =>
         starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Start(card, wake, cancellationToken);

@@ -8,17 +8,13 @@ internal sealed record BoardBindingRowView(
     string Event,
     string? ActionName,
     BoardBindingFilterView? Filter,
-    string? Workflow,
+    string Workflow,
     int WorkflowRevision,
-    string? SpecHash,
+    string SpecHash,
     string? Repo,
     IReadOnlyDictionary<string, string>? InputMap,
     string? OutcomeDestination,
     bool Paused,
     bool Disabled,
     long Revision,
-    DateTimeOffset UpdatedAt)
-{
-    // why: InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
-    internal bool Same(BoardBindingRowView other) => (this with { InputMap = null }) == (other with { InputMap = null });
-}
+    DateTimeOffset UpdatedAt);

@@ -247,6 +247,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     [
         new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
         new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
+        new("skillRules[].actionName"), new("skillRules[].filter.issueKeyPrefix"), new("skillRules[].filter.sourceKind"), new("skillRules[].filter.titleContains"),
     ]);
 
     /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>

@@ -33724,3 +33724,5 @@ Aw.Sindri.Core.Boards.BoardBindingDraft.HasSkills.get -> bool
 Aw.Sindri.Core.Boards.BoardBindingDraft.HasSkills.init -> void
 const Aw.Sindri.Core.Events.EventTypes.BoardColumnRuleSaved = "board.column.rule.saved" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.SkillNotSent = "skill-not-sent" -> string!
+Aw.Sindri.Core.Boards.BoardBindingTransition.SkillsOnly.get -> bool
+Aw.Sindri.Core.Boards.BoardBindingTransition.SkillsOnly.init -> void

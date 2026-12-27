@@ -78,7 +78,7 @@ internal sealed partial class BoardBindingDispatcher(
             return bindings.Error;
         }
 
-        var batch = await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
+        var batch = await EvaluateBindings(freshCard, board.Value, transition, transition.SkillsOnly ? [.. bindings.Value.Where(static b => b.Skills is not null)] : bindings.Value, ct).ConfigureAwait(false);
         return batch is { IsSuccess: true, Value.HasWork: true } && board.Value.AutoMove && transition.RetryAttempt == 0 && !string.Equals(transition.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
             ? await StopChain(freshCard, batch.Value, ct).ConfigureAwait(false)
             : batch;

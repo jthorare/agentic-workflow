@@ -173,11 +173,19 @@ internal sealed partial class CardBranchPulls(IViewReader views, CardBranches br
     // true when the card got it; a refusal is said and the next branch is tried
     private async ValueTask<bool> Offer(BoardCardId card, CardPull pull, CancellationToken cancellationToken)
     {
-        _ = columns;
-        var done = await gate.Automated(card, (row, ct) => row.PrimaryPr is null || string.Equals(row.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase) ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false)), cancellationToken).ConfigureAwait(false);
+        string? before = null;
+        var done = await gate.Automated(card, (row, ct) =>
+        {
+            before = row.Column;
+            return row.PrimaryPr is null || string.Equals(row.PrimaryPr, pull.Pr, StringComparison.OrdinalIgnoreCase) ? shown.Show(row, pull, ct) : ValueTask.FromResult(Results.Success(value: false));
+        }, cancellationToken).ConfigureAwait(false);
         if (done.IsError)
         {
             Refused(log, card.Value, pull.Pr, done.Error.Code);
+        }
+        else if (done.Value && before is { } from)
+        {
+            await SendColumnSkill(card, from, pull.Pr, cancellationToken).ConfigureAwait(false);
         }
 
         return done is { IsSuccess: true, Value: true };
