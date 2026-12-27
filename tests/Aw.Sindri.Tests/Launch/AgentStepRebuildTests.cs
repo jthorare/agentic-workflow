@@ -100,7 +100,8 @@ public sealed class AgentStepRebuildTests
         var (was, now) = (await Started(first.Step! with { Model = "opus" }), await Started(again.Value.Step));   // the recorded launch names the model it ran on
         Assert.Equal(was.Arguments, now.Arguments);
         Assert.Equal(was.Permissions, now.Permissions);
-        Assert.Equal(pushes, now.Permissions.Contains("git push", StringComparison.Ordinal));
+        Assert.Equal((first.GithubPushApproved, first.Step!.Policy!.Github), (again.Value.GithubPushApproved, again.Value.Step.Policy.Github));
+        Assert.Equal(pushes, again.Value.GithubPushApproved);
     }
 
     // what a terminal at this step's settings is started with: its model and mode, and the permissions of its settings file
@@ -186,7 +187,8 @@ public sealed class AgentStepRebuildTests
         var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, _agent)]);
         _ = (await workflows.Create(_workflow, WorkflowSlug.From("timer-test"), spec, "owner", Token)).Value;
         _ = (await runs.Insert(new WorkflowRun(RunId(), _workflow, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;
-        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web"), new RepoEntry("docs", Docs)], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
+        var approved = new SandboxSettings(Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["web"] = new(AllowPush: true) });   // the owner's half of a push; the node's own is the other
+        var profile = new SindriProfile(1, "thor", Sandbox: approved, Repos: [new RepoEntry("web", "/work/web"), new RepoEntry("docs", Docs)], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
         var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
         var launching = new AgentNodeLaunching(
             new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),

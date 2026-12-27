@@ -113,7 +113,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
 
         var conversation = history.Where(row => row.ResumableId == session).ToList();
         var step = ResumeChain.StepRow(ended, history).Step   // the chain holds across a new session id; the id holds where a resume names no earlier launch
-            ?? conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MinBy(static row => row.RequestedAt);
+            ?? conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MaxBy(static row => row.RequestedAt);
         return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open) || !conversation.Exists(InARunsFolder));
     }
 

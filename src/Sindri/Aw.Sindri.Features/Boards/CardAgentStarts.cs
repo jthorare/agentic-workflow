@@ -206,7 +206,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)
     {
         var hasText = message.Payload.Length > 0;
-        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText), cancellationToken).ConfigureAwait(false);
+        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText, ForMessage: hasText || !CardWakeSentences.IsPerson(message.Source)), cancellationToken).ConfigureAwait(false);
 
         // why: from here on the message is for the session asked for it, over a restart too; the idle sweep keeps that one
         return started.IsError || !hasText ? started : await wakes.Aim(message.Request, next.Launch.Value, CancellationToken.None).ConfigureAwait(false);

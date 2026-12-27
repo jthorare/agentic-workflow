@@ -24,7 +24,7 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
 
-    /// <summary>True when the launch is asked so that an ended agent can take a waiting message, not by a press of Resume or a command.</summary>
+    /// <summary>True when the launch is not a person's own press of Resume: an ended agent takes a waiting message, or an agent session asks. A step's time limit then holds.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ForMessage { get; init; }
 
