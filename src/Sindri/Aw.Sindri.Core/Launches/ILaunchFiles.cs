@@ -25,6 +25,12 @@ public interface ILaunchFiles
     /// <returns>True when the launch's conversation is known to exist.</returns>
     public bool HadTurn(LaunchId launch) => false;
 
+    /// <summary>False while Sindri gave the launch's agent a session-start hook and nothing of it has reported yet: neither that hook, nor a turn, a prompt
+    /// or a tool call. Sindri types into no such agent, for text typed earlier can get lost. True for an agent that got no such hook.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>Whether Sindri may type into it.</returns>
+    public bool Started(LaunchId launch) => true;
+
     /// <summary>Whether the launch's session has the hook that says when a turn ended, so a message can wait for it.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>False when it has none.</returns>

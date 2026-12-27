@@ -66,12 +66,12 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
-        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request.Task);
+        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request);
     }
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).
-    private static SandboxRequest WithTask(SandboxRequest built, AgentTask? task) =>
-        task is null ? built : built with { AddGroups = task.HostGroups, ResourceMounts = task.ResourceMounts, ResourceLimits = task.ResourceLimits };
+    private static SandboxRequest WithTask(SandboxRequest built, LaunchRequest request) =>
+        built with { ByPerson = request.ByPerson, KeepsStepTime = request.KeepsStepTime, AddGroups = request.Task?.HostGroups, ResourceMounts = request.Task?.ResourceMounts, ResourceLimits = request.Task?.ResourceLimits };
 
     // The skill block's variables: AW_DIR is computed here, once, from the repo's origin remote, the way skills/_shared/repo-slug.sh would (D8). A 'pr' input adds the branch PrHeadFetch fetched the PR head to, which the cleared sandbox environment would otherwise lose.
     private async ValueTask<IReadOnlyDictionary<string, string>?> SkillEnvironment(LaunchRequest request, string run, CancellationToken cancellationToken)
@@ -190,45 +190,6 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
         : (request.Continues ?? request.Node) is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
         : request.Instance is { } instance && request.Run is { } token ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sindri/{WorkflowInstanceId.Of(instance).Value}/{token.Number}")
         : string.Empty;
-
-    /// <inheritdoc/>
-    public ValueTask<Result<PolicyFiles>> WritePolicy(SandboxRequest request, SandboxPlan plan, string sessionHome, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(plan);
-        _plans[plan.Launch] = (plan, request.Target);
-        var token = agentTokens.Write(plan.Launch, sessionHome);   // before the wrap binds the folder
-        if (token.IsError)
-        {
-            return ValueTask.FromResult<Result<PolicyFiles>>(token.Error);
-        }
-
-        if (request.Policy is not { } policy)
-        {
-            var hooks = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
-            if (!File.Exists(hooks))
-            {
-                return Done(PolicyFiles.None);
-            }
-
-            // why: a launch with no policy has a file only as a person's resumed session: the turn hooks, moved to where the sandbox can read them
-            var moved = StepPolicyFile.WritePersons(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch);
-            StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);
-            return Done(new PolicyFiles([], hooks, moved));
-        }
-
-        var form = inputs.PolicyFormOf(request.Target);
-        if (form == PolicyForm.ClaudeSettingsFile)
-        {
-            var from = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
-            var to = StepPolicyFile.Write(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch, policy, SandboxPolicyOverlay.From(plan));
-            StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);   // the launcher's copy has no plan in it and the sandbox can't read it
-            StepPolicyFile.NoteHooks(inputs.PolicyDirectory(), plan.Launch);
-            return Done(new PolicyFiles([], from, to));
-        }
-
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy, plan.Mechanism)) : PolicyFiles.None);
-    }
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> StartEgress(SandboxPlan plan, CancellationToken cancellationToken)

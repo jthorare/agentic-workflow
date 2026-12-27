@@ -88,6 +88,9 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
     internal async ValueTask<bool> Ended(LaunchId launch, CancellationToken cancellationToken) =>
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
 
+    /// <summary>Whether the launch's agent has reported itself: Sindri types into no other (issue 6774).</summary>
+    internal bool Started(LaunchId launch) => files.Started(launch);
+
     internal async ValueTask<bool> Takes(LaunchId launch, CancellationToken cancellationToken) =>
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ready;
 

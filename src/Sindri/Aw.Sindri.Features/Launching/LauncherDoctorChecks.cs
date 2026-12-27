@@ -5,15 +5,25 @@ using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Launching;
 
-/// <summary>Doctor's launcher rows (launcher spec section 4): the viewer and the config file, each entry's resolved bin and the Steps that would park, and the opens of the last 30 days.</summary>
+/// <summary>Doctor's launcher rows (launcher spec section 4): the viewer and the config file, each entry's resolved bin and the Steps that would park, a tmux that can't run an agent, and the opens of the last 30 days.</summary>
 /// <param name="setup">The box-local catalog and viewer report.</param>
 /// <param name="launches">The launches projection.</param>
 /// <param name="targets">The last probe of the viewer, host and agents.</param>
+/// <param name="host">The tmux session host, asked anew so that the row goes as soon as tmux is repaired.</param>
 /// <param name="clock">Now.</param>
 /// <param name="timer">Takes each part's elapsed time (#3390), the same sink as the launcher's own parts; null records nothing.</param>
-internal sealed class LauncherDoctorChecks(ILaunchSetup setup, ILaunchViews launches, LaunchTargetsReader targets, TimeProvider clock, IPartTimer? timer = null) : IDoctorChecks
+internal sealed class LauncherDoctorChecks(ILaunchSetup setup, ILaunchViews launches, LaunchTargetsReader targets, ISessionHost host, TimeProvider clock, IPartTimer? timer = null) : IDoctorChecks
 {
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        var facts = await host.Probe(cancellationToken).ConfigureAwait(false);
+        timer?.Took("Launcher.tmux", watch.ElapsedMilliseconds);
+        var rows = await Launcher(cancellationToken).ConfigureAwait(false);
+        return facts.Present ? rows : [Tmux(facts), .. rows];
+    }
+
+    private async ValueTask<IReadOnlyList<DoctorCheck>> Launcher(CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
         var shown = await setup.Show(only: null, cancellationToken).ConfigureAwait(false);
@@ -44,6 +54,13 @@ internal sealed class LauncherDoctorChecks(ILaunchSetup setup, ILaunchViews laun
         }
 
         return checks;
+    }
+
+    /// <summary>tmux can't run an agent: the card's own words. A slow answer only warns, because the next start may work.</summary>
+    private static DoctorCheck Tmux(HostFacts facts)
+    {
+        var problem = TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS());
+        return new DoctorCheck("launcher:tmux", problem.Fix is null ? CheckState.Warn : CheckState.Fail, problem.What + (facts.Version is { } found ? $" Found: {found}." : string.Empty), problem.Fix ?? "sindri doctor");
     }
 
     /// <summary>The warning for agent sessions that sat idle and were ended with no report, and whose Step no retry took over (issue #1265).</summary>

@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Host.Server;
 
@@ -10,7 +11,8 @@ namespace Aw.Sindri.Host.Server;
 /// <param name="pauses">The paused services.</param>
 /// <param name="live">Where the scheduler publishes its next slots.</param>
 /// <param name="pollWake">Asked for when the machine woke, so the poll service catches up; none in rigs that do not poll.</param>
-internal sealed class ScheduleInputs(IApprovedProfile approvals, IEnumerable<BuiltInService> builtIns, IServicePauses pauses, LiveSchedule live, PollWake? pollWake = null)
+/// <param name="views">The projector's status: a run that met a rebuild waits for its end; none in rigs that do not rebuild.</param>
+internal sealed class ScheduleInputs(IApprovedProfile approvals, IEnumerable<BuiltInService> builtIns, IServicePauses pauses, LiveSchedule live, PollWake? pollWake = null, IProjectorStatus? views = null)
 {
     public IApprovedProfile Approvals { get; } = approvals;
 
@@ -21,4 +23,6 @@ internal sealed class ScheduleInputs(IApprovedProfile approvals, IEnumerable<Bui
     public LiveSchedule Live { get; } = live;
 
     public PollWake? PollWake { get; } = pollWake;
+
+    public IProjectorStatus? Views { get; } = views;
 }
