@@ -421,7 +421,7 @@ internal sealed partial class FakeSindriApi
     public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken)
     {
         Merged.Add(body);
-        return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult("acme/api#1", body.Head));
+        return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult(body.Pull, body.Head));
     }
 
     internal List<string> TakenBack { get; } = [];

@@ -70,6 +70,7 @@ public sealed class BoardCardMergeTests
     public async Task A_merged_pull_request_has_no_merge_button_while_the_board_still_calls_it_open()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        _server.MergeLook = new CardMergeView(BoardSamples.Pr(1).Pr, new string('a', 40), "approved", Checks: "Passing", Base: "main");
         var card = await Card(hub);
         await hub.AskMerge(card, Token);
         await hub.Merge(card, Token);
@@ -79,19 +80,20 @@ public sealed class BoardCardMergeTests
         _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Plan the route", pr with { UpdatedAt = pr.UpdatedAt.AddMinutes(1) })], [], leftBehind: 0, BoardSamples.Github));
         await hub.Refresh(_url, Token);
 
-        Assert.Equal(("Merged acme/api#1.", false), (card.QuickActionStatusText, card.ShowMergeButton));
+        Assert.Equal(("Merged acme/app#1.", false), (card.QuickActionStatusText, card.ShowMergeButton));
     }
 
     [Fact]
     public async Task A_merged_pull_request_that_left_the_open_list_is_not_called_unread()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        _server.MergeLook = new CardMergeView(BoardSamples.Pr(1).Pr, new string('a', 40), "approved", Checks: "Passing", Base: "main");
         var card = await Card(hub);
         await hub.AskMerge(card, Token);
         await hub.Merge(card, Token);
         var linked = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
 
-        _server.SeedBoards(BoardSamples.Board([linked with { Card = linked.Card with { PrimaryPr = "acme/api#1" } }], [], leftBehind: 0, BoardSamples.Github));
+        _server.SeedBoards(BoardSamples.Board([linked with { Card = linked.Card with { PrimaryPr = BoardSamples.Pr(1).Pr } }], [], leftBehind: 0, BoardSamples.Github));
         await hub.Refresh(_url, Token);
 
         Assert.Empty(card.MergeUnreadNote);
