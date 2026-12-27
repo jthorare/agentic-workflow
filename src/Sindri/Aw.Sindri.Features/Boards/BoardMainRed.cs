@@ -100,7 +100,8 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
 
     private static string? Short(string? commit) => commit is { Length: > 7 } sha ? sha[..7] : commit;
 
-    // why the number: the ledger records a key once, so a line that was taken away comes back under the next one. While the card shows it, nothing more is written
+    // why the number: the ledger records a key once, so a line that was taken away comes back under the next one. While the card shows it, or later news about
+    // something else, nothing more is written
     private async ValueTask<Result<Unit>> Write(BoardWakeAsk ask, BoardCardRow row, string reason, string? detail, CancellationToken cancellationToken)
     {
         if (store.Held.Current is not { } grant)
@@ -119,7 +120,7 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
                 return appended.Error;
             }
 
-            if (!appended.Value.AlreadyRecorded || string.Equals(row.AutoMove?.Reason, reason, StringComparison.Ordinal))
+            if (!appended.Value.AlreadyRecorded || Stays(row.AutoMove, reason))
             {
                 return Unit.Value;
             }
@@ -127,6 +128,11 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
             key = string.Create(CultureInfo.InvariantCulture, $"{first}:{number}");
         }
     }
+
+    private static bool Stays(BoardCardAutoMove? shown, string reason) =>
+        shown is not null
+        && (string.Equals(shown.Reason, reason, StringComparison.Ordinal)
+            || shown.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedOver or BoardAutoMoveReasons.MainRedGaveUp));
 
     // why: the workflow ends the wait after its limit without running the block again, so the last ask before it says so.
     // The limit counts from the commit's first wait too, so a rerun of its checks starts no new one
