@@ -27,9 +27,20 @@ public sealed class RunWorkflowCutPassTests
         var passes = new HangingPass();
         using var worker = new TemporalWorker(server.Environment.Client, new TemporalWorkerOptions("cut-pass").AddWorkflow<CutFirstPass>().AddAllActivities(passes));
 
+        // why: released inside: ExecuteAsync returns only once the worker has shut down, and that waits for the running pass
         var answer = await worker.ExecuteAsync(
-            () => server.Environment.Client.ExecuteWorkflowAsync((CutFirstPass w) => w.Run(), new WorkflowOptions("cut-pass", "cut-pass")), Token);
-        passes.Release();
+            async () =>
+            {
+                try
+                {
+                    return await server.Environment.Client.ExecuteWorkflowAsync((CutFirstPass w) => w.Run(), new WorkflowOptions("cut-pass", "cut-pass"));
+                }
+                finally
+                {
+                    passes.Release();
+                }
+            },
+            Token);
 
         Assert.Equal("Succeeded after 2 passes", answer);
     }
@@ -47,7 +58,7 @@ public sealed class RunWorkflowCutPassTests
             var number = Interlocked.Increment(ref _passes);
             if (number == 1)
             {
-                await _released.Task;
+                await _released.Task.WaitAsync(ActivityExecutionContext.Current.WorkerShutdownToken);
             }
 
             return number;
