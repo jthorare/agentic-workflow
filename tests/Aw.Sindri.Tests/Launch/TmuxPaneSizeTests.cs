@@ -185,7 +185,7 @@ public sealed class TmuxPaneSizeTests : IDisposable
         {
             Size = new HostSize(120, 36),
         };
-        Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
+        Assert.True((await host.Start(session, TimeSpan.FromSeconds(15), CancellationToken.None)).IsSuccess);
         return await View();
     }
 

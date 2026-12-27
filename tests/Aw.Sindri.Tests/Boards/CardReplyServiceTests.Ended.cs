@@ -38,6 +38,7 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("resumed", "same", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
+        _ = Assert.NotNull(asked.Card);
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
         Assert.Empty(w.Launcher.Stops);
@@ -175,7 +176,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old));
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), new CardSeatNotes(new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), new PassThroughScrubber()));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 

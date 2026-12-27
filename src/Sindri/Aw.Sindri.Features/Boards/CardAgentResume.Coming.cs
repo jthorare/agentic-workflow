@@ -92,4 +92,17 @@ internal sealed partial class CardAgentResume
 
         return silent;
     }
+
+    /// <summary>What a launch that was asked for says: it is the one, or the conversation is lost. Null when it failed and the next attempt counts.</summary>
+    internal static Result<(LaunchId Launch, bool Asked)>? Asked(LaunchId launch, LaunchRow? row)
+    {
+        if (row?.State != LaunchState.Failed)
+        {
+            return Results.Success((launch, true));
+        }
+
+        return string.Equals(row.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal)
+            ? SindriErrors.LaunchNoSession.With($"The old conversation of the card's agent can't go on, and no new one starts by itself: {row.Message}")
+            : (Result<(LaunchId Launch, bool Asked)>?)null;
+    }
 }

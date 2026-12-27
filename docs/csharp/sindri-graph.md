@@ -367,7 +367,7 @@ return new JsonObject { ["passed"] = errors == 0, ["reason"] = $"{errors} errors
 
 `waitSeconds` is 1 to 240 (default 45). The default stays under the limit a client has by default: 60 seconds in Codex ([`tool_timeout_sec`](https://developers.openai.com/codex/mcp)) and 60 seconds for each request to an HTTP server in Claude Code ([MCP time limits](https://code.claude.com/docs/en/mcp)). A longer wait needs the client's limit raised. A client that ends the call ends the wait, never the run, and the same `requestId` goes on.
 
-**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card. A card's own agent, started from the card, has none.
+**Who called** is the run's trigger `by` (`session:<label>`, `session:launch:<id>` or `human:...`), as for `workflow_run`. A run also has `launchCard` when the calling session was launched by a graph run of a card, or is a card's own agent: its first agent, or a resume of its agent by a wake. The `item.open-requested` of that launch names the card (`card`).
 
 #### Ready-made tools (issue 6774)
 
@@ -376,6 +376,7 @@ A person makes one from its starter template (`sindri wf create <slug> --templat
 | Template | Inputs | Result |
 |---|---|---|
 | `pr-failed-logs` | `pull` (`owner/name#42` or a link) | The [`pr_failed_checks`](../workflows/blocks/pr_failed_checks.md) report: `pull`, `head`, `moved`, `checks`, `pending`, `failed[{check, conclusion, lines, cut, note}]`, `more`. |
+| `pr-review` | `pull` (`owner/name#42` or a link); a card's run may leave it out | A review of the newest head's diff by a model with no tools (Claude only): `pull`, `head`, `moved`, `newHead`, `verdict` (`pass`, `needsChanges`, `couldNotTell`), `findings[{path, line, severity, text}]`, `more`, `unread`, `reason`. It posts nothing and changes nothing: [`pr_head`](../workflows/blocks/pr_head.md), [`prompt`](../workflows/block-prompt.md), [`pr_review_report`](../workflows/blocks/pr_review_report.md). |
 
 ### The recovery of a step (teams seam 4)
 
@@ -555,7 +556,7 @@ Limits: `forEach.maxItems` (profile `workflow.forEach.maxItems`, default 200, at
 
 **What a failed node stores.** A failed node's stored output is for the run page, and most blocks store none. A failed `run_agent` stores `{lastRefusedReport, files}` when it has them. `lastRefusedReport` is the last report the engine refused. `files` holds the declared output files the agent left: a file that parses is stored as its JSON value, else as text. The engine reads them when the session exited, went idle or stopped heartbeating before its outputs were complete. A sandbox limit, a lost watch and a timeout store no output.
 
-**Reading a node that failed and continued.** A later node can't read a node that failed with `onFailure: continue`, whatever it stored. When its config reads `{{a.x}}` from such a node, it fails with `SND-GRAPH-131` (`'a' failed and continued, so '{{a.x}}' has no value`), and a condition that reads it fails the same way. The run fails at that reader, not later on a null. A reference to a node that succeeded, or to one a branch skipped, reads as before.
+**Reading a node that failed and continued.** A later node can't read a node that failed with `onFailure: continue`, whatever it stored. When its config reads `{{a.x}}` from such a node, it fails with `SND-GRAPH-131` (`'a' failed and continued, so '{{a.x}}' has no value`), and a condition that reads it fails the same way. The run fails at that reader, not later on a null. A reference to a node that succeeded, or to one a branch skipped, reads as before. A block that takes such a failure as an answer reads with `BlockContext.Peek` instead: it gets no value and runs on (`pr_review_report` reads its reviewer this way). A cut or blocked output still stops that block.
 
 ### Rebuild jobs
 

@@ -73,6 +73,8 @@ internal static class PhoneLabels
 
     internal static string SignedIn(string user) => $"Signed in as {user}";
 
+    internal static string StillStarting(string name) => $"{name} is still starting. This phone tries again by itself.";
+
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
 
     internal const string NoAnswerYet = "no answer yet";

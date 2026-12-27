@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
 /// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
 /// </summary>
-internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardFirstLook? first = null, CardResumeGate? gate = null) : ICardSeats
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IViewReader views, ILaunchFiles files, CardAgentResume resume, CardSeatNotes notes, CardFirstLook? first = null) : ICardSeats
 {
     private const string None = "none";
     private const string Step = "step";
@@ -43,7 +43,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
-            : listed;
+            : await CardStartFailure.Tell(views, notes.Scrubber, card, listed, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<IReadOnlyList<CardWaitingMessage>>> Held(BoardCardDetail card, IReadOnlyList<CardWake> open, string? live, CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return trust.Error;
         }
 
-        var why = open.Any(static w => w.Payload.Length > 0) ? await Why(card, live, cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
+        var why = open.Any(static w => w.Payload.Length > 0) ? await notes.Why(card, live, cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
         if (why.IsError)
         {
             return why.Error;
@@ -75,43 +75,10 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 continue;
             }
 
-            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = Note(why.Value, trust.Value > 0 ? CardWakeSentences.AtTrust : null, stays.Value) });
+            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = CardSeatNotes.Note(why.Value, trust.Value > 0 ? CardWakeSentences.AtTrust : null, stays.Value) });
         }
 
         return Results.Success<IReadOnlyList<CardWaitingMessage>>(waiting);
-    }
-
-    // why: what holds the resume back comes first; a message written for another agent says so before 'no turn yet'
-    private static string? Note(string? why, string? trust, string? stays) =>
-        string.Equals(why, CardWakeSentences.NoTurn, StringComparison.Ordinal) ? trust ?? stays ?? why : why ?? trust ?? stays;
-
-    // why it is not typed or brought back: with an agent, that it has had no turn yet; with none, what holds the resume back
-    private async ValueTask<Result<string?>> Why(BoardCardDetail card, string? live, CancellationToken cancellationToken)
-    {
-        // why: the seat of an ended agent names its launch too
-        var silent = live is null ? Results.Success(value: false) : await resume.NoTurnYet(live, cancellationToken).ConfigureAwait(false);
-        if (silent.IsError || silent.Value)
-        {
-            return silent.IsError ? silent.Error : CardWakeSentences.NoTurn;
-        }
-
-        var found = gate is null ? Results.Success<CardConversation?>(value: null) : await resume.Find(card, cancellationToken).ConfigureAwait(false);
-        return found.IsError || found.Value?.Gone is not { } gone ? Unheld(found.IsError ? found.Error : null) : await Holding(gone, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static Result<string?> Unheld(Error? error) => error is { } failed ? failed : Results.Success<string?>(value: null);
-
-    // a resume that is asked for already is held by nothing
-    private async ValueTask<Result<string?>> Holding(LaunchRow gone, CancellationToken cancellationToken)
-    {
-        var next = await resume.Next(gone, cancellationToken).ConfigureAwait(false);
-        if (next.IsError || next.Value.Asked)
-        {
-            return Unheld(next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : null);
-        }
-
-        var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(gone, cancellationToken).ConfigureAwait(false);
-        return hold.IsError ? hold.Error : hold.Value?.Note;
     }
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues

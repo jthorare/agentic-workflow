@@ -72,7 +72,6 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal ValueTask<Result<(int Starts, bool Stalled)>> Spent(string launch, DateTimeOffset since, CancellationToken cancellationToken) =>
         resume.Spent(launch, since, cancellationToken);
 
-    /// <inheritdoc cref="CardAgentResume.Coming"/>
     /// <summary>Whether the ended agent of the launch can be said to come back by itself.</summary>
     internal async ValueTask<Result<bool>> Promised(LaunchId launch, CancellationToken cancellationToken)
     {
@@ -87,6 +86,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
     }
 
+    /// <inheritdoc cref="CardAgentResume.Coming"/>
     internal ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken) => resume.AtTrust(card, cancellationToken);
 
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) => resume.Coming(launch, cancellationToken);

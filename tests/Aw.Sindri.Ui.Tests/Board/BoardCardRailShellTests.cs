@@ -53,6 +53,30 @@ public sealed class BoardCardRailShellTests : FrameHost
     });
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_first_keys_after_a_click_on_Add_card_go_into_its_field(bool terminalHasKeys) => OnRail(Running, open: terminalHasKeys, async (window, shell) =>
+    {
+        if (terminalHasKeys)
+        {
+            await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+            _ = Panel(window).ChatTerminal.Focus(NavigationMethod.Tab);
+            Settle(window);
+            Assert.True(Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+        }
+
+        Click(window, window.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("board-add-card") && b.IsEffectivelyVisible));
+        Settle(window);
+        Type(window, PhysicalKey.C, "c");
+        Type(window, PhysicalKey.A, "a");
+        Type(window, PhysicalKey.B, "b");
+
+        Assert.False(shell.Create.IsOpen);
+        Assert.Equal("cab", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
+        Assert.DoesNotContain(_connector.Sent, static m => m.Contains("\"c\"", StringComparison.Ordinal));
+    });
+
+    [Theory]
     [InlineData(Way.Rail)]
     [InlineData(Way.RailByKey)]
     [InlineData(Way.ColumnClosed)]

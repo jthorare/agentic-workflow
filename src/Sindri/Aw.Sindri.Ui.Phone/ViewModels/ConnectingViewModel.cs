@@ -8,6 +8,7 @@ internal sealed class ConnectingViewModel : ObservableObject
 {
     private readonly Computer _computer;
     private int _now;
+    private bool _starting;
 
     /// <summary>The screen of one connect.</summary>
     /// <param name="computer">Which computer.</param>
@@ -30,8 +31,33 @@ internal sealed class ConnectingViewModel : ObservableObject
         Step(4, PhoneLabels.PairingPhone, PhoneLabels.PairingPhone),
     ];
 
+    /// <summary>Gets the words the line under the steps has when it is there: the screen keeps their room.</summary>
+    public string Room => PhoneLabels.StillStarting(_computer.Name);
+
+    /// <summary>Gets the line under the steps, or null.</summary>
+    public string? Note => _starting ? Room : null;
+
+    /// <summary>Gets a value indicating whether there is a line under the steps.</summary>
+    public bool HasNote => Note is not null;
+
     /// <summary>Gets what Cancel does.</summary>
     public PhoneCommand Cancel { get; }
+
+    /// <summary>Follows the link: the ticks, and the line of a computer that is still starting.</summary>
+    /// <param name="state">Where the link stands.</param>
+    internal void Follow(LinkState state)
+    {
+        // why: the next try goes through the first steps again, so the line stays until a try gets past the status
+        var starting = state.IsSindriStarting || (_starting && state.Phase is not (LinkPhase.OpeningPort or LinkPhase.Pairing));
+        if (starting != _starting)
+        {
+            _starting = starting;
+            OnChanged(nameof(Note));
+            OnChanged(nameof(HasNote));
+        }
+
+        Follow(state.Phase);
+    }
 
     /// <summary>Moves the ticks to where the link is.</summary>
     /// <param name="phase">The link's step.</param>

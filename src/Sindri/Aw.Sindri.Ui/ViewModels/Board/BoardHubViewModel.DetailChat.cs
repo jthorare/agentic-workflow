@@ -35,12 +35,14 @@ internal sealed partial class BoardHubViewModel
     public TerminalViewViewModel DetailTerminal { get; } = new(TimeProvider.System, OperatingSystem.IsMacOS());
 
     // why: while the press is in flight the line about Start says it above
-    private string AwaitedStatus => SelectedCard?.IsStarting == true ? string.Empty : Labels.BoardStartingAgent;
+    private string AwaitedStatus => SelectedCard?.IsStarting == true ? string.Empty : Labels.BoardTerminalNotConnected;
+
+    private const string Reconnects = "Reconnecting agent session…";
 
     /// <summary>Compact inline status bar text for the side-rail live chat pane.</summary>
     public string DetailChatStatusText =>
         !HasDetailChat || DetailTerminal.Target is null ? string.Empty
-        : Awaits && DetailTerminal.State != TerminalState.Attached ? AwaitedStatus
+        : Awaits && DetailTerminal is { State: TerminalState.Connecting or TerminalState.Starting, WasLost: false } ? AwaitedStatus
         : DetailTerminal is { HasCard: true, CardBody.Length: > 0 } ? DetailTerminal.CardBody
         : DetailTerminal is { HasBanner: true, EndedText.Length: > 0 } ? DetailTerminal.EndedText
         : DetailTerminal.State switch
@@ -48,9 +50,9 @@ internal sealed partial class BoardHubViewModel
             TerminalState.Attached => SelectedCard?.IsRunChipWaiting == true
                 ? "Connected — type your answer in the terminal"
                 : "Connected — live interactive session",
-            TerminalState.Connecting => "Connecting to live agent session…",
-            TerminalState.Reconnecting => "Reconnecting agent session…",
-            TerminalState.Starting => "Starting agent session…",
+            TerminalState.Reconnecting => Reconnects,
+            TerminalState.Connecting when DetailTerminal.WasLost => Reconnects,
+            TerminalState.Connecting or TerminalState.Starting => Labels.BoardTerminalNotConnected,
             TerminalState.CantReachSindri => "Cannot reach Sindri terminal stream.",
             TerminalState.TakenOver => "Terminal opened in another view.",
             TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",

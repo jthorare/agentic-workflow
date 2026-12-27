@@ -21,6 +21,10 @@ public static partial class GraphTemplates
             "pr-failed-logs",
             "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads.",
             """{"version":1,"name":"Failed checks of a pull request","concurrency":"unlimited","nodes":[ {"id":"start","type":"manual","title":"Which pull request","config":{"inputs":{"pull":"string"}}}, {"id":"failed","type":"pr_failed_checks","title":"Read the failed checks","config":{"pull":"{{trigger.payload.pull}}"}} ],"edges":[ {"from":"start","to":"failed"} ],"result":"failed"}"""),
+        new(
+            "pr-review",
+            "A tool for agents (workflow_call with 'pull'): a fresh agent that wrote none of the code reviews the pull request's newest head and answers a verdict and findings. It posts nothing.",
+            PrReviewJson),
         (
             "hello-sindri",
             "Four steps with no account, model or network: make a greeting in code, tell you, and add an item. The setup service makes this one for the first repo.",

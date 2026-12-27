@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -135,14 +136,7 @@ internal sealed partial class BoardHubViewModel
     // why: a launch that failed leaves a seat with nobody on it. Only a read asked for after the start was taken says so.
     private void GiveUpIfNobody()
     {
-        if (Waited is not { } awaited || SelectedCard is not { } card || Seat?.Agent is not { } seat || !IsFree(seat.State) || _replyDetailRead <= awaited.ReadsBefore)
-        {
-            return;
-        }
-
-        // why: Sindri reads `starting` with the new session from the press until the agent runs, and `ended` only after a failure;
-        // the app still waits for the first new dial before it believes `ended`
-        if (string.Equals(seat.State, "ended", StringComparison.Ordinal) && !awaited.Stuck && !(_replyDetailRead > awaited.ReadsAtRetry))
+        if (Waited is not { } awaited || SelectedCard is not { } card || Seat?.Agent is not { } seat || !IsFree(seat.State) || !NeverComes(awaited, seat))
         {
             return;
         }
@@ -151,10 +145,18 @@ internal sealed partial class BoardHubViewModel
         _ = _awaited.Remove(card.Id);
         _ = _woken.Remove(card.Id);
         _ = _railSessions.Remove(card.Id);
+        _ = _taken.Remove(card.Id);
         card.StartResult = string.Empty;
         DetachDetail();
         DetailChatChanged();
     }
+
+    // why: a failure that names the awaited launch is proof at once. Else Sindri reads `starting` with the new session from the press
+    // until the agent runs, and `ended` only after a failure; the app still waits for the first new dial before it believes `ended`
+    private bool NeverComes(Awaited awaited, CardAgentSeatView seat) =>
+        string.Equals(seat.LastFailure?.Session, awaited.Session, StringComparison.Ordinal)
+        || (_replyDetailRead > awaited.ReadsBefore
+            && (!string.Equals(seat.State, "ended", StringComparison.Ordinal) || awaited.Stuck || _replyDetailRead > awaited.ReadsAtRetry));
 
     // why: a board may list a session while its launch is still starting, and the rail dials it before there is a terminal: it waits
     // as for a press of its own, and opens the terminal again when it already gave it up as ended
@@ -215,10 +217,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         _screenEnded = ended;
-        if ((DetailTerminal.State == TerminalState.Attached || Awaits) && SelectedCard is { } shown && string.Equals(shown.StartResult, Labels.CardStartOutcome("started"), StringComparison.Ordinal))
-        {
-            shown.StartResult = string.Empty;   // the terminal shows the agent, or the rail says that it starts
-        }
+        FollowTerminal();
 
         if (!KeepsWaiting() && DetailTerminal.State == TerminalState.Gone)
         {

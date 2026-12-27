@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.GetWorkflowRun;
@@ -95,6 +96,20 @@ public sealed class WorkflowCallToolTests : IDisposable
         var answer = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { a = 1, b = 2 }));
 
         Assert.Equal(3, answer["result"]!["sum"]!["total"]!.GetValue<int>());
+    }
+
+    // the review tool (issue 6774): the calling agent gets the answer of its one call, so it goes on in the same conversation
+    [Fact]
+    public async Task A_call_of_the_review_waits_and_answers_the_verdict_as_the_result()
+    {
+        await Create(GraphTemplates.Find("pr-review")!.Spec);
+        _waits.End = (WorkflowRunStatus.Succeeded, "{\"report\":{\"result\":{\"verdict\":\"needsChanges\"}}}", null);
+
+        var answer = await Call(("workflow", "add"), ("requestId", "r1"), ("inputs", new { pull = "acme/app#1" }));
+
+        Assert.Equal("succeeded", Text(answer, "status"));
+        // why 'Contains': text in a result is fenced as untrusted
+        Assert.Contains("needsChanges", answer["result"]!["verdict"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -327,6 +342,8 @@ public sealed class WorkflowCallToolTests : IDisposable
 
     private sealed class NoLaunches : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
         public Dictionary<string, string> Conversations { get; } = new(StringComparer.Ordinal);
 
         public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken)

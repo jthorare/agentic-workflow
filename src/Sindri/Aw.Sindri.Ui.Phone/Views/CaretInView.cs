@@ -63,7 +63,10 @@ internal static class CaretInView
             && (folded || (top >= -0.5 && top + caret.Height <= scroll.Viewport.Height + (wasHeight - box.Bounds.Height) + 0.5)))
         {
             var by = top < 0 ? top : Math.Max(0, top + caret.Height - scroll.Viewport.Height);
-            scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + by);
+
+            // why: the words are placed on whole points, which could leave the cursor's foot a point below the box
+            var to = scroll.Offset.Y + by;
+            scroll.Offset = new Vector(scroll.Offset.X, by > 0 ? Math.Ceiling(to) : to);
         }
     }
 }

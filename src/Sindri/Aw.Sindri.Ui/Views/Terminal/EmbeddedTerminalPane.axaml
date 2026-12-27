@@ -29,6 +29,10 @@
     <Style Selector=":is(UserControl).focus-bound:not(:focus-within) Border.frame.accent">
       <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
     </Style>
+    <!-- Nothing typed reaches the agent before the screen is connected, so no accent either. -->
+    <Style Selector=":is(UserControl).focus-bound.unconnected Border.frame.accent">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+    </Style>
     <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border (the terminal view's header buttons have the same style). -->
     <Style Selector="Button">
       <Setter Property="Height" Value="24" />

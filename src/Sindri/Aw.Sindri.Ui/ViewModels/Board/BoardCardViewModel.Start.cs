@@ -31,8 +31,38 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when there is a line about Start.</summary>
     public bool HasStartLine => StartLine.Length > 0;
 
+    /// <summary>False while a Start call, or the reads after it, still run: a press then does nothing.</summary>
+    public bool CanStart
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(CanRunPrimaryQuickAction));
+        }
+    } = true;
+
     /// <summary>Says that the request was taken back; Start stays.</summary>
-    internal void SayStartCancelled() => NoteText = Labels.CardStartCancelled;
+    internal void SayStartCancelled() => NoteText = _startNote = Labels.CardStartCancelled;
+
+    // the note of the last press, so only that one is dropped with the card or its seat
+    private string? _startNote;
+
+    /// <summary>Takes the note of the last press away; a newer note of another action stays.</summary>
+    internal void DropStartNote()
+    {
+        if (string.Equals(NoteText, _startNote, StringComparison.Ordinal))
+        {
+            NoteText = string.Empty;
+        }
+
+        _startNote = null;
+    }
 
     /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
     internal void FinishStarting() => IsStarting = false;
@@ -43,12 +73,12 @@ internal sealed partial class BoardCardViewModel
     /// <returns>A task that ends when the start call finishes.</returns>
     internal async Task Start(CancellationToken cancellationToken, bool resumes = false)
     {
-        if (_starting || !IsDraggable || _ports.StartCard is null)
+        if (!CanStart || !IsDraggable || _ports.StartCard is null)
         {
             return;
         }
 
-        _starting = true;
+        CanStart = false;
         IsStarting = true;
         try
         {
@@ -56,12 +86,12 @@ internal sealed partial class BoardCardViewModel
             StartResult = string.Empty;
             if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
             {
-                NoteText = Labels.CardStartFailed(failed, resumes);
+                NoteText = _startNote = Labels.CardStartFailed(failed, resumes);
             }
         }
         finally
         {
-            _starting = false;
+            CanStart = true;
             IsStarting = false;
         }
     }

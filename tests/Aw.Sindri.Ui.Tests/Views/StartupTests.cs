@@ -192,4 +192,63 @@ public sealed class StartupTests : IDisposable
             await instance.DisposeAsync();
         }
     });
+
+    [Fact]
+    public Task Cold_launch_sindri_uri_arg_and_early_activation_survive_startup_and_reopen_does_not_clobber_url() => OnUi(async () =>
+    {
+        var instance = new FakeSingleInstance(_channel);
+        Assert.True(await instance.TryClaim(Token));
+        var source = new FakeActivationSource();
+        _desktop.Args = ["sindri://setup"];
+        try
+        {
+            var app = SindriApp.Create(Platform(instance), _clock);
+            _app = app;
+            app.ActivationSourceOverride = source;
+            app.End = (_, exitCode) => _exitCode ??= exitCode;
+            app.ApplicationLifetime = _desktop;
+            app.Initialize();
+            app.OnFrameworkInitializationCompleted();
+
+            // Simulate macOS delivering a sindri:// URL followed by a non-sindri URI and a Dock Reopen before ShellOpened finishes.
+            source.Raise(new ProtocolActivatedEventArgs(new Uri("sindri://projects")));
+            source.Raise(new ProtocolActivatedEventArgs(new Uri("https://example.com/ignored")));
+            source.Raise(new ActivatedEventArgs(ActivationKind.Reopen));
+
+            await Until(() => _desktop.MainWindow is ShellWindow && app.Shell!.CurrentPage == PageId.Projects);
+            Assert.Equal(PageId.Projects, app.Shell!.CurrentPage);
+        }
+        finally
+        {
+            Quit();
+            await instance.DisposeAsync();
+        }
+    });
+
+    [Fact]
+    public Task Cold_launch_desktop_arg_navigates_when_no_early_protocol_event_arrives() => OnUi(async () =>
+    {
+        var instance = new FakeSingleInstance(_channel);
+        Assert.True(await instance.TryClaim(Token));
+        _desktop.Args = ["sindri://projects"];
+        try
+        {
+            var app = Start(instance);
+
+            await Until(() => _desktop.MainWindow is ShellWindow && app.Shell!.CurrentPage == PageId.Projects);
+            Assert.Equal(PageId.Projects, app.Shell!.CurrentPage);
+        }
+        finally
+        {
+            Quit();
+            await instance.DisposeAsync();
+        }
+    });
+
+    private sealed class FakeActivationSource : IActivationSource
+    {
+        public event EventHandler<ActivatedEventArgs>? Activated;
+
+        public void Raise(ActivatedEventArgs args) => Activated?.Invoke(this, args);
+    }
 }

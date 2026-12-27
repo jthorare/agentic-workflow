@@ -32,7 +32,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     private IReadOnlyList<string> _worktrees = [];
     private bool _focusingRex;
     private bool _openingLink;
-    private bool _starting;
     private bool _moving;
     private bool _togglingHandsOff;
 
@@ -260,7 +259,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
 
     /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
-    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
+    public bool CanOpenInRex => SeatSession is not null || RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;
@@ -273,12 +272,16 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(HasNote));
+            OnChanged(nameof(IsNoteError));
             OnChanged(nameof(ShowsNoteOnBoard));
         }
     } = string.Empty;
 
     /// <summary>True when there is a note.</summary>
     public bool HasNote => NoteText.Length > 0;
+
+    /// <summary>True when the note reports a failure; false for a line that only asks for something.</summary>
+    public bool IsNoteError => !Labels.IsStartAsk(NoteText);
 
     /// <summary>The blue Review button text ("Review" or "Review N").</summary>
     public string ReviewText => Labels.BoardReviewCount(HasPr ? 1 : 0);
