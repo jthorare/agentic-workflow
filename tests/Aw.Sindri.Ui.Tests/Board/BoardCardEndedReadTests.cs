@@ -59,7 +59,7 @@ public sealed class BoardCardEndedReadTests
         var (hub, card) = await Shown(Ended with { ResumeRefusal = _held });
         using var owned = hub;
 
-        Assert.Equal((true, null, HeldLine), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
+        Assert.Equal((true, string.Empty, HeldLine), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
 
         await Read(hub, Ended);
 
@@ -76,7 +76,7 @@ public sealed class BoardCardEndedReadTests
         hub.SelectCard(card);
         await hub.LoadReplies(Token);
 
-        Assert.Equal((null, HeldLine), (card.PrimaryQuickActionLabel, card.ResumeRefusedText));
+        Assert.Equal((string.Empty, HeldLine), (card.PrimaryQuickActionLabel, card.ResumeRefusedText));
     }
 
     [Fact]
