@@ -808,7 +808,7 @@ public sealed partial class CardReplyServiceTests
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock));
+            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
