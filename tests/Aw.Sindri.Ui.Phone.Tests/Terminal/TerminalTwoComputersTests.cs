@@ -179,6 +179,10 @@ public sealed class TerminalTwoComputersTests
         _rig.Transport.PortOfNextForward = mine.Port;
         var home = await AtStudio();
         await _rig.Known(PhoneRig.Work);
+
+        // why: the first computer's link stops half way through its close, so its port is still the address after the switch
+        using var closing = new ManualResetEventSlim();
+        _rig.Transport.Sessions.Single(static s => !s.Disposed).OnDispose = () => closing.Wait(TimeSpan.FromSeconds(30), Token);
         using var terminal = (PhoneTerminal)PhoneTerminal.For(_studio!)(_session);
         var dial = await first.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
         using var socket = (await dial.AcceptWebSocketAsync(subProtocol: null)).WebSocket;
@@ -190,6 +194,7 @@ public sealed class TerminalTwoComputersTests
         _rig.Transport.PortOfNextForward = other.Port;
         await _rig.Tap(row: 1);
         await _rig.Until(() => AtWork());
+        Assert.Equal(mine, _studio!.Address());
         var reached = second.GetContextAsync();
 
         await socket.CloseOutputAsync(WebSocketCloseStatus.InternalServerError, statusDescription: null, Token);
