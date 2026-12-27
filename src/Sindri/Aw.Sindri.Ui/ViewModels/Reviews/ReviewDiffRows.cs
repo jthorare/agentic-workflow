@@ -3,16 +3,17 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>Builds the flat row list from the groups (#2776).</summary>
 internal static class ReviewDiffRows
 {
-    /// <summary>The rows in reading order: each group's header, then, when the group is open, each file's header, its hunk headers and their lines.</summary>
+    /// <summary>The rows in reading order: each group's header, then, when the group is open, each file's header, its hunk headers, their lines and the findings of a line under it.</summary>
     /// <param name="groups">The groups, in order.</param>
+    /// <param name="findings">The findings to draw under their lines.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> Of(IReadOnlyList<ReviewDiffGroupViewModel> groups)
+    internal static List<ReviewDiffRow> Of(IReadOnlyList<ReviewDiffGroupViewModel> groups, ReviewFindingPlaces findings)
     {
         var rows = new List<ReviewDiffRow>();
         foreach (var group in groups)
         {
             rows.Add(new ReviewDiffGroupRow(group));
-            rows.AddRange(Body(group));
+            rows.AddRange(Body(group, findings));
         }
 
         return rows;
@@ -20,15 +21,16 @@ internal static class ReviewDiffRows
 
     /// <summary>The rows under a group's header: none while it is folded, else each file's rows.</summary>
     /// <param name="group">The group.</param>
+    /// <param name="findings">The findings to draw.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> Body(ReviewDiffGroupViewModel group)
+    internal static List<ReviewDiffRow> Body(ReviewDiffGroupViewModel group, ReviewFindingPlaces findings)
     {
         var rows = new List<ReviewDiffRow>();
         if (!group.IsFolded)
         {
             foreach (var file in group.Files)
             {
-                AddFile(rows, file);
+                AddFile(rows, file, findings);
             }
         }
 
@@ -37,11 +39,12 @@ internal static class ReviewDiffRows
 
     /// <summary>One file's rows: its header, then each hunk's header and lines.</summary>
     /// <param name="file">The file.</param>
+    /// <param name="findings">The findings to draw.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> File(ReviewDiffFileViewModel file)
+    internal static List<ReviewDiffRow> File(ReviewDiffFileViewModel file, ReviewFindingPlaces findings)
     {
         var rows = new List<ReviewDiffRow>();
-        AddFile(rows, file);
+        AddFile(rows, file, findings);
         return rows;
     }
 
@@ -71,7 +74,7 @@ internal static class ReviewDiffRows
         _ => false,
     };
 
-    private static void AddFile(List<ReviewDiffRow> rows, ReviewDiffFileViewModel file)
+    private static void AddFile(List<ReviewDiffRow> rows, ReviewDiffFileViewModel file, ReviewFindingPlaces findings)
     {
         // a folded file draws its header only: its card closes on that row
         var hunks = file.IsFolded ? [] : file.Hunks;
@@ -83,8 +86,15 @@ internal static class ReviewDiffRows
             rows.Add(new ReviewDiffHunkRow(hunks[h], isLast: lastHunk && lines.Count == 0));
             for (var l = 0; l < lines.Count; l++)
             {
-                rows.Add(new ReviewDiffLineRow(lines[l], isLast: lastHunk && l == lines.Count - 1));
+                AddLine(rows, lines[l], [.. findings.At(file.Path, lines[l].NewNumber)], isLast: lastHunk && l == lines.Count - 1);
             }
         }
+    }
+
+    // why: the card's last row closes it, so a finding under the last line takes that over from the line
+    private static void AddLine(List<ReviewDiffRow> rows, ReviewDiffLineViewModel line, List<ReviewFindingViewModel> found, bool isLast)
+    {
+        rows.Add(new ReviewDiffLineRow(line, isLast && found.Count == 0));
+        rows.AddRange(found.Select((f, i) => new ReviewDiffFindingRow(f, isLast && i == found.Count - 1)));
     }
 }

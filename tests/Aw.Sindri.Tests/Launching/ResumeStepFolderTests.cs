@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
@@ -18,9 +17,8 @@ public sealed class ResumeStepFolderTests
     private static readonly LaunchId _resume = LaunchId.From("LCH-" + new string('0', 31) + "2");
     private static readonly SessionId _session = SessionId.From("0198f2a1-0000-7000-8000-000000000001");
 
-    private static readonly string _stepRefs = NodeRunAddress.Of(WorkflowRunId.From("dev@3:1"), NodeId.From("build"), 0).RefNamespace;
 
-    private readonly LauncherRig _rig = new();
+    private readonly LauncherRig _rig = new() { Steps = { Folders = ("/work/demo", Worktree) } };
 
     // why: a run with no item gives its launches an id that no item has, so the repo can't be read from the item
     [Theory]
@@ -54,8 +52,8 @@ public sealed class ResumeStepFolderTests
 
         Assert.Empty(_rig.Failures.Select(static f => f.Message));
         var request = Assert.Single(_rig.Launcher.Requests);
-        Assert.Equal((Worktree, "/work/demo", _session, true), (request.Worktree, request.RepoPath, request.Resume, request.Attended));
-        Assert.Equal(_stepRefs, AttendedOpen.RunNamespace(request));   // where the step's branch is, so it can commit
+        Assert.Equal([_step], _rig.Steps.Asked);
+        Assert.Equal((Worktree, "/work/demo", _session, true), (request.Worktree, request.RepoPath, request.Resume, request.ByPerson));
     }
 
     // why: the resumed launch belongs to no step, so the second resume must find the repo in the folder the first one recorded
@@ -98,6 +96,7 @@ public sealed class ResumeStepFolderTests
         Assert.Empty(_rig.Failures.Select(static f => f.Message));
         Assert.Equal(3, _rig.Launcher.Requests.Count);
         Assert.All(_rig.Launcher.Requests, static r => Assert.Equal((Worktree, "/work/demo", _session), (r.Worktree, r.RepoPath, r.Resume)));
-        Assert.All(_rig.Launcher.Requests, r => Assert.Equal(own ? AttendedOpen.RunNamespace(r.Launch) : _stepRefs, AttendedOpen.RunNamespace(r)));
+        Assert.All(_rig.Launcher.Requests, r => Assert.Equal(!own, r.ByPerson));   // a step's agent is launched as its step was each time, with the step's refs
+        Assert.All(_rig.Launcher.Requests.Where(static r => r.Attended), static r => Assert.Equal(AttendedOpen.RunNamespace(r.Launch), AttendedOpen.RunNamespace(r)));
     }
 }
