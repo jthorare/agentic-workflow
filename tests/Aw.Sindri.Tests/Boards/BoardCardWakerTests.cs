@@ -218,4 +218,37 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal(BoardWakeBranch.Start, (await rig.Red()).Value.Branch);
     }
+
+    [Theory]
+    [InlineData(false, BoardWakeBranch.Start)]
+    [InlineData(null, BoardWakeBranch.Start)]   // the forge still computes: the event said it conflicts
+    [InlineData(true, BoardWakeBranch.Skip)]
+    public async Task Only_a_pull_request_that_does_not_merge_wakes_for_a_conflict(bool? mergeable, BoardWakeBranch branch)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.ChecksState = PullChecksState.Passing;
+        pull.Mergeable = mergeable;
+        pull.BaseSha = "ba5e111";
+
+        Assert.Equal(branch, (await rig.Conflict()).Branch);
+    }
+
+    [Fact]
+    public async Task A_conflict_wakes_once_per_head_and_base()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.BaseSha = "ba5e111";
+
+        var first = await rig.Conflict();
+        var same = await rig.Conflict();
+        pull.BaseSha = "ba5e222";
+        var moved = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Skip, BoardWakeBranch.Start), (first.Branch, same.Branch, moved.Branch));
+    }
 }

@@ -76,6 +76,21 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_conflict_is_told_once_per_head_and_base()
+    {
+        var (w, first, _) = await Running();
+
+        _ = await first.Messenger.Tell(Check() with { Conflict = true, BaseSha = "ba5e111" }, _card, Token);
+        _ = await first.Messenger.Tell(Check(run: 2) with { Conflict = true, BaseSha = "ba5e111" }, _card, Token);
+        _ = await first.Messenger.Tell(Check(run: 3) with { Conflict = true, BaseSha = "ba5e222" }, _card, Token);
+
+        var kept = (await w.Wakes.Open(_card, Token)).Value.Where(static m => m.Payload.Length > 0).ToList();
+        Assert.Equal(["conflict:abc1234:ba5e111", "conflict:abc1234:ba5e222"], kept.Select(static m => m.EventKey!), StringComparer.Ordinal);
+        Assert.All(kept, static m => Assert.Contains("conflicts with its base branch", m.Payload, StringComparison.Ordinal));
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
     public async Task An_agent_that_is_not_proven_gone_gets_no_second_one_beside_it()
     {
         var (w, first, asked) = await Running();

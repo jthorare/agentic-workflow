@@ -70,6 +70,17 @@ internal sealed class BoardWakeRig : IDisposable
 
     internal ValueTask<Result<BoardWoken>> Wake(WorkflowRunId run, string sha = Sha) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, sha), Token);
 
+    /// <summary>One run of the workflow for a conflict, ended by what its node decided, as the block writes it.</summary>
+    internal async Task<BoardWoken> Conflict()
+    {
+        var run = await EventRun();
+        var woken = (await Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token)).Value;
+        var output = new JsonObject { [BoardCardWakeBlock.OutcomeField] = BoardCardWakeBlock.Name(woken.Branch), ["eventKey"] = woken.EventKey }.ToJsonString();
+        _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, _wake, 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+        _ = (await Cards.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
+        return woken;
+    }
+
     /// <summary>A card on the Work board, bound to the pull request.</summary>
     internal async Task<BoardCardId> Card()
     {
