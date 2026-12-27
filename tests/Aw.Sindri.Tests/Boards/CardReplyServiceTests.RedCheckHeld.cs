@@ -56,12 +56,25 @@ public sealed partial class CardReplyServiceTests
         var (w, first, asked) = await Running();
 
         _ = await first.Messenger.Tell(Check(), _card, Token);
-        _ = await first.Messenger.Tell(Check(run: 2) with { HeadSha = "def5678" }, _card, Token);
+        _ = await first.Messenger.Tell(Check(run: 2) with { HeadSha = "def5678", HeadSeen = true }, _card, Token);
         Rest(w, first, asked.Launch);
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
         Rest(w, first, asked.Launch);
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
 
         Assert.Contains("def5678", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+    }
+
+    // why: with no answer from the forge an old request can't know that it is old
+    [Fact]
+    public async Task A_request_whose_head_the_forge_did_not_confirm_takes_back_no_other_line()
+    {
+        var (w, first, _) = await Running();
+        _ = await first.Messenger.Tell(Check(run: 2) with { HeadSha = "def5678", HeadSeen = true }, _card, Token);
+
+        _ = await first.Messenger.Tell(Check(), _card, Token);
+
+        var kept = (await w.Wakes.Open(_card, Token)).Value.Where(static m => m.EventKey is not null).Select(static m => m.EventKey);
+        Assert.Equal(["checks:def5678", "checks:abc1234"], kept, StringComparer.Ordinal);
     }
 }

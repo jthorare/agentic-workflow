@@ -94,6 +94,11 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
     // why: a red head replaces the one before it, so a line that still waits for an older one is stale
     internal async ValueTask<Result<Unit>> DropOlder(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
+        if (!ask.HeadSeen)
+        {
+            return Unit.Value;
+        }
+
         var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
         if (open.IsError)
         {
