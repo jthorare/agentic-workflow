@@ -706,7 +706,7 @@ public sealed partial class CardReplyServiceTests
 
         public CardLiveAgent Live { get; private set; } = null!;
 
-        private CardStepSeats Taken { get; } = new();
+        public CardStepSeats Taken { get; private set; } = null!;
 
         public CardSeatHolder Holder { get; private set; } = null!;
 
@@ -781,6 +781,7 @@ public sealed partial class CardReplyServiceTests
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes);
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, proof);
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
+            Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns, Views));

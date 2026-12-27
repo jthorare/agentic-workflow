@@ -50,6 +50,36 @@ public sealed class AgentLaunchSeatTests
         Assert.Equal([request.Launch], seat.Released);
     }
 
+    [Fact]
+    public async Task A_step_that_waits_for_the_cards_agent_asks_again_within_seconds_not_when_a_slot_is_due()
+    {
+        _ = await _slice.HoldLease();
+        var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
+        var options = new AgentRuntimeOptions(TimeSpan.FromSeconds(5)) { SlotRetry = TimeSpan.FromHours(1), SlotSlice = TimeSpan.FromHours(3), SeatRetry = TimeSpan.FromMilliseconds(1) };
+        var seat = new Taken { Times = 2 };
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+
+        var result = await new AgentLaunchWaiting(new FakeLauncher(), options, recorder, seat).Launch(Request(), limit.Token);
+
+        Assert.IsNotType<FailedLaunch>(result);
+    }
+
+    [Fact]
+    public async Task A_wait_that_is_cancelled_gives_the_seat_and_the_reason_up()
+    {
+        _ = await _slice.HoldLease();
+        var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
+        var seat = new Taken();
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        seat.Claimed = cancelled.Cancel;
+        var request = Request();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new AgentLaunchWaiting(new Never(), new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder, seat).Launch(request, cancelled.Token));
+
+        Assert.Equal([request.Launch], seat.Released);
+    }
+
     private static LaunchRequest Request() => A.LaunchRequest().WithLaunch(A.FirstLaunchId).Build() with
     {
         Node = new NodeRunAddress(WorkflowSlug.From("stage-in-review"), WorkflowRunId.Of(WorkflowSlug.From("stage-in-review"), 1, 1), NodeId.From("fix"), 0),
@@ -59,12 +89,19 @@ public sealed class AgentLaunchSeatTests
     {
         public List<LaunchId> Released { get; } = [];
 
+        public int Times { get; set; } = int.MaxValue;
+
+        public Action? Claimed { get; set; }
+
         public ValueTask<Result<string?>> ClaimHeld(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) => Claim(run, step, cancellationToken);
 
         public void Release(LaunchId step) => Released.Add(step);
 
-        public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success(waits));
+        public ValueTask<Result<string?>> Claim(WorkflowRunId run, LaunchId step, CancellationToken cancellationToken)
+        {
+            Claimed?.Invoke();
+            return ValueTask.FromResult(Results.Success(Times-- > 0 ? waits : null));
+        }
     }
 
     private sealed class Never : ILauncher

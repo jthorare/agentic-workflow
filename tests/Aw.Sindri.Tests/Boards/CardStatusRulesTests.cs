@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -51,6 +52,21 @@ public sealed class CardStatusRulesTests
     [Fact, Trait("Lane", "unit")]
     public void An_open_question_needs_you_before_the_agent_that_still_works() =>
         Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = Run("running") }));
+
+    private static BoardCardRunSummary SeatWaiting() =>
+        Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.Turn, _stepStarted) };
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_step_that_waits_while_nobody_works_is_the_line() =>
+        Assert.Equal($"Waiting|Quiet|{CardWaits.Turn}|False", Told(_quiet with { Run = SeatWaiting() }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_step_that_waits_while_the_cards_agent_works_leaves_the_line_to_the_agent() =>
+        Assert.Equal("Running|Active|Running|False", Told(_quiet with { AtWork = true, Run = SeatWaiting() }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_agent_that_asks_wins_over_the_step_that_waits() =>
+        Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = SeatWaiting() }));
 
     [Fact, Trait("Lane", "unit")]
     public void A_question_without_a_step_is_the_line() =>

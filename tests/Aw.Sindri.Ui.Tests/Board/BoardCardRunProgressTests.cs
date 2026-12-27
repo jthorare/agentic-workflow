@@ -88,6 +88,20 @@ public sealed class BoardCardRunProgressTests
     }
 
     [Fact]
+    public void A_step_that_waits_for_the_cards_agent_says_the_reason_and_is_not_quiet()
+    {
+        var t0 = BoardSamples.Noon;
+        const string reason = "Waiting for the card's agent to finish its turn.";
+        var ports = new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(null), static (_, _) => Task.FromResult(false), Clock: new FakeTimeProvider(t0.AddMinutes(19)));
+        var waiting = RunningSample(t0) with { SeatWait = new BoardCardSeatWaitView(reason, t0.AddMinutes(7)), LastActivityAt = t0 };
+
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_seat", "In Progress", "Waits") with { LatestRun = waiting }, ports);
+
+        Assert.Equal((false, true, $"⏳ {reason} · 12m"), (card.IsRunChipStale, card.ShowsRunChip, card.LatestRunText));
+        Assert.Contains($"{reason} 12m", card.LatestRunTooltip, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_failing_pull_request_does_not_hide_the_question_of_a_waiting_run()
     {
         var t0 = BoardSamples.Noon;
