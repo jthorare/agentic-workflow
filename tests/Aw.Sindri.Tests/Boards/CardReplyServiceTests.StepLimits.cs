@@ -53,7 +53,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches();
         views.Rows.AddRange([first, again]);
 
-        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows).Blocks(again, Token);
+        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows, new FakeRepoCheckouts()).Blocks(again, Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value is not null);
@@ -141,7 +141,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches();
         views.Rows.Add(row);
 
-        var told = await new CardResumeGate(views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock)).Blocks(row, Token);
+        var told = await new CardResumeGate(views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock), new FakeRepoCheckouts()).Blocks(row, Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value?.Note.Contains("can't tell what settings", StringComparison.Ordinal) == true);
