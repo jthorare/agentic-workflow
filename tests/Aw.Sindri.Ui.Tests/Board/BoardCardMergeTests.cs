@@ -47,6 +47,26 @@ public sealed class BoardCardMergeTests
     }
 
     [Fact]
+    public async Task A_linked_pull_request_that_was_not_read_says_why_there_is_no_merge_button()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var unread = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+        _server.SeedBoards(BoardSamples.Board([unread with { Card = unread.Card with { PrimaryPr = "acme/api#1" } }], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        var card = hub.Columns.SelectMany(static c => c.Cards).Single();
+
+        Assert.Equal(("Sindri hasn't read this pull request from GitHub yet.", false), (card.MergeUnreadNote, card.ShowMergeButton));
+    }
+
+    [Fact]
+    public async Task A_pull_request_that_was_read_has_no_note_about_it()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+
+        Assert.Empty((await Card(hub)).MergeUnreadNote);
+    }
+
+    [Fact]
     public async Task A_pull_request_that_changed_drops_the_old_question()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
