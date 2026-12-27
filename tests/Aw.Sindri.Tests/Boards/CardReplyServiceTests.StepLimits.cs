@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -172,6 +173,34 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(2, (await Requests(w)).Count);
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Third, Token)).Value!.State);
         Assert.Contains("can't go on", again.Value.Note, StringComparison.Ordinal);
+    }
+
+    // why: nothing of a refused press stays behind, so no later pass can act on it
+    [Fact]
+    public async Task A_press_that_is_refused_is_not_kept()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        await Recorded(first.StepWorkflows = new InMemoryWorkflowStore(w.Slice.Clock), first.StepRuns = new InMemoryWorkflowRunStore(w.Slice.Clock), new JsonObject { ["repo"] = "app", ["prompt"] = "go" });
+        var step = Ended(SessionEndReason.Exit) with { Id = LaunchId.From("LCH-" + new string('a', 32)), Item = asked.Item, Repo = RepoName.From("app"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        first.Views.Launches.Add(step);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app"), Mode = LaunchMode.Resume, Resumes = step.Id });
+        await Repos(w, "web");
+        var pressed = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(pressed.IsError);
+        Assert.Contains("isn't in Sindri's settings", pressed.Error.Message, StringComparison.Ordinal);   // refused
+        Assert.DoesNotContain((await w.Wakes.Open(_card, Token)).Value, static m => m.Request == Second);   // and not kept, so no pass can repeat it
+        _ = Assert.Single(await Requests(w));
+
+        _ = first.Transcripts.Without(EndedConversation);
+        await Repos(w, "app", "web");
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        _ = Assert.Single(await Requests(w));
     }
 
     [Theory]
