@@ -78,17 +78,7 @@ public sealed class TerminalHistoryTests
     }
 
     // One finger, held still before it lifts so that nothing glides on.
-    internal static void Swipe(Window window, Point from, double right, double down)
-    {
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(right * step / 20, down * step / 20));
-        }
-
-        window.TouchEnd(finger, from + new Point(right, down));
-        Dispatcher.UIThread.RunJobs();
-    }
+    internal static void Swipe(Window window, Point from, double right, double down) => Fingers.Swipe(window, from, new Vector(right, down));
 
     private static int Back(string message) => int.Parse(message.AsSpan("""{"t":"scroll","back":""".Length).TrimEnd('}'), CultureInfo.InvariantCulture);
 
