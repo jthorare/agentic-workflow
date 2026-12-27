@@ -5,6 +5,8 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Connections;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Forge;
 
@@ -45,16 +47,32 @@ public sealed class ForgeHostsDoctorChecksTests
     }
 
     [Fact]
-    public async Task A_profile_with_no_adapter_has_no_list_to_fix() => Assert.Empty(await Run(forge: null));
+    public async Task A_profile_with_no_adapter_and_no_connection_has_no_forge() => Assert.Empty(await Run(forge: null));
+
+    [Fact]
+    public async Task A_connected_github_with_no_adapter_names_the_repo_the_host_and_what_to_set()
+    {
+        var check = Assert.Single(await Run(forge: null, connected: true));
+
+        Assert.Equal("The connected GitHub reads github.com only, so Sindri reads no pull requests of widgets (forge.test)", check.Detail);
+        Assert.Equal("for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to forge.test in profile.yaml", check.Fix);
+    }
 
     // the profile's second repo, 'local', has no origin and stays quiet in every case
-    private static async Task<IReadOnlyList<DoctorCheck>> Run(ForgeSettings? forge)
+    private static async Task<IReadOnlyList<DoctorCheck>> Run(ForgeSettings? forge, bool connected = false)
     {
         var profiles = new InMemoryProfiles();
         var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("widgets", "/work/widgets"), new RepoEntry("local", "/work/local")],
             Workflow: forge is null ? null : new WorkflowSettings(Forge: forge));
         _ = await profiles.Save(new LoadedProfile(profile, ProfileHash.From(new string('b', 64)), "/home/profile.yaml"), TestContext.Current.CancellationToken);
-        return await new ForgeHostsDoctorChecks(profiles, new Origins()).Run(TestContext.Current.CancellationToken);
+        var connections = new InMemoryConnectionStore();
+        if (connected)
+        {
+            _ = (await connections.Insert(ConnectionSamples.Oauth(ConnectionSamples.Name("github", "work")), TestContext.Current.CancellationToken)).Value;
+        }
+
+        var forges = new EffectiveForge(profiles, connections, new FakeTimeProvider());
+        return await new ForgeHostsDoctorChecks(profiles, forges, new Origins()).Run(TestContext.Current.CancellationToken);
     }
 
     private sealed class Origins : IRepoOrigins

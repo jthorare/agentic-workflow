@@ -64,6 +64,7 @@ internal sealed partial class BoardHubViewModel
     private void ShowSource(ComposedBoardView composed)
     {
         _github = composed.Github;
+        PullsSkipped = string.Empty;
         var reading = IsReadingPulls(composed);
         _offered = reading ? null : composed.ReadPulls;
         ShowsConnect = _offered is not null || (!reading && !IsConnected());
