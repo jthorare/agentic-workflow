@@ -28,7 +28,7 @@ The step takes `skip` in these cases:
 
 - No card holds the pull request as its primary pull request. A person's own pull request never starts an agent.
 - The card is hands-off, archived or removed from its board, or it is in the board's last column.
-- The pull request closed or merged, its head moved to another commit, or its checks pass now or were only cancelled or were only cancelled.
+- The pull request closed or merged, its head moved to another commit, or its checks pass now or were only cancelled.
 - A run of the card is at a `pr-champion` step, so it works on the pull request already.
 - A run of the card is at a `pr_wait` step, and the checks are red. That run works on them already.
 - An open run of this workflow already woke an agent for the pull request.
