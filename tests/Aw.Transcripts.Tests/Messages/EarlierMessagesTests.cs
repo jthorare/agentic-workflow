@@ -193,19 +193,54 @@ public sealed class EarlierMessagesTests : IDisposable
     [InlineData(16, 1)]
     public async Task A_search_that_finds_no_message_gives_the_place_to_go_on_from(int windows, int found)
     {
-        var result = ClaudeLines.ToolResult(_t, new string('x', 1024 * 1024));
-        var path = _roots.Write(Claude, _t, [ClaudeLines.Assistant(_t, "first"), .. Enumerable.Repeat(result, 12)]);
-        var file = new FollowedFile(new TranscriptFile(TranscriptProvider.ClaudeCode, path, _t, ParentPath: null), new TranscriptFileReader(Redactor.Default), windows);
-        Assert.True(await file.Follow(Token));
+        var (_, file) = await Quiet(windows);
 
         var read = await file.Page(after: null, most: 50, Token);
 
         Assert.NotNull(read);
         Assert.Equal((found, found == 0, found == 0), (read.Messages.Count, read.Earlier, read.Before is not null));
-        Assert.True(read.Before is not { } place || await file.PageBefore(place, most: 50, Token) is not null);
+    }
+
+    [Fact]
+    public async Task From_the_place_of_a_search_that_found_nothing_the_way_goes_on_to_the_first_message()
+    {
+        var (_, file) = await Quiet();
+        var read = await file.Page(after: null, most: 50, Token);
+
+        List<string> seen = [];
+        while (read?.Before is { } place)
+        {
+            read = await file.PageBefore(place, most: 50, Token);
+            Assert.NotNull(read);
+            Assert.True(read.Before is null || read.Before < place);
+            seen.InsertRange(0, read.Messages.Select(static m => m.Text));
+        }
+
+        Assert.Equal(["first"], seen, StringComparer.Ordinal);
+    }
+
+    // why: a chat asks every second, and this search is the longest one. The file changes behind it here to show that it isn't read again
+    [Fact]
+    public async Task A_search_that_found_nothing_is_not_done_again()
+    {
+        var (path, file) = await Quiet();
+        var first = await file.Page(after: null, most: 50, Token);
+        _ = Assert.NotNull(first?.Before);
+        await File.WriteAllBytesAsync(path, new byte[new FileInfo(path).Length], Token);
+
+        Assert.Equal(first.Before, (await file.Page(after: null, most: 50, Token))?.Before);
     }
 
     public void Dispose() => _roots.Dispose();
+
+    // one message, then 12 MB without any: more than what is held and one window
+    private async Task<(string Path, FollowedFile File)> Quiet(int windows = 1)
+    {
+        var path = _roots.Write(Claude, _t, [ClaudeLines.Assistant(_t, "first"), .. Enumerable.Repeat(ClaudeLines.ToolResult(_t, new string('x', 1024 * 1024)), 12)]);
+        var file = new FollowedFile(new TranscriptFile(TranscriptProvider.ClaudeCode, path, _t, ParentPath: null), new TranscriptFileReader(Redactor.Default), windows);
+        Assert.True(await file.Follow(Token));
+        return (path, file);
+    }
 
     private static string Name(int i) => "m" + i.ToString(CultureInfo.InvariantCulture);
 
