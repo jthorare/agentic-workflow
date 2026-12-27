@@ -25,17 +25,17 @@ public sealed partial class RecordedHistoryNamesTests
     private static int Names(string history)
     {
         var all = new StringBuilder(history);
-        foreach (var data in Payload().Matches(history).Select(static m => m.Groups["data"].Value))
+        foreach (var data in Payload.Matches(history).Select(static m => m.Groups["data"].Value))
         {
             _ = all.Append(' ').Append(Encoding.UTF8.GetString(Convert.FromBase64String(data)));
         }
 
-        return ProcessAtComputer().Count(all.ToString());
+        return ProcessAtComputer.Count(all.ToString());
     }
 
     [GeneratedRegex("\"data\":\\s*\"(?<data>[A-Za-z0-9+/]+={0,2})\"", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex Payload();
+    private static partial Regex Payload { get; }
 
     [GeneratedRegex("[0-9]+@(?!test)[A-Za-z][A-Za-z0-9_.-]*", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex ProcessAtComputer();
+    private static partial Regex ProcessAtComputer { get; }
 }
