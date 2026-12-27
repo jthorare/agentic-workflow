@@ -119,7 +119,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         row.Folder is { } folder && (folder.Contains("/.claude/worktrees/wf-", StringComparison.Ordinal)
             || (folder.Contains("/.claude/worktrees/sindri-", StringComparison.Ordinal) && !folder.Contains("/.claude/worktrees/sindri-open-", StringComparison.Ordinal)));
 
-    // why: a step's agent comes back as the launch its step made, never as a plain session of the item
+    // why: a step's agent comes back as the launch its step made
     private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)
     {
         if (step is null || steps is null || ended.ResumableId is not { } session)
