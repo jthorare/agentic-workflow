@@ -6,6 +6,6 @@ namespace Aw.Sindri.Core.Mate;
 /// <param name="More">True when newer lines follow the last one here.</param>
 public sealed record MateTranscript(IReadOnlyList<MateLine> Lines, bool Earlier, bool More)
 {
-    /// <summary>The place to ask older lines before; only on an answer of older lines that has more before it.</summary>
+    /// <summary>The place to ask older lines before; only when there is more before it, on an answer of older lines or one without lines.</summary>
     public long? Before { get; init; }
 }

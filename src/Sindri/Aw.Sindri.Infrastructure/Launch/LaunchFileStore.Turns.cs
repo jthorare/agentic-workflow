@@ -14,6 +14,11 @@ internal sealed partial class LaunchFileStore
     public bool HadTurn(LaunchId launch) =>
         MarkAt(launch.Value + HadTurnSuffix) is not null || MarkAt(LaunchFiles.TurnEndedName(launch)) is not null || MarkAt(LaunchFiles.TurnFailedName(launch)) is not null;
 
+    // why: an agent with no start hook (codex, or one that ran before this version was installed) is never waited for
+    public bool Started(LaunchId launch) =>
+        !StepPolicyFile.AwaitsStart(options.PolicyDirectory, launch) ||
+        MarkAt(LaunchFiles.StartedName(launch)) is not null || HadTurn(launch) || PromptedAt(launch) is not null || ToolRunning(launch) || BackgroundRunning(launch);
+
     // why: the hook deletes its file at the next prompt and the session's end deletes it too, so a turn once seen is noted
     private DateTimeOffset? Noted(LaunchId launch, DateTimeOffset? turn)
     {

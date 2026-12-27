@@ -39,7 +39,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     {
         var found = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal)
             ? await resume.FindOwn(card, cancellationToken).ConfigureAwait(false)
-            : await resume.Find(card, cancellationToken).ConfigureAwait(false);
+            : await resume.Find(card, besideForeign: string.Equals(message.Source, BoardWakeMessenger.Source, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
@@ -104,6 +104,9 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         var hold = row.IsError || row.Value is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(row.Value, cancellationToken).ConfigureAwait(false);
         return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
     }
+
+    /// <inheritdoc cref="CardAgentResume.Row"/>
+    internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => resume.Row(launch, cancellationToken);
 
     /// <inheritdoc cref="CardAgentResume.Coming"/>
     internal ValueTask<Result<int>> AtTrust(BoardCardDetail card, CancellationToken cancellationToken) => resume.AtTrust(card, cancellationToken);

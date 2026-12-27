@@ -1,10 +1,13 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -189,6 +192,7 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData(SessionEndReason.Exit)]
     [InlineData(SessionEndReason.Lost)]
+    [InlineData(SessionEndReason.Idle)]
     public async Task A_line_queued_for_an_agent_that_then_ends_resumes_it_and_is_typed(SessionEndReason reason)
     {
         var (w, card, columns) = await Columns();
@@ -213,6 +217,74 @@ public sealed partial class CardReplyServiceTests
         w.Files.EndTurn(requests[1].Launch, w.Slice.Clock.GetUtcNow());
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
         Assert.Equal([Line42], w.Terminal.Sent);
+    }
+
+    // why: the column's line and the message are kept for one ended agent, and either of them may bring it back (issues 6752 and 6782)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_line_and_a_message_kept_for_an_agent_that_ends_idle_bring_it_back_once_and_go_in_once(bool lineFirst)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        var waker = card.Waker();
+        _ = lineFirst ? await columns.Send(Champion("column:Doing:1:1:2"), Token) : null;
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = lineFirst ? null : await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        card.Views.Launches[0] = Ended(SessionEndReason.Idle) with { Id = launch, Item = card.Views.Launches[0].Item };
+        card.Scan(there: null);
+
+        for (var pass = 0; pass < 3; pass++)
+        {
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        var requests = await Requests(w);
+        Assert.Equal(2, requests.Count);
+        card.Views.Launches.Add(Running(requests[1]));
+        _ = w.Files.Reporting.Add(requests[1].Launch);
+        for (var turn = 0; turn < 3; turn++)
+        {
+            w.Files.EndTurn(requests[1].Launch, w.Slice.Clock.GetUtcNow());
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        }
+
+        var got = string.Join('\n', [requests[1].Say ?? string.Empty, .. w.Terminal.Sent]);
+        Assert.Equal((1, 1), (got.Split(Line42).Length - 1, got.Split(Typed).Length - 1));
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_columns_line_whose_start_failed_before_its_process_ran_is_not_asked_again(bool ended)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        if (ended)
+        {
+            var launch = await Running(w, card, columns, turnEnded: true);
+            card.Views.Launches[0] = Ended(SessionEndReason.Exit) with { Id = launch, Item = card.Views.Launches[0].Item };
+            card.Scan(there: null);
+        }
+
+        _ = await columns.Send(Champion(ended ? "column:Doing:1:1:2" : Entry), Token);
+        var asked = await Requests(w);
+        card.Views.Launches.Add(Failed(asked[^1]) with { Resumes = asked[^1].Resumes, Sequence = 2 });
+
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        var passed = (await Requests(w)).Count;
+        card.Turns = null;
+        _ = card.Waker();   // why: a restart forgets what was asked, so only the card's records can stop the pass
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        var seen = (await card.Seat()).Value;
+        Assert.Equal((asked.Count, asked.Count), (passed, (await Requests(w)).Count));
+        Assert.Equal("The column does not try again by itself. Move the card out of the column and back.", Assert.Single(seen.Waiting).Note);
     }
 
     [Fact]
@@ -424,6 +496,88 @@ public sealed partial class CardReplyServiceTests
         var refused = await (await Never.Start(w)).Waker().Handle(Wake(First) with { Source = "column" }, Token);
 
         Assert.Equal("SND-WAKE-012", refused.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_card_that_moved_between_the_plan_and_the_send_gets_nothing()
+    {
+        var (w, _, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var stale = await columns.Send(Champion(Entry) with { Stay = 99 }, Token);
+
+        Assert.Equal("cancelled", stale.Value.Outcome);
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task An_error_after_the_line_was_kept_answers_queued()
+    {
+        var w = await World.Start(_home.Path);
+        var card = await Never.Start(w, title: "Add a button", pr: "acme/app#42");
+        var columns = card.Columns(new KeptThenFails(w.Wakes));
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var sent = await columns.Send(Champion(Entry), Token);
+
+        Assert.Equal("queued", sent.Value.Outcome);
+    }
+
+    private sealed class KeptThenFails(ICardWakes wakes) : ICardLiveAgent
+    {
+        public async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+        {
+            _ = (await wakes.Add(message, cancellationToken)).Value;
+            return SindriErrors.WakeAgentUnreachable.With("the start failed after the line was kept");
+        }
+
+        public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_line_of_a_failed_first_start_says_what_to_do_and_a_move_out_and_back_sends_it()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await columns.Send(Champion(Entry), Token);
+        card.Views.Launches.Add(Failed(Assert.Single(await Requests(w))));
+
+        var note = Assert.Single((await card.Seat()).Value.Waiting).Note; // why: the line is listed
+        card.Move("Review");
+        card.Move("Doing");
+        var again = await columns.Send(Champion("column:Doing:2:1:1"), Token);
+
+        Assert.Equal("The column does not try again by itself. Move the card out of the column and back.", note);
+        Assert.Equal("started", again.Value.Outcome);
+        Assert.Equal(Line42, (await Requests(w))[1].Say);
+    }
+
+    // why: the line waits for the run to end, so a step that waited for the line would wait for ever
+    [Fact]
+    public async Task A_step_does_not_wait_for_a_columns_line_which_is_kept_for_after_the_run()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, card, launcher);
+        var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        Rest(w, card, launch);
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal("queued", sent.Value.Outcome);
+        Assert.Null(claimed);
+        _ = Assert.Single(launcher.Stops);
+        Assert.Contains((await w.Wakes.Open(_card, Token)).Value, static x => x.State == CardWakeState.Waiting && string.Equals(x.Payload, Line42, StringComparison.Ordinal));
     }
 
     private static ColumnSkill Champion(string key) => new(_card, "prChampion", ColumnSkillInput.Pull, key);
