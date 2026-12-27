@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -45,6 +47,31 @@ public sealed class DesignFindingsTests
         }
 
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"findings-{name}-{width}"));
+        AssertPaintedToTheEdges(window, bars);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task A_computer_whose_usage_is_unseen_says_what_to_do_there(int width, int height) => OnUi(() =>
+    {
+        var (window, _) = Open("10b-usage-unseen", width, height);
+
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text == "Sindri reads this from aw-meta. Run aw-meta status on the computer to check it.");
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("9m-mate-start", "Start", false)]
+    [InlineData("9b-mate-restart", "Restart", true)]
+    public Task Only_the_yes_that_stops_something_is_red(string name, string words, bool red) => OnUi(() =>
+    {
+        var (window, _) = Open(name, 381, 678);
+
+        var yes = window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && words.Equals(b.Content) && b.Classes.Contains("small"));
+
+        Assert.Equal(red, yes.Classes.Contains("danger"));
         window.Close();
     });
 
@@ -92,6 +119,26 @@ public sealed class DesignFindingsTests
         Assert.True(bottom <= height - keyboard + 1, string.Create(CultureInfo.InvariantCulture, $"the button ends at {bottom}, the keyboard starts at {height - keyboard}"));
         window.Close();
     });
+
+    private static void AssertPaintedToTheEdges(Window window, List<Border> bars)
+    {
+        // why: the boxes alone don't say what is painted; an ancestor that clips cuts the colour off at the safe area
+        var width = (int)window.Width;
+        var height = (int)window.Height;
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        int At(int x, int y) => Marshal.ReadInt32(pixels.Address, (y * pixels.RowBytes) + (x * 4));
+        foreach (var bar in bars)
+        {
+            var row = (int)bar.TranslatePoint(default, window)!.Value.Y + 4;
+            var path = string.Join(" < ", bar.GetVisualAncestors().Select(static a => string.Create(CultureInfo.InvariantCulture, $"{a.GetType().Name}(clips={a.ClipToBounds}, {a.Bounds})")));
+            Assert.True(At(2, row) == At(width - 3, row), $"the bar's colour stops before the right edge; {path}");
+            if (bar.Classes.Contains("tab-bar"))
+            {
+                Assert.True(At(2, row) == At(2, height - 3), $"the tab bar's colour stops before the bottom edge; {path}");
+            }
+        }
+    }
 
     private static (Window Window, PhoneView View) Open(string name, int width, int height)
     {
