@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
@@ -78,25 +77,42 @@ internal sealed partial class BoardHubViewModel
     /// <param name="column">The column receiving the new card.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when the card is added.</returns>
-    internal Task SubmitAddCard(BoardColumnViewModel column, CancellationToken cancellationToken) => AddCard(column, start: false, cancellationToken);
+    internal Task SubmitAddCard(BoardColumnViewModel column, CancellationToken cancellationToken) => AddCard(column, cancellationToken);
 
-    /// <summary>Adds the card of the form and starts its agent with the message.</summary>
+    /// <summary>Adds the card of the form and starts its agent, which reads the card.</summary>
     /// <param name="column">The column receiving the new card.</param>
     /// <param name="cancellationToken">Cancels the calls.</param>
     /// <returns>A task that ends when the start call finishes.</returns>
     internal async Task AddAndStartCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
-        if (await AddCard(column, start: true, cancellationToken).ConfigureAwait(true) is { } added && _cards.GetValueOrDefault((0, added)) is { } card)
+        if (await AddCard(column, cancellationToken).ConfigureAwait(true) is not { } added)
         {
-            await card.Start(cancellationToken).ConfigureAwait(true);
+            return;
         }
+
+        // why: a newer board read may be on its way, or the board doesn't draw this card, so the answer of the add stands in for it
+        var card = _cards.TryGetValue((0, added.Id), out var drawn) ? drawn : Undrawn(added);
+        if (card.HasAgent && !card.AgentEnded)
+        {
+            column.AddProblem = Labels.BoardAgentRuns;
+            return;
+        }
+
+        await card.Start(cancellationToken).ConfigureAwait(true);
     }
 
-    // the new card's id, when the server stored one
-    private async Task<string?> AddCard(BoardColumnViewModel column, bool start, CancellationToken cancellationToken)
+    private BoardCardViewModel Undrawn(BoardCardRowView row)
+    {
+        var card = new BoardCardViewModel(new BoardCardView(row), _ports);
+        card.SetQuickActionContext(QuickActionContext());
+        return _cards[(0, row.Id)] = card;
+    }
+
+    // the card, when the server stored it and its notes hold the text
+    private async Task<BoardCardRowView?> AddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(column);
-        var message = NewCardMessage.Of(column.NewCardTitle, start);
+        var message = NewCardMessage.Of(column.NewCardTitle);
         if (message.Title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
         {
             return null;
@@ -104,9 +120,10 @@ internal sealed partial class BoardHubViewModel
 
         try
         {
+            column.AddProblem = string.Empty;
             if (message.TooLong)
             {
-                FailedText = Labels.BoardAddCardTooLong;
+                column.AddProblem = Labels.BoardAddCardTooLong;
                 return null;
             }
 
@@ -124,47 +141,37 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // why: Sindri never tells an agent to read notes that do not hold this message, so such a message stays in the box
-    private async Task<string?> StoreCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
+    private async Task<BoardCardRowView?> StoreCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
     {
-        if ((UnfinishedCard(column, message.Title) ?? await PostCard(url, boardId, column, message, cancellationToken).ConfigureAwait(true)) is not { } card)
+        if ((UnfinishedCard(column, boardId, message.Title) ?? await PostCard(url, boardId, column, message, cancellationToken).ConfigureAwait(true)) is not { } card)
         {
             return null;
         }
 
-        var (kept, error) = await KeepNotes(url, card, message, cancellationToken).ConfigureAwait(true);
-        var starts = message.Start && (kept || message.FitsOneWake);
-        CloseOrKeep(column, message, card, done: kept || starts, starts);
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
-        if (WhyNotKept(kept, error, message, starts) is { } why)
-        {
-            FailedText = why;
-        }
-
-        return starts || kept ? card.Id : null;
-    }
-
-    private void CloseOrKeep(BoardColumnViewModel column, NewCardMessage message, BoardCardRowView card, bool done, bool starts)
-    {
-        if (starts)
-        {
-            _firstWords[card.Id] = message.WakeText;
-        }
-
-        if (done)
+        var why = await WriteNotes(url, card, message.Notes, cancellationToken).ConfigureAwait(true);
+        if (why is null)
         {
             column.CancelAddCard();
         }
         else
         {
-            column.Unfinished = (message.Title, card);
+            column.Unfinished = (boardId, message.Title, card);
         }
+
+        await Refresh(url, cancellationToken).ConfigureAwait(true);
+        if (why is not null)
+        {
+            column.AddProblem = why;
+            return null;
+        }
+
+        return card;
     }
 
-    // why: a second press must not make a second card, and must not replace notes the card got in between
-    private BoardCardRowView? UnfinishedCard(BoardColumnViewModel column, string title) =>
-        column.Unfinished is { } held && string.Equals(held.Title, title, StringComparison.Ordinal) && _cards.GetValueOrDefault((0, held.Card.Id)) is { } now
-            ? held.Card with { Notes = now.Notes }
+    // why: a second press must not make a second card, and must not write over notes the card got in between
+    private BoardCardRowView? UnfinishedCard(BoardColumnViewModel column, string boardId, string title) =>
+        column.Unfinished is { } held && string.Equals(held.Board, boardId, StringComparison.Ordinal) && string.Equals(held.Title, title, StringComparison.Ordinal)
+            ? held.Card with { Notes = _cards.TryGetValue((0, held.Card.Id), out var drawn) ? drawn.Notes : held.Card.Notes }
             : null;
 
     private async Task<BoardCardRowView?> PostCard(Uri url, string boardId, BoardColumnViewModel column, NewCardMessage message, CancellationToken cancellationToken)
@@ -191,38 +198,23 @@ internal sealed partial class BoardHubViewModel
         return added.Value.Card;
     }
 
-    // why: notes a card already has are not replaced: a pasted issue key may answer a card that has them
-    private async Task<(bool Kept, Error? Error)> KeepNotes(Uri url, BoardCardRowView card, NewCardMessage message, CancellationToken cancellationToken)
+    // why: a pasted issue key may answer a card that has notes, so the text goes under them; the line says why when it could not
+    private async Task<string?> WriteNotes(Uri url, BoardCardRowView card, string? notes, CancellationToken cancellationToken)
     {
-        if (message.Notes is not { } notes || string.Equals(card.Notes, notes, StringComparison.Ordinal))
-        {
-            return (true, null);
-        }
-
-        if (!string.IsNullOrEmpty(card.Notes))
-        {
-            return (false, null);
-        }
-
-        var saved = await _api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(card.Id, notes, Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
-        return saved.IsError ? (false, saved.Error) : (true, null);
-    }
-
-    // why: a card with notes of its own is no news when the whole message still goes to the agent
-    private static string? WhyNotKept(bool kept, Error? error, NewCardMessage message, bool starts)
-    {
-        if (error is { } refused)
-        {
-            var failed = Labels.BoardActionFailed("add the notes", refused);
-            return starts ? failed : failed + " " + Labels.BoardNothingStarted;
-        }
-
-        if (kept || starts)
+        var old = card.Notes ?? string.Empty;
+        if (notes is null || string.Equals(old, notes, StringComparison.Ordinal) || old.EndsWith("\n\n" + notes, StringComparison.Ordinal))
         {
             return null;
         }
 
-        return message.FitsOneWake ? Labels.BoardCardHasNotes : Labels.BoardCardHasNotesTooLong;
+        var all = old.Length == 0 ? notes : old + "\n\n" + notes;
+        if (all.Length > NewCardMessage.MaxNotes)
+        {
+            return Labels.BoardNotesFull;
+        }
+
+        var saved = await _api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(card.Id, all, Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
+        return saved.IsError ? Labels.BoardActionFailed("add the notes", saved.Error) + " " + Labels.BoardNothingStarted : null;
     }
 
     private void CommitLocalCard(BoardColumnViewModel column, string title)

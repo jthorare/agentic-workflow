@@ -18,9 +18,6 @@ internal sealed partial class BoardHubViewModel
     // a start that Sindri may hold, by card: the next press sends the same request, so Sindri starts no second agent
     private readonly Dictionary<string, (CardWakeBody Body, long Generation, string? Session)> _unsureStarts = new(StringComparer.Ordinal);
 
-    // by card: the message a new card was made from, until a start of it is taken
-    private readonly Dictionary<string, string> _firstWords = new(StringComparer.Ordinal);
-
     // what the card's panel and seat showed when the button was pressed
     private sealed record RailPress(bool Tab, long Generation, string? Session, SeatMark? Seen);
 
@@ -90,7 +87,7 @@ internal sealed partial class BoardHubViewModel
         var repo = _repoChoices.GetValueOrDefault(card);
         return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal)
             ? sent.Body
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, _firstWords.GetValueOrDefault(card, string.Empty), "owner", Repo: repo);
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner", Repo: repo);
     }
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
@@ -110,7 +107,6 @@ internal sealed partial class BoardHubViewModel
                 || (sent.Generation >= 0 && seat.Generation > sent.Generation)))
         {
             _ = _unsureStarts.Remove(card);
-            _ = _firstWords.Remove(card);
         }
     }
 
@@ -142,7 +138,6 @@ internal sealed partial class BoardHubViewModel
         SayTaken(card, press, woke.Outcome, string.Join(' ', new[] { Labels.CardStartOutcome(woke.Outcome), more }.Where(static t => t.Length > 0)));
         if (arrived)
         {
-            _ = _firstWords.Remove(card.Id);
             card.AgentEnded = false;
             AttachWoken(card, woke.Session, press.Tab);
         }

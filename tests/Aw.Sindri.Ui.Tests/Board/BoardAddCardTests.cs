@@ -16,13 +16,12 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>One pasted message makes a card, and "Add and start" starts its agent with it (issue 6774, F23).</summary>
+/// <summary>One pasted message makes a card, and "Add and start" starts its agent on that card (issue 6774, F23).</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
 public sealed class BoardAddCardTests
 {
     private const string Message = "Fix the gate\r\nIt says no twice.\n\nSee the log.";
-    private const string Sent = "Fix the gate\nIt says no twice.\n\nSee the log.";
 
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
@@ -57,11 +56,12 @@ public sealed class BoardAddCardTests
         return Task.CompletedTask;
     });
 
+    // the server puts the card's title and notes into the first message of its agent, so the Start carries no text (CardOpening.Of)
     [Theory]
     [InlineData("button")]
     [InlineData("control")]
     [InlineData("meta")]
-    public Task Add_and_start_starts_one_agent_with_the_message(string how) => OnBoard(async (window, hub) =>
+    public Task Add_and_start_writes_the_notes_then_starts_one_agent(string how) => OnBoard(async (window, hub) =>
     {
         _ = Draft(window, hub, Message);
 
@@ -76,84 +76,64 @@ public sealed class BoardAddCardTests
 
         await Until(window, () => _server.Woken.Count == 1);
 
-        Assert.Equal((Sent, "owner"), (_server.Woken[0].Text, _server.Woken[0].Source));
+        Assert.Equal((string.Empty, "owner"), (_server.Woken[0].Text, _server.Woken[0].Source));
+        Assert.Equal("It says no twice.\n\nSee the log.", Assert.Single(_server.DetailSaves).Notes);
         Assert.Equal(_server.Woken[0].Card, hub.SelectedCard?.Id);
     });
 
     [Fact]
-    public Task A_ticket_key_keeps_the_notes_that_its_card_has() => OnBoard(async (window, hub) =>
+    public Task A_long_message_with_tabs_lives_in_the_notes() => OnBoard(async (window, hub) =>
     {
-        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
-        var column = hub.Columns.First(static c => c.Cards.Count > 0);
-        _ = Draft(window, hub, "AW-12\nplease look", column);
-
-        AddAndStart(window);
-        await Until(window, () => _server.Woken.Count == 1);
-
-        var added = Assert.Single(_server.AddedCards);
-        Assert.Equal(("AW-12", true), (added.Title, added.TitleMayNameIssue));
-        Assert.Empty(_server.DetailSaves);
-        Assert.Equal(("crd_1", "AW-12\nplease look"), (_server.Woken[0].Card, _server.Woken[0].Text));
-    });
-
-    [Fact]
-    public Task A_failed_start_keeps_the_card_and_the_next_Start_sends_the_message() => OnBoard(async (window, hub) =>
-    {
-        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-017", ErrorKind.Conflict, "no repo"));
-        _ = Draft(window, hub, Message);
-        AddAndStart(window);
-        await Until(window, () => _server.Woken.Count == 1 && hub.SelectedCard is { CanStart: true });
-        var card = hub.SelectedCard!;
-
-        _server.Wake = static body => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started", "claude-code/snd-2"));
-        await card.Start(Token);
-        await card.Start(Token);
-
-        Assert.Equal([Sent, Sent, string.Empty], _server.Woken.Select(static w => w.Text), StringComparer.Ordinal);
-    });
-
-    [Fact]
-    public Task A_message_over_the_wake_limit_points_the_agent_at_the_notes() => OnBoard(async (window, hub) =>
-    {
-        var rest = new string('x', 5_000);
+        var rest = "a\tb " + new string('x', 5_000);
         _ = Draft(window, hub, "Fix the gate\n" + rest);
 
         AddAndStart(window);
         await Until(window, () => _server.Woken.Count == 1);
 
         Assert.Equal(rest, _server.DetailSaves[0].Notes);
-        Assert.Equal("Do what the notes of this card say.", _server.Woken[0].Text);
+        Assert.Equal(string.Empty, _server.Woken[0].Text);
     });
 
-    [Fact]
-    public Task A_card_that_has_notes_keeps_a_message_too_long_to_send_in_the_box() => OnBoard(async (window, hub) =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_pasted_key_puts_its_lines_under_the_notes_the_card_has(bool start) => OnBoard(async (window, hub) =>
     {
         _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
         var column = hub.Columns.First(static c => c.Cards.Count > 0);
-        var text = "AW-12\n" + new string('x', 5_000);
+        _ = Draft(window, hub, "AW-12\nplease look", column);
+
+        if (start)
+        {
+            AddAndStart(window);
+        }
+        else
+        {
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        }
+
+        await Until(window, () => !column.IsAddingCard && _server.Woken.Count == (start ? 1 : 0));
+
+        var added = Assert.Single(_server.AddedCards);
+        Assert.Equal(("AW-12", true), (added.Title, added.TitleMayNameIssue));
+        Assert.Equal("mine\n\nplease look", Assert.Single(_server.DetailSaves).Notes);
+    });
+
+    [Fact]
+    public Task Lines_that_do_not_fit_under_the_notes_write_nothing_and_stay() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: new string('m', 7_000));
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        var text = "AW-12\n" + new string('x', 2_000);
         var box = Draft(window, hub, text, column);
 
         AddAndStart(window);
-        await Until(window, () => hub.FailedText.Length > 0);
+        await Until(window, () => Line(window).Length > 0);
 
-        Assert.Empty(_server.Woken);
         Assert.Empty(_server.DetailSaves);
+        Assert.Empty(_server.Woken);
         Assert.Equal((true, text), (column.IsAddingCard, box.Text));
-        Assert.Equal("That card has notes already, and the message is too long to send. Nothing was started.", hub.FailedText);
-    });
-
-    [Fact]
-    public Task A_card_that_has_notes_keeps_the_lines_that_Enter_would_drop() => OnBoard(async (window, hub) =>
-    {
-        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
-        var column = hub.Columns.First(static c => c.Cards.Count > 0);
-        var box = Draft(window, hub, "AW-12\nplease look", column);
-
-        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        await Until(window, () => hub.FailedText.Length > 0);
-
-        Assert.Equal((true, "AW-12\nplease look"), (column.IsAddingCard, box.Text));
-        Assert.Contains("has notes already", hub.FailedText, StringComparison.Ordinal);
+        Assert.Contains("over 8,000", Line(window), StringComparison.Ordinal);
     });
 
     [Fact]
@@ -161,37 +141,63 @@ public sealed class BoardAddCardTests
     {
         _server.DetailsError = new Error("SND-BOARD-001", ErrorKind.Conflict, "busy");
         var column = hub.Columns[0];
-        var text = "Fix the gate\n" + new string('x', 5_000);
-        var box = Draft(window, hub, text);
+        var box = Draft(window, hub, Message);
 
         AddAndStart(window);
-        await Until(window, () => hub.FailedText.Length > 0);
+        await Until(window, () => Line(window).Length > 0);
+        await hub.Refresh(_url, Token);
+        Settle(window);
 
         Assert.Empty(_server.Woken);
-        Assert.Equal((true, text), (column.IsAddingCard, box.Text));
-        Assert.StartsWith("Couldn't add the notes.", hub.FailedText, StringComparison.Ordinal);
-        Assert.EndsWith("Nothing was started.", hub.FailedText, StringComparison.Ordinal);
+        Assert.Equal((true, Message), (column.IsAddingCard, box.Text));
+        Assert.StartsWith("Couldn't add the notes.", Line(window), StringComparison.Ordinal);
+        Assert.EndsWith("Nothing was started.", Line(window), StringComparison.Ordinal);
 
         _server.DetailsError = null;
         AddAndStart(window);
         await Until(window, () => _server.Woken.Count == 1);
 
         _ = Assert.Single(_server.AddedCards);
-        Assert.Equal("Do what the notes of this card say.", _server.Woken[0].Text);
-        Assert.False(column.IsAddingCard);
+        Assert.Equal((false, string.Empty), (column.IsAddingCard, Line(window)));
     });
 
     [Fact]
-    public Task Notes_that_are_not_saved_still_send_a_short_message_whole() => OnBoard(async (window, hub) =>
+    public Task A_newer_board_read_in_flight_does_not_lose_the_start() => OnBoard(async (window, hub) =>
     {
-        _server.DetailsError = new Error("SND-BOARD-001", ErrorKind.Conflict, "busy");
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        _server.HoldBoardCall("list", first.Task);
+        var listed = Lists();
         _ = Draft(window, hub, Message);
-
         AddAndStart(window);
-        await Until(window, () => _server.Woken.Count == 1);
+        await Until(window, () => Lists() > listed);
+        _server.HoldBoardCall("list", second.Task);
+        var newer = hub.Refresh(_url, Token);
 
-        Assert.Equal(Sent, _server.Woken[0].Text);
+        first.SetResult();
+        await Until(window, () => _server.Woken.Count == 1);
+        second.SetResult();
+        await newer;
+
+        int Lists() => _server.BoardCallLog.Count(static c => string.Equals(c, "list", StringComparison.Ordinal));
     });
+
+    [Fact]
+    public Task A_card_whose_agent_runs_gets_the_lines_and_no_start() => OnBoard(
+        async (window, hub) =>
+        {
+            _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2);
+            var column = hub.Columns.First(static c => c.Cards.Count > 0);
+            _ = Draft(window, hub, "AW-12\nplease look", column);
+
+            AddAndStart(window);
+            await Until(window, () => Line(window).Length > 0);
+
+            Assert.Equal("please look", Assert.Single(_server.DetailSaves).Notes);
+            Assert.Empty(_server.Woken);
+            Assert.Equal("That card's agent is running, so nothing was started.", Line(window));
+        },
+        BoardSamples.Card("crd_1", "To Do", "Plan the route", sessions: 1));
 
     [Fact]
     public Task A_long_first_line_is_cut_at_a_word_and_stays_whole_in_the_notes() => OnBoard(async (window, hub) =>
@@ -219,7 +225,7 @@ public sealed class BoardAddCardTests
 
         Assert.Empty(_server.AddedCards);
         Assert.Equal(text, box.Text);
-        Assert.Contains("8,000", hub.FailedText, StringComparison.Ordinal);
+        Assert.Contains("8,000", Line(window), StringComparison.Ordinal);
         return Task.CompletedTask;
     });
 
@@ -235,14 +241,18 @@ public sealed class BoardAddCardTests
         return box;
     }
 
+    // what the column says under its add box
+    private static string Line(Window window) =>
+        string.Concat(window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && string.Equals(t.Name, "BoardAddCardProblem", StringComparison.Ordinal)).Select(static t => t.Text));
+
     private static void AddAndStart(Window window) =>
         window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Add and start", StringComparison.Ordinal))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body) =>
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, BoardCardView? card = null) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardAddCardTests).Assembly).Dispatch(async () =>
         {
-            _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Plan the route")], [], leftBehind: 0, BoardSamples.Github));
+            _server.SeedBoards(BoardSamples.Board([card ?? BoardSamples.Card("crd_1", "To Do", "Plan the route")], [], leftBehind: 0, BoardSamples.Github));
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
             await hub.Refresh(_url, Token);
             var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1400, Height = 800 };

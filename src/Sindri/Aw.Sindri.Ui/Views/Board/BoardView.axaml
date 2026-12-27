@@ -523,6 +523,8 @@
                         <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
                                 AutomationProperties.Name="{Binding AddAndStartText}" />
                       </StackPanel>
+                      <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 TextWrapping="Wrap" Margin="8,6,8,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                   </ScrollViewer>
                 </Grid>

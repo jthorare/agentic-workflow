@@ -165,9 +165,6 @@ internal static partial class Labels
     /// <summary>Why a long message adds no card.</summary>
     internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
 
-    /// <summary>What the agent is sent when the message is too long to send.</summary>
-    internal const string BoardReadTheNotes = "Do what the notes of this card say.";
-
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";
 
@@ -280,9 +277,9 @@ internal static partial class Labels
 
     internal const string BoardNothingStarted = "Nothing was started.";
 
-    internal const string BoardCardHasNotes = "That card has notes already, so the message wasn't saved. Press \"Add and start\" to send it.";
+    internal const string BoardNotesFull = "With this text the card's notes would be over 8,000 characters. Nothing was written.";
 
-    internal const string BoardCardHasNotesTooLong = "That card has notes already, and the message is too long to send. " + BoardNothingStarted;
+    internal const string BoardAgentRuns = "That card's agent is running, so nothing was started.";
 
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);

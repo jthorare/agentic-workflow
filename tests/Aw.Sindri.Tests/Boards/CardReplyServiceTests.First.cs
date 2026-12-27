@@ -55,6 +55,21 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Terminal.Sent);
     }
 
+    // the add box sends no text with a Start: a pasted message reaches the agent through the card, tabs and all (issue 6774)
+    [Fact]
+    public async Task A_start_with_no_text_puts_notes_that_hold_a_tab_into_the_first_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w, notes: "name\tcount\ngate\t2");
+
+        var told = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("started", told.Value.Outcome);
+        Assert.Contains("name\tcount\ngate\t2", Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_second_press_answers_with_the_starting_agent_and_makes_no_second_work_item()
     {
