@@ -16,13 +16,19 @@ internal sealed class WakeRights(ICallerContextAccessor callers, ICardLiveAgent 
             return SindriErrors.AuthRefused.With("a wake needs a caller");
         }
 
+        // why: a column's line is built by Sindri and typed with nothing in front (issue 6782), so no request from outside names it
+        if (string.Equals(request.Source, "column", StringComparison.Ordinal))
+        {
+            return SindriErrors.WakeOwnerOnly.With("Only Sindri itself sends a column's skill; nothing was sent (fix: send 'source' mate)");
+        }
+
         // why: an event's key is taken by the first wake that names it, so only Sindri's own services speak for an event or a workflow
         if (caller.Class != CallerClass.Service && (WakeAsk.IsServiceWord(request.Source) || request.EventKey is not null))
         {
             return SindriErrors.WakeOwnerOnly.With("Only a workflow of Sindri sends 'source' pr-event or workflow, or an 'eventKey'; nothing was sent (fix: send 'source' mate and no eventKey)");
         }
 
-        var person = WakeSpeaker.IsPerson(caller);
+        var person = OwnerCaller.IsPerson(caller);
         return !person && (WakeSpeaker.IsPersonWord(request.Source) || PersonOnly(request))
             ? SindriErrors.WakeOwnerOnly.With("Only the owner or the paired phone may send 'source' owner or phone, 'when' now or interrupt, or another provider, model or effort; nothing was sent (fix: send 'source' mate and leave the others out)")
             : new WakeSpeaker(caller, person);

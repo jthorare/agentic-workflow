@@ -20,4 +20,9 @@ public sealed record BoardBindingSettled(
     string Reason,
     string? Column = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowRunId? Run = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBindingId? Binding = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBindingId? Binding = null)
+{
+    /// <summary>Why a column's skill was not sent, in the words the card shows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Detail { get; init; }
+}

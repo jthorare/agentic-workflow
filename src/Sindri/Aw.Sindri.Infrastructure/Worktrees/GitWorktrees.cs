@@ -13,7 +13,9 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+/// <param name="trust">The agent CLI's trust list, which a removed worktree leaves; null leaves it alone.</param>
+/// <param name="git">The git executable that runs the 'worktree add' (a path or a name on PATH).</param>
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git = "git") : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -40,25 +42,42 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
             return SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {request.RepoRoot}: {Reason(pruned)}");
         }
 
+        var (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);
+        if (WorktreeAdd.PruneBroke(failure))
+        {
+            (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);   // planned again: the failed add has made its branch by then
+        }
+
+        if (answer is not null)
+        {
+            return answer;
+        }
+
+        // A retry racing its predecessor: look again, and answer what is there now (the checkout, or why it can't be) before calling it a git failure.
+        var again = await Plan(request, cancellationToken).ConfigureAwait(false);
+        return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {failure}");
+    }
+
+    /// <summary>One look at the repo and, when nothing answers the request yet, one 'git worktree add': the answer, or why the add failed (empty with an answer).</summary>
+    private async Task<(Result<WorktreeCheckout>? Answer, string Failure)> PlanAndAdd(WorktreeRequest request, CancellationToken cancellationToken)
+    {
         var plan = await Plan(request, cancellationToken).ConfigureAwait(false);
         if (plan.Answer is { } answer)
         {
-            return answer;
+            return (answer, string.Empty);
         }
 
         string[] add = plan.BranchExists
             ? ["worktree", "add", "--quiet", request.Path, request.Branch]
             : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
-        var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
-        if (made.Exit == 0)
+        var made = await GitProcess.RunUnbounded(git, request.RepoRoot, add, cancellationToken).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
+        if (made.Exit != 0)
         {
-            _repos[Normal(request.Path)] = request.RepoRoot;
-            return new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch);
+            return (null, Reason(made));
         }
 
-        // A retry racing its predecessor: look again, and answer what is there now (the checkout, or why it can't be) before calling it a git failure.
-        var again = await Plan(request, cancellationToken).ConfigureAwait(false);
-        return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {Reason(made)}");
+        _repos[Normal(request.Path)] = request.RepoRoot;
+        return (new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch), string.Empty);
     }
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
@@ -70,6 +71,22 @@ public sealed class RunServiceTests
         var ran = runtime.H.Events.Payload<ServiceRan>(Assert.Single(runtime.Of(EventTypes.ServiceRan))).Value;
         Expect.Equal((ServiceOutcome.Failed, code), (ran.Outcome, ran.Code));
         Expect.Equal(ServiceOutcome.Failed, runtime.Get<ServiceRunGuard>().LastOutcome(_tidy));
+    }
+
+    [Fact]
+    public async Task A_run_by_hand_that_meets_a_view_rebuild_says_so_and_is_not_recorded_as_a_failure_of_the_service()
+    {
+        Result<ScheduledResult> rebuilding = SindriErrors.ViewsRebuilding.With("views are rebuilding; the card wasn't checked, retry in a moment");
+        await using var runtime = await RunServiceRuntime.Open(new ScriptedService(rebuilding));
+
+        _ = await runtime.Start(A.RunServiceRequest().ForService(_tidy).Build(), Human());
+        await runtime.Quiesce();
+
+        var finished = runtime.H.Events.Payload<JobFinished>(Assert.Single(runtime.Of(EventTypes.JobFinished))).Value;
+        Expect.Equal((JobOutcome.Failed, SindriErrors.ViewsRebuilding.Code), (finished.Outcome, finished.Code));
+        Assert.Contains("retry in a moment", finished.Summary, StringComparison.Ordinal);
+        Assert.Empty(runtime.Of(EventTypes.ServiceRan));
+        Assert.Null(runtime.Get<ServiceRunGuard>().LastOutcome(_tidy));
     }
 
     [Theory]

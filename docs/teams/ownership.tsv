@@ -542,7 +542,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6346	linux	2	S	-	a run on a card with a PR silently does nothing	-
 6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
 6351	work	2	S	-	a card with a question offers Advance as main button	-
-6354	linux	2	S	-	worktree create can take over a running step's worktree	-
+6354	linux	2	S	linux/fix-6140-sweep-ignored	worktree create can take over a running step's worktree	-
 6382	linux	2	S	-	a claude-code: session link never matches the running agent	-
 6383	linux	2	S	-	card reply hides why a hand-started agent cannot be reached	-
 6384	linux	3	S	-	card link accepts a session that does not exist	-
@@ -591,3 +591,6 @@ issue	team	wave	size	in_flight	why	blocks_use
 6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
 6527	linux	1	S	-	Jump to it fails without Rex, and its words name only Rex	-
 6500	linux	2	S	-	test host can answer 503 right after it starts	-
+6786	linux	1	S	-	a port test fails when the computer hands out one port twice	-
+6787	linux	1	S	-	a phone click test fails on a slow machine	-
+6799	linux	1	S	-	a phone swipe test fails on a slow machine	-

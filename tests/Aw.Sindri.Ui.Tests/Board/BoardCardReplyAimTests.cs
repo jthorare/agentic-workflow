@@ -190,7 +190,7 @@ public sealed class BoardCardReplyAimTests
         var hub = await Typed("agent-1");
         _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"], FreeText: true));
         await hub.LoadReplies(Token);
-        _server.ReplyError = new Error("SND-INPUT-001", ErrorKind.Invalid, "The run no longer takes this answer.");
+        _server.ReplyError = new Error("SND-CLI-003", ErrorKind.Invalid, "The run no longer takes this answer.");
 
         await hub.ChooseReply(hub.ReplyChoices[0], Token);
 

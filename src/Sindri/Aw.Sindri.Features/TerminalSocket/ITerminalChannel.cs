@@ -3,6 +3,12 @@ namespace Aw.Sindri.Features.TerminalSocket;
 /// <summary>The WebSocket under <see cref="TerminalSocketSession"/>: text messages in and out, and a close (agents spec §15.8). The endpoint wraps the real socket; tests use a fake.</summary>
 internal interface ITerminalChannel
 {
+    /// <summary>Gets a token that ends when this caller may type no more: its access was withdrawn, or Serve is stopping.</summary>
+    public CancellationToken Cut { get; }
+
+    /// <summary>Gets whether the peer ended the socket itself: it closed first, or its connection was lost.</summary>
+    public bool PeerEnded { get; }
+
     /// <summary>Waits for the next text message.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The message, or null when the peer closed.</returns>

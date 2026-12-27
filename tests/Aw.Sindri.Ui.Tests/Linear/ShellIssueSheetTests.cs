@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -13,13 +15,14 @@ public sealed class ShellIssueSheetTests
 {
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
+    private readonly FakeTimeProvider _clock = new(A.Noon);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private async Task<ShellViewModel> Shell()
     {
         _records.Write(A.Record());
-        var shell = new ShellViewModel(_records, _server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
         _ = shell.Run(Token);
         await ShellWait.Until(shell, () => shell.State == ShellState.Normal, Token);
@@ -112,4 +115,58 @@ public sealed class ShellIssueSheetTests
 
         await ShellWait.Until(shell, () => shell.IssueSheet.Title == "Retry budget, per hour", Token);
     }, Token);
+
+    [Fact]
+    public Task Reopening_the_issue_sheet_after_Sindri_restarts_on_a_new_port_refreshes_against_the_new_port() => UiThread.Run(async () =>
+    {
+        _server.LinearIssueAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-VIEW-001", "views stalled at event 100");
+        var shell = await Shell();
+        shell.Navigate(Link("linear/ENG-12"));
+        await UntilIssue(shell, () => shell.IssueSheet.Phase == FramePhase.Refused);
+        shell.CloseSheet();
+
+        var restarted = new Uri("http://127.0.0.1:7493/");
+        _server.Pong = new(5151, 8);
+        _server.Current = A.Status(pid: 5151, epoch: 8);
+        _records.Write(A.Record(pid: 5151, epoch: 8, port: 7493));
+        _server.Drop();
+        _clock.Advance(HealthViewModel.RetryEvery);
+        await ShellWait.Until(shell, () => shell.Health.ApiUrl() == restarted, Token);
+
+        _server.LinearIssueAnswer = RouteAnswer.Api("linear-issue", "full");
+        shell.ReopenSheet();
+        await UntilIssue(shell, () => shell.IssueSheet.Phase == FramePhase.Shown);
+
+        Assert.Equal(restarted, _server.LinearIssueUrls[^1]);
+    }, Token);
+
+    private static async Task UntilIssue(ShellViewModel shell, Func<bool> ready)
+    {
+        if (ready())
+        {
+            return;
+        }
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void check(object? sender, PropertyChangedEventArgs e)
+        {
+            if (ready())
+            {
+                _ = done.TrySetResult();
+            }
+        }
+
+        shell.IssueSheet.PropertyChanged += check;
+        try
+        {
+            if (!ready())
+            {
+                await done.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
+            }
+        }
+        finally
+        {
+            shell.IssueSheet.PropertyChanged -= check;
+        }
+    }
 }

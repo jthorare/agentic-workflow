@@ -56,9 +56,17 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICardWak
     private async ValueTask<Result<ReplyToCardResponse>> ReleaseWake(BoardCardId card, BoardReplyId reply, string request, CallerContext caller, CancellationToken cancellationToken)
     {
         var none = SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
-        if (caller.Class != CallerClass.Human || caller.IsMate)
+        if (!OwnerCaller.IsPerson(caller))
         {
-            return none;
+            var wake = await wakes.Find(request, cancellationToken).ConfigureAwait(false);
+            if (wake.IsError)
+            {
+                return wake.Error;
+            }
+
+            return wake.Value?.Card == card
+                ? SindriErrors.WakeOwnerOnly.With("Only the owner or the paired phone releases this message, and has to look at the conversation first; nothing changed")
+                : none;
         }
 
         var released = await wakes.Release(card, request, cancellationToken).ConfigureAwait(false);

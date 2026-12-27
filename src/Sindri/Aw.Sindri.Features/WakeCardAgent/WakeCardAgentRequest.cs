@@ -16,6 +16,7 @@ namespace Aw.Sindri.Features.WakeCardAgent;
 /// <param name="Effort">Another effort (from L24).</param>
 /// <param name="When">'turnEnd' (when left out), 'now' or 'interrupt'.</param>
 /// <param name="Attachments">Files kept with POST /sindri/attachments (from L46).</param>
+/// <param name="Repo">For a card that never had an agent and names no repo (nor does its board): the repo of its first agent.</param>
 public sealed record WakeCardAgentRequest(
     [property: JsonPropertyName("requestId")] string Request,
     string Source,
@@ -28,4 +29,5 @@ public sealed record WakeCardAgentRequest(
     string? Model = null,
     string? Effort = null,
     string? When = null,
-    IReadOnlyList<string>? Attachments = null) : ICommand<WakeCardAgentResponse>;
+    IReadOnlyList<string>? Attachments = null,
+    string? Repo = null) : ICommand<WakeCardAgentResponse>;

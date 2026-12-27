@@ -81,6 +81,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflow.Code;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -142,6 +143,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
+            .AddSingleton<IBranchTips>(static _ => new GitBranchTips(new ProcessToolRunner()))   // 'open_draft_pr' (issue 6266) reads the branch it pushes
             .AddSingleton<IRepoOrigins>(static sp => new GitRepoOrigins(new ProcessToolRunner(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
@@ -149,7 +151,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     private static IServiceCollection AddRecipeAdapters(this IServiceCollection services, Func<string, string?> environment) => services
             .AddSingleton(CreateSecretPointers(environment))
             .AddSingleton<ITrackedFiles, GitTrackedFiles>().AddSingleton<IWorktreeChanges, GitWorktreeChanges>()   // the latter is the collision radar's diff and status read (#5511 PR 4)
-            .AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
+            .AddSingleton<Core.Attachments.IAgentScreen, Attachments.AgentScreen>()
+            .AddSingleton<Core.Attachments.IAttachmentStore>(static sp => new Attachments.FileAttachmentStore(sp.GetRequiredService<ISindriHome>().Path)).AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
             .AddSingleton<IWorktreeRegistry>(static sp => new ForgettingWorktreeRegistry(new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")), sp.GetRequiredService<IWorktreeStates>()))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
             .AddSingleton<ILinearTriageStore>(static sp => new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))   // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))   // issue 5042: folder sizes measured in the background, in memory
@@ -215,7 +218,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
-            .AddSingleton<IOsNotifier>(static _ => OperatingSystem.IsLinux() ? new NotifySendNotifier() : new OsascriptNotifier())   // engine P6 unit (c): the only OS notifiers (README X5, X50)
+            .AddSingleton<IOsNotifier>(static sp => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier(OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))

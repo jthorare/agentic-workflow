@@ -1,10 +1,12 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.Views;
 
@@ -19,16 +21,42 @@ public sealed class LauncherDoctorChecksTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private readonly FakeSessionHost _host = new();
     private ILaunchViews? _launches;
 
-    private async Task<string> Line()
+    private async Task<string> Line() => (await Rows()).Single(static r => string.Equals(r.Name, "launcher", StringComparison.Ordinal)).Detail;
+
+    private async Task<IReadOnlyList<DoctorCheck>> Rows()
     {
         var report = new LaunchShowReport("Print", "detected", "/home/demo/launcher.json", [], []);
         var setup = new ScriptedLaunchSetup(Results.Success(new LaunchInitReport("print", "detected", Path: null, Json: "{}")), Results.Success(report));
         var reader = new LaunchTargetsReader(_v.Slice.Store, _v.Slice.Events, _v.Slice.Profiles, _spend, _v.Progress);
-        var checks = new LauncherDoctorChecks(setup, _launches ?? new LaunchViews(_v.Views), reader, _v.Slice.Clock);
-        var rows = await checks.Run(Token);
-        return rows.Single(static r => string.Equals(r.Name, "launcher", StringComparison.Ordinal)).Detail;
+        var checks = new LauncherDoctorChecks(setup, _launches ?? new LaunchViews(_v.Views), reader, _host, _v.Slice.Clock);
+        return await checks.Run(Token);
+    }
+
+    [Theory]
+    [InlineData(TmuxProblem.NotInstalled, null, CheckState.Fail)]
+    [InlineData(TmuxProblem.TooOld, "3.0", CheckState.Fail)]
+    [InlineData(TmuxProblem.Broken, null, CheckState.Fail)]
+    [InlineData(TmuxProblem.NoAnswer, null, CheckState.Warn)]   // why: the next start may work
+    public async Task A_tmux_that_cannot_run_an_agent_has_a_row_in_the_cards_words(string problem, string? version, CheckState state)
+    {
+        _ = await _v.Slice.HoldLease();
+        _host.Probed = new HostFacts(HostKind.Tmux, Present: false, version, problem);
+        var words = TmuxProblem.Of(problem, OperatingSystem.IsMacOS());
+
+        var row = (await Rows()).Single(static r => string.Equals(r.Name, "launcher:tmux", StringComparison.Ordinal));
+
+        Assert.Equal((state, words.What + (version is null ? string.Empty : " Found: 3.0."), words.Fix ?? "sindri doctor"), (row.State, row.Detail, row.Fix));
+    }
+
+    [Fact]
+    public async Task A_tmux_that_works_has_no_row()
+    {
+        _ = await _v.Slice.HoldLease();
+
+        Assert.DoesNotContain(await Rows(), static r => string.Equals(r.Name, "launcher:tmux", StringComparison.Ordinal));
     }
 
     [Fact]

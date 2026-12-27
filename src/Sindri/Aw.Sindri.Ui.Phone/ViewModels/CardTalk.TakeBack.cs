@@ -22,7 +22,7 @@ internal sealed partial class CardTalk
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry || !IsSafe(entry))
+        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
         {
             return;
         }
@@ -111,7 +111,7 @@ internal sealed partial class CardTalk
         }
         else if (entry is { Text.Length: > 0 })
         {
-            Offer(entry, entry.Text);
+            Offer(entry.Text);
             _unsaid[id] = CardReplyLine.Clean(entry.Text);
         }
 
@@ -169,11 +169,12 @@ internal sealed partial class CardTalk
         Forget(id);
         if (own is not null)
         {
+            // why: Sindri stores a text redacted, so its copy stands in only for a text this phone doesn't have
             GiveBack(own, id);
         }
         else
         {
-            Offer(entry, whole is { Length: > 0 } ? whole : entry.Text);
+            Offer(whole is { Length: > 0 } ? whole : entry.Text);
         }
 
         Note = CardLabels.TookBack;

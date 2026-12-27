@@ -16,6 +16,7 @@ internal sealed partial class TerminalViewViewModel
     private DateTimeOffset? _retryAt;
     private int _attempt;
     private bool _refused;
+    private TerminalSide? _sideBeforeGone;
     private DateTimeOffset? _cantTellSince;   // the first 4017 since the terminal was last anything else
     private string NotReached { get; set; } = string.Empty;
     private static readonly TimeSpan _stuckAfter = TimeSpan.FromMinutes(1);
@@ -30,6 +31,9 @@ internal sealed partial class TerminalViewViewModel
     public TimeSpan? RetryIn => _retryAt is { } at && State is TerminalState.Reconnecting or TerminalState.CantReachSindri
         ? TimeSpan.FromTicks(Math.Max(0, (at - Clock.GetUtcNow()).Ticks))
         : null;
+
+    /// <summary>True from a lost connection until the next `ready`: a socket that opens then is a redial.</summary>
+    public bool WasLost => _lostAt is not null;
 
     public bool ShowRetryNow => State == TerminalState.CantReachSindri;
 
@@ -46,6 +50,16 @@ internal sealed partial class TerminalViewViewModel
         Refresh();
     }
 
+    /// <summary>The socket was let go while the pane is off screen: keys wait for the next one instead of going nowhere.</summary>
+    public void SocketReleased()
+    {
+        if (State is TerminalState.Attached or TerminalState.Starting)
+        {
+            State = TerminalState.Connecting;
+            Refresh();
+        }
+    }
+
     /// <summary>The `ready` message arrived.</summary>
     /// <returns>The keys that waited for it and are still fresh, in order.</returns>
     public IReadOnlyList<string> Ready()
@@ -59,6 +73,8 @@ internal sealed partial class TerminalViewViewModel
 
         _queued.Clear();
         _refused = false;
+        // why: a session that was not there yet is here after all, so the keys go where they went before it said gone
+        (Side, _sideBeforeGone) = (_sideBeforeGone ?? Side, null);
         (_lostAt, _retryAt, _attempt, _cantTellSince) = (null, null, 0, null);
         ActNote = string.Empty;
         State = Target is { IsStarting: true } && !_agentReported ? TerminalState.Starting : TerminalState.Attached;
@@ -119,6 +135,7 @@ internal sealed partial class TerminalViewViewModel
                 Refresh();
                 break;
             case 4016:
+                _sideBeforeGone ??= Side;
                 (State, Side, _retryAt) = (TerminalState.Gone, TerminalSide.List, null);
                 IsDimmed = true;
                 Refresh();
@@ -151,6 +168,7 @@ internal sealed partial class TerminalViewViewModel
     /// <returns>Sent now, queued until `ready`, or dropped.</returns>
     public TerminalKeyFate SendKey(string key)
     {
+        ForgetAttachLine();
         switch (State)
         {
             case TerminalState.Attached or TerminalState.Starting:
@@ -182,7 +200,7 @@ internal sealed partial class TerminalViewViewModel
             FlashCount++;
         }
 
-        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
+        if (_retryAt is { } due && due <= now && State is TerminalState.Starting or TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
         {
             _attempt++;
             var stuck = IsStuck;
@@ -196,6 +214,15 @@ internal sealed partial class TerminalViewViewModel
             State = LostState(now) == TerminalState.CantReachSindri ? TerminalState.CantReachSindri : State;
         }
 
+        Refresh();
+    }
+
+    /// <summary>The session a start named is not there yet: it shows as starting, and with <paramref name="again"/> a new socket is asked after the next retry delay.</summary>
+    /// <param name="again">Whether to dial again.</param>
+    internal void NotThereYet(bool again)
+    {
+        _retryAt = again ? Clock.GetUtcNow() + _retryDelays[Math.Min(_attempt, _retryDelays.Length - 1)] : null;
+        (State, IsDimmed) = (TerminalState.Starting, false);
         Refresh();
     }
 

@@ -48,6 +48,7 @@ internal sealed partial class NeedsYouViewModel
                 ? null
                 : new PhoneCommand(() => !card!.Draft.CanSend ? Task.CompletedTask : answer(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply))),
         };
+        card.Draft.Turned = () => Panes.Update();   // why: beside the list its row says so too
         return card;
     }
 

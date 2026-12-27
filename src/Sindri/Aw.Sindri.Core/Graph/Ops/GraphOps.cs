@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel;
@@ -8,6 +9,20 @@ namespace Aw.Sindri.Core.Graph.Ops;
 /// <summary>Applies a batch of <see cref="GraphOp"/>s to a workflow graph.</summary>
 public static class GraphOps
 {
+    // why: a table, not a switch: a switch with one arm per op is over the complexity limit
+    private static readonly FrozenDictionary<Type, string> _kinds = new Dictionary<Type, string>
+    {
+        [typeof(AddNodeOp)] = "add_node",
+        [typeof(SetConfigOp)] = "set_config",
+        [typeof(RemoveNodeOp)] = "remove_node",
+        [typeof(ConnectOp)] = "connect",
+        [typeof(DisconnectOp)] = "disconnect",
+        [typeof(RenameOp)] = "rename",
+        [typeof(SetMetaOp)] = "set_meta",
+        [typeof(ReplaceNodeOp)] = "replace_node",
+        [typeof(SetEffectOp)] = "set_effect",
+    }.ToFrozenDictionary();
+
     /// <summary>
     /// Applies <paramref name="ops"/> in order to a copy of <paramref name="spec"/>: all of them or none. A <paramref name="baseRevision"/> that is not
     /// <paramref name="currentRevision"/> is SND-GRAPH-007 naming the current revision; an op that can't apply is SND-GRAPH-012 naming the op's number;
@@ -87,16 +102,5 @@ public static class GraphOps
     // why: GraphFinding holds its nodes in a list, so record equality compares the list by reference
     private static string Key(GraphFinding f) => $"{f.Code}|{string.Join(',', f.Nodes)}|{f.Field}|{f.Message}";
 
-    private static string Kind(GraphOp op) => op switch
-    {
-        AddNodeOp => "add_node",
-        SetConfigOp => "set_config",
-        RemoveNodeOp => "remove_node",
-        ConnectOp => "connect",
-        DisconnectOp => "disconnect",
-        RenameOp => "rename",
-        SetMetaOp => "set_meta",
-        ReplaceNodeOp => "replace_node",
-        _ => "unknown",
-    };
+    private static string Kind(GraphOp op) => _kinds.GetValueOrDefault(op.GetType(), "unknown");
 }

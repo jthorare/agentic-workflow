@@ -1,0 +1,119 @@
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Workflows;
+
+namespace Aw.Sindri.Ui.ViewModels.Reviews;
+
+/// <summary>
+/// The review of the pull request on screen (issue 6742): "Review this change" runs the 'pr-review' workflow, which posts nothing; its findings are drawn
+/// under their lines, and those the diff can't place are listed above it.
+/// </summary>
+internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiffViewModel diff, TimeProvider clock) : ObservableObject, IDisposable
+{
+    private Uri? _url;
+    private string _pull = string.Empty;
+    private string _head = string.Empty;
+    private CancellationTokenSource? _work;
+    private ReviewRunResult? _result;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
+    /// <summary>"Review this change".</summary>
+    public string ButtonText => Labels.ReviewThisChange;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>Running, failed with why, or the verdict; empty before any run.</summary>
+    public string Status { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>What a press does beyond showing findings: its cost, and that it turns the workflow on when it does.</summary>
+    public string Notice { get; private set => Set(ref field, value); } = Labels.ReviewCost;
+
+    /// <summary>The findings the diff has no line for.</summary>
+    public IReadOnlyList<ReviewFindingViewModel> Above { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>False while a review is read or runs.</summary>
+    public bool CanReview { get; private set => Set(ref field, value); } = true;
+
+    /// <summary>What is on screen is about to change: the view keeps the reader's place.</summary>
+    internal event EventHandler? Drawing;
+
+    /// <summary>The read or the run under way, or the last one.</summary>
+    internal Task Work { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The page shows this pull request at this head: its newest review is read and shown. A newer read of the same head shows what is known.</summary>
+    internal void Bind(Uri url, string pull, string head)
+    {
+        var same = string.Equals(pull, _pull, StringComparison.Ordinal) && string.Equals(head, _head, StringComparison.Ordinal);
+        (_url, _pull, _head) = (url, pull, head);
+        if (same && _result is not null)
+        {
+            Draw(_result);
+            return;
+        }
+
+        if (same && !CanReview)
+        {
+            return;   // a read or a run is under way for this head: a newer page read must not end it
+        }
+
+        if (!same)
+        {
+            Forget();
+        }
+
+        Work = Run(ReadNewest, CancellationToken.None);
+    }
+
+    /// <summary>"Review this change": one press starts one run, and a press while one runs does nothing.</summary>
+    internal Task Review(CancellationToken cancellationToken) =>
+        CanReview && _url is not null ? Work = Run(StartOne, cancellationToken) : Work;
+
+    /// <inheritdoc />
+    public void Dispose() => Stop();
+
+    /// <summary>Leaves a run unwatched; it goes on in Sindri.</summary>
+    internal void Stop()
+    {
+        _work?.Cancel();
+        _work?.Dispose();
+        _work = null;
+        CanReview = true;
+    }
+
+    /// <summary>No pull request is on screen.</summary>
+    internal void Clear()
+    {
+        Stop();
+        (_url, _pull, _head, Notice) = (null, string.Empty, string.Empty, Labels.ReviewCost);
+        Forget();
+    }
+
+    private void Forget() => (_result, Status, Above) = (null, string.Empty, []);
+
+    private void Draw(ReviewRunResult result)
+    {
+        var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
+        Drawing?.Invoke(this, EventArgs.Empty);
+        var unplaced = diff.ShowFindings(current ? result.Findings : []);
+        Above = current ? unplaced : result.Findings;
+        Status = result.Words(current);
+    }
+
+    private void Apply(WorkflowRunView run)
+    {
+        if (IsGoing(run.Status))
+        {
+            Status = Labels.ReviewRunRunning;
+            return;
+        }
+
+        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ReviewRunResult.Read(run) is { } result)
+        {
+            _result = result;
+            Draw(result);
+            return;
+        }
+
+        Status = Labels.ReviewRunEnded(run.Status, run.Error);
+    }
+
+    private static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
+}

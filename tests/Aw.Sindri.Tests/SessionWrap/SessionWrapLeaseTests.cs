@@ -148,4 +148,25 @@ public sealed class SessionWrapLeaseTests : IDisposable
     {
         public override Task WriteLineAsync(string? value) => Task.FromException(new IOException("the terminal is gone"));
     }
+
+    [Fact]
+    public async Task An_agent_that_ended_with_no_Sindri_there_is_written_down_as_exited_while_its_wrap_waits()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start();
+        await Pass(TimeSpan.FromSeconds(1));
+        _children.Child!.Exit(0);
+
+        await Pass(TimeSpan.FromMinutes(1));
+        var waiting = !run.IsCompleted;
+        var written = File.Exists(EndFile) ? await File.ReadAllTextAsync(EndFile, TestContext.Current.CancellationToken) : null;
+        _calls.Refuse = null;
+        _calls.ServeUp = true;
+        var finishing = Pass(TimeSpan.FromSeconds(30));
+        _ = await Ended(run);
+        await finishing;
+
+        Expect.True(waiting);
+        Expect.Equal(LaunchEndFile.Exited, written);   // before the wait, so the next Sindri types no card message into this session
+    }
 }

@@ -47,7 +47,7 @@ public sealed class AgentsEndedColumnTests : FrameHost
         var live = window.GetVisualDescendants().OfType<SessionRow>().First(r => r.IsEffectivelyVisible);
         var ended = window.GetVisualDescendants().OfType<EndedSessionRow>().First(r => r.IsEffectivelyVisible);
         var liveTitle = Named<Button>(live, "SessionRowOpen");
-        var endedTitle = ended.GetVisualDescendants().OfType<TextBlock>().First(t => Grid.GetColumn(t) == 1 && t.IsEffectivelyVisible);
+        var endedTitle = Named<Grid>(ended, "EndedTitle");
 
         Assert.InRange(Math.Abs(X(liveTitle, window) - X(endedTitle, window)), 0, 1);
         if (wideLiveStatus)

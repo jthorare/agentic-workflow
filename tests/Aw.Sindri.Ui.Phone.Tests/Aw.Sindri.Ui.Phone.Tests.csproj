@@ -33,6 +33,7 @@
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/WallFixtures.cs" Link="Shared/WallFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneSeatFixtures.cs" Link="Shared/PhoneSeatFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StillClock.cs" Link="Shared/StillClock.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneQuestionFixtures.cs" Link="Shared/PhoneQuestionFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/YesOwner.cs" Link="Shared/YesOwner.cs" />

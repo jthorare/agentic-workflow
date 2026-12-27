@@ -16,13 +16,18 @@ internal sealed partial class BoardCardViewModel
     public bool HasServedStatus => _status is not null;
 
     /// <summary>The word of the card: in the sidebar and on top of the panel.</summary>
-    public string StatusWord => _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
+    public string StatusWord => SaysEnded ? Labels.BoardSessionEnded : _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
 
     /// <summary>The one line, with how long it has been so while something runs or waits.</summary>
     public string CardLine
     {
         get
         {
+            if (SaysEnded && _status is not null)
+            {
+                return Labels.BoardSessionEnded;
+            }
+
             if (_status is not { } served)
             {
                 return string.Empty;
@@ -66,9 +71,12 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The red border: the served tone; without one, a broken PR or a failed latest run, never for a done card or while a run waits on the owner.</summary>
     public bool IsFailed => ToneIs("failed") ?? (!IsDoneColumn && !IsRunWaiting && (IsPrBroken || IsRunFailed));
 
+    /// <summary>True for a card that is only a session, when that session asks.</summary>
+    private bool IsSessionAloneAsking => IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The amber border: the served tone; without one, a PR that waits on a review, an asking session or a run that waits on the owner.</summary>
     public bool IsWaiting => ToneIs("waiting") ?? (!IsFailed && (
-        (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        IsSessionAloneAsking
         || IsSessionAsking
         || (!IsDoneColumn && (IsRunWaiting
             || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))))));

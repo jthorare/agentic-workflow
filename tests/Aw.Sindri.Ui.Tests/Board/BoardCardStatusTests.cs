@@ -151,7 +151,7 @@ public sealed class BoardCardStatusTests
         var started = new TaskCompletionSource<Error?>();
         var card = new BoardCardViewModel(
             Card("To Do", Status("Stopped", "failed", "Stopped · Build failed")) with { Sessions = [], LatestRun = Run("failed") },
-            new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(result: null), new FakeLauncher().OpenUri, Clock: _clock) { StartCard = (_, _) => started.Task });
+            new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(result: null), new FakeLauncher().OpenUri, Clock: _clock) { StartCard = (_, _, _) => started.Task });
 
         var start = card.Start(Token);
         var during = (card.StatusWord, card.CardLine, card.IsActive, card.IsFailed, card.IsLineQuiet);

@@ -51,7 +51,7 @@ internal sealed partial class PhoneWallViewModel
 
             var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, new WallPane(terminal.View));
+            Panes.Insert(i, new WallPane(terminal.View, terminal.TakeTools(), terminal.TakeKeys()));
         }
 
         for (var i = 0; i < wanted.Count; i++)
@@ -59,6 +59,8 @@ internal sealed partial class PhoneWallViewModel
             // why: no word claims anything about a session nobody is hearing from
             Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
         }
+
+        Mark();
     }
 
     // takes the panes off that no longer show, and closes their terminals; a picture's was closed already

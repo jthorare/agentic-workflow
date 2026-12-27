@@ -9,6 +9,12 @@ internal sealed class NoWakes : ICardWakes
 {
     public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>([]));
 
+    /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
+    public Error? Unreadable { get; init; }
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unreadable is { } error ? error : Results.Success<IReadOnlyList<CardWake>>([]));
+
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -27,9 +33,19 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Kept));
 
-    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    /// <summary>The message a look for one request finds; none by default.</summary>
+    public CardWake? Kept { get; set; }
+
+    /// <summary>The requests taken back.</summary>
+    public List<string> Cancelled { get; } = [];
+
+    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken)
+    {
+        Cancelled.Add(request);
+        return ValueTask.FromResult(Results.Success(Kept!));
+    }
 
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 

@@ -86,6 +86,10 @@ internal sealed partial class SindriApiClient
         Call<CardReplyResult>(api, HttpMethod.Post, BoardRoutes.CardReply(card) + "/release", cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
     /// <inheritdoc />
+    public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken) =>
+        Call<CardWakeResult>(api, HttpMethod.Post, BoardRoutes.Wake, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
     public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken) =>
         Call<CardWakeCancelResult>(api, HttpMethod.Post, BoardRoutes.WakeCancel, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 

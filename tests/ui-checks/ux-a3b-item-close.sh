@@ -55,6 +55,8 @@ bash "$FIXTURE" up >/dev/null 2>&1 || setup_fail "sindri-ui-fixture up"
 bash "$FIXTURE" items >/dev/null 2>&1 || setup_fail "sindri-ui-fixture items"
 item="$("$PROVE" human items --json 2>&1 | tr -d '\r' | grep -o 'ITM-[0-9a-f]*' | head -1)"
 [ -n "$item" ] || setup_fail "no item in the fixture"
+title="$("$PROVE" human items --json 2>/dev/null | tr -d '\r' | jq -r --arg id "$item" 'first(.. | objects | select(.id? == $id) | .title)')"
+[ -n "$title" ] || setup_fail "no title for $item"
 
 # 2. The real app, drivable, on the fixture's control plane: this checkout's debug build (sindri-app.sh's publish would
 #    make the build the owner's current one), unless AW_SINDRI_UI names a binary.
@@ -80,15 +82,15 @@ visible_ids() {
 }
 
 # 3. Work page: the top bar's page list is a ListBox whose items are named by their label ("Work", shell NavEntry); the page
-#    shows one row per item, each with a title button named "Open ITM-..." (ItemRowViewModel.OpenName).
+#    shows one row per item, each with a title button named "Open <title>" (ItemRowViewModel.OpenName).
 drv click --type ListBoxItem --name Work >"$OUT/nav.log" 2>&1 \
   || setup_fail "the Work nav item was not clicked (driver: $(tr -d '\n' <"$OUT/nav.log" | cut -c1-160))"
-open=(--type Button --name "Open $item")
+open=(--type Button --name "Open $title")
 drv wait-for "${open[@]}" --state visible --wait-ms 30000 >/dev/null 2>&1 \
-  || setup_fail "the Work page shows no \"Open $item\" button after the nav click"
+  || setup_fail "the Work page shows no \"Open $title\" button after the nav click"
 open_id="$(visible_ids "${open[@]}" | head -1)"
-[ -n "$open_id" ] || setup_fail "no visible \"Open $item\" button"
-drv click --node-id "$open_id" >/dev/null 2>&1 || setup_fail "the Open $item click was not accepted"
+[ -n "$open_id" ] || setup_fail "no visible \"Open $title\" button"
+drv click --node-id "$open_id" >/dev/null 2>&1 || setup_fail "the Open $title click was not accepted"
 
 # The sheet is up when its visible Close item button is (a Button named "<label> <id>", ControlViewModel.Name).
 ready=(--type Button --name "Close item $item")

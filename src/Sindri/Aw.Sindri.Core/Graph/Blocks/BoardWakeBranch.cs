@@ -9,6 +9,6 @@ public enum BoardWakeBranch
     /// <summary>The card has no agent: the workflow starts one.</summary>
     Start,
 
-    /// <summary>The card's running agent was told.</summary>
+    /// <summary>The card's own agent gets the message.</summary>
     Told,
 }

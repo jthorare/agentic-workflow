@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Aw.Sindri.Infrastructure.Boards;
 
 /// <summary>
-/// Argument lists for direct horizontal Rex Wall sync (`ls`, `kill`, `new`, `split`; boards spec PR 12).
+/// Argument lists for direct horizontal Rex Wall sync (`ls`, `kill`, `new`, `split`, `block rename`; boards spec PR 12).
 /// Every session/block id is validated by <see cref="Core.Sessions.RexBlockId"/> before reaching here.
 /// </summary>
 internal static class RexWallArgv
@@ -39,9 +39,14 @@ internal static class RexWallArgv
     internal static string[] CloseBlock(string session, string blockId) =>
         [.. _common, "block", "close", "-s", session, blockId];
 
-    /// <summary>`rex split -s &lt;session&gt; [-b &lt;anchor&gt;] --split=right --ratio &lt;pct&gt; --cwd &lt;cwd&gt; --json -- &lt;argv...&gt;`: adds one horizontal column.</summary>
-    internal static string[] SplitRight(string session, string? anchorBlock, int ratioPercent, string cwd, IReadOnlyList<string> command) =>
-        anchorBlock is { Length: > 0 }
-            ? [.. _common, "split", "-s", session, "-b", anchorBlock, "--split=right", "--ratio", ratioPercent.ToString(CultureInfo.InvariantCulture), "--cwd", cwd, "--json", "--", .. command]
-            : [.. _common, "split", "-s", session, "--split=right", "--ratio", ratioPercent.ToString(CultureInfo.InvariantCulture), "--cwd", cwd, "--json", "--", .. command];
+    /// <summary>`rex block rename -s &lt;session&gt; &lt;block&gt; &lt;label&gt;`: labels the first pane, which `rex new` can't do.</summary>
+    internal static string[] RenameBlock(string session, string blockId, string label) =>
+        [.. _common, "block", "rename", "-s", session, blockId, label];
+
+    /// <summary>`rex split -s &lt;session&gt; [-b &lt;anchor&gt;] --split=right --ratio &lt;pct&gt; --cwd &lt;cwd&gt; --label &lt;label&gt; --json -- &lt;argv...&gt;`: adds one horizontal column.</summary>
+    internal static string[] SplitRight(RexColumn column, IReadOnlyList<string> command)
+    {
+        string[] anchor = column.Anchor is { Length: > 0 } block ? ["-b", block] : [];
+        return [.. _common, "split", "-s", column.Session, .. anchor, "--split=right", "--ratio", column.RatioPercent.ToString(CultureInfo.InvariantCulture), "--cwd", column.Cwd, "--label", column.Label, "--json", "--", .. command];
+    }
 }

@@ -80,7 +80,10 @@ internal partial class WorldForge
             p.Mergeable,
             p.ReviewDecision,
             new ChecksSummary(p.Checks, p.ChecksSha, [.. p.Failing], p.PassedChecks, p.PendingChecks, p.Runs?.Select(r => new CheckRun(r.Name, r.App, r.Conclusion, r.Sha)).ToList()),
-            [.. p.Labels]);
+            [.. p.Labels])
+        {
+            OpenedAt = p.OpenedAt,
+        };
     }
 
     private static PullDigest Digest(ForgeRef pull, WorldPull p) =>
@@ -92,12 +95,6 @@ internal partial class WorldForge
         new(t.Key, t.Kind, t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body,
             [.. ForgeMarker.Of(t.Body).Concat(t.Replies.SelectMany(r => ForgeMarker.Of(r)))],
             t.CreatedAt, t.Line, t.EditedAt, new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number).Link + "#" + t.Key);
-
-    private string Excerpt(string log)
-    {
-        var tail = log.Length > ForgeLimits.LogExcerptCharacters ? log[^ForgeLimits.LogExcerptCharacters..] : log;
-        return redactor.Scrub(tail).Text;
-    }
 
     private Result<Delivery> ReplyTo(WorldPull p, ReplyRequest request)
     {

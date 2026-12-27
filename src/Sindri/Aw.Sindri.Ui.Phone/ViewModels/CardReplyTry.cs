@@ -25,6 +25,11 @@ internal sealed class CardReplyTry
         return _latest;
     }
 
+    /// <summary>The id of a try with this text whose fate isn't known, wherever it went.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The id, or null.</returns>
+    internal string? Pending(string text) => _pending.FirstOrDefault(pair => string.Equals(pair.Value.Text, text, StringComparison.Ordinal)).Key;
+
     /// <summary>The text that went under an id that still awaits a verdict.</summary>
     /// <param name="id">The id.</param>
     /// <returns>The text, or null.</returns>

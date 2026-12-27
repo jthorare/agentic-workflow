@@ -15,13 +15,13 @@ internal static class PhoneCardFixtures
     internal const string Uncertain = """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001","reason":"Reply may not have been submitted."}}""";
 
     /// <summary>Two replies wait until the agent runs again.</summary>
-    internal const string Waiting = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"The agent is being continued. Your message goes in after that."},{"replyId":"w2","note":"Sindri couldn't start the agent yet. It tries again by itself, and your message stays here until the agent runs."}]}}""";
+    internal const string Waiting = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"Waiting, no agent runs. You can take the message back."},{"replyId":"w2","note":"Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again."}]}}""";
 
     /// <summary>A reply waits although the agent takes the next one.</summary>
     internal const string WaitingReady = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"w1","note":"Your message is waiting and goes in when the agent takes it."}]}}""";
 
     /// <summary>Replies from the computer and from a session wait, one of them longer than Sindri tells.</summary>
-    internal const string WaitingOthers = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"Waiting, no agent runs. You can take the message back.","text":"Run every test of the order export again and tell me which of them are still slow","from":"owner"},{"replyId":"w2","note":"Waiting, no agent runs. You can take the message back.","text":"Rebase on main first","from":"session:claude-code/a-very-long-session-name-that-does-not-stop"}]}}""";
+    internal const string WaitingOthers = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"Waiting, no agent runs. You can take the message back.","text":"Run every test of the order export again and tell me which of them are still slow","from":"owner"},{"replyId":"w2","note":"Waiting, no agent runs. You can take the message back.","text":"Rebase on main first","from":"owner"},{"replyId":"w3","note":"Waiting, no agent runs.","text":"Then fix the red check","from":"session:claude-code/a-very-long-session-name-that-does-not-stop"}]}}""";
 
     /// <summary>No agent runs, but one can be resumed.</summary>
     internal const string CanWait = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","canWait":true,"target":"t1"}}""";
@@ -52,7 +52,7 @@ internal static class PhoneCardFixtures
         all["6n-card-reply-others"] = () => opened(WaitingOthers, "card_1", null);
         all["6o-card-reply-taken-back"] = () => opened(WaitingOthers, "card_1", TakeBackFirst);
         all["6p-card-reply-can-wait"] = () => opened(CanWait, "card_1", null);
-        return all;
+        return PhoneSeatFixtures.Screens(opened, all);
     }
 
     /// <summary>A released reply stands below the box, which holds what was typed since.</summary>
@@ -70,7 +70,7 @@ internal static class PhoneCardFixtures
     internal const string NoAgent = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running."}}""";
 
     /// <summary>Sindri didn't take a reply.</summary>
-    internal const string Refusal = """{"type":"about:blank","title":"SND-INPUT-001","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
+    internal const string Refusal = """{"type":"about:blank","title":"SND-CLI-003","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
 
     /// <summary>Sends a reply, which the fixtures' Sindri refuses.</summary>
     /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>

@@ -17,11 +17,13 @@ namespace Aw.Sindri.Features.Boards;
 /// Evaluates bindings inside <see cref="ICardAutomationGate.Automated"/> and releases the non-reentrant per-card lock before invoking
 /// <see cref="IGraphRunStarter.Start"/> (which acquires the same gate via <c language="text">GraphRunStarter.WithCard</c>).
 /// </summary>
-internal sealed class BoardBindingDispatcher(
+internal sealed partial class BoardBindingDispatcher(
     BoardBindings store,
     IGraphRunStarter starter,
     IBoardCards cards,
-    ICardAutomationGate gate) : IBoardBindingDispatcher
+    ICardAutomationGate gate,
+    IColumnSkills columns,
+    ICardColumnEntry columnEntries) : IBoardBindingDispatcher
 {
     /// <inheritdoc />
     public async ValueTask<Result<IReadOnlyList<WorkflowRunId>>> DispatchTransition(BoardBindingTransition transition, CancellationToken cancellationToken = default)
@@ -76,43 +78,17 @@ internal sealed class BoardBindingDispatcher(
             return bindings.Error;
         }
 
-        var batch = await EvaluateBindings(freshCard, board.Value, transition, bindings.Value, ct).ConfigureAwait(false);
-        return batch is { IsSuccess: true, Value.Plans.Count: > 0 } && board.Value.AutoMove && transition.RetryAttempt == 0 && !string.Equals(transition.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
-            ? await StopChain(freshCard, batch.Value, ct).ConfigureAwait(false)
+        var batch = await EvaluateBindings(freshCard, board.Value, transition, Rules(transition, bindings.Value), ct).ConfigureAwait(false);
+        return batch is { IsSuccess: true, Value.HasWork: true } && transition.RetryAttempt == 0 && !string.Equals(transition.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
+            ? await StopChain(freshCard, board.Value.AutoMove, batch.Value, ct).ConfigureAwait(false)
             : batch;
-    }
-
-    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
-    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, DispatchBatch batch, CancellationToken ct)
-    {
-        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
-        if (history.IsError)
-        {
-            return history.Error;
-        }
-
-        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
-        {
-            return batch;
-        }
-
-        if (store.Held.Current is not { } grant)
-        {
-            return BoardBindings.NotRunning();
-        }
-
-        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
-        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
-        return recorded.IsError
-            ? recorded.Error
-            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], []);
     }
 
     private async ValueTask<Result<DispatchBatch>> EvaluateBindings(
         BoardCardRow card, BoardRow board, BoardBindingTransition transition, IReadOnlyList<BoardBindingRow> bindings, CancellationToken ct)
     {
         var ordered = bindings.OrderBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
-        var activeNeeded = ordered.Where(b => NeedsWorkflowLookup(b, card, board, transition)).Select(static b => b.Workflow).ToList();
+        var activeNeeded = ordered.Where(b => NeedsWorkflowLookup(b, card, board, transition)).Select(static b => b.Workflow).OfType<WorkflowSlug>().ToList();
         var activeMap = await store.LoadActiveWorkflows(activeNeeded, ct).ConfigureAwait(false);
         if (activeMap.IsError)
         {
@@ -122,7 +98,7 @@ internal sealed class BoardBindingDispatcher(
         List<BoardBindingDispatchEntry> entries = [];
         List<DispatchPlan> plans = [];
         var context = new PlanContext(card, board, transition, activeMap.Value);
-        foreach (var binding in ordered)
+        foreach (var binding in ordered.Where(static b => b.Skills is null))
         {
             var step = await PlanOne(binding, context, ct).ConfigureAwait(false);
             if (step.IsError)
@@ -141,15 +117,16 @@ internal sealed class BoardBindingDispatcher(
             }
         }
 
-        return new DispatchBatch(entries, plans);
+        var skills = await PlanSkills(ordered, context, entries, ct).ConfigureAwait(false);
+        return skills.IsError ? skills.Error : new DispatchBatch(entries, plans) { Skills = skills.Value };
     }
 
     private static bool NeedsWorkflowLookup(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition) =>
-        BoardBindingRules.Evaluate(binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
+        binding.Skills is null && BoardBindingRules.Evaluate(binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
 
     private async ValueTask<Result<(BoardBindingDispatchEntry? Entry, DispatchPlan? Plan)>> PlanOne(BoardBindingRow binding, PlanContext context, CancellationToken ct)
     {
-        var active = context.ActiveMap.GetValueOrDefault(binding.Workflow.Value);
+        var active = context.ActiveMap.GetValueOrDefault(binding.Workflow?.Value ?? string.Empty);
         var decision = BoardBindingRules.Evaluate(binding, context.Card, context.Board, context.Transition, new BoardBindingWorkflowState(active?.Record?.ActiveRevision, active?.SpecHash));
         if (ResolveCandidate(decision, active) is not { } candidate)
         {
@@ -167,20 +144,13 @@ internal sealed class BoardBindingDispatcher(
             return (new BoardBindingDispatchEntry(binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "deduplicated", Reason: $"Already dispatched for {candidate.DedupeKey}"), null);
         }
 
-        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, context.Card.Id.Value, ct).ConfigureAwait(false);
-        if (history.IsError)
+        var move = await LastMove(context.Card, ct).ConfigureAwait(false);
+        if (move.IsError)
         {
-            return history.Error;
+            return move.Error;
         }
 
-        var move = history.Value.Where(static line => line.Change is BoardCardChange.Added or BoardCardChange.Moved or BoardCardChange.Reopened)
-            .MaxBy(static line => line.Sequence);
-        if (move is null || !string.Equals(move.Column, context.Card.Column, StringComparison.OrdinalIgnoreCase))
-        {
-            return SindriErrors.CardConflict.With("The card's move history has not caught up.");
-        }
-
-        var triggerJson = BuildTriggerJson(binding, context.Card, context.Transition.Event, candidate.MappedInputs, move.Sequence);
+        var triggerJson = BuildTriggerJson(binding, context.Card, context.Transition.Event, candidate.MappedInputs, move.Value);
         return (null, new DispatchPlan(binding, context.Board.Id, context.Card.Id, context.Card.Version, context.Transition.Event, candidate.Record, candidate.Revision, candidate.DedupeKey, triggerJson));
     }
 
@@ -201,6 +171,17 @@ internal sealed class BoardBindingDispatcher(
             }
 
             results.Add(executed.Value);
+        }
+
+        foreach (var plan in batch.Skills)
+        {
+            var sent = await Send(plan, grant, ct).ConfigureAwait(false);
+            if (sent.IsError)
+            {
+                return sent.Error;
+            }
+
+            results.Add(sent.Value);
         }
 
         return Results.Success<IReadOnlyList<BoardBindingDispatchEntry>>(results);
@@ -225,7 +206,8 @@ internal sealed class BoardBindingDispatcher(
         }
 
         var runId = started.Value.RunId;
-        var record = new BoardBindingDispatched(plan.Binding.Id, plan.Binding.Revision, plan.BoardId, plan.CardId, plan.CardVersion, plan.Event, plan.Binding.Column, plan.Binding.Workflow, plan.Binding.WorkflowRevision, plan.Binding.SpecHash, plan.DedupeKey, runId);
+        // why: only a rule with skills has no spec hash, and it starts no run
+        var record = new BoardBindingDispatched(plan.Binding.Id, plan.Binding.Revision, plan.BoardId, plan.CardId, plan.CardVersion, plan.Event, plan.Binding.Column, plan.Workflow.Slug, plan.Binding.WorkflowRevision, plan.Binding.SpecHash!, plan.DedupeKey, runId);
         var appended = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingDispatched, record, plan.DedupeKey), grant, ct).ConfigureAwait(false);
         if (appended.IsError)
         {
@@ -265,6 +247,7 @@ internal sealed class BoardBindingDispatcher(
             ["destination"] = card.Column,
             ["moveSeq"] = moveSequence,
             ["cardId"] = card.Id.Value,
+            [CardBoundRun.StampedField] = card.Id.Value,
             ["payload"] = payload,
         };
         if (binding.OutcomeDestination is { Length: > 0 })
@@ -277,6 +260,11 @@ internal sealed class BoardBindingDispatcher(
 
     private sealed record DispatchCandidate(string DedupeKey, IReadOnlyDictionary<string, string> MappedInputs, Core.Graph.WorkflowRecord Record, Core.Graph.WorkflowRevision Revision);
     private sealed record PlanContext(BoardCardRow Card, BoardRow Board, BoardBindingTransition Transition, Dictionary<string, BoardBindings.ActiveWorkflowInfo> ActiveMap);
-    private sealed record DispatchBatch(IReadOnlyList<BoardBindingDispatchEntry> ImmediateEntries, IReadOnlyList<DispatchPlan> Plans);
+    private sealed record DispatchBatch(IReadOnlyList<BoardBindingDispatchEntry> ImmediateEntries, IReadOnlyList<DispatchPlan> Plans)
+    {
+        public List<SkillPlan> Skills { get; init; } = [];
+
+        public bool HasWork => Plans.Count > 0 || Skills.Count > 0;
+    }
     private sealed record DispatchPlan(BoardBindingRow Binding, BoardId BoardId, BoardCardId CardId, long CardVersion, string Event, Core.Graph.WorkflowRecord Workflow, Core.Graph.WorkflowRevision Revision, string DedupeKey, string TriggerJson);
 }

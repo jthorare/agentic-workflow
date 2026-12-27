@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.BindAgent;
 /// real tracker title (<see cref="IIssueTitleLookup"/>), the explicit <c lang="text">--title</c>, or a clean
 /// tracker key fallback ('Issue #5430' / 'Issue FRN-8949') — never an agent harness title.
 /// </summary>
-internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
+internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ICardAutomationGate gate, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
 {
     internal async ValueTask<BoardCardId?> ResolveOrCreateAsync(BindCardLookup lookup, CancellationToken cancellationToken)
     {
@@ -52,7 +52,10 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
 
         var (title, source) = await ResolveIssueMetadataAsync(lookup.IssueKey, lookup.ExplicitTitle, cancellationToken).ConfigureAwait(false);
         var column = ResolveInProgressColumn(targetBoard.Columns);
-        var written = await cards.Upsert(new BoardCardUpsert(targetBoard.Id, source, title, lookup.IssueKey, column, lookup.PrimaryPr), cancellationToken).ConfigureAwait(false);
+        var upsert = new BoardCardUpsert(targetBoard.Id, source, title, lookup.IssueKey, column, lookup.PrimaryPr);
+        // why: the lock a sync adds this issue's card under, so the two can't both find no card and add one each
+        var key = BoardCardIds.For(targetBoard.Id, BoardCardIds.OfIssueKey(lookup.IssueKey));
+        var written = await gate.Owner(key, ct => cards.Upsert(upsert, ct), cancellationToken).ConfigureAwait(false);
         return written.IsSuccess ? written.Value.Card.Id : null;
     }
 
