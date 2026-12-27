@@ -25,5 +25,5 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     public string CommentKey { get; init; } = string.Empty;
 
     /// <summary>One message per card and key.</summary>
-    public string EventKey => Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
+    public string EventKey => Comment ? CommentKey : Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
 }

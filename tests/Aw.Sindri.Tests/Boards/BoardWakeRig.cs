@@ -77,7 +77,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes),
+            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes, new NoHistory()),
             new BoardMainRed(_base, store, Cards.Runs, slice.Clock));
     }
 

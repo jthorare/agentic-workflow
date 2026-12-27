@@ -4096,7 +4096,7 @@
             {
               "name": "headSha",
               "type": "text",
-              "required": true,
+              "required": false,
               "caption": "Head commit",
               "advanced": false
             },
@@ -4105,6 +4105,20 @@
               "type": "text",
               "required": false,
               "caption": "Event",
+              "advanced": false
+            },
+            {
+              "name": "eventKey",
+              "type": "text",
+              "required": false,
+              "caption": "Comment key",
+              "advanced": false
+            },
+            {
+              "name": "body",
+              "type": "text",
+              "required": false,
+              "caption": "Comment text",
               "advanced": false
             }
           ],

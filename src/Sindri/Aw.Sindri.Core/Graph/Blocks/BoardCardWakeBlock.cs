@@ -7,6 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// The 'board_card_wake' block (issue 5979): a red pull request, or with 'event' set to 'conflict' one that conflicts with its base, wakes the agent of its card. It leaves by 'told' when the card's own agent gets the message, by 'start' when the card has no agent to go on
 /// and the workflow has to start one, and by 'skip' when nobody has to be woken. A branch with no edge ends the run as succeeded.
+/// With 'event' set to 'comment' a new comment wakes it, under the key in 'eventKey'; a 'body' that holds <see cref="AgentMarker"/> is an agent's own reply and wakes nobody.
 /// While its answer says <see cref="AskAgainField"/>, the workflow parks on a Temporal timer and runs the block again, as it does for 'pr_wait'.
 /// </summary>
 /// <param name="boards">Finds the card and tells its agent.</param>
@@ -24,8 +25,14 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     /// <summary>The output that holds the key of the message asked about; a later run reads it to tell one conflict once.</summary>
     public const string EventKeyField = "eventKey";
 
+    /// <summary>What an agent ends its own comments with, so that they wake no agent.</summary>
+    public const string AgentMarker = "<!-- sindri-agent -->";
+
     private const string ConflictEvent = "conflict";
-    private const string EventProblem = "Use 'checks' or 'conflict'";
+    private const string CommentEvent = "comment";
+    private const string CommentPrefix = "comment:";
+    private const string EventProblem = "Use 'checks', 'conflict' or 'comment'";
+    private const string KeyProblem = "Use 'comment:' followed by the comment's delivery id";
 
     /// <summary>The seconds between two asks.</summary>
     public const int AskEverySeconds = 300;
@@ -62,8 +69,10 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     /// <inheritdoc />
     public BlockSchema Config { get; } = new([
         new("pr", BlockFieldType.Text, Caption: "Pull request"),
-        new("headSha", BlockFieldType.Text, Caption: "Head commit"),
+        new("headSha", BlockFieldType.Text, Required: false, Caption: "Head commit"),
         new("event", BlockFieldType.Text, Required: false, Caption: "Event"),
+        new("eventKey", BlockFieldType.Text, Required: false, Caption: "Comment key"),
+        new("body", BlockFieldType.Text, Required: false, Caption: "Comment text"),
     ]);
 
     /// <inheritdoc />
@@ -93,12 +102,12 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             problems.Add(("pr", PrProblem));
         }
 
-        if (ConfigValues.Text(config["headSha"]) is not { } sha || !(ConfigValues.IsReference(sha) || IsCommit(sha)))
+        if (CheckSubject(config) is { } problem)
         {
-            problems.Add(("headSha", ShaProblem));
+            problems.Add(problem);
         }
 
-        if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent))
+        if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent or CommentEvent))
         {
             problems.Add(("event", EventProblem));
         }
@@ -110,36 +119,81 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (!BoardPr.TryParse(ConfigValues.Text(context.Config["pr"]), out var repo, out var number))
+        var read = Ask(context);
+        if (read.IsError)
         {
-            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {PrProblem}");
+            return read.Error;
         }
 
-        if (ConfigValues.Text(context.Config["headSha"]) is not { } sha || !IsCommit(sha))
+        var ask = read.Value;
+        if (ask.Comment && IsAgentReply(context.Config))
         {
-            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {ShaProblem}");
+            return Done(new BoardWoken(BoardWakeBranch.Skip, Card: null, "an agent wrote this comment") { EventKey = ask.EventKey });
         }
 
-        var conflict = string.Equals(ConfigValues.Text(context.Config["event"]), ConflictEvent, StringComparison.Ordinal);
-        var ask = new BoardWakeAsk(context.RunId, context.Node, BoardPr.Format(repo, number), sha) { Conflict = conflict };
         var woken = await boards.Wake(ask, cancellationToken).ConfigureAwait(false);
         if (woken.IsError)
         {
             return woken.Error;
         }
 
-        var branch = Name(woken.Value.Branch);
+        return Done(woken.Value);
+    }
+
+    // the question to the port, from the node's values
+    private static Result<BoardWakeAsk> Ask(BlockContext context)
+    {
+        if (!BoardPr.TryParse(ConfigValues.Text(context.Config["pr"]), out var repo, out var number))
+        {
+            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {PrProblem}");
+        }
+
+        var comment = IsComment(context.Config);
+        var key = comment ? ConfigValues.Text(context.Config["eventKey"]) ?? string.Empty : string.Empty;
+        var sha = comment ? string.Empty : ConfigValues.Text(context.Config["headSha"]) ?? string.Empty;
+        if (comment ? !IsCommentKey(key) : !IsCommit(sha))
+        {
+            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {(comment ? KeyProblem : ShaProblem)}");
+        }
+
+        return new BoardWakeAsk(context.RunId, context.Node, BoardPr.Format(repo, number), sha)
+        {
+            Conflict = string.Equals(ConfigValues.Text(context.Config["event"]), ConflictEvent, StringComparison.Ordinal),
+            Comment = comment,
+            CommentKey = key,
+        };
+    }
+
+    private static BlockResult Done(BoardWoken woken)
+    {
+        var branch = Name(woken.Branch);
         return new BlockResult(
             new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
             {
                 [OutcomeField] = branch,
-                ["cardId"] = woken.Value.Card?.Value ?? string.Empty,
-                ["reason"] = woken.Value.Reason,
-                [AskAgainField] = woken.Value.AskAgain,
-                [EventKeyField] = woken.Value.EventKey,
+                ["cardId"] = woken.Card?.Value ?? string.Empty,
+                ["reason"] = woken.Reason,
+                [AskAgainField] = woken.AskAgain,
+                [EventKeyField] = woken.EventKey,
             },
             [branch]);
     }
+
+    // what the message is about: a comment's key, else the commit
+    private static (string Field, string Problem)? CheckSubject(JsonObject config)
+    {
+        var (field, problem) = IsComment(config) ? ("eventKey", KeyProblem) : ("headSha", ShaProblem);
+        return ConfigValues.Text(config[field]) is { } value && (ConfigValues.IsReference(value) || (IsComment(config) ? IsCommentKey(value) : IsCommit(value)))
+            ? null
+            : (field, problem);
+    }
+
+    // why: agents answer with the owner's account, so only the mark tells their replies from the owner's words; without this an answer wakes its writer again
+    private static bool IsAgentReply(JsonObject config) => ConfigValues.Text(config["body"])?.Contains(AgentMarker, StringComparison.Ordinal) == true;
+
+    private static bool IsComment(JsonObject config) => string.Equals(ConfigValues.Text(config["event"]), CommentEvent, StringComparison.Ordinal);
+
+    private static bool IsCommentKey(string key) => key.StartsWith(CommentPrefix, StringComparison.Ordinal) && key.Length > CommentPrefix.Length;
 
     private static bool IsCommit(string text) => text.Length is >= 7 and <= 64 && text.All(char.IsAsciiHexDigit);
 }

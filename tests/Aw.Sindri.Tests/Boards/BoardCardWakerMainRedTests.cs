@@ -96,6 +96,21 @@ public sealed class BoardCardWakerMainRedTests
     }
 
     [Fact]
+    public async Task A_comment_does_not_wait_behind_a_run_that_waits_for_the_base()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        _ = await rig.Wake(await rig.EventRun());
+        rig.Later();
+
+        var woken = (await rig.Comment()).Value;
+
+        Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
+    }
+
+    [Fact]
     public async Task A_card_that_waits_keeps_waiting_while_the_new_base_tip_is_still_running()
     {
         using var rig = await BoardWakeRig.Start();

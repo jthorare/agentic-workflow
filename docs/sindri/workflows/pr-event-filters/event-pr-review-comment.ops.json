@@ -1,8 +1,7 @@
 [
-  {
-    "op": "set_config",
-    "node": "comment",
-    "path": "filter",
-    "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\" and trigger.prState != \"closed\""
-  }
+  {"op": "set_config", "node": "comment", "path": "filter", "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\" and trigger.commenter == \"jthorare\" and trigger.prState != \"closed\""},
+  {"op": "add_node", "id": "wake", "type": "board_card_wake", "title": "Wake the card's agent", "config": {"pr": "{{comment.repo}}#{{comment.number}}", "headSha": "{{comment.headSha}}", "event": "comment", "eventKey": "comment:{{comment.deliveryId}}", "body": "{{comment.body}}"}},
+  {"op": "disconnect", "from": "comment", "to": "address"},
+  {"op": "connect", "from": "comment", "to": "wake"},
+  {"op": "connect", "from": "wake", "output": "start", "to": "address"}
 ]

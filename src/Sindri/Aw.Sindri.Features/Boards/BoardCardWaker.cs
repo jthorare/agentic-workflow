@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Decides who works on a red pull request (issue 5979), under the lock of its card (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. A pull request without a card,
 /// a hands-off card, a card off its board and a card in its board's last column wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's own agent gets the message (<see cref="BoardWakeMessenger"/>).
-/// Only a card with no open run and no agent to go on gets a new one. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
+/// Only a card with no open run and no agent to go on gets a new one. A comment on a pull request without a card starts one too. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="pulls">Reads the pull request.</param>
@@ -27,6 +27,12 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         if (found.IsError)
         {
             return found.Error;
+        }
+
+        // why: a comment on a pull request that no card holds is answered as before, by an agent the workflow starts
+        if (found.Value is null && ask.Comment)
+        {
+            return new BoardWoken(BoardWakeBranch.Start, Card: null, "no card holds this pull request") { EventKey = ask.EventKey };
         }
 
         if (found.Value is not { Archived: false } card)
@@ -62,7 +68,14 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, default);
         }
 
+        // why: a comment asks for work whatever the head and the checks say. It brings no head, so the forge's says whether the card waits for the base branch
+        if (ask.Comment)
+        {
+            return (ask with { HeadSha = read.Value.HeadSha }, read.Value.State == PullState.Open ? null : new BoardWoken(BoardWakeBranch.Skip, card, "the pull request is not open"), default);
+        }
+
         var now = ask with { BaseSha = ask.Conflict ? read.Value.BaseSha : ask.BaseSha, HeadSeen = true };
+
         var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
         if (MovedOn(ask, read.Value))
         {
@@ -115,7 +128,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return new BoardWoken(BoardWakeBranch.Skip, card.Id, busy.Reason) { AskAgain = busy.AskAgain };
         }
 
-        var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, there, cancellationToken).ConfigureAwait(false);
+        var waits = ask.Conflict || ask.Comment ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, there, cancellationToken).ConfigureAwait(false);
         if (waits.IsError || waits.Value)
         {
             return waits.IsError ? waits.Error : await WaitForBase(ask, card.Id, cancellationToken).ConfigureAwait(false);
@@ -131,10 +144,10 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         return older.IsError ? older.Error : new BoardWoken(BoardWakeBranch.Skip, card, "the base branch fails the same check") { AskAgain = true };
     }
 
-    // why: a conflict does not wait behind a red-check run that only waits for the base branch
+    // why: a conflict or a comment does not wait behind a red-check run that only waits for the base branch
     private async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> ReadRuns(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
-        var aside = ask.Conflict ? await mainRed.Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
+        var aside = ask.Conflict || ask.Comment ? await mainRed.Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
         return aside.IsError ? aside.Error : await runs.Read(ask, card, aside.Value, cancellationToken).ConfigureAwait(false);
     }
 

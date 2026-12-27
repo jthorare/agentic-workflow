@@ -49,14 +49,14 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return acted.IsError ? acted.Error : (new BoardWakeBusy("an earlier run already acted on this commit", AskAgain: false), false);
         }
 
-        var others = open.Value.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal)).ToList();
-        var working = await SamePull(ask, (self.Value, aside), others.FindAll(r => IsAbout(r, ask)), cancellationToken).ConfigureAwait(false);
+        var others = Others(open.Value, ask);
+        var working = await SamePull(ask, (self.Value, aside), others.FindAll(r => Concerns(r, ask)), cancellationToken).ConfigureAwait(false);
         if (working.IsError || working.Value is not null)
         {
             return working.IsError ? working.Error : (working.Value, false);
         }
 
-        return await CardRuns(ask.Conflict, others.FindAll(r => CardBoundRun.CardOf(r.Trigger) == card), cancellationToken).ConfigureAwait(false);
+        return await CardRuns(ask.Conflict || ask.Comment, others.FindAll(r => CardBoundRun.CardOf(r.Trigger) == card), cancellationToken).ConfigureAwait(false);
     }
 
     // The other open runs an event of the pull request started.
@@ -65,13 +65,33 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     {
         var self = asking.Run;
         var same = about.FindAll(r => r.WorkflowId == self.WorkflowId);
+        var rest = about;
         foreach (var run in same)
         {
             var woke = await WokeSomebody(run, ask.Node, key: null, cancellationToken).ConfigureAwait(false);
-            if (woke.IsError || woke.Value)
+            if (woke.IsError)
             {
-                return woke.IsError ? woke.Error : new BoardWakeBusy($"the run {run.Id.Value} already works on this pull request", AskAgain: false);
+                return woke.Error;
             }
+
+            if (!woke.Value)
+            {
+                continue;
+            }
+
+            if (!ask.Comment)
+            {
+                return new BoardWakeBusy($"the run {run.Id.Value} already works on this pull request", AskAgain: false);
+            }
+
+            // why: a run that told the card's agent is done, but an agent that was started may have read the threads before this comment, so it is asked about again and never dropped
+            var started = await WokeSomebody(run, ask.Node, key: null, cancellationToken, BoardWakeBranch.Start).ConfigureAwait(false);
+            if (started.IsError || started.Value)
+            {
+                return started.IsError ? started.Error : new BoardWakeBusy($"the agent of the run {run.Id.Value} starts for this pull request", AskAgain: true);
+            }
+
+            rest = rest.FindAll(r => r.Id != run.Id);
         }
 
         if (same.Find(r => IsNewer(r, self)) is { } newer)
@@ -79,7 +99,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return new BoardWakeBusy($"the newer run {newer.Id.Value} asks for this pull request", AskAgain: false);
         }
 
-        return await Ahead(asking, about, cancellationToken).ConfigureAwait(false);
+        return await Ahead(asking, rest, cancellationToken).ConfigureAwait(false);
     }
 
     // why: two workflows use the block for one pull request (red checks and a conflict), and each would wait for the other for ever. The older run goes first and the newer one asks again after it
@@ -160,6 +180,12 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     // an earlier run of this workflow, for the same commit, whose node told an agent or had one started
     private async ValueTask<Result<bool>> Acted(BoardWakeAsk ask, WorkflowRun self, CancellationToken cancellationToken)
     {
+        // why: every comment is new work, so what an earlier run did for the same pull request says nothing about this one
+        if (ask.Comment)
+        {
+            return false;
+        }
+
         var recent = await runs.Recent(self.WorkflowId, offset: 0, Looked, cancellationToken).ConfigureAwait(false);
         if (recent.IsError)
         {
@@ -178,16 +204,17 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         return false;
     }
 
-    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, string? key, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, string? key, CancellationToken cancellationToken, BoardWakeBranch? by = null)
     {
         var nodes = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
-        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output, key));
+        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output, key, by));
     }
 
     // why: a key is given for a conflict, whose base may have moved since that run
-    private static bool Woke(string? output, string? key) =>
+    private static bool Woke(string? output, string? key, BoardWakeBranch? by) =>
         JsonObjects.TryParse(output) is { } parsed && JsonObjects.Text(parsed, BoardCardWakeBlock.OutcomeField) is { } outcome
         && !string.Equals(outcome, BoardCardWakeBlock.Name(BoardWakeBranch.Skip), StringComparison.Ordinal)
+        && (by is null || string.Equals(outcome, BoardCardWakeBlock.Name(by.Value), StringComparison.Ordinal))
         && (key is null || string.Equals(JsonObjects.Text(parsed, BoardCardWakeBlock.EventKeyField), key, StringComparison.Ordinal));
 
     private async ValueTask<Result<List<GraphNode>>> RunningSteps(WorkflowRun run, CancellationToken cancellationToken)
@@ -226,4 +253,12 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     private static bool IsNewer(WorkflowRun other, WorkflowRun self) =>
         other.StartedAt > self.StartedAt
         || (other.StartedAt == self.StartedAt && string.CompareOrdinal(other.Id.Value, self.Id.Value) > 0);
+
+    private static List<WorkflowRun> Others(IReadOnlyList<WorkflowRun> open, BoardWakeAsk ask) =>
+        [.. open.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal))];
+
+    // why: the run of an agent's own reply wakes nobody, so no run may wait for it or give way to it
+    private static bool Concerns(WorkflowRun run, BoardWakeAsk ask) =>
+        IsAbout(run, ask)
+        && !(JsonObjects.TryParse(run.Trigger) is { } trigger && JsonObjects.Text(trigger, "body")?.Contains(BoardCardWakeBlock.AgentMarker, StringComparison.Ordinal) == true);
 }

@@ -785,3 +785,4 @@ Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AgentMarker = "<!-- sindri-agent -->" -> string!
