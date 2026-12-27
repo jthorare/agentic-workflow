@@ -114,7 +114,7 @@ public sealed class LongRunWorkflowWaitTests
         var workflow = await rig.Define(GraphRig.Spec("unlimited", [GraphRig.Node("start", "manual"), Call(callee)], [GraphRig.Edge("start", "call")]));
         var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var never = new TaskCompletionSource<GraphCallEnd?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.Calls.Waiting = (number, _) =>
+        rig.Calls.Waiting = (number, cancel) =>
         {
             _ = waiting.TrySetResult();
             return number == 1 ? never.Task : Task.FromResult<GraphCallEnd?>(null);
