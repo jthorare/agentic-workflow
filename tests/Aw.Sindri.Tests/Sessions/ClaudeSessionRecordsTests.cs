@@ -158,7 +158,7 @@ public sealed class ClaudeSessionRecordsTests
 
     [Fact, Trait("Lane", "integration")]
     [UnsupportedOSPlatform("windows")]
-    public void One_record_that_may_not_be_opened_is_a_failed_source_SND_SESSION_001_not_an_ended_session()
+    public void One_record_that_may_not_be_opened_is_listed_with_its_file_beside_the_good_ones()
     {
         Assert.SkipWhen(Environment.IsPrivilegedProcess, "root reads a mode-0 file");
         var directory = Directory.CreateTempSubdirectory("aw-record-denied").FullName;
@@ -166,12 +166,12 @@ public sealed class ClaudeSessionRecordsTests
         try
         {
             File.WriteAllText(record, """{ "pid": 5, "sessionId": "s5", "procStart": "50", "kind": "interactive" }""");
+            File.WriteAllText(Path.Combine(directory, "6.json"), """{ "pid": 6, "sessionId": "s6", "procStart": "60", "kind": "interactive" }""");
             File.SetUnixFileMode(record, UnixFileMode.None);
 
-            var result = new ClaudeSessionRecords(directory).Read(TestContext.Current.CancellationToken);
+            var records = Read(directory);
 
-            Assert.True(result.IsError);
-            Assert.Equal("SND-SESSION-001", result.Error.Code);
+            Assert.Equal([(5, record), (6, null)], records.Select(static r => (r.Pid, r.Unopened)).OrderBy(static r => r.Pid));
         }
         finally
         {

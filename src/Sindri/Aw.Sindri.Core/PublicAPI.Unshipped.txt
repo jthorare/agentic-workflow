@@ -5896,6 +5896,8 @@ Aw.Sindri.Core.Sessions.ClaudeRecord.Status.get -> string?
 Aw.Sindri.Core.Sessions.ClaudeRecord.Status.init -> void
 Aw.Sindri.Core.Sessions.ClaudeRecord.StatusUpdatedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.ClaudeRecord.StatusUpdatedAt.init -> void
+Aw.Sindri.Core.Sessions.ClaudeRecord.Unopened.get -> string?
+Aw.Sindri.Core.Sessions.ClaudeRecord.Unopened.init -> void
 Aw.Sindri.Core.Sessions.ClaudeRecord.Tmux.get -> string?
 Aw.Sindri.Core.Sessions.ClaudeRecord.Tmux.init -> void
 Aw.Sindri.Core.Sessions.EndedSession

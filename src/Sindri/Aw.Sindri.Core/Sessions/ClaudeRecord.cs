@@ -10,6 +10,9 @@ namespace Aw.Sindri.Core.Sessions;
 /// <param name="ProcStart">The agent's start ticks, which Claude stores as a JSON string.</param>
 public sealed record ClaudeRecord(int Pid, string? ProcStart)
 {
+    /// <summary>The record's file when it is there and can't be opened; nothing else is known then but the pid the file is named by (0 when it isn't).</summary>
+    public string? Unopened { get; init; }
+
     /// <summary>The session id, or null when the record has none that fits the id pattern.</summary>
     public SessionId? Session { get; init; }
 
