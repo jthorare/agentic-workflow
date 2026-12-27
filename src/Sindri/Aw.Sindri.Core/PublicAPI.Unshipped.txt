@@ -33724,6 +33724,7 @@ static Aw.Sindri.Core.Launch.TmuxProblem.In(string! message, bool mac) -> Aw.Sin
 static Aw.Sindri.Core.Launch.TmuxProblem.Of(string? code, bool mac) -> Aw.Sindri.Core.Launch.TmuxProblem!
 static Aw.Sindri.Core.Launch.TmuxProblem.operator !=(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
 static Aw.Sindri.Core.Launch.TmuxProblem.operator ==(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
+Aw.Sindri.Core.Launch.McpForm.AntigravityPlugin = 3 -> Aw.Sindri.Core.Launch.McpForm
 Aw.Sindri.Core.Reviews.ReviewCi.Cancelled = 5 -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.RequiredCheckStatus.Cancelled = 7 -> Aw.Sindri.Core.Reviews.RequiredCheckStatus
 Aw.Sindri.Core.Reviews.ReviewSummary.NotRun.get -> string?
