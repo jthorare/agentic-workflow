@@ -56,7 +56,7 @@ comment { if (/\*\//) comment = 0; next }
   if (prev != "" && k < prev) { printf "%s:%d: error IMPORTS: `%s` goes before `%s`\n", FILENAME, FNR, line, last; done = 1 }
   prev = k; last = line; next
 }
-/^[ \t]*($|\/\/)/ || /^extern[ \t]+alias/ { next }
+/^[ \t]*($|\/\/)/ || /^extern[ \t]+alias/ || /^[ \t]*#(pragma|nullable)/ { next }
 { done = 1 }
 '
 
