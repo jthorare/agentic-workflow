@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -18,7 +20,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>The list "Live agents" frames the agent of the card the panel shows, and no other (issue 6945).</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class BoardLiveAgentsFrameTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
@@ -131,6 +133,62 @@ public sealed class BoardLiveAgentsFrameTests
         Assert.Equal((colour, false), (StateColour(window, "crd_2"), StateColour(window, "crd_4") == colour));
         return Task.CompletedTask;
     }, _first, _second, BoardSamples.Card("crd_4", "In Progress", "Sign in by email", sessions: 1, working: 0));
+
+    [Theory]
+    [InlineData("waiting", "Brush.Status.Waiting.Fg")]
+    [InlineData("failed", "Brush.Status.Error.Fg")]
+    public Task The_dot_and_the_word_of_an_agent_that_waits_or_failed_have_that_colour(string tone, string brush) => OnBoard(
+        (window, hub) =>
+        {
+            Assert.Equal((tone, Resource(window, brush)), (tone, StateColour(window, "crd_2")));
+            return Task.CompletedTask;
+        },
+        _first,
+        _second with { Status = new CardStatusView("Word", tone, "Line", Since: null) });
+
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public Task The_open_cards_row_has_the_blue_of_the_open_card_on_the_board(string theme) => OnBoard(
+        (window, hub) =>
+        {
+            window.RequestedThemeVariant = string.Equals(theme, "Light", StringComparison.Ordinal) ? ThemeVariant.Light : ThemeVariant.Dark;
+            Click(window, "crd_2");
+            window.MouseMove(new Point(window.Width - 5, 5));
+            Settle(window);
+
+            var card = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.Classes.Contains("selected"));
+            var row = Rows(window).Single(static r => string.Equals(Id(r), "crd_2", StringComparison.Ordinal));
+            Assert.Equal((theme, (Color?)Resource(window, "Brush.PrimaryHover")), (theme, Border(row)));
+            Assert.Equal(((ISolidColorBrush)card.BorderBrush!).Color, Border(row));
+            return Task.CompletedTask;
+        },
+        _first,
+        _second);
+
+    [Fact]
+    public Task A_screen_reader_hears_which_row_is_open() => OnBoard((window, hub) =>
+    {
+        string Open() => string.Join(' ', Rows(window).Where(static r => AutomationProperties.GetName(r)!.EndsWith(", open", StringComparison.Ordinal)).Select(Id));
+        Assert.Equal(string.Empty, Open());
+
+        Click(window, "crd_2");
+        Assert.Equal("crd_2", Open());
+
+        Click(window, "crd_1");
+        Assert.Equal("crd_1", Open());
+
+        hub.CloseDetail();
+        Settle(window);
+        Assert.Equal(string.Empty, Open());
+        return Task.CompletedTask;
+    }, _first, _second);
+
+    private static Color Resource(Window window, string key)
+    {
+        Assert.True(window.TryFindResource(key, window.ActualThemeVariant, out var found));
+        return ((ISolidColorBrush)found!).Color;
+    }
 
     private static Color StateColour(Window window, string id) =>
         ((ISolidColorBrush)Rows(window).Single(r => string.Equals(Id(r), id, StringComparison.Ordinal))
