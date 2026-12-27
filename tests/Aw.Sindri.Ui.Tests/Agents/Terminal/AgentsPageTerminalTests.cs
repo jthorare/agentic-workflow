@@ -240,6 +240,7 @@ public sealed class AgentsPageTerminalTests
         await Until(() => socket.Live == 0);
 
         Assert.Equal((0, 1, true), (socket.Live, socket.Connected.Count, page.IsTerminalOpen));
+        Assert.Equal(TerminalState.Connecting, page.Terminal.State);
         page.SetShown(shown: true);
         await Until(() => socket.Sent.Count == 2);
         Assert.Equal((1, 2), (socket.Live, socket.Connected.Count));
@@ -256,6 +257,26 @@ public sealed class AgentsPageTerminalTests
         var other = page.Groups.SelectMany(g => g.Rows).Last(r => r.Row.Host.Pane is { Length: > 0 }).Ref;
         Assert.True(page.OpenTerminalByKey(other));
 
+        _ = Assert.Single(socket.Connected);
+    }
+
+    [Fact]
+    public async Task An_ended_terminal_stays_ended_and_is_not_asked_for_again_on_return()
+    {
+        const string dead = "{\"t\":\"frame\",\"seq\":1,\"rows\":[\"bye\"],\"cursor\":{\"x\":0,\"y\":0},\"w\":10,\"h\":1,\"alt\":0,\"inMode\":0,\"dead\":1}";
+        var socket = new FakeTerminalConnector { Script = [Ready, dead], StaysOpen = true };
+        var page = new AgentsPageViewModel(_f.Server, _f.Clipboard, _f.Clock, _f.Catalog, connector: socket);
+        page.SetShown(shown: true);
+        await page.Refresh(AgentsPageFixture.Url, Token);
+        Assert.True(page.OpenTerminalByKey(page.Groups.SelectMany(g => g.Rows).First(r => r.Row.Host.Pane is { Length: > 0 }).Ref));
+        await Until(() => page.Terminal.IsStateEnded);
+        var (ended, buttons) = (page.Terminal.EndedText, page.Terminal.CardButtons.Count);
+
+        page.SetShown(shown: false);
+        _f.Clock.Advance(TimeSpan.FromHours(1));
+        page.SetShown(shown: true);
+
+        Assert.Equal((TerminalState.Ended, ended, buttons), (page.Terminal.State, page.Terminal.EndedText, page.Terminal.CardButtons.Count));
         _ = Assert.Single(socket.Connected);
     }
 
