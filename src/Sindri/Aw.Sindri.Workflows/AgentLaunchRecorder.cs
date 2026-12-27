@@ -49,8 +49,12 @@ internal sealed class AgentLaunchRecorder(ILedgerStore ledger, HeldLease lease, 
             Run = request.Node?.Run.Value,
             Node = request.Node?.Node.Value,
             LoopItem = request.Node?.ItemIndex ?? 0,
+            Folder = FolderOf(request),
         };
     }
+
+    // why: a message to the card can continue a node's conversation, and only in the folder it began in (issue 6752)
+    private static string? FolderOf(LaunchRequest request) => request.Node is null ? null : request.Worktree;
 
     // A trial is always scrubbed, so it never pushes whatever the block asked for (skill flows spec §7).
     private static LaunchSkill? SkillOf(LaunchRequest request, StartedLaunch started)

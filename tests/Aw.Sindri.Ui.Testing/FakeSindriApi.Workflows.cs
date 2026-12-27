@@ -324,6 +324,9 @@ internal sealed partial class FakeSindriApi
     /// <param name="Ops">The ops, as the JSON array text sent.</param>
     internal sealed record AppliedOps(string Slug, int BaseRevision, string Ops);
 
+    /// <summary>GET /sindri/workflows/templates's answer: a refusal until a test serves a list.</summary>
+    public RouteAnswer WorkflowTemplatesAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no templates served");
+
     /// <summary>GET /sindri/workflows/blocks's answer: a refusal until a test serves a block list.</summary>
     public RouteAnswer WorkflowBlocksAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no blocks served");
 
@@ -390,6 +393,9 @@ internal sealed partial class FakeSindriApi
         await HoldValidate(cancellationToken).ConfigureAwait(false);
         return Answer<WorkflowValidated>(api, WorkflowRoutes.Validate(), answer);
     }
+
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(Answer<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), WorkflowTemplatesAnswer));
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Task.FromResult(Answer<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), WorkflowBlocksAnswer));
