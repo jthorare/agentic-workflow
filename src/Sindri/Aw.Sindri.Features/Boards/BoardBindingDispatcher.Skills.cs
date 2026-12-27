@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Words;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -14,12 +15,12 @@ internal sealed partial class BoardBindingDispatcher
     // why: the words a card's Start shows for these refusals in the app; Sindri's own name card ids and API arguments
     private static readonly Dictionary<string, string> _plain = new(StringComparer.Ordinal)
     {
-        [SindriErrors.WakeQueueFull.Code] = "Too many messages wait for this card. Try again when the agent has taken one.",
-        [SindriErrors.WakeAgentUnavailable.Code] = "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.",
-        [SindriErrors.WakeOutOfUsage.Code] = "The agent is out of usage. Try again when it resets.",
-        [SindriErrors.WakeTriesUsed.Code] = "Three tries on this card failed. Look at its last agent before you try again.",
-        [SindriErrors.WakeNoRepo.Code] = "Choose a repository, and the agent starts there.",
-        [SindriErrors.WakeSkillValue.Code] = "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.",
+        [SindriErrors.WakeQueueFull.Code] = CardRefusalWords.QueueFull,
+        [SindriErrors.WakeAgentUnavailable.Code] = CardRefusalWords.AgentUnavailable,
+        [SindriErrors.WakeOutOfUsage.Code] = CardRefusalWords.OutOfUsage,
+        [SindriErrors.WakeTriesUsed.Code] = CardRefusalWords.TriesUsed,
+        [SindriErrors.WakeNoRepo.Code] = CardRefusalWords.ChooseRepository,
+        [SindriErrors.WakeSkillValue.Code] = CardRefusalWords.SkillValueMissing,
     };
 
     // why: a move Sindri made itself sends the column's skill and starts no workflow

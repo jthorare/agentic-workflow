@@ -1,0 +1,15 @@
+namespace Aw.Sindri.Words;
+
+/// <summary>
+/// The plain sentences for a refused start (SND-WAKE). Linked into the app and the server, which share no assembly: the app says them for a
+/// pressed Start, the server for a column's skill (issues 6086 and 6782).
+/// </summary>
+internal static class CardRefusalWords
+{
+    internal const string QueueFull = "Too many messages wait for this card. Try again when the agent has taken one.";
+    internal const string AgentUnavailable = "The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.";
+    internal const string OutOfUsage = "The agent is out of usage. Try again when it resets.";
+    internal const string TriesUsed = "Three tries on this card failed. Look at its last agent before you try again.";
+    internal const string ChooseRepository = "Choose a repository, and the agent starts there.";
+    internal const string SkillValueMissing = "The card lacks a value a skill needs, such as a ticket or a pull request. Add it, then try again.";
+}
