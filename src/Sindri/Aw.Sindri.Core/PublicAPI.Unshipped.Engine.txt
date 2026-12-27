@@ -780,3 +780,4 @@ Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void
+const Aw.Sindri.Core.Boards.IAgentLastMessage.MaxCharacters = 20000 -> int

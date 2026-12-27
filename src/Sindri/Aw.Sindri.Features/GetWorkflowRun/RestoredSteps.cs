@@ -26,6 +26,11 @@ internal static class RestoredSteps
         return rows.IsError ? [] : [.. RerunPlan.Restored(spec, from, rows.Value)];
     }
 
+    /// <summary>The run a re-run was started from, or null.</summary>
+    /// <param name="run">The run.</param>
+    /// <returns>The source run.</returns>
+    internal static WorkflowRunId? Source(WorkflowRun run) => Trigger(run.Trigger) is { } trigger && WorkflowRunId.TryFrom(trigger.Of, out var source) ? source : null;
+
     private static (string Of, string From)? Trigger(string stored)
     {
         try

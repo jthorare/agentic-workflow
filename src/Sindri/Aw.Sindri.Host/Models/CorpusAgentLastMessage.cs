@@ -7,14 +7,12 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="replies">The newest agent turn of a session.</param>
 internal sealed class CorpusAgentLastMessage(ILastAgentReply replies) : IAgentLastMessage
 {
-    private const int MaxCharacters = 20_000;
-
     /// <inheritdoc />
     public async ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken)
     {
         var text = await replies.Of(agentSession, cancellationToken).ConfigureAwait(false);
 
         // why: the question is at the end, so a longer message loses its start
-        return text is { Length: > MaxCharacters } ? "..." + text[^MaxCharacters..] : text;
+        return text is { Length: > IAgentLastMessage.MaxCharacters } ? "..." + text[^IAgentLastMessage.MaxCharacters..] : text;
     }
 }
