@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
-using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
 
 namespace Aw.RemoteLink.Tests.Link;
@@ -21,7 +20,7 @@ public sealed class TapAtTheEndTests
         });
 
         _ = await f.Connect();
-        var second = LinkFixture.Unwrap(await await tap);
+        var second = LinkFixture.Unwrap(await tap.Unwrap());
 
         Assert.Equal(LinkPhase.Connected, second.Phase);
         _ = await f.Link.Disconnect();
@@ -35,7 +34,7 @@ public sealed class TapAtTheEndTests
         var tap = Tap(f, LinkPhase.CheckingHostKey, () => f.Link.TrustHostKey(LinkFixture.Ct).AsTask());
 
         _ = await f.Connect();
-        var second = LinkFixture.Unwrap(await await tap);
+        var second = LinkFixture.Unwrap(await tap.Unwrap());
 
         Assert.Equal(LinkPhase.Connected, second.Phase);
         _ = await f.Link.Disconnect();
@@ -49,7 +48,7 @@ public sealed class TapAtTheEndTests
         var tap = Tap(f, LinkPhase.Idle, () => f.Link.Connect(LinkFixture.Ct).AsTask());
 
         _ = await f.Link.Disconnect();
-        var second = LinkFixture.Unwrap(await await tap);
+        var second = LinkFixture.Unwrap(await tap.Unwrap());
 
         Assert.Equal(LinkPhase.Connected, second.Phase);
         _ = await f.Link.Disconnect();
@@ -71,7 +70,7 @@ public sealed class TapAtTheEndTests
         });
 
         _ = await f.Connect();
-        _ = await await tap;
+        _ = await tap.Unwrap();
         _ = await closing!;
 
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
