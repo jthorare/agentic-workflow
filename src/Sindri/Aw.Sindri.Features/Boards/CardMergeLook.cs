@@ -157,10 +157,9 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return NoReview();
         }
 
-        // why: a skipped or stale check ran nothing, so the forge's 'passing' is not enough
-        if (!RanToAPass([.. seen.Value.Checks.Where(static c => !c.Replaced)]))
+        if (NotAPass(seen.Value.Checks) is { } stopped)
         {
-            return NotReady("No check of this head ran to a pass, or one did not finish as one");
+            return stopped;
         }
 
         if (string.Equals(pull.View.ReviewDecision, "APPROVED", StringComparison.Ordinal) && Approver(seen.Value.Reviews, pull.View.HeadSha) is { } who)
@@ -212,8 +211,18 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
 
     private static readonly string[] _harmless = ["success", "neutral", "skipped"];
 
-    private static bool RanToAPass(IReadOnlyList<ObservedPullCheck> checks) =>
-        checks.Any(static c => string.Equals(c.Conclusion, "success", StringComparison.Ordinal)) && checks.All(static c => _harmless.Contains(c.Conclusion, StringComparer.Ordinal));
+    // why: a skipped or stale check ran nothing, so the forge's 'passing' is not enough. Of the runs a newer one replaced, only a cancelled one is left out:
+    // a failed or unfinished one still refuses, although the card's check state counts the newest run only, so the refusal names the check
+    private static Error? NotAPass(IReadOnlyList<ObservedPullCheck> checks)
+    {
+        var counted = checks.Where(static c => !(c.Replaced && string.Equals(c.Conclusion, "cancelled", StringComparison.Ordinal))).ToList();
+        if (counted.Find(static c => !_harmless.Contains(c.Conclusion, StringComparer.Ordinal)) is { } stops)
+        {
+            return NotReady($"The check '{stops.Name}' did not finish as a pass ({stops.Conclusion})");
+        }
+
+        return counted.Exists(static c => string.Equals(c.Conclusion, "success", StringComparison.Ordinal)) ? null : NotReady("No check of this head ran to a pass");
+    }
 
     private static Result<CardMergeReview?> NoReview() => Results.Success<CardMergeReview?>(value: null);
 

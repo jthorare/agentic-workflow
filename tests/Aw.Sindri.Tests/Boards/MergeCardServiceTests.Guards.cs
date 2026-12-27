@@ -137,20 +137,26 @@ public sealed partial class MergeCardServiceTests
         Assert.Equal(("reviewer", "main"), (looked.Value.Reviewer, looked.Value.Base));
     }
 
-    [Fact]
-    public async Task A_cancelled_run_that_a_newer_one_replaced_does_not_hold_the_merge()
+    // why: the card shows the newest run, so a refusal here names the check that the card may show as passed
+    [Theory]
+    [InlineData("cancelled", null)]
+    [InlineData("pending", "SND-MERGE-005")]
+    [InlineData("failure", "SND-MERGE-005")]
+    [InlineData("timed_out", "SND-MERGE-005")]
+    public async Task Of_the_runs_a_newer_one_replaced_only_a_cancelled_one_is_left_out(string older, string? code)
     {
         var pull = Green(1);
         Reviewed(1, pull, "APPROVED", pull.HeadSha);
         _forge.Observations[Link(1)] = _forge.Observations[Link(1)] with
         {
-            Checks = [new ObservedPullCheck("build", IsStatus: false, 1, "cancelled") { Replaced = true }, new ObservedPullCheck("build", IsStatus: false, 1, "success")],
+            Checks = [new ObservedPullCheck("build", IsStatus: false, 1, older) { Replaced = true }, new ObservedPullCheck("build", IsStatus: false, 1, "success")],
         };
 
         var merged = await Press(await Card(pull));
 
-        Assert.True(merged.IsSuccess, merged.IsError ? merged.Error.Message : string.Empty);
-        _ = Assert.Single(_forge.Merges);
+        Assert.Equal(code, merged.IsError ? merged.Error.Code : null);
+        Assert.Equal(code is null ? 1 : 0, _forge.Merges.Count);
+        Assert.True(code is null || merged.Error.Message.Contains("'build'", StringComparison.Ordinal), "the refusal names the check");
     }
 
     [Theory]
