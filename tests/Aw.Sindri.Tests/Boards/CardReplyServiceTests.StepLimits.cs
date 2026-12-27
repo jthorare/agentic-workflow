@@ -288,7 +288,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     // a card whose first link is a resume of a step's agent, which has ended
-    private async Task<Never> EndedStepAgent(World w)
+    private static async Task<Never> EndedStepAgent(World w)
     {
         var first = await Never.Start(w);
         _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
@@ -302,7 +302,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     // the press is taken and kept, and Sindri stops before it asks for the launch
-    private async Task CutOffPress(World w, Never first)
+    private static async Task CutOffPress(World w, Never first)
     {
         first.Cards.Stops = true;
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await first.Waker().Handle(Wake(Second, text: string.Empty), Token));
