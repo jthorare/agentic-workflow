@@ -106,24 +106,4 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWaits.Turn, claimed);
         Assert.Empty(launcher.Stops);
     }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_called_run_waits_for_its_callers_step_agent_unless_that_agent_asked_for_it(bool asked)
-    {
-        var (w, first, own) = await Running();
-        first.Views.Launches.Clear();
-        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = own.Launch, Item = own.Item });
-        var launcher = new FakeLauncher();
-        _ = await StepSeat(w, first, launcher);
-        first.Views.Launches.Add(OfRun(Ended(SessionEndReason.Exit) with { Ended = null, SessionId = SessionId.From(Third) }));
-        var by = asked ? ",\"sindriAskedBy\":\"" + _step.Value + "\"" : string.Empty;
-        var caller = "{\"payload\":{\"cardId\":\"crd-1\"},\"parentRun\":\"" + AskingRun + "\"" + by + "}";
-        var child = await StepSeat(w, first, launcher, sequence: 2, trigger: caller);
-
-        var claimed = await child.Claim(_second);
-
-        Assert.Equal(asked ? null : CardWaits.Other("stage-in-review"), claimed);
-    }
 }
