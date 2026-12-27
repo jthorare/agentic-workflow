@@ -1,0 +1,94 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Reviews;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Tests.ReviewPage;
+
+/// <summary>Coming back to a pull request whose review runs: the server's answer says so, and the page watches that run again (issue 6742).</summary>
+[Lane(TestLane.Unit)]
+public sealed class ReviewFindingsReturnTests
+{
+    private const string Running = "The review is running.";
+
+    private readonly InMemoryEndpointRecords _records = new();
+    private readonly FakeTimeProvider _clock = new(A.Noon);
+    private readonly FakeSindriApi _server = new()
+    {
+        Catalog = RouteAnswer.Api("commands", "catalog"),
+        NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
+    };
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    // The shell on the review page of a pull request whose review runs.
+    private async Task<ShellViewModel> OnRunningReview()
+    {
+        ReviewFindingsRun.Serve(_server, "running");
+        _server.WorkflowAnswers["pr-review"] = RouteAnswer.Api("workflows-slug", "found");
+        _records.Write(A.Record());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await ShellWait.Until(shell, () => shell.State == ShellState.Normal, Token);
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        await ShellWait.Until(shell, () => shell.ReviewPage.State == ReviewPageState.Ready, Token);
+        Assert.False(shell.ReviewPage.Findings.CanReview);
+        return shell;
+    }
+
+    [Theory]
+    [InlineData(PageId.Home)]
+    [InlineData(PageId.Settings)]
+    public Task Coming_back_to_a_running_review_watches_it_and_the_button_stays_off(PageId away) => UiThread.Run(async () =>
+    {
+        var shell = await OnRunningReview();
+        var findings = shell.ReviewPage.Findings;
+        shell.GoTo(away);
+
+        shell.GoTo(PageId.Reviews);
+
+        Assert.False(findings.CanReview);
+        _ = findings.Review(Token);
+        Assert.Empty(_server.StartedWorkflows);
+        ReviewFindingsRun.Serve(_server, "succeeded");
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await findings.Work;
+        Assert.Equal((true, false), (findings.CanReview, findings.Status.StartsWith(Running, StringComparison.Ordinal)));
+    }, Token);
+
+    [Theory]
+    [InlineData(PageId.Home)]
+    [InlineData(PageId.Settings)]
+    public Task Leaving_the_review_page_ends_the_watch(PageId away) => UiThread.Run(async () =>
+    {
+        var shell = await OnRunningReview();
+        var findings = shell.ReviewPage.Findings;
+
+        shell.GoTo(away);
+
+        ReviewFindingsRun.Serve(_server, "succeeded");
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await findings.Work;
+        Assert.StartsWith(Running, findings.Status, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public async Task A_newer_read_of_the_page_finds_a_review_that_was_started_meanwhile()
+    {
+        var fixture = new ReviewPageFixture();
+        ReviewFindingsRun.Serve(fixture.Server, "succeeded", findings: ReviewFindingsRun.Finding("src/Api/A/A.Core/X.cs", 12, "issue", "Off by one."));
+        var page = await fixture.Opened(Token);
+        await page.Findings.Work;
+        ReviewFindingsRun.Serve(fixture.Server, "running");
+
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+
+        Assert.False(page.Findings.CanReview);
+        Assert.StartsWith(Running, page.Findings.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain(page.Diff.Rows, static r => r is ReviewDiffFindingRow);
+    }
+}

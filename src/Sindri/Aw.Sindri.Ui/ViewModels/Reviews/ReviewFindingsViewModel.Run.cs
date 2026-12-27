@@ -67,9 +67,7 @@ internal sealed partial class ReviewFindingsViewModel
         }
 
         Notice = Labels.ReviewCost;
-        Drawing?.Invoke(this, EventArgs.Empty);
-        _ = diff.ShowFindings([]);   // only now: a press that just shows the notice leaves the findings on screen
-        (_result, Above) = (null, []);
+        DropFindings();   // only now: a press that just shows the notice leaves the findings on screen
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
         var started = await api.StartWorkflowRun(url, Slug, payload, cancellationToken).ConfigureAwait(true);
         if (started.IsError || started.Value.Run.Length == 0)
