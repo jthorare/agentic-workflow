@@ -1,0 +1,50 @@
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A card whose repo folder was moved keeps the message and asks for no start until the folder is back (#6964).</summary>
+public sealed partial class CardReplyServiceTests
+{
+    [Theory]
+    [InlineData(null, "/src/app", FolderReach.Gone, "The folder /src/app is missing")]
+    [InlineData(null, "/src/app", FolderReach.Unreadable, "Sindri can't read the folder /src/app")]
+    [InlineData("/old/app", "/old/app", FolderReach.Gone, "The folder /old/app where this agent worked is missing")]
+    public async Task A_resume_waits_without_a_request_while_the_folder_cannot_be_used(string? ranIn, string lost, FolderReach reach, string note)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: "first words"), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Repo = RepoName.From("app"), Folder = ranIn });
+        await Repos(w, "app");
+        _ = w.Folders.Reaching(lost, reach);
+
+        var told = await waker.Handle(Wake(Second, text: "second words"), Token);
+        for (var turn = 0; turn < 5; turn++)
+        {
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
+        var waiting = Assert.Single((await first.Seat()).Value.Waiting);
+        Assert.Contains(note, waiting.Note, StringComparison.Ordinal);
+
+        _ = w.Folders.Reaching(lost, FolderReach.Present);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal((LaunchId?)asked.Launch, (await Requests(w))[^1].Resumes);
+    }
+
+    private sealed partial record World
+    {
+        public FakeRepoCheckouts Folders { get; } = new();
+    }
+}
