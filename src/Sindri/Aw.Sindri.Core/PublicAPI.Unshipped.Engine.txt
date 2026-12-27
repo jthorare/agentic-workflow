@@ -780,5 +780,3 @@ Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void
-Aw.Sindri.Core.Boards.ColumnSkill.AsksReport.get -> bool
-Aw.Sindri.Core.Boards.ColumnSkill.AsksReport.init -> void

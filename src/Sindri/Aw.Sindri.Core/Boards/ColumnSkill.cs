@@ -15,7 +15,4 @@ public sealed record ColumnSkill(BoardCardId Card, string Skill, ColumnSkillInpu
 
     /// <summary>The stay in the column the skill was planned for, as the card's entry number. A card that has another one by now gets nothing.</summary>
     public long? Stay { get; init; }
-
-    /// <summary>The typed line asks the agent to report the skill's end; true when something waits for that word.</summary>
-    public bool AsksReport { get; init; }
 }

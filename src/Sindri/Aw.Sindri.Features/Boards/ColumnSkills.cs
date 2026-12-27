@@ -85,7 +85,7 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
         }
 
         var line = await skillLine.Of(card, skill, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, skill.AsksReport ? line.Value + Ask(skill.Skill) : line.Value));
+        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value + Ask(skill.Skill)));
     }
 
     private static string Ask(string skill) => $" When this skill has ended, call board_card_finish with skill {skill} and outcome done, blocked or needs-answer.";

@@ -78,7 +78,7 @@ internal sealed partial class BoardBindingDispatcher
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry, AsksReport = plan.Binding.Skills is { Count: > 1 } };
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
@@ -99,10 +99,10 @@ internal sealed partial class BoardBindingDispatcher
             : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: false, sent.Error.Code, sent.Error.Message);
     }
 
-    // why: what the agent may report about, written only for a line that asked for it (a skill after it waits) and went out or waits
+    // why: what the agent may report about, written only for a line that went out or waits
     private async ValueTask<Result<Unit>> Started(SkillPlan plan, string key, string outcome, LeaseGrant grant, CancellationToken ct)
     {
-        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal) || plan.Binding.Skills is not { Count: > 1 } skills)
+        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal) || plan.Binding.Skills is not { } skills)
         {
             return Unit.Value;
         }
