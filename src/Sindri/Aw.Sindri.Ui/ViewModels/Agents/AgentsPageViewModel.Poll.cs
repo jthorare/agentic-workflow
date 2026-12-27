@@ -42,8 +42,12 @@ internal sealed partial class AgentsPageViewModel
         if (_left)
         {
             StopSession();
+            if (IsTerminalOpen)
+            {
+                Terminal.SocketReleased();
+            }
         }
-        else if (_session is null)
+        else if (_session is null && !(IsTerminalOpen && Terminal.IsStateEnded))
         {
             Reconnect();
         }
