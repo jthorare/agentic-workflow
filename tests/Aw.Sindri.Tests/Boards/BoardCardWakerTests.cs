@@ -115,6 +115,19 @@ public sealed class BoardCardWakerTests
         Assert.False(woken.Value.AskAgain);
     }
 
+    [Theory]
+    [InlineData("cancelled", BoardWakeBranch.Skip)]
+    [InlineData("timed_out", BoardWakeBranch.Start)]
+    public async Task A_head_whose_checks_were_only_cancelled_is_not_red(string conclusion, BoardWakeBranch branch)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Checks = new PullChecks(PullChecksState.Failing, BoardWakeRig.Sha, ["build"], Passed: 0, Pending: 0, [new PullCheckRun("build", App: null, conclusion, BoardWakeRig.Sha)]);
+
+        Assert.Equal(branch, (await rig.Red()).Value.Branch);
+    }
+
     [Fact]
     public async Task A_stage_run_between_two_agents_gets_no_second_agent()
     {
