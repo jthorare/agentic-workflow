@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -105,9 +107,11 @@ public sealed class PhoneTerminalKeyRowTests
         row.Offset = new Vector(by > 0 ? row.Extent.Width : 0, 0);
         Dispatcher.UIThread.RunJobs();
         var before = row.Offset.X;
+        // why: this swipe sometimes leaves the row where it was (issue 6860): the failure says what the finger hit and who moved the row
+        var said = Told(window, row);
         await Fingers.Swipe(window, row, Middle(keys[start], window), new Vector(by, 0));
 
-        Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}"));
+        Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}: {said}"));
         Assert.Empty(_terminals.Sent);
         Assert.False(((ToggleButton)keys[2]).IsChecked);
         Assert.True(box.IsFocused, "the keyboard closed");
@@ -123,6 +127,22 @@ public sealed class PhoneTerminalKeyRowTests
         Assert.True(box.IsFocused, "a tap closed the keyboard");
         window.Close();
     });
+
+    // what was pressed, each scroll gesture, and each change of the row's place and size with who made it
+    private static StringBuilder Told(Window window, ScrollViewer row)
+    {
+        var said = new StringBuilder();
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => said.AppendLine(CultureInfo.InvariantCulture, $"pressed {(e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) switch { { } key => AutomationProperties.GetName(key), _ => e.Source?.GetType().Name }}"), handledEventsToo: true);
+        row.AddHandler(InputElement.ScrollGestureEvent, (_, e) => said.AppendLine(CultureInfo.InvariantCulture, $"gesture {e.Delta.X}"), handledEventsToo: true);
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.OffsetProperty || e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty)
+            {
+                _ = said.AppendLine(CultureInfo.InvariantCulture, $"{e.Property.Name} {e.OldValue} to {e.NewValue}").AppendLine(Environment.StackTrace);
+            }
+        };
+        return said;
+    }
 
     private static Point Middle(Button key, Window window) => key.TranslatePoint(new Point(key.Bounds.Width / 2, key.Bounds.Height / 2), window)!.Value;
 
