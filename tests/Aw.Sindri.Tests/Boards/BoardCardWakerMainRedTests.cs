@@ -276,6 +276,43 @@ public sealed class BoardCardWakerMainRedTests
         Assert.Equal(line, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
 
+    // why: a rerun turns a green commit red again, and the card must say again that it waits
+    [Fact]
+    public async Task The_line_comes_back_when_the_same_commit_turns_red_again_after_green_checks()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var first = await rig.EventRun();
+        _ = await rig.Wake(first);
+        await rig.End(first, BoardWakeBranch.Skip);
+        await rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", "d-1", "green"), "test.pr-observed:green");
+        Assert.Null((await rig.Cards.Row(card)).AutoMove);
+
+        var woken = (await rig.Red()).Value;
+
+        Assert.True(woken.AskAgain);
+        Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    [Fact]
+    public async Task A_commit_the_forge_did_not_confirm_takes_no_line_away()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var older = await rig.EventRun();
+        _ = await rig.Wake(older);
+        await rig.End(older, BoardWakeBranch.Skip);
+
+        rig.Forge.GetFailure = SindriErrors.ViewsStalled.With("down");
+        _ = await rig.Red("feed5678");
+
+        Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
     private static void Later(BoardWakeRig rig) => rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
 
     // why: the forge keeps the base commit the pull request was last pushed against, also after the branch moved
