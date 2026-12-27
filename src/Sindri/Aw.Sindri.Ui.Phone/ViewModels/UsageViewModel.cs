@@ -12,7 +12,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 {
     private const string Kind = "agent-limited";
     private const string Source = "home-lanes";
-    private const string CantSee = "Sindri can't see agent usage on this computer";
+    private const string CantSee = "Sindri can't see which agents are stopped on this computer";
+    private const string KeptRows = "Sindri found no agent team on this computer, so these may be old.";
     private const int MaxPages = 5;
 
     private readonly ISindriApi _api;
@@ -113,22 +114,29 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
         Stops = stops;
-        Old = Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
-        (Unseen, UnseenNext) = Unseeable(lanes);
+        // why: Sindri keeps the rows of a team it no longer finds, and no headline may say "none" over them
+        var kept = Is(lanes, "not-set-up") && stops.Count > 0;
+        Old = kept ? KeptRows : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
+        (Unseen, UnseenNext) = kept ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
 
-    // why: the state says which case it is, so no sentence of the server's is read. "unavailable" is a failed read and also the time before the first one.
+    // why: the state says which case it is, so no sentence of the server's is read. The words are about the list alone: the figures above it stand.
     private static (string? Unseen, string? Next) Unseeable(HomeSourceHealthView? lanes) => lanes?.State switch
     {
         "ok" or "stale" => (null, null),
-        "not-set-up" => ("No agents to show", "This page shows the agents of an aw\u2011meta team. None is set up on this computer, and nothing is wrong."),
+        "not-set-up" => ("No agent team found", lanes.Reason is null
+            ? "The list of stopped agents comes from an aw\u2011meta team, and Sindri found none on this computer."
+            : "The list of stopped agents comes from an aw\u2011meta team. Sindri says: " + lanes.Reason),
+        "unavailable" => (WithReason(CantSee, lanes.Reason), "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
         null => (CantSee, "The Sindri on it doesn't send this. Updating Sindri there may add it."),
-        _ => (lanes.Reason is null ? CantSee : CantSee + ": " + lanes.Reason, "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
+        _ => (WithReason("No word on stopped agents", lanes.Reason), "Sindri sent a state this app doesn't know. A newer app may say more."),
     };
+
+    private static string WithReason(string words, string? reason) => reason is null ? words : words + ": " + reason;
 
     private string Since(DateTimeOffset? read) => read is { } at
         ? "Not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
