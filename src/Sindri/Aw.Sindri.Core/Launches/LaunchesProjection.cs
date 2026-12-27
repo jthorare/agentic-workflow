@@ -143,7 +143,8 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(recorded);
         return new LaunchRow(request.Launch, request.Item, repo, request.Mode, request.Target, request.ChosenBy, LaunchState.Requested, recorded.Envelope.OccurredAt,
             OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null, TabTitle: null, Viewer: null, Late: false, Attach: null,
-            CatalogSource: null, ArgvHash: null, Ended: null, LaunchStep.None, recorded.Sequence);
+            CatalogSource: null, ArgvHash: null, Ended: null, LaunchStep.None, recorded.Sequence)
+        { Resumes = request.Resumes };
     }
 
     /// <summary>The row after a 'launch.started'. The first outcome wins (they share one key): a launch that already has one ignores it.</summary>
@@ -171,6 +172,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
                 Step = new LaunchStep(started.Instance, started.State, started.Attempt, started.Run, started.Node) { LoopItem = started.LoopItem },
                 Model = started.Model,
                 Sandbox = started.Sandbox,
+                Folder = started.Folder,
                 Sequence = recorded.Sequence,
             };
     }

@@ -9,7 +9,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
-using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -18,6 +17,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -53,7 +53,7 @@ public sealed class MateLargestTextTests
         {
             var button = Named(window, words);
             button.BringIntoView();
-            Draw(window);
+            Fingers.Draw(window);
             var area = Area(button, window);
             var hit = window.InputHitTest(area.Center) as Visual;
             Assert.True(hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"{words} is at {area}, and a finger there finds {hit}");
@@ -62,11 +62,7 @@ public sealed class MateLargestTextTests
 
         if (text <= 1)
         {
-            // why: at the default size the question fits, so nothing scrolls and the chat still shows under it
-            var side = Head(view);
-            Assert.True(side.Extent.Height <= side.Viewport.Height + 0.5 && side.Offset.Y == 0, $"the head scrolls: {side.Extent} in {side.Viewport}");
-            Assert.True(Area(Box(window), window).Bottom <= Floor(window));
-            Assert.True(Area(Named(window, no), window).Bottom <= Area(Box(window), window).Top);
+            AssertFitsWithTheChatUnder(view, window, no);
         }
 
         window.Close();
@@ -118,6 +114,8 @@ public sealed class MateLargestTextTests
     [InlineData("9-mate", 1)]
     [InlineData("9-mate", Largest)]
     [InlineData("9d-mate-working", Largest)]
+    [InlineData("9e-mate-asks", Largest)]
+    [InlineData("9j-mate-command", Largest)]
     public Task Send_stays_above_the_keyboard(string fixture, double text) => OnUi(text, () =>
     {
         var (window, view) = Open(fixture, open: false);
@@ -234,7 +232,8 @@ public sealed class MateLargestTextTests
         Assert.True(Box(window).Focus());
         Keys(view, open: true);
 
-        AssertPressClicks(window, ChatButton(window, fixture));
+        var button = ChatButton(window, fixture);
+        PressClicks.Assert(window, button, Spot(window, button));
         window.Close();
     });
 
@@ -246,7 +245,8 @@ public sealed class MateLargestTextTests
     {
         var (window, _) = Open(fixture, open: false);
 
-        AssertPressClicks(window, ChatButton(window, fixture));
+        var button = ChatButton(window, fixture);
+        PressClicks.Assert(window, button, Spot(window, button));
         window.Close();
     });
 
@@ -325,6 +325,16 @@ public sealed class MateLargestTextTests
         window.Close();
     });
 
+    // why: at the default size the question fits, so nothing scrolls and the chat still shows under it. The message box makes way (issue 6309).
+    private static void AssertFitsWithTheChatUnder(PhoneView view, Window window, string no)
+    {
+        var side = Head(view);
+        Assert.True(side.Extent.Height <= side.Viewport.Height + 0.5 && side.Offset.Y == 0, $"the head scrolls: {side.Extent} in {side.Viewport}");
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal));
+        var chat = view.GetVisualDescendants().OfType<ContentControl>().Single(static c => c.IsEffectivelyVisible && string.Equals(c.Name, "Chat", StringComparison.Ordinal));
+        Assert.True(chat.Bounds.Height > 0 && Area(Named(window, no), window).Bottom <= Area(chat, window).Top, $"{no} is at {Area(Named(window, no), window)}, and the chat at {Area(chat, window)}");
+    }
+
     // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
     private static double LeastSize(double text) => 16 * text;
 
@@ -346,7 +356,7 @@ public sealed class MateLargestTextTests
         Dispatcher.UIThread.RunJobs();
         // why: as somebody reading further up has it, where the chat holds the line at its top still, not its end
         page.Offset = new Vector(page.Offset.X, Math.Max(0, page.Offset.Y + Area(button, window).Top - Area(page, window).Top));
-        Draw(window);
+        Fingers.Draw(window);
 
         var area = Area(button, window);
         // why: a large button may be taller than what shows of the chat, so the finger takes the part that shows
@@ -355,25 +365,6 @@ public sealed class MateLargestTextTests
         var hit = window.InputHitTest(spot) as Visual;
         Assert.True(seen.Height > 0 && hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"the button is at {area}, showing {seen}, and a finger there finds {hit} in {string.Join(" < ", hit?.GetVisualAncestors().Take(8).Select(static v => v.ToString()) ?? [])}");
         return spot;
-    }
-
-    private static void AssertPressClicks(Window window, Button button)
-    {
-        var clicked = false;
-        button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
-        var spot = Spot(window, button);
-        var before = Area(button, window);
-
-        window.MouseDown(spot, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Dispatcher.UIThread.RunJobs();
-        // why: a pressed button draws itself a little smaller, so its corner moves under a point
-        var held = Area(button, window);
-        Assert.True(Math.Abs(held.Top - before.Top) <= 1 && Math.Abs(held.Left - before.Left) <= 1, $"the button was at {before}, and under the finger it is at {held}");
-
-        window.MouseUp(spot, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(clicked, "the button was not clicked");
     }
 
     private static void AssertHint(Window window, bool open, double text)
@@ -451,26 +442,12 @@ public sealed class MateLargestTextTests
 
     private static void Tap(Window window, Control control)
     {
-        Draw(window);
+        Fingers.Draw(window);
         var spot = Area(control, window).Center;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         window.MouseUp(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-    }
-
-    // A hit test, a press and a release read the last frame drawn. One tick may draw a frame that was already waiting, from before the last
-    // layout or scroll, so this waits until what is on the screen now has been drawn.
-    private static void Draw(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        var frame = ElementComposition.GetElementVisual(window)!.Compositor.RequestCompositionBatchCommitAsync();
-        for (var tick = 0; !frame.Rendered.IsCompleted; tick++)
-        {
-            Assert.True(tick < 10, "the window's frame was not drawn in 10 ticks of the render timer");
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-        }
     }
 
     // What iOS does: it says where its keyboard is, and PhoneView fits the page to it.

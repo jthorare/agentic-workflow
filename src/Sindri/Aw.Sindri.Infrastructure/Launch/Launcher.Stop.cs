@@ -4,7 +4,7 @@ using HostKind = Aw.Sindri.Core.Launch.HostKind;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Stopping sessions: one on every host, or all of them when Sindri stops.</summary>
+/// <summary>Stopping sessions: one on every host, or the ones a stop of Sindri ends.</summary>
 internal sealed partial class Launcher
 {
     /// <summary>
@@ -24,13 +24,18 @@ internal sealed partial class Launcher
     }
 
     /// <inheritdoc/>
-    public async ValueTask<int> StopAll(CancellationToken cancellationToken)
+    public async ValueTask<int> StopAll(IReadOnlyCollection<LaunchId> launches, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(launches);
+
         // only sessions on Sindri's own tmux socket; a host that can't be asked leaves its row to the sweep. Together, so one slow final token read doesn't hold up the others' stops
-        var stops = _started.ToArray().Where(static s => s.Value.Host.Kind == HostKind.Tmux).Select(s => Interrupt(s.Key, cancellationToken));
+        var stops = launches.Distinct().Where(OnTmux).Select(launch => Interrupt(launch, cancellationToken));
         var ended = await Task.WhenAll(stops).ConfigureAwait(false);
         return ended.Count(static e => e);
     }
+
+    // why: a launch that a process before this one started is not remembered here; its session is on tmux when tmux has one, and a stop of a session no host has is a success
+    private bool OnTmux(LaunchId launch) => !_started.TryGetValue(launch, out var started) || started.Host.Kind == HostKind.Tmux;
 
     private async Task<bool> Interrupt(LaunchId launch, CancellationToken cancellationToken)
     {

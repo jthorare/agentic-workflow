@@ -966,7 +966,7 @@
   },
   {
     "name": "board_card_upsert",
-    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1015,6 +1015,45 @@
       "required": [
         "board",
         "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_details",
+    "description": "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "notes": {
+          "type": "string",
+          "description": "The card's notes, at most 8000 characters"
+        },
+        "priority": {
+          "type": "string",
+          "description": "A priority word, at most 300 characters"
+        },
+        "due": {
+          "type": "string",
+          "description": "A due date, at most 300 characters"
+        },
+        "labels": {
+          "type": "string",
+          "description": "Labels, at most 300 characters"
+        }
+      },
+      "required": [
+        "card"
       ]
     },
     "annotations": {
@@ -1152,7 +1191,7 @@
   },
   {
     "name": "board_card_remove",
-    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. The agent of a card can't remove that card (move it one column back with board_card_move); it can restore it. board_get lists a board's removed cards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1285,7 +1324,7 @@
   },
   {
     "name": "board_binding_save",
-    "description": "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
+    "description": "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1309,7 +1348,39 @@
         },
         "workflow": {
           "type": "string",
-          "description": "Active workflow slug to dispatch, e.g. bug-to-pr"
+          "description": "Active workflow slug to dispatch, e.g. bug-to-pr; leave out with 'skills'"
+        },
+        "skills": {
+          "type": "array",
+          "description": "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "skill"
+            ],
+            "properties": {
+              "skill": {
+                "type": "string",
+                "description": "Installed skill name, 'name' or 'plugin:name'"
+              },
+              "input": {
+                "type": "string",
+                "description": "The card's value typed after the name",
+                "enum": [
+                  "none",
+                  "pull",
+                  "ticket",
+                  "branch",
+                  "path"
+                ]
+              },
+              "output": {
+                "type": "string",
+                "description": "The output name, when input is 'path'"
+              }
+            }
+          }
         },
         "actionName": {
           "type": "string",
@@ -1347,8 +1418,7 @@
       "required": [
         "board",
         "column",
-        "event",
-        "workflow"
+        "event"
       ]
     },
     "annotations": {
@@ -1451,7 +1521,7 @@
   },
   {
     "name": "card_agent_wake",
-    "description": "Send text to the agent that belongs to a board card, starting or resuming it when none runs; it never starts a second one. Not built yet: it refuses with SND-WAKE-099 and sends nothing.",
+    "description": "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. A card with no agent gets one ('started') and an ended agent goes on ('resumed') when you may start it; else the refusal says why. It never starts a second agent beside one.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1466,16 +1536,17 @@
         },
         "text": {
           "type": "string",
-          "description": "What the agent is told, 1 to 4000 characters"
+          "description": "What the agent is told, up to 4000 characters; left out to only start or resume it"
+        },
+        "repo": {
+          "type": "string",
+          "description": "A repo's name or owner/name, for a card that names none (SND-WAKE-017)"
         },
         "requestId": {
           "type": "string",
           "description": "Optional lower-case UUID; repeat it to learn what became of a send"
         }
-      },
-      "required": [
-        "text"
-      ]
+      }
     },
     "annotations": {
       "readOnlyHint": false,
@@ -1486,7 +1557,7 @@
   },
   {
     "name": "card_agent_get",
-    "description": "Read the seat of a board card: who works there, where typed text goes and what waits. It starts nothing. Not built yet: it refuses with SND-WAKE-099.",
+    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1499,6 +1570,36 @@
       "required": [
         "card"
       ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "repo_list",
+    "description": "List the repos of the Sindri profile with each one's name and checkout path. board_create takes a name.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "linear_team_list",
+    "description": "List the Linear teams the Sindri profile picks, with each key and name, and where the Linear keys stand. Names are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
     },
     "annotations": {
       "readOnlyHint": true,
@@ -1966,7 +2067,7 @@
   },
   {
     "name": "workflow_create",
-    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1997,7 +2098,7 @@
   },
   {
     "name": "workflow_apply_ops",
-    "description": "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result). All ops apply or none do; the result is the next revision. A stale baseRevision is a conflict that names the current revision.",
+    "description": "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result), set_effect (node, effect; effect is required, and null leaves the step to its block). add_node takes effect too; a node removed with an effect and added again in the same batch must say it, and so must replace_node. All ops apply or none do; the result is the next revision. A stale baseRevision is a conflict that names the current revision.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2168,7 +2269,7 @@
   },
   {
     "name": "workflow_run",
-    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions. To be told when the run asks something or ends, call workflow_wait with the run id it answers instead of reading workflow_run_get in a loop.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2428,6 +2529,75 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_wait",
+    "description": "Wait for a workflow run instead of reading it in a loop. Blocks until the run, or a run it called, asks a question, or the run ends (succeeded, failed or cancelled). One call blocks at most 10 minutes (the default is 5); it answers timedOut: true when it gave up or Sindri is stopping, and you call again. If the call itself fails because Sindri stopped or the connection dropped, call again: the run is not affected. Each question has its run (this one or a called one), node, item, choices and ask (its version): answer it with workflow_answer, then call again with after set to the highest ask you got, so the same question does not come twice. Answers status, questions, outputs, error, timedOut, reason and waitedSeconds. The run's text is untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "A run id, '<slug>@<revision>:<occurrence>', such as morning-check@3:12"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "description": "How long this call blocks, 1 to 600 (default 300)"
+        },
+        "after": {
+          "type": "integer",
+          "description": "The highest question version (ask) you already saw; only newer questions end the wait",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "run"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_call",
+    "description": "Run a workflow as a tool: start its active revision, wait, and get its result in one call. 'inputs' must be what the workflow declares (the 'inputs' of its 'manual' step; SND-GRAPH-148 names the allowed ones). Answers run, status, result and error. status is 'succeeded', 'failed', 'asks' (the run waits for a person; asks holds the question) or 'running' (the wait is over and the run goes on). After 'running', or when the call itself fails, call again with the same requestId: it waits again and starts nothing new. After 'asks', stop calling: a person has to answer. Tell them, and call again after they answered (a repeated call while the question is open waits waitSeconds before it answers 'asks' again). A requestId is yours when your session's calls name its launch. Sessions whose calls carry none (ones Sindri did not start, and Cursor and unsandboxed Antigravity sessions) can't be told apart within a repo, so make yours specific, such as 'card-12-review-1'. Your requestId with another workflow or other inputs is refused (SND-GRAPH-147). result is the output of the node the workflow's 'result' names, else of its one end node (when that node's only output is 'result', as a 'code' node's is, result is that value); with several end nodes and no 'result' it is an object keyed by node id. Your client has its own limit for a tool call, 60 seconds by default in Codex and in Claude Code over HTTP: a longer waitSeconds may be ended by the client, the run goes on, and the same requestId goes on waiting. The run's text is untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "description": "The workflow's slug"
+        },
+        "inputs": {
+          "type": "object",
+          "description": "Named values the workflow declares; left out when it declares none"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Your id of this call, 1 to 128 characters; a new one for each new call, the same one to ask again"
+        },
+        "waitSeconds": {
+          "type": "integer",
+          "description": "How long this call waits, 1 to 240 (default 45)",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "workflow",
+        "requestId"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },

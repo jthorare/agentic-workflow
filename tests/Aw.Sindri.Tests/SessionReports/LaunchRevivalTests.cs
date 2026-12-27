@@ -1,7 +1,9 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
@@ -96,6 +98,29 @@ public sealed class LaunchRevivalTests
         Assert.True(revived.IsError);
         Assert.DoesNotContain(EventTypes.LaunchReturned, Types, StringComparer.Ordinal);
     }
+
+    [Fact]
+    public async Task The_row_names_the_agent_and_the_time_and_goes_when_the_time_is_over()
+    {
+        await Lost();
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+
+        var shown = Returned()[^1];
+        var row = NeedsYouRows.ForAgentBack(shown, _s.Now).Value!;
+        _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().SweepSilent(_s.Views.Views, Token);
+
+        Assert.Contains(shown.Agent!.Value.Value, row.Title, StringComparison.Ordinal);
+        Assert.Contains(shown.Until!.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), row.Title, StringComparison.Ordinal);   // Home shows the title alone
+        Assert.Equal(NeedsYouKind.AgentBack, row.Kind);   // the app drops 'park' rows
+        Assert.Equal(ActionId.From("ReviveSession"), row.PrimaryAction);
+        Assert.False(Returned()[^1].Running);
+    }
+
+    private List<LaunchReturned> Returned() =>
+        [.. _s.Views.Slice.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.LaunchReturned, StringComparison.Ordinal))
+            .Select(e => _s.Views.Slice.Events.Payload<LaunchReturned>(e).Value)];
 
     [Fact]
     public async Task A_later_launch_of_the_item_keeps_the_lost_one_ended_and_is_named()

@@ -125,6 +125,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
         else
         {
             OnChanged(nameof(Age));
+            ReportMovedFailureAge();
         }
     }
 

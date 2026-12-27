@@ -108,7 +108,7 @@ internal sealed partial class LinearIssueSheetViewModel
         }
 
         ConflictRows = rows;
-        ConflictHeadline = Labels.LinearConflictHeadline(Key, StatusText.Clock(conflict.ChangedAt));
+        ConflictHeadline = conflict.LeftOut is { } left ? Labels.LinearLeftOutHeadline(Key, left) : Labels.LinearConflictHeadline(Key, StatusText.Clock(conflict.ChangedAt));
         HasConflict = rows.Count > 0;
         SettleQuestion();
         Lock(locked: false);

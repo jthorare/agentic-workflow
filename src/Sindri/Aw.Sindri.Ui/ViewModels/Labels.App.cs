@@ -47,7 +47,7 @@ internal static partial class Labels
         DeepLinkKind.Project => "Project",
         DeepLinkKind.Issue => "Issue",
         DeepLinkKind.Connection => "Connection",
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun => string.Empty,
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun or DeepLinkKind.Card => string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 
@@ -121,4 +121,7 @@ internal static partial class Labels
     /// <param name="problems">What the status names as wrong, in words.</param>
     /// <returns>The sentence.</returns>
     internal static string NeedsALook(string problems) => "Something needs a look: " + problems + ".";
+
+    /// <summary>Said when another sheet was asked for while this one holds typed text.</summary>
+    internal const string SheetHoldsText = "This sheet holds typed text. Finish it or close it first.";
 }

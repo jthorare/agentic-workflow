@@ -23,7 +23,11 @@ internal sealed class PhoneViewModel : ObservableObject
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
-        ports.System.NetworkChanged += (_, _) => Session.NetworkChanged();
+        ports.System.NetworkChanged += (_, _) =>
+        {
+            Session.NetworkChanged();
+            _screens.NetworkChanged();
+        };
         if (LockOn)
         {
             _gate.Lock();

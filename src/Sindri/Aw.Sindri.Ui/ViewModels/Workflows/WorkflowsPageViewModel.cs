@@ -39,7 +39,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     {
         (Api, _clock) = (api, clock);
         Runs = new RunsViewModel(api, clock);
-        Run = new RunDetailViewModel(api, clock, clipboard) { EditStep = EditFailedStep, Reran = OpenRerun, RunRevision = (revision, token) => Start(revision, reopenRunPage: true, token), WorkflowGone = () => Runs.IsArchived, RunnableRevision = () => Runs.CanRun && !Runs.IsArchived && Runs.Shown is { ActiveRevision: not null } shown ? shown.LatestRevision : null, SavedRevision = () => Runs.IsArchived ? null : Runs.Shown?.LatestRevision };
+        Run = new RunDetailViewModel(api, clock, clipboard) { EditStep = EditFailedStep, Reran = OpenRerun, RunRevision = (revision, token) => AskOrStart(revision, reopenRunPage: true, token), WorkflowGone = () => Runs.IsArchived, RunnableRevision = () => Runs.CanRun && !Runs.IsArchived && Runs.Shown is { ActiveRevision: not null } shown ? shown.LatestRevision : null, SavedRevision = () => Runs.IsArchived ? null : Runs.Shown?.LatestRevision };
         Editor = new OpsEditor(api) { LastRunId = () => Runs.Rows.FirstOrDefault(static r => r.IsShownStatus)?.Id };   // the newest run gives the "/" picker its sample values (#3033)
         GraphEdit = new GraphEditViewModel(Editor, Runs, () => _url) { OpenNewStep = BeginNewStep };   // made with the page, not on first read: the canvas's Delete key raises on the graph, and the edit bar must already be listening
         Runs.StartTimedOut += (_, e) => Run.MarkDidNotStart(e.Value);   // one start deadline, owned by the runs model: the run page reads it, it starts no timer of its own
@@ -224,6 +224,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
 
         if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
         {
+            CloseRunInput();
             Run.ForgetStarting();   // another workflow: the run page no longer awaits the old one's run (Runs.Read clears its own)
         }
 
@@ -273,6 +274,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
             Run.ForgetSeen();   // before OpenRun sets its own: it changes the level first
         }
 
+        CloseRunInput();   // the form was about the workflow on screen
         ForgetDelete(left == Level.List);   // the confirm was about the workflow on screen: leaving its level closes it. The notice goes only when the list is left
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));

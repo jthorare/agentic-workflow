@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Templates;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -59,7 +60,7 @@ internal static partial class WorkflowTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+        Description = $"Make a workflow, off, at revision 1, from a spec object or a starter template ({string.Join(", ", GraphTemplates.All.Select(static t => t.Name))}). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", "The new workflow's slug: lowercase letters, digits and '-'"),
@@ -72,7 +73,7 @@ internal static partial class WorkflowTools
     private static Tool ApplyOpsTool { get; } = new()
     {
         Name = ApplyOps,
-        Description = "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result). All ops apply or none do; the result is the next revision. "
+        Description = "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result), set_effect (node, effect; effect is required, and null leaves the step to its block). add_node takes effect too; a node removed with an effect and added again in the same batch must say it, and so must replace_node. All ops apply or none do; the result is the next revision. "
             + "A stale baseRevision is a conflict that names the current revision.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
@@ -141,7 +142,7 @@ internal static partial class WorkflowTools
     {
         Name = Run,
         Description = "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, "
-            + "the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+            + "the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions. To be told when the run asks something or ends, call workflow_wait with the run id it answers instead of reading workflow_run_get in a loop.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", SlugText),

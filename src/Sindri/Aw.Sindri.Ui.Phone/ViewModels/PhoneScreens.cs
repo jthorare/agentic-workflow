@@ -43,6 +43,9 @@ internal sealed partial class PhoneScreens
         RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
 #pragma warning restore CA2000
 
+    /// <summary>The phone has another network: the words that depend on it are said again, also when the link stays as it is.</summary>
+    internal void NetworkChanged() => _link.NetworkChanged();
+
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
 
@@ -195,7 +198,7 @@ internal sealed partial class PhoneScreens
     {
         { Phase: LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing } => true,
         { Failure: LinkFailure.KeyRejected } => false,
-        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff } => true,
+        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff or LinkFailure.SindriStarting } => true,
         { Failure: LinkFailure.ComputerChanged or LinkFailure.AccessEnded or LinkFailure.ForwardingRefused } => true,
         _ => null,
     };

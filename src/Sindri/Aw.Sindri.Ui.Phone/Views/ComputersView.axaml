@@ -26,7 +26,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                       <Border Classes="dot" Classes.ok="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Ok}}" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Classes="phone-strong" Text="{Binding Name}" />
+                        <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
                         <TextBlock Classes="phone-caption" Text="{Binding Line}" />
                       </StackPanel>
                       <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
@@ -40,9 +40,10 @@
           <TextBlock Classes="phone-caption" Text="Sindri runs on your computer. This phone reaches it over ssh, on your own network or VPN." />
           <Border Classes="phone-card">
             <Button Classes="phone row" Command="{Binding OpenLock}" AutomationProperties.Name="{Binding LockLine, StringFormat='Lock, {0}'}">
-              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <!-- "After 5 minutes" wraps at a large text size, so that the arrow stays in the row. -->
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Lock" />
-                <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding LockLine}" />
+                <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding LockLine}" TextWrapping="Wrap" TextAlignment="Right" />
                 <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
               </Grid>
             </Button>

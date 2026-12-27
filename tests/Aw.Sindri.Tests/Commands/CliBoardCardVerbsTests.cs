@@ -129,6 +129,24 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         Assert.Equal((Card, "In Review", 2L), (move.RootElement.GetProperty("card").GetString(), move.RootElement.GetProperty("column").GetString(), move.RootElement.GetProperty("version").GetInt64()));
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("--notes", "notes", "Ask for the log first")]
+    [InlineData("--priority", "priority", "High")]
+    [InlineData("--due", "due", "2027-01-15")]
+    [InlineData("--labels", "labels", "login, web")]
+    [InlineData("--notes", "notes", "")]   // an empty text clears the field
+    public async Task Details_posts_the_field_its_flag_names_and_leaves_the_others_out(string flag, string field, string value)
+    {
+        var api = new RoutedApi().OnPostRaw("/sindri/board-cards/details", HttpStatusCode.OK, _written);
+
+        var code = await Run(api, "card", "details", Card, flag, value);
+
+        Assert.Equal((0, $"wrote {Card}  v2  To Do  Login times out  AW-12  {Pr}\n", string.Empty), (code, Out, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        var texts = sent.RootElement.EnumerateObject().Where(static p => p.Value.ValueKind == JsonValueKind.String).ToDictionary(static p => p.Name, static p => p.Value.GetString(), StringComparer.Ordinal);
+        Assert.Equal(new Dictionary<string, string?>(StringComparer.Ordinal) { ["card"] = Card, [field] = value }, texts);
+    }
+
     private static string HandsOffAnswer(IReadOnlyList<WorkflowRunId> cancelled, IReadOnlyList<BoardCardRunLeft> left) =>
         Json(new BoardCardHandsOffResponse(new CommandAccepted(CommandId.From(new Guid(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), 12), _row with { HandsOff = true }, Changed: true, cancelled, left));
 

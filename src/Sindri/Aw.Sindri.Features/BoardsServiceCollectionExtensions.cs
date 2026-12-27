@@ -6,12 +6,16 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.PrCheckout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -31,8 +35,7 @@ internal static class BoardsServiceCollectionExtensions
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
-            .AddSingleton<CardRunIndex>().AddScoped<CardRunProgressReader>().AddScoped<BoardLiveSources>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
-            .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
+            .AddSingleton<CardRunIndex>().AddSingleton<SilentLaunches>().AddScoped<CardRunProgressReader>().AddScoped<BoardLiveSources>().AddScoped<CardEndedAgents>().AddScoped<BoardPullReads>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
             .AddScoped<IValidator<FocusRexSessionRequest>, FocusRexSessionValidator>().AddCommand<FocusRexSessionRequest, FocusRexSessionResponse, FocusRexSessionService>()
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
             .AddSingleton<DefaultBoardsSeen>().AddScoped<BoardRepos>().AddScoped<BoardWriter>().AddScoped<DefaultBoards>().AddScoped<IValidator<CreateBoardRequest>, AcceptAllValidator<CreateBoardRequest>>().AddCommand<CreateBoardRequest, CreateBoardResponse, CreateBoardService>()
@@ -44,27 +47,37 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ArchiveBoardCardRequest>, AcceptAllValidator<ArchiveBoardCardRequest>>().AddUngatedCommand<ArchiveBoardCardRequest, BoardCardResponse, ArchiveBoardCardService>()
             .AddSingleton<ICardAutomationGate, CardAutomationGate>()   // the per-card lock (REQ-9): one for the process, so every start, move and hands-off write meets on it
             .AddScoped<ICardRuns, CardRunsPort>().AddScoped<BoardCardRunStop>().AddScoped<BoardHandsOffSweep>()
-            .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardRestingCards>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardDoneRunsSweep>().AddScoped<BoardPrSweepWatches>()
+            .AddScoped<IClosedIssueIndex, ContextClosedIssueIndex>().AddScoped<BoardRestingCards>().AddSingleton<ClosedPullMemory>().AddScoped<MergedCards>().AddScoped<BoardClosedIssueSweep>().AddScoped<BoardDoneRunsSweep>().AddScoped<BoardPrSweepWatches>()
             .AddScoped<IValidator<SetBoardCardHandsOffRequest>, AcceptAllValidator<SetBoardCardHandsOffRequest>>().AddUngatedCommand<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse, SetBoardCardHandsOffService>()   // waits on per-card ICardAutomationGate.Owner (which LinearStateMover holds across Linear HTTPS writes); ungated so it never starves CommandGateLock
             .AddScoped<IBoardCardDetails, BoardCards>().AddScoped<IValidator<SetBoardCardDetailsRequest>, AcceptAllValidator<SetBoardCardDetailsRequest>>().AddUngatedCommand<SetBoardCardDetailsRequest, BoardCardResponse, SetBoardCardDetailsService>()
             .AddScoped<BoardBindings>().AddScoped<IBoardBindingSync>(static sp => sp.GetRequiredService<BoardBindings>()).AddScoped<BoardBindingDispatcher>().AddSingleton<BoardRunPass>().AddScoped<BoardRunOutcomes>().AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>()).AddSingleton<IBoardRunOutcomes>(static sp => new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))   // column-to-workflow bindings (#5248) and Auto-move (#5567)
             .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
-            .AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
+            .AddScoped<ColumnSkillCheck>().AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
             .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
+            .AddScoped<IValidator<AnswerForOwnerRequest>, AcceptAllValidator<AnswerForOwnerRequest>>().AddCommand<AnswerForOwnerRequest, AnswerForOwnerResponse, AnswerForOwnerService>().AddScoped<IValidator<ListBoardDefinitionsRequest>, AcceptAllValidator<ListBoardDefinitionsRequest>>().AddQuery<ListBoardDefinitionsRequest, ListBoardDefinitionsResponse, ListBoardDefinitionsService>().AddScoped<IValidator<ApplyBoardDefinitionRequest>, AcceptAllValidator<ApplyBoardDefinitionRequest>>().AddCommand<ApplyBoardDefinitionRequest, ApplyBoardDefinitionResponse, ApplyBoardDefinitionService>()
             .AddScoped<IValidator<SetBoardMergePermissionRequest>, AcceptAllValidator<SetBoardMergePermissionRequest>>().AddCommand<SetBoardMergePermissionRequest, SetBoardMergePermissionResponse, SetBoardMergePermissionService>().AddScoped<IValidator<SetCardMergePermissionRequest>, AcceptAllValidator<SetCardMergePermissionRequest>>().AddCommand<SetCardMergePermissionRequest, SetCardMergePermissionResponse, SetCardMergePermissionService>().AddScoped<IValidator<MergeCardRequest>, AcceptAllValidator<MergeCardRequest>>().AddCommand<MergeCardRequest, MergeCardResponse, MergeCardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
-            .AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddScoped<CardReplyRecords>()
+            .AddScoped<CardStatuses>().AddScoped<IAskingCards, BoardAskingCards>().AddScoped<CardSubtasks>().AddScoped<ICardLaunchNames, CardLaunchNames>().AddScoped<BoardReading>().AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddSingleton<CardWakeTurns>().AddScoped<ISessionMessages, CardWakeMessages>().AddScoped<CardReplyQueue>().AddScoped<CardWakePorts>().AddScoped<CardWakeDelivery>().AddScoped<ICardWakeDelivery>(sp => sp.GetRequiredService<CardWakeDelivery>()).AddSingleton<TerminalInputTimes>().AddScoped<CardOldSession>().AddScoped<CardAgentResume>().AddScoped<CardAgentProof>().AddScoped<CardOpenedMessages>().AddScoped<CardFirstLook>().AddScoped<CardFirstPlace>().AddScoped<CardFirstReadiness>().AddScoped<CardFirstRequest>().AddScoped<CardFirstAgent>().AddScoped<CardResumeGate>().AddScoped<CardAgentStarts>().AddScoped<ICardLiveAgent, CardLiveAgent>().AddScoped<CardSeatNotes>().AddScoped<ICardSeats, CardSeats>().AddScoped<IColumnSkills, ColumnSkills>().AddScoped<CardColumnLines>().AddScoped<CardColumnStarts>().AddScoped<ColumnSkillLine>().AddSingleton<ICardColumnEntry, CardHistoryEntries>().AddSingleton<ICardSkillOutputs, NoSkillOutputs>().AddScoped<CardReplyRecords>()
             .AddScoped<IValidator<ReplyToCardRequest>, AcceptAllValidator<ReplyToCardRequest>>().AddUngatedCommand<ReplyToCardRequest, ReplyToCardResponse, ReplyToCardService>()   // ungated: a terminal or workflow send must not hold the command gate
             .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
-            .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
             .AddSingleton<ICardAgentLinks>(static sp => new CardAgentLinks(sp.GetRequiredService<IBoardWritePort>(), (checkout, ct) => RepoOfScoped(sp, checkout, ct), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CardAgentLinks>>()))
+            .AddBoardReads()
             .AddTrackerPorts()
             .AddMateSlices()
             .AddCollisionRadarAndSweep();
     }
+
+    /// <summary>A board's PR radar, one card in full, and the board's numbers.</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    private static IServiceCollection AddBoardReads(this IServiceCollection services) =>
+        services
+            .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
+            .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
+            .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>();
 
     /// <summary>The Mate's reads and its restart.</summary>
     /// <param name="services">The service collection.</param>
@@ -85,9 +98,11 @@ internal static class BoardsServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     private static IServiceCollection AddTrackerPorts(this IServiceCollection services) =>
         services
-            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
+            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<EndedRunList>().AddScoped<EndedRunChecks>().AddScoped<EndedRunTrees>().AddSingleton<EndedRunKept>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
+            .AddScoped<CardOwnAgents>().AddSingleton<CardStepSeats>().AddScoped<CardSeatHolder>().AddScoped<CardAgentRest>().AddScoped<CardOwnAgentStop>().AddScoped<CardStepSeat>().AddSingleton<ICardStepSeat>(static sp => new ScopedCardStepSeat((run, step, held, ct) => InBoardScope(sp, (CardStepSeat seat) => held ? seat.ClaimHeld(run, step, ct) : seat.Claim(run, step, ct)), sp.GetRequiredService<CardStepSeats>()))   // a card never has two agents (issue 6086)
             .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))   // 'board_card_wake' (issue 5979)
+            .AddScoped<ICardPullNames, CardPullNames>().AddScoped<PullCheckoutPort>().AddSingleton<IPullCheckoutPort>(static sp => new ScopedPullCheckoutPort(call => InBoardScope(sp, (PullCheckoutPort port) => call(port)))).AddScoped<DraftPullPublisher>().AddScoped<CardPullShown>().AddScoped<CardBranches>().AddScoped<BranchPulls>().AddScoped<CardBranchPulls>().AddScoped(static sp => ActivatorUtilities.CreateInstance<CardDraftPull>(sp, sp.GetRequiredService<DraftPullPublisher>())).AddSingleton<IDraftPullPort>(static sp => new ScopedDraftPullPort((ask, ct) => InBoardScope(sp, (CardDraftPull publisher) => publisher.Publish(ask, ct))))   // 'open_draft_pr' (issue 6266)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()

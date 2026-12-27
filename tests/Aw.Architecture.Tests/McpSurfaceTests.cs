@@ -94,6 +94,7 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.CreateBoardRequest",
         "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
         "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
+        "Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest",   // issue 6102: board_card_details fills in a card's own fields
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
         "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",

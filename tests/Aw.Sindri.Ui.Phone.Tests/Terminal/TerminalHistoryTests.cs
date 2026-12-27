@@ -36,7 +36,7 @@ public sealed class TerminalHistoryTests
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
     // Rows are numbered from the oldest line there is, so a picture names the lines it shows.
-    private static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
+    internal static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
     {
         var first = hist - back + 1;
         var lines = string.Join(',', Enumerable.Range(first, rows).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"line {i}\"")));
@@ -70,18 +70,15 @@ public sealed class TerminalHistoryTests
     private static Button? Latest(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<Button>()
         .SingleOrDefault(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Latest lines", StringComparison.Ordinal));
 
-    // One finger, held still before it lifts so that nothing glides on.
-    private static void Swipe(Window window, Point from, double right, double down)
+    // why: the button is in the tree one layout pass before it has a size, and a size read then is 0 x 0
+    private static async Task<Button> LaidOutLatest(PhoneTerminal terminal)
     {
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(right * step / 20, down * step / 20));
-        }
-
-        window.TouchEnd(finger, from + new Point(right, down));
-        Dispatcher.UIThread.RunJobs();
+        await Until(() => Latest(terminal) is { Bounds: { Width: > 0, Height: > 0 } });
+        return Latest(terminal)!;
     }
+
+    // One finger, held still before it lifts so that nothing glides on.
+    internal static void Swipe(Window window, Point from, double right, double down) => Fingers.Swipe(window, from, new Vector(right, down));
 
     private static int Back(string message) => int.Parse(message.AsSpan("""{"t":"scroll","back":""".Length).TrimEnd('}'), CultureInfo.InvariantCulture);
 
@@ -238,11 +235,12 @@ public sealed class TerminalHistoryTests
         Assert.Null(Latest(terminal));
 
         link.Say(Screen(60, back: 12, hist: 100));
-        await Until(() => Latest(terminal) is not null);
-        var button = Latest(terminal)!;
+        var button = await LaidOutLatest(terminal);
         Assert.Equal("Latest", button.Content);
         Assert.True(button.Bounds is { Width: >= 44, Height: >= 44 }, "Latest is smaller than a finger");
 
+        // why: the button has a size before a frame with it is drawn, and a press lands on the last frame drawn
+        Fingers.Draw(window);
         var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.TouchEnd(window.TouchBegin(middle), middle);
         await Until(() => _terminals.Sent.Count == 1);
@@ -403,8 +401,7 @@ public sealed class TerminalHistoryTests
             using var terminal = Open();
             var window = Show(terminal, width, height);
             link.Say(Screen(40, back: 12, hist: 100));
-            await Until(() => Latest(terminal) is not null);
-            var button = Latest(terminal)!;
+            var button = await LaidOutLatest(terminal);
             var corner = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
             Assert.True(corner.X <= width && corner.Y <= height, "Latest hangs off the phone");
             FrameFile.Save(window, "phone-terminal-older-" + name);

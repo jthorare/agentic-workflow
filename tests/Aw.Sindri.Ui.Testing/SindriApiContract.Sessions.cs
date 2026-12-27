@@ -52,6 +52,7 @@ public abstract partial class SindriApiContract
         var one = ended.RecentlyEnded.Single();
         Expect.Equal(ClaudeTmux, one.Session.Ref);
         Expect.Sequence(GoldenFiles.Node("sessions", "recently-ended")["recentlyEnded"]![0]!["resume"]!.AsArray().Select(a => (string)a!), one.Resume);
+        Expect.Equal((string)GoldenFiles.Node("sessions", "recently-ended")["recentlyEnded"]![0]!["cwd"]!, one.Cwd);
         var served = GoldenFiles.Node("sessions", "problems-source-failed")["problems"]![0]!;
         Expect.Equal(((string)served["source"]!, (string)served["code"]!, (string)served["text"]!), (problems.Problems[0].Source, problems.Problems[0].Code, problems.Problems[0].Text));
     }

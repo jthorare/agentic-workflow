@@ -12,7 +12,13 @@ internal sealed class FakeSindriStarter : ISindriStarter
 
     public string LogPath => "/logs/serve.log";
 
-    public Result<SindriStartOutcome> Start() => SindriStartOutcome.Started;
+    public int Starts { get; private set; }
+
+    public Result<SindriStartOutcome> Start()
+    {
+        Starts++;
+        return SindriStartOutcome.Started;
+    }
 
     public void Release()
     {

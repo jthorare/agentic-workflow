@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>The card sizes and gaps, and the wrap layout the canvas asks for (<see cref="WorkflowGraphViewModel"/>, continued; #3684).</summary>
@@ -68,7 +70,22 @@ internal sealed partial class WorkflowGraphViewModel
         return Math.Min(maxHeight, Math.Ceiling(content) + GraphZoom.StripHeight);
     }
 
-    private GraphFitInput Layers() => new(_layers, [.. Edges.Select(e => (e.From, e.To))]);
+    // The gaps count the saved connections, not the drawn arrows: two connections drawn as one arrow keep the fork gap, so no card moves (#6587).
+    private GraphFitInput Layers() => new(_layers, [.. SavedEdges(_spec, Nodes).Select(static e => (e.From, e.To))]);
+
+    // Every connection the spec saves between two drawn steps, in saved order; Output is empty for a plain one.
+    private static List<(string From, string To, string Output)> SavedEdges(JsonElement spec, IReadOnlyList<GraphNodeViewModel> nodes)
+    {
+        if (spec.ValueKind != JsonValueKind.Object || !spec.TryGetProperty("edges", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var drawn = nodes.Select(static n => n.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. list.EnumerateArray()
+            .Select(static e => (From: Text(e, "from"), To: Text(e, "to"), Output: Text(e, "output")))
+            .Where(e => drawn.Contains(e.From) && drawn.Contains(e.To))];
+    }
 
     /// <summary>Puts every card where <see cref="GraphFit"/> wraps it for this canvas; the served positions then only give the layer order. Edges and missing-branch words follow the cards.</summary>
     /// <param name="canvasWidth">The canvas clip's width in pixels.</param>

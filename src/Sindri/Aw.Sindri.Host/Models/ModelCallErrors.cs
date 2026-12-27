@@ -14,6 +14,12 @@ internal static class ModelCallErrors
     internal static Error NoHarness(ModelCall call) =>
         Wrap(call, ContextErrors.NoModelHarness.With($"no agent CLI (claude, codex, cursor-agent) is installed (fix: install one, or name another in context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
 
+    /// <summary>SND-CONTEXT-241: the step asks with no tools and its route has no harness that can.</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The error.</returns>
+    internal static Error NoToolFreeHarness(ModelCall call) =>
+        Wrap(call, ContextErrors.NoModelHarness.With($"this step asks a model that has no tools, and only claude can run so: codex and cursor-agent can read files, so they are not asked (fix: install claude, or add claude-code to context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
+
     /// <summary>SND-CONTEXT-240: every harness is at its limit or failed and the call could not pause, or its pause ended without a resume.</summary>
     /// <param name="call">The call.</param>
     /// <returns>The error.</returns>

@@ -1,17 +1,23 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Sindri.Features.GetWorkflowRun;
+using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Host.Endpoints;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Aw.Sindri.Host.Mcp;
 
-/// <summary>GET /sindri/workflow-runs/{run} for a session: the answer fenced by <see cref="FencePlan.WorkflowRun"/>, the same plan the <c language="text">workflow_run_get</c> tool uses, so the two reads can't drift apart.</summary>
+/// <summary>The workflow run reads for a session, fenced by the plans the <c language="text">workflow_run_get</c> and <c language="text">workflow_runs</c> tools use, so the two reads can't drift apart.</summary>
 /// <param name="json">The host's JSON options.</param>
 internal sealed class RunFencing(JsonSerializerOptions json) : IRunFencing
 {
-    public IResult Run(GetWorkflowRunResponse run)
+    public IResult Run(GetWorkflowRunResponse run) => Fenced(AwJson.Serialize(run, json), FencePlan.WorkflowRun);
+
+    public IResult Runs(ListWorkflowRunsResponse runs) => Fenced(AwJson.Serialize(runs, json), FencePlan.WorkflowRuns);
+
+    private static ContentHttpResult Fenced(byte[] body, FencePlan plan)
     {
-        using var document = JsonDocument.Parse(AwJson.Serialize(run, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.WorkflowRun).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        using var document = JsonDocument.Parse(body);
+        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
 }

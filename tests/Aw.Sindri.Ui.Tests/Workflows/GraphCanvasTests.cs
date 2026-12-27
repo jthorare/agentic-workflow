@@ -5,9 +5,11 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Workflows;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
@@ -66,6 +68,60 @@ public sealed class GraphCanvasTests
         Assert.Equal(["true", "false"], labels.Select(l => l.Label), StringComparer.Ordinal);
         Assert.All(labels, l => Assert.InRange(l.Item2.X, 322, 394));
         Assert.True(labels[0].Item2.Y < labels[1].Item2.Y, "the true branch leaves upward, the false one downward");
+    }
+
+    // The characters of every glyph run in drawing order: what is really drawn, so a cut label shows its ellipsis (DrawnText holds the words before the cut).
+    private static string Glyphs(Drawing drawing) => drawing switch
+    {
+        GlyphRunDrawing { GlyphRun: { } run } => run.Characters.ToString(),
+        DrawingGroup group => string.Concat(group.Children.Select(Glyphs)),
+        _ => string.Empty,
+    };
+
+    // Everything the canvas draws, without the spaces: a wrapped line may keep or drop the one it breaks at.
+    private static string Drawn(GraphCanvas canvas)
+    {
+        var group = new DrawingGroup();
+        using (var context = group.Open())
+        {
+            canvas.Render(context);
+        }
+
+        return Glyphs(group).Replace(" ", string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_merged_label_is_drawn_whole_and_over_the_next_card()
+    {
+        var graph = await WorkflowGraphViewModelTests.GraphOf(
+            new WorkflowsFixture(),
+            """[{"id":"check","type":"run_agent","title":"Check","config":{}},{"id":"report","type":"run_agent","title":"Report","config":{}},{"id":"send","type":"run_agent","title":"Send","config":{}}]""",
+            """[{"from":"check","to":"report","output":"done"},{"from":"check","to":"report","output":"noChange"},{"from":"report","to":"send"}]""",
+            """[{"node":"check","x":0,"y":0},{"node":"report","x":300,"y":0},{"node":"send","x":600,"y":0}]""");
+
+        var (drawn, gap) = await OnUi(() =>
+        {
+            var canvas = new GraphCanvas { Graph = graph };
+            var window = new Window { Content = canvas, Width = 1280, Height = 800 };
+            window.Show();
+            Settle(window);
+            try
+            {
+                FrameFile.Save(window, "edge-label");
+                return (Drawn(canvas), canvas.NodeRect("report")!.Value.X - canvas.NodeRect("check")!.Value.Right);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        var label = drawn.IndexOf("done,noChange", StringComparison.Ordinal);
+        Assert.True(label >= 0, "the label is not drawn whole: " + drawn);
+        Assert.DoesNotContain("\u2026", drawn[label..], StringComparison.Ordinal);
+        var card = drawn.IndexOf("Report", StringComparison.Ordinal);
+        Assert.True(card >= 0 && label > card, "the next card is drawn over the label: " + drawn);
+        Assert.Equal(72, gap, 6);   // two saved connections keep the fork gap, so the merge moves no card
     }
 
     [Fact]

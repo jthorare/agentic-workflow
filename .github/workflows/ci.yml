@@ -67,7 +67,8 @@ jobs:
     # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
     # and they're what this job exists to catch.
     runs-on: macos-15
-    timeout-minutes: 45
+    # A normal run takes 33 to 35 min. On a slow Mac run 52087633293 passed every suite and hit the old limit of 45 (#6868).
+    timeout-minutes: 70
     env:
       CHANGED: ${{ needs.changes.outputs.bash }}
     steps:
@@ -89,8 +90,15 @@ jobs:
         # The SDK stays for the suites that dotnet-build a tool themselves: forge-fixture and cutover-clean-ts (#4276).
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # why: a step of its own, not setup-dotnet's `cache: true`. That one runs `dotnet nuget locals` after the last step and
+        # turns the job red when it is killed (#6868). continue-on-error covers the save after the job too.
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Run every tracked bash test suite
         if: env.CHANGED == 'true'
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
@@ -122,6 +130,9 @@ jobs:
       - name: Every env var the code reads is in .env.example
         # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
         run: scripts/check-env-example.sh
+      - name: C# using blocks are in dotnet format's order
+        # Seconds, on every PR: the format job says the same only after the build (issue 6904).
+        run: scripts/check-cs-imports.sh
       - name: deps.yaml matches the code
         run: |
           if [ -f scripts/check-deps.mjs ]; then
@@ -195,8 +206,13 @@ jobs:
           # With rollForward: disable, setup-dotnet v6 installs sdk.version exactly
           # (only latestPatch/latestFeature/latestMinor/latestMajor widen it).
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: steps.sln.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: The SDK is exactly the global.json pin
         if: steps.sln.outputs.run == 'true'
         run: |
@@ -219,11 +235,15 @@ jobs:
         env:
           SLN: ${{ steps.sln.outputs.sln }}
         run: dotnet build "$SLN" --no-restore --configuration Release -warnaserror
-      - name: dotnet build the phone stand-in
+      - name: Every test has a lane (LANE-TEST-002)
         if: steps.sln.outputs.run == 'true'
-        # tests/ui-checks/phone-host is not in the solution, so a changed interface broke it unseen (#5911). It restores
-        # itself, in locked mode.
-        run: dotnet build tests/ui-checks/phone-host --configuration Release
+        # Asks each built test program for the tests that no lane selects, and runs none. A test without a lane fails here,
+        # in under a minute, and not in the lane cap after the whole test run, where it skipped every step after it.
+        run: bash scripts/ci/check-test-lanes.sh
+      - name: An empty commit compiles nothing again
+        if: steps.sln.outputs.run == 'true'
+        # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
+        run: scripts/check-commit-recompile.sh
       - name: Fetch the pinned Temporal binaries
         if: steps.sln.outputs.run == 'true'
         # binaries.lock (engine spec rev 8 §0): the Sindri integration tests start the dev server (temporal) and the
@@ -233,6 +253,11 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: steps.sln.outputs.run == 'true'
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: steps.sln.outputs.run == 'true'
         # tests/Aw.RemoteLink.Tests/Scripts run the commands the phone sends under sh, dash, bash, zsh (a Mac's login
@@ -287,7 +312,7 @@ jobs:
           done
       - name: Remove bubblewrap after the smoke steps
         if: always() && steps.sln.outputs.run == 'true'
-        # Only the smokes get bwrap, so the hook contract and install steps below run on the runner as it ships. The
+        # The hook contract and install steps below run on the runner as it ships; the sandbox tests install it again after them. The
         # lane budgets job never installs it: with bwrap present the BubblewrapSandbox* contract tests stop skipping and
         # need a network forwarder and hooks this runner doesn't have (7 failed on run 42977822531).
         run: |
@@ -317,6 +342,20 @@ jobs:
         # AW_STATE_DIR and CLAUDE_LOCAL_BIN, never the runner's real ones), drives the installed binaries and the removal
         # script, and fails if anything installed still points at a TS build.
         run: bash scripts/cutover-prove.sh
+      - name: Tests that need a real sandbox
+        if: steps.sln.outputs.run == 'true'
+        # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
+        # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bash providers/claude/install-hooks.sh
+          stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
+          mkdir -p "$stamp"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -324,6 +363,7 @@ jobs:
           name: dotnet-results
           path: |
             TestResults
+            TestResults-sandbox
             artifacts/aot-smoke
             artifacts/aot-*/*.txt
             artifacts/aot-*/publish.log
@@ -358,8 +398,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: dotnet restore (locked, signature-verified)
         if: env.CHANGED == 'true'
         run: bash scripts/dotnet-verify-packages.sh
@@ -394,8 +439,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: dotnet restore (locked, signature-verified)
         if: env.CHANGED == 'true'
         run: bash scripts/dotnet-verify-packages.sh
@@ -407,6 +457,11 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: env.CHANGED == 'true'
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: env.CHANGED == 'true'
         # As in the job above: with CI set, tests/Aw.RemoteLink.Tests fail on a missing shell.
@@ -460,8 +515,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Scaffold, build and test a small cli and a full http package, then remove them
         if: env.CHANGED == 'true'
         # docs/csharp/scaffolds/new-package.md "Done criteria": the generators' own CI test, against the real root

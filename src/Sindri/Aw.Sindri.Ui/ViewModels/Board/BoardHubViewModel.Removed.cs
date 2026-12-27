@@ -102,5 +102,6 @@ internal sealed partial class BoardHubViewModel
         JustRemoved = null;
         RemovedFailedText = string.Empty;
         ShowRemoved(removed: null);
+        ClearFinished();
     }
 }

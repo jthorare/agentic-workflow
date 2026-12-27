@@ -5,10 +5,18 @@ using Aw.Sindri.Features.TerminalSocket;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>The real WebSocket under a terminal session: whole text messages in (at most 512 KiB, a paste is 256 KiB), one send at a time out.</summary>
-internal sealed class WebSocketTerminalChannel(WebSocket socket) : ITerminalChannel, IDisposable
+internal sealed class WebSocketTerminalChannel(WebSocket socket, CancellationToken cut) : ITerminalChannel, IDisposable
 {
     private const int MaxMessageBytes = 512 * 1024;
     private readonly SemaphoreSlim _sending = new(1, 1);
+    private volatile bool _closing;   // Sindri started a close
+    private volatile bool _peerEnded;
+
+    /// <inheritdoc/>
+    public CancellationToken Cut => cut;
+
+    /// <inheritdoc/>
+    public bool PeerEnded => _peerEnded;
 
     /// <inheritdoc/>
     public async ValueTask<string?> Receive(CancellationToken cancellationToken)
@@ -24,12 +32,12 @@ internal sealed class WebSocketTerminalChannel(WebSocket socket) : ITerminalChan
             }
             catch (WebSocketException)
             {
-                return null;   // the peer dropped without a close
+                return Over(byPeer: !_closing);   // the peer dropped without a close
             }
 
             if (result.MessageType == WebSocketMessageType.Close)
             {
-                return null;
+                return Over(byPeer: socket.State == WebSocketState.CloseReceived);   // not the answer to a close by Sindri
             }
 
             if (message.Length + result.Count > MaxMessageBytes)
@@ -50,6 +58,12 @@ internal sealed class WebSocketTerminalChannel(WebSocket socket) : ITerminalChan
             }
         }
 
+        return null;
+    }
+
+    private string? Over(bool byPeer)
+    {
+        _peerEnded = byPeer;
         return null;
     }
 
@@ -77,6 +91,7 @@ internal sealed class WebSocketTerminalChannel(WebSocket socket) : ITerminalChan
     /// <inheritdoc/>
     public async ValueTask Close(int code, string reason, CancellationToken cancellationToken)
     {
+        _closing = true;
         await _sending.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

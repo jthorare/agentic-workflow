@@ -78,7 +78,7 @@ internal sealed partial class BoardHubViewModel
         var all = Columns.SelectMany(static c => c.All).ToList();
         foreach (var col in Columns)
         {
-            col.Show(all.Where(c => string.Equals(c.Column, col.Key, StringComparison.OrdinalIgnoreCase)), IsRadarOn, FilterQuery);
+            col.Show(all.Where(c => string.Equals(c.Column, col.Key, StringComparison.OrdinalIgnoreCase)), FiltersLeftBehind, FilterQuery);
         }
 
         RecomputeStripMetrics();

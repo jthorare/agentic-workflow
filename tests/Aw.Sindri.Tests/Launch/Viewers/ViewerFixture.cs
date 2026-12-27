@@ -19,7 +19,7 @@ internal sealed class ViewerFixture : IDisposable
 
     public async Task StartSession()
     {
-        var started = await Host.Start(new HostSession(Session.Name, Dir, ["sleep", "1"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await Host.Start(new HostSession(Session.Name, Dir, ["sleep", "1"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(15), CancellationToken.None);
         Session = started.Value;
     }
 

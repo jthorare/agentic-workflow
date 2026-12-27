@@ -62,6 +62,8 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void Pick(Computer computer)
     {
+        LetGo(Current, computer);
+        LetGo(_up, computer);
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
         _wanted = null;
         WasConnected = IsUp(StateOf(computer.Id));
@@ -128,7 +130,7 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        _wanted = Reached ?? _wanted;   // read before the links close: one may have connected since the app left
+        _wanted = ToDial;   // read before the links close: one may have connected since the app left
         foreach (var removal in _removals)
         {
             removal.Stopped = true;
@@ -276,18 +278,6 @@ internal sealed partial class LinkSession
         else if (phase is LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing or LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting)
         {
             ForgetPassword();
-        }
-    }
-
-    private void TakeOver(Computer computer)
-    {
-        WasConnected = true;
-        var before = _up;
-        (_up, _wanted) = (computer, null);
-        if (before is not null && before.Id != computer.Id)
-        {
-            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
-            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
         }
     }
 }

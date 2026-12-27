@@ -165,6 +165,18 @@ public sealed class BuildMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_capped_pass_whose_pick_also_stopped_says_both_degraded_labels_and_jev_unavailable()
+    {
+        _world.Clusters.Set = new ClusterSet([Cluster("src/commands/ids.ts", "src/commands/registry.ts")], Available: true);
+        _world.Labeler.Incomplete = true;
+        _world.Labeler.PickUnavailable = "token-cap";
+
+        var report = (await _world.Map.BuildMap(progress: null, Labeling(), MapWorld.None)).Value;
+
+        Assert.Equal(["labels", "labels: jev unavailable (token-cap)"], report.Degraded);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Labeling_turned_on_with_no_labeler_set_up_passes_with_a_note_naming_the_fix()
     {
         var labels = await new DisabledLabeler().Label([Cluster("a.ts")], [], 400_000, options: null, MapWorld.None);

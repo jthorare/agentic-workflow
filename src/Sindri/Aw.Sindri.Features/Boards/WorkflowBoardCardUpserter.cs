@@ -20,9 +20,14 @@ internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCar
     public async ValueTask<Result<BoardCardMade>> Upsert(BoardCardToUpsert card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (BoardCardIds.TryDeterministic(card.Board, card.LinearIssue, card.Workspace, card.LocalKey) is { } existingId)
+        if (BoardCardIds.TryDeterministic(card.Board, card.LinearIssue, card.Workspace, card.LocalKey) is not null)
         {
-            return await cardGate.Owner(existingId, ct => GuardedUpsert(existingId, card, ct), cancellationToken).ConfigureAwait(false);
+            // why: the lock and the hands-off check are those of the card the write lands on, which another source may have made
+            var source = card.LinearIssue is null ? BoardCardIds.Local(card.LocalKey!.Trim()) : BoardCardIds.Linear(card.LinearIssue, card.Workspace)!;
+            var standing = await BoardCardStanding.Of(views, card.Board, source, card.IssueKey, cancellationToken).ConfigureAwait(false);
+            return standing.IsError
+                ? standing.Error
+                : await cardGate.Owner(standing.Value, ct => GuardedUpsert(standing.Value, card, ct), cancellationToken).ConfigureAwait(false);
         }
 
         return await RunUpsert(card, cancellationToken).ConfigureAwait(false);

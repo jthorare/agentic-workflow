@@ -140,7 +140,7 @@ public sealed class TokenTests
     // §14.2 and the 2026-11 measured pass (docs/csharp/sindri-ui-design.md): size, line height and weight at scale 1.0.
     public static TheoryData<string, double, double, string> Ramp => new()
     {
-        { "Display", 40, 44, "SemiBold" },
+        { "Display", 40, 48, "SemiBold" },
         { "PageTitle", 24, 32, "SemiBold" },
         { "SectionTitle", 15, 22, "SemiBold" },
         { "DetailTitle", 20, 28, "SemiBold" },

@@ -123,6 +123,14 @@ internal sealed partial class HomePage : UserControl
         }
     }
 
+    private void OnOpenRun(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: HomeRunViewModel run } && DataContext is ShellViewModel shell && DeepLink.TryParse("workflow-run/" + run.Run, out var link))
+        {
+            shell.Navigate(link);
+        }
+    }
+
     private void OnNeedsYouOpen(object? sender, RoutedEventArgs e)
     {
         if (e.Source is NeedsYouRow { RowId.Length: > 0 } row && DataContext is ShellViewModel shell)

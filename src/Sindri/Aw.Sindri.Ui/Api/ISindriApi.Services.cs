@@ -26,6 +26,13 @@ internal partial interface ISindriApi
     /// <returns>The accepted command, SND-SVC-404, SND-AUTH-002 or SND-UI-002/003.</returns>
     public Task<Result<CommandAcceptedView>> ResumeService(Uri api, string name, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/launches/{launchId}/revive (ReviveSession, desk): makes a lost agent that reports again live again.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The accepted command, a refusal when the launch can't come back, SND-AUTH-002 or SND-UI-002/003.</returns>
+    public Task<Result<CommandAcceptedView>> ReviveSession(Uri api, string launch, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/stop (StopProcess, destructive): stops Sindri and every service and run. The app asks first.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

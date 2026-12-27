@@ -22,7 +22,7 @@ public sealed record BoardPrOnlyCard(BoardPrStatus Pr, string Column, IReadOnlyL
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int WorkingSessions { get; init; }
 
-    /// <summary>The card's status line (seam A); null, and left out, until W6 fills it.</summary>
+    /// <summary>The card's status line (seam A); null, and left out, when none was made.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardStatus? Status { get; init; }
 }

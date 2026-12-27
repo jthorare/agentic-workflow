@@ -17,6 +17,18 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>
+    /// Says, before each <see cref="Shown"/> and at each change, whether what was last drawn stays: true while this is the page a person looks at
+    /// and the link is being made again. A page that turns off then still ends what streams, and keeps only the picture.
+    /// </summary>
+    /// <param name="picture">Whether the picture stays.</param>
+    public void Keep(bool picture)
+    {
+    }
+
+    /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
+    public object? Tools => null;
+
     /// <summary>Gets the mark on the tab, or null. Raise a change of 'Badge' when it moves.</summary>
     public string? Badge => null;
 

@@ -24,6 +24,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-NODE-004"] = ("{T} cannot carry on after a failure, because it has two exits.", "Turn off carrying on after failure, or add a step after both exits."),
         ["GRAPH-NODE-005"] = ("{T} cannot skip an item: it is not inside a loop.", "Put it between a loop and its collect step, or choose stop or continue."),
         ["GRAPH-NODE-006"] = ("{T} has an effect setting Sindri does not know.", "Choose read, keyed, checked or once, or remove it."),
+        ["GRAPH-NODE-007"] = ("{T} has an effect setting that is weaker than its kind of step allows.", "Choose a stricter effect setting, or remove it."),
         ["GRAPH-BLOCK-001"] = ("{T} is a kind of step this Sindri does not have.", "Replace it with another kind of step."),
         ["GRAPH-CALL-001"] = ("{T} would start this same workflow again, so it could not finish.", "Choose a different workflow for this step to run."),
         ["GRAPH-CALL-002"] = ("{T} runs a workflow with the same name as this one, so it may start itself.", "Choose a different workflow for this step to run."),
@@ -39,6 +40,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-LOOP-003"] = ("{T} runs an agent inside a loop.", "Move the agent step out of the loop."),
         ["GRAPH-REPO-001"] = ("{T} names a repository that does not exist.", "Choose a repository that exists, or add it first."),
         ["GRAPH-REPO-002"] = ("Sindri could not check yet that the repository {T} uses exists.", "Check by hand that the repository exists."),
+        ["GRAPH-RERUN-001"] = ("{T} cannot start the plan again from the step it names.", "Choose a step that runs before the question, and keep that step and the question outside any loop."),
         ["GRAPH-NAME-001"] = ("{T} names a connection or memory that does not exist.", "Choose one that exists, or add it first."),
         ["GRAPH-NAME-002"] = ("Sindri could not check yet that a connection or memory {T} uses exists.", "Check by hand that it exists."),
         ["GRAPH-REF-001"] = ("{T} reads data from a step that does not run before it.", "Connect that step before this one, or read from an earlier step."),
@@ -49,7 +51,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-CONCURRENCY-001"] = ("{T} has a limit on runs that cannot work.", "Set it to a whole number above 0 and let new runs wait in a queue, or clear the limit."),
         ["GRAPH-REF-005"] = ("{T} reads data of the wrong type for this field.", "Pick data of the right type, or type the value in."),
         ["GRAPH-REF-006"] = ("{T} reads from a step that may fail and let the run go on.", "If that step fails, this one fails too. Stop reading it, or make the run stop when it fails."),
-        ["GRAPH-NOCHANGE-001"] = ("{T} can finish with nothing to change, and nothing is connected for that.", "Connect its noChange exit with sindri wf edit; this editor can't pick an exit yet. Without that, a run with nothing to change fails."),
+        ["GRAPH-NOCHANGE-001"] = ("{T} can finish with nothing to change, and nothing is connected for that.", "Select it, choose Connect to and the next step, then pick the noChange exit. Without that, a run with nothing to change fails."),
     };
 
     /// <summary>True when a code has its own row (a code without one gets the generic sentence).</summary>

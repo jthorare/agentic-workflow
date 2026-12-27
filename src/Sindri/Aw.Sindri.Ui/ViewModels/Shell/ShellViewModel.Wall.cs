@@ -118,7 +118,7 @@ internal sealed partial class ShellViewModel
 
         if (!read.IsError && !cancellationToken.IsCancellationRequested)
         {
-            Wall.SyncSessions(read.Value.Sessions, api);
+            Wall.SyncSessions(read.Value.Sessions, api, read.Value.Counts.Live);
         }
     }
 }

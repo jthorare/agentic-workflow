@@ -45,6 +45,11 @@ internal sealed partial class BoardCards
     // the link with its reference as the target spells it and its note scrubbed, or why it can't be one
     private Result<(BoardCardLinking Link, string Target)> Wanted(BoardCardLinking link)
     {
+        if (link.Kind == BoardCardLinkKind.Source)
+        {
+            return SindriErrors.InvalidInput.With("only a Linear sync records the issue a card stands for");
+        }
+
         if (BoardCardTarget.Of(link.Kind, link.Reference) is not { } target)
         {
             return SindriErrors.InvalidInput.With(link.Kind == BoardCardLinkKind.Pr ? "a PR is named owner/name#42" : $"a reference is 1 to {BoardCardTarget.MaxRef} characters on one line");

@@ -177,7 +177,8 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
         }
 
         var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.LaunchReturned}:{row.Id.Value}:{clock.GetUtcNow().UtcTicks}:{(running ? "running" : "silent")}");
-        var appended = await ledger.Append(events.Entry(EventTypes.LaunchReturned, new LaunchReturned(row.Id, row.Item, running), key, row.Item.Value), grant, cancellationToken).ConfigureAwait(false);
+        // why: only a row that Lost returned is reported, and it has an end
+        var appended = await ledger.Append(events.Entry(EventTypes.LaunchReturned, new LaunchReturned(row.Id, row.Item, running, row.Target, TimeZoneInfo.ConvertTime(row.Ended!.At + LaunchRules.Lease, clock.LocalTimeZone)), key, row.Item.Value), grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
 }

@@ -43,13 +43,17 @@ public sealed class NoNetworkWordsTests
     public void A_second_computer_is_not_promised_a_connect_while_the_first_is_up() => new TwoComputers().Run();
 
     [Fact]
-    public void Home_after_an_unlock_says_it_in_the_banner_and_keeps_Retry() => _rig.Run(async () =>
+    public void Home_after_an_unlock_says_it_in_the_banner_and_offers_a_try() => _rig.Run(async () =>
     {
         var home = await LockedAndUnlocked(reachable: false, hasNetwork: false);
 
+        // why: the clock stands still, so the words wait for nothing
         await _rig.Until(() => string.Equals(home().Banner, "No network on this phone", StringComparison.Ordinal));
 
-        Assert.True(home().CanRetry);
+        Assert.False(home().CanRetry);
+        // why: the closed link from before the unlock can still be drawn for a moment, and it offers a try too. This is the late offer, while the phone tries
+        await _rig.Until(() => home() is { OffersRetry: true, CanRetry: false }, clock: true);
+        Assert.Equal("No network on this phone", home().Banner);
     });
 
     [Fact]
@@ -57,8 +61,8 @@ public sealed class NoNetworkWordsTests
     {
         var home = await LockedAndUnlocked(reachable: false, hasNetwork: true);
 
-        // why: the link is failed before the screen is told, so the wait is for the words
-        await _rig.Until(() => home().Banner?.Contains("asleep or off", StringComparison.Ordinal) == true);
+        // why: the reason is said after 20 seconds of trying
+        await _rig.Until(() => home().Banner?.Contains("asleep or off", StringComparison.Ordinal) == true, clock: true);
     });
 
     [Fact]

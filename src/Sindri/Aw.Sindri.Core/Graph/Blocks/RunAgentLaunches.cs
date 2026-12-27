@@ -9,6 +9,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 public static class RunAgentLaunches
 {
     private static readonly string[] _report = ["Bash(sindri workflow complete:*)", "Bash(sindri workflow status:*)", "Bash(sindri workflow events:*)"];
+    private static readonly string[] _questions = ["AskUserQuestion"];   // Claude Code's own question tool, which waits at the terminal for a person
     private static readonly string[] _mcp = ["mcp__sindri"];   // every tool of the server named 'sindri' (settled call 5): the repo-scoped registration the launcher stages
     private static readonly string[] _commit = ["Bash(git add:*)", "Bash(git commit:*)", "Bash(git status:*)", "Bash(git diff:*)"];
     private static readonly string[] _push = ["Bash(git push:*)", "Bash(gh pr:*)", "Bash(gh issue:*)"];
@@ -65,7 +66,8 @@ public static class RunAgentLaunches
         var worktree = WorktreeFor(address, target.RepoPath);
         var agent = config.Agent is { } named && AgentId.TryFrom(named, out var id) ? id : target.Agent;
         // Never plan mode: plan mode runs read-only tools only, so the session couldn't run 'sindri workflow complete'. The node may report, write its own worktree and commit it, nothing else.
-        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree);
+        // why: nobody sits at the node's terminal, so a question asked there hangs the run until its time limit (issue 6647); the brief tells the agent to report its question instead
+        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree) { DeniedTools = _questions };
         var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), message);
         return new LaunchRequest(address.Launch(), target.Item, agent, LaunchMode.Open, Attended: false, target.RepoPath, Instance: null, worktree, step, Run: null)
         {

@@ -89,6 +89,15 @@ internal partial interface ISindriApi
     /// <returns>The list, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<NeedsYouList>> NeedsYou(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// GET /sindri/needs-you with the last answer's tag (#2789): unchanged rows answer the same list object as before, with the
+    /// cursor it had then. For a caller that draws the rows; one that waits for a cursor reads with <see cref="NeedsYou"/>.
+    /// </summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The list, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/decisions?pending=&amp;item= (API P4).</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="pending">True for the pending ones, false for the decided and voided, null for all.</param>

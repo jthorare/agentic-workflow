@@ -138,6 +138,7 @@ public sealed class LinearWorkRefreshTests
     [Fact]
     public async Task A_read_that_drops_the_selected_issue_clears_the_selection()
     {
+        _f.Server.LinearSinceAnswer = RouteAnswer.Api("linear-since", "empty");   // an issue the card still holds stays selectable
         var work = await _f.Shown(Token);
         work.Move(1);
         Assert.Equal("ENG-12", work.SelectedKey);

@@ -11,6 +11,5 @@ namespace Aw.Sindri.Core.Ids;
 public readonly partial struct MergeRequestId : ITypedId<MergeRequestId, string>
 {
     private static Validation Validate(string value) =>
-        Guid.TryParseExact(value, "D", out var id) && id != Guid.Empty && string.Equals(value, id.ToString("D"), StringComparison.Ordinal)
-            ? Validation.Ok : Validation.Invalid("Use a nonempty, lower-case request UUID.");
+        CanonicalUuid.Is(value) ? Validation.Ok : Validation.Invalid("Use a nonempty, lower-case request UUID.");
 }

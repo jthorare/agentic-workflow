@@ -17,7 +17,7 @@ on:
         type: string
         default: ""
       filter:
-        description: "Test class names, space separated, * allowed. Empty: every test"
+        description: "Test class names, space separated; a * only first or last in a name (*LedgerTests). Empty: every test"
         type: string
         default: ""
 
@@ -76,12 +76,20 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Fetch the pinned Temporal binaries
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: contains(matrix.projects, 'RemoteLink')
         run: command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
@@ -125,7 +133,7 @@ jobs:
           FILTER: ${{ inputs.filter }}
         run: |
           if [ "$PLANNED" != success ]; then
-            echo "::error::the test projects could not be chosen"
+            echo "::error::the test projects could not be chosen, or the filter was refused: the step 'Choose and split the test projects' says which"
             exit 1
           fi
           read -r -a dirs <<< "$PROJECTS"

@@ -108,8 +108,13 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
 
     private string Trying(string name)
     {
-        // why: the phone's own trouble is no reason to wait 20 seconds for: the person can act on it now
-        if (_state.KeyUnusable && !NoNetwork)
+        // why: neither is a reason to wait 20 seconds for: both are certain, and the person can act on them now
+        if (NoNetwork)
+        {
+            return PhoneLabels.NoNetwork;
+        }
+
+        if (_state.KeyUnusable)
         {
             return PhoneLabels.StillReconnecting(name, PhoneLabels.KeyUnusable);
         }
@@ -120,7 +125,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         }
 
         // why: a reason is said only once a try has failed with it
-        return NoNetwork ? PhoneLabels.NoNetwork : PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
+        return PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
     }
 
     private bool NoNetwork => !_hasNetwork();

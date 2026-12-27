@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.TerminalSocket;
 internal sealed partial class TerminalSocketSession
 {
     /// <summary>Applies one client message. Returns false when the socket was closed for it.</summary>
-    private static async ValueTask<bool> Apply(IOpenTerminalPane pane, ITerminalChannel channel, SemaphoreSlim pong, string message, CancellationToken cancellationToken)
+    private static async ValueTask<bool> Apply(IOpenTerminalPane pane, ITerminalChannel channel, string message, CancellationToken cancellationToken)
     {
         JsonDocument doc;
         try
@@ -30,13 +30,13 @@ internal sealed partial class TerminalSocketSession
                 return await Paste(pane, channel, pasted, cancellationToken).ConfigureAwait(false);
             }
 
-            await Typed(pane, pong, kind, root, cancellationToken).ConfigureAwait(false);
+            await Typed(pane, kind, root, cancellationToken).ConfigureAwait(false);
         }
 
         return true;
     }
 
-    private static async ValueTask Typed(IOpenTerminalPane pane, SemaphoreSlim pong, string? kind, JsonElement root, CancellationToken cancellationToken)
+    private static async ValueTask Typed(IOpenTerminalPane pane, string? kind, JsonElement root, CancellationToken cancellationToken)
     {
         switch (kind)
         {
@@ -54,9 +54,6 @@ internal sealed partial class TerminalSocketSession
                 break;
             case "attention" when Attention(root) is { } attention:
                 pane.Attend(attention);   // how often the source captures; a state outside the three is dropped
-                break;
-            case "pong":
-                _ = pong.Release();
                 break;
             default:
                 break;

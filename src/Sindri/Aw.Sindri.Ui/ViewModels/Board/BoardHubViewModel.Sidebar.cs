@@ -188,18 +188,31 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: LIVE AGENTS lists a card for its seat too, and a board read that changed nothing redraws nothing
+    private void ListAgentsAgain() => RebuildSidebarAgents([.. Columns.SelectMany(static c => c.All)]);
+
+    private void Unseat(BoardCardViewModel leaving)
+    {
+        if (leaving.SeatSession is not null)
+        {
+            leaving.SeatSession = null;
+            ListAgentsAgain();
+        }
+    }
+
     private void RebuildSidebarAgents(IReadOnlyList<BoardCardViewModel> cards)
     {
         var entries = new List<BoardAgentEntry>();
-        foreach (var card in cards.Where(static c => c.SessionCount > 0 || c.CanOpenInRex))
+        foreach (var card in cards.Where(static c => !c.AgentEnded && (c.SessionCount > 0 || c.CanOpenInRex)))
         {
             var entry = SidebarAgents.FirstOrDefault(a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal)) ?? new BoardAgentEntry(card.Id);
             entry.Headline = card.DisplayHeading;
             entry.RexBlock = card.RexBlock;
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
-            entry.IsRunning = card.IsActive;
-            entry.StatusText = SidebarStatusText(card);
+            entry.IsRunning = card.IsToneActive;
+            entry.StatusText = card.StatusWord;
+            entry.IsSelected = card.IsSelected;
             entries.Add(entry);
         }
 
@@ -207,13 +220,14 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
     }
 
-    private static string SidebarStatusText(BoardCardViewModel card) =>
-        card.IsRunChipWaiting ? card.LatestRunText
-        : card.IsRunChipRunning ? card.LatestRunText
-        : card.IsFailed ? "Failed"
-        : card.IsWaiting ? "Waiting · Open Rex"
-        : card.IsSessionOnly && !card.IsActive ? "Idle"
-        : "Running";
+    // the frame under LIVE AGENTS follows the panel, also between two board reads
+    private void MarkSelectedAgent()
+    {
+        foreach (var entry in SidebarAgents)
+        {
+            entry.IsSelected = string.Equals(entry.CardId, SelectedCard?.Id, StringComparison.Ordinal);
+        }
+    }
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)
     {

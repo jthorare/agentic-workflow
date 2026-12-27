@@ -218,7 +218,7 @@ public sealed partial class BoardColumnBindingTests
     public async Task Transient_start_failure_does_not_poison_dedupe_and_retry_dispatches_cleanly()
     {
         var (rig, bindings, cards, _) = await StartLiveGateRig();
-        var flakyDispatcher = new BoardBindingDispatcher(bindings, new FlakyStarter(rig.Starter, failOnce: true), cards, rig.Gate);
+        var flakyDispatcher = new BoardBindingDispatcher(bindings, new FlakyStarter(rig.Starter, failOnce: true), cards, rig.Gate, new RecordingColumnSkills(), new CardHistoryEntries());
         var retryCardId = await rig.Card("transient-outage");
         var retryBefore = await rig.Row(retryCardId);
         var retryEntered = (await cards.Move(new BoardCardMoving(retryCardId, "In Progress", retryBefore.Version), Token)).Value.Card;
@@ -275,7 +275,7 @@ public sealed partial class BoardColumnBindingTests
         var bindings = new BoardBindings(rig.H.Boards.Views.Views, rig.H.Boards.Slice.Store, rig.H.Boards.Slice.Held, rig.H.Boards.Slice.Events, rig.H.Boards.Views.Progress, rig.Workflows, rig.H.Boards.Slice.Clock);
         _ = (await bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Work.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-pr"), Token)).Value;
         await rig.H.Boards.CatchUp();
-        return (rig, bindings, cards, new BoardBindingDispatcher(bindings, rig.Starter, cards, rig.Gate));
+        return (rig, bindings, cards, new BoardBindingDispatcher(bindings, rig.Starter, cards, rig.Gate, new RecordingColumnSkills(), new CardHistoryEntries()));
     }
 
     private static async Task<List<string>> ExplainBoardBindingsQuery(string homePath, string boardId)
@@ -311,7 +311,7 @@ public sealed partial class BoardColumnBindingTests
         }
     }
 
-    private sealed class Rig
+    private sealed partial class Rig
     {
         private readonly WorkflowId _workflowId = WorkflowId.From("WF-00000000000000000000000000000001");
         private int _cards;
@@ -391,10 +391,12 @@ public sealed partial class BoardColumnBindingTests
             new(Harness.Boards.Views.Views, Harness.Boards.Slice.Store, Harness.Boards.Slice.Held, Harness.Boards.Slice.Events,
                 Harness.Progress(), Workflows, Clock);   // why: the bare status waits on the fake clock, which nobody advances, so a save right after a save would hang
 
-        private BoardBindingDispatcher BuildDispatcher() =>
-            new(Bindings, Starter, Cards, Gate);
+        internal RecordingColumnSkills Columns { get; } = new();
 
-        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Cards, Gate, Dispatcher, new BoardRunPass());
+        private BoardBindingDispatcher BuildDispatcher() =>
+            new(Bindings, Starter, Cards, Gate, Columns, new CardHistoryEntries());
+
+        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Workflows, Cards, Gate, Dispatcher, new BoardRunPass());
 
         private static GraphSpec SampleSpec(string name) => new(
             Version: 1,
@@ -406,8 +408,9 @@ public sealed partial class BoardColumnBindingTests
             [
                 new GraphNode(NodeId.From("start"), "manual", Title: null, Config: [], OnFailure: null),
                 new GraphNode(NodeId.From("done"), "notify", Title: null, Config: new JsonObject { ["title"] = name }, OnFailure: null),
+                new GraphNode(NodeId.From("ended"), "run_outcome", Title: null, Config: [], OnFailure: null),
             ],
-            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done"))]);
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done")), new GraphEdge(NodeId.From("done"), Output: null, NodeId.From("ended"))]);
     }
 
     private sealed class RecordingStarter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter

@@ -44,6 +44,9 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     /// <summary>Each source's late passes in a row, from the first of them; a source's on-time pass removes it (#4649).</summary>
     private readonly Dictionary<string, LateRun> _lateRuns = new(StringComparer.Ordinal);
 
+    /// <summary>What a source last answered, for the passes where it is late or fails (#6542).</summary>
+    private readonly LastAnswers _answers = new();
+
     /// <summary>
     /// One pass. The process table gets the whole <paramref name="budget"/> (past it, null: the caller keeps the previous snapshot); every other source gets its own
     /// fifth of it, so one slow source is one problem row and the rest stay live (collector spec §4.1).
@@ -51,7 +54,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     internal Discovered? Discover(TimeSpan budget, CancellationToken cancellationToken)
     {
         var problems = new List<SessionProblem>();
-        var pass = new SourcePass(_abandoned, _lateRuns, budget, problems, time, cancellationToken);
+        var pass = new SourcePass(_abandoned, _lateRuns, budget, problems, time, cancellationToken) { Answers = _answers };
         var (outcome, table) = pass.Run("processes", pid: null, processes.Read);
         if (outcome == SourceOutcome.TimedOut)
         {
@@ -69,6 +72,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         }
 
         Prune(table.Value);
+        _answers.Follow(table.Value);
         return Assemble(table.Value, pass, problems);
     }
 
@@ -92,8 +96,17 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var detected = candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) }).ToList();   // read now: Settle counts what this pass read
         var ownLaunches = OwnLaunches();
         pass.Settle();
+        detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
         return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
     }
+
+    // why: a state that was not read again is not a read one (the idle sweep nudges and ends a session on it). The session's facts stay; its state is what it
+    // would be without the source: the other source's, or the transcript estimate.
+    private static Candidate WithoutOldState(Candidate candidate, bool oldRecords, bool oldHooks) => candidate with
+    {
+        Record = oldRecords && candidate.Record is { } record ? record with { Status = null } : candidate.Record,
+        Hook = oldHooks ? null : candidate.Hook,
+    };
 
     /// <summary>This home's launch records, read once per pass and only under scope 'own'.</summary>
     private IReadOnlySet<LaunchId> OwnLaunches() => settings.Scope == SessionScope.All ? new HashSet<LaunchId>() : hosts.OwnLaunches();
@@ -105,7 +118,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var (outcome, environment) = pass.Run("environment", pid, _ => processes.Environment(pid));
         if (outcome == SourceOutcome.Done && environment is not null)
         {
-            return environment.ContainsKey("AW_JUDGE_CHILD");
+            return pass.Keep("environment", pid, environment).ContainsKey("AW_JUDGE_CHILD");   // kept: the pass reads it again, and that read may be the late one
         }
 
         pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);

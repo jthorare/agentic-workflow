@@ -55,6 +55,21 @@ public sealed class McpFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_runs_subject_is_fenced_in_the_run_list_and_the_run_read()
+    {
+        var list = Json("""{"runs":[{"id":"r","subject":"ENG-7 Do this"}]}""");
+        var run = Json("""{"id":"r","subject":"ENG-7 Do this"}""");
+
+        string?[] texts =
+        [
+            McpFencing.Apply(list, FencePlan.WorkflowRuns).GetProperty("runs")[0].GetProperty("subject").GetString(),
+            McpFencing.Apply(run, FencePlan.WorkflowRun).GetProperty("subject").GetString(),
+        ];
+
+        Assert.All(texts, text => Assert.StartsWith("<untrusted source=\"sindri:workflow-run\"", text, StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_cards_recovery_text_is_fenced()
     {
         var body = Json("""{"board":{"cards":[{"latestRun":{"recovery":{"reason":"lost","check":{"what":"push","found":"nothing","question":"Did it happen?"}}}}]}}""");

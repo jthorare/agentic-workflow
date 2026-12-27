@@ -205,6 +205,14 @@ public sealed class ReviewsPageTests
     }
 
     [Fact]
+    public void Not_running_also_reads_as_sindri_not_answering()
+    {
+        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-001", Kernel.ErrorKind.Unavailable, "Sindri is not running"));
+
+        Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
+    }
+
+    [Fact]
     public void An_answer_the_app_cant_read_says_so_and_not_that_sindri_is_down()
     {
         var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-003", Kernel.ErrorKind.Invalid, "Sindri's API gave an answer this app can't read"));

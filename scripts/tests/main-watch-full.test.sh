@@ -20,7 +20,14 @@ check "every part is a project, a command or the build, with a time and needs_li
   "$(jq '[.parts[] | select(((.project // .run) == null and .name != "build") or (has("seconds") | not) or (.needs_linux | type) != "boolean")] | length' "$ROOT/scripts/ci/full-run.json")" "0"
 
 check "full-run.json runs the checks of CI that this computer can" \
-  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|phone-stand-in|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|hook-contract-judge|hook-contract-sindri|format')" "14"
+  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|hook-contract-judge|hook-contract-sindri|format')" "13"
+# #6254: the style check of the whole solution held the slot for big builds for up to 90 minutes
+check "the format part checks one project per heavy entry, outside the slot for big builds" \
+  "$(jq -r '.parts[] | select(.name == "format") | "\(.each | type) \(.slot // "light") \(.run | test("AgenticWorkflow.slnx") | not) \(.minutes <= 20)"' "$ROOT/scripts/ci/full-run.json")" \
+  "string light true true"
+check "and its list is every project of the solution" \
+  "$(cd "$ROOT" && bash -c "$(jq -r '.parts[] | select(.name == "format") | .each // "true"' scripts/ci/full-run.json)" | while read -r f; do [ -f "$f" ] && echo "$f"; done | wc -l | tr -d ' ')" \
+  "$(grep -c '<Project ' "$ROOT/AgenticWorkflow.slnx")"
 command -v flock > /dev/null || { echo "skip - no flock: main-watch runs on linux only"; exit $fail; }
 WORK="$(mktemp -d)"
 trap 'find "$WORK" -delete 2> /dev/null' EXIT
@@ -102,7 +109,7 @@ new() {
   {"name": "A.Tests", "project": "tests/A.Tests"},
   {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh"},
   {"name": "hook-contract-judge", "run": "true"},
-  {"name": "binaries", "run": "true"}, {"name": "gate-checks", "run": "true"}, {"name": "phone-stand-in", "run": "true"}, {"name": "lane-cap", "run": "true"},
+  {"name": "binaries", "run": "true"}, {"name": "gate-checks", "run": "true"}, {"name": "lane-cap", "run": "true"},
   {"name": "aot-smokes", "run": "true"}, {"name": "cutover-prove", "run": "true"}, {"name": "scaffold-e2e", "run": "true"}, {"name": "tla", "run": "true"},
   {"name": "hook-contract-sindri", "run": "true"},
   {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
@@ -206,7 +213,7 @@ why() { cat "$AW_STATE_DIR"/main-watch/logs/full/*/verdict 2> /dev/null; }
 
 # the check decides from the result file alone
 new verdict
-CI_PARTS="binaries gate-checks phone-stand-in lane-cap aot-smokes cutover-prove scaffold-e2e tla"
+CI_PARTS="binaries gate-checks lane-cap aot-smokes cutover-prove scaffold-e2e tla"
 full() { # a complete file of a green run
   printf 'run\tabc\tr1\n'
   printf 'expect\t%s\t%s\n' build build packages run tests/A tests bash-suites run hook-contract-judge run hook-contract-sindri run format run
@@ -295,6 +302,37 @@ check "a suite that passes alone on the second run is flaky" "$(tags) $(grep -c 
 new format-error
 echo "a.cs(1,1): error IDE0005: x" > "$GH/format"
 watch --full > /dev/null; notag "a format run that prints an error and ends with 0 tags nothing"
+
+# #6254: a part with "each" runs its command once per line that "each" prints, and takes a heavy entry for each
+new each-item
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nfor a in "$@"; do p=$l; l=$a; done\necho "$1 $p $l" >> "$GH/heavy"\nshift\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+# shellcheck disable=SC2016
+jq '(.parts[] | select(.name == "format")) += {each: "printf \"src/A/A.csproj\\nsrc/B/B.csproj\\n\"", slot: "expensive", minutes: 1,
+  run: "echo \"$0 $1\" >> \"$GH/formatted\"; if grep -qxF \"$1\" bad-style 2> /dev/null; then echo \"$1(1,1): error IDE0005: x\"; exit 2; fi; if grep -qxF \"$1\" quiet-error 2> /dev/null; then echo \"$1(1,1): error IDE0005: x\"; fi; ! grep -qxF \"$1\" slow 2> /dev/null || sleep 30"}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "format by project (#40)" x
+watch --full > /dev/null
+check "a part with each runs once per item, green" "$(tr '\n' ' ' < "$GH/formatted")/ $(tags)" "format src/A/A.csproj format src/B/B.csproj / 1"
+check "each item has a heavy entry of its own, in the part's slot" \
+  "$(grep -- ' format ' "$GH/heavy" | tr '\n' ' ')" "--expensive format src/A/A.csproj --expensive format src/B/B.csproj "
+commit "bad style (#41)" bad-style src/B/B.csproj
+watch --full > /dev/null; rc=$?
+check "an item that fails is a red main, and the item is named" "$rc $(tags) $(why | grep -c 'failed: format src/B/B.csproj')" "0 1 1"
+git -C "$R/clone" rm -q bad-style; commit "quiet error (#42)" quiet-error src/A/A.csproj
+watch --full > /dev/null
+check "an item that prints an error and ends with 0 is named too" "$(tags) $(why | grep -c 'failed: format src/A/A.csproj')" "1 1"
+git -C "$R/clone" rm -q quiet-error
+jq '(.parts[] | select(.name == "format")).minutes = 0.02' "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "slow item (#43)" slow src/A/A.csproj
+: > "$GH/formatted"; watch --full > /dev/null; rc=$?
+check "an item that runs into the limit is a fault of the computer, and the next item does not start" \
+  "$rc $(tags) $(tr '\n' ' ' < "$GH/formatted")" "75 1 format src/A/A.csproj "
+git -C "$R/clone" rm -q slow
+jq '(.parts[] | select(.name == "format")) += {each: "true", minutes: 1}' "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "empty list (#44)" x
+watch --full > /dev/null
+check "a list with no item is not a pass" "$(tags) $(why | grep -c 'failed: format (the run ended with 2)')" "1 1"
 
 new dirty
 commit "run writes a file (#2)" scripts/ci/bash-tests.sh ': > left-behind'

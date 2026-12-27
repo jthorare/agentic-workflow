@@ -37,7 +37,7 @@ internal sealed class LabelPicker(IChoicePort port, IEgressScrubber egress)
             options = [.. options.Take(LabelPickLimits.MaxOptions - 1), safe];
         }
 
-        return new Case(cluster, options, model.Count);
+        return new Case(cluster, options, model);
     }
 
     private ChoiceQuestion Question(Case c) => new(
@@ -51,7 +51,7 @@ internal sealed class LabelPicker(IChoicePort port, IEgressScrubber egress)
         var (jev, first, fileName) = (0, 0, 0);
         foreach (var c in cases)
         {
-            if (c.ModelCount == 0)
+            if (c.Model.Count == 0)
             {
                 fileName++;
             }
@@ -67,8 +67,14 @@ internal sealed class LabelPicker(IChoicePort port, IEgressScrubber egress)
             }
         }
 
-        return new LabelPass(labels) { Chosen = new LabelHow(jev, first, fileName), PickUnavailable = _asker.Stopped is { } why && !ChoiceReasons.IsQuiet(why) ? why : null };
+        return new LabelPass(labels) { Chosen = new LabelHow(jev, first, fileName), PickUnavailable = _asker.Stopped is { } why && !ChoiceReasons.IsQuiet(why) ? why : null, Unpicked = Unpicked(cases) };
     }
+
+    // The clusters that had a question for Jev which the token cap kept from going out.
+    private IReadOnlyList<FileCluster> Unpicked(List<Case> cases) =>
+        string.Equals(_asker.Stopped, PackAsker.TokenCap, StringComparison.Ordinal)
+            ? [.. cases.Where(c => c.Options.Count >= LabelPickLimits.MinOptions && !_asker.Sent(c.Cluster.Id.Value)).Select(static c => c.Cluster with { Candidates = c.Model })]
+            : [];
 
     // Jev's choice, when it is exactly one of the offered candidates and sure enough; null for a cluster that was never asked about or that Jev left undecided.
     private string? Chosen(Case c) =>
@@ -79,5 +85,5 @@ internal sealed class LabelPicker(IChoicePort port, IEgressScrubber egress)
             ? LabelPrompt.Clean(picked)
             : null;
 
-    private sealed record Case(FileCluster Cluster, List<string> Options, int ModelCount);
+    private sealed record Case(FileCluster Cluster, List<string> Options, List<string> Model);
 }

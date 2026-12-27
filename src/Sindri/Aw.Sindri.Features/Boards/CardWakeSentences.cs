@@ -1,0 +1,52 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>What the card's queue says to a person, in one place for the reply's answer and the card's read.</summary>
+internal static class CardWakeSentences
+{
+    internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
+    internal const string ComesBack = "The agent has ended. It comes back with your message once Sindri has recorded the end.";
+    internal const string EndedKept = "The agent has ended and your message is kept. The card says how to go on.";
+    internal const string AtTrust = "The agent ended before its first turn, perhaps at Claude Code's question whether to trust the folder. Send a message or press Resume to start it again. Your message waits.";
+    internal const string NotHeard = "Sindri has not heard from this agent yet, so it types nothing into it. You can type in its terminal.";
+
+    internal const string NoTurn = "The agent has had no turn yet. If it asks something, such as whether to trust the folder, answer it in the terminal. Your message waits.";
+
+    internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
+
+    internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+
+    /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
+    internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
+
+    /// <summary>The reply state with the card's queue in it.</summary>
+    internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)
+    {
+        var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && w.Payload.Length > 0 && Id(w, out _))
+            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
+        var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
+        var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
+
+        // A reply that is itself outstanding is named first: it is released by the same route.
+        return uncertain is not null && named.PendingReplyId is null && Id(uncertain, out var pending)
+            ? new CardReplyState("uncertain", PendingReplyId: pending, Reason: "A message may not have arrived. Check the agent's terminal, then release it.") { Waiting = named.Waiting }
+            : named;
+    }
+
+    // the start of a message, never half of a surrogate pair
+    private static string Start(string text) => text.Length <= 80 ? text : text[..(char.IsHighSurrogate(text[79]) ? 79 : 80)];
+
+    private static string Note(CardWake wake, bool agentRuns)
+    {
+        if (wake.Failed)
+        {
+            return GivenUp;
+        }
+
+        return agentRuns ? Waiting : "Waiting, no agent runs. You can take the message back.";
+    }
+
+    private static bool Id(CardWake wake, out BoardReplyId id) => BoardReplyId.TryFrom(wake.Request, out id);
+}

@@ -13,5 +13,6 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Priority">The saved priority, or null.</param>
 /// <param name="Due">The saved due date, or null.</param>
 /// <param name="Labels">The saved labels, or null.</param>
+/// <param name="UpdatedAt">When it last changed, or null.</param>
 internal sealed record BoardCardRowView(string Id, string Column, string Title, string? IssueKey = null, string? PrimaryPr = null, bool HandsOff = false, long Version = 0, BoardCardAutoMoveView? AutoMove = null,
-    string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null);
+    string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, DateTimeOffset? UpdatedAt = null);

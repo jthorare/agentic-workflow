@@ -2,12 +2,27 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
-/// <summary>Not built yet (issue 6030): an empty seat would claim that no agent works on the card, so the read is refused.</summary>
-internal sealed class GetCardAgentService : IService<GetCardAgentRequest, CardAgentSeat>
+/// <summary>Reads a card's seat (issue 6030; docs/teams/linux/seams.md section 2). It starts nothing.</summary>
+internal sealed class GetCardAgentService(IBoardCards cards, ICardSeats seats) : IService<GetCardAgentRequest, CardAgentSeat>
 {
-    public ValueTask<Result<CardAgentSeat>> Handle(GetCardAgentRequest request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<CardAgentSeat>>(SindriErrors.WakeNotBuilt.With("Reading a card's seat is not built yet"));
+    public async ValueTask<Result<CardAgentSeat>> Handle(GetCardAgentRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!BoardCardId.TryFrom(request.Card?.Trim() ?? string.Empty, out var card))
+        {
+            return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
+        }
+
+        var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        return read.Value is { } detail ? await seats.Read(detail, cancellationToken).ConfigureAwait(false) : SindriErrors.CardNotFound.With($"No card {card.Value}");
+    }
 }

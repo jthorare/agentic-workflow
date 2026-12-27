@@ -32,8 +32,8 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>True when the card shows: on the Linear view while connected, with issues, a failed feed or read, or an answered read with nothing new.</summary>
     public bool ShowsStrip => IsLinear && !ShowsConnect && (HasNew || StripFailed || FeedFailing || ShowsNothingNew);
 
-    /// <summary>True when the last read answered and nothing is new: the card says so.</summary>
-    public bool ShowsNothingNew => SinceAnswered && !HasNew && !StripFailed && !FeedFailing && !ShowsConnect;
+    /// <summary>True when the last read answered and nothing is new: the card says so. Never beside a list read that failed (#5259).</summary>
+    public bool ShowsNothingNew => SinceAnswered && !HasNew && !StripFailed && !FeedFailing && !ShowsConnect && !ListFailed;
 
     /// <summary>True when Linear refused the key (SND-CONTEXT-071): the card says why and offers Reconnect, which opens the Connections page.</summary>
     public bool StripNeedsReconnect => FeedFailing && string.Equals(_list?.Feed.Code, "SND-CONTEXT-071", StringComparison.Ordinal);
@@ -44,7 +44,7 @@ internal sealed partial class LinearWorkViewModel
     private bool FeedFailing => _list is { } list && string.Equals(list.Feed.State, "failing", StringComparison.Ordinal);
 
     /// <summary>The card's region name: "Since you last looked, 3 items".</summary>
-    public string StripName => Labels.LinearStripName(NewCount);
+    public string StripName => StripFailed && !HasNew ? Labels.LinearStripUnread : Labels.LinearStripName(NewCount);
 
     /// <summary>The full count beside Mark all seen, independent of the expanded group.</summary>
     public string MarkAllScope => Labels.LinearMarkAllScope(NewCount);
@@ -81,10 +81,13 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>The card's reason, in words: why the feed fails, or that the changes could not be read; empty when neither.</summary>
     public string StripReason => FeedFailing ? Labels.LinearFeedReason(_list?.Feed.Code) : StripFailed ? Labels.LinearStripFailed : string.Empty;
 
-    /// <summary>Why the changes could not be read, from the failed answer's own error; empty when they loaded or the feed's reason is shown.</summary>
-    public string StripDetail => StripFailed && !FeedFailing ? StripDetailText : string.Empty;
+    /// <summary>The reason's details: since when the feed fails, with its code; else why the changes could not be read, from the failed answer's own error; empty when neither.</summary>
+    public string StripDetail => FeedFailing ? FeedDetail() : StripFailed ? StripDetailText : string.Empty;
 
     private string StripDetailText { get; set; } = string.Empty;
+
+    private string FeedDetail() =>
+        Labels.LinearFeedDetail(_list?.Feed.LastSyncedAt is { } at ? Clock(at) : string.Empty, _list?.Feed.Code ?? string.Empty);
 
     /// <summary>Mark all seen: stores the answer's marker, so the next read asks after it. The one thing that moves the marker.</summary>
     /// <returns>A task that completes when the marker is written.</returns>
@@ -118,6 +121,7 @@ internal sealed partial class LinearWorkViewModel
         }
 
         IsStripCollapsed = collapsed;
+        DrawAnew();
         foreach (var name in new[] { nameof(IsStripCollapsed), nameof(IsStripExpanded), nameof(StripFoldGlyph), nameof(StripFoldTip) })
         {
             OnChanged(name);
@@ -150,7 +154,7 @@ internal sealed partial class LinearWorkViewModel
         if (answer.IsError)
         {
             StripFailed = true;   // the issues already shown stay under the line
-            StripDetailText = Labels.InstanceRefused(answer.Error);
+            StripDetailText = Labels.LinearReadReason(answer.Error);
             Notify();
             return;
         }
@@ -177,7 +181,7 @@ internal sealed partial class LinearWorkViewModel
                 continue;
             }
 
-            var reused = StripGroups.FirstOrDefault(g => string.Equals(g.Heading, heading, StringComparison.Ordinal)) ?? new LinearSinceGroupViewModel(heading);
+            var reused = StripGroups.FirstOrDefault(g => string.Equals(g.Heading, heading, StringComparison.Ordinal)) ?? NewStripGroup(heading);
             reused.Update(inGroup);   // the group keeps its open state and its row containers across reads
             groups.Add(reused);
             flat.AddRange(inGroup);
@@ -219,6 +223,7 @@ internal sealed partial class LinearWorkViewModel
 
     private void Notify()
     {
+        DrawAnew();
         foreach (var name in new[] { nameof(NewCount), nameof(HasNew), nameof(ShowsStrip), nameof(ShowsNothingNew), nameof(NothingNewWhen), nameof(StripName), nameof(MarkAllScope), nameof(StripFailed), nameof(StripReason), nameof(StripDetail), nameof(StripNeedsReconnect), nameof(StripFeedFailing), nameof(LinearTabText), nameof(LinearTabName) })
         {
             OnChanged(name);

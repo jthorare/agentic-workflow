@@ -32,6 +32,9 @@ internal sealed class LinkScreens
     /// <param name="away">True while the app is not on the screen.</param>
     internal void Away(bool away) => _home?.Away(away);
 
+    /// <summary>Says the words of the tabs' banner again.</summary>
+    internal void NetworkChanged() => _home?.Redraw();
+
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
 
@@ -57,7 +60,7 @@ internal sealed class LinkScreens
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
-            _ => Connecting(computer, state.Phase),
+            _ => Connecting(computer, state),
         };
     }
 
@@ -83,10 +86,10 @@ internal sealed class LinkScreens
         return _home;
     }
 
-    private ConnectingViewModel Connecting(Computer computer, LinkPhase phase)
+    private ConnectingViewModel Connecting(Computer computer, LinkState state)
     {
         var view = Screen as ConnectingViewModel ?? new ConnectingViewModel(computer, _taps.Stop);
-        view.Follow(phase);
+        view.Follow(state);
         return view;
     }
 

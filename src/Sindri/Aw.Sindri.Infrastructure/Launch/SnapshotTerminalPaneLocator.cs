@@ -55,10 +55,12 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
             ? SindriErrors.AgentPaneUnknown.With("the last scan could not look at every session")
             : SindriErrors.AgentPaneGone.With("no live session has that ref");
 
-    // why: a pass that could not read tmux or the processes, or had no collector at all, lists too few sessions, so a missing one is not proven gone (#6261)
+    // why: a pass that could not read tmux, its socket (unix-sockets, open-files) or the processes, or had no collector at all, lists too few sessions, so a missing one is not proven gone (#6261)
     private static bool CouldNotLook(SessionSnapshot pass) =>
         pass.Problems.Any(static p => string.Equals(p.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal)
-            || string.Equals(p.Source, "tmux", StringComparison.Ordinal) || string.Equals(p.Source, "processes", StringComparison.Ordinal));
+            || string.Equals(p.Source, "tmux", StringComparison.Ordinal) || string.Equals(p.Source, "processes", StringComparison.Ordinal) || IsSocketRead(p.Source));
+
+    private static bool IsSocketRead(string source) => string.Equals(source, "unix-sockets", StringComparison.Ordinal) || string.Equals(source, "open-files", StringComparison.Ordinal);
 
     // The Mate's Rex block is also listed under its agent's own session ref, which carries no launch id: one block, one answer.
     private async ValueTask<TerminalTarget> MatesOwn(TerminalTarget target, CancellationToken cancellationToken) =>
@@ -81,7 +83,7 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
         }
 
         var own = string.Equals(found.Host.Tmux.SocketKind, "sindri", StringComparison.Ordinal) && !IsAnotherHomesLauncher(socket);
-        return new TerminalTarget(socket, SocketIsPath: true, name, pane, Foreign: !own);
+        return new TerminalTarget(socket, SocketIsPath: true, name, pane, Foreign: !own) { ServerPid = found.Host.Tmux.ServerPid };
     }
 
     // Another home's launcher socket has the kind 'sindri' too, and its sessions are not this Sindri's to resize or end (issue 5792).

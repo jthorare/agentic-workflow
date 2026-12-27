@@ -62,6 +62,10 @@ public sealed record SindriProfile(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RemoteSettings? Remote { get; init; }
 
+    /// <summary>The top-level 'notifications:' block (issue 3026): whether a banner says that something waits. Left out of the canonical JSON when absent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NotificationSettings? Notifications { get; init; }
+
     /// <summary>The tenant key until team mode.</summary>
     public const string DefaultTenant = "local";
 

@@ -86,6 +86,19 @@ public sealed class AwMetaTeamReaderTests : MetaTeamReaderContract
     }
 
     [Fact]
+    public async Task A_board_read_keeps_the_answers_given_last()
+    {
+        var owner = "{\"questions\":[" + string.Join(',', Enumerable.Range(1, MetaBoardRead.MaxAnswered + 1).Select(static n => string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"number":{{n}},"askedBy":"lane","text":"q","askedAt":"2026-12-15T08:00:00+00:00","answer":"yes","answeredAt":"2026-12-{{(n == 1 ? 17 : 16)}}T08:00:00+00:00"}"""))) + "]}";
+        var runner = new FakeToolRunner((_, args) => args[0] == "owner" ? new ToolRun(ToolOutcome.Exited, 0, owner) : new ToolRun(ToolOutcome.Exited, 2, ""));
+
+        var board = await new AwMetaTeamReader(runner, static _ => null).ReadBoard("aw-dec15", Token);
+
+        Assert.Equal((MetaBoardRead.MaxAnswered, 1), (board.AnsweredQuestions.Count, board.AnsweredQuestions[0].Number));
+    }
+
+    [Fact]
     public async Task A_board_read_asks_owner_for_the_named_team_and_reads_its_open_questions()
     {
         const string Owner = """{"questions":[{"number":4,"askedBy":"aw-dec15-boards","text":"ship it?","askedAt":"2026-12-15T09:00:00+00:00"},{"number":3,"askedBy":"aw-dec15-ui","text":"old","askedAt":"2026-12-15T08:00:00+00:00","answer":"yes"}]}""";

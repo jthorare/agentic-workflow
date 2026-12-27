@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.Views.Projects;
@@ -26,6 +27,7 @@ internal sealed partial class ProjectSheetView : UserControl
         {
             old.KeepFocusRequested -= OnKeepFocus;
             old.RemoveFocusRequested -= OnRemoveFocus;
+            old.OpenPrsFocusRequested -= OnOpenPrsFocus;
         }
 
         _watched = Sheet;
@@ -33,6 +35,7 @@ internal sealed partial class ProjectSheetView : UserControl
         {
             now.KeepFocusRequested += OnKeepFocus;
             now.RemoveFocusRequested += OnRemoveFocus;
+            now.OpenPrsFocusRequested += OnOpenPrsFocus;
         }
     }
 
@@ -44,12 +47,43 @@ internal sealed partial class ProjectSheetView : UserControl
     private void OnRemoveFocus(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = this.FindControl<Button>("ProjectRemove")?.Focus(Avalonia.Input.NavigationMethod.Tab), DispatcherPriority.Loaded);
 
+    // The PRs count was pressed: the list it counts scrolls into view and its first PR takes focus.
+    private void OnOpenPrsFocus(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                ProjectOpenPrsRow.BringIntoView();
+                _ = ProjectOpenPrsRow.GetVisualDescendants().OfType<HyperlinkButton>().FirstOrDefault()?.Focus(Avalonia.Input.NavigationMethod.Tab);
+            },
+            DispatcherPriority.Loaded);
+
     private void OnOpenLink(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ProjectLinkItem link })
         {
             e.Handled = true;
             _ = link.Open(CancellationToken.None);
+        }
+    }
+
+    private void OnOpenIssues(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenIssues(CancellationToken.None);
+    }
+
+    private void OnOpenPrs(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenPrs(CancellationToken.None);
+    }
+
+    private void OnOpenPr(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectSheetPrItem pr })
+        {
+            e.Handled = true;
+            Sheet?.OpenPr(pr);
         }
     }
 

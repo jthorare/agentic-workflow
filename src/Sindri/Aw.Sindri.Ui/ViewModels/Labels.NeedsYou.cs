@@ -188,4 +188,7 @@ internal static partial class Labels
 
     /// <summary>The Retry button beside <see cref="NeedsYouReadFailed"/>.</summary>
     internal const string NeedsYouRetry = "Retry";
+
+    /// <summary>The button of a lost agent's row (issue 6385).</summary>
+    internal const string BringBack = "Bring back";
 }

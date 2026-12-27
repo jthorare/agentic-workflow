@@ -45,5 +45,5 @@ internal sealed class RepoHealths(IRepoHeads heads, IJobViews jobs, IServicePaus
     private static RepoHealth Looked(RepoStatus status, RepoHealth health) =>
         CodeIndexProblems.For(status, health) is { } problem
             ? health with { NeedsLook = true, LookWords = problem.Text }
-            : health with { NeedsLook = false, LookWords = null, Waiting = health.State == "queued" ? RepoHealth.QueuedWords : health.Waiting };
+            : health with { NeedsLook = false, LookWords = null, Waiting = health.State != "queued" ? health.Waiting : health.Interrupted ? RepoHealth.InterruptedWords : RepoHealth.QueuedWords };
 }

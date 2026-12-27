@@ -28,7 +28,7 @@ internal sealed partial class NodeRunViewModel
 
     /// <summary>One per answer the question takes; empty when it takes any text.</summary>
     public IReadOnlyList<CardReplyChoice> Choices => Question is { Choices: { } choices } question
-        ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, question.Recommended, StringComparison.Ordinal), !IsAnswering))]
+        ? CardReplyChoice.Of(choices, question.Recommended, !IsAnswering)
         : [];
 
     /// <summary>True when the answer may be typed: the question names no choices, or takes a typed answer beside them.</summary>

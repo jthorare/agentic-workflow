@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Linear;
 using Aw.Sindri.Ui.ViewModels.Queue;
 
@@ -48,7 +47,7 @@ internal sealed partial class LinearWorkViewModel
     public bool ShowsFinding => _list is { Connected: true, Viewer: null } && Mine.Rows.Count == 0;
 
     /// <summary>True when filters are on and nothing matches.</summary>
-    public bool ShowsNoMatch => _list is { Connected: true, Viewer: not null } && !IsLoading && HasFilters && Mine.Rows.Count == 0 && Teams.Rows.Count == 0;
+    public bool ShowsNoMatch => _list is { Connected: true, Viewer: not null } && !IsLoading && !ListFailed && HasFilters && Mine.Rows.Count == 0 && Teams.Rows.Count == 0;
 
     /// <summary>"Updating issues… 412 of 1,000" while the feed re-reads; empty otherwise.</summary>
     public string UpdatingText => _list is { } list && string.Equals(list.Feed.State, "rereading", StringComparison.Ordinal) ? Labels.LinearUpdating(list.Feed.Reread) : string.Empty;
@@ -58,7 +57,7 @@ internal sealed partial class LinearWorkViewModel
         ? Labels.LinearFeedFailing(list.Feed.LastSyncedAt is { } at ? Clock(at) : string.Empty, list.Feed.Code ?? string.Empty)
         : string.Empty;
 
-    /// <summary>True when the last read could not reach the API (the rows shown are the last good ones).</summary>
+    /// <summary>True when nothing answered the last read (SND-UI-001, SND-UI-002); a refusal from a Sindri that answers is never this. The rows shown are the last good ones.</summary>
     public bool IsSindriDown { get; private set => Set(ref field, value); }
 
     /// <summary>True when the running Sindri answers but has no Linear routes (an older build than the app).</summary>
@@ -100,11 +99,12 @@ internal sealed partial class LinearWorkViewModel
     }
 
     /// <summary>Loads the next page of the first group that has one, after its rows, and moves focus to the first new row.</summary>
+    /// <param name="mayFocus">Asked when the rows arrive: false when the person has gone elsewhere since the press.</param>
     /// <returns>A task that completes when the rows are added.</returns>
-    internal Task ShowMore() => ShowMore(Query("mine", after: null), again: true);
+    internal Task ShowMore(Func<bool>? mayFocus = null) => ShowMore(Query("mine", after: null), again: true, mayFocus);
 
     // One press. A full read that overtakes its page brings a newer list: the press stands for that list's next page, once.
-    private async Task ShowMore(LinearIssueQuery pressedOn, bool again)
+    private async Task ShowMore(LinearIssueQuery pressedOn, bool again, Func<bool>? mayFocus)
     {
         if (!await PressStands(pressedOn).ConfigureAwait(true) || _url is not { } url || NextPage() is not var (mine, cursor))
         {
@@ -116,35 +116,57 @@ internal sealed partial class LinearWorkViewModel
         var page = await _api.LinearIssues(url, Query(mine ? "mine" : "teams", cursor), token).ConfigureAwait(true);
         if (read != _reads)
         {
-            await (again ? OnceMore(pressedOn) : Task.CompletedTask).ConfigureAwait(true);
+            await (again ? OnceMore(pressedOn, mayFocus) : Task.CompletedTask).ConfigureAwait(true);
             return;
         }
 
         if (page.IsError)
         {
-            Unanswered(page.Error);
+            Unanswered(page.Error, more: true);
             return;
         }
 
-        Added(mine, page.Value);
+        Added(mine, page.Value, mayFocus);
     }
 
     // Nothing to do once the page was left: nobody looks at the list then.
-    private Task OnceMore(LinearIssueQuery pressedOn) => IsActive && IsLinear ? ShowMore(pressedOn, again: false) : Task.CompletedTask;
+    private Task OnceMore(LinearIssueQuery pressedOn, Func<bool>? mayFocus) => IsActive && IsLinear ? ShowMore(pressedOn, again: false, mayFocus) : Task.CompletedTask;
 
     // The group whose next page "Show more" loads: Assigned to you first, then Your teams; null when neither has one.
     private (bool Mine, string Cursor)? NextPage() =>
         _mineNext is { } mine ? (true, mine) : _teamsNext is { } teams ? (false, teams) : null;
 
-    private void Added(bool mine, LinearIssueList page)
+    private void Added(bool mine, LinearIssueList page, Func<bool>? mayFocus)
     {
         var added = page.Rows.Select(Row).ToList();
-        (mine ? Mine : Teams).Append(added, page.Total);
+        var group = mine ? Mine : Teams;
+        group.Append(added, page.Total);
+        EnrichStrip();   // the page can hold an issue the card shows
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
-        if (added.Count > 0)
+        if (_onlyMoreFailed)
         {
-            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
+            ClearReadProblem();
+            OnChanged(nameof(ShowsNoMatch));
+            Notify();
+        }
+
+        if (mayFocus?.Invoke() ?? true)
+        {
+            FocusAdded(group, added);
+        }
+    }
+
+    private void FocusAdded(LinearGroupViewModel group, List<LinearIssueRowViewModel> added)
+    {
+        if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
+        {
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
+        }
+        else if (!HasMore && added.Count > 0)
+        {
+            // the button goes with the last page: the card's row of the first new issue takes the focus, and the page stays
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false, keepPlace: true));
         }
     }
 
@@ -155,11 +177,14 @@ internal sealed partial class LinearWorkViewModel
         Reload();
     }
 
-    // A filter changed: read both groups again from the first page; the rows stay until the answer.
+    // A filter changed: read both groups again from the first page; the rows stay until the answer. Their next pages were the old filter's, so there is no
+    // "Show more" until a read with the new one answers.
     private void Reload()
     {
         if (IsLinear && IsActive && _url is { } url)
         {
+            (_mineNext, _teamsNext) = (null, null);
+            OnChanged(nameof(HasMore));
             Reading = Observed(ReadList(url, _shown?.Token ?? CancellationToken.None, keepLoaded: false));
         }
     }
@@ -169,7 +194,7 @@ internal sealed partial class LinearWorkViewModel
     {
         _list = mine;
         _lastGood = _clock.GetUtcNow();
-        (IsSindriDown, IsSindriOlder, AsOfText) = (false, false, string.Empty);
+        ClearReadProblem();
         var kept = new Dictionary<string, LinearIssueRowViewModel>(StringComparer.Ordinal);
         var mineRows = mine.Rows.Select(r => Row(r, kept)).ToList();
         var teamRows = teams.Rows.Select(r => Row(r, kept)).ToList();
@@ -188,6 +213,7 @@ internal sealed partial class LinearWorkViewModel
             Missed();
         }
         (_mineNext, _teamsNext) = (mine.Next, teams.Next);
+        ListEachOnce();   // a first answer can turn Connect Linear off, and the card's issues with it
         foreach (var row in mine.Rows.Concat(teams.Rows))
         {
             OfferFrom(row);
@@ -219,38 +245,6 @@ internal sealed partial class LinearWorkViewModel
 
         into[served.Key] = shown;
         return shown;
-    }
-
-    // The last read failed: a Sindri that answers 404 is an older build than the app and needs a restart; anything else is Sindri not answering.
-    private void Unanswered(Error error)
-    {
-        if (OlderSindri.IsNotServed(error))
-        {
-            SindriOlder();
-        }
-        else
-        {
-            SindriNotAnswering();
-        }
-    }
-
-    // The running Sindri is reachable but has no Linear routes: one line for the page, never "isn't answering".
-    private void SindriOlder()
-    {
-        IsLoading = false;
-        (IsSindriOlder, IsSindriDown, AsOfText) = (true, false, string.Empty);
-        OnChanged(nameof(IsLoading));
-        OnChanged(nameof(OlderText));
-    }
-
-    // The last read failed: the rows stay, marked with the time of the last good read.
-    private void SindriNotAnswering()
-    {
-        IsLoading = false;
-        (IsSindriDown, IsSindriOlder) = (true, false);
-        OnChanged(nameof(OlderText));
-        AsOfText = _list is not null && _lastGood is { } at ? Labels.LinearAsOf(Clock(at)) : string.Empty;
-        OnChanged(nameof(IsLoading));
     }
 
     private string Clock(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);

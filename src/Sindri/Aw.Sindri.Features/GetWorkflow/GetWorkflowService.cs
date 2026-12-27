@@ -120,6 +120,7 @@ internal sealed class GetWorkflowService(IWorkflowStore workflows, IGraphBlockCa
         var line = !catalog.Types.TryGetValue(node.Type, out var block)
             ? new BlockSummary(node.Type)
             : block is ScheduleBlock schedule ? schedule.Summarize(node.Config, clock.LocalTimeZone, clock.GetUtcNow()) : block.Summarize(node.Config);   // a schedule card reads in the box's zone, as the list row does
-        return new NodeSummary(node.Id.Value, line.Text, line.Problem, block?.Title);
+        var exits = block?.OutputsFor(node.Config).BranchNames;
+        return new NodeSummary(node.Id.Value, line.Text, line.Problem, block?.Title, exits is { Count: > 1 } ? exits : null);
     }
 }

@@ -25,6 +25,10 @@ public sealed class EmptyLinearIssueStore : ILinearIssueStore
         ValueTask.FromResult<Result<LinearIssueCounts>>(new LinearIssueCounts(new Dictionary<string, int>(StringComparer.Ordinal), Total: 0));
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> Subtasks(IReadOnlyList<string> identifiers, RecordAudience audience, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<IReadOnlyList<LinearSubtask>>([]));
+
+    /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> Comments(RecordKey key, RecordAudience audience, CancellationToken cancellationToken) =>
         ValueTask.FromResult(Results.Success<IReadOnlyList<LinearCommentRow>>([]));
 

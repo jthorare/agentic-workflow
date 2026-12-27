@@ -1,8 +1,6 @@
 using Aw.Context.Core.Facade;
-using Aw.Context.Core.Sources;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.LinearIssues;
@@ -25,9 +23,10 @@ internal sealed class GetLiveLinearProjectService(ICallerContextAccessor callers
             return refused;
         }
 
-        if (!ExternalId.TryFrom(request.Project, out var project))
+        var project = LinearProjectIds.Parse(request.Project);
+        if (project.IsError)
         {
-            return SindriErrors.InvalidInput.With("the project is its Linear id, or the id at the end of its url");
+            return project.Error;
         }
 
         var scope = await scopes.Write(cancellationToken).ConfigureAwait(false);
@@ -36,7 +35,7 @@ internal sealed class GetLiveLinearProjectService(ICallerContextAccessor callers
             return scope.Error;
         }
 
-        var live = await engine.LiveProject(project, scope.Value, cancellationToken).ConfigureAwait(false);
+        var live = await engine.LiveProject(project.Value, scope.Value, cancellationToken).ConfigureAwait(false);
         return live.IsError ? LinearWriteFailures.Of(live.Error) : LinearProjectWriteView.Of(live.Value).For(callers);
     }
 }

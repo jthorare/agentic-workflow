@@ -67,6 +67,25 @@ public sealed class LockAndNetworkFlowTests
     });
 
     [Fact]
+    public void A_computer_the_person_disconnected_is_not_dialled_at_the_unlock_or_a_return() => _rig.Run(async () =>
+    {
+        await _rig.Paired(PhoneRig.Studio);
+        await _rig.Tap();
+        _ = await _rig.Until<HomeViewModel>();
+        await _rig.App.Session.Stop();
+        var opens = _rig.Transport.Opens;
+
+        await LeaveUntilLocked();
+        await _rig.On<LockViewModel>().Unlock.Run();
+        await _rig.App.Leave();
+        await _rig.App.Return();
+
+        // why: the link decides in the call whether a dial follows, so there is nothing to wait for
+        Assert.Equal((false, opens), (_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending, _rig.Transport.Opens));
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+    });
+
+    [Fact]
     public void A_dial_that_the_lock_ended_is_made_again_at_the_unlock() => _rig.Run(async () =>
     {
         await DialRunsAfterAChangedNetwork();
@@ -249,7 +268,7 @@ public sealed class LockAndNetworkFlowTests
         await LeaveUntilLocked();
         _rig.Machine.Reachable = false;
         await _rig.On<LockViewModel>().Unlock.Run();
-        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed, clock: true);   // the unlock dialled the first
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Reconnecting, clock: true);   // the unlock dialled the first
 
         _rig.Machine.Reachable = true;
         _rig.System.ChangeNetwork();

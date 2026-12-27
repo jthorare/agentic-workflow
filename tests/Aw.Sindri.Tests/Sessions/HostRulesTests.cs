@@ -36,7 +36,7 @@ public sealed class HostRulesTests
         var host = Detect(TmuxSources(), table[2], table);
 
         Assert.Equal(("tmux", "tmux · kitty"), (host.Kind, host.Label));
-        Assert.Equal(new TmuxFacts(Socket, "other", "api", "%0") { AttachedClients = 1 }, host.Tmux);
+        Assert.Equal(new TmuxFacts(Socket, "other", "api", "%0") { AttachedClients = 1, ServerPid = 400 }, host.Tmux);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -166,7 +166,7 @@ public sealed class HostRulesTests
         var host = Detect(sources, table[2], table);
 
         Assert.Equal(("tmux", "tmux · kitty"), (host.Kind, host.Label));
-        Assert.Equal(new TmuxFacts(Socket, "other", "snd-LCH-1", "%0") { AttachedClients = 1 }, host.Tmux);
+        Assert.Equal(new TmuxFacts(Socket, "other", "snd-LCH-1", "%0") { AttachedClients = 1, ServerPid = 400 }, host.Tmux);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -179,5 +179,16 @@ public sealed class HostRulesTests
         Assert.Null(HostChain.Classify([clientWithTmuxExe], [], allowTmux: true));
         Assert.Null(HostChain.Classify([helper], [], allowTmux: true));
         Assert.Null(HostChain.Classify([macServer], [], allowTmux: false));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_pane_that_only_the_record_names_carries_the_server_of_the_process_chain()
+    {
+        ProcessEntry[] table = [Proc(400, 1, "tmux: server"), Proc(410, 400, "claude", argv0: "claude")];
+        var sources = new FakeHostSources { Sockets = { [400] = "/tmp/tmux-1000/default" } };
+
+        var host = HostRules.Detect(new HostQuery(table.ToDictionary(static p => p.Pid), table[1], new Dictionary<string, string>(StringComparer.Ordinal)) { RecordTmux = "work:@0.%0" }, sources);
+
+        Assert.Equal(("%0", 400), (host.Tmux?.Pane, host.Tmux?.ServerPid));
     }
 }

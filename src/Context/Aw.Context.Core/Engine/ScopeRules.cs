@@ -57,6 +57,16 @@ public static class ScopeRules
             : ContextErrors.UnknownAnchor.With("no context is mapped for this session's repo (X-Sindri-Repo)");
     }
 
+    /// <summary>The repos a read of stored records may answer from: a session's go through the whole of <see cref="Resolve"/>, a person's and the service's are the scope's as they are.</summary>
+    /// <param name="settings">The checked settings.</param>
+    /// <param name="scope">The profile's repos and the caller.</param>
+    /// <returns>The repos; for a session, the refusal <see cref="Resolve"/> gives.</returns>
+    public static Result<IReadOnlyList<ContextRepo>> Readable(ContextSettings settings, ContextScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        return scope.Caller.Kind == ContextCallerKind.Session ? Resolve(settings, scope.Repos, scope.Caller, scope.LeftOut) : Kernel.Results.Success(scope.Repos);
+    }
+
     /// <summary>The repos the map is built from and maps: <c xml:lang="en">context.repos</c> narrows the profile's, whoever asks.</summary>
     /// <param name="settings">The checked settings.</param>
     /// <param name="repos">The profile's repos.</param>

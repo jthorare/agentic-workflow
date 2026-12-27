@@ -54,6 +54,12 @@ internal interface IAgentNodeRuntime
     /// <returns>The time.</returns>
     public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken);
 
+    /// <summary>How long Sindri was stopped while a step's session worked (issue 6025).</summary>
+    /// <param name="ask">The span.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time.</returns>
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken);
+
     /// <summary>Starts a 'run_skill' node run's session (#4915): reads the node and its skill block, fills the inputs, places and launches it; a test run without agents gets the stand-in. Idempotent per launch id.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>

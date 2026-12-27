@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -111,6 +112,13 @@ internal sealed partial class WallPaneCardViewModel
             });
     }
 
+    // the server's "unknown" is a kind, not a name to show
+    private static string HostName(SessionHostView host)
+    {
+        var label = string.Equals(host.Kind, "unknown", StringComparison.Ordinal) ? string.Empty : WallSanitizer.Clean(host.Label);
+        return label.Length > 0 ? label : Labels.WallUnknownHost;
+    }
+
     private void OpenTerminalTarget()
     {
         var target = new TerminalTarget
@@ -119,7 +127,7 @@ internal sealed partial class WallPaneCardViewModel
             Name = Title,
             Kind = TerminalKind.Listed,
             CanAttach = CanStream,
-            CantAttachReason = CanStream ? string.Empty : "No tmux pane or Rex block attached.",
+            CantAttachReason = CanStream ? string.Empty : _noOutput,
             RexBlock = RexBlock ?? string.Empty,
         };
         Terminal.Open(target, TerminalOpenIntent.Look);

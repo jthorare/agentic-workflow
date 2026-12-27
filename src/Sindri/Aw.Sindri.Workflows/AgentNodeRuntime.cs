@@ -17,6 +17,8 @@ internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessio
 {
     public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken) => Task.FromResult(asking.SlotWaited(ask));
 
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken) => asking.Down(ask, cancellationToken);
+
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken) => skills.Launching.Launch(node, cancellationToken);
 
     public Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken) => skills.Watching.Watch(watch, heartbeat, cancellationToken);

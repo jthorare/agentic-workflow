@@ -4,7 +4,7 @@ using Aw.RemoteLink.Tests.Support;
 
 namespace Aw.RemoteLink.Tests.Link;
 
-/// <summary>A link that failed because nothing could be reached dials again after a return or a changed network, and only then.</summary>
+/// <summary>A link that could reach nothing at the unlock goes on trying, and a return or a changed network ends its wait.</summary>
 public sealed class UnlockWithoutNetworkTests
 {
     private static readonly TimeSpan _justShort = LinkRules.DialGap - TimeSpan.FromMilliseconds(1);
@@ -53,7 +53,7 @@ public sealed class UnlockWithoutNetworkTests
 
         _ = f.Link.NetworkChanged();
         f.Rig.Gate.Release(FakeStep.Open);
-        await LinkFixture.Eventually(() => f.Link.State.Failure == LinkFailure.Unreachable);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
         f.Machine.Reachable = true;
         await f.Clock.Step(_justShort);
         await Settle();
@@ -108,21 +108,6 @@ public sealed class UnlockWithoutNetworkTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task With_no_more_changes_an_unreachable_computer_is_left_alone()
-    {
-        var f = await UnlockedWithoutNetwork();
-        await using var link = f.Link;
-        _ = f.Link.NetworkChanged();
-        await f.Clock.Step(LinkRules.DialGap);
-        await LinkFixture.Eventually(() => f.Transport.Opens == 3 && f.Link.State.Failure == LinkFailure.Unreachable);
-
-        f.Clock.Advance(TimeSpan.FromMinutes(10));
-        await Settle();
-
-        Assert.Equal(3, f.Transport.Opens);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task Nothing_dials_after_the_app_left_during_the_wait_or_while_it_is_off_the_screen()
     {
         var f = await UnlockedWithoutNetwork();
@@ -168,8 +153,10 @@ public sealed class UnlockWithoutNetworkTests
         f.Machine.Reachable = true;
 
         var state = await f.Connect();
+        Assert.Equal(LinkPhase.Reconnecting, state.Phase);
+        _ = f.Link.DialNow();
 
-        Assert.Equal(LinkPhase.Connected, state.Phase);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -254,7 +241,7 @@ public sealed class UnlockWithoutNetworkTests
         _ = await f.Link.Disconnect();
         f.Machine.Reachable = false;
         _ = f.Link.Resume();
-        await LinkFixture.Eventually(() => f.Link.State.Failure == LinkFailure.Unreachable);
+        await LinkFixture.Eventually(() => f.Link.State is { Phase: LinkPhase.Reconnecting, LastTry: LinkFailure.Unreachable });
         return f;
     }
 

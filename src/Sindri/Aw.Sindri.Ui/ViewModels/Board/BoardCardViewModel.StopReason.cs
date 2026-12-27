@@ -18,8 +18,8 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the run stopped and the card says why.</summary>
     public bool HasStopReason => StopReason is not null;
 
-    /// <summary>True when the card's face shows why the run stopped. A done card doesn't: the reason stays in its details, and a question shows on the status line.</summary>
-    public bool HasCardStopReason => HasStopReason && !IsDoneColumn;
+    /// <summary>True when the card's face shows why the run stopped. A done card doesn't: the reason stays in its details, and a question shows on the status line. A card with answer buttons draws the whole question above them instead.</summary>
+    public bool HasCardStopReason => HasStopReason && !IsDoneColumn && !HasAnswerChoices;
 
     /// <summary>The detail panel's selectable text: the whole reason, the failed step and the run.</summary>
     public string StopDetail => BuildStopDetail();
@@ -44,16 +44,18 @@ internal sealed partial class BoardCardViewModel
         }
 
         List<string> lines = [.. StopLines];
+        // why (issue 6809): the panel's box shows a few lines, and the error is what the person needs, so it comes right after what happened
+        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
+        {
+            lines.Insert(1, $"Error: {error}");
+        }
+
         if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
         {
             lines.Add($"{(IsRunFailed && !IsDoneColumn ? "Failed step" : "Step")}: {step}");
         }
 
         lines.Add($"Run: {LatestRunId}");
-        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
-        {
-            lines.Add($"Error: {error}");
-        }
 
         return string.Join('\n', lines);
     }

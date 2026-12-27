@@ -32,11 +32,8 @@ internal sealed partial class TmuxSessionHost
         }
 
         using var process = Process.Start(start) ?? throw new Win32Exception("tmux did not start");
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        if (budget is { } limit)
-        {
-            deadline.CancelAfter(limit);
-        }
+        using var over = budget is { } limit ? new CancellationTokenSource(limit, clock ?? TimeProvider.System) : null;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, over?.Token ?? CancellationToken.None);
 
         try
         {

@@ -370,4 +370,39 @@ public sealed class HomeDecisionReconcileTests
         Assert.NotEqual(new HomeDecisionFacts("1", "abc").Digest(), new HomeDecisionFacts("2", "abc").Digest(), StringComparer.Ordinal);
         Assert.Equal("abc", HomeDecisionFacts.None.Over(new HomeDecisionFacts(Head: "abc")).Head);
     }
+
+    private static HomeSighting Question(string team, DateTimeOffset since, string asked, bool answered = false)
+    {
+        var seen = See(HomeDecisionIdentity.MetaQuestion(team, 3), Meta, answered: answered);
+        return seen with { Row = seen.Row with { Since = since }, Facts = new HomeDecisionFacts(Version: asked) };
+    }
+
+    private static HomeSourceRead ReadOf(string team) => new(Meta, Ok: true) { KeyPrefix = HomeDecisionIdentity.MetaTeam(team) };
+
+    [Fact]
+    public void A_question_asked_again_has_the_age_of_the_new_ask()
+    {
+        var monday = HomeRowSamples.Since;
+        var friday = monday.AddDays(4);
+        _ = Pass([Question("aw-dec17", monday, "1")]);
+        _ = Pass([Question("aw-dec17", monday, "1", answered: true)]);
+
+        var plan = Pass([Question("aw-dec17", friday, "2")]);
+
+        var changed = Assert.Single(plan.Changed);
+        Assert.Equal((friday, true), (changed.Row.Since, changed.Restarted));
+        Assert.Equal(friday, Assert.Single(Open()).Since);
+    }
+
+    [Fact]
+    public void An_answered_row_of_a_team_that_is_no_longer_read_is_cleared_when_it_is_old()
+    {
+        _ = Pass([Question("aw-dec17", HomeRowSamples.Since, "1")]);
+        _ = Pass([Question("aw-dec17", HomeRowSamples.Since, "1", answered: true)]);
+        var old = _now + HomeDecisionReconcile.AnsweredKeep + TimeSpan.FromMinutes(1);
+
+        Assert.True(HomeDecisionReconcile.Plan([], [ReadOf("aw-dec17") with { Ok = false }], _held, old).IsEmpty);
+        Assert.True(HomeDecisionReconcile.Plan([], [ReadOf("aw-dec18")], _held, _now + HomeDecisionReconcile.AnsweredKeep).IsEmpty);
+        _ = Assert.Single(HomeDecisionReconcile.Plan([], [ReadOf("aw-dec18")], _held, old).Cleared);
+    }
 }

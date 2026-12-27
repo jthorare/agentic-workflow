@@ -25,4 +25,8 @@ namespace Aw.Sindri.Core.Commands;
 /// <param name="SessionOk">Marks a row written with agent sessions in mind. <see cref="Authorization"/> doesn't read it: its table lets a session run every class that runs through the API.</param>
 public sealed record CommandRow(ActionId Action, Type? CommandType, string? Variant, ActionClass Class,
     IReadOnlyList<string> ServiceGrants, bool NeedsTerminal, bool SelfAudited, bool Destructive, bool ReadsViews,
-    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false);
+    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false)
+{
+    /// <summary>Marks a row whose service takes the owner in person only. The command list then names no session and no service for it; the refusal itself is the service's.</summary>
+    public bool OwnerOnly { get; init; }
+}

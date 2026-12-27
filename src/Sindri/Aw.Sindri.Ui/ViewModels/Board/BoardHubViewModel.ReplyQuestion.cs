@@ -16,9 +16,26 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyObserved => ReplyObservedText.Length > 0;
 
     /// <summary>One per answer the question takes; empty when it takes any text.</summary>
-    public IReadOnlyList<CardReplyChoice> ReplyChoices => HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
-        ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, reply.Recommended, StringComparison.Ordinal), !_replySending))]
-        : [];
+    public IReadOnlyList<CardReplyChoice> ReplyChoices
+    {
+        get
+        {
+            var now = HasReplyQuestion && _replyDetail?.Reply is { Choices: { } choices } reply
+                ? CardReplyChoice.Of(choices, reply.Recommended, !_replySending)
+                : [];
+            // why: the card is read again often, and a new list draws new buttons, which drops the focus a person put on one. Another
+            // question with the same answers does get new ones, or Enter on a focused button would answer it unread
+            var about = (_replyDetail?.Reply?.Target, _replyDetail?.Reply?.Question);
+            if (about != _choicesAbout || !now.SequenceEqual(field))
+            {
+                (field, _choicesAbout) = (now, about);
+            }
+
+            return field;
+        }
+    } = [];
+
+    private (string? Target, string? Question) _choicesAbout;
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
@@ -28,7 +45,7 @@ internal sealed partial class BoardHubViewModel
     {
         if (!_replySending && ReplyChoices.Any(c => string.Equals(c.Value, choice.Value, StringComparison.Ordinal)))
         {
-            await Deliver(choice.Value, cancellationToken).ConfigureAwait(true);
+            await Deliver(choice.Value, chosen: true, cancellationToken).ConfigureAwait(true);
         }
     }
 }

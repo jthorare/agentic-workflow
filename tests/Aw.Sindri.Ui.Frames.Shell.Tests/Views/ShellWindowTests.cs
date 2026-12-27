@@ -222,7 +222,7 @@ public sealed class ShellWindowTests : IDisposable
         Application.Current!.TryGetResource(key, theme: null, out var v) && v is Color c ? c : default;
 
     // I1 (home.html .seg): one group; unselected labels muted, the selected one in PrimaryHover with the Primary dot;
-    // The whole group disabled while not running.
+    // The tabs stay as they are while not running (#3688).
 
     [Fact]
     public Task The_navigation_is_one_segmented_group_with_the_selected_dot() => OnUi(async () =>
@@ -240,13 +240,14 @@ public sealed class ShellWindowTests : IDisposable
     });
 
     [Fact]
-    public Task Not_running_dims_and_disables_the_navigation() => OnUi(async () =>
+    public Task Not_running_keeps_the_tabs_clickable_and_the_chosen_one_marked() => OnUi(async () =>
     {
         var (window, _) = await Show(s => s.State == ShellState.NotRunning);
 
-        Assert.False(Named<StackPanel>(window, "NavigationGroup").IsEffectivelyEnabled);
-        Assert.All(window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("nav-label")),
-            t => Assert.Equal(Colour("Color.InkTertiary"), Ink(t)));
+        Assert.True(Named<ListBox>(window, "Navigation").IsEffectivelyEnabled);
+        var labels = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("nav-label") && t.Text is { Length: > 1 }).ToList();
+        Assert.Equal(Colour("Color.PrimaryHover"), Ink(labels.Single(t => t.Text == Labels.Home)));
+        Assert.All(labels.Where(t => t.Text != Labels.Home), t => Assert.Equal(Colour("Color.InkSubtle"), Ink(t)));
     });
 
     [Fact]

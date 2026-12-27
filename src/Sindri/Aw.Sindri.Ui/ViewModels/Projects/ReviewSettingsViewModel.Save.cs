@@ -134,17 +134,18 @@ internal sealed partial class ReviewSettingsViewModel
     private void Place(string field, Error error)
     {
         var head = (field.StartsWith("entry.", StringComparison.Ordinal) ? field["entry.".Length..] : field).Split('.', '[')[0];
+        var message = UntrustedText.Block(error.Message);
         if (Keys.FirstOrDefault(k => string.Equals(k.Id, head, StringComparison.Ordinal)) is { } key)
         {
-            key.Error = error.Message;
+            key.Error = message;
             return;
         }
 
         switch (head)
         {
-            case "extends": ExtendsError = error.Message; break;
-            case "repos": ReposError = error.Message; break;
-            case "settings": NameError = error.Message; break;
+            case "extends": ExtendsError = message; break;
+            case "repos": ReposError = message; break;
+            case "settings": NameError = message; break;
             default: SaveError = Labels.InstanceRefused(error); break;
         }
     }

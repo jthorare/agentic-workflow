@@ -172,16 +172,20 @@ public sealed class QueueFramesTests : IDisposable
         Settle(window);
 
         var pairs = window.GetVisualDescendants().OfType<StackPanel>().Where(s => s.Orientation == Orientation.Horizontal && s.IsEffectivelyVisible)
-            .Select(s => s.Children.OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).ToList())
+            .Select(s => s.Children.Select(Words).OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).ToList())
             .Where(b => b.Count >= 2 && b[^2].Classes.Contains("body-strong") && b[^1].Classes.Contains("caption"))
             .ToList();
         Assert.True(pairs.Count >= 2, "no label and count pair on the top bar and the Work page");
         Assert.All(pairs, b => Assert.InRange(Centre(b[^1]) - Centre(b[^2]), -1, 1));
     });
 
+    // The top bar's count sits in a box that carries its tooltip and name (#4001): the words are the box's child.
+    private static Control Words(Control child) => child is Border { Child: TextBlock words } box && box.Classes.Contains("nav-count") ? words : child;
+
     // The drawn line's centre, not the box's: a stretched TextBlock draws its line at the top of a taller box, so two stretched
-    // blocks share a box centre wherever their words are (the test passed before the fix). Both sit in one StackPanel, so Bounds share its origin.
-    private static double Centre(TextBlock block) => block.Bounds.Y + (block.TextLayout.Height / 2);
+    // blocks share a box centre wherever their words are (the test passed before the fix). Measured in the pair's StackPanel, which a boxed count is not a direct child of.
+    private static double Centre(TextBlock block) =>
+        block.TranslatePoint(new Point(0, block.TextLayout.Height / 2), block.FindAncestorOfType<StackPanel>()!)!.Value.Y;   // why: every pair is in a StackPanel
 
     [Fact]
     public Task An_empty_queue_shows_the_views_sentence() => OnUi(async () =>
@@ -278,7 +282,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
 
-        Assert.Equal("Try the queue", Named<TextBlock>(window, "ItemTitle").Text);
+        Assert.Equal("Try the queue", Named<TextBlock>(window, "SheetSubjectText").Text);
         Assert.False(Visible(window, "ItemIdText"));   // 456-3: the raw id waits behind Details too, with Copy
         Assert.False(Visible(window, "ItemVersion"));   // F3: who made it, the version and the run's address wait behind Details
         shell.Item.DetailsOpen = true;
@@ -361,7 +365,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
         var more = Named<Button>(window, "LoadMoreButton");
-        Assert.Equal("Load more timeline for " + A.NewItem, AutomationProperties.GetName(more));
+        Assert.Equal("Load more timeline for Try the queue", AutomationProperties.GetName(more));
         Assert.True(more.Focus(NavigationMethod.Tab));
 
         more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -527,7 +531,7 @@ public sealed class QueueFramesTests : IDisposable
         Frame(window, "item-body");
     });
 
-    // L7 (corr-7): a failed first read shows the code and detail on the page; a later failed read marks what is shown stale.
+    // L7 (corr-7): a failed first read shows a plain sentence with Try again; a later failed read marks what is shown stale.
     [Fact]
     public Task A_failed_first_queue_read_shows_its_problem_and_a_later_failure_marks_the_panels_stale() => OnUi(async () =>
     {
@@ -535,7 +539,8 @@ public sealed class QueueFramesTests : IDisposable
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
-        Assert.Equal((true, "SND-API-011"), (Visible(window, "QueueProblem"), Named<TextBlock>(window, "QueueProblemCode").Text));
+        Assert.Equal((true, true), (Visible(window, "QueueProblem"), Visible(window, "QueueProblemRetry")));
+        Assert.DoesNotContain("SND-API-011", Named<TextBlock>(window, "QueueProblemText").Text, StringComparison.Ordinal);
         Assert.False(Visible(window, "QueueSkeleton"));
 
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");

@@ -24,6 +24,11 @@ internal sealed partial class ShellViewModel
     internal void OpenPinSheet(PinSheetOpen open)
     {
         ArgumentNullException.ThrowIfNull(open);
+        if (KeepsTypedSheet())
+        {
+            return;   // asked before the new sheet is made, so none is left behind unseen
+        }
+
         if (open.Several)
         {
             OpenSeveral(open);
@@ -33,7 +38,7 @@ internal sealed partial class ShellViewModel
         var sheet = new PinSheetViewModel(new PinSheetPorts(_api, new ProfileWriteFlow(_api, Health.ApiUrl, _clock), Health.ApiUrl, _clock));
         sheet.Closed += OnPinSheetClosed;
         (ActivePinSheet, PinSheetContent) = (sheet, sheet);
-        OpenSheet(DeepLink.PinSheet);
+        _ = OpenSheet(DeepLink.PinSheet);
         Changed(nameof(ActivePinSheet), nameof(PinSheetContent));
         _ = sheet.Open(open, CancellationToken.None);
         Changed(nameof(SheetTitle), nameof(SheetName));   // the sheet knows Pin this, Edit pin or New pin only once Open filled it
@@ -44,7 +49,7 @@ internal sealed partial class ShellViewModel
     {
         var several = new PinSeveralViewModel(open, open.Concepts ?? [], _api, Health.ApiUrl, new ProfileWriteFlow(_api, Health.ApiUrl, _clock), () => ClosePinSheet(written: !_severalEscaping));
         (ActivePinSheet, PinSheetContent) = (null, several);
-        OpenSheet(DeepLink.PinSheet);
+        _ = OpenSheet(DeepLink.PinSheet);
         Changed(nameof(ActivePinSheet), nameof(PinSheetContent));
         several.Start();
     }

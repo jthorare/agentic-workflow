@@ -13,6 +13,7 @@ namespace Aw.Sindri.Core.Home;
 /// <item><description>A snoozed decision opens again when its time comes, or earlier when the ask moved (issue 5251).</description></item>
 /// </list>
 /// An answered row is kept for <see cref="AnsweredKeep"/> after the last surface left, so a surface that comes back with the old facts raises nothing.
+/// A surface of an aw-meta team that is no longer the one read counts as left.
 /// </summary>
 public static class HomeDecisionReconcile
 {
@@ -41,7 +42,7 @@ public static class HomeDecisionReconcile
         {
             if (row.Decision is { } before && heldKeys.Add(before.Key))
             {
-                pass.Held(row, before, HomeDecisionRead.Of(before, [.. seen[before.Key]], Unread(before.Key, reads)));
+                pass.Held(row, before, HomeDecisionRead.Of(before, [.. seen[before.Key]], Unread(before.Key, reads)), OtherTeam(before.Key, reads));
             }
         }
 
@@ -56,6 +57,12 @@ public static class HomeDecisionReconcile
     // The sources that say nothing of a decision by their silence: not read at all, or read only for other keys.
     private static HashSet<string> Unread(string key, IReadOnlyList<HomeSourceRead> reads) =>
         reads.Where(r => !r.Ok || (r.KeyPrefix is { } prefix && !key.StartsWith(prefix, StringComparison.Ordinal))).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal);
+
+    // The sources that now read another aw-meta team than the key's: they will not speak of it again.
+    private static HashSet<string> OtherTeam(string key, IReadOnlyList<HomeSourceRead> reads) =>
+        HomeDecisionIdentity.MetaTeamOf(key) is { } team
+            ? reads.Where(r => r.Ok && r.KeyPrefix is { } prefix && !prefix.StartsWith(HomeDecisionIdentity.MetaTeam(team), StringComparison.Ordinal)).Select(static r => r.Name).ToHashSet(StringComparer.Ordinal)
+            : [];
 
     // One pass's working lists.
     private sealed class Pass(DateTimeOffset now)
@@ -95,12 +102,12 @@ public static class HomeDecisionReconcile
         }
 
         // A decision Home holds, with what the read sources say of it now.
-        internal void Held(HomeRow current, HomeDecision before, HomeDecisionRead read)
+        internal void Held(HomeRow current, HomeDecision before, HomeDecisionRead read, HashSet<string> otherTeam)
         {
             var muted = current.State == HomeState.Muted;   // why: a muted row is the owner's; an answer neither marks it done nor opens it
             if (!muted && (current.State == HomeState.Done || before.AnsweredOn is not null))
             {
-                Closed(current, before, read);
+                Closed(current, before, read, Forgotten(current, read, otherTeam));
             }
             else if (!muted && read.AnsweredOn is { } source)
             {
@@ -149,7 +156,7 @@ public static class HomeDecisionReconcile
         }
 
         // An answered decision, or one the owner marked done: open again only for a materially changed ask.
-        private void Closed(HomeRow current, HomeDecision before, HomeDecisionRead read)
+        private void Closed(HomeRow current, HomeDecision before, HomeDecisionRead read, bool forgotten)
         {
             var done = current.State == HomeState.Done;
             if (read is { News: true, AnsweredOn: null })
@@ -160,7 +167,7 @@ public static class HomeDecisionReconcile
             {
                 _settled.Add(new HomeSettle(current.Id, current.Version + 1, now));
             }
-            else if (read.Surfaces.Count == 0 && now - (current.DoneAt ?? now) > AnsweredKeep)
+            else if (forgotten)
             {
                 _cleared.Add(current.Id);
             }
@@ -171,6 +178,10 @@ public static class HomeDecisionReconcile
             }
         }
 
+        // no surface asks, none is left but those that can't speak of it again, and it was answered long enough ago
+        private bool Forgotten(HomeRow current, HomeDecisionRead read, HashSet<string> otherTeam) =>
+            read.Asks.Count == 0 && read.Surfaces.All(s => otherTeam.Contains(s.Source)) && now - (current.DoneAt ?? now) > AnsweredKeep;
+
         // why: the revive goes first; when the pass ends before the change, the next one still sees the fact as new and writes the change
         private void Reopen(HomeRow current, bool done, HomeDecisionRead read, HomeDecision decision)
         {
@@ -180,7 +191,9 @@ public static class HomeDecisionReconcile
                 _reopened.Add(new HomeSettle(open.Id, open.Version, now));
             }
 
-            _changed.Add(new HomeRaise(Next(open, read, decision), Edges: []));
+            // why: it is asked anew, so it has waited since this ask and not since the first one
+            var next = Next(open, read, decision) with { Since = read.Asks.Min(static s => s.Row.Since) };
+            _changed.Add(new HomeRaise(next, Edges: []) { Restarted = true });
         }
 
         // The held row at its next version, in the words of the first surface that asks. A repo that was not known is filled in; a known one stays, since it decides which sessions read the row.

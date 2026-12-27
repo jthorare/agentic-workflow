@@ -16,7 +16,7 @@ public sealed class ViewLinearItemLinksTests
     private const string Record = "linear:issue/abc-123";
     private const string PrUrl = "https://forge.example/acme/widgets/pull/12";
     private readonly FakeReviewFacts _pulls = new();
-    private readonly Rows _rows = new();
+    private readonly LinkedRows _rows = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -53,51 +53,5 @@ public sealed class ViewLinearItemLinksTests
     private sealed class NoProfile : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LoadedProfile?>(value: null));
-    }
-
-    private sealed class Rows : IViewReader
-    {
-        private readonly List<ItemRow> _items = [];
-        private readonly List<ItemLinkRow> _links = [];
-
-        public Rows WithItem(ItemRow row)
-        {
-            _items.Add(row);
-            return this;
-        }
-
-        public Rows WithLink(ItemLinkRow row)
-        {
-            _links.Add(row);
-            return this;
-        }
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class =>
-            ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(view switch
-            {
-                ViewNames.Items => [.. _items.Cast<TRow>()],
-                ViewNames.ItemLinks => [.. _links.Cast<TRow>()],
-                _ => [],
-            }));
-
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

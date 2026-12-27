@@ -92,9 +92,6 @@ internal static partial class Labels
         return code.Length > 0 ? $"Linear sync failing{since} ({code})" : $"Linear sync failing{since}";
     }
 
-    /// <summary>The line when the API cannot be reached.</summary>
-    internal const string LinearSindriDown = "Sindri isn't answering";
-
     /// <summary>The line when the running Sindri answers but is an older build than the app, so it has no Linear routes (#2247).</summary>
     internal const string LinearSindriOlder = "The running Sindri is older than this app and has no Linear yet. Restart it to use Linear: sindri stop && sindri";
 

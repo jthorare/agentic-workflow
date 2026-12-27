@@ -75,7 +75,7 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
             var questions = AwMetaJson.OwnerQuestions(answer.Output);
             return new MetaBoardRead(name, MetaReadOutcome.Cli, [.. questions.Where(static q => q.Answer is null)], [], [], Problem: null)
             {
-                AnsweredQuestions = [.. questions.Where(static q => q.Answer is not null).OrderBy(static q => q.Number).TakeLast(MetaBoardRead.MaxAnswered)],
+                AnsweredQuestions = Newest(questions),
             };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)   // boundary: aw-meta's JSON is outside text
@@ -83,6 +83,10 @@ internal sealed class AwMetaTeamReader(IToolRunner runner, Func<string, string?>
             return MetaBoardRead.Empty(team, MetaReadOutcome.Unavailable, $"aw-meta printed JSON this build can't read ({e.GetType().Name})");
         }
     }
+
+    // the questions answered last, by number, as the meta.db reader gives them
+    private static IReadOnlyList<MetaOwnerQuestion> Newest(IEnumerable<MetaOwnerQuestion> questions) =>
+        [.. questions.Where(static q => q.Answer is not null).OrderBy(static q => q.AnsweredAt).ThenBy(static q => q.Number).TakeLast(MetaBoardRead.MaxAnswered).OrderBy(static q => q.Number)];
 
     // The team a command without '--team' acts on, or null when aw-meta doesn't say.
     private string? Selected(CancellationToken cancellationToken)

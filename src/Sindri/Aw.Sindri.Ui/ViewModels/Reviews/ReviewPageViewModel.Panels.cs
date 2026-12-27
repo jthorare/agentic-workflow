@@ -5,11 +5,17 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The review page's strip and panels (<see cref="ReviewPageViewModel"/>, continued; review page spec §6.2, §6.3).</summary>
 internal sealed partial class ReviewPageViewModel
 {
+    internal TimeProvider Clock { get; }
+
+    private string? OfflineNote(ReviewOfflineView? offline) =>
+        offline is null ? null : ServedTime.Local(offline.Text, "as of ", offline.CachedAt, Clock.LocalTimeZone);
+
     private void ShowPanels(ReviewPage page)
     {
-        var strip = page.Strip.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
+        List<ReviewStripPartView> parts = [.. page.Strip.Select(s => s with { Text = ServedTime.Local(s.Text, "threads from ", s.At, Clock.LocalTimeZone) })];
+        var strip = parts.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
         Patch(Panels, [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))]);
-        Patch(Strip, [.. page.Strip.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
+        Patch(Strip, [.. parts.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
     }
 
     // An empty panel says something is absent: grey and no pass glyph (#2791 item 5).
@@ -47,9 +53,12 @@ internal sealed partial class ReviewPageViewModel
         { State: "error" } => StateGlyph.Down,
         { Id: "requiredChecks", Data.Checks: { } checks } => checks.Any(c => string.Equals(c.Status, "fail", StringComparison.Ordinal)) ? StateGlyph.Down : checks.Any(c => !string.Equals(c.Status, "pass", StringComparison.Ordinal)) ? StateGlyph.Warning : StateGlyph.Ok,
         { Id: "risk", Data.Hits.Count: > 0 } => StateGlyph.Warning,
-        { Id: "ci", Data.Runs: { } runs } => runs.Any(r => RunGlyph(r) == StateGlyph.Down) ? StateGlyph.Down : runs.Any(r => RunGlyph(r) == StateGlyph.Stale) ? StateGlyph.Stale : StateGlyph.Ok,
+        { Id: "ci", Data.Runs: { } runs } => Worst([.. runs.Select(RunGlyph)]),
         _ => StateGlyph.Ok,
     };
+
+    private static StateGlyph Worst(List<StateGlyph> runs) =>
+        runs.Contains(StateGlyph.Down) ? StateGlyph.Down : runs.Contains(StateGlyph.Warning) ? StateGlyph.Warning : runs.Contains(StateGlyph.Stale) ? StateGlyph.Stale : StateGlyph.Ok;
 
     private static List<ReviewPanelLine> Lines(string id, ReviewPanelData data) => id switch
     {
@@ -75,11 +84,12 @@ internal sealed partial class ReviewPageViewModel
         return new ReviewPanelLine(author, body, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
     }
 
-    // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed, cancelled and timed-out runs are down, a run still going is stale.
+    // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed and timed-out runs are down, a cancelled one is a warning (it didn't run, #6883), a run still going is stale.
     private static StateGlyph RunGlyph(ReviewRunView run) =>
         !string.Equals(run.Status, "completed", StringComparison.Ordinal) ? StateGlyph.Stale : run.Conclusion switch
         {
             "success" or "skipped" or "neutral" => StateGlyph.Ok,
+            "cancelled" => StateGlyph.Warning,
             _ => StateGlyph.Down,
         };
 
@@ -88,6 +98,12 @@ internal sealed partial class ReviewPageViewModel
     {
         _reads++;
         Dispose();
+        // why: the read that would have brought the newer page is gone, so the page offers Reload instead of saying that it reads
+        if (State == ReviewPageState.Ready && _behind && !ShowsRetry)
+        {
+            OfflineText = Labels.ReviewReadStopped;
+            ShowsRetry = true;
+        }
     }
 
     /// <summary>Disposes the active load cancellation source.</summary>
@@ -96,43 +112,6 @@ internal sealed partial class ReviewPageViewModel
         _load?.Cancel();
         _load?.Dispose();
         _load = null;
-    }
-
-    private async Task Read(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return;
-        }
-
-        Dispose();
-        var read = ++_reads;
-        var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _load = load;
-        try
-        {
-            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
-            if (read != _reads)
-            {
-                return;   // a newer read or leave happened: drop the stale answer
-            }
-
-            if (answer.IsSuccess)
-            {
-                var viewed = await StoredViewed(load.Token).ConfigureAwait(true);
-                if (read == _reads)
-                {
-                    Show(answer.Value, viewed);
-                }
-
-                return;
-            }
-
-            Fail(answer.Error);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // superseded by a newer Open/Reload or cancelled on navigation away
-        }
+        Findings.Dispose();
     }
 }

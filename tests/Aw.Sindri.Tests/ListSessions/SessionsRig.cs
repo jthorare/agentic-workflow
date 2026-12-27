@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -28,6 +29,10 @@ internal sealed class SessionsRig
     }
 
     public SliceHarness Base { get; } = new();
+
+    public FakeRepoLocator Locator { get; } = new();
+
+    public SessionCheckouts Checkouts => new(Base.Profiles, Locator);
 
     /// <summary>The 'launches' view the session reads look launches up in; fold a launch into it with <see cref="LaunchFolds"/>.</summary>
     public ViewsHarness Launches { get; } = new();
@@ -103,6 +108,8 @@ internal sealed class SessionsRig
     }
 
     public IDisposable Human() => Base.Callers.Enter(A.Caller().Human().Build());
+
+    public IDisposable PairedDevice() => Base.Callers.Enter(A.Caller().Human().Build() with { Class = CallerClass.RemoteHuman });
 
     public IDisposable SessionOf(string repo) => Base.Callers.Enter(A.Caller().Session().InRepo(repo).Build());
 

@@ -127,7 +127,7 @@ internal static partial class BoardTools
     private static Tool CardUpsertTool { get; } = new()
     {
         Name = CardUpsert,
-        Description = "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+        Description = "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
@@ -192,7 +192,7 @@ internal static partial class BoardTools
     private static Tool CardRemoveTool { get; } = new()
     {
         Name = CardRemove,
-        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+        Description = "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. The agent of a card can't remove that card (move it one column back with board_card_move); it can restore it. board_get lists a board's removed cards.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
@@ -222,28 +222,6 @@ internal static partial class BoardTools
         Description = "List a Sindri board's auto-move setting and its configured column-to-workflow bindings. Filter and input template strings are fenced as untrusted.",
         InputSchema = ContextTools.Schema(ContextTools.PageProperties(("board", BoardIdProp)), required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
-    };
-
-    private static Tool BindingSaveTool { get; } = new()
-    {
-        Name = BindingSave,
-        Description = "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
-        InputSchema = ContextTools.Schema(new JsonObject
-        {
-            ["board"] = BoardIdProp,
-            ["column"] = ContextTools.Property("string", "Board column name to watch (case-insensitive match)"),
-            ["event"] = ContextTools.Property("string", "Trigger event kind: 'enter', 'exit' or 'action'", bounds: new ContextTools.PropertyBounds(Allowed: ["enter", "exit", "action"])),
-            ["workflow"] = ContextTools.Property("string", "Active workflow slug to dispatch, e.g. bug-to-pr"),
-            ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
-            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
-            ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
-            ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
-            ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
-            ["issueKeyPrefix"] = ContextTools.Property("string", "Optional filter: require issue key starting with this prefix, e.g. ENG-"),
-            ["sourceKind"] = ContextTools.Property("string", "Optional filter: require card source kind ('linear' or 'local')"),
-            ["titleContains"] = ContextTools.Property("string", "Optional filter: require card title containing this substring"),
-        }, required: ["board", "column", "event", "workflow"]),
-        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
     private static Tool BindingSetStateTool { get; } = new()
@@ -286,5 +264,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool, AgentWakeTool, AgentGetTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardDetailsTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool, AgentWakeTool, AgentGetTool, RepoListTool, LinearTeamListTool];
 }

@@ -11,7 +11,7 @@ using Aw.Sindri.Features.SearchWorkflowDocs;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>The text of 'sindri wf list|show|runs|run-show' (without --json). Times print in UTC; a node's prompt and config stay in --json.</summary>
+/// <summary>The text of 'sindri wf list|show|runs|run-show' (without --json). Times print in UTC; a node's prompt and config stay in --json. A run's line 'outcome:' says how the run says it ended, beside its status.</summary>
 internal static class WfReadText
 {
     private const string TimeFormat = "yyyy-MM-dd HH:mm:ss'Z'";
@@ -96,6 +96,7 @@ internal static class WfReadText
             _ = text.Append(CultureInfo.InvariantCulture, $"error: {answer.Error}\n");
         }
 
+        _ = text.Append(Outcome(answer.Outcome));
         foreach (var node in answer.Nodes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
@@ -146,6 +147,11 @@ internal static class WfReadText
 
         return text.ToString();
     }
+
+    // why: a run answered "stop" ends as succeeded, and only this line says that nothing was built (#6358)
+    private static string Outcome(RunOutcome? outcome) => outcome is null
+        ? string.Empty
+        : $"outcome: {outcome.Kind} (said by {outcome.By}){(outcome.Text.Length == 0 ? string.Empty : "  " + outcome.Text)}\n";
 
     private static string Active(int? revision) => revision is { } r ? "active r" + r.ToString(CultureInfo.InvariantCulture) : "off";
 

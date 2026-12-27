@@ -112,7 +112,7 @@ public sealed class ShellElsewhereTests
         shell.HomeFocusRequested += (_, e) => asked.Add(e.Target);
         shell.Palette.Open();
 
-        var todo = Assert.Single(shell.Palette.Sections[1].Entries, e => e.Label == "Todo");
+        var todo = Assert.Single(shell.Palette.Entries, e => e.Label == "Todo");
         await shell.Palette.Run(todo, Token);
 
         Assert.Equal("G T", todo.Key);

@@ -32,6 +32,7 @@ internal sealed partial class MateChatView : UserControl
     public MateChatView()
     {
         InitializeComponent();
+        MateCopy.Attach(this);
         _browser = new AvaloniaLauncher(() => TopLevel.GetTopLevel(this));
         SizeChanged += (_, e) => Fit(e.NewSize);
         DataContextChanged += (_, _) => Watch(DataContext as MateChat);

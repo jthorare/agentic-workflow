@@ -63,10 +63,14 @@ internal sealed partial class ShellView
         return true;
     }
 
-    // The palette, then the ? sheet, then the quick-add box, then the Todo panel's link list (todo spec §3.3).
+    // The tour, then the palette, then the ? sheet, then the quick-add box, then the Todo panel's link list (todo spec §3.3).
     private static bool EscapeOverlay(ShellViewModel shell)
     {
-        if (shell.Palette.IsOpen)
+        if (shell.Tour.IsOpen)
+        {
+            shell.Tour.Close();
+        }
+        else if (shell.Palette.IsOpen)
         {
             shell.Palette.Close();
         }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -129,8 +130,9 @@ public sealed partial class SindriApp : Application, IDisposable
         {
             // A later launch is answered from now on, while the window is still being built (ShellOpened hands the
             // messages to the window's lifetime); reading ends when the head disposes the instance.
-            _listener = new InstanceListener(platform.Instance);
+            _listener = new InstanceListener(platform.Instance, desktop.Args);
             _ = _listener.Listen(_listening.Token);
+            WatchEarlyActivation(desktop);
             desktop.Exit += (_, _) => Dispose();
             if (OperatingSystem.IsMacOS())
             {
@@ -173,6 +175,7 @@ public sealed partial class SindriApp : Application, IDisposable
         desktop.MainWindow = window;
         window.Show();
         ShellOpened(desktop, window, shell);
+        WatchFirstTour(shell);
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
     }
 
@@ -232,6 +235,8 @@ public sealed partial class SindriApp : Application, IDisposable
             LinearConnection = shell.LinearConnection,
             TodoNoteCard = shell.TodoNoteCard,
             RemoteAccess = shell.RemoteAccess,
+            Banners = shell.Banners,
+            StartTour = shell.OpenTour,
         };
         shell.SettingFilterRequested += (_, e) => settings.Filter = e.Value;   // a palette Settings entry (#3362)
         settings.PropertyChanged += (_, e) =>
@@ -253,9 +258,33 @@ public sealed partial class SindriApp : Application, IDisposable
         return settings;
     }
 
+    // Offers the five-step tour once on a first run as soon as Sindri connects (#6111).
+    private static void WatchFirstTour(ShellViewModel shell)
+    {
+        if (shell.Tour.HasSeen || shell.OfferFirstTour())
+        {
+            return;
+        }
+
+        void onState(object? sender, PropertyChangedEventArgs e)
+        {
+            if (string.Equals(e.PropertyName, nameof(ShellViewModel.State), StringComparison.Ordinal) && shell.State == ShellState.Normal)
+            {
+                shell.PropertyChanged -= onState;
+                _ = shell.OfferFirstTour();
+            }
+        }
+
+        shell.PropertyChanged += onState;
+    }
+
     /// <summary>The platform wiring's hook: the shell window is shown and its view model about to follow.</summary>
     /// <param name="desktop">The desktop lifetime.</param>
     /// <param name="window">The shell window.</param>
     /// <param name="shell">Its view model (a deep link from the single instance navigates it).</param>
     partial void ShellOpened(IClassicDesktopStyleApplicationLifetime desktop, ShellWindow window, ShellViewModel shell);
+
+    /// <summary>Subscribes to OS activation events before the async startup awaits so cold-launch macOS URLs are buffered.</summary>
+    /// <param name="desktop">The desktop lifetime.</param>
+    partial void WatchEarlyActivation(IClassicDesktopStyleApplicationLifetime desktop);
 }

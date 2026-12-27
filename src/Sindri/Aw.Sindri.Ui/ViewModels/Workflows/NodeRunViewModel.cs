@@ -221,5 +221,15 @@ internal sealed partial class NodeRunViewModel : ObservableObject
     public bool HasError => ErrorText.Length > 0;
 
     /// <summary>The accessible name: title, status word and error.</summary>
-    public string Name { get; }
+    public string Name { get; private set; }
+
+    /// <summary>Names a row that has no title of its own by its step's title; a screen reader hears that instead of the id.</summary>
+    /// <param name="title">The step's title.</param>
+    internal void NamedBy(string title)
+    {
+        if (!HasTitle)
+        {
+            Name = Labels.WfNodeRunName(title, ChipWord.ToLowerInvariant(), ErrorText);
+        }
+    }
 }

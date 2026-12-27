@@ -72,7 +72,7 @@ internal sealed partial class TmuxTerminalPaneSource
 
                 if (free)
                 {
-                    _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
+                    _ = await Typed(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
                 }
             }
             finally

@@ -11,6 +11,8 @@ using Aw.Sindri.Core.Workflow.Ids;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Sessions;
+using static Aw.Sindri.Tests.Sessions.SessionData;
 
 namespace Aw.Sindri.Tests.SessionReports;
 
@@ -22,6 +24,8 @@ public sealed class IdleSessionsTests
     private readonly FakeHostedSessions _hosted = new();
     private readonly InstanceReads _instances = new();
     private readonly FakeSessionNudges _nudges = new();
+    private readonly FakeLauncher _launcher = new();
+    private readonly FakeSessionHost _host = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
     private static readonly InstanceAddress _step = InstanceAddress.From("ITM-1/step/1");
 
@@ -78,6 +82,77 @@ public sealed class IdleSessionsTests
         _ = Assert.Single(_nudges.Sent);
     }
 
+    // why: the launch row says whose session it is, so this holds after a restart of Sindri too: nothing here was noted when the session started
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task A_resumed_session_ends_as_idle_only_when_it_is_a_Step(bool step, int ended)
+    {
+        await _s.Started(instance: step ? _step : null, mode: LaunchMode.Resume);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(ended, await Sweeper().Sweep(Token));
+    }
+
+    // why: only the launch of a wake names the conversation it continues, so only that one is Sindri's to end (issue 6752)
+    private async Task<int> SweepWoken(bool failed = false, bool toolRuns = false, bool open = false)
+    {
+        await _s.Started(mode: LaunchMode.Resume, resumes: LaunchId.From("LCH-" + new string('e', 32)));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        if (failed)
+        {
+            _s.Files.FailTurn(A.FirstLaunchId, _s.Now);
+        }
+        else
+        {
+            _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        }
+
+        if (toolRuns)
+        {
+            _s.Files.SetToolRunning(A.FirstLaunchId, running: true);
+        }
+
+        if (open)
+        {
+            var session = new HostSession(LaunchSessionName.For(A.FirstLaunchId), "/", ["claude"], new Dictionary<string, string>(StringComparer.Ordinal));
+            _host.AttachClient((await _host.Start(session, TimeSpan.FromSeconds(1), Token)).Value);
+        }
+
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        return await Sweeper().Sweep(Token);
+    }
+
+    [Fact]
+    public async Task A_session_a_wake_resumed_ends_as_idle_and_its_session_is_stopped()
+    {
+        Expect.Equal(1, await SweepWoken());
+        Assert.Equal([A.FirstLaunchId], _launcher.Stops);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_session_a_wake_resumed_stays_while_it_works_or_a_person_has_it_open(bool toolRuns, bool open)
+    {
+        Expect.Equal(0, await SweepWoken(toolRuns: toolRuns, open: open));
+        Assert.Empty(_launcher.Stops);
+    }
+
+    // why: the re-prompt tells a Step's agent to report to its workflow, and a resumed session has none
+    [Fact]
+    public async Task A_session_a_wake_resumed_is_never_typed_the_re_prompt_of_a_Step()
+    {
+        _ = await SweepWoken(failed: true);
+
+        Assert.Empty(_nudges.Sent);
+        _ = Assert.NotNull(_s.Files.NudgedAt(A.FirstLaunchId));
+    }
+
     [Fact]
     public async Task A_Step_not_taken_over_ends_as_idle_when_its_instance_is_read() => Expect.Equal(1, await SweepAfterTurnEnded());
 
@@ -98,7 +173,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_turn_that_ended_120s_ago_with_no_report_ends_the_session_as_idle_while_it_still_beats()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
 
@@ -119,7 +194,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_new_turn_starts_the_idle_clock_over()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(100));
@@ -138,7 +213,7 @@ public sealed class IdleSessionsTests
     [Fact]
     public async Task A_session_whose_turn_never_ended_is_never_idle()
     {
-        await _s.Started();
+        await _s.Started(instance: _step);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         for (var minute = 0; minute < 5; minute++)
         {
@@ -276,14 +351,66 @@ public sealed class IdleSessionsTests
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         Publish(estimated: true);
         _ = await Sweeper().Sweep(Token);
-        var guessed = _nudges.Sent.Count;
+        var guessed = _s.Files.NudgedAt(A.FirstLaunchId);
         Publish(estimated: false);
         _ = await Sweeper().Sweep(Token);
 
-        Expect.Equal((0, 1), (guessed, _nudges.Sent.Count));
+        // why: with no finished turn it only counts as reminded; what is typed there would answer whatever the agent asks
+        Expect.Equal((false, true, 0), (guessed is not null, _s.Files.NudgedAt(A.FirstLaunchId) is not null, _nudges.Sent.Count));
+    }
+
+    [Fact]
+    public async Task An_agent_with_no_finished_turn_is_typed_nothing_and_still_ends_10_min_after_it_counted_as_reminded()
+    {
+        await _s.Started(instance: _step);
+        var since = _s.Now;
+        var ended = 0;
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(10)])
+        {
+            _s.Views.Slice.Clock.Advance(wait);
+            _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+            _snapshot.Publish(new SessionSnapshot(
+                [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("aaaaaaaa-0000-4000-8000-000000000001")), 1, 1, SessionState.Idle, StateSource.Record, since) { LaunchId = A.FirstLaunchId }],
+                [], [], _s.Now));
+            ended += await Sweeper().Sweep(Token);
+        }
+
+        Expect.Equal((0, 1), (_nudges.Sent.Count, ended));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), _instances));
+    [Fact]
+    public async Task An_agent_that_was_idle_and_cannot_be_read_any_more_is_not_re_prompted_or_ended()
+    {
+        await Started_and_stopped_on_an_API_error();
+        var fake = new FakeProcessTable();
+        using var table = new StuckTable(fake);
+        var collector = new CollectorHarness(processes: table);
+        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH"] = A.FirstLaunchId.Value }, cwd: "/w/api");
+        _ = collector.Records.With(new ClaudeRecord(10, "100") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010"), Kind = "interactive", Cwd = "/w/api", Status = "idle", StatusUpdatedAt = _s.Now });
+        _ = await collector.Pass();
+        table.StickEnvironment(10);
+        var pass = collector.Pass(TimeSpan.FromSeconds(1));
+        await table.Environments.Reached(1);
+        collector.Base.Clock.Advance(TimeSpan.FromMilliseconds(250));
+        _ = await pass;
+        table.Release();
+        var read = collector.Snapshot.Current!;
+
+        var sent = 0;
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(11), TimeSpan.FromMinutes(11)])
+        {
+            _s.Views.Slice.Clock.Advance(wait);
+            _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+            _snapshot.Publish(read with { ObservedAt = _s.Now });   // every later pass looks like this one
+            _s.Files.StartTurn(A.FirstLaunchId);                   // it works again: no failed-turn marker
+            sent += await Sweeper().Sweep(Token);
+        }
+
+        Assert.Equal(A.FirstLaunchId, Assert.Single(read.Sessions).LaunchId);   // the row stays
+        Expect.Equal((SessionState.Unknown, 0, 0), (read.Sessions[0].State, sent, _nudges.Sent.Count));
+    }
+
+    private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), _instances, host: _host, launcher: _launcher));
 }

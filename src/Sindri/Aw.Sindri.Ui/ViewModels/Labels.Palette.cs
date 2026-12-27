@@ -24,6 +24,12 @@ internal static partial class Labels
     /// <summary>The palette's section of pages.</summary>
     internal const string PaletteGoTo = "Go to";
 
+    /// <summary>The palette section of the board's cards.</summary>
+    internal const string PaletteCards = "Cards";
+
+    /// <summary>The palette's section of live agents.</summary>
+    internal const string PaletteAgents = "Agents";
+
     /// <summary>The palette section of Settings entries.</summary>
     internal const string PaletteSettings = "Settings";
 

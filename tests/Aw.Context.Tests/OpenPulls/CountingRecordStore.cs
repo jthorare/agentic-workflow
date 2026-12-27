@@ -30,7 +30,26 @@ internal sealed class CountingRecordStore(IRecordStore inner) : IRecordStore
 
     public ValueTask<Result<CommitReport>> Commit(RecordBatch batch, CancellationToken cancellationToken) => inner.Commit(batch, cancellationToken);
 
-    public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken) => inner.Get(key, cancellationToken);
+    private int _gets;
+    private int _batches;
+
+    /// <summary>How many records were read one at a time.</summary>
+    public int Gets => Volatile.Read(ref _gets);
+
+    /// <summary>How many times <see cref="GetMany"/> was called.</summary>
+    public int Batches => Volatile.Read(ref _batches);
+
+    public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _gets);
+        return inner.Get(key, cancellationToken);
+    }
+
+    public ValueTask<Result<IReadOnlyList<StoredRecord>>> GetMany(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _batches);
+        return inner.GetMany(keys, cancellationToken);
+    }
 
     public ValueTask<Result<IReadOnlyList<RecordChunk>>> Chunks(RecordKey key, CancellationToken cancellationToken) => inner.Chunks(key, cancellationToken);
 

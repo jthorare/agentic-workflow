@@ -82,7 +82,7 @@ internal sealed class LauncherRig
     /// <summary>A new process: the work it remembers and the liveness it has seen are gone; the ledger and the views stay.</summary>
     public void Restart() => (Work, Liveness) = (new LaunchWork(), new LaunchLiveness());
 
-    private LaunchOutcomes Outcomes => new(Slice.Store, Slice.Events, Viewer, Liveness, Slice.Clock);
+    private LaunchOutcomes Outcomes => new(Slice.Store, Slice.Events, Viewer, Liveness, Slice.Clock, Host);
 
     private RunLaunch Run => new(
         new LaunchRecovery(Slice.Store, Status, H.Views, Outcomes, Work, Timings, Port), new LaunchIntake(Slice.Store, Slice.Events, Work), Outcomes, Host, Probes, Work, Timings);

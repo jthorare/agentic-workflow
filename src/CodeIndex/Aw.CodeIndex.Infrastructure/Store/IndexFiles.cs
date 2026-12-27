@@ -83,6 +83,15 @@ internal sealed partial class IndexFiles(string directory)
         return new FileStream(path, options);
     }
 
+    /// <summary>Leaves a file readable and writable by the owner only, whatever it was copied from.</summary>
+    internal static void MakePrivate(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, PrivateFile);
+        }
+    }
+
     /// <summary>Publishes a new live ULID: writes <c lang="text">.current.tmp</c> beside the pointer, then renames it over the pointer.</summary>
     internal async Task SwapPointer(RepoName repo, string ulid, CancellationToken cancellationToken)
     {

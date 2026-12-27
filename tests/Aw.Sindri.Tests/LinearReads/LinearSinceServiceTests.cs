@@ -7,7 +7,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.LinearReads;
 
-/// <summary>GET /sindri/linear/since (Linear hub spec 2026-11-04 §3, §4.3): owner only; the marker it returns is the newest change's instant and reads back as nothing newer.</summary>
+/// <summary>GET /sindri/linear/since (Linear hub spec 2026-11-04 §3, §4.3): the marker it returns is the newest change's instant and reads back as nothing newer.</summary>
 [Lane(TestLane.Unit)]
 public sealed class LinearSinceServiceTests
 {

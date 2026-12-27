@@ -1743,13 +1743,15 @@ static Aw.CodeIndex.Core.Model.EdgeShares.operator !=(Aw.CodeIndex.Core.Model.Ed
 static Aw.CodeIndex.Core.Model.EdgeShares.operator ==(Aw.CodeIndex.Core.Model.EdgeShares? left, Aw.CodeIndex.Core.Model.EdgeShares? right) -> bool
 Aw.CodeIndex.Core.Model.EdgeSync
 Aw.CodeIndex.Core.Model.EdgeSync.<Clone>$() -> Aw.CodeIndex.Core.Model.EdgeSync!
-Aw.CodeIndex.Core.Model.EdgeSync.Deconstruct(out int Deleted, out int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Deconstruct(out int Deleted, out int Inserted, out int Updated) -> void
 Aw.CodeIndex.Core.Model.EdgeSync.Deleted.get -> int
 Aw.CodeIndex.Core.Model.EdgeSync.Deleted.init -> void
-Aw.CodeIndex.Core.Model.EdgeSync.EdgeSync(int Deleted, int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.EdgeSync(int Deleted, int Inserted, int Updated = 0) -> void
 Aw.CodeIndex.Core.Model.EdgeSync.Equals(Aw.CodeIndex.Core.Model.EdgeSync? other) -> bool
 Aw.CodeIndex.Core.Model.EdgeSync.Inserted.get -> int
 Aw.CodeIndex.Core.Model.EdgeSync.Inserted.init -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Updated.get -> int
+Aw.CodeIndex.Core.Model.EdgeSync.Updated.init -> void
 Aw.CodeIndex.Core.Ports.IIndexBuild.ReadEdgeShares(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EdgeShares!>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild.SyncEdges(Aw.CodeIndex.Core.Model.EdgeBasis basis, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EdgeRecord!>! edges, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EdgeSync!>!>
 override Aw.CodeIndex.Core.Model.EdgeSync.Equals(object? obj) -> bool

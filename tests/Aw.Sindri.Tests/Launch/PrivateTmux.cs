@@ -10,6 +10,14 @@ namespace Aw.Sindri.Tests.Launch;
 /// </summary>
 internal sealed class PrivateTmux : IDisposable
 {
+    // why: a test run inside a session that Sindri launched inherits these two, and the server keeps the environment of the client that starts it (#6925).
+    // They leave the test process, not the tmux call: a host that hands tmux a launch secret itself is still seen.
+    public PrivateTmux()
+    {
+        Environment.SetEnvironmentVariable("AW_SINDRI_LAUNCH_SECRET", value: null);
+        Environment.SetEnvironmentVariable("AW_SINDRI_LAUNCH_SECRET_FILE", value: null);
+    }
+
     public string Socket { get; } = "t1-" + RealTime.NewGuid().ToString("N")[..12];
 
     public string Scratch { get; } = Directory.CreateTempSubdirectory("aw-tmux-").FullName;

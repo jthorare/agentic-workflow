@@ -1,10 +1,13 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -19,7 +22,7 @@ public sealed class KeyboardAwayTests
 {
     private const string Typed = "half a thought";
 
-    public static MatrixTheoryData<string, bool> Spots => new(["empty", "title", "bubble", "letters", "empty chat"], [false, true]);
+    public static MatrixTheoryData<string, bool> Spots => new(["empty", "title", "bubble", "empty chat"], [false, true]);
 
     [Theory]
     [MemberData(nameof(Spots))]
@@ -62,23 +65,26 @@ public sealed class KeyboardAwayTests
     {
         var (window, view, box) = Typing("9k-mate-long-message", open);
         var scroll = view.GetVisualDescendants().OfType<MateChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+        window.UpdateLayout();
         var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
         var before = scroll.Offset.Y;
+        var found = window.InputHitTest(from) as Visual;
+        var moves = new List<double>();
+        scroll.ScrollChanged += (_, _) => moves.Add(scroll.Offset.Y);
+        // why: only a chat that stands at its newest line, with more than the drag above it, shows what the drag does
+        Assert.True(before > 120 && Math.Abs(before - (scroll.Extent.Height - scroll.Viewport.Height)) < 1, Where("before the drag"));
 
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 6; step++)
-        {
-            window.TouchMove(finger, from + new Point(0, 20 * step));
-            Dispatcher.UIThread.RunJobs();
-        }
+        Fingers.Swipe(window, from, new Vector(0, 120));
 
-        window.TouchEnd(finger, from + new Point(0, 120));
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(scroll.Offset.Y < before, "the chat did not scroll");
+        Assert.True(scroll.Offset.Y < before, Where("the chat did not scroll"));
         Assert.True(box.IsFocused);
         Assert.Equal(Typed, box.Text);
         window.Close();
+
+        // why: it failed once on a loaded computer and nothing brings that back (issue 6621), so a failure says what the finger met and what moved
+        string Where(string what) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{what}: offset {before} before and {scroll.Offset.Y} after, extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}, the finger at {from} found {found?.ToString() ?? "nothing"} ({(found?.GetSelfAndVisualAncestors().Contains(scroll) == true ? "inside" : "outside")} the chat's scroller), box focused {box.IsFocused}, offsets on the way [{string.Join(' ', moves.Select(static y => y.ToString("0", CultureInfo.InvariantCulture)))}]");
     });
 
     [Fact]
@@ -128,15 +134,15 @@ public sealed class KeyboardAwayTests
         window.Close();
     });
 
-    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else: on the closed phone it
-    // can select a word of the message that moved under the finger. It must not send, open or bring the keyboard back.
+    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else. It must not send, open
+    // or bring the keyboard back. A double tap on the words themselves keeps the keyboard and copies (LargestTextScrollTests).
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_double_tap_on_a_word_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
+    public Task A_double_tap_beside_the_words_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
     {
         var (window, view, box) = Typing("9-mate", open);
-        var spot = Spot(window, view, "letters");
+        var spot = Spot(window, view, "bubble");
         var pressed = 0;
         view.AddHandler(Button.ClickEvent, (_, _) => pressed++);
 
@@ -230,16 +236,15 @@ public sealed class KeyboardAwayTests
             case "title":
                 return title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
             case "empty":
-                // left of the title, where nothing is
-                return new Point(20, title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value.Y);
-            case "letters":
-                var words = chat!.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
-                return words.TranslatePoint(new Point(12, words.Bounds.Height - 8), window)!.Value;
+                // right of the title, where nothing is
+                return title.TranslatePoint(new Point(title.Bounds.Width + 24, title.Bounds.Height / 2), window)!.Value;
             case "bubble":
                 var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
                 return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
-            default:
+            case "empty chat":
                 return chat!.TranslatePoint(new Point(chat!.Bounds.Width / 2, 80), window)!.Value;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(spot), spot, "no such spot");
         }
     }
 

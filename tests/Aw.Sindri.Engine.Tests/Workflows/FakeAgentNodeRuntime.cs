@@ -45,6 +45,20 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         return Task.FromResult(SlotWait);
     }
 
+    private int _downAsks;
+
+    /// <summary>How long Sindri was stopped while the session worked, as the ledger would say it.</summary>
+    public TimeSpan DownFor { get; init; }
+
+    /// <summary>How often the workflow asked for it.</summary>
+    public int DownAsks => Volatile.Read(ref _downAsks);
+
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _downAsks);
+        return Task.FromResult(DownFor);
+    }
+
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>How many launch calls answer "the session cap is full, ask again" before one starts (#3151).</summary>

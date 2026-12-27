@@ -35,6 +35,9 @@ internal sealed class AgentWait(NodeId node, int itemIndex, LaunchBox launch)
     /// <summary>What the time limit got back for those waits, and everything the step's jobs waited.</summary>
     public (TimeSpan Added, TimeSpan Waited) SlotWait { get; set; }
 
+    /// <summary>What the time limit got back for the time Sindri was stopped (issue 6025).</summary>
+    public TimeSpan DownAdded { get; set; }
+
     /// <summary>The report the workflow was given, or null.</summary>
     public AgentNodeDelivery? Report { get; set; }
 }

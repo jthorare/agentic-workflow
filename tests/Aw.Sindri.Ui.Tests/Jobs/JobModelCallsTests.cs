@@ -249,8 +249,8 @@ public sealed class JobModelCallsTests
             Call("c2", "2026-01-01T00:03:00Z", "labeling", 0, 0, answered: null, [Try("jev", "jev-1.13.0", "not-asked", "no-key", 0)]),
         ]);
 
-        Assert.Equal(["Jev: picked 94 of 100, 5 took the model's first, 1 took the file name", "Jev: not asked (no key)"], sheet.ModelCalls.Select(static r => r.Who), StringComparer.Ordinal);
-        Assert.Equal("00:02:50, Jev: picked 94 of 100, 5 took the model's first, 1 took the file name", sheet.ModelCalls[0].Name);
+        Assert.Equal(["Model picker: picked 94 of 100, 5 took the model's first, 1 took the file name", "Model picker: not asked (no key)"], sheet.ModelCalls.Select(static r => r.Who), StringComparer.Ordinal);
+        Assert.Equal("00:02:50, Model picker: picked 94 of 100, 5 took the model's first, 1 took the file name", sheet.ModelCalls[0].Name);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public sealed class JobModelCallsTests
             Call("c2", "2026-01-01T00:03:00Z", "productSurfaces", 0, 0, answered: null, [Try("jev", "jev-1.13.0", "not-asked", "off", 0)]),
         ]);
 
-        Assert.Equal(["Jev product surfaces: 80 groups, 12 merged, 6 rejected, 58 kept (4 undecided)", "Jev product surfaces: not asked (off)"], sheet.ModelCalls.Select(static r => r.Who), StringComparer.Ordinal);
+        Assert.Equal(["Model picker, surfaces: 80 groups, 12 merged, 6 rejected, 58 kept (4 undecided)", "Model picker, surfaces: not asked (off)"], sheet.ModelCalls.Select(static r => r.Who), StringComparer.Ordinal);
     }
 
     [Fact]

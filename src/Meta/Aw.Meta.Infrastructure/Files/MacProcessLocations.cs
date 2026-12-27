@@ -4,7 +4,11 @@ using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Infrastructure.Files;
 
-/// <summary>IProcessLocations on macOS through lsof (one call, run by <see cref="MacHostReader"/>); the invokers come from lsof's parent field, with the same ancestry walk as the /proc scan.</summary>
+/// <summary>
+/// IProcessLocations on macOS through lsof (one call, run by <see cref="MacHostReader"/>); the invokers come from lsof's parent field,
+/// with the same ancestry walk as the /proc scan. lsof gives a program's name only, so the command line of every process named
+/// aw-meta comes from one ps call (<see cref="PsCommandLines"/>).
+/// </summary>
 /// <param name="reader">Runs lsof.</param>
 /// <param name="selfPid">The scanning process's id.</param>
 internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : IProcessLocations
@@ -20,7 +24,61 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
         return directory.All(c => char.IsAscii(c) && (c >= ' ' || c is '\b' or '\f' or '\n' or '\r' or '\t'));
     }
 
+    // A process that lsof named aw-meta and ps does not answer for has ended, or its id went to another program, between the two
+    // calls. Whether it ran a gate is then unknown, and the sweep removes trees, so the machine is scanned again; it is never read as "no gate runs".
     public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
+    {
+        for (var scan = 1; ; scan++)
+        {
+            var found = await Listed(directories, cancellationToken).ConfigureAwait(false);
+            if (found.IsError)
+            {
+                return found;
+            }
+
+            var asked = PsCommandLines.Asked(found.Value);
+            if (asked.Count == 0)
+            {
+                return found;
+            }
+
+            // the scanner is asked about too: it runs, so ps always has a line to print and its exit 1 is a failure
+            var ps = await reader.CommandLines([.. asked, selfPid], cancellationToken).ConfigureAwait(false);
+            if (ps.IsError)
+            {
+                return ps.Error;
+            }
+
+            if (Named(found.Value, asked, PsCommandLines.Parse(ps.Value)) is { } named)
+            {
+                return Results.Success(named);
+            }
+
+            if (scan == Scans)
+            {
+                return MetaErrors.HostUnreadable.With("unavailable on macOS: ps gave no command line for a process that lsof named aw-meta, in 3 scans");
+            }
+        }
+    }
+
+    // What lsof listed, with the command line of each process asked about; null when ps left out one of them or the scanner.
+    private IReadOnlyList<ProcessLocation>? Named(IReadOnlyList<ProcessLocation> found, IReadOnlyList<int> asked, IReadOnlyDictionary<int, string> lines)
+    {
+        var commands = new Dictionary<int, string>();
+        foreach (var pid in asked)
+        {
+            if (!lines.TryGetValue(pid, out var line) || PsCommandLines.FromProgram(line) is not { } command)
+            {
+                return null;
+            }
+
+            commands[pid] = command;
+        }
+
+        return lines.ContainsKey(selfPid) ? [.. found.Select(p => commands.TryGetValue(p.Pid, out var command) ? p with { Command = command } : p)] : null;
+    }
+
+    private async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Listed(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         var output = await Listing(directories, cancellationToken).ConfigureAwait(false);
         if (output.IsError)

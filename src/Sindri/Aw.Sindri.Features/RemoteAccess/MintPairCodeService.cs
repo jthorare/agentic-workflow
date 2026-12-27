@@ -38,10 +38,9 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
             return SindriErrors.RemoteOff.With("Remote access is off, so a code couldn't be used (fix: sindri remote on)");
         }
 
-        if (!listener.Listening)
+        if (Closed() is { } closed)
         {
-            // why: the tunnel lines name the port; while it is closed, whatever holds it would get the code
-            return SindriErrors.RemoteOff.With(listener.ClosedReason ?? "the remote port is still opening, so no pair code is made yet (fix: run this again)");
+            return closed;
         }
 
         var code = RemoteSecrets.NewCode(entropy);
@@ -49,5 +48,24 @@ internal sealed class MintPairCodeService(IPairedDeviceStore store, IRemoteEntro
         return minted.IsError
             ? minted.Error
             : new MintPairCodeResponse(code, minted.Value.ExpiresAt, RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port));
+    }
+
+    // why: the tunnel lines name the port; while it is closed, whatever holds it would get the code
+    private Error? Closed()
+    {
+        var opening = listener.Opening;   // read first: an open that ends in between leaves its reason behind
+        if (listener.Listening)
+        {
+            return null;
+        }
+
+        if (listener.ClosedReason is { } why)
+        {
+            return SindriErrors.RemoteOff.With(why);
+        }
+
+        return opening
+            ? SindriErrors.RemoteOpening.With("the remote port is still opening, so no pair code is made yet (fix: run this again)")
+            : SindriErrors.RemoteOff.With("the remote port is closed, so no pair code is made (fix: run 'sindri doctor' on this computer)");
     }
 }

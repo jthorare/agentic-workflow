@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
+using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Projects;
@@ -22,9 +23,11 @@ internal sealed class ProjectsFixture
     internal void Serve(JsonNode list) => Server.ProjectsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
 
     /// <summary>A page on the Projects (All) view. The goldens serve blockedOnYou, so a page whose view the owner never picked opens on Needs me with no rows; <paramref name="defaultView"/> keeps the page bare for the tests about that default.</summary>
-    internal ProjectsPageViewModel Page(bool defaultView = false)
+    /// <param name="defaultView">Whether the page keeps the view it opens on.</param>
+    /// <param name="macOS">Whether the app runs on macOS; null asks the OS.</param>
+    internal ProjectsPageViewModel Page(bool defaultView = false, bool? macOS = null)
     {
-        var page = new ProjectsPageViewModel(Server, Clock);
+        var page = new ProjectsPageViewModel(Server, Clock, new ShellText(macOS).SearchKey);
         if (!defaultView)
         {
             page.SetView(ProjectView.All);

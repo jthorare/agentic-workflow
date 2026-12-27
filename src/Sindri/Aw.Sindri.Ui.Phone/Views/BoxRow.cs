@@ -6,7 +6,7 @@ using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-#pragma warning disable MA0182 // why: MateChatView.axaml places it, which the analyzer cannot see
+#pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>
 /// A text box and its button, side by side. When the box's hint would not fit on one line beside the button, as at the largest text, the button
 /// goes under the box, which then has the whole width.

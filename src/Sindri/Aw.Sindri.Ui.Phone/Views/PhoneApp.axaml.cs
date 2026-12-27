@@ -29,7 +29,11 @@ public sealed class PhoneApp : Application
     }
 
     /// <inheritdoc />
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        CoastGuard.Watch();
+    }
 
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()

@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace Aw.CodeIndex.Infrastructure.Store;
 
 // why: a resolve gives every edge of the repo again, millions of rows of which a merge changes few. Deleting and re-adding them all took most of an index build (issue 5896).
+// A new symbol with a much-called name changes the candidate count of every site that calls that name, and nothing else of them: those rows are updated in place, which touches no index (issue 6417).
 internal sealed partial class SqliteIndexBuild
 {
     private const string SymbolIds = "SELECT id, ref FROM symbols";
@@ -12,6 +13,8 @@ internal sealed partial class SqliteIndexBuild
     private const string StoredEdges = "SELECT rowid, src, line, dst_name, kind, IFNULL(dst, 0), confidence, candidates FROM edges WHERE basis = $basis ORDER BY rowid";
 
     private const string DeleteEdge = "DELETE FROM edges WHERE rowid = $row";
+
+    private const string RecountEdge = "UPDATE edges SET candidates = $candidates WHERE rowid = $row";
 
     private const string InsertByIds = "INSERT OR IGNORE INTO edges(src, dst, dst_name, kind, basis, confidence, line, candidates) "
         + "VALUES ($src, $dst, $name, $kind, $basis, $confidence, $line, $candidates)";
@@ -52,6 +55,7 @@ internal sealed partial class SqliteIndexBuild
         var sites = Wanted(edges, await ReadIds(cancellationToken).ConfigureAwait(false));
         var stale = await Compare(basis, sites, cancellationToken).ConfigureAwait(false);
         var missing = new List<(SiteKey Site, SiteRow Row)>();
+        var recounted = new List<(long Row, int Candidates)>();
         foreach (var (key, site) in sites)
         {
             if (site.Differs || site.Stored.Count != site.Wanted.Count)
@@ -59,10 +63,14 @@ internal sealed partial class SqliteIndexBuild
                 stale.AddRange(site.Stored);
                 missing.AddRange(site.Wanted.Select(row => (key, row)));
             }
+            else
+            {
+                recounted.AddRange(site.Recounted);
+            }
         }
 
-        await Apply(basis, stale, missing, cancellationToken).ConfigureAwait(false);
-        return new EdgeSync(stale.Count, missing.Count);
+        await Apply(basis, new Changes(stale, missing, recounted), cancellationToken).ConfigureAwait(false);
+        return new EdgeSync(stale.Count, missing.Count, recounted.Count);
     }
 
     private async Task<Dictionary<string, long>> ReadIds(CancellationToken cancellationToken)
@@ -140,46 +148,74 @@ internal sealed partial class SqliteIndexBuild
         return unwanted;
     }
 
-    private async Task Apply(string basis, List<long> stale, List<(SiteKey Site, SiteRow Row)> missing, CancellationToken cancellationToken)
+    // One transaction: a reader of the published file never sees a new count without the rows that changed with it.
+    private async Task Apply(string basis, Changes changes, CancellationToken cancellationToken)
     {
         var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
-            var delete = new Stmt(connection, transaction, DeleteEdge, "$row");
-            await using (delete.ConfigureAwait(false))
-            {
-                foreach (var row in stale)
-                {
-                    _ = await delete.Set("$row", row).Run(cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            var insert = new Stmt(connection, transaction, InsertByIds, "$src", "$dst", "$name", "$kind", "$basis", "$confidence", "$line", "$candidates");
-            await using (insert.ConfigureAwait(false))
-            {
-                foreach (var (site, row) in missing)
-                {
-                    _ = await insert
-                        .Set("$src", site.Source)
-                        .Set("$dst", row.Target == 0 ? null : row.Target)
-                        .Set("$name", site.Name)
-                        .Set("$kind", site.Kind)
-                        .Set("$basis", basis)
-                        .Set("$confidence", row.Confidence)
-                        .Set("$line", site.Line)
-                        .Set("$candidates", row.Candidates)
-                        .Run(cancellationToken).ConfigureAwait(false);
-                }
-            }
-
+            await Delete(transaction, changes.Stale, cancellationToken).ConfigureAwait(false);
+            await Insert(transaction, basis, changes.Missing, cancellationToken).ConfigureAwait(false);
+            await Recount(transaction, changes.Recounted, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
+    private async Task Delete(SqliteTransaction transaction, List<long> stale, CancellationToken cancellationToken)
+    {
+        var delete = new Stmt(connection, transaction, DeleteEdge, "$row");
+        await using (delete.ConfigureAwait(false))
+        {
+            foreach (var row in stale)
+            {
+                _ = await delete.Set("$row", row).Run(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task Insert(SqliteTransaction transaction, string basis, List<(SiteKey Site, SiteRow Row)> missing, CancellationToken cancellationToken)
+    {
+        var insert = new Stmt(connection, transaction, InsertByIds, "$src", "$dst", "$name", "$kind", "$basis", "$confidence", "$line", "$candidates");
+        await using (insert.ConfigureAwait(false))
+        {
+            foreach (var (site, row) in missing)
+            {
+                _ = await insert
+                    .Set("$src", site.Source)
+                    .Set("$dst", row.Target == 0 ? null : row.Target)
+                    .Set("$name", site.Name)
+                    .Set("$kind", site.Kind)
+                    .Set("$basis", basis)
+                    .Set("$confidence", row.Confidence)
+                    .Set("$line", site.Line)
+                    .Set("$candidates", row.Candidates)
+                    .Run(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task Recount(SqliteTransaction transaction, List<(long Row, int Candidates)> recounted, CancellationToken cancellationToken)
+    {
+        var update = new Stmt(connection, transaction, RecountEdge, "$candidates", "$row");
+        await using (update.ConfigureAwait(false))
+        {
+            foreach (var (row, candidates) in recounted)
+            {
+                _ = await update.Set("$candidates", candidates).Set("$row", row).Run(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private sealed record Changes(List<long> Stale, List<(SiteKey Site, SiteRow Row)> Missing, List<(long Row, int Candidates)> Recounted);
+
     private readonly record struct SiteKey(long Source, int Line, string Name, string Kind);
 
     // Target 0 is unresolved: symbol ids start at 1.
-    private readonly record struct SiteRow(long Target, string Confidence, int Candidates);
+    private readonly record struct SiteRow(long Target, string Confidence, int Candidates)
+    {
+        // The same row but for its candidate count, which no index holds.
+        public bool SameEdge(SiteRow other) => Target == other.Target && string.Equals(Confidence, other.Confidence, StringComparison.Ordinal);
+    }
 
     private sealed class Site
     {
@@ -187,12 +223,23 @@ internal sealed partial class SqliteIndexBuild
 
         public List<long> Stored { get; } = [];
 
+        // The stored rows whose target and confidence are the wanted ones and whose count is not, with the wanted count.
+        public List<(long Row, int Candidates)> Recounted { get; } = [];
+
         public bool Differs { get; private set; }
 
         // rows come in rowid order, which is the order they were written in
         public void Note(long row, SiteRow stored)
         {
-            Differs |= Stored.Count >= Wanted.Count || Wanted[Stored.Count] != stored;
+            if (Stored.Count >= Wanted.Count || !Wanted[Stored.Count].SameEdge(stored))
+            {
+                Differs = true;
+            }
+            else if (Wanted[Stored.Count].Candidates != stored.Candidates)
+            {
+                Recounted.Add((row, Wanted[Stored.Count].Candidates));
+            }
+
             Stored.Add(row);
         }
     }

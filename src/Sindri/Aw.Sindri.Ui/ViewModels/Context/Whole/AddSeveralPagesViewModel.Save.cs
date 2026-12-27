@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Context;
 namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 /// <summary>The sheet's write and Esc (<see cref="AddSeveralPagesViewModel"/>, continued).</summary>
-internal sealed partial class AddSeveralPagesViewModel
+internal sealed partial class AddSeveralPagesViewModel : ITypedSheet
 {
     /// <summary>Writes every ticked row's page in one profile write, sent with the hash the list was read at.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -145,6 +145,16 @@ internal sealed partial class AddSeveralPagesViewModel
             default:
                 Say(saved.Message is { Length: > 0 } message ? message : Labels.AddSeveralPagesFailed);
                 break;
+        }
+    }
+
+    bool ITypedSheet.HoldsTypedText => HasChanges;
+
+    void ITypedSheet.AskToDiscard()
+    {
+        if (!IsConfirmingDiscard)
+        {
+            _ = Escape();
         }
     }
 }

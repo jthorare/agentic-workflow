@@ -55,6 +55,7 @@ public sealed class BoardCardReplyStatusTests
     {
         var hub = await Answered("unknown", "stage-a@1:1");
 
+        hub.ReplyDraft = string.Empty;   // text still in the box would be warned about, as it was typed for the first question (issue 5942)
         await Show(hub, "stage-b@1:2", "tok-2");
 
         Assert.Equal(Unsure, hub.ReplyStatusText);
@@ -63,6 +64,81 @@ public sealed class BoardCardReplyStatusTests
         hub.ReplyDraft = "again";
         await hub.SendReply(Token);
         Assert.Equal(Delivered, hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task A_queued_reply_is_said_to_wait_and_the_box_is_emptied()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.ReplyOutcome = "queued";
+        hub.ReplyDraft = "later";
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("Your message waits until the agent ends its turn. You can take it back.", hub.ReplyStatusText);
+        Assert.Empty(hub.ReplyDraft);
+        Assert.Equal(["queued"], _server.SentReplies[^1].Accepts);
+    }
+
+    [Fact]
+    public async Task The_waiting_replies_show_in_their_order_and_one_is_taken_back()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", CanWait: true, Target: "tok-w",
+                Waiting: [new CardReplyWaitingView("id-1", "Waiting.", "first", "owner"), new CardReplyWaitingView("id-2", "Waiting.", "second", "phone")]),
+        };
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(["You: first", "You, from your phone: second"], hub.WaitingReplies.Select(static r => r.Line), StringComparer.Ordinal);
+
+        _server.TakenBackText = "second, in full";
+
+        await hub.TakeBackReply(hub.WaitingReplies[1], Token);
+
+        Assert.Equal(["id-2"], _server.TakenBack);
+        Assert.Equal("That message was taken back.", hub.ReplyStatusText);
+        Assert.Equal("second, in full", hub.ReplyDraft);
+    }
+
+    // why: a column's skill that didn't run must not look like it ran
+    [Fact]
+    public async Task A_columns_skill_that_waits_shows_as_the_columns()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", CanWait: true, Target: "tok-w",
+                Waiting: [new CardReplyWaitingView("id-1", "Waiting to send.", "/prChampion 12", "column")]),
+        };
+
+        await hub.LoadReplies(Token);
+
+        var row = Assert.Single(hub.WaitingReplies);
+        Assert.Equal(("The column: /prChampion 12", "Waiting to send."), (row.Line, row.Note));
+    }
+
+    // The answer of a card whose agent ended and can't come back (issue 6694): nothing can be sent, and what waits is still there to take back.
+    [Fact]
+    public async Task A_waiting_reply_shows_and_is_taken_back_when_no_agent_runs()
+    {
+        const string note = "Waiting, no agent runs. You can take the message back.";
+        const string reason = "No agent of this card is running.";
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", Reason: reason, Waiting: [new CardReplyWaitingView("id-1", note, "first", "owner")]),
+        };
+        await hub.LoadReplies(Token);
+
+        var row = Assert.Single(hub.WaitingReplies);
+        Assert.Equal(("You: first", note, true, false), (row.Line, row.Note, hub.HasWaitingReplies, hub.CanSendReply));
+
+        await hub.TakeBackReply(row, Token);
+
+        Assert.Equal(["id-1"], _server.TakenBack);
+        Assert.Equal("That message was taken back.", hub.ReplyStatusText);
     }
 
     private async Task<BoardHubViewModel> Answered(string outcome, string run)

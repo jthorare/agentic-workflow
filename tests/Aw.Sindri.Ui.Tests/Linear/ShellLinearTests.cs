@@ -161,6 +161,7 @@ public sealed class ShellLinearTests
     private async Task<ShellViewModel> LinearShell()
     {
         _server.LinearIssuesFor = query => string.Equals(query.Group, "teams", StringComparison.Ordinal) ? RouteAnswer.Api("linear-issues", "teams-page2") : RouteAnswer.Api("linear-issues", "mine");
+        _server.LinearSinceAnswer = RouteAnswer.Api("linear-since", "empty");   // these keys walk the list; the card's own rows are LinearWorkOnceTests'
         _server.QueueView = WithCopyableRow();
         var shell = await Shell();
         await Until(() => shell.Queue.RunningRows.Count + shell.Queue.QueuedRows.Count > 0);

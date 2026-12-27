@@ -177,6 +177,8 @@ there is no list yet (#4244). The Agents card and the Agents page show that row 
 `tests/fixtures/sessions/` is pinned by `tests/Aw.Sindri.Tests/Sessions/Golden/snapshot-discovery.json`. `LaunchId` (the launcher's, `Core/Launch/LaunchId.cs`, `LCH-` and 32 hex) is the
 typed id of `AW_SINDRI_LAUNCH`; a value of another shape is dropped.
 
+A process whose environment a pass could not read keeps its row. That pass publishes its state as `unknown`, so the idle sweep neither reminds nor ends it (issue 6649). The ledger's changes and the state history keep the last state that was read.
+
 ## Routes and CLI (CO-3)
 
 `GET /sindri/sessions?provider=&state=&repo=&inWorkflow=&board=` (`ListSessions`, CA-1) and `GET /sindri/sessions/{provider}/{id}` (`GetSession`, CA-2) read the collector's in-memory
@@ -186,17 +188,18 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
   `title`, `pid`, `host.session`, `host.pane`, `recentlyEnded[].resume`, `cwd`, `host.socket` and `stateHistory` are null for it. The 404 of `GetSession` is the same for an unknown ref
   and one in another repo.
 - **Board filter (issue 5537):** `?board=<id>` keeps the sessions on one board, by the rule `Core/Boards/BoardSessionScope`, the same one the Rex Wall sync uses. A repo's default board (id `repo:owner:name`, no Linear project) holds every live session of its repo. A Linear-project or custom board holds only sessions linked to one of its open cards, by card id, by the card's PR or by the card's issue key (the `session_links` view); a repo match alone never puts a session there. An unknown board is `SND-BOARD-404`. The Work -> Wall asks with the picked board and applies no rule of its own.
-- **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the directory
-  below the repo's checkout in the approved profile, else null), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
+- **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the path
+  from the repo's checkout in the approved profile to the session's directory, both with `~` expanded and links followed, so it can start with `..`; null in the
+  checkout itself or when either is unknown), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
   `focus`. `focus` is `{method: none, possible: false, why: not-built}` until CO-4a (a stable code; the `FocusSession` catalog row keeps the phase label `pending:CO-4a`). `item` and `instance` come with CA-6.
   `inWorkflow` means "has a Sindri launch" until the launch join exists.
 - **Launch step:** `launch{instance, state, attempt}` says which workflow instance, Step (state id) and attempt the session's Sindri launch belongs to, so a row reads "on `<instance>` · `<state>`"
   with no second call (`Core/Sessions/SessionLaunchSteps` looks the launch up in the `launches` view). `launch` is null when no launch of Sindri's is known for the session; its members are
   null for an attended (click) launch. For example, a session with no launch row serves `"launch": null`, while one whose launch was a click serves `"launch": {"instance": null, "state": null, "attempt": null}`. A session's `state` is its own and unrelated to `launch.state`.
-- **`SessionList`:** `sessions`, `recentlyEnded` (each `{session, endedAt, resume}`), `problems`, `counts{live, asking, outsideWorkflow}` (over what the caller may see, before the
+- **`SessionList`:** `sessions`, `recentlyEnded` (each `{session, endedAt, resume, cwd}`; `cwd` is the folder the session ran in, which the app puts before the resume command as `cd <folder> &&`, because Claude Code finds a session by that folder; null for a paired device, because it is a path of this computer), `problems`, `counts{live, asking, outsideWorkflow}` (over what the caller may see, before the
   filters), `empty` (`No agent sessions are running.` when no row is shown), `asOf` (the last pass). Before the first pass the list is empty, with `asOf` the time of the request (no pass has run yet; `GetSession` answers 404). A `SND-SESSION-002` problem in the pass
   replaces the list (`503`, `detail` the reason); `-001` and `-003` stay problem rows.
-- **Ended by Stop:** stopping a Sindri launch records `session.ended` with reason `exit` once the host stop succeeded, so its launches row is no longer live and is never marked `lost`; a session ended because `sindri serve` is stopping is recorded as `interrupted` instead; nothing is recorded if the row isn't live (`docs/csharp/sindri-launcher.md`, "Stop ends the session").
+- **Ended by Stop:** stopping a Sindri launch records `session.ended` with reason `exit` once the host stop succeeded, so its launches row is no longer live and is never marked `lost`; a session that a stop of `sindri serve` ends (a sandboxed one, or all of them with `sindri stop --agents` or `launch.keepOnStop: false`) is recorded as `interrupted` instead; nothing is recorded if the row isn't live (`docs/csharp/sindri-launcher.md`, "Stop ends the session").
 - **`SessionView`:** `{session, cwd, stateHistory, asOf}`. `stateHistory` is the snapshot's `History` (`StateHistoryRules`): per live session, the first state and each change of state or
   asking reason, at most 20, oldest first, in memory for this Sindri run.
 - **Status:** `GET /status` has `sessions{live, asking, problems, running}`, box-wide for every caller and deliberately public: a `session` caller sees the numbers (also through the MCP `sindri_status` tool), never the rows. `problems` counts every problem row, `SND-SESSION-003` (a test override) included.

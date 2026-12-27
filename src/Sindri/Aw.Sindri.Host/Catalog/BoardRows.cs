@@ -11,7 +11,7 @@ namespace Aw.Sindri.Host.Catalog;
 /// The boards' writes. Make a board (issue 5044): Desk class like the item writes, but an agent session may run it too (SessionOk), as it may make a memory: a new board removes
 /// and changes nothing. It reads the views (the name check), so it waits for them. The reads (list, show) are queries and have no row. Open in Rex (boards spec D6; Desk class;
 /// the service refuses a caller that isn't the owner, SND-AUTH-002, OwnerCaller) and agent_bind (Desk class with SessionOk: a session binds itself, and only itself).
-/// The card writes (add or update, link, reopen; issue 5247; hands-off and move, boards spec REQ-9; remove and restore) have human/agent parity (SessionOk: true) while background automation stays behind ICardAutomationGate.
+/// The card writes (add or update, link, reopen; issue 5247; hands-off and move, boards spec REQ-9; remove and restore) have human/agent parity (SessionOk: true) while background automation stays behind ICardAutomationGate. One exception: a card's own agent may not remove it (the service refuses, SND-AUTH-002).
 /// </summary>
 internal static class BoardRows
 {
@@ -44,13 +44,19 @@ internal static class BoardRows
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
         new(ActionId.From("SetBoardMergePermission"), typeof(SetBoardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/boards/{board}/merge-permission", ShellRows.Form("sindri board merge-permission <board> <permission>"), "pending:W11"),
+            "POST", "/sindri/boards/{board}/merge-permission", ShellRows.Form("sindri board merge-permission <board> <permission>"), "pending:W11") { OwnerOnly = true },
         new(ActionId.From("SetCardMergePermission"), typeof(SetCardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/board-cards/merge-permission", ShellRows.Form("sindri board card merge-permission <card> <permission>"), "pending:W11"),
+            "POST", "/sindri/board-cards/merge-permission", ShellRows.Form("sindri board card merge-permission <card> <permission>"), "pending:W11") { OwnerOnly = true },
         new(ActionId.From("MergeCard"), typeof(MergeCardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge <card> --head <sha>"), "pending:W11", SessionOk: true),
+        new(ActionId.From("AnswerForOwner"), typeof(AnswerForOwnerRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/board-cards/answer", ShellRows.Form("sindri board card answer <card> --question <id> --choice <choice> --words <text>"), "pending:W9", SessionOk: true),
+        new(ActionId.From("ApplyBoardDefinition"), typeof(ApplyBoardDefinitionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/boards/{board}/definition", ShellRows.Form("sindri board definition apply <definition> --board <board>"), "pending:W3", SessionOk: true),
         new(ActionId.From("FocusRexSession"), typeof(FocusRexSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/rex/focus", ShellRows.Form("sindri session focus-rex <block> [--json] [--no-start]"), "ready"),

@@ -179,7 +179,7 @@ internal static class WorkflowReadScenarios
     private static GraphSpec ScheduleSpec(string name) =>
         Spec(name) with { Nodes = [new GraphNode(NodeId.From("start"), "schedule", Title: null, new JsonObject { ["cron"] = "0 7 * * 1-5", ["timezone"] = "UTC" }), Spec(name).Nodes[1]] };
 
-    private static async Task Create(GoldenHost host, WorkflowId id, WorkflowSlug slug, string name, bool activate, CancellationToken ct)
+    internal static async Task Create(GoldenHost host, WorkflowId id, WorkflowSlug slug, string name, bool activate, CancellationToken ct)
     {
         var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
         _ = (await workflows.Create(id, slug, Spec(name), "owner", ct)).Value;

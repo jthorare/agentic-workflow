@@ -27,10 +27,6 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.HoverBorder}" />
   </Style>
-  <Style Selector="Button.board-side-item.selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
-  </Style>
   <Style Selector="Border.board-badge-amber">
     <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
@@ -47,14 +43,22 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Button.board-agent-row.running">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  <Style Selector="Button.board-side-item.selected, Button.board-agent-row.selected">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
   </Style>
-  <Style Selector="Button.board-agent-row.waiting">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  <!-- The frame says "open on the right" and nothing else; the state is the dot and the word (#6945) -->
+  <Style Selector="Button.board-agent-row TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
-  <Style Selector="Button.board-agent-row.failed">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  <Style Selector="Button.board-agent-row.running TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.waiting TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.failed TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
   </Style>
 
   <!-- Stats strip + Filter -->
@@ -68,6 +72,9 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
+  <Style Selector="TextBox.board-filter.compact">
+    <Setter Property="MinWidth" Value="90" />
   </Style>
   <Style Selector="Ellipse.board-dot">
     <Setter Property="Width" Value="7" />
@@ -236,6 +243,12 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
+  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. -->
+  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
 
   <!-- Clawban-style Quick Action split pill (primary 1-click action + chevron menu) -->
   <Style Selector="Border.board-qa-group">
@@ -356,6 +369,11 @@
   </Style>
   <Style Selector="TextBlock.board-card-status.done">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Violet}" />
+  </Style>
+
+  <Style Selector="Border.board-card-line">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="8,2" />
   </Style>
 
   <!-- why: a failed run's chip names its step; wrapping it keeps a long name from being cut at 220 px -->
@@ -501,5 +519,13 @@
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="Height" Value="240" />
+  </Style>
+
+  <!-- The "Finished (N)" fold's header: a toggle that looks like a heading, open or closed -->
+  <Style Selector="ToggleButton.finished-fold">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 </Styles>

@@ -68,6 +68,7 @@ public abstract class ForgeReadContract
         _ = Expect.Fails(await run.Forge.Observe(pull, ct), "AW-FORGE-002", "Observe");
         _ = Expect.Fails(await run.Forge.CheckLog(pull, "build", ct), "AW-FORGE-002", "CheckLog");
         _ = Expect.Fails(await run.Forge.DefaultBranch(repo, ct), "AW-FORGE-002", "DefaultBranch");
+        _ = Expect.Fails(await run.Forge.RecentChecks(repo, "main", ct), "AW-FORGE-002", "RecentChecks");
         _ = Expect.Fails(await run.Forge.FindPull(new FindPullQuery(repo, "feature", Author: null, Marker: null), ct), "AW-FORGE-002", "FindPull");
         _ = Expect.Fails(await run.Forge.OpenPull(new OpenPullRequest(repo, "feature", "main", Sha('a'), "t", "b", Draft: false), ct), "AW-FORGE-002", "OpenPull");
         _ = Expect.Fails(await run.Forge.Merge(new MergeRequest(pull, MergeMethod.Squash, Sha('a')), ct), "AW-FORGE-002", "Merge");
@@ -103,6 +104,16 @@ public abstract class ForgeReadContract
         var branch = Expect.Ok(await run.Forge.DefaultBranch(run.Repo, TestContext.Current.CancellationToken), "DefaultBranch");
 
         Expect.That(!string.IsNullOrWhiteSpace(branch), "the default branch is named");
+    }
+
+    /// <summary>The checks of a branch that isn't there are AW-FORGE-004, never an empty list.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Checks_of_a_missing_branch_are_not_found()
+    {
+        var run = Create();
+
+        _ = Expect.Fails(await run.Forge.RecentChecks(run.Repo, "aw-contract-no-such-branch", TestContext.Current.CancellationToken), "AW-FORGE-004", "RecentChecks of a missing branch");
     }
 
     /// <summary>A head branch with no open pull request finds nothing: a success holding null.</summary>

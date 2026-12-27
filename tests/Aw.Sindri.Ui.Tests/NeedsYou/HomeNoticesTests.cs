@@ -19,7 +19,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.NeedsYou;
 
 /// <summary>Needs you holds what waits for an answer or an action; plain notices and failed runs don't bury a question (issue 5814).</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]   // why: its window tests build the whole shell, over 10 s on a loaded box for whichever runs first
 public sealed class HomeNoticesTests
 {
     private static NeedsYouEntry Row(string id, string kind, NeedsYouUrgency urgency = NeedsYouUrgency.Colour, string subject = "watch.1:1") =>
