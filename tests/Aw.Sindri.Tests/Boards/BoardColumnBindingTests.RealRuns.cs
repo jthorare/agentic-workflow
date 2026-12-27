@@ -1,7 +1,7 @@
 using Aw.Kernel;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
@@ -41,17 +41,32 @@ public sealed partial class BoardColumnBindingTests
 
         await real.Finish(first);
         Assert.Equal(2, real.Launched);
-        Assert.NotEqual(WaitingLine, await real.Line(second));
+        Assert.NotEqual(WaitingLine, await real.Line(second), StringComparer.Ordinal);
     }
 
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_waiting_card_whose_rule_is_paused_is_not_started_and_says_why()
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("paused")]
+    [InlineData("off")]
+    [InlineData("another workflow")]
+    public async Task A_waiting_card_whose_rule_no_longer_wants_it_is_not_started_and_says_why(string change)
     {
         using var real = await RealRuns.Start();
         var (first, second) = await real.TwoCards();
         var rig = real.Rig;
         var binding = Assert.Single((await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value);
-        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: true, Disabled: false), Token)).Value;
+        if (change == "another workflow")
+        {
+            var other = WorkflowId.From("WF-00000000000000000000000000000002");
+            _ = (await rig.Workflows.Create(other, WorkflowSlug.From("bug-to-doc"), Rig.SampleSpec("Bug to doc"), "owner", Token)).Value;
+            _ = (await rig.Workflows.Activate(other, 1, Token)).Value;
+            var saved = await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, "In Progress", BoardBindingRules.EventEnter, "bug-to-doc", Id: binding.Id.Value), Token);
+            Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.ToString() : null);
+        }
+        else
+        {
+            _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, binding.Id.Value, Paused: change == "paused", Disabled: change == "off"), Token)).Value;
+        }
+
         await rig.CatchUp();
 
         await real.Finish(first);
@@ -83,7 +98,7 @@ public sealed partial class BoardColumnBindingTests
             await HumanMove(rig, second, "To Do");
         }
 
-        Assert.Single(await real.InFlight());
+        _ = Assert.Single(await real.InFlight());
         if (!removed)
         {
             // why: a run that never started is not the card's last result

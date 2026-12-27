@@ -192,6 +192,12 @@ internal sealed partial class BoardBindingDispatcher(
 
     private async ValueTask<Result<BoardBindingDispatchEntry>> StartRecordAndLink(DispatchPlan plan, LeaseGrant grant, CancellationToken ct)
     {
+        var works = await OwnRunWorks(plan, ct).ConfigureAwait(false);
+        if (works.IsError || works.Value)
+        {
+            return works.IsError ? works.Error : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "running", Reason: $"The card's run for this column still works ({plan.DedupeKey})");
+        }
+
         var request = new GraphStartRequest(
             plan.Workflow.Id, plan.Workflow.Slug, plan.Binding.WorkflowRevision,
             GraphOccurrence.Of(plan.DedupeKey), plan.TriggerJson, ConcurrencyOf(plan));
@@ -205,15 +211,7 @@ internal sealed partial class BoardBindingDispatcher(
 
         if (started.Value.Kind == GraphStartKind.Skipped)
         {
-            // why: nothing picks a skipped card up later, so the card says it
-            var busy = new BoardBindingSettled(plan.CardId, Moved: false, BoardAutoMoveReasons.WorkflowBusy, plan.Binding.Column);
-            var said = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, busy, BoardRunOutcomeRules.Key(plan.CardId, plan.CardVersion)), grant, ct).ConfigureAwait(false);
-            if (said.IsError)
-            {
-                return said.Error;
-            }
-
-            return new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "skipped", Reason: $"Skipped by concurrency policy for {plan.DedupeKey}");
+            return await SayBusy(plan, grant, ct).ConfigureAwait(false);
         }
 
         var runId = started.Value.RunId;
@@ -227,6 +225,16 @@ internal sealed partial class BoardBindingDispatcher(
 
         var linked = await cards.Link(new BoardCardLinking(plan.CardId, BoardCardLinkKind.Run, runId.Value, From: $"binding:{plan.Binding.Id.Value}"), ct).ConfigureAwait(false);
         return linked.IsError ? linked.Error : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: true, Deduplicated: false, RunId: runId.Value);
+    }
+
+    // why: nothing picks a skipped card up later, so the card says it
+    private async ValueTask<Result<BoardBindingDispatchEntry>> SayBusy(DispatchPlan plan, LeaseGrant grant, CancellationToken ct)
+    {
+        var busy = new BoardBindingSettled(plan.CardId, Moved: false, BoardAutoMoveReasons.WorkflowBusy, plan.Binding.Column);
+        var said = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, busy, BoardRunOutcomeRules.Key(plan.CardId, plan.CardVersion)), grant, ct).ConfigureAwait(false);
+        return said.IsError
+            ? said.Error
+            : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "skipped", Reason: $"Skipped by concurrency policy for {plan.DedupeKey}");
     }
 
     // why: a column's workflow that names no concurrency lets the next card wait instead of dropping it (issue 6927); a press on a card is a start by hand and stays as it was

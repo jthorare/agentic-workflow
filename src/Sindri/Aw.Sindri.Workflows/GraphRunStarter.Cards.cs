@@ -39,6 +39,15 @@ internal sealed partial class GraphRunStarter
                     return SindriErrors.CardConflict.With($"the card left '{waitedIn}' before the run's turn");
                 }
 
+                if (waitedIn is not null && _rules is not null)
+                {
+                    var refused = await _rules.Refuse(run, ct).ConfigureAwait(false);
+                    if (refused.IsError || refused.Value)
+                    {
+                        return refused.IsError ? refused.Error : SindriErrors.CardConflict.With("the column's rule was paused or changed before the run's turn");
+                    }
+                }
+
                 enteredLaunch = true;
                 return Results.Success(await Launch(run, fromQueue: true, ct).ConfigureAwait(false));
             }, cancellationToken).ConfigureAwait(false);
