@@ -23,6 +23,11 @@ internal static class WorkflowRoutes
 
     internal static string Run(string runId) => $"/sindri/workflow-runs/{Uri.EscapeDataString(runId)}";
 
+    internal static string LastMessage(string runId) => $"{Run(runId)}/last-message";
+
+    internal static string LastMessage(string runId, string node, int item) =>
+        $"{LastMessage(runId)}?node={Uri.EscapeDataString(node)}&item={item.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
     internal static string Cancel(string runId) => $"{Run(runId)}/cancel";
 
     internal static string Rerun(string runId) => $"{Run(runId)}/rerun";

@@ -5,8 +5,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Agents;
@@ -171,6 +173,36 @@ public sealed class BoardCardRailHeightTests : FrameHost
         _ = Choose(window, shell, "crd_2");
         Assert.All(boxes, static box => Assert.Equal(default, box.Offset));
         return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1600, 1000)]
+    public Task The_last_message_arrives_without_taking_the_terminals_height_or_its_keys(int width, int height) => OnCard(Run.Finished, agent: true, width, height, async (window, shell, panel) =>
+    {
+        Click(window, panel.ChatTerminal);
+        var card = shell.Board.SelectedCard!;
+        card.LastMessage = null;
+        Settle(window);
+        var before = panel.ChatTerminal.Bounds;
+
+        var message = new StepMessageViewModel(static _ => Task.FromResult(Results.Success(new StepMessageView("said", "plan", 0, "Plan it", string.Join('\n', Enumerable.Repeat("Which export format do you want?", 200))))));
+        await message.Load(Token);
+        card.LastMessage = message;
+        Settle(window);
+
+        var open = Named<Button>(panel, "DetailLastMessage");
+        Assert.True(open.IsEffectivelyVisible);
+        Assert.Equal(before, panel.ChatTerminal.Bounds);
+        Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+        await TypesAtTheAgent(window, open: true);
+
+        Click(window, open);
+        var flyout = Assert.IsType<Flyout>(open.Flyout);
+        Assert.True(flyout.IsOpen);
+        var text = Assert.IsType<Control>(flyout.Content, exactMatch: false).GetVisualDescendants().OfType<SelectableTextBlock>().Single(static t => string.Equals(t.Name, "LastMessageText", StringComparison.Ordinal));
+        Assert.Equal(message.Text, text.Text);
+        Assert.Equal(before, panel.ChatTerminal.Bounds);
     });
 
     private static BoardCardViewModel Choose(Window window, ShellViewModel shell, string id)
