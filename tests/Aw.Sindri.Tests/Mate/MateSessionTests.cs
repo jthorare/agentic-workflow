@@ -184,7 +184,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_failed_start_forgets_the_launch_so_no_secret_stays_open()
     {
-        _host.FailNextStart(Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
+        _host.FailNextStart(SindriErrors.LaunchTimedOut.With("tmux is down"));
 
         var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
 
