@@ -19,7 +19,7 @@ internal sealed class ForgeHostsDoctorChecks(IApprovedProfile approvals, Effecti
     {
         var latest = await approvals.Latest(cancellationToken).ConfigureAwait(false);
         var current = await forges.Current(cancellationToken).ConfigureAwait(false);
-        if (latest.IsError || latest.Value?.Profile is not { } profile || current.IsError || current.Value is not { } forge || EffectiveForge.IsConnectedGitHub(forge))
+        if (latest.IsError || latest.Value?.Profile is not { } profile || current.IsError || current.Value is not { } forge)
         {
             return [];   // the 'profile' and 'forge:credential' rows say a profile or connection that can't be read
         }

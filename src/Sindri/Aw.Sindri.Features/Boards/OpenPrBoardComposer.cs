@@ -152,7 +152,7 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var (detail, fix) = ForgeSkips.Words(forge, [(checkout.Name, origin.Host)]);
-        return detail.Length + fix.Length > 0 ? null : fix;
+        return $"{detail}. Fix: {fix}.";
     }
 
     // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's

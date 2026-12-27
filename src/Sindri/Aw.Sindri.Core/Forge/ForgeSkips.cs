@@ -30,14 +30,20 @@ public static class ForgeSkips
         if (EffectiveForge.IsConnectedGitHub(forge))
         {
             return (
-                $"The connected GitHub reads github.com only, so Sindri reads no pull requests of {repos}",
-                $"for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to {(missing is [var only] ? only : "its host")} in profile.yaml");
+                $"The connected GitHub reads github.com only, so Sindri does not look for pull requests from the branches of {repos}",
+                SshName(missing) ?? $"for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to {(missing is [var only] ? only : "its host")} in profile.yaml");
         }
 
         // why: the github adapter refuses a second host (ForgeAdapters), so there "add it" would stop every pull request read
         var fix = string.Equals(forge.Adapter, "github", StringComparison.Ordinal) && (forge.Hosts?.Count ?? 0) + missing.Length > 1
             ? "the github adapter takes one host: set workflow.forge.hosts in profile.yaml to the host of the repos Sindri should read"
             : $"add {string.Join(", ", missing)} to workflow.forge.hosts in profile.yaml";
-        return ($"workflow.forge.hosts does not list the host of {repos}, so Sindri reads no pull requests there", fix);
+        return ($"workflow.forge.hosts does not list the host of {repos}, so Sindri does not look for pull requests from branches there", SshName(missing) ?? fix);
     }
+
+    // why: 'ssh.github.com' and a name from the ssh config are no API server, so listing them would help nobody
+    private static string? SshName(string[] hosts) =>
+        Array.Find(hosts, static h => string.Equals(h, "ssh.github.com", StringComparison.OrdinalIgnoreCase) || !h.Contains('.', StringComparison.Ordinal)) is { } name
+            ? $"'{name}' is an ssh name, not a server: set the repo's origin to the server's own address, such as github.com"
+            : null;
 }

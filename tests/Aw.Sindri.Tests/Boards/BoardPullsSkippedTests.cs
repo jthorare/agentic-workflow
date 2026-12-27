@@ -30,13 +30,13 @@ public sealed class BoardPullsSkippedTests
     [Fact]
     public async Task A_host_missing_from_the_list_is_named_with_the_repo_and_the_setting() =>
         Assert.Equal(
-            "workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri reads no pull requests there. Fix: add forge.test to workflow.forge.hosts in profile.yaml.",
+            "workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri does not look for pull requests from branches there. Fix: add forge.test to workflow.forge.hosts in profile.yaml.",
             (await Compose(new ForgeSettings(Adapter: "file", Hosts: ["other.test"]), "acme/widgets")).PullsSkipped);
 
     [Fact]
     public async Task A_connected_github_with_no_adapter_is_named_too() =>
         Assert.Equal(
-            "The connected GitHub reads github.com only, so Sindri reads no pull requests of widgets (forge.test). Fix: for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to forge.test in profile.yaml.",
+            "The connected GitHub reads github.com only, so Sindri does not look for pull requests from the branches of widgets (forge.test). Fix: for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to forge.test in profile.yaml.",
             (await Compose(forge: null, "Acme/Widgets", connected: true)).PullsSkipped);
 
     [Theory]

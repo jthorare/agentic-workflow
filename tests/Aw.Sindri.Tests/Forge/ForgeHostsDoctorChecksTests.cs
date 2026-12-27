@@ -19,7 +19,7 @@ public sealed class ForgeHostsDoctorChecksTests
         var check = Assert.Single(await Run(new ForgeSettings(Adapter: "file", Hosts: ["other.test"])));
 
         Assert.Equal(("forge:hosts", CheckState.Warn), (check.Name, check.State));
-        Assert.Equal("workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri reads no pull requests there", check.Detail);
+        Assert.Equal("workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri does not look for pull requests from branches there", check.Detail);
         Assert.Equal("add forge.test to workflow.forge.hosts in profile.yaml", check.Fix);
     }
 
@@ -28,6 +28,12 @@ public sealed class ForgeHostsDoctorChecksTests
     [InlineData("Forge.Test")]
     public async Task A_listed_host_leaves_no_row(string listed) =>
         Assert.Empty(await Run(new ForgeSettings(Adapter: "file", Hosts: ["other.test", listed])));
+
+    [Theory]
+    [InlineData("ssh.github.com")]
+    [InlineData("github-work")]
+    public void An_ssh_name_is_not_offered_as_a_host_to_list(string host) =>
+        Assert.StartsWith($"'{host}' is an ssh name, not a server", ForgeSkips.Words(new ForgeSettings(Adapter: "file"), [("widgets", host)]).Fix, StringComparison.Ordinal);
 
     [Fact]
     public async Task An_adapter_with_no_hosts_names_the_host_to_add()
@@ -54,7 +60,7 @@ public sealed class ForgeHostsDoctorChecksTests
     {
         var check = Assert.Single(await Run(forge: null, connected: true));
 
-        Assert.Equal("The connected GitHub reads github.com only, so Sindri reads no pull requests of widgets (forge.test)", check.Detail);
+        Assert.Equal("The connected GitHub reads github.com only, so Sindri does not look for pull requests from the branches of widgets (forge.test)", check.Detail);
         Assert.Equal("for a GitHub server, set workflow.forge.adapter to github and workflow.forge.hosts to forge.test in profile.yaml", check.Fix);
     }
 

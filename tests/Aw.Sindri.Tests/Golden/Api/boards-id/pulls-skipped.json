@@ -1,0 +1,84 @@
+{
+  "asOf": {
+    "cursor": 3,
+    "ledgerHead": 3,
+    "projectedAt": "2026-01-01T00:00:00.0000000Z",
+    "rebuilding": false,
+    "stalled": false
+  },
+  "boards": [
+    {
+      "id": "brd-golden",
+      "name": "Golden",
+      "columns": [
+        "To Do",
+        "Done"
+      ],
+      "repo": "acme/widgets",
+      "createdAt": "2026-01-01T00:00:00.0000000Z",
+      "autoMove": false,
+      "projectKey": null,
+      "archived": false,
+      "assignee": null,
+      "members": null,
+      "snapshot": 0,
+      "syncedAt": null
+    }
+  ],
+  "board": {
+    "board": {
+      "id": "brd-golden",
+      "name": "Golden",
+      "columns": [
+        "To Do",
+        "Done"
+      ],
+      "repo": "acme/widgets",
+      "createdAt": "2026-01-01T00:00:00.0000000Z",
+      "autoMove": false,
+      "projectKey": null,
+      "archived": false,
+      "assignee": null,
+      "members": null,
+      "snapshot": 0,
+      "syncedAt": null
+    },
+    "cards": [
+      {
+        "card": {
+          "id": "crd-idle",
+          "board": "brd-golden",
+          "column": "To Do",
+          "title": "Waits for its pull request",
+          "issueKey": null,
+          "primaryPr": null,
+          "handsOff": false,
+          "version": 1,
+          "updatedAt": "2026-01-01T00:00:00.0000000Z",
+          "source": null,
+          "conflicts": null,
+          "reopened": null
+        },
+        "pr": null,
+        "worktrees": [],
+        "sessions": [],
+        "rexBlocks": [],
+        "status": {
+          "word": "Idle",
+          "tone": "quiet",
+          "line": "Idle",
+          "since": null,
+          "needsYou": false,
+          "stage": null,
+          "step": null,
+          "steps": null
+        }
+      }
+    ],
+    "prOnly": [],
+    "leftBehind": 0,
+    "github": null,
+    "pullsSkipped": "workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri does not look for pull requests from branches there. Fix: add forge.test to workflow.forge.hosts in profile.yaml."
+  },
+  "sessions": []
+}

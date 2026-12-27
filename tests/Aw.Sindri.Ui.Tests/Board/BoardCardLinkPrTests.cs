@@ -374,7 +374,7 @@ public sealed class BoardCardLinkPrTests
     [Fact]
     public async Task A_card_with_no_pull_request_says_why_while_sindri_reads_none_of_its_repo()
     {
-        const string Line = "workflow.forge.hosts does not list the host of api (forge.test), so Sindri reads no pull requests there.";
+        const string Line = "workflow.forge.hosts does not list the host of api (forge.test), so Sindri does not look for pull requests from branches there.";
         var hub = await Opened(Board("acme/api", Plain("crd_1")) with { PullsSkipped = Line });
 
         Assert.Equal((Line, true, true), (hub.PullsSkipped, hub.HasPullsSkipped, hub.ShowLinkPr));
