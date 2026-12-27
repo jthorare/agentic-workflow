@@ -286,7 +286,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal)
+        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
             ? null
             : new CardConversation(last.Id.Value, last);
     }

@@ -114,7 +114,19 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return typed;
         }
 
-        var back = held ? await columns.Start(detail, wake, cancellationToken).ConfigureAwait(false) : await columns.Back(wake, cancellationToken).ConfigureAwait(false);
+        return await BringBack(columns, detail, wake, held, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: what no agent ever got is typed to the card's next one and starts none, or a second agent stands at the question the first one asked
+    private async ValueTask<Result<bool>> BringBack(CardColumnLines lines, BoardCardDetail detail, CardWake wake, bool held, CancellationToken cancellationToken)
+    {
+        var unheard = openings is null ? Results.Success(value: false) : await openings.Unheard(wake, cancellationToken).ConfigureAwait(false);
+        if (unheard.IsError || unheard.Value)
+        {
+            return unheard.IsError ? unheard.Error : false;
+        }
+
+        var back = held ? await lines.Start(detail, wake, cancellationToken).ConfigureAwait(false) : await lines.Back(wake, cancellationToken).ConfigureAwait(false);
         return back.IsError ? back.Error : false;
     }
 

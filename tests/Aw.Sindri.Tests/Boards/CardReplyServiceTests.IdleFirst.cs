@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
@@ -60,5 +61,59 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("SND-WAKE-001", refused.Error.Code);
         _ = Assert.Single(await Requests(w));
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+    }
+
+    // why: only a conversation that never had a turn keeps a message from bringing its agent back
+    [Fact]
+    public async Task A_kept_message_brings_back_an_agent_that_worked_and_ended_as_idle_once()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        await w.Keep(Second, asked.Launch);
+
+        for (var pass = 0; pass < 3; pass++)
+        {
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+            w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var requests = await Requests(w);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(asked.Launch, requests[1].Resumes);
+    }
+
+    [Fact]
+    public async Task A_message_of_a_silent_first_start_goes_with_the_start_the_person_asks_for_once()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
+        var asked = Assert.Single(await Requests(w));
+        _ = first.Transcripts.Without(EndedConversation);
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item });
+        w.Slice.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        _ = Assert.Single(await Requests(w));
+        var waiting = Assert.Single((await first.Seat()).Value.Waiting);
+        Assert.Contains("Send a message or press Resume", waiting.Note, StringComparison.Ordinal);
+
+        var told = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        var again = (await Requests(w))[^1];
+        Assert.Null(again.Resumes);
+        Assert.Contains(First, again.Carries ?? [], StringComparer.Ordinal);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = again.Launch, Item = again.Item, Ended = null, SessionId = SessionId.From(Third), Sequence = 2 });
+        _ = w.Files.Reporting.Add(again.Launch);
+        w.Files.EndTurn(again.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal(2, (await Requests(w)).Count);
+        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 }
