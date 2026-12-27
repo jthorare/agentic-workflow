@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -101,4 +102,8 @@ internal static class BoardText
 
     // A control character, or a format character (category Cf) other than the joiner: none of them draws anything, and some reorder or hide what is drawn.
     private static bool IsHidden(Rune rune) => Rune.IsControl(rune) || (rune.Value != Joiner && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format);
+
+    /// <summary>A refusal of the card's seat as one line: what happened, then what to do.</summary>
+    internal static string Refusal(CardSeatRefusalView refusal) =>
+        $"{(Clean(refusal.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere)} {Clean(refusal.Fix)}".TrimEnd();
 }

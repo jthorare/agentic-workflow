@@ -8,17 +8,17 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The cards whose agent ended and can be resumed, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
+/// The cards whose agent ended and can be resumed, each with why a Resume would be refused, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
 internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes)
 {
-    public async ValueTask<Result<IReadOnlySet<BoardCardId>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
         var linked = cards.Where(c => !c.HandsOff && !c.Archived && launched.Links.ContainsKey(c.Id)).ToList();
         if (linked.Count == 0)
         {
-            return FrozenSet<BoardCardId>.Empty;
+            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
         }
 
         var listed = await runs.Read(views, cancellationToken).ConfigureAwait(false);
@@ -27,8 +27,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
             return listed.Error;
         }
 
-        _ = wakes;
-        var ended = new HashSet<BoardCardId>();
+        var ended = new Dictionary<BoardCardId, CardSeatRefusal?>();
         foreach (var card in linked)
         {
             // why: an open run may start its next step at any moment
@@ -36,7 +35,13 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
                 && Resumes(launched.Launches, launched.Links[card.Id]) is { } gone
                 && !await silent.Is(gone, proof, cancellationToken).ConfigureAwait(false))   // why: an agent that wrote no conversation has nothing to resume
             {
-                _ = ended.Add(card.Id);
+                var open = await wakes.Open(card.Id, cancellationToken).ConfigureAwait(false);
+                if (open.IsError)
+                {
+                    return open.Error;
+                }
+
+                ended[card.Id] = CardWakeSentences.Held(card.Id, open.Value);
             }
         }
 

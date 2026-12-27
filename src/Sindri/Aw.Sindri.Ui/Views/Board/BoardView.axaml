@@ -475,6 +475,7 @@
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption subtle" Text="{Binding ResumeRefusedText}" IsVisible="{Binding ShowsResumeRefusal}" TextWrapping="Wrap" />
                               </StackPanel>
                             </Border>
                           </DataTemplate>

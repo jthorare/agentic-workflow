@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Boards;
+
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>What a card says once its rail learnt where its agent stands (<see cref="BoardCardViewModel"/>, continued; issue 6774).</summary>
@@ -15,6 +17,11 @@ internal sealed partial class BoardCardViewModel
             }
 
             Set(ref field, value);
+            if (!value)
+            {
+                ResumeRefusal = null;
+            }
+
             _endedWith = [.. _sessions, LatestRunLaunchSession, RailSession ?? string.Empty];
             OnChanged(nameof(StatusWord));
             OnChanged(nameof(CardLine));
@@ -23,8 +30,27 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    /// <summary>Why Resume would be refused for the ended agent; null when nothing refuses it.</summary>
+    internal CardSeatRefusalView? ResumeRefusal
+    {
+        get;
+        set
+        {
+            if (!Equals(field, value))
+            {
+                field = value;
+                OnChanged(nameof(ResumeRefusedText));
+                OnChanged(nameof(ShowsResumeRefusal));
+                RefreshQuickAction();
+            }
+        }
+    }
+
     /// <summary>Why Resume would be refused, and what to do, in the words the opened card uses; empty when nothing refuses it.</summary>
-    public string ResumeRefusedText { get; } = string.Empty;
+    public string ResumeRefusedText => ResumeRefusal is { } refusal ? BoardText.Refusal(refusal) : string.Empty;
+
+    /// <summary>True when the card in its column says why: not while the panel beside it shows the same words.</summary>
+    public bool ShowsResumeRefusal => ResumeRefusal is not null && !IsSelected;
 
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }
@@ -62,11 +88,11 @@ internal sealed partial class BoardCardViewModel
     }
 
     // why: absent means unknown, so a read never takes Ended away; a start in flight is newer than a read that says ended
-    private void ReadEnd(bool ended)
+    private void ReadEnd(bool ended, CardSeatRefusalView? refusal)
     {
         if (ended && !IsStarting && !IsAtWork && !IsRunWaiting)
         {
-            AgentEnded = true;
+            (AgentEnded, ResumeRefusal) = (true, refusal);
         }
     }
 
