@@ -792,7 +792,7 @@ public sealed partial class CardReplyServiceTests
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, null!, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),

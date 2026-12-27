@@ -1,0 +1,178 @@
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.WakeCardAgent;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A person chooses the agent of a card (issue 6916). No choice is Claude Code, and no other agent is ever taken without saying so.</summary>
+public sealed partial class CardReplyServiceTests
+{
+    private static WakeCardAgentRequest Choose(string id, string agent, long? seat = 0) => Wake(id, text: string.Empty) with { Provider = agent, ExpectSeat = seat };
+
+    [Fact]
+    public async Task Start_with_a_chosen_agent_starts_it_and_keeps_it_on_the_card()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+
+        var told = await first.Waker().Handle(Choose(First, "codex"), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Equal("codex", Assert.Single(await Details(w)).Agent);
+    }
+
+    [Fact]
+    public async Task Start_without_a_choice_starts_the_agent_the_card_keeps()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
+
+        var told = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Empty(await Details(w));
+    }
+
+    [Fact]
+    public async Task An_agent_with_no_system_prompt_gets_its_instructions_in_the_first_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+
+        _ = await first.Waker().Handle(Choose(First, "codex"), Token);
+
+        var asked = Assert.Single(await Requests(w));
+        Assert.NotEmpty(asked.Brief!);
+        Assert.Contains(asked.Brief!, asked.Say, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, true, "Codex is not installed")]
+    [InlineData(true, false, "Codex is not signed in")]
+    public async Task A_missing_agent_of_the_card_starts_nothing_and_no_other_agent(bool installed, bool signedIn, string says)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        (first.Checks.Installed, first.Checks.SignedIn) = (installed, signedIn);
+
+        var refused = await first.Waker().Handle(Choose(First, "codex"), Token);
+
+        Assert.Equal("SND-WAKE-009", refused.Error.Code);
+        Assert.Contains(says, refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Empty(await Details(w));
+    }
+
+    [Theory]
+    [InlineData(null, "SND-CLI-003")]
+    [InlineData(3L, "SND-WAKE-004")]
+    public async Task A_choice_needs_the_seat_the_caller_saw(long? seat, string code)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+
+        var refused = await first.Waker().Handle(Choose(First, "codex", seat), Token);
+
+        Assert.Equal(code, refused.Error.Code);
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task Resume_keeps_the_conversations_agent_when_the_card_says_another()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex") });
+        first.Cards.Card = first.Cards.Card with { Agent = "claude-code" };
+
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        var resumed = (await Requests(w))[1];
+        Assert.Equal((LaunchMode.Resume, "codex"), (resumed.Mode, resumed.Target.Value));
+    }
+
+    [Fact]
+    public async Task No_agent_of_another_kind_starts_by_itself_after_one_that_cannot_be_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+        first.Cards.Card = first.Cards.Card with { Agent = null };
+
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
+    public async Task The_same_kind_starts_new_after_a_conversation_that_cannot_be_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
+
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal("codex", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
+    public async Task A_chosen_agent_starts_new_when_the_old_conversation_cannot_be_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+
+        var told = await waker.Handle(Choose(Second, "antigravity"), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("antigravity", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
+    public async Task A_column_sends_no_skill_to_a_card_that_would_start_another_agent()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        card.Cards.Card = card.Cards.Card with { Agent = "codex" };
+
+        var refused = await columns.Send(Champion(Entry), Token);
+
+        Assert.Equal("SND-WAKE-018", refused.Error.Code);
+        Assert.Empty(await Requests(w));
+    }
+
+    // a card whose first agent of one kind was asked for
+    private static async Task<(Never Card, WakeCardAgentService Waker, ItemOpenRequested Asked)> Ran(World w, string agent)
+    {
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        var told = await waker.Handle(Choose(First, agent), Token);
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        return (first, waker, Assert.Single(await Requests(w)));
+    }
+
+    private static async Task<IReadOnlyList<BoardCardDetailsSet>> Details(World w) =>
+    [
+        .. (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardDetailsSet, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardDetailsSet>(e).Value),
+    ];
+}

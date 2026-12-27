@@ -32804,6 +32804,8 @@ Aw.Sindri.Core.Boards.BoardCardDetailing.Notes.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Notes.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Priority.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Priority.init -> void
+Aw.Sindri.Core.Boards.BoardCardRow.Agent.get -> string?
+Aw.Sindri.Core.Boards.BoardCardRow.Agent.init -> void
 Aw.Sindri.Core.Boards.BoardCardRow.Due.get -> string?
 Aw.Sindri.Core.Boards.BoardCardRow.Due.init -> void
 Aw.Sindri.Core.Boards.BoardCardRow.Labels.get -> string?
@@ -32816,10 +32818,12 @@ Aw.Sindri.Core.Boards.IBoardCardDetails
 Aw.Sindri.Core.Boards.IBoardCardDetails.SetDetails(Aw.Sindri.Core.Boards.BoardCardDetailing! details, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.BoardCardWritten!>!>
 Aw.Sindri.Core.Events.BoardCardDetailsSet
 Aw.Sindri.Core.Events.BoardCardDetailsSet.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardDetailsSet!
-Aw.Sindri.Core.Events.BoardCardDetailsSet.BoardCardDetailsSet(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes, string? Priority, string? Due, string? Labels) -> void
+Aw.Sindri.Core.Events.BoardCardDetailsSet.BoardCardDetailsSet(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes, string? Priority, string? Due, string? Labels, string? Agent = null) -> void
+Aw.Sindri.Core.Events.BoardCardDetailsSet.Agent.get -> string?
+Aw.Sindri.Core.Events.BoardCardDetailsSet.Agent.init -> void
 Aw.Sindri.Core.Events.BoardCardDetailsSet.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardCardDetailsSet.Card.init -> void
-Aw.Sindri.Core.Events.BoardCardDetailsSet.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels) -> void
+Aw.Sindri.Core.Events.BoardCardDetailsSet.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
 Aw.Sindri.Core.Events.BoardCardDetailsSet.Due.get -> string?
 Aw.Sindri.Core.Events.BoardCardDetailsSet.Due.init -> void
 Aw.Sindri.Core.Events.BoardCardDetailsSet.Equals(Aw.Sindri.Core.Events.BoardCardDetailsSet? other) -> bool
