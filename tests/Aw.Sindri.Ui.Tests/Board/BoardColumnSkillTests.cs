@@ -97,6 +97,40 @@ public sealed class BoardColumnSkillTests
         Assert.False(column.Skill.HasBadge);
     });
 
+    [Fact]
+    public Task A_save_switches_a_paused_rule_on() => OnBoard([Rule("review") with { Paused = true }], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        await hub.SaveColumnSkillAsync(column, Token);
+
+        Assert.Contains("binding-state brd_qa|bnd_skill|active|enabled", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Equal("/review", column.Skill.Badge);
+    });
+
+    [Fact]
+    public Task A_save_keeps_the_rules_filter_and_says_so() => OnBoard([Rule("review") with { Filter = new BoardBindingFilterView(HasPr: true) }], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        await hub.SaveColumnSkillAsync(column, Token);
+
+        Assert.Equal(new BoardBindingFilterView(HasPr: true), column.Skill.Rule?.Filter);
+        Assert.Contains("filter stays", column.Skill.Note, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_rule_with_an_output_is_shown_before_it_is_replaced() => OnBoard([Rule("review") with { Skills = [new ColumnSkillView("review", "none", "pull")] }], async (_, hub) =>
+    {
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal("Replace", column.Skill.SaveText);
+    });
+
     private static BoardColumnViewModel Column(BoardHubViewModel hub) => hub.Columns.Single(static c => string.Equals(c.Key, Doing, StringComparison.Ordinal));
 
     private static BoardBindingRowView Rule(params string[] skills) => new(

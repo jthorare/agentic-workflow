@@ -632,7 +632,7 @@ internal sealed partial class FakeSindriApi
         var row = new BoardBindingRowView(
             id, board, body.Column, body.Event.ToLowerInvariant(), body.ActionName, body.Filter, body.Workflow,
             WorkflowRevision: 1, SpecHash: "sha256:fake", found.Board.Repo, body.InputMap, body.OutcomeDestination,
-            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon, body.Skills);
+            Paused: idx >= 0 && rows[idx].Paused, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon, body.Skills);
         if (idx >= 0)
         {
             rows[idx] = row;
