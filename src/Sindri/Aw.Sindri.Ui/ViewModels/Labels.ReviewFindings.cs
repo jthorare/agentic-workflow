@@ -7,7 +7,9 @@ internal static partial class Labels
 {
     internal const string ReviewThisChange = "Review this change";
 
-    internal const string ReviewTurnsOn = "This turns on the workflow 'Review of a pull request'. Each review costs one model call.";
+    internal const string ReviewCost = "Each review costs one model call.";
+
+    internal const string ReviewTurnsOn = "This turns on the workflow 'Review of a pull request'. " + ReviewCost;
 
     internal const string ReviewRunRunning = "The review is running. Its findings show here when it ends.";
 
@@ -27,6 +29,13 @@ internal static partial class Labels
         "cancelled" => "The review was cancelled.",
         "succeeded" => "The review ended, but its result can't be shown here. Open the run in Workflows.",
         _ => "The review failed: " + (error ?? "no reason was given"),
+    };
+
+    internal static string ReviewFindingsNote(int count) => count switch
+    {
+        0 => string.Empty,
+        1 => "1 finding",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} findings"),
     };
 
     internal static string ReviewMadeFor(string head) => $"Made for {head[..Math.Min(7, head.Length)]}; the pull request has newer commits.";

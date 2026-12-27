@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.Tests.ReviewPage;
@@ -21,6 +23,19 @@ public sealed class ReviewFindingsTests
         await page.Findings.Work;
         return page;
     }
+
+    // a page that keeps its Viewed marks, as the app's does
+    private async Task<ReviewPageViewModel> Reopened(Preferences preferences)
+    {
+        _f.Serve("full");
+        var page = new ReviewPageViewModel(_f.Server, _f.Memory, preferences, clock: _f.Clock) { IsWide = true };
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+        await page.Findings.Work;
+        return page;
+    }
+
+    private static ReviewDiffFileViewModel FileOf(ReviewPageViewModel page) =>
+        page.Diff.Groups.SelectMany(static g => g.Files).First(static f => string.Equals(f.Path, File, StringComparison.Ordinal));
 
     private static string[] Drawn(ReviewPageViewModel page) =>
         [.. page.Diff.Rows.Select(static (r, i) => (Row: r, At: i)).Where(static p => p.Row is ReviewDiffFindingRow)
@@ -131,6 +146,36 @@ public sealed class ReviewFindingsTests
         var (slug, payload) = Assert.Single(_f.Server.StartedWorkflowPayloads);
         Assert.Equal(("pr-review", $$"""{"pull":"{{ReviewFindingsRun.Pull}}"}"""), (slug, payload));
         Assert.Equal([File + ":+12 Off by one."], Drawn(page), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_marked_Viewed_says_how_many_findings_it_holds_also_after_a_reopen()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", "Off by one."));
+        var preferences = new Preferences(new InMemoryPreferencesStore());
+        var page = await Reopened(preferences);
+        FileOf(page).IsViewed = true;
+        Assert.Equal("1 finding", FileOf(page).FindingsNote);
+
+        var again = await Reopened(preferences);
+
+        Assert.True(FileOf(again).IsFolded);
+        Assert.Empty(Drawn(again));
+        Assert.Equal("1 finding", FileOf(again).FindingsNote);
+        Assert.Contains(again.Diff.Rows, static r => r is ReviewDiffFileRow row && string.Equals(row.File.Path, File, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_cost_of_a_review_is_said_also_when_the_workflow_is_on()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded");
+        _f.Server.WorkflowAnswers["pr-review"] = RouteAnswer.Api("workflows-slug", "found");
+
+        var page = await Opened();
+
+        Assert.Equal("Each review costs one model call.", page.Findings.Notice);
+        await page.Findings.Review(Token);
+        Assert.Equal("Each review costs one model call.", page.Findings.Notice);
     }
 
     [Fact]

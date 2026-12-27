@@ -18,6 +18,7 @@ internal sealed partial class ReviewDiffViewModel
         foreach (var path in changed)
         {
             var file = files[path];
+            file.FindingsNote = Labels.ReviewFindingsNote(placed.Count(f => string.Equals(f.Path, path, StringComparison.Ordinal)));
             if (_findings.Paths.Contains(path))
             {
                 Open(file);
@@ -32,15 +33,13 @@ internal sealed partial class ReviewDiffViewModel
     private static bool IsInDiff(ReviewFindingViewModel finding, Dictionary<string, ReviewDiffFileViewModel> files) =>
         finding is { Path: { } path, Line: { } line } && files.TryGetValue(path, out var file) && file.Hunks.Any(h => h.Lines.Any(l => l.NewNumber == line));
 
-    // why: a finding in a folded file or group would not be seen; a file marked Viewed stays as the reader left it
+    // why: a finding in a folded file or group would not be seen; a file marked Viewed stays folded, and its header says how many it holds
     private void Open(ReviewDiffFileViewModel file)
     {
-        if (file.IsViewed)
-        {
-            return;
-        }
-
         Groups.First(g => g.Files.Contains(file)).IsFolded = false;
-        file.IsFolded = false;
+        if (!file.IsViewed)
+        {
+            file.IsFolded = false;
+        }
     }
 }

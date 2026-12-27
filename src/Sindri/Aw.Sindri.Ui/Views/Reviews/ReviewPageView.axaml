@@ -246,12 +246,13 @@
                 <DataTemplate DataType="rvm:ReviewDiffFileRow" x:DataType="rvm:ReviewDiffFileRow">
                   <Border Classes="diff-card first" Classes.last="{Binding IsLast}">
                     <StackPanel DataContext="{Binding File}" x:DataType="rvm:ReviewDiffFileViewModel">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="4,2,8,2">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="4,2,8,2">
                           <Button x:Name="ReviewDiffFold" Classes="flat" Click="OnToggleFile" AutomationProperties.Name="{Binding FoldName}"><TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" /></Button>
                           <TextBlock x:Name="ReviewDiffFile" Grid.Column="1" Classes="caption mono" VerticalAlignment="Center" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Status}" Margin="8,0" />
                           <TextBlock Grid.Column="3" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Stat}" Margin="0,0,8,0" />
-                          <CheckBox x:Name="ReviewDiffViewed" Grid.Column="4" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
+                          <TextBlock x:Name="ReviewFileFindings" Grid.Column="4" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <CheckBox x:Name="ReviewDiffViewed" Grid.Column="5" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
                         </Grid>
                       <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <TextBlock Classes="caption" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Top" />

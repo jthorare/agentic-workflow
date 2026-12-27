@@ -43,7 +43,7 @@ internal sealed partial class ReviewFindingsViewModel
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
         var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
-        Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : string.Empty;
+        Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
         var runs = await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true);
         foreach (var row in runs.IsError ? [] : runs.Value.Runs.Take(RunsLookedAt))
         {
@@ -58,8 +58,6 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task StartOne(Uri url, CancellationToken cancellationToken)
     {
-        _ = diff.ShowFindings([]);
-        Forget();
         Status = Labels.ReviewRunRunning;
         var ready = await Ready(url, cancellationToken).ConfigureAwait(true);
         if (ready.IsError || !ready.Value)
@@ -68,8 +66,9 @@ internal sealed partial class ReviewFindingsViewModel
             return;
         }
 
-        Notice = string.Empty;
-
+        Notice = Labels.ReviewCost;
+        _ = diff.ShowFindings([]);   // only now: a press that just shows the notice leaves the findings on screen
+        (_result, Above) = (null, []);
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
         var started = await api.StartWorkflowRun(url, Slug, payload, cancellationToken).ConfigureAwait(true);
         if (started.IsError || started.Value.Run.Length == 0)
@@ -97,7 +96,7 @@ internal sealed partial class ReviewFindingsViewModel
             return workflow.IsError ? workflow.Error : true;
         }
 
-        if (Notice.Length == 0)
+        if (!string.Equals(Notice, Labels.ReviewTurnsOn, StringComparison.Ordinal))
         {
             Notice = Labels.ReviewTurnsOn;
             return false;

@@ -32,5 +32,7 @@ public sealed class ReviewFindingFrameTests : FrameHost
 
         Assert.True(under > 0 && under <= line.Bounds.Height + 16, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the finding drew {under} below its line"));
         Assert.Equal("Blocking finding, src/Api/A/A.Core/X.cs:12: Loses data.", ((ReviewFindingViewModel)finding.DataContext!).AutomationName);
+        var note = window.GetVisualDescendants().OfType<TextBlock>().First(static c => string.Equals(c.Name, "ReviewFileFindings", StringComparison.Ordinal) && c.IsEffectivelyVisible);
+        Assert.Equal("1 finding", note.Text);
     });
 }
