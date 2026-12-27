@@ -64,6 +64,14 @@ public sealed class StockTemplatesTests
             result.Value.Starters.Select(static t => t.Name), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task No_two_starters_have_the_same_title()
+    {
+        var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
+
+        Assert.Distinct(result.Value.Starters.Select(static t => t.Title), StringComparer.Ordinal);
+    }
+
     [Theory]
     [InlineData("board-project-stage")]
     [InlineData("board-plan-build")]

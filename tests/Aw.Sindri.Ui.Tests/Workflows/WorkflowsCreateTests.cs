@@ -67,6 +67,22 @@ public sealed class WorkflowsCreateTests
         Assert.Empty(page.TemplatesNote);
     }
 
+    [Fact]
+    public async Task A_form_opened_again_when_the_list_can_no_longer_be_read_goes_back_to_the_three()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, """{"templates":[],"starters":[{"name":"pr-review","title":"Review of a pull request","description":"Reviews."}]}""");
+        var page = await Opened();
+        await page.TemplatesRead;
+        page.CancelCreate();
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.NotFound, "{}");
+
+        page.OpenCreate();
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("weekday-check", page.SelectedTemplate);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "{}")]
     [InlineData(HttpStatusCode.OK, """{"templates":[]}""")]
