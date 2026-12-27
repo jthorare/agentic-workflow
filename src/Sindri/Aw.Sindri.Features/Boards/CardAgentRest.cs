@@ -59,7 +59,7 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return CardWaits.Background;
         }
 
-        var seen = Scanned()?.Sessions.FirstOrDefault(s => Is(s, row));
+        var seen = Scanned()?.Sessions.FirstOrDefault(s => CardAgentProof.Is(s, row));
         if (files.OwnerWaiting(launch) || seen?.State == SessionState.Asking)
         {
             return CardWaits.Asking;
@@ -68,12 +68,9 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
         return Person(row, seen) ?? Turn(row, seen);
     }
 
-    private bool Gone(LaunchRow row) => Scanned() is { } current && !current.Sessions.Any(s => Is(s, row));
+    private bool Gone(LaunchRow row) => Scanned() is { } current && CardAgentProof.Missing(current, row);
 
     private SessionSnapshot? Scanned() => snapshot.Current is { } current && proof.Now - current.ObservedAt <= _fresh ? current : null;
-
-    private static bool Is(ObservedSession session, LaunchRow row) =>
-        session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
     private string? Person(LaunchRow row, ObservedSession? seen)
     {
