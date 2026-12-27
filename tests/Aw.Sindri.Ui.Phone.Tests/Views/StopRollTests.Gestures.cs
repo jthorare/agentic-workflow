@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -24,7 +27,7 @@ public sealed partial class StopRollTests
             var spot = Fingers.Middle(phone.Window, words);
             var finger = phone.Window.TouchBegin(spot);
             Dispatcher.UIThread.RunJobs();
-            words.RaiseEvent(new HoldingRoutedEventArgs(HoldingState.Started, default, PointerType.Touch));
+            words.RaiseEvent(LongPress());
             phone.Window.TouchEnd(finger, spot);
             Dispatcher.UIThread.RunJobs();
 
@@ -36,11 +39,19 @@ public sealed partial class StopRollTests
             Assert.Equal(0, doubles);
         }
 
-        words.RaiseEvent(new HoldingRoutedEventArgs(HoldingState.Started, default, PointerType.Touch));
+        words.RaiseEvent(LongPress());
 
         // the control: the same long press counts after a touch that stopped nothing
         Assert.Equal(1, holds);
     });
+
+    // why: a real long press takes real time, and Avalonia keeps the event's constructor to itself
+    private static HoldingRoutedEventArgs LongPress() => (HoldingRoutedEventArgs)Activator.CreateInstance(
+        typeof(HoldingRoutedEventArgs),
+        BindingFlags.Instance | BindingFlags.NonPublic,
+        binder: null,
+        [HoldingState.Started, default(Point), PointerType.Touch, null],
+        CultureInfo.InvariantCulture)!;
 
     [Theory]
     [InlineData(381)]
