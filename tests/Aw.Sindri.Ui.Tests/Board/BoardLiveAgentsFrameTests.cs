@@ -96,6 +96,46 @@ public sealed class BoardLiveAgentsFrameTests
         }
     }, _first);
 
+    [Fact]
+    public Task The_frame_stays_under_the_pointer_and_with_the_keyboard_focus() => OnBoard((window, hub) =>
+    {
+        Click(window, "crd_2");
+        var row = Rows(window).Single(static r => string.Equals(Id(r), "crd_2", StringComparison.Ordinal));
+        Assert.True(row.IsPointerOver);
+        Assert.Equal("crd_2", Framed(window));
+
+        window.MouseMove(new Point(window.Width - 5, 5));
+        _ = row.Focus(NavigationMethod.Tab);
+        Settle(window);
+
+        Assert.Equal((true, "crd_2"), (row.IsFocused, Framed(window)));
+        return Task.CompletedTask;
+    }, _first, _second, _third);
+
+    [Fact]
+    public Task A_card_opened_from_the_board_frames_its_row() => OnBoard((window, hub) =>
+    {
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.All).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal)));
+        Settle(window);
+
+        Assert.Equal("crd_2", Framed(window));
+        return Task.CompletedTask;
+    }, _first, _second, _third);
+
+    [Fact]
+    public Task The_dot_and_the_word_of_a_running_agent_have_the_running_colour() => OnBoard((window, hub) =>
+    {
+        Assert.True(window.TryFindResource("Brush.Status.Running.Fg", window.ActualThemeVariant, out var running));
+        var colour = ((ISolidColorBrush)running!).Color;
+
+        Assert.Equal((colour, false), (StateColour(window, "crd_2"), StateColour(window, "crd_4") == colour));
+        return Task.CompletedTask;
+    }, _first, _second, BoardSamples.Card("crd_4", "In Progress", "Sign in by email", sessions: 1, working: 0));
+
+    private static Color StateColour(Window window, string id) =>
+        ((ISolidColorBrush)Rows(window).Single(r => string.Equals(Id(r), id, StringComparison.Ordinal))
+            .GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Text!.StartsWith('●')).Foreground!).Color;
+
     private static string Id(Button row) => ((BoardAgentEntry)row.DataContext!).CardId;
 
     private static List<Button> Rows(Window window) =>
