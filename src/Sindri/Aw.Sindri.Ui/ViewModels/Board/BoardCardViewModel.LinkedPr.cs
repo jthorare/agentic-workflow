@@ -25,7 +25,8 @@ internal sealed partial class BoardCardViewModel
         : string.Empty;
 
     /// <summary>Why a card with a linked pull request has no Merge button; empty when nothing is to say.</summary>
-    public string MergeUnreadNote => IsMergeNotKnown && !IsDoneColumn ? Labels.BoardMergeUnread : string.Empty;
+    public string MergeUnreadNote =>
+        IsMergeNotKnown && !IsDoneColumn && !string.Equals(PrimaryPr, _mergedPull, StringComparison.OrdinalIgnoreCase) ? Labels.BoardMergeUnread : string.Empty;
 
     // the reason of the "Merged" step with no answer, for the card's accessible name
     private string MergeNote => IsMergeNotKnown ? Labels.BoardMergeNotKnown : string.Empty;
