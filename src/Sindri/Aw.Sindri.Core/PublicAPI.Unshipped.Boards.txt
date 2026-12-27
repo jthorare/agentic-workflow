@@ -804,3 +804,5 @@ static Aw.Sindri.Core.WaitingNotices.AskingCard.operator !=(Aw.Sindri.Core.Waiti
 static Aw.Sindri.Core.WaitingNotices.AskingCard.operator ==(Aw.Sindri.Core.WaitingNotices.AskingCard? left, Aw.Sindri.Core.WaitingNotices.AskingCard? right) -> bool
 Aw.Sindri.Core.WaitingNotices.IAskingCards
 Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
+static readonly Aw.Sindri.Core.SindriErrors.MergeNotReady -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MergeUnknown -> Aw.Kernel.ErrorDefinition!
