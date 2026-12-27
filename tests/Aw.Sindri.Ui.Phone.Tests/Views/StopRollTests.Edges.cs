@@ -66,6 +66,8 @@ public sealed partial class StopRollTests
     [InlineData(false)]
     public Task A_coast_in_a_page_that_was_left_swallows_no_tap_on_return(bool hidden) => OnUi(() =>
     {
+        // the clock stands, so that only the end of the coast can make the list stand
+        using var clock = new Frozen();
         using var phone = Lists(381);
         var page = (Control)phone.View.Slot.Content!;
         var button = phone.Button("left 2");

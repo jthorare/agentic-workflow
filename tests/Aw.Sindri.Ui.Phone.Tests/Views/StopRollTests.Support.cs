@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -29,6 +30,18 @@ public sealed partial class StopRollTests
         var (left, right) = (List("left"), List("right"));
         Grid.SetColumn(right, 1);
         return new Phone(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } }, width, 600);
+    }
+
+    // why: the age of a coast decides whether it still counts as rolling, and a slow machine must not decide that
+    private sealed class Frozen : IDisposable
+    {
+        private readonly TimeProvider _real = CoastGuard.Clock;
+
+        internal Frozen() => CoastGuard.Clock = Time;
+
+        internal FakeTimeProvider Time { get; } = new();
+
+        public void Dispose() => CoastGuard.Clock = _real;
     }
 
     private sealed class Phone : IDisposable

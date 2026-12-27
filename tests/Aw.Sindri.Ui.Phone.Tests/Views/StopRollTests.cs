@@ -10,8 +10,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Views;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -93,24 +91,15 @@ public sealed partial class StopRollTests
     [Fact]
     public Task A_list_that_only_creeps_takes_the_touch_as_any_other() => OnUi(() =>
     {
-        var clock = new FakeTimeProvider();
-        var real = CoastGuard.Clock;
-        CoastGuard.Clock = clock;
-        try
-        {
-            using var phone = Lists(381);
-            var button = phone.Button("left 2");
+        using var clock = new Frozen();
+        using var phone = Lists(381);
+        var button = phone.Button("left 2");
 
-            using var coast = new Coast(Phone.Roller(button));
-            clock.Advance(TimeSpan.FromSeconds(2));
-            phone.Touch(button);
+        using var coast = new Coast(Phone.Roller(button));
+        clock.Time.Advance(TimeSpan.FromSeconds(2));
+        phone.Touch(button);
 
-            Assert.Equal(1, phone.Clicks);
-        }
-        finally
-        {
-            CoastGuard.Clock = real;
-        }
+        Assert.Equal(1, phone.Clicks);
     });
 
     [Fact]
