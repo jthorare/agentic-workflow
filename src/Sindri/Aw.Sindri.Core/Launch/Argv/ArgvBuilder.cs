@@ -56,7 +56,7 @@ public static class ArgvBuilder
     private static Result<IReadOnlyList<string>> Unattended(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs, bool resume)
     {
         // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
-        var needsLine = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
+        var needsLine = resume && !inputs.ByPerson && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
         var formed = needsLine && entry.PolicyForm == PolicyForm.Antigravity
             ? AntigravityResume(argv, entry, step, inputs)
             : WithForms(needsLine ? [.. argv, inputs.Seed] : argv, entry, step, inputs.PolicyFilePath, inputs.RepoPath);

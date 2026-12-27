@@ -1,0 +1,148 @@
+using System.Text.Json.Nodes;
+using Aw.Context.Testing.Engine;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Host.Models;
+using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.Launch;
+
+/// <summary>What brings a step's agent back is what started it: the same rules, folder, time limit and model (issue 6752).</summary>
+[Trait("Lane", "integration")]
+public sealed class AgentStepRebuildTests
+{
+    private const string Docs = "/work/docs";
+
+    private static readonly WorkflowId _workflow = WorkflowId.From("WF-00000000000000000000000000000001");
+    private static readonly NodeId _agent = NodeId.From("agent");
+    private static readonly SessionId _session = SessionId.From("5e55e55e-0000-4000-8000-000000000001");
+    private static readonly LaunchId _next = LaunchId.From("LCH-" + new string('0', 31) + "9");
+
+    private readonly FakeLauncher _launcher = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static JsonObject Config() => new()
+    {
+        ["repo"] = "web",
+        ["prompt"] = "Watch CI",
+        ["readOnlyRepos"] = new JsonArray("docs"),
+        ["allowPush"] = false,
+        ["timeout"] = "45m",
+    };
+
+    [Fact]
+    public async Task A_persons_resume_has_the_settings_of_the_first_launch()
+    {
+        var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""");
+        _ = await launching.Launch(node, Token);
+        var first = Assert.Single(_launcher.Requests);
+
+        var again = await launching.Rebuild(Row(first.Launch, "claude-code"), _next, _session, Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        var request = again.Value;
+        var (was, now) = (first.Step!.Policy!, request.Step!.Policy!);
+        Assert.Equal(was.AllowedTools, now.AllowedTools);
+        Assert.Equal(was.DeniedTools, now.DeniedTools);
+        Assert.Equal(was.ReadOnlyPaths, now.ReadOnlyPaths);
+        Assert.Equal([Docs], now.ReadOnlyPaths);
+        Assert.Equal(was.WritablePath, now.WritablePath);
+        Assert.Null(now.Github);
+        Assert.True(now.ResumeHook);
+        Assert.Equal(first.StepTimeout, request.StepTimeout);
+        Assert.Equal(first.Task!.HostGroups, request.Task!.HostGroups);
+        Assert.Equal(first.Worktree, request.Worktree);
+        Assert.Equal(first.Node, request.Node);
+        Assert.Equal((_next, LaunchMode.Resume, _session, "opus"), (request.Launch, request.Mode, request.Resume!.Value, request.Step.Model));
+        Assert.True(request.ByPerson);
+        Assert.False(request.Attended);
+    }
+
+    [Theory]
+    [InlineData("run_skill", "claude-code")]
+    [InlineData("run_agent", "cursor")]
+    public async Task What_cant_be_brought_back_says_to_run_the_step_again(string type, string target)
+    {
+        var (launching, _) = await Setup(type, """{"kind":"manual"}""");
+
+        var again = await launching.Rebuild(Row(_next, target), _next, _session, Token);
+
+        Assert.True(again.IsError);
+        Assert.Contains("Run the step again", again.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_timers_resume_of_a_continued_step_keeps_its_folder_and_model()
+    {
+        var origin = WorkflowRunId.Of(WorkflowSlug.From("timer-test"), revision: 1, occurrence: 7);
+        var (launching, node) = await Setup("run_agent", $$$"""{"kind":"manual","fromNode":"agent","continue":{"origin":"{{{origin.Value}}}","previous":"interrupted"}}""");
+
+        _ = await launching.Resume(node, _next, (_session, "opus"), "go on", Token);
+
+        var request = Assert.Single(_launcher.Requests);
+        Assert.Equal(RunAgentLaunches.WorktreeFor(NodeRunAddress.Of(origin, _agent), "/work/web"), request.Worktree);
+        Assert.Equal("opus", request.Step!.Model);
+        Assert.Equal([Docs], request.Step.Policy!.ReadOnlyPaths);
+    }
+
+    private static LaunchRow Row(LaunchId launch, string target) => new(
+        launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From(target), "engine", LaunchState.Started,
+        KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, _session, ReportedSessionId: null,
+        TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
+        new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep { Run = RunId().Value, Node = _agent.Value }, Sequence: 1) { Model = "opus" };
+
+    private static WorkflowRunId RunId() => WorkflowRunId.Of(WorkflowSlug.From("timer-test"), revision: 1, occurrence: 1);
+
+    private async Task<(AgentNodeLaunching Launching, AgentNodeRef Node)> Setup(string type, string trigger)
+    {
+        var slice = new SliceHarness();
+        _ = await slice.HoldLease();
+        var workflows = new InMemoryWorkflowStore(slice.Clock);
+        var runs = new InMemoryWorkflowRunStore(slice.Clock);
+        var agent = new GraphNode(_agent, type, Title: null, Config(), OnFailure: null);
+        var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, _agent)]);
+        _ = (await workflows.Create(_workflow, WorkflowSlug.From("timer-test"), spec, "owner", Token)).Value;
+        _ = (await runs.Insert(new WorkflowRun(RunId(), _workflow, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;
+        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/work/web"), new RepoEntry("docs", Docs)], Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("claude-code"))));
+        var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
+        var launching = new AgentNodeLaunching(
+            new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
+            new GraphResourceEnsurer(provisioner: null, workflows),
+            new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")),
+            new AgentLaunchStart(
+                new AgentLaunchWaiting(_launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
+                recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
+            launcher: _launcher);
+        return (launching, new AgentNodeRef(RunId(), _agent, ItemIndex: 0));
+    }
+
+    private sealed class Approved(LoadedProfile profile) : IApprovedProfile
+    {
+        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(profile);
+    }
+
+    private sealed class NoLaunches : ILaunchViews
+    {
+        public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<LaunchRow?>(value: null));
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForRepo(RepoName repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<LaunchRow>>> Since(DateTimeOffset since, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}

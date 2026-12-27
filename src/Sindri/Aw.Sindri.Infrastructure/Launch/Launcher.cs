@@ -127,7 +127,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     // why: a resume never starts in another folder than its conversation's: the agent would not find it, and would start silently somewhere else
     private static Error? ResumeRefusal(LaunchRequest request, bool sandboxEnabled)
     {
-        if (request is not { Attended: true, Mode: LaunchMode.Resume })
+        if (request.Mode != LaunchMode.Resume || !(request.Attended || request.ByPerson))
         {
             return null;
         }
@@ -142,7 +142,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
 
     // why: only a workflow's start waits (L31): a person at the keyboard is never refused
     private async ValueTask<FailedLaunch?> Held(LaunchRequest request, CancellationToken cancellationToken) =>
-        !request.Attended && await parts.MemoryWait(request.Launch, cancellationToken).ConfigureAwait(false) is { } waits ? Fail(waits) : null;
+        !request.Attended && !request.ByPerson && await parts.MemoryWait(request.Launch, cancellationToken).ConfigureAwait(false) is { } waits ? Fail(waits) : null;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)
@@ -282,5 +282,5 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private string? RunDirectoryOf(LaunchRequest request) => request.Attended ? null : StepEnvironment.RunDirectoryOf(request, parts.Options.SindriHome);
 
     // The folder a person's session works in: what Prepare uses as its working directory.
-    private static string? FolderOf(LaunchRequest request) => request.Attended ? request.Worktree ?? request.RepoPath : null;
+    private static string? FolderOf(LaunchRequest request) => request.Attended || request.ByPerson ? request.Worktree ?? request.RepoPath : null;
 }

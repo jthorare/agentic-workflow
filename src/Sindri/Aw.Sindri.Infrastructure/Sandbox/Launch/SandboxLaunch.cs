@@ -40,7 +40,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
 
         var limit = asked.Value.Settings?.Limits?.Sessions ?? SandboxDefaults.Sessions;
         var prepared = await cap.Start(limit, ct => Confine(asked.Value, argv, ct), cancellationToken).ConfigureAwait(false);
-        if (prepared.IsError && request.Attended && string.Equals(prepared.Error.Code, SindriErrors.LaunchSessionWait.Code, StringComparison.Ordinal))
+        if (prepared.IsError && (request.Attended || request.ByPerson) && string.Equals(prepared.Error.Code, SindriErrors.LaunchSessionWait.Code, StringComparison.Ordinal))
         {
             prepared = AttendedFull(prepared.Error);   // a person can close a session: said at once, not a wait
         }

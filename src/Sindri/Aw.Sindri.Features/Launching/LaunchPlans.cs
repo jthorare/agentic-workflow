@@ -51,13 +51,20 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return refused;   // the spend moved since the open (E-28): an attach starts no process, so only a start is held to it
         }
 
+        var history = request.Mode == LaunchMode.Resume ? await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<LaunchRow>>([]);
+        var ended = history.IsError ? null : Ended(request, history.Value);
+        if (ended is not null && StepOf(ended, history.Value) is { } step)
+        {
+            return await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false);
+        }
+
         var path = RepoPath(item.Value?.Repo, approved.Value?.Profile.Repos);
         if (path is null)
         {
             return SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)");
         }
 
-        var resume = await ResumeFor(request, path, cancellationToken).ConfigureAwait(false);
+        var resume = ResumeFor(request, ended, path);
         if (resume.IsError)
         {
             return resume.Error;
@@ -72,18 +79,35 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
     private static string? Opening(Core.Events.ItemOpenRequested request) =>
         request.CardFile is null && request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
 
-    /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
-    private async ValueTask<Result<(SessionId? Session, string? Folder)>> ResumeFor(Core.Events.ItemOpenRequested request, string repoPath, CancellationToken cancellationToken)
+    private static LaunchRow? Ended(Core.Events.ItemOpenRequested request, IReadOnlyList<LaunchRow> history) =>
+        request.Resumes is { } from ? history.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
+            : LaunchRules.ResumeCandidate(history.Where(row => row.Target == request.Target));
+
+    // the step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step
+    private static LaunchRow? StepOf(LaunchRow ended, IReadOnlyList<LaunchRow> history) =>
+        ended.ResumableId is not { } session ? null
+            : history.Where(row => row.ResumableId == session && (row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null)).MinBy(static row => row.RequestedAt);
+
+    // why: a step's agent comes back as the launch its step made, never as a plain session of the item
+    private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow step, CancellationToken cancellationToken)
+    {
+        if (_steps is null || ended.ResumableId is not { } session)
+        {
+            return SindriErrors.LaunchNoSession.With("Sindri can't tell what settings this step's agent had, so it can't come back. Run the step again.");
+        }
+
+        var again = await _steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
+        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request) };
+    }
+
+    /// <summary>The session a resume addresses (nulls for any other mode): the picked ended session, and the worktree its conversation began in (null for the checkout).</summary>
+    private static Result<(SessionId? Session, string? Folder)> ResumeFor(Core.Events.ItemOpenRequested request, LaunchRow? ended, string repoPath)
     {
         if (request.Mode != LaunchMode.Resume)
         {
             return (null, null);
         }
 
-        var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        var ended = history.IsError ? null
-            : request.Resumes is { } from ? history.Value.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
-            : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target));
         if (ended?.ResumableId is not { } found)
         {
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume
