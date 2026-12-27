@@ -16,7 +16,8 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     private const string Red = "[From an event of the card's pull request. " + Fence
-        + "CI is red on acme/app#4 at commit abc1234. Read the failing checks, fix them on the pull request's branch and push.";
+        + "CI is red on acme/app#4 at commit abc1234. Read the failing checks, fix them on the pull request's branch and push. "
+        + "If the base branch fails the same check, don't fix it here; say so on the card.";
 
     [Fact]
     public async Task A_red_check_waits_for_the_end_of_the_running_agents_turn()
