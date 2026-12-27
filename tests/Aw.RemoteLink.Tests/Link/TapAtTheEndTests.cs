@@ -79,6 +79,10 @@ public sealed class TapAtTheEndTests
         Assert.True(second.IsError, "the dropped tap connected");
         Assert.Equal(RemoteLinkErrors.Busy.Code, second.Error.Code);
         Assert.Equal((LinkPhase.Idle, opened), (f.Link.State.Phase, f.Transport.SessionsOpened));
+
+        // a tap made after the disconnect is a new one
+        Assert.Equal(LinkPhase.Connected, (await f.Connect()).Phase);
+        _ = await f.Link.Disconnect();
     }
 
     // the tap made when the first state of this phase is told, once
