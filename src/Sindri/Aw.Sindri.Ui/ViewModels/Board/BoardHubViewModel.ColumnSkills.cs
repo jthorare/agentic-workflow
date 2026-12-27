@@ -1,0 +1,103 @@
+using Aw.Sindri.Ui.Api.Boards;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>A column's skill, chosen on the column itself (<see cref="BoardHubViewModel"/>, continued).</summary>
+internal sealed partial class BoardHubViewModel
+{
+    private IReadOnlyList<BoardBindingRowView> _skillRules = [];
+
+    /// <summary>Reads what can be chosen for a column, as its flyout opens.</summary>
+    internal async Task OpenColumnSkillAsync(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        var skill = column.Skill;
+        skill.Note = string.Empty;
+        if (_board is not { } board || _url is not { } url)
+        {
+            return;
+        }
+
+        var listed = await _api.ColumnSkills(url, board, cancellationToken).ConfigureAwait(true);
+        if (listed.IsError)
+        {
+            skill.Note = Labels.BoardActionFailed("list the skills", listed.Error);
+            return;
+        }
+
+        skill.Offer(listed.Value.Skills ?? []);
+    }
+
+    /// <summary>Saves the chosen skill as the column's one skill.</summary>
+    internal async Task SaveColumnSkillAsync(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        var skill = column.Skill;
+        if (!skill.CanSave || skill.Chosen is not { } chosen || _board is not { } board || _url is not { } url)
+        {
+            return;
+        }
+
+        skill.Busy = true;
+        try
+        {
+            var body = new SaveBoardBindingBody(column.Key, "enter", Workflow: null, Skills: [new ColumnSkillView(chosen, skill.Input)]);
+            var saved = await _api.SaveBoardBinding(url, board, body, cancellationToken).ConfigureAwait(true);
+            if (saved.IsError)
+            {
+                skill.Note = Labels.BoardActionFailed("save the skill", saved.Error);
+                return;
+            }
+
+            await LoadBoardBindingsAsync(url, board, _asked, cancellationToken).ConfigureAwait(true);
+            skill.Note = $"A card moved into {column.Name} now gets /{BoardText.Clean(chosen)}.";
+        }
+        finally
+        {
+            skill.Busy = false;
+        }
+    }
+
+    /// <summary>Removes the column's skill.</summary>
+    internal async Task RemoveColumnSkillAsync(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        var skill = column.Skill;
+        if (!skill.CanRemove || skill.Rule is not { } rule || _board is not { } board || _url is not { } url)
+        {
+            return;
+        }
+
+        skill.Busy = true;
+        try
+        {
+            var removed = await _api.SetBoardBindingState(url, board, rule.Id, new SetBoardBindingStateBody(Paused: false, Disabled: true), cancellationToken).ConfigureAwait(true);
+            if (removed.IsError)
+            {
+                skill.Note = Labels.BoardActionFailed("remove the skill", removed.Error);
+                return;
+            }
+
+            await LoadBoardBindingsAsync(url, board, _asked, cancellationToken).ConfigureAwait(true);
+            skill.Chosen = null;
+            skill.Note = $"{column.Name} has no skill now.";
+        }
+        finally
+        {
+            skill.Busy = false;
+        }
+    }
+
+    // keeps the rules that hold skills and shows them on their columns; returns the workflow rules for the settings panel
+    private IReadOnlyList<BoardBindingRowView> TakeSkillRules(IReadOnlyList<BoardBindingRowView> rows)
+    {
+        _skillRules = [.. rows.Where(static b => b.Skills is not null && !b.Disabled)];
+        ApplyColumnSkills();
+        return [.. rows.Where(static b => b.Workflow is not null)];
+    }
+
+    private void ApplyColumnSkills()
+    {
+        foreach (var column in Columns)
+        {
+            column.Skill.Rule = _skillRules.FirstOrDefault(r => string.Equals(r.Column, column.Key, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+}

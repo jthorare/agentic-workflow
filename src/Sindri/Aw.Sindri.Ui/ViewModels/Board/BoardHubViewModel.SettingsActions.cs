@@ -214,7 +214,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         _bound = asked;
-        var rows = listed.Value.Bindings ?? [];
+        // why: the server answers the rules with skills apart; the board keeps one list, and ApplyBindings takes them out again
+        IReadOnlyList<BoardBindingRowView> rows = [.. listed.Value.Bindings ?? [], .. listed.Value.SkillRules ?? []];
         _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
         _circles = listed.Value.Circles ?? [];
@@ -235,7 +236,8 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
     {
-        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => Same(p.First, p.Second)))
+        rows = TakeSkillRules(rows);
+        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => p.First.Same(p.Second)))
         {
             return;
         }
@@ -249,7 +251,6 @@ internal sealed partial class BoardHubViewModel
     }
 
     // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
-    private static bool Same(BoardBindingRowView a, BoardBindingRowView b) => (a with { InputMap = null }) == (b with { InputMap = null });
 
     private void ApplyColumnBadges()
     {
@@ -285,7 +286,7 @@ internal sealed partial class BoardHubViewModel
         _circles = [];
         IsArchiveConfirming = false;
         BoardAutoMove = false;
-        _rawBindings = [];
+        _rawBindings = TakeSkillRules([]);
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);

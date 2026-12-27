@@ -247,6 +247,8 @@ public sealed partial class BoardColumnBindingTests
     {
         public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
             string.Equals(skill, "prChampion", StringComparison.Ordinal) && projects is ["/home/joi/code/api"];
+
+        public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }
 
     private sealed partial class Rig

@@ -703,6 +703,7 @@ Aw.Sindri.Core.Boards.ColumnSkillSent.Launch.init -> void
 Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.init -> void
 Aw.Sindri.Core.Boards.IAgentSkills
+Aw.Sindri.Core.Boards.IAgentSkills.List(System.Collections.Generic.IReadOnlyList<string!>! projects) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.InstalledSkill!>!
 Aw.Sindri.Core.Boards.IAgentSkills.Installed(string! skill, System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> bool
 Aw.Sindri.Core.Boards.ICardColumnEntry
 Aw.Sindri.Core.Boards.ICardColumnEntry.Current(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardColumnEntry!>!>
@@ -764,3 +765,17 @@ Aw.Sindri.Core.Boards.ColumnSkill.Stay.get -> long?
 Aw.Sindri.Core.Boards.ColumnSkill.Stay.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Held.get -> bool
 Aw.Sindri.Core.Boards.CardAgentTold.Held.init -> void
+Aw.Sindri.Core.Boards.InstalledSkill
+Aw.Sindri.Core.Boards.InstalledSkill.<Clone>$() -> Aw.Sindri.Core.Boards.InstalledSkill!
+Aw.Sindri.Core.Boards.InstalledSkill.Deconstruct(out string! Name, out string! Description) -> void
+Aw.Sindri.Core.Boards.InstalledSkill.Description.get -> string!
+Aw.Sindri.Core.Boards.InstalledSkill.Description.init -> void
+Aw.Sindri.Core.Boards.InstalledSkill.Equals(Aw.Sindri.Core.Boards.InstalledSkill? other) -> bool
+Aw.Sindri.Core.Boards.InstalledSkill.InstalledSkill(string! Name, string! Description) -> void
+Aw.Sindri.Core.Boards.InstalledSkill.Name.get -> string!
+Aw.Sindri.Core.Boards.InstalledSkill.Name.init -> void
+override Aw.Sindri.Core.Boards.InstalledSkill.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.InstalledSkill.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.InstalledSkill.ToString() -> string!
+static Aw.Sindri.Core.Boards.InstalledSkill.operator !=(Aw.Sindri.Core.Boards.InstalledSkill? left, Aw.Sindri.Core.Boards.InstalledSkill? right) -> bool
+static Aw.Sindri.Core.Boards.InstalledSkill.operator ==(Aw.Sindri.Core.Boards.InstalledSkill? left, Aw.Sindri.Core.Boards.InstalledSkill? right) -> bool

@@ -1,0 +1,34 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Lists what a person can choose as a column's skill: Claude Code's installed skills, with the board's repo's own.</summary>
+/// <param name="check">Finds the board's checkouts.</param>
+/// <param name="skills">Reads the skill folders.</param>
+/// <param name="callers">The caller.</param>
+internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkills skills, ICallerContextAccessor callers)
+    : IService<ListColumnSkillsRequest, ListColumnSkillsResponse>
+{
+    public async ValueTask<Result<ListColumnSkillsResponse>> Handle(ListColumnSkillsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is null)
+        {
+            return SindriErrors.AuthRefused.With("a column's skills need a caller");
+        }
+
+        var found = await check.Checkouts(request.Board, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var (repo, checkouts) = found.Value;
+        var listed = skills.List(checkouts).Where(static s => ColumnSkillLine.Name.IsMatch(s.Name)).ToList();
+        return new ListColumnSkillsResponse(listed, checkouts.Count > 0 ? repo : null);
+    }
+}

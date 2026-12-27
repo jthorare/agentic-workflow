@@ -1,0 +1,142 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>A column's skill, chosen with clicks on the column itself (issue 6774).</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardColumnSkillTests
+{
+    private const string Doing = "In Progress";
+
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public Task A_skill_is_chosen_with_clicks_and_shows_on_the_column() => OnBoard([], async (window, hub) =>
+    {
+        var open = window.GetVisualDescendants().OfType<Button>()
+            .First(static b => b.Name == "BoardColumnSkillButton" && b.DataContext is BoardColumnViewModel { Key: Doing });
+
+        Click(window, open);
+        var panel = (Control)((Flyout)open.Flyout!).Content!;   // why: the button above declares its flyout with a panel in it
+        var column = (BoardColumnViewModel)open.DataContext!;   // why: the button was picked by its column
+        Assert.Equal(["prChampion", "review"], column.Skill.Choices.Select(static c => c.Name), StringComparer.Ordinal);
+        Find<ComboBox>(panel, "ColumnSkillPicker").SelectedItem = column.Skill.Choices[0];
+        Find<ComboBox>(panel, "ColumnSkillValue").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Click(panel, Find<Button>(panel, "ColumnSkillSave"));
+        await Task.Yield();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains($"save-binding brd_qa|{Doing}|enter|/prChampion:pull", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Equal("/prChampion", column.Skill.Badge);
+    });
+
+    [Fact]
+    public Task With_no_installed_skill_the_flyout_says_so() => OnBoard([], async (_, hub) =>
+    {
+        _server.InstalledSkills = [];
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("Claude Code has no installed skill to choose here.", false), (column.Skill.Note, column.Skill.CanSave));
+    });
+
+    [Fact]
+    public Task A_refused_save_says_why() => OnBoard([], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+        column.Skill.Chosen = "review";
+        _server.BoardWriteError = new Error("SND-CLI-003", ErrorKind.Invalid, "Claude Code loads no skill 'review' for acme/app");
+
+        await hub.SaveColumnSkillAsync(column, Token);
+
+        Assert.Contains("loads no skill 'review'", column.Skill.Note, StringComparison.Ordinal);
+        Assert.False(column.Skill.HasBadge);
+    });
+
+    [Fact]
+    public Task A_rule_set_elsewhere_is_shown_before_it_is_replaced() => OnBoard([Rule("prChampion", "review")], async (_, hub) =>
+    {
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("/prChampion +1", "Replace", null), (column.Skill.Badge, column.Skill.SaveText, column.Skill.Chosen));
+        Assert.Contains("/prChampion, /review", column.Skill.Held, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task Remove_takes_the_skill_off_the_column() => OnBoard([Rule("review")], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+        Assert.Equal(("review", "Save"), (column.Skill.Chosen, column.Skill.SaveText));
+
+        await hub.RemoveColumnSkillAsync(column, Token);
+
+        Assert.Contains("binding-state brd_qa|bnd_skill|active|disabled", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.False(column.Skill.HasBadge);
+    });
+
+    private static BoardColumnViewModel Column(BoardHubViewModel hub) => hub.Columns.Single(static c => c.Key == Doing);
+
+    private static BoardBindingRowView Rule(params string[] skills) => new(
+        "bnd_skill", "brd_qa", Doing, "enter", ActionName: null, Filter: null, Workflow: null, WorkflowRevision: 0, SpecHash: null,
+        Repo: "acme/app", InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, BoardSamples.Noon,
+        [.. skills.Select(static s => new ColumnSkillView(s, "none"))]);
+
+    private static T Find<T>(Control root, string name)
+        where T : Control => root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+
+    private static void Click(Visual from, Control target)
+    {
+        var top = TopLevel.GetTopLevel(target)!;   // why: a control on screen has a top level
+        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), top)!.Value;   // why: both are in one tree
+        top.MouseDown(at, MouseButton.Left);
+        top.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private async Task OnBoard(BoardBindingRowView[] rules, Func<Window, BoardHubViewModel, Task> body) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardColumnSkillTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(new ComposedBoardView(
+                new BoardRowView("brd_qa", "Board", ["To Do", Doing, "Done"], "acme/app"), [], [], LeftBehind: 0, BoardSamples.Github));
+            _server.SeedBoardBindings("brd_qa", rules);
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
+            await hub.Refresh(_url, Token);
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1400, Height = 800 };
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                await body(window, hub);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+}

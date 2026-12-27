@@ -17,4 +17,9 @@ internal sealed record BoardBindingRowView(
     bool Paused,
     bool Disabled,
     long Revision,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<ColumnSkillView>? Skills = null)
+{
+    // why: InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
+    internal bool Same(BoardBindingRowView other) => (this with { InputMap = null, Skills = null }) == (other with { InputMap = null, Skills = null });
+}

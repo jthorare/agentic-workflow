@@ -42,6 +42,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
 
+    /// <summary>The skills ColumnSkills lists.</summary>
+    public IReadOnlyList<string> InstalledSkills { get; set; } = ["prChampion", "review"];
+
     /// <summary>The sentences ListBoardBindings answers about circles of bindings.</summary>
     public IReadOnlyList<string> BoardBindingCircles { get; set; } = [];
 
@@ -561,14 +564,28 @@ internal sealed partial class FakeSindriApi
             }
 
             var list = _boardBindings.TryGetValue(board, out var rows) ? [.. rows] : new List<BoardBindingRowView>();
-            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list, BoardBindingCircles));
+            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, [.. list.Where(static r => r.Skills is null)], BoardBindingCircles, [.. list.Where(static r => r.Skills is not null)]));
         }
+    }
+
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = $"column-skills {board}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        return NotReceived<ColumnSkillChoicesView>(api) is { } unanswered
+            ? Held(call, unanswered)
+            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView([.. InstalledSkills.Select(static s => new InstalledSkillView(s, "What " + s + " does"))]));
     }
 
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var call = $"save-binding {board}|{body.Column}|{body.Event}|{body.Workflow}";
+        var named = body.Skills is null ? body.Workflow : string.Join(",", body.Skills.Select(static s => $"/{s.Skill}:{s.Input}"));
+        var call = $"save-binding {board}|{body.Column}|{body.Event}|{named}";
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -615,7 +632,7 @@ internal sealed partial class FakeSindriApi
         var row = new BoardBindingRowView(
             id, board, body.Column, body.Event.ToLowerInvariant(), body.ActionName, body.Filter, body.Workflow,
             WorkflowRevision: 1, SpecHash: "sha256:fake", found.Board.Repo, body.InputMap, body.OutcomeDestination,
-            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon);
+            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon, body.Skills);
         if (idx >= 0)
         {
             rows[idx] = row;

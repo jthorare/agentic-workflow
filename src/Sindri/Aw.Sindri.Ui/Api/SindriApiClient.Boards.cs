@@ -114,6 +114,10 @@ internal sealed partial class SindriApiClient
         Get<BoardBindingsListView>(api, BoardRoutes.Bindings(board), cancellationToken, view: true);
 
     /// <inheritdoc />
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<ColumnSkillChoicesView>(api, BoardRoutes.Skills(board), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken) =>
         Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.Bindings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 

@@ -19,6 +19,7 @@ internal sealed class BoardColumnViewModel : ObservableObject
     {
         Key = name;
         Name = BoardText.Clean(name) is { Length: > 0 } clean ? clean : Labels.BoardColumnUnnamed;
+        Skill = new ColumnSkillViewModel(this);
     }
 
     /// <summary>The column's name as served: what a card's column is matched against.</summary>
@@ -26,6 +27,12 @@ internal sealed class BoardColumnViewModel : ObservableObject
 
     /// <summary>The column's name, cleaned.</summary>
     public string Name { get; }
+
+    /// <summary>The column's skill.</summary>
+    public ColumnSkillViewModel Skill { get; }
+
+    /// <summary>Accessible name and tooltip of the column's skill button, naming the column.</summary>
+    public string SkillTip => $"Skill for {Name}";
 
     /// <summary>True for the To Do column (blue accent bar and dot).</summary>
     public bool IsTodo => _todo.Contains(Key, StringComparer.OrdinalIgnoreCase);

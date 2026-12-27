@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:boardApi="using:Aw.Sindri.Ui.Api.Boards"
              xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
@@ -265,14 +266,46 @@
                   <!-- Expanded Column Header: colored dot + name + count + collapse toggle + active workflow badges -->
                   <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
                     <StackPanel Spacing="5">
-                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6">
                         <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
                                  Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" />
                         <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" />
-                        <Button Grid.Column="3" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
+                        <Button Grid.Column="3" x:Name="BoardColumnSkillButton" Classes="board-col-icon" Content="/" Click="OnOpenColumnSkill"
+                                ToolTip.Tip="{Binding SkillTip}" AutomationProperties.Name="{Binding SkillTip}">
+                          <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                              <StackPanel Spacing="8" Width="280" DataContext="{Binding Skill}" x:DataType="board:ColumnSkillViewModel">
+                                <TextBlock Classes="eyebrow subtle" Text="{Binding Column.SkillTip}" />
+                                <ComboBox x:Name="ColumnSkillPicker" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked, Mode=TwoWay}"
+                                          PlaceholderText="Choose a skill" AutomationProperties.Name="Skill">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="boardApi:InstalledSkillView">
+                                      <StackPanel MaxWidth="240">
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Classes="caption subtle" Text="{Binding Description}" TextWrapping="Wrap" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox x:Name="ColumnSkillValue" HorizontalAlignment="Stretch" ItemsSource="{Binding Values}" SelectedIndex="{Binding ValueIndex, Mode=TwoWay}"
+                                          AutomationProperties.Name="Value typed after the skill" />
+                                <TextBlock x:Name="ColumnSkillHeld" Classes="caption" Text="{Binding Held}" IsVisible="{Binding HasHeld}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ColumnSkillNote" Classes="caption subtle" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Button x:Name="ColumnSkillSave" Classes="board-btn-primary" Content="{Binding SaveText}" Click="OnSaveColumnSkill" IsEnabled="{Binding CanSave}" />
+                                  <Button x:Name="ColumnSkillRemove" Content="Remove" Click="OnRemoveColumnSkill" IsVisible="{Binding CanRemove}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                        <Button Grid.Column="4" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
                                 ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                       </Grid>
+                      <Border Classes="board-wf-badge" HorizontalAlignment="Left" IsVisible="{Binding Skill.HasBadge}">
+                        <TextBlock x:Name="ColumnSkillBadge" Classes="eyebrow mono" Text="{Binding Skill.Badge}" />
+                      </Border>
                       <ItemsControl ItemsSource="{Binding WorkflowBadges}" IsVisible="{Binding HasWorkflowBadges}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>

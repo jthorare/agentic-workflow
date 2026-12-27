@@ -116,6 +116,9 @@ public sealed class BoardBindingsHttpAndMcpTests
         Assert.Equal(true, unknownInput.IsError);
         Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(unknownInput), StringComparison.Ordinal);
         Assert.True(saved.IsError != true, ToolText(saved));
+        var choices = await world.Host.Http.Ask(Get($"/sindri/boards/{boardId}/skills", JobHost.Human(world.Host)));
+        Assert.Equal(HttpStatusCode.OK, choices.Status);
+        Assert.Contains("\"skills\"", choices.Body, StringComparison.Ordinal);
         var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
         // why: an app from before this reads every row of 'bindings' and refuses the whole list at one without a workflow, so a skills rule has a field of its own
         Assert.Empty(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());

@@ -15,6 +15,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgentSkills
 {
     private const string Claude = ".claude";
+    private const int DescriptionMax = 200;
 
     internal static ClaudeSkills For(string? sindriHome, Func<string, string?> environment) =>
         new(
@@ -37,18 +38,51 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
         return Plugins(user, project).Any(p => (parts.Length == 1 || string.Equals(p.Name, parts[0], StringComparison.Ordinal)) && Has(p.Folder, parts[^1]));
     }
 
-    private static bool Has(string root, string name)
+    public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        var project = projects.FirstOrDefault(Directory.Exists);
+        var own = project is null ? Found(config) : Found(config).Concat(Found(Path.Combine(project, Claude)));
+        var plugged = Plugins(config, project).SelectMany(static p => Found(p.Folder).Select(s => s with { Name = p.Name + ":" + s.Name }));
+        return [.. own.Concat(plugged).DistinctBy(static s => s.Name, StringComparer.Ordinal).OrderBy(static s => s.Name, StringComparer.Ordinal)
+            .Select(static s => new InstalledSkill(s.Name, Described(s.File)))];
+    }
+
+    private static bool Has(string root, string name) =>
+        Found(root).Any(s => string.Equals(s.Name, name, StringComparison.Ordinal) || string.Equals(s.Folder, name, StringComparison.Ordinal));
+
+    // the skills and commands of one root a person can type: the name each goes by, its folder or file name, which finds it too, and its file
+    private static List<(string Name, string Folder, string File)> Found(string root)
     {
         try
         {
-            return Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Any(f => string.Equals(Path.GetFileName(f), name + ".md", StringComparison.Ordinal) && Typable(f))
-                || Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories).Any(d => File.Exists(Path.Combine(d, "SKILL.md"))
-                    && (string.Equals(Path.GetFileName(d), name, StringComparison.Ordinal) || string.Equals(Front(Path.Combine(d, "SKILL.md"), "name"), name, StringComparison.Ordinal))
-                    && Typable(Path.Combine(d, "SKILL.md")));
+            var commands = Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles)
+                .Where(static f => string.Equals(Path.GetExtension(f), ".md", StringComparison.Ordinal) && Typable(f))
+                .Select(static f => (Name: Path.GetFileNameWithoutExtension(f), Folder: Path.GetFileNameWithoutExtension(f), File: f));
+            var skills = Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories)
+                .Select(static d => (Folder: Path.GetFileName(d), File: Path.Combine(d, "SKILL.md")))
+                .Where(static d => File.Exists(d.File) && Typable(d.File))
+                .Select(static d => (Name: Front(d.File, "name") is { Length: > 0 } named ? named : d.Folder, d.Folder, d.File));
+            return [.. commands, .. skills];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return [];
+        }
+    }
+
+    // why: a value that goes on over the next lines ('>' or '|') is no one line to show
+    private static string Described(string file)
+    {
+        try
+        {
+            return File.ReadLines(file).FirstOrDefault() is "---" && Front(file, "description") is { } said && said is not (['>', ..] or ['|', ..])
+                ? said[..Math.Min(said.Length, DescriptionMax)]
+                : string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
         }
     }
 
