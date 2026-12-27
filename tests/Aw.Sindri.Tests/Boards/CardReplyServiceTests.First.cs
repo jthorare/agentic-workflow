@@ -771,7 +771,7 @@ public sealed partial class CardReplyServiceTests
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, look);
+            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, new PassThroughScrubber(), look);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);

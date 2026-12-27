@@ -36,13 +36,17 @@ public sealed partial class CardReplyServiceTests
     [InlineData("SND-LAUNCH-009", "The session host is not usable here: tmux too-old (3.0; 3.2 or newer is needed)", "tmux is too old. Sindri needs tmux 3.2 or newer.", "Update tmux, then press Start.")]
     [InlineData("SND-LAUNCH-009", "tmux could not start the session: no space for new pane", "tmux could not start the session.", "Press Start to try again.")]
     [InlineData("SND-LAUNCH-009", "the launcher did not answer within its limit", "The agent didn't start in time.", "Press Start to try again.")]
-    [InlineData("SND-LAUNCH-003", "codex is not in the catalog", "The agent's program was not found.", "Install it, then press Start.")]
+    [InlineData("SND-LAUNCH-003", "codex is not in the catalog", "The agent's program was not found: codex is not in the catalog.", "Install it, then press Start.")]
     [InlineData("SND-LAUNCH-004", "the Step's worktree could not be created at /tmp/x", "The agent's checkout could not be made.", "Check the repository on this computer, then press Start.")]
     [InlineData("SND-LAUNCH-001", "the viewer failed", "The agent's terminal window didn't open.", "Press Start to try again.")]
     [InlineData("SND-LAUNCH-011", "launcher.json isn't valid", "Sindri's launcher.json isn't valid.", "Correct the file, then press Start.")]
     [InlineData("SND-LAUNCH-007", "the launch was interrupted", "Sindri stopped while the agent was starting.", "Press Start to try again.")]
     [InlineData("SND-LAUNCH-010", "codex reached its budget", "The agent's budget for today is used up.", "Start it tomorrow, or raise the budget.")]
-    [InlineData("SND-LAUNCH-024", "secret /home/x/.claude.json", "The agent didn't start (SND-LAUNCH-024).", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-003", "", "The agent's program was not found: claude.", "Install it, then press Start.")]
+    [InlineData("SND-LAUNCH-016", "judge not found", "The sandbox's self-check failed: judge not found.", "Repair what it names (sindri doctor lists it), then press Start.")]
+    [InlineData("SND-TEST-001", "the helper is gone.\nsecond line", "The agent didn't start (SND-TEST-001): the helper is gone.", "Repair that, then press Start.")]
+    [InlineData("SND-TEST-001", "GH_TOKEN=abc123 was refused", "The agent didn't start (SND-TEST-001): GH_TOKEN=... was refused.", "Repair that, then press Start.")]
+    [InlineData("SND-TEST-001", "", "The agent didn't start (SND-TEST-001).", "Press Start to try again.")]
     public async Task Each_cause_of_a_failed_start_has_its_own_sentence(string code, string message, string detail, string fix)
     {
         var w = await World.Start(_home.Path);

@@ -272,12 +272,16 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(HasNote));
+            OnChanged(nameof(IsNoteError));
             OnChanged(nameof(ShowsNoteOnBoard));
         }
     } = string.Empty;
 
     /// <summary>True when there is a note.</summary>
     public bool HasNote => NoteText.Length > 0;
+
+    /// <summary>True when the note reports a failure; false for a line that only asks for something.</summary>
+    public bool IsNoteError => !Labels.IsStartAsk(NoteText);
 
     /// <summary>The blue Review button text ("Review" or "Review N").</summary>
     public string ReviewText => Labels.BoardReviewCount(HasPr ? 1 : 0);

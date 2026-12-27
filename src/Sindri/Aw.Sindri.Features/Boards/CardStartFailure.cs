@@ -1,9 +1,11 @@
+using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -12,12 +14,36 @@ namespace Aw.Sindri.Features.Boards;
 /// Why the card's last start or resume failed, on a seat where nothing runs and a wake still works. It has a field of its own: an app that knows only
 /// 'refusal' would take the button away. It comes from the launch's row, so it outlives a restart and goes with the next start that works.
 /// </summary>
-internal static class CardStartFailure
+internal static partial class CardStartFailure
 {
+    private const int ReasonMax = 200;
+
     private static readonly TimeSpan _atOnce = TimeSpan.FromSeconds(10);
 
+    // the causes that only the launch's own message can name: what happened, and what to repair before another press
+    private static readonly Dictionary<string, (string What, string First)> _withReason = new(StringComparer.Ordinal)
+    {
+        [SindriErrors.LaunchNoViewer.Code] = ("There is no terminal window to open the agent in", "Run Sindri where it can open one"),
+        [SindriErrors.LaunchNotApproved.Code] = ("This agent isn't approved to work on its own", "Approve it in your profile"),
+        [SindriErrors.LaunchFormUnsupported.Code] = ("The agent can't run with this step's model or permissions", "Change the step, or name another agent"),
+        [SindriErrors.LaunchSandboxUnavailable.Code] = ("The sandbox isn't available on this computer", "Run sindri doctor and repair what it says"),
+        [SindriErrors.LaunchUnconfinable.Code] = ("The agent can't be kept inside this step's permissions", "Change the step, or name another agent"),
+        [SindriErrors.LaunchSelfCheckFailed.Code] = ("The sandbox's self-check failed", "Repair what it names (sindri doctor lists it)"),
+        [SindriErrors.LaunchLoginUnavailable.Code] = ("The agent's sign-in for this work isn't ready", "Sign it in with sindri sandbox login"),
+        [SindriErrors.LaunchGitHubTokenFailed.Code] = ("Sindri couldn't make a GitHub token for the agent", "Check the GitHub connection"),
+        [SindriErrors.LaunchLimitHit.Code] = ("A sandbox limit ended the agent", "Raise the limit or make the task smaller"),
+        [SindriErrors.LaunchPrepareFailed.Code] = ("The repository's packages couldn't be prepared", "Check the network and the repository's install step"),
+        [SindriErrors.LaunchPrePushForeign.Code] = ("Sindri couldn't write its pre-push guard", "Check the repository's hooks folder"),
+        [SindriErrors.LaunchTrustUnavailable.Code] = ("The agent's trust file couldn't be updated", "Accept the trust prompt once by hand, or repair the file"),
+        [SindriErrors.LaunchT3Unavailable.Code] = ("T3 Code can't be reached", "Start T3 Code"),
+        [SindriErrors.LaunchT3NoProject.Code] = ("The repository isn't a T3 Code project", "Add it in T3 Code"),
+        [SindriErrors.LaunchT3NoProvider.Code] = ("T3 Code can't run that agent", "Name another agent"),
+        [SindriErrors.LaunchNoUsableAgent.Code] = ("No agent may run this step", "Allow one in launcher.json"),
+        [SindriErrors.LaunchFactFileTracked.Code] = ("A step's file would overwrite a tracked file", "Rename or untrack that file"),
+    };
+
     /// <summary><paramref name="seat"/>, with the reason where the launch of the card that was asked for last failed.</summary>
-    internal static async ValueTask<Result<CardAgentSeat>> Tell(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<CardAgentSeat>> Tell(IViewReader views, ITextScrubber scrubber, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
     {
         if (seat is not { Route: "wake", State: "none" or "ended", Refusal: null })
         {
@@ -39,11 +65,11 @@ internal static class CardStartFailure
             .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
             .FirstOrDefault();
 
-        return last is not null && Why(last) is { } why ? seat with { LastFailure = Told(why, seat) } : seat;
+        return last is not null && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) } } : seat;
     }
 
-    // why: the row's own message names commands, limits and paths; the card says what happened in plain words. 'First' is what to do before a press helps
-    private static (string Code, string What, string? First)? Why(LaunchRow launch)
+    // why: 'First' is what to do before a press helps: null when pressing again is enough, a whole sentence when it ends with a full stop
+    private static (string Code, string What, string? First)? Why(LaunchRow launch, ITextScrubber scrubber)
     {
         // why: a person who quits the agent leaves it with 0
         if (launch is { State: LaunchState.Started, OutcomeAt: { } began, Ended: { Reason: SessionEndReason.Exit, ExitCode: not (null or 0) } end } && end.At - began <= _atOnce)
@@ -58,22 +84,51 @@ internal static class CardStartFailure
         }
 
         var code = launch.Code ?? SindriErrors.LaunchTimedOut.Code;
+        var reason = Reason(launch.Message, scrubber);
         var (what, first) = code switch
         {
-            _ when Is(code, SindriErrors.LaunchTimedOut) => Slow(launch.Message ?? string.Empty, code),
-            _ when Is(code, SindriErrors.LaunchAgentMissing) => ("The agent's program was not found.", "Install it"),
+            _ when Is(code, SindriErrors.LaunchTimedOut) => Slow(launch.Message ?? string.Empty, code, reason),
+            _ when Is(code, SindriErrors.LaunchAgentMissing) => (Named("The agent's program was not found", reason.Length > 0 ? reason : Program(launch.Target)), "Install it"),
             _ when Is(code, SindriErrors.LaunchRepoMissing) => ("The agent's checkout could not be made.", "Check the repository on this computer"),
             _ when Is(code, SindriErrors.LaunchViewerFailed) => ("The agent's terminal window didn't open.", null),
             _ when Is(code, SindriErrors.LauncherInvalid) => ("Sindri's launcher.json isn't valid.", "Correct the file"),
             _ when Is(code, SindriErrors.LaunchInterrupted) => ("Sindri stopped while the agent was starting.", null),
-            _ when Is(code, SindriErrors.LaunchBudgetReached) => ("The agent's budget for today is used up.", string.Empty),
-            _ => ($"The agent didn't start ({code}).", null),
+            _ when Is(code, SindriErrors.LaunchInProgress) => ("Another start was still under way.", null),
+            _ when Is(code, SindriErrors.LaunchBudgetReached) => ("The agent's budget for today is used up.", "Start it tomorrow, or raise the budget."),   // why: a press before that is refused again
+            _ when Is(code, SindriErrors.LaunchSessionWait) => (Named("The agent has to wait", reason), "Wait for memory or for the other agent to end."),
+            _ when _withReason.TryGetValue(code, out var known) => (Named(known.What, reason), known.First),
+            _ => Unlisted(code, reason),
         };
         return (code, what, first);
     }
 
+    // the name a person installs, where the launch recorded nothing
+    private static string Program(AgentId target) => target.Value switch
+    {
+        "claude-code" => "claude",
+        "cursor" => "cursor-agent",
+        "antigravity" => "agy",
+        _ => target.Value,
+    };
+
+    private static (string What, string? First) Unlisted(string code, string reason) =>
+        (Named($"The agent didn't start ({code})", reason), reason.Length == 0 ? null : "Repair that");
+
+    private static string Named(string what, string reason) => reason.Length == 0 ? $"{what}." : $"{what}: {reason}.";
+
+    // the launch's own words on one line, without what the redaction hides or an environment's values
+    private static string Reason(string? message, ITextScrubber scrubber)
+    {
+        var line = (message ?? string.Empty).Split('\n', 2)[0].Trim();
+        var safe = Assignment.Replace(scrubber.Scrub(line), "${name}=...").TrimEnd('.', ' ');
+        return safe.Length <= ReasonMax ? safe : safe[..(char.IsHighSurrogate(safe[ReasonMax - 1]) ? ReasonMax - 1 : ReasonMax)] + "...";
+    }
+
+    [GeneratedRegex(@"\b(?<name>[A-Z][A-Z0-9_]{2,})=(?:""[^""]*""|'[^']*'|\S+)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Assignment { get; }
+
     // one code, several causes: the launch's message tells them apart
-    private static (string What, string? First) Slow(string message, string code)
+    private static (string What, string? First) Slow(string message, string code, string reason)
     {
         if (Has(message, "tmux is not installed") || Has(message, "tmux not-installed"))
         {
@@ -95,7 +150,7 @@ internal static class CardStartFailure
             return ("tmux could not start the session.", null);
         }
 
-        return Has(message, "within") ? ("The agent didn't start in time.", null) : ($"The agent didn't start ({code}).", null);
+        return Has(message, "within") ? ("The agent didn't start in time.", null) : Unlisted(code, reason);
     }
 
     private static CardSeatRefusal Told((string Code, string What, string? First) why, CardAgentSeat seat)
@@ -104,7 +159,7 @@ internal static class CardStartFailure
         var fix = why.First switch
         {
             null => $"Press {press} to try again.",
-            "" => "Start it tomorrow, or raise the budget.",   // why: a press before that is refused again
+            { } whole when whole.EndsWith('.') => whole,
             _ => $"{why.First}, then press {press}.",
         };
         return new CardSeatRefusal(why.Code, why.What, seat.Waiting is { Count: > 0 } ? "Your message is kept. " + fix : fix);

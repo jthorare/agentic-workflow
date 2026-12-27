@@ -467,7 +467,7 @@
                                 <boardViews:BoardCardQuestion />
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
-                                <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
                               </StackPanel>
                             </Border>
                           </DataTemplate>

@@ -30,22 +30,24 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private async Task OfferRepos(string card)
+    // false only when the profile is known to name no repository
+    private async Task<bool> OfferRepos(string card)
     {
         if (_url is not { } url)
         {
-            return;
+            return true;
         }
 
         var setup = await _api.Setup(url, CancellationToken.None).ConfigureAwait(true);
         if (setup.IsError)
         {
-            return;
+            return true;
         }
 
         var repos = setup.Value.Steps.Where(static s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(static s => s.Items ?? []).Select(static i => i.Repo);
         Patch.To(RailRepos, [.. repos]);
         _ = _cardsNeedingRepo.Add(card);
         Changed(nameof(ShowRailRepo), nameof(RailRepo));
+        return RailRepos.Count > 0;
     }
 }

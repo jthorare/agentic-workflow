@@ -37,8 +37,9 @@ internal sealed partial class BoardHubViewModel
     // Sindri would refuse a press, and says why on the seat
     private CardSeatRefusalView? Refused => Seat?.Agent is { Route: not "wake" } seat ? seat.Refusal : null;
 
-    // why the last start failed; a press still works. The card shows one reason, the newest: not beside a press on its way, nor beside the note of a newer press
-    private CardSeatRefusalView? StartFailure => SeatFree && !Awaits && SelectedCard is { IsStarting: false, HasNote: false } ? Seat?.Agent?.LastFailure : null;
+    // why the last start failed; a press still works. Not beside a press on its way, nor beside a note over a failure that was there before
+    private CardSeatRefusalView? StartFailure =>
+        SeatFree && !Awaits && SelectedCard is { IsStarting: false } card && Seat?.Agent?.LastFailure is { } failure && !NoteHides(card, failure) ? failure : null;
 
     private string RefusedText => BoardText.Clean(Refused?.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere;
 

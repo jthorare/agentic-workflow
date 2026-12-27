@@ -1,7 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -44,6 +47,99 @@ public sealed partial class BoardCardRailTests
         Assert.DoesNotContain("Press Start to try again.", hub.RailBody, StringComparison.Ordinal);
         Assert.True(Named<Button>(panel, "DetailRailButton").IsEffectivelyVisible);
     }, Failed("none"));
+
+    private const string Lost = "The earlier conversation of the card's agent can't be continued, so a new agent started.";
+    private const string NoCheckout = "The agent's checkout could not be made.";
+
+    // the steps of a try by hand: a resume that fails, a start that fails, and one more start
+    [Fact]
+    public Task A_second_failed_start_shows_its_reason_and_never_says_started() => OnRail(Running, frame: null, async (hub, panel, window) =>
+    {
+        await EndAgent(hub, window);
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-010", ErrorKind.Conflict, "the conversation is lost"));
+        Press(Named<Button>(panel, "DetailRailResume"));
+        await Until(window, () => hub.SelectedCard!.HasNote);
+
+        await StartThenFail(hub, window, "claude-code/snd-2");
+        Assert.Contains(NoCheckout, Said(panel), StringComparison.Ordinal);
+
+        await StartThenFail(hub, window, "claude-code/snd-3", before: "claude-code/snd-2");
+
+        Assert.Contains(NoCheckout, Said(panel), StringComparison.Ordinal);
+        Assert.DoesNotContain("new agent started", Said(panel), StringComparison.Ordinal);
+        Assert.DoesNotContain("Agent started", Said(panel), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_failure_that_arrives_after_the_note_of_its_press_shows() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => hub.SelectedCard!.HasNote);
+
+        await Read(hub, window, Failure("none", "claude-code/snd-2"));
+
+        Assert.Contains(NoCheckout, Said(panel), StringComparison.Ordinal);
+        Assert.False(hub.SelectedCard!.HasNote);
+    });
+
+    [Fact]
+    public Task A_taken_start_says_started_only_once_the_seat_shows_the_agent() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var card = hub.SelectedCard!;
+        NotThereYet();
+        TakeStart("claude-code/snd-2");
+        _server.CardReplies = Starting("claude-code/snd-2");
+        await card.Start(Token);
+        Settle(window);
+        Assert.DoesNotContain("Agent started", card.StartLine, StringComparison.Ordinal);
+
+        await Read(hub, window, new CardAgentSeatView(State: "working", Route: "wake", Session: "claude-code/snd-2"));
+
+        Assert.Equal("Agent started. " + Lost, card.StartLine);
+    });
+
+    [Fact]
+    public Task The_note_of_a_press_goes_with_its_card() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        var card = hub.SelectedCard!;
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-009", ErrorKind.Unavailable, "Claude Code is not signed in"));
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => card.HasNote);
+
+        hub.CloseDetail();
+        Settle(window);
+
+        Assert.False(card.HasNote);
+    });
+
+    private void TakeStart(string session) =>
+        _server.Wake = _ => Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(Outcome: "started", Note: Lost, Session: session));
+
+    // the press is taken, and the launch fails after it: the read at the press still holds what was there before
+    private async Task StartThenFail(BoardHubViewModel hub, Window window, string session, string? before = null)
+    {
+        NotThereYet();
+        TakeStart(session);
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = before is null ? new CardAgentSeatView(State: "ended", Route: "wake") : Failure("ended", before) };
+        await hub.SelectedCard!.Start(Token);
+        Settle(window);
+        await Read(hub, window, Failure("ended", session));
+    }
+
+    private async Task Read(BoardHubViewModel hub, Window window, CardAgentSeatView seat)
+    {
+        _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = seat };
+        await hub.LoadReplies(Token);
+        Settle(window);
+    }
+
+    private static CardAgentSeatView Failure(string state, string session) =>
+        new(Occupant: "none", State: state, Route: "wake", LastFailure: new CardSeatRefusalView("SND-LAUNCH-004", NoCheckout, "Check the repository on this computer, then press Start.", session));
+
+    // every line a person reads on the panel
+    private static string Said(BoardCardDetailPanel panel) =>
+        string.Join('\n', panel.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text));
 
     private static CardAgentSeatView Failed(string state) =>
         new(Occupant: "none", State: state, Route: "wake", Resumable: string.Equals(state, "ended", StringComparison.Ordinal), LastFailure: new CardSeatRefusalView("SND-LAUNCH-009", "The agent didn't start in time.", "Press Start to try again."));

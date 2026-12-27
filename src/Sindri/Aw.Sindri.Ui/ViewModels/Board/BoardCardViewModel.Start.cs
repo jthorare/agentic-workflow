@@ -48,7 +48,21 @@ internal sealed partial class BoardCardViewModel
     } = true;
 
     /// <summary>Says that the request was taken back; Start stays.</summary>
-    internal void SayStartCancelled() => NoteText = Labels.CardStartCancelled;
+    internal void SayStartCancelled() => NoteText = _startNote = Labels.CardStartCancelled;
+
+    // the note of the last press, so only that one is dropped with the card or its seat
+    private string? _startNote;
+
+    /// <summary>Takes the note of the last press away; a newer note of another action stays.</summary>
+    internal void DropStartNote()
+    {
+        if (string.Equals(NoteText, _startNote, StringComparison.Ordinal))
+        {
+            NoteText = string.Empty;
+        }
+
+        _startNote = null;
+    }
 
     /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
     internal void FinishStarting() => IsStarting = false;
@@ -72,7 +86,7 @@ internal sealed partial class BoardCardViewModel
             StartResult = string.Empty;
             if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
             {
-                NoteText = Labels.CardStartFailed(failed, resumes);
+                NoteText = _startNote = Labels.CardStartFailed(failed, resumes);
             }
         }
         finally
