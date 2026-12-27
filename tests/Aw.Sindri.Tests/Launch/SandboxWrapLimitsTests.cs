@@ -57,6 +57,32 @@ public sealed class SandboxWrapLimitsTests : IDisposable
         Assert.True(read.Value.ParkMaxSeconds > 0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_scope_of_a_step_a_person_brought_back_has_no_wall_time(bool byPerson)
+    {
+        var sindriHome = Path.Combine(_dir, "sindri-home");
+        var runArea = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "areas", "run-1")).FullName;
+        var request = SandboxRequests.WriteScope with
+        {
+            Host = SandboxRequests.WriteScope.Host with { SindriHome = sindriHome },
+            Paths = SandboxRequests.WriteScope.Paths with { RunDirectory = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "runs", "1")).FullName, RunArea = runArea },
+            StepTimeout = TimeSpan.FromMinutes(45),
+            ByPerson = byPerson,
+        };
+        var secrets = Directory.CreateDirectory(Path.Combine(_dir, "secrets")).FullName;
+        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        var launch = new SandboxLaunch(
+            new PassThroughSandbox(), new FileSessionCap(Path.Combine(_dir, "sessions.lock"), new FakeSliceScopes()), new FixedStages(request),
+            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, static () => new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0)), new LaunchSecretRegistry());
+
+        var prepared = await launch.Prepare(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
+
+        Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
+        Assert.Equal(byPerson, WrapLimits.Read(Path.Combine(prepared.Value.RunArea, "wrap-limits.json")).Value.WallSeconds is null);
+    }
+
     [Fact]
     public async Task A_sandboxed_launch_passes_the_limits_file_to_session_wrap()
     {
