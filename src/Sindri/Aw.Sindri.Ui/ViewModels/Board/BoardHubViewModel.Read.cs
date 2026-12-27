@@ -116,6 +116,7 @@ internal sealed partial class BoardHubViewModel
         (_drawn, _shown) = (null, null);
         _boardColumns = [];
         RepoPillText = string.Empty;
+        PullsSkipped = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();

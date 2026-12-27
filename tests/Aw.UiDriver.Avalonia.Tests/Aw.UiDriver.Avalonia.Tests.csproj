@@ -18,9 +18,18 @@
     <ProjectReference Include="../../src/UiDriver/Aw.UiDriver.Avalonia/Aw.UiDriver.Avalonia.csproj" />
     <ProjectReference Include="../../src/UiDriver/Aw.UiDriver.Core/Aw.UiDriver.Core.csproj" />
     <ProjectReference Include="../../src/UiDriver/Aw.UiDriver.Cli/Aw.UiDriver.Cli.csproj" />
+    <ProjectReference Include="../Aw.Kernel.Testing/Aw.Kernel.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The check that names a test which touches Avalonia on a plain thread (#6920), with its own tests. -->
+    <Compile Include="../Aw.Sindri.Ui.Tests/Views/HeadlessWindows.cs" Link="Shared/HeadlessWindows.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckAttribute.cs" Link="Shared/PlainThreadUiCheckAttribute.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />
+    <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
   </ItemGroup>
 </Project>
