@@ -45,6 +45,16 @@ public static class BoardRunOrigin
             ? card
             : null;
 
+    /// <summary>The column a run was started for when a card entered it, or null for any other run.</summary>
+    /// <param name="trigger">The run's trigger.</param>
+    /// <returns>The column.</returns>
+    public static string? EnteredColumn(string? trigger) =>
+        Of(trigger) is { } origin && IsText(origin, "kind", out var kind) && string.Equals(kind, "board_binding", StringComparison.Ordinal)
+        && IsText(origin, "event", out var happened) && string.Equals(happened, BoardBindingRules.EventEnter, StringComparison.Ordinal)
+        && IsText(origin, "column", out var column)
+            ? column
+            : null;
+
     private static bool IsText(JsonObject holder, string field, out string text)
     {
         text = string.Empty;

@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Puts on each card of a board its latest live workflow run from the workflow-runs view, plus its live launch tmux session and owner-waiting prompt when a skill session sits waiting for an answer.</summary>
-internal static class CardRuns
+internal static partial class CardRuns
 {
     private static readonly TimeSpan _lockWaitFresh = TimeSpan.FromSeconds(30);
 
@@ -35,13 +35,13 @@ internal static class CardRuns
             return board;
         }
 
-        var runs = await ReadRuns(progress, views, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
+        var latest = await Latest(board.Cards, progress, views, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
         {
-            return runs.Error;
+            return latest.Error;
         }
 
-        var latestByCard = IndexLatest(board.Cards, runs.Value);
+        var (runs, latestByCard) = latest.Value;
         if (latestByCard.Count == 0)
         {
             return board;
@@ -50,7 +50,7 @@ internal static class CardRuns
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
         var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
-        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent) { Scan = sources.Scan, Seats = progress?.Seats };
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs, withAgent) { Scan = sources.Scan, Seats = progress?.Seats };
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)

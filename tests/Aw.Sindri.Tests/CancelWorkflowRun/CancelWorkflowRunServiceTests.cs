@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
@@ -154,5 +155,27 @@ public sealed class CancelWorkflowRunServiceTests
     {
         var run = new WorkflowRun(WorkflowRunId.Of(_slug, 1, occurrence), _workflow, 1, "{\"kind\":\"manual\"}", status, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
         return (await _runs.Insert(run, Token)).Value;
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_that_starts_while_it_is_cancelled_as_waiting_is_never_ended()
+    {
+        _ = await _h.HoldLease();
+
+        for (var i = 10; i < 210; i++)
+        {
+            var workflow = WorkflowId.From(string.Create(CultureInfo.InvariantCulture, $"WF-{i:D32}"));
+            var run = new WorkflowRun(WorkflowRunId.Of(_slug, 1, i), workflow, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null);
+            _ = (await _runs.Insert(run, Token)).Value;
+
+            var starting = Task.Run(async () => await _runs.PromoteOldestQueued(workflow, Token), Token);
+            var cancelling = Task.Run(async () => await _service.Handle(new CancelWorkflowRunRequest(run.Id, "owner") { QueuedOnly = true }, Token), Token);
+            var started = (await starting).Value;
+            Assert.True((await cancelling).IsSuccess);
+
+            Assert.Equal(started is null ? WorkflowRunStatus.Cancelled : WorkflowRunStatus.Running, (await _runs.Get(run.Id, Token)).Value.Status);
+        }
+
+        Assert.Empty(_canceller.Cancelled);
     }
 }
