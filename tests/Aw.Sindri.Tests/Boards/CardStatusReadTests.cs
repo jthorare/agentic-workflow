@@ -22,6 +22,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -114,16 +115,29 @@ public sealed class CardStatusReadTests
         return read.Value!.Cards.FirstOrDefault(c => c.Card.Id == _card)?.Status;
     }
 
-    private async Task<CardStatus?> Alone()
+    [Fact]
+    public async Task A_seat_that_cannot_be_read_leaves_the_card_readable()
+    {
+        await Start();
+
+        var read = await Read(new NoCardSeat());
+
+        Assert.Null(read.Agent);
+        Assert.Equal(_card, read.Card.Id);
+    }
+
+    private async Task<CardStatus?> Alone() => (await Read(new NoCardSeat())).Status;
+
+    private async Task<GetBoardCardResponse> Read(ICardSeats seats)
     {
         var views = _h.Boards.Views.Views;
         var none = new NoCardReplies();
         var targets = new CardReplyTargets(views, _runs, _h.Boards.Slice.Store, _h.Boards.Slice.Events, none, new FakeLaunchFiles());
-        var service = new GetBoardCardService(_h.Cards(), _h.Boards.Views.Progress, _h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), new NoWakes()), Reading());
+        var service = new GetBoardCardService(_h.Cards(), _h.Boards.Views.Progress, _h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), new NoWakes()), Reading(), seats, NullLogger<GetBoardCardService>.Instance);
         using var human = _h.Boards.Human();
         var read = await service.Handle(new GetBoardCardRequest(_card.Value), Token);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
-        return read.Value.Status;
+        return read.Value;
     }
 
     [Theory]

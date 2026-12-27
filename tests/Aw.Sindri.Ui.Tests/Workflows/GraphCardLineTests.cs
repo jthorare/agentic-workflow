@@ -16,8 +16,8 @@ public sealed class GraphCardLineTests
 
     [Theory]
     [InlineData("manual", "{}", "From Run now or the API")]
-    [InlineData("code", "{\"code\":\"const a = 1;\\n\\nreturn a;\\n\"}", "JavaScript · 2 lines")]
-    [InlineData("code", "{\"code\":\"return 1;\"}", "JavaScript · 1 line")]
+    [InlineData("code", "{\"code\":\"const a = 1;\\n\\nreturn a;\\n\"}", "C# · 2 lines")]
+    [InlineData("code", "{\"code\":\"return 1;\"}", "C# · 1 line")]
     [InlineData("condition", "{\"when\":\"failing checks > 0\"}", "If failing checks > 0")]
     [InlineData("http", "{\"url\":\"https://status.example.com/api\"}", "GET status.example.com/api")]
     [InlineData("http", "{\"method\":\"post\",\"url\":\"http://a.test/hook\"}", "POST a.test/hook")]

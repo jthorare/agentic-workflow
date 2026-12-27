@@ -21,7 +21,7 @@ public sealed partial class PhoneTerminalTypingTests
 
     private static void Finger(Window window, Control target)
     {
-        var middle = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+        var middle = Fingers.Middle(window, target);
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
@@ -145,6 +145,23 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
+    [Fact]
+    public Task A_finger_aims_at_where_a_button_is_now_and_not_at_where_the_last_layout_had_it() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Unopened(terminal, link);
+        var button = Opener(terminal);
+        var now = Fingers.Middle(window, button);
+        terminal.View.Margin = new Thickness(0, 30, 0, 0);
+        Dispatcher.UIThread.RunJobs();
+        // what a loaded machine leaves behind: the button has to move up, as when the line above it goes, and no layout has run since
+        terminal.View.Margin = default;
+
+        Assert.Equal(now, Fingers.Middle(window, button));
+        window.Close();
+    });
+
     // why: the button holds the wider of its two words, and what the terminal says stands beside it
     [Fact]
     public Task What_is_said_beside_the_open_keyboards_button_stays_readable_on_the_closed_phone() => OnUi(async () =>
@@ -155,6 +172,7 @@ public sealed partial class PhoneTerminalTypingTests
             using var terminal = Open();
             var window = await Unopened(terminal, link, width);
             Finger(window, Opener(terminal));
+            Assert.True(KeyboardUp(terminal), string.Create(CultureInfo.InvariantCulture, $"at {width} the finger left the keyboard down; the button is now at {Fingers.Middle(window, Opener(terminal))}"));
 
             window.KeyTextInput(new string('a', 300_000));
 

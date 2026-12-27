@@ -615,10 +615,14 @@ fi
 # execs in place, $! is the job's pid and its group id. Under job control setsid would fork and $! would exit at once.
 # macOS has no setsid: perl does the same. Its `--` stops perl from reading a command word that starts with - as a perl switch.
 # Close any extra status FD inside the child subshell before exec so the wrapped job and its descendants never inherit it.
+# Under `&`, macOS's bash 3.2 also leaves the child with SIGINT ignored, even when heavy itself was started with the default.
+# Every process of the job would inherit that, and no `trap` can undo a signal that was ignored when the shell started. So the
+# perl sets SIGINT to its default before it execs. The setsid line passes on what heavy was started with (seen with bash 5.2):
+# the default in the foreground, ignored when a script started heavy with `&`.
 if command -v setsid >/dev/null 2>&1; then
   ( close_status_fd; exec setsid "${scope[@]+"${scope[@]}"}" "$@" ) &
 else
-  ( close_status_fd; exec perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
+  ( close_status_fd; exec perl -e '$SIG{INT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
 fi
 job=$!
 pid_start "$job"

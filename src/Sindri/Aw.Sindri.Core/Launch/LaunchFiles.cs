@@ -42,6 +42,14 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.turn-failed'.</returns>
     public static string TurnFailedName(LaunchId launch) => launch.Value + TurnFailedSuffix;
 
+    /// <summary>The end of the name of the file the SessionStart hook touches: the agent has reported its start.</summary>
+    public const string StartedSuffix = ".started";
+
+    /// <summary>The file the SessionStart hook touches for <paramref name="launch"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.started'.</returns>
+    public static string StartedName(LaunchId launch) => launch.Value + StartedSuffix;
+
     /// <summary>The end of the name of the file the PreToolUse hook touches while a tool call runs (PostToolUse, PostToolUseFailure, Stop and StopFailure delete it).</summary>
     public const string ToolRunningSuffix = ".tool-running";
 
@@ -100,6 +108,12 @@ public static class LaunchFiles
 
     /// <summary>The end of the name of the file a skill launch's prompt hook touches when the owner's own prompt starts a turn: not a background task's notice, nor another session's message (issue 5956).</summary>
     public const string OwnerPromptedSuffix = ".owner-prompted";
+
+    /// <summary>Appended to the launch id: the line Sindri is typing into the session by itself, so the prompt hook marks it as nobody's.</summary>
+    public const string SindriLineSuffix = ".sindri-line";
+
+    /// <summary>Appended to the launch id: present once Sindri typed a line by itself, so no other mark stands in for a prompt of the owner.</summary>
+    public const string SindriPromptedSuffix = ".sindri-prompted";
 
     /// <summary>The file the prompt hook touches for <paramref name="launch"/> on the owner's own prompt.</summary>
     /// <param name="launch">The launch.</param>

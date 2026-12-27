@@ -74,7 +74,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         {
             CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
             CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
-            CardWakeState.Released => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            CardWakeState.Released => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
             CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),

@@ -15,7 +15,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
-        nameof(ShowStart), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
+        nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
@@ -32,7 +32,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     private IReadOnlyList<string> _worktrees = [];
     private bool _focusingRex;
     private bool _openingLink;
-    private bool _starting;
     private bool _moving;
     private bool _togglingHandsOff;
 
@@ -106,7 +105,15 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool IsHandsOff { get; private set => Set(ref field, value); }
 
     /// <summary>True while this card is open in the right Card Detail Panel.</summary>
-    public bool IsSelected { get; set => Set(ref field, value); }
+    public bool IsSelected
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ShowsNoteOnBoard));
+        }
+    }
 
     /// <summary>The tracker issue the card stands for, or empty.</summary>
     public string IssueKey { get; private set => Set(ref field, value); } = string.Empty;
@@ -139,10 +146,13 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool HasPrReview => PrReviewLabel.Length > 0;
 
     /// <summary>Plain-word CI status for the PR popover and detail drawer.</summary>
-    public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci);
+    public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci, BoardText.Clean(_pr.NotRun));
 
-    /// <summary>True when the CI word draws in green: never for a failing one, which a done card draws without a color.</summary>
-    public bool IsPrCiOk => !IsPrBroken && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal);
+    // #6883: a check was cancelled and none failed, so the PR is neither red nor green
+    private bool IsCheckNotRun => string.Equals(_pr?.Ci, "cancelled", StringComparison.Ordinal);
+
+    /// <summary>True when the CI word draws in green: never for a failing or cancelled one; a done card draws a failing one without a color.</summary>
+    public bool IsPrCiOk => !IsPrBroken && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal) && !IsCheckNotRun;
 
     /// <summary>The PR's radar bucket, or null when it isn't left behind.</summary>
     public BoardBucket? Bucket { get; private set => Set(ref field, value); }
@@ -175,9 +185,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
             RaiseComputed();
         }
     }
-
-    /// <summary>True when the Start button shows on a stored card not yet active or done.</summary>
-    public bool ShowStart => IsDraggable && !IsDoneColumn && SessionCount == 0 && !ShowsPr && !IsStarting;
 
     /// <summary>True when a live-session card has a tmux host and can stream an inline Peek terminal.</summary>
     private bool TmuxBacked { get; set; }
@@ -224,8 +231,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the status line draws in red (failing CI / conflicts).</summary>
     public bool IsStatusFailed => IsFailed && TonesStatus;
 
-    /// <summary>True when the status line draws in green (PR open and healthy).</summary>
-    public bool IsStatusOk => ToneIs("ok") ?? (!IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && !IsPrMerged && HasPr);
+    /// <summary>True when the status line draws in green (PR open and healthy; a check that didn't run is not).</summary>
+    public bool IsStatusOk => ToneIs("ok") ?? (!IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && !IsPrMerged && HasPr && !IsCheckNotRun);
 
     /// <summary>True when the status line draws in violet (the PR merged and the server sent no status of its own).</summary>
     public bool IsStatusDone => _status is null && IsPrMerged;
@@ -255,7 +262,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool HasLiveChatSession => !string.IsNullOrWhiteSpace(PrimarySessionId) && (!IsSessionOnly || TmuxBacked);
 
     /// <summary>True when Open in Rex has a linked Rex block or a live session that Sindri can open in Rex.</summary>
-    public bool CanOpenInRex => RexBlock is not null || HasLiveChatSession;
+    public bool CanOpenInRex => SeatSession is not null || RexBlock is not null || HasLiveChatSession;
 
     /// <summary>Why Open in Rex is off; null while it is on, so no empty tip shows.</summary>
     public string? RexTip => CanOpenInRex ? null : Labels.BoardRexOff;
@@ -268,27 +275,20 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(HasNote));
+            OnChanged(nameof(IsNoteError));
+            OnChanged(nameof(ShowsNoteOnBoard));
         }
     } = string.Empty;
 
     /// <summary>True when there is a note.</summary>
     public bool HasNote => NoteText.Length > 0;
 
+    /// <summary>True when the note reports a failure; false for a line that only asks for something.</summary>
+    public bool IsNoteError => !Labels.IsStartAsk(NoteText);
+
     /// <summary>The blue Review button text ("Review" or "Review N").</summary>
     public string ReviewText => Labels.BoardReviewCount(HasPr ? 1 : 0);
 
     /// <summary>Detail panel heading for pull requests.</summary>
     public string PullRequestsHeadText => Labels.BoardPullRequestsHead(ShowsPr ? 1 : 0);
-
-    /// <summary>Detail panel agent status pill word.</summary>
-    public string DetailAgentStatus =>
-        _status is not null ? StatusWord
-        : IsFailed ? "Failed"
-        : IsWaiting ? "Waiting"
-        : IsSessionOnly ? (IsActive ? "Running" : "Idle")
-        : IsActive ? "Working"
-        : IsPrMerged ? "Merged"
-        : IsDoneColumn ? "Done"
-        : HasPr ? "PR open"
-        : "Idle";
 }

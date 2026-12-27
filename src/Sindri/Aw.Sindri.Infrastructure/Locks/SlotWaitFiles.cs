@@ -15,6 +15,8 @@ internal sealed class SlotWaitFiles(string locks, IProcessProbe processes) : ISl
     public TimeSpan Waited(string worktree, DateTimeOffset since, DateTimeOffset now) =>
         SlotWaits.Waited(Finished(), Waiting(), worktree, since, now);
 
+    public DateTimeOffset? WaitingSince(string worktree) => SlotWaits.WaitingSince(Waiting(), worktree);
+
     private string[] Finished() => Text(Path.Combine(locks, "heavy-waited.log"))?.Split('\n') ?? [];
 
     // One JSON file per job that waits now; a job that took its slot while we looked, or a file being written, is skipped.

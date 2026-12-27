@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
@@ -36,8 +37,8 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         return known.Value is { } first
-            ? await Again(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
-            : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false));
+            ? await Repeat(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
+            : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false), hasText: ask.Value.Line.Length > 0);
     }
 
     // the same request id answers what became of its message and sends nothing; the caller's right is checked against the card that holds it
@@ -50,7 +51,8 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
-        if (own.IsError)
+        // why: a session that started a card's first agent reads its own answer again, though the card was not its own
+        if (own.IsError && !string.Equals(first.Actor, speaker.Caller.Actor, StringComparison.Ordinal))
         {
             return own.Error;
         }
@@ -64,6 +66,33 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
+    // why: a start that reached nobody is not an answer: the same call, checked again under the card's lock, asks for the next one
+    private async ValueTask<Result<WakeCardAgentResponse>> Repeat(CardWake first, WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken) =>
+        first.Card == ask.Card && string.Equals(first.Hash, ask.Hash, StringComparison.Ordinal) && await StartsAgain(first, speaker, cancellationToken).ConfigureAwait(false)
+            ? await gate.Automated(first.Card, (_, held) => Held(ask, speaker, held), cancellationToken).ConfigureAwait(false)
+            : await Again(first, ask, speaker, cancellationToken).ConfigureAwait(false);
+
+    private async ValueTask<bool> StartsAgain(CardWake first, WakeSpeaker speaker, CancellationToken cancellationToken) =>
+        speaker.MayStart && await live.Unstarted(first, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: true };
+
+    // why: two calls with one id at the same moment both miss the read before the card's lock; the second answers what the first did
+    private async ValueTask<Result<WakeCardAgentResponse>?> Already(WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
+    {
+        var found = await wakes.Find(ask.Request, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } kept || kept.Card != ask.Card || !string.Equals(kept.Hash, ask.Hash, StringComparison.Ordinal)
+            || await StartsAgain(kept, speaker, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return await Again(kept, ask, speaker, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<WakeCardAgentResponse>> Held(WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
     {
         var read = await cards.Get(ask.Card, cancellationToken).ConfigureAwait(false);
@@ -72,22 +101,32 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return read.IsError ? read.Error : SindriErrors.CardHandsOff.With($"The card {ask.Card.Value} is off its board; nothing was sent (fix: sindri board card restore {ask.Card.Value})");
         }
 
+        var again = await Already(ask, speaker, cancellationToken).ConfigureAwait(false);
+        if (again is { } answered)
+        {
+            return answered;
+        }
+
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
-        if (own.IsError)
+        if (own.IsError && !await MayStart(speaker, detail, cancellationToken).ConfigureAwait(false))
         {
             return own.Error;
         }
 
-        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor };
+        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Repo = ask.Repo, MayStart = speaker.MayStart };
         var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
+
+    private async ValueTask<bool> MayStart(WakeSpeaker speaker, BoardCardDetail detail, CancellationToken cancellationToken) =>
+        speaker.MayStart && await live.Never(detail, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: true };
 
     // why: no seat row is written before the card's Mate is built, so the seat's number stays 0
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        return new(ask.Request, told.Wake.Card, Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
+        var session = told.Launch is { } launch ? "claude-code/" + LaunchSessionName.For(LaunchId.From(launch)) : null;
+        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note) { Session = session };
     }
 
     private static string Outcome(CardWakeState state) => state switch

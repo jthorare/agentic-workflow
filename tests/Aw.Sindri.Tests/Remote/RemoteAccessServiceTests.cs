@@ -165,7 +165,7 @@ public sealed class RemoteAccessServiceTests
         _ = await _listener.Open(Cancel);
         var later = await service.Handle(new MintPairCodeRequest(), Cancel);
 
-        Assert.Equal(SindriErrors.RemoteOff.Code, early.Error.Code);
+        Assert.Equal(SindriErrors.RemoteOpening.Code, early.Error.Code);
         Assert.Contains("still opening", early.Error.Message, StringComparison.Ordinal);
         Assert.True(later.IsSuccess);
     }

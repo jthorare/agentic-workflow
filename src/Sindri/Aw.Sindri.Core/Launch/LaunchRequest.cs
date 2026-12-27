@@ -42,12 +42,32 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public NodeRunAddress? Node { get; init; }
 
+    /// <summary>The step whose ref namespace a resume of its agent writes in, or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public NodeRunAddress? RefsOf { get; init; }
+
     /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
     public NodeRunAddress? Continues { get; init; }
 
     /// <summary>With <see cref="Continues"/>, every session the continued step had. The launcher asks about each again right before it starts the new agent.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LaunchId>? EarlierSessions { get; init; }
+
+    /// <summary>Null, or what a person's new session is told first, after the item seed. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Opening { get; init; }
+
+    /// <summary>The card as data for a session whose whole first message is <see cref="Opening"/> (a column's skill line), or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? CardFile { get; init; }
+
+    /// <summary>With <see cref="CardFile"/>: the instructions of the card's agent, for its system prompt. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Instructions { get; init; }
+
+    /// <summary>True when an attended launch on tmux opens no viewer window, because the card that asked for it shows the terminal. Another host still opens its viewer. Everything else an attended launch gets, it still gets. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NoViewer { get; init; }
 
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

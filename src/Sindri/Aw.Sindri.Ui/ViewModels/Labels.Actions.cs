@@ -186,6 +186,7 @@ internal static partial class Labels
         ["ProposeContextMap"] = "Propose map from scope",
         ["BuildCodeIndex"] = "Build code index",
         ["RebuildViews"] = "Rebuild views",
+        ["KeepAttachment"] = "Give an agent a file",
         ["RegisterMcp"] = "Connect agents",
         ["RegisterRecipe"] = "Register recipe",
         ["ResumeService"] = "Resume service",

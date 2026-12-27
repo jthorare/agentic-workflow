@@ -24,6 +24,7 @@
 | `Push` | An explicit sha to the profile's URL with a lease on the branch tip: `Pushed` or `HeadMoved` |
 | `FindPull`, `OpenPull`, `UpdatePull`, `Retarget` | Open, find (by head branch, author and marker), edit and re-point a pull request |
 | `Merge` | `Merged`, `Blocked` (with the forge's reason) or `HeadMoved` when the head is not the expected sha |
+| `ListOpenHeads` | A repository's open pull requests with their head branch, head repository, draft flag and opening time, so a caller with many branches asks once. The GitHub adapter reads 100 a page and 20 pages at most, and says nothing when more are left |
 | `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit; a repository's default branch |
 
 `IForgeSeed` (file adapter and `FakeForge` only) seeds a world for tests and proofs: threads, check states and out-of-band head moves.
@@ -82,10 +83,11 @@ Each command prints one JSON document on stdout. Exit codes: 0 ok; 1 invalid inp
 | `AW-FORGE-003` | forbidden | The credential is missing, expired or rejected |
 | `AW-FORGE-004` | not found | No such pull request, repository, thread or check |
 | `AW-FORGE-005` | unavailable | The forge or the network is unavailable (transport failure, timeout, HTTP 5xx) |
-| `AW-FORGE-006` | rate limited | HTTP 429, or a 403 with no rate limit left |
+| `AW-FORGE-006` | rate limited | HTTP 429, or a 403 with no rate limit left, a `Retry-After`, or a message that names a secondary rate limit |
 | `AW-FORGE-007` | invalid | The forge refused a well-formed request |
 | `AW-FORGE-008` | unavailable | git could not push (not a lease refusal, which is `HeadMoved`) |
 | `AW-FORGE-009` | forbidden | The forge refused this request for the repo: an HTTP 403 that is not a rate limit (the credential itself was accepted) |
+| `AW-FORGE-010` | forbidden | GitHub answered 403 with an `X-GitHub-SSO` header: the organization has not authorized this credential for SAML SSO |
 
 ## Configuration and credentials
 
@@ -128,7 +130,7 @@ The write side is a second test, `GitHubForgeWriteContractTests`, and runs only 
 
 ## Sindri's port
 
-Sindri does not hand `IForge` to its steps and effects. `Aw.Sindri.Core.Forge.IPullRequests` is Sindri's own port, with Sindri's records (`PullView`, `PullChecks`, `PullPush`, `FindPull`, `OpenPull`, `OpenedPull`) and no `Aw.Forge` type in Core or Features. Its members are `Get`, `CheckLog`, `Push`, `PushBranch`, `RerunChecks`, `Find`, `Open`, `Update`, `Threads` (oldest first, with each thread's time, line, edit time and link), `Self` (the login Sindri acts as), `Merge`, `Reply` and `React` (and `Retarget` and `DefaultBranch`, which `effect.pr.merge-docs` uses to move a docs PR off its merged base); `Find`, `PushBranch` and `Open` also serve `effect.pr.create-stacked`, whose lease is `PushBranch`'s; every one answers a `Result<T>` and never throws.
+Sindri does not hand `IForge` to its steps and effects. `Aw.Sindri.Core.Forge.IPullRequests` is Sindri's own port, with Sindri's records (`PullView`, `PullChecks`, `PullPush`, `FindPull`, `OpenPull`, `OpenedPull`) and no `Aw.Forge` type in Core or Features. Its members are `Get`, `CheckLog`, `Push`, `PushBranch`, `RerunChecks`, `Find`, `OpenHeads` (what the board sweep uses), `Open`, `Update`, `Threads` (oldest first, with each thread's time, line, edit time and link), `Self` (the login Sindri acts as), `Merge`, `Reply` and `React` (and `Retarget` and `DefaultBranch`, which `effect.pr.merge-docs` uses to move a docs PR off its merged base); `Find`, `PushBranch` and `Open` also serve `effect.pr.create-stacked`, whose lease is `PushBranch`'s; every one answers a `Result<T>` and never throws.
 
 The adapter lives in `Aw.Sindri.Host/Forge` (the one project that references this package):
 
@@ -136,4 +138,4 @@ The adapter lives in `Aw.Sindri.Host/Forge` (the one project that references thi
 - `ConfiguredPullRequests` is what Sindri registers. Each call reads the approved profile's `workflow.forge` block and builds the adapter it names once (`file` or `github`, `hosts`, `credential`, with the choices `aw-forge-fake` makes), so approving a profile switches the forge without a restart.
 - `NoForgePullRequests` answers `SND-FORGE-001` for every call when the block names no adapter.
 
-Forge errors become `SND-FORGE-002` (a host outside the list, a missing or rejected credential, input the forge refuses), `SND-FORGE-003` (no such pull request), `SND-FORGE-005` (`AW-FORGE-009`: the forge refused this one repo) or `SND-FORGE-004` (unreachable, rate limited, push failed); the forge's own code leads the message. `PullRequestsContract` (in `Aw.Sindri.Testing`) runs over `FakePullRequests` and over `ForgePullRequests` on the file forge.
+Forge errors become `SND-FORGE-002` (a host outside the list, a missing or rejected credential, input the forge refuses), `SND-FORGE-003` (no such pull request), `SND-FORGE-005` (`AW-FORGE-009`: the forge refused this one repo), `SND-FORGE-006` (`AW-FORGE-010`: the organization needs the token authorized for SSO) or `SND-FORGE-004` (unreachable, rate limited, push failed); the forge's own code leads the message. `PullRequestsContract` (in `Aw.Sindri.Testing`) runs over `FakePullRequests` and over `ForgePullRequests` on the file forge.

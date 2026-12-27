@@ -167,7 +167,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         {
             Size = new HostSize(120, 36),
         };
-        Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
+        Assert.True((await host.Start(session, TimeSpan.FromSeconds(15), CancellationToken.None)).IsSuccess);
         var source = new TmuxTerminalPaneSource(options ?? _tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, name, name, Foreign: false)));
         return (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
     }

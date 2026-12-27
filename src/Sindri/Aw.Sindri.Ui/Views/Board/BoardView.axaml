@@ -73,10 +73,10 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="board:BoardAgentEntry">
                   <Button Classes="board-agent-row" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                          Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                          Classes.selected="{Binding IsSelected}" Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Spacing="2">
                       <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow agent-state" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>
@@ -151,6 +151,7 @@
                     AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem x:Name="BoardMenuFilter" Header="{x:Static vm:Labels.BoardTopMenuFilter}" Click="OnFilterCards" />
                   <MenuItem x:Name="BoardMenuConnect" Header="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" />
                   <MenuItem x:Name="BoardMenuRadar" Header="{Binding LeftBehindText}" ToggleType="CheckBox" IsChecked="{Binding IsRadarOn, Mode=OneWay}"
                             Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" AutomationProperties.Name="{Binding LeftBehindName}" />
@@ -188,7 +189,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="board:BoardChip">
                 <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                   <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
                           AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                     <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
@@ -336,7 +337,7 @@
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardChip">
                                       <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4">
-                                        <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                                        <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                                         <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}">
                                           <TextBlock Text="{Binding Text}" />
                                         </Border>
@@ -379,7 +380,14 @@
                                         AutomationProperties.Name="{Binding LatestRunText}"
                                         AutomationProperties.AccessibilityView="Control"
                                         AutomationProperties.ControlTypeOverride="Text">
-                                  <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                  <!-- what a step waits for is at the end of its sentence, so that one wraps (issue 6886) -->
+                                  <TextBlock Classes.whole="{Binding HasSeatWait}" Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
+                                    <TextBlock.Styles>
+                                      <Style Selector="TextBlock.whole">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                      </Style>
+                                    </TextBlock.Styles>
+                                  </TextBlock>
                                 </Border>
 
                                 <!-- Why the run stopped, and what to do next -->
@@ -466,7 +474,7 @@
                                 <boardViews:BoardCardQuestion />
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
-                                <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
                               </StackPanel>
                             </Border>
                           </DataTemplate>
@@ -515,10 +523,15 @@
                       <!-- Inline "+ Add card" at the bottom of each column -->
                       <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
                               AutomationProperties.Name="{Binding AddCardText}" />
-                      <StackPanel Spacing="6" Margin="8,6,8,0" IsVisible="{Binding IsAddingCard}">
-                        <TextBox Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}" KeyDown="OnQuickAddKeyDown"
-                                 AutomationProperties.Name="{Binding AddCardPrompt}" />
+                      <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged" PropertyChanged="OnAddFormPropertyChanged">
+                        <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
+                        <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />
+                        <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
+                                AutomationProperties.Name="{Binding AddAndStartText}" />
                       </StackPanel>
+                      <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 TextWrapping="Wrap" Margin="8,6,8,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                   </ScrollViewer>
                 </Grid>

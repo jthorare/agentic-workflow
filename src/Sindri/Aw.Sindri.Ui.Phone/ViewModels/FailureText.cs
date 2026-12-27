@@ -34,6 +34,7 @@ internal static partial class FailureText
         [LinkFailure.SindriDataUnreadable] = "can't reach its data",
         [LinkFailure.Cancelled] = "stopped",
         [LinkFailure.Other] = "something went wrong",
+        [LinkFailure.SindriStarting] = "still starting",
     };
 
     private static readonly Dictionary<PasswordTrace, string> _traces = new()
@@ -63,6 +64,8 @@ internal static partial class FailureText
             PhoneTone.Warning, "?", $"Sindri isn't installed on {c.Name}", ["Signed in fine, but there is no sindri there. Install it on the computer, then try again."], [new("Copy install steps", FailureAction.CopyInstallSteps, ButtonLook.Plain), _again]),
         [LinkFailure.SindriNotRunning] = static c => Card(
             PhoneTone.Primary, $"Sindri isn't running on {c.Name}", "Start it from here, or open the Sindri app on the computer.", new("Start Sindri", FailureAction.StartSindri), "S"),
+        [LinkFailure.SindriStarting] = static c => Card(
+            PhoneTone.Primary, $"{c.Name} is still starting", "Try again in a moment.", _again, "S"),
         [LinkFailure.RemoteOff] = static c => Card(
             PhoneTone.Warning, $"Remote access is off on {c.Name}", "Turn it on in Sindri's Settings on the computer.", _again),
         [LinkFailure.HostKeyChanged] = static c => Card(

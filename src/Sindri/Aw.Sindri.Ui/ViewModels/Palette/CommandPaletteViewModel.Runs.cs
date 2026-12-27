@@ -188,6 +188,10 @@ internal sealed partial class CommandPaletteViewModel
                 NewTodo?.Invoke();
                 Close();
                 return true;
+            case { Id: PaletteEntry.StartTourId }:
+                StartTour?.Invoke();
+                Close();
+                return true;
             default:
                 return false;
         }

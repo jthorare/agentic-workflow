@@ -12,7 +12,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The disk side of <see cref="ILaunchFiles"/> (API spec §8.1, launcher L-9): the secret hashes under <c lang="text">launch/secrets/</c> and the flat files under <c lang="text">launches/</c>.</summary>
 /// <param name="options">Where the files live.</param>
 /// <param name="seams">What the sweep of a dead launch's sandbox files asks of the box (SB-9c); null is this box.</param>
-internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null) : ILaunchFiles
+/// <param name="waits">The jobs that wait for a build slot, as 'heavy' records them; null reads only the launch's own wait file.</param>
+/// <param name="clock">The time a job is seen waiting at; null is the system's.</param>
+internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null, ISlotWaits? waits = null, TimeProvider? clock = null) : ILaunchFiles
 {
     public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => Matches(LaunchSecrets.PathFor(options.SecretsDirectory, launch), secret)
         ? Unit.Value
@@ -38,10 +40,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
     public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
-
-    public DateTimeOffset? TurnEndedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnEndedName(launch));
-
-    public DateTimeOffset? TurnFailedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnFailedName(launch));
 
     public DateTimeOffset? TurnLimitAt(LaunchId launch)
     {
@@ -101,7 +99,15 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
-    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? PromptedAt(launch);
+    public void SindriTypes(LaunchId launch, string line)
+    {
+        _ = Directory.CreateDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), Encoding.UTF8.GetBytes(line));
+    }
+
+    // why: '.prompted' stands in for a session whose hooks mark no owner; once Sindri typed a line itself, it must not
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) =>
+        MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? (MarkAt(launch.Value + LaunchFiles.SindriPromptedSuffix) is null ? PromptedAt(launch) : null);
 
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
 
@@ -202,6 +208,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.SecretsDirectory, "*.hash");
         AddNamed(found, options.SecretsDirectory, "*.secret");
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
+        AddNamed(found, options.PolicyDirectory, "LCH-*.start.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
         return [.. found];
     }
@@ -247,10 +254,12 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     internal static void DeleteFlat(LauncherOptions options, LaunchId launch)
     {
+        NoteTurnBeforeDelete(options, launch);
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.CaptureName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.SessionIdName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnEndedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnFailedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.StartedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.ToolRunningName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundWorkName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundSinceName(launch)));
@@ -259,6 +268,8 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriPromptedSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerPromptedName(launch)));   // why: after '.prompted', which stands in for it when it is absent
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
@@ -277,6 +288,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

@@ -271,7 +271,7 @@ internal sealed partial class WorkflowsPage : UserControl
     }
 #pragma warning restore MA0155
 
-    // Back lands on the level it returns to: the first row's focus stop (the workflow row itself, or a run row's button), else the first thing on that level that takes focus (Try again, Run now), never the Back button it just hid.
+    // Back lands on the level it returns to: the first row's focus stop (the workflow row or run row itself), else the first thing on that level that takes focus (Try again, Run now), never the Back button it just hid.
     private void OnBack(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not WorkflowsPageViewModel page || page.GoBackToParentRun())
@@ -280,17 +280,17 @@ internal sealed partial class WorkflowsPage : UserControl
         }
 
         page.Back();
-        var rows = page.IsList ? WorkflowRows : RunRows;
-        Control level = page.IsList ? WorkflowsListLevel : WorkflowRunsLevel;
-        Func<Control, bool> stop = page.IsList ? static c => c is Border b && b.Classes.Contains("item-row") : static c => c is Button;   // a workflow row is its own focus stop (#2550); a run row's title button is still one
+        var (rows, level) = page.IsList ? (WorkflowRows, (Control)WorkflowsListLevel) : (RunRows, WorkflowRunsLevel);
         Dispatcher.UIThread.Post(
-            () => _ = (FirstTarget(rows, stop) ?? FirstTarget(level, static c => c.Focusable) ?? level).Focus(NavigationMethod.Tab),
+            () => _ = (FirstTarget(rows, IsRowStop) ?? FirstTarget(level, static c => c.Focusable) ?? level).Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
     }
 
     /// <summary>Returns focus to the Edit button (Done), or to Step settings while edit mode stays on (the sheet was closed).</summary>
     internal void FocusEdit() =>
         Dispatcher.UIThread.Post(() => _ = (WorkflowEdit.IsEffectivelyVisible ? WorkflowEdit : StepSettings).Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);   // Edit is hidden while edit mode is on: Step settings is the neighbour then
+
+    private static bool IsRowStop(Control c) => c is Border b && b.Classes.Contains("item-row");   // both workflow rows (#2550) and run rows (#3360) are their own focus stop
 
     private static Control? FirstTarget(Control within, Func<Control, bool> wanted) =>
         within.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => wanted(c) && c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);

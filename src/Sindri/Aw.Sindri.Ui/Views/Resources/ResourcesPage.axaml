@@ -15,9 +15,12 @@
       <TextBlock Classes="body muted" Text="{Binding Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
     </Border>
 
-    <Border x:Name="ResourcesNoteName" IsVisible="{Binding HasNote}" AutomationProperties.Name="{Binding NoteText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-      <TextBlock x:Name="ResourcesNote" Classes="caption" Text="{Binding NoteText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-    </Border>
+    <Grid x:Name="ResourcesNoteRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasNote}">
+      <Border x:Name="ResourcesNoteName" VerticalAlignment="Center" AutomationProperties.Name="{Binding NoteText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock x:Name="ResourcesNote" Classes="caption" Text="{Binding NoteText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <Button x:Name="ResourcesPurgeRetry" Grid.Column="1" Content="{Binding RetryText}" IsVisible="{Binding ShowPurgeRetry}" Click="OnRetryPurge" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
+    </Grid>
 
     <Border Classes="panel" AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel Spacing="4">

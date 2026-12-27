@@ -55,7 +55,7 @@ public sealed class CardMateTests : IDisposable
         using var body = JsonDocument.Parse(Assert.Single(_sindri.Sent));
         var sent = body.RootElement;
         Assert.Equal(("card_1", "fix the red check", "phone", 4L), (sent.GetProperty("card").GetString(), sent.GetProperty("text").GetString(), sent.GetProperty("source").GetString(), sent.GetProperty("expectSeat").GetInt64()));
-        var id = sent.GetProperty("requestId").GetString()!;
+        var id = sent.GetProperty("requestId").GetString();
         Assert.True(Guid.TryParseExact(id, "D", out _), id);
         Assert.DoesNotContain(id, static c => char.IsAsciiLetterUpper(c));
         Assert.Equal((string[])["card", "expectSeat", "requestId", "source", "text"], sent.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);

@@ -252,6 +252,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sessions.AgentStartedView))]
 [JsonSerializable(typeof(Sessions.AgentLastStartView))]
 [JsonSerializable(typeof(Setup.RegisterMcpRequest))]
+[JsonSerializable(typeof(Setup.RepoScanRowView)), JsonSerializable(typeof(Setup.RepoScanEndView))]
 [JsonSerializable(typeof(Sandbox.SandboxStatusView))]
 [JsonSerializable(typeof(Sandbox.SandboxCheckView))]
 [JsonSerializable(typeof(Sandbox.SandboxBlockerLineView))]

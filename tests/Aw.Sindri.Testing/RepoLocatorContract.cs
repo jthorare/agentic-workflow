@@ -22,6 +22,17 @@ public abstract class RepoLocatorContract
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    /// <summary>A path with no link and no '~' in it resolves to itself.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_resolved_path_stays_as_it_is()
+    {
+        var locator = Create();
+        var real = locator.Real(await OutsideGit());
+
+        Expect.Equal(real, locator.Real(real));
+    }
+
     /// <summary>A directory in a worktree resolves to the repo entry of its main checkout.</summary>
     /// <returns>The test.</returns>
     [Fact]

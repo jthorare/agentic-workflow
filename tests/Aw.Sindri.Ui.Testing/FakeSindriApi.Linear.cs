@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Testing;
 internal sealed partial class FakeSindriApi
 {
     private readonly List<LinearIssueQuery> _linearQueries = [];
+    private readonly List<Uri> _linearIssueUrls = [];
     private readonly List<string?> _linearSinceAfters = [];
     private readonly List<string> _linearLookups = [];
     private readonly List<LinearChangeSent> _linearChanges = [];
@@ -45,6 +46,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>The list queries the app sent, in order.</summary>
     public IReadOnlyList<LinearIssueQuery> LinearQueries { get { lock (_gate) { return [.. _linearQueries]; } } }
 
+    /// <summary>The base URLs the issue read was asked against, in order.</summary>
+    public IReadOnlyList<Uri> LinearIssueUrls { get { lock (_gate) { return [.. _linearIssueUrls]; } } }
+
     /// <summary>The markers the app sent to the since route, in order (null for none).</summary>
     public IReadOnlyList<string?> LinearSinceAfters { get { lock (_gate) { return [.. _linearSinceAfters]; } } }
 
@@ -77,6 +81,11 @@ internal sealed partial class FakeSindriApi
     public async Task<Result<LinearIssueOne>> LinearIssue(Uri api, string key, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _linearIssueCalls);
+        lock (_gate)
+        {
+            _linearIssueUrls.Add(api);
+        }
+
         var answer = LinearIssueAnswer;   // what was served when the read was asked
         await WaitFor(LinearIssueGate, cancellationToken).ConfigureAwait(false);
         return Answer<LinearIssueOne>(api, LinearRoutes.Issue(key), answer);

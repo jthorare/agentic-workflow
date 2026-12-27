@@ -80,6 +80,7 @@ internal sealed partial class TerminalSocketSession
                     held = true;
                 }
 
+                Note(message);
                 if (!await Apply(pane, channel, message, cancellationToken).ConfigureAwait(false))
                 {
                     return;
@@ -112,6 +113,15 @@ internal sealed partial class TerminalSocketSession
         using var within = new CancellationTokenSource(_turnWithin, time);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, within.Token);
         await turn.WaitAsync(either.Token).ConfigureAwait(false);
+    }
+
+    // why: a step must not end an agent in whose input line a person's text stands (issue 6086)
+    private void Note(string message)
+    {
+        if (input is not null && _session is { } session && Types(message))
+        {
+            input.Typed(session);
+        }
     }
 
     private static bool Types(string message)

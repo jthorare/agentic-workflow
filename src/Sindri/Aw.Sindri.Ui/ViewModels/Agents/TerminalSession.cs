@@ -41,6 +41,9 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
     internal async Task Run(TerminalOpen open, CancellationToken cancellationToken)
     {
         view.SocketOpening();
+        view.Uploads = connector is ITerminalAttachments keeper
+            ? new TerminalUploads((name, bytes, ct) => keeper.Keep(open.Api, $"{open.Provider}/{open.Id}", name, bytes, ct), SendPaste)
+            : null;
         (_height, _hist, _alt) = (0, 0, false);
         (_ready, _sent, _attentionSent) = (false, null, null);   // the hello's size is not a resize (Serve resizes only on `size`), so the first fit goes out once after ready; a fit made before Run is kept in _wanted
         SetBack(0);

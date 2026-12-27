@@ -26,6 +26,8 @@ internal sealed partial class JobsPage : UserControl
 
     private void OnServices(object? sender, RoutedEventArgs e) => (DataContext as JobsPageViewModel)?.RequestServices();
 
+    private void OnRestart(object? sender, RoutedEventArgs e) => (DataContext as JobsPageViewModel)?.Restart.Request();
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRetry(object? sender, RoutedEventArgs e)
     {

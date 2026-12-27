@@ -298,6 +298,12 @@ Aw.RemoteLink.Core.SindriStatus
 Aw.RemoteLink.Core.SindriStatus.<Clone>$() -> Aw.RemoteLink.Core.SindriStatus!
 Aw.RemoteLink.Core.SindriStatus.ClosedReason.get -> string?
 Aw.RemoteLink.Core.SindriStatus.ClosedReason.init -> void
+Aw.RemoteLink.Core.SindriStatus.ClosedCode.get -> string?
+Aw.RemoteLink.Core.SindriStatus.ClosedCode.init -> void
+Aw.RemoteLink.Core.LinkFailure.SindriStarting = 19 -> Aw.RemoteLink.Core.LinkFailure
+static Aw.RemoteLink.Core.LinkState.WaitingForSindri.get -> Aw.RemoteLink.Core.LinkState!
+Aw.RemoteLink.Core.LinkState.IsSindriStarting.get -> bool
+static readonly Aw.RemoteLink.Core.LinkRules.StartingRetry -> System.TimeSpan
 Aw.RemoteLink.Core.SindriStatus.Deconstruct(out bool? Enabled, out bool Running, out bool Listening, out int? RemotePort, out Aw.RemoteLink.Core.InstallId? Install, out string? ClosedReason) -> void
 Aw.RemoteLink.Core.SindriStatus.Enabled.get -> bool?
 Aw.RemoteLink.Core.SindriStatus.Enabled.init -> void
