@@ -22,7 +22,7 @@ internal sealed partial class SessionWrapCommand
         var text = string.Create(CultureInfo.InvariantCulture, $"{clock.GetUtcNow():yyyy-MM-dd'T'HH:mm:ss'Z'} {line}\n");
         if (!await TryAppend(Path.Combine(home, "launch", "wraps"), $"{launch.Value}.log", text).ConfigureAwait(false))
         {
-            _ = await TryAppend(Path.Combine(home, "launches"), $"{launch.Value}.wrap.log", text).ConfigureAwait(false);
+            _ = await TryAppend(Path.Combine(home, LaunchFiles.Directory), LaunchFiles.WrapLogName(launch), text).ConfigureAwait(false);
         }
     }
 

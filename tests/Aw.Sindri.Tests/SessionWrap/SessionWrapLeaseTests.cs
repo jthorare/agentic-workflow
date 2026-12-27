@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Host.Commands.SessionWrap;
 using Aw.Sindri.Testing;
@@ -38,10 +39,10 @@ public sealed class SessionWrapLeaseTests : IDisposable
 
     private async Task<string> Notes() => File.Exists(NotesFile) ? await File.ReadAllTextAsync(NotesFile, TestContext.Current.CancellationToken) : string.Empty;
 
-    private Task<int> Start(TextWriter? errors = null, bool confined = false)
+    private Task<int> Start(TextWriter? errors = null, bool confined = false, string? sindriHome = null)
     {
         var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
-        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path, Confined: confined));
+        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: sindriHome ?? _home.Path, Confined: confined));
         return command.Run(["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"], TestContext.Current.CancellationToken);
     }
 
@@ -143,6 +144,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
     public async Task Notes_that_cannot_be_written_stop_neither_the_agent_nor_the_lease()
     {
         await File.WriteAllTextAsync(Path.Combine(_home.Path, "launch"), "a file where the folder belongs", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_home.Path, LaunchFiles.Directory), "a file where the fallback folder belongs", TestContext.Current.CancellationToken);
         _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
         var run = Start();
 
@@ -159,17 +161,51 @@ public sealed class SessionWrapLeaseTests : IDisposable
     public async Task A_note_goes_beside_the_launches_files_when_the_home_takes_no_folder()
     {
         await File.WriteAllTextAsync(Path.Combine(_home.Path, "launch"), "a file where the folder belongs", TestContext.Current.CancellationToken);
-        var launches = Directory.CreateDirectory(Path.Combine(_home.Path, "launches"));
+        var launches = Directory.CreateDirectory(Path.Combine(_home.Path, LaunchFiles.Directory));
         _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
         var run = Start();
 
         await Pass(TimeSpan.FromMinutes(29));
 
-        var note = await File.ReadAllTextAsync(Path.Combine(launches.FullName, $"{A.FirstLaunchId.Value}.wrap.log"), TestContext.Current.CancellationToken);
+        var note = await File.ReadAllTextAsync(Path.Combine(launches.FullName, LaunchFiles.WrapLogName(A.FirstLaunchId)), TestContext.Current.CancellationToken);
         Assert.Contains("the control plane went away", note, StringComparison.Ordinal);
         Assert.Equal(string.Empty, _errors.ToString(), StringComparer.Ordinal);   // nothing on the agent's terminal
         await Pass(TimeSpan.FromMinutes(1.5));
         _ = await Ended(run);
+    }
+
+    // why: mirrors SessionHome.Create + PlanMounts.AddSindriHome: a 0500 session home whose 'launches' symlink points to the real writable launches folder
+    [Fact]
+    public async Task A_sandboxed_wrap_with_a_read_only_session_home_writes_through_the_launches_link()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var realLaunches = Directory.CreateDirectory(Path.Combine(_home.Path, LaunchFiles.Directory));
+        var sessionHome = Directory.CreateDirectory(Path.Combine(_home.Path, "session-home")).FullName;
+        _ = Directory.CreateSymbolicLink(Path.Combine(sessionHome, LaunchFiles.Directory), realLaunches.FullName);
+        var writable = File.GetUnixFileMode(sessionHome);
+        File.SetUnixFileMode(sessionHome, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+            var run = Start(confined: true, sindriHome: sessionHome);
+
+            await Pass(TimeSpan.FromMinutes(1));
+            _calls.Refuse = null;
+            _children.Child!.Exit(0);
+            Expect.Equal(0, await Ended(run));
+
+            var note = await File.ReadAllTextAsync(Path.Combine(realLaunches.FullName, LaunchFiles.WrapLogName(A.FirstLaunchId)), TestContext.Current.CancellationToken);
+            Assert.Contains("the control plane went away", note, StringComparison.Ordinal);
+            Expect.Equal(string.Empty, _errors.ToString());
+        }
+        finally
+        {
+            File.SetUnixFileMode(sessionHome, writable);
+        }
     }
 
     // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works

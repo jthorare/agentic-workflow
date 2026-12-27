@@ -88,7 +88,8 @@ internal sealed partial class LaunchFileStore
             + SweepOwned(options.PolicyDirectory, "LCH-*.start.json", stale)
             + SweepOwned(options.PolicyDirectory, "LCH-*.turn-hooks", stale with { OlderThan = TimeSpan.FromDays(30) })   // why: an ended session that can be resumed still counts as one that reports its turns
             + SweepOwned(options.PolicyDirectory, "LCH-*.start-hook", stale with { OlderThan = TimeSpan.FromDays(30) })
-            + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
+            + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar)   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
+            + SweepOwned(options.WrapsDirectory, "LCH-*.log", stale);
     }
 
     private readonly record struct Staleness(DateTimeOffset Now, TimeSpan OlderThan, Func<LaunchId, bool> Live);
