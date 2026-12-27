@@ -373,9 +373,11 @@ A resume of a Claude Code session by a person (the Resume button, or a wake of a
 
 A card's agent starts with a clean environment (issue 6944). `serve` takes the marks of a running session out of its own
 environment when it starts. The launch script also unsets them, because a tmux server that already runs keeps its old
-environment. The list is in `SessionMarks` (`Aw.Sindri.Core`). A setting that a person exports stays, for example
-`CLAUDE_CONFIG_DIR`, `ANTHROPIC_*` or `CLAUDE_CODE_USE_BEDROCK`. A few names that a person may also export are dropped
-only beside `CLAUDECODE`. The launch's own values come after, so the launch's own value wins.
+environment. The list is in `SessionMarks` (`Aw.Sindri.Core`).
+
+A setting that a person exports stays, for example `CLAUDE_CONFIG_DIR`, `ANTHROPIC_*` or `CLAUDE_CODE_USE_BEDROCK`. A
+person may also export a few of the listed names. Sindri drops those only beside `CLAUDECODE`. The launch's own values
+come after, so the launch's own value wins.
 
 ## A launched Step's environment and pushes
 
