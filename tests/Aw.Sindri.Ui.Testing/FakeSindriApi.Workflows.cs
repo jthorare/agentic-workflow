@@ -177,6 +177,15 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), answer);
     }
 
+    /// <summary>The slug's runs answer with only the runs that aren't over, as the server filters it.</summary>
+    public async Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken)
+    {
+        await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+        var answer = WorkflowRunsAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
+        var all = Answer<WorkflowRunList>(api, WorkflowRoutes.RunsGoing(slug), answer);
+        return all.IsError ? all : all.Value with { Runs = [.. all.Value.Runs.Where(static r => r.Status is "queued" or "running" or "waiting")] };
+    }
+
     public async Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken)
     {
         lock (_gate)

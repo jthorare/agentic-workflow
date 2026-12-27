@@ -1,3 +1,4 @@
+using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -59,6 +60,40 @@ public sealed class ReviewFindingsReturnTests
         await findings.Work;
         Assert.Equal((true, false), (findings.CanReview, findings.Status.StartsWith(Running, StringComparison.Ordinal)));
     }, Token);
+
+    [Theory]
+    [InlineData(PageId.Home)]
+    [InlineData(PageId.Settings)]
+    public Task A_failed_read_on_the_way_back_leaves_the_button_on_and_says_nothing(PageId away) => UiThread.Run(async () =>
+    {
+        var shell = await OnRunningReview();
+        var findings = shell.ReviewPage.Findings;
+        shell.GoTo(away);
+        _server.WorkflowRunsAnswers["pr-review"] = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
+
+        shell.GoTo(PageId.Reviews);
+        await findings.Work;
+
+        Assert.Equal((true, string.Empty), (findings.CanReview, findings.Status));
+    }, Token);
+
+    [Fact]
+    public async Task A_running_review_is_found_behind_many_newer_ended_runs()
+    {
+        var fixture = new ReviewPageFixture();
+        ReviewFindingsRun.Serve(fixture.Server, "running");
+        var runs = string.Join(',', Enumerable.Range(2, 12).Reverse().Select(static n => Row(n, "succeeded")).Append(Row(1, "running")));
+        fixture.Server.WorkflowRunsAnswers["pr-review"] = new RouteAnswer(HttpStatusCode.OK, $$"""{"slug":"pr-review","runs":[{{runs}}]}""");
+
+        var page = await fixture.Opened(Token);
+
+        Assert.False(page.Findings.CanReview);
+        Assert.StartsWith(Running, page.Findings.Status, StringComparison.Ordinal);
+    }
+
+    // A row of the runs list; only run 1 has a run to read, as the others are of other pull requests.
+    private static string Row(int occurrence, string status) =>
+        $$"""{"id":"pr-review@1:{{occurrence}}","revision":1,"status":"{{status}}","trigger":"manual","startedAt":"2026-01-01T00:00:00Z","endedAt":null,"error":null}""";
 
     [Theory]
     [InlineData(PageId.Home)]
