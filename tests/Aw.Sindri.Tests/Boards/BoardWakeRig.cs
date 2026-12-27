@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
@@ -27,6 +28,8 @@ internal sealed class BoardWakeRig : IDisposable
     private static readonly WorkflowSlug _eventSlug = WorkflowSlug.From("event-pr-ci-failed");
     private static readonly WorkflowId _stages = WorkflowId.From("WF-00000000000000000000000000000003");
     private static readonly WorkflowSlug _stageSlug = WorkflowSlug.From("stage-in-review");
+    private static readonly WorkflowId _conflicts = WorkflowId.From("WF-00000000000000000000000000000004");
+    private static readonly WorkflowSlug _conflictSlug = WorkflowSlug.From("event-pr-conflict");
     private static readonly NodeId _wake = NodeId.From("wake");
 
     private int _runs;
@@ -49,6 +52,7 @@ internal sealed class BoardWakeRig : IDisposable
     {
         var rig = new BoardWakeRig(await CardGateRig.Start());
         await rig.Workflow(_events, _eventSlug, Node("checks", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
+        await rig.Workflow(_conflicts, _conflictSlug, Node("conflict", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
         await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("review", "review"), Skill("diagnose", "root-cause"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
         return rig;
     }
@@ -79,6 +83,30 @@ internal sealed class BoardWakeRig : IDisposable
         _ = (await Cards.Runs.RecordNodeRun(new NodeRun(run, _wake, 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
         _ = (await Cards.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, outputs: null, error: null, Token)).Value;
         return woken;
+    }
+
+    /// <summary>A running run a conflict event of the pull request started.</summary>
+    internal Task<WorkflowRunId> ConflictRun() =>
+        Run(_conflicts, _conflictSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["headSha"] = Sha, ["kind"] = "connection_event", ["event"] = "github.pr.conflict" });
+
+    internal ValueTask<Result<BoardWoken>> WakeConflict(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token);
+
+    /// <summary>The pull request is open, red and does not merge.</summary>
+    internal void RedAndConflicting()
+    {
+        var pull = OnForge();
+        pull.ChecksState = PullChecksState.Failing;
+        pull.Mergeable = false;
+    }
+
+    internal void Later() => Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+
+    /// <summary>Moves the card to its board's last column.</summary>
+    internal async Task Finish(BoardCardId card)
+    {
+        var row = await Cards.Row(card);
+        var board = (await Cards.H.Boards.Views.Views.Get<BoardRow>(ViewNames.Boards, row.Board.Value, Token)).Value!;
+        _ = (await Cards.H.Cards().Move(new BoardCardMoving(card, board.Columns[^1]), Token)).Value;
     }
 
     /// <summary>A card on the Work board, bound to the pull request.</summary>

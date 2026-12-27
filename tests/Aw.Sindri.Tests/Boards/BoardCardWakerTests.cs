@@ -251,4 +251,70 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Skip, BoardWakeBranch.Start), (first.Branch, same.Branch, moved.Branch));
     }
+
+    [Fact]
+    public async Task A_red_check_run_and_a_conflict_run_that_are_both_open_take_turns()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        rig.RedAndConflicting();
+        rig.Live.HasAgent = true;
+        var conflict = await rig.ConflictRun();
+        rig.Later();
+        var red = await rig.EventRun();
+
+        var newer = (await rig.Wake(red)).Value;
+        var older = (await rig.WakeConflict(conflict)).Value;
+        await rig.End(conflict, older.Branch);
+        var after = (await rig.Wake(red)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (newer.Branch, newer.AskAgain));
+        Assert.Equal((BoardWakeBranch.Told, BoardWakeBranch.Told), (older.Branch, after.Branch));
+        Assert.Equal(2, rig.Live.Messages.Count);
+    }
+
+    [Fact]
+    public async Task A_run_of_the_other_workflow_that_already_woke_somebody_is_waited_for()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        rig.RedAndConflicting();
+        var conflict = await rig.ConflictRun();
+        rig.Later();
+        await rig.Left(await rig.EventRun(), BoardWakeBranch.Start);
+
+        var woken = (await rig.WakeConflict(conflict)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+    }
+
+    [Theory]
+    [InlineData("wait_ci", true)]
+    [InlineData("champion", false)]
+    public async Task A_conflict_waits_while_the_cards_run_waits_on_the_pull_request(string step, bool asksAgain)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.StageRun(await rig.Card(), step);
+        rig.RedAndConflicting();
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, asksAgain), (woken.Branch, woken.AskAgain));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_in_the_last_column_is_left_alone(bool conflict)
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.Finish(await rig.Card());
+        rig.RedAndConflicting();
+        rig.Live.HasAgent = true;
+
+        var woken = conflict ? await rig.Conflict() : (await rig.Red()).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
+        Assert.Empty(rig.Live.Messages);
+    }
 }
