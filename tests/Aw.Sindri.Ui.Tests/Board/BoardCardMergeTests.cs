@@ -3,7 +3,6 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
-using Xunit;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 

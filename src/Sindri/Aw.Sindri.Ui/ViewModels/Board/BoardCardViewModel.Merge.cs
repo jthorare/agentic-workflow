@@ -5,7 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardCardViewModel
 {
     private static readonly string[] _mergeProps = [nameof(IsAskingMerge), nameof(MergeQuestion), nameof(CanConfirmMerge), nameof(ShowMergeButton)];
-    private bool _merging;
+
+    private bool Merging { get; set; }
 
     /// <summary>What the card asks about before it merges; null when it asks nothing.</summary>
     internal CardMergeView? AskedMerge { get; private set; }
@@ -16,11 +17,11 @@ internal sealed partial class BoardCardViewModel
 
     public string MergeQuestion => AskedMerge is not { } asked ? string.Empty : asked.Blocker ?? Labels.BoardMergeAsk(asked.Pull, asked.Head, asked.Review);
 
-    public bool CanConfirmMerge => AskedMerge is { Blocker: null } && !_merging;
+    public bool CanConfirmMerge => AskedMerge is { Blocker: null } && !Merging;
 
     internal void AskMerge(CardMergeView? asked)
     {
-        (AskedMerge, _merging) = (asked, false);
+        (AskedMerge, Merging) = (asked, false);
         QuickActionStatusText = string.Empty;
         MergeChanged();
     }
@@ -33,7 +34,7 @@ internal sealed partial class BoardCardViewModel
             return null;
         }
 
-        _merging = true;
+        Merging = true;
         MergeChanged();
         return AskedMerge;
     }

@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.ViewModels.Board;
 using Avalonia.Interactivity;
 
 namespace Aw.Sindri.Ui.Views.Board;

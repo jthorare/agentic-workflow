@@ -46,8 +46,8 @@ public sealed class MergeCardServiceTests
         var caller = A.Caller();
         var refused = await Press(card, caller: mate ? caller.Mate() : caller.Session());
 
-        Assert.Equal("SND-MERGE-001", refused.Error.Code);
         Assert.Empty(_forge.Calls);
+        Assert.Equal("SND-MERGE-001", refused.Error.Code);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public sealed class MergeCardServiceTests
 
         var refused = await Press(card);
 
-        Assert.Equal("SND-MERGE-002", refused.Error.Code);
         Assert.Empty(_forge.Merges);
+        Assert.Equal("SND-MERGE-002", refused.Error.Code);
     }
 
     [Theory]
@@ -75,8 +75,8 @@ public sealed class MergeCardServiceTests
 
         var refused = await Press(await Card(pull));
 
-        Assert.Equal("SND-MERGE-005", refused.Error.Code);
         Assert.Empty(_forge.Merges);
+        Assert.Equal("SND-MERGE-005", refused.Error.Code);
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public sealed class MergeCardServiceTests
 
         var refused = await Press(await Card(pull));
 
-        Assert.Contains("draft", refused.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_forge.Merges);
+        Assert.Contains("draft", refused.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public sealed class MergeCardServiceTests
 
         var refused = await Press(card);
 
-        Assert.Equal("SND-MERGE-005", refused.Error.Code);
         Assert.Empty(_forge.Merges);
+        Assert.Equal("SND-MERGE-005", refused.Error.Code);
     }
 
     [Fact]
@@ -118,12 +118,14 @@ public sealed class MergeCardServiceTests
     {
         var card = await Card(Green(1));
         _ = Green(2);
-        _ = await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#2"), Token);
+        var linked = await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#2"), Token);
+        Assert.True(linked.IsSuccess, linked.IsError ? linked.Error.Message : null);
+        await _rig.H.Boards.CatchUp();
 
         var refused = await Press(card);
 
-        Assert.Equal("SND-MERGE-005", refused.Error.Code);
         Assert.Empty(_forge.Merges);
+        Assert.Equal("SND-MERGE-005", refused.Error.Code);
     }
 
     [Fact]
@@ -134,8 +136,8 @@ public sealed class MergeCardServiceTests
 
         var refused = await Press(card);
 
-        Assert.Equal("SND-FORGE-004", refused.Error.Code);
         Assert.Empty(_forge.Merges);
+        Assert.Equal("SND-FORGE-004", refused.Error.Code);
     }
 
     [Fact]
@@ -163,7 +165,9 @@ public sealed class MergeCardServiceTests
     {
         _rig = await CardGateRig.Start();
         var upsert = new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("a"), "Card a", PrimaryPr: pull is null ? null : "acme/api#1");
-        return (await _rig.H.Cards().Upsert(upsert, Token)).Value.Card.Id;
+        var card = (await _rig.H.Cards().Upsert(upsert, Token)).Value.Card.Id;
+        await _rig.H.Boards.CatchUp(); // why: the service reads the card from the views
+        return card;
     }
 
     private async Task<Result<MergeCardResponse>> Press(BoardCardId card, CallerContextBuilder? caller = null)
