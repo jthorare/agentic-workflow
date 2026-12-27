@@ -31,16 +31,16 @@ public sealed class BoardColumnSkillTests
     public Task A_skill_is_chosen_with_clicks_and_shows_on_the_column() => OnBoard([], async (window, hub) =>
     {
         var open = window.GetVisualDescendants().OfType<Button>()
-            .First(static b => b.Name == "BoardColumnSkillButton" && b.DataContext is BoardColumnViewModel { Key: Doing });
+            .First(static b => string.Equals(b.Name, "BoardColumnSkillButton", StringComparison.Ordinal) && b.DataContext is BoardColumnViewModel held && string.Equals(held.Key, Doing, StringComparison.Ordinal));
 
-        Click(window, open);
+        Click(open);
         var panel = (Control)((Flyout)open.Flyout!).Content!;   // why: the button above declares its flyout with a panel in it
         var column = (BoardColumnViewModel)open.DataContext!;   // why: the button was picked by its column
         Assert.Equal(["prChampion", "review"], column.Skill.Choices.Select(static c => c.Name), StringComparer.Ordinal);
         Find<ComboBox>(panel, "ColumnSkillPicker").SelectedItem = column.Skill.Choices[0];
         Find<ComboBox>(panel, "ColumnSkillValue").SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
-        Click(panel, Find<Button>(panel, "ColumnSkillSave"));
+        Click(Find<Button>(panel, "ColumnSkillSave"));
         await Task.Yield();
         Dispatcher.UIThread.RunJobs();
 
@@ -97,7 +97,7 @@ public sealed class BoardColumnSkillTests
         Assert.False(column.Skill.HasBadge);
     });
 
-    private static BoardColumnViewModel Column(BoardHubViewModel hub) => hub.Columns.Single(static c => c.Key == Doing);
+    private static BoardColumnViewModel Column(BoardHubViewModel hub) => hub.Columns.Single(static c => string.Equals(c.Key, Doing, StringComparison.Ordinal));
 
     private static BoardBindingRowView Rule(params string[] skills) => new(
         "bnd_skill", "brd_qa", Doing, "enter", ActionName: null, Filter: null, Workflow: null, WorkflowRevision: 0, SpecHash: null,
@@ -105,9 +105,9 @@ public sealed class BoardColumnSkillTests
         [.. skills.Select(static s => new ColumnSkillView(s, "none"))]);
 
     private static T Find<T>(Control root, string name)
-        where T : Control => root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+        where T : Control => root.GetVisualDescendants().OfType<T>().First(c => string.Equals(c.Name, name, StringComparison.Ordinal));
 
-    private static void Click(Visual from, Control target)
+    private static void Click(Control target)
     {
         var top = TopLevel.GetTopLevel(target)!;   // why: a control on screen has a top level
         var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), top)!.Value;   // why: both are in one tree
