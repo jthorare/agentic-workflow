@@ -19,6 +19,7 @@ public static class SessionMarks
         "CODEX_CI", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
         "CURSOR_AGENT", "CURSOR_PROJECT_DIR", "CURSOR_TRANSCRIPT_PATH",
         "AW_RESULT_FILE", "AW_RESULT_SKILL",
+        "AW_META_LANE", "AW_META_LANE_AGENT", "AW_META_LANE_PID", "AW_META_LANE_PROC", "AW_META_TEAM",   // a team lane is one session
         "AW_SINDRI_CHILD", "AW_SINDRI_INSTANCE", "AW_SINDRI_ITEM", "AW_SINDRI_LAUNCH", "AW_SINDRI_LAUNCH_SECRET", "AW_SINDRI_LAUNCH_SECRET_FILE", "AW_SINDRI_ONEOFF",
         LaunchEnvironment.Worktree, PrReference.BranchVariable, PrReference.HeadBranchVariable, StepEnvironment.RunDirectory,
     ];
