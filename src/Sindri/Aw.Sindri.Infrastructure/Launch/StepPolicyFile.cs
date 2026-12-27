@@ -74,7 +74,24 @@ internal static class StepPolicyFile
             UserPromptSubmit: Run(TurnHookCommands.Prompt(markers)),
             PreToolUse: Run(TurnHookCommands.PreTool),
             PostToolUse: Run(TurnHookCommands.PostTool),
-            PostToolUseFailure: Run(TurnHookCommands.PostTool));
+            PostToolUseFailure: Run(TurnHookCommands.PostTool))
+        {
+            SessionStart = Run(TurnHookCommands.Started),
+        };
+    }
+
+    private static ClaudeHookGroup[] StartOnly => [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Started)])];
+
+    /// <summary>Where the settings file of a session a person opened fresh lives; its own name, for such a session reports no turns.</summary>
+    internal static string StartPathFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".start.json");
+
+    /// <summary>Writes the settings file of a session a person opens fresh: the one start hook and nothing else.</summary>
+    internal static string WriteStart(string directory, LaunchId launch)
+    {
+        OwnerOnly.EnsureDirectory(directory);
+        var path = StartPathFor(directory, launch);
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, new ClaudeHooks { SessionStart = StartOnly }), _json), .. "\n"u8]);
+        return path;
     }
 
     /// <summary>Where the launch's settings file lives under <paramref name="directory"/>.</summary>
@@ -111,12 +128,24 @@ internal static class StepPolicyFile
         File.Create(HooksNoteFor(directory, launch)).Dispose();
     }
 
+    internal static string StartNoteFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".start-hook");
+
+    /// <summary>Notes that the launch's agent got a session-start hook, so nothing is typed into it before it reports.</summary>
+    internal static void NoteStartHook(string directory, LaunchId launch)
+    {
+        _ = Directory.CreateDirectory(directory);
+        File.Create(StartNoteFor(directory, launch)).Dispose();
+    }
+
+    /// <summary>True when <see cref="NoteStartHook"/> was said for the launch.</summary>
+    internal static bool AwaitsStart(string directory, LaunchId launch) => File.Exists(StartNoteFor(directory, launch));
+
     /// <summary>Writes the settings file of a person's resumed session: the turn hooks alone and no permission rule.</summary>
     internal static string WritePersons(string directory, LaunchId launch)
     {
         OwnerOnly.EnsureDirectory(directory);
         var path = PathFor(directory, launch);
-        var hooks = TurnHooks(markers: false) with { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }] };
+        var hooks = TurnHooks(markers: false) with { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }, .. StartOnly] };
         OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
         return path;
     }

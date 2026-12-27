@@ -56,15 +56,34 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
             return message.IsError ? message.Error : new ColumnSkillSent("cancelled", known?.Launch);
         }
 
-        var told = await live.Tell(card, message.Value, cancellationToken).ConfigureAwait(false);
-        return told.IsError ? told.Error : Sent(told.Value);
+        return await Tell(card, message.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ColumnSkillSent>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var told = await live.Tell(card, message, cancellationToken).ConfigureAwait(false);
+        if (!told.IsError)
+        {
+            return Sent(told.Value);
+        }
+
+        // why: an error after the line was kept leaves it in the card's queue, so it waits and was not refused
+        var kept = await wakes.Find(message.Request, cancellationToken).ConfigureAwait(false);
+        return kept is { IsSuccess: true, Value: { } line } ? new ColumnSkillSent(Outcome(line.State), line.Launch) : told.Error;
     }
 
     private async ValueTask<Result<NewCardWake?>> Message(BoardCardDetail card, ColumnSkill skill, string request, CancellationToken cancellationToken)
     {
+        var stamp = await lines.Stamp(card, cancellationToken).ConfigureAwait(false);
+
+        // why: the card may have moved between the plan and now, while other work ran; that move has a skill of its own
+        if (stamp.IsError || !CardColumnLines.SameStay(stamp.Value, skill.Stay))
+        {
+            return stamp.IsError ? stamp.Error : Results.Success<NewCardWake?>(value: null);
+        }
+
         var line = await skillLine.Of(card, skill, cancellationToken).ConfigureAwait(false);
-        var stamp = line.IsError ? line.Error : await lines.Stamp(card, cancellationToken).ConfigureAwait(false);
-        return stamp.IsError ? stamp.Error : New(card, skill, request, (stamp.Value, line.Value));
+        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value));
     }
 
     // a line that was kept and not typed: dropped when the card moved on, else the same line again
