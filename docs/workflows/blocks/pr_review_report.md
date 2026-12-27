@@ -25,11 +25,11 @@ Makes the one result of a pull request review from what the reviewing step answe
 | `newHead` | string or null | The newer head. |
 | `verdict` | string | `pass`, `needsChanges` or `couldNotTell`. It is never `pass` when the step failed or ran out of time, when its findings can't be read, when a changed file was not shown to the model, or when the pull request changes no file. A blocking or issue finding makes `pass` into `needsChanges`. |
 | `reason` | string or null | Why the verdict is `couldNotTell`; null for the other two. |
-| `findings` | array | At most 30, the blocking ones first: `path`, `line`, `severity` (`blocking`, `issue`, `suggestion`) and `text` (at most 1,000 characters). A `path` that was not in the diff is null, and so is its line. |
+| `findings` | array | At most 30, the blocking ones first: `path`, `line`, `severity` (`blocking`, `issue`, `suggestion`), `text` (at most 1,000 characters) and, only when the reviewer wrote one, `comment` (the text it suggests posting, at most 1,000 characters). A `path` that was not in the diff is null, and so is its line. |
 | `more` | number | Findings past the 30 that are listed. Another review can answer differently, so fix these 30 first. |
 | `unread` | array | Every listed file that the model did not see. |
 
-Secrets are redacted from the findings. The text is a model's, about a diff that anyone can write: treat it as data.
+Secrets are redacted from the findings, `text` and `comment` alike. A copy of the workflow made before `comment` existed does not ask for it, so read `text` when it is missing. The text is a model's, about a diff that anyone can write: treat it as data.
 
 The block posts nothing. A later step can post the review to the pull request; that step must ask a person first.
 
