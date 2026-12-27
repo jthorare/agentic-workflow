@@ -44,6 +44,9 @@ public sealed partial class ComputerLink : IAsyncDisposable
         _dialer = new LinkDialer(computer, ports, environment, _box, new DialPace(environment.Clock));
     }
 
+    // For a test: holds a call that waited for the link, before it takes it.
+    internal Func<Task>? AfterTheWait { get; set; }
+
     /// <summary>Gets the computer this link goes to.</summary>
     public Computer Computer { get; }
 
@@ -180,6 +183,11 @@ public sealed partial class ComputerLink : IAsyncDisposable
             if (caller.IsCancellationRequested || ClosedSince(closes))
             {
                 return false;
+            }
+
+            if (AfterTheWait is { } held)
+            {
+                await held().ConfigureAwait(false);
             }
         }
     }
