@@ -47,6 +47,10 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value is not null);
+        if (held)
+        {
+            Assert.Contains("can't tell what settings", told.Value!.Note, StringComparison.Ordinal);
+        }
     }
 
     [Theory]

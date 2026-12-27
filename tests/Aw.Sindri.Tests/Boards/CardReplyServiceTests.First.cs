@@ -836,9 +836,10 @@ public sealed partial class CardReplyServiceTests
 
     // why: a step's time limit holds for an agent that comes back to take a message, and not for one a person asked back with Resume
     [Theory]
-    [InlineData("", false)]
-    [InlineData("second words", true)]
-    public async Task A_resume_says_whether_it_is_for_a_message(string text, bool forMessage)
+    [InlineData("owner", "", false)]   // the card's Resume press
+    [InlineData("owner", "second words", true)]
+    [InlineData("mate", "", true)]     // an agent session presses nothing
+    public async Task A_resume_says_whether_it_is_for_a_message(string source, string text, bool forMessage)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -848,7 +849,7 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item });
 
-        _ = await waker.Handle(Wake(Second, text: text), Token);
+        _ = await waker.Handle(Wake(Second, source, text), Token);
 
         var resumed = Assert.Single(await Requests(w), static r => r.Mode == LaunchMode.Resume);
         Assert.Equal(forMessage, resumed.ForMessage);

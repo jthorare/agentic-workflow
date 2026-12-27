@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel;
@@ -12,10 +13,13 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Models;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Ledger;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -71,6 +75,55 @@ public sealed class AgentStepRebuildTests
         Assert.False(request.Attended);
     }
 
+    // why: a step that may only read and one that may not push come back by themselves, so what they start with is compared, not a flag
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task A_limited_step_starts_again_with_the_same_arguments_and_settings(bool readsOnly, bool pushes)
+    {
+        var config = Config();
+        config["allowPush"] = pushes;
+        if (!readsOnly)
+        {
+            _ = config.Remove("readOnlyRepos");
+        }
+
+        var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""", config);
+        _ = await launching.Launch(node, Token);
+        var first = Assert.Single(_launcher.Requests);
+
+        var again = await launching.Rebuild(Row(first.Launch, "claude-code"), _next, _session, Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(readsOnly ? [Docs] : [], again.Value.Step!.Policy!.ReadOnlyPaths ?? []);
+        var (was, now) = (await Started(first.Step! with { Model = "opus" }), await Started(again.Value.Step));   // the recorded launch names the model it ran on
+        Assert.Equal(was.Arguments, now.Arguments);
+        Assert.Equal(was.Permissions, now.Permissions);
+        Assert.Equal(pushes, now.Permissions.Contains("git push", StringComparison.Ordinal));
+    }
+
+    // what a terminal at this step's settings is started with: its model and mode, and the permissions of its settings file
+    private static async Task<(string Arguments, string Permissions)> Started(StepArgs step)
+    {
+        using var home = new TempHome();
+        var host = new FakeSessionHost();
+        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(home.Path) { SindriHome = home.Path }, new FakeTimeProvider(KnownInstants.Epoch))
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+            MemoryWait = static (_, _) => ValueTask.FromResult<Error?>(null),
+        });
+        var request = A.LaunchRequest().InDirectory(home.Path).InWorktree(home.Path).Unattended(step).Resuming(_session).Build() with { ByPerson = true };
+
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
+
+        var argv = Assert.Single(host.Started).Argv.ToList();
+        var settings = argv.IndexOf("--settings") + 1;
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(argv[settings], Token));
+        return (string.Join(' ', argv.Skip(1).Where((_, i) => i + 1 != settings)).Replace(home.Path, "~", StringComparison.Ordinal),
+            document.RootElement.GetProperty("permissions").GetRawText().Replace(home.Path, "~", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("run_skill", "claude-code")]
     public async Task What_cant_be_brought_back_says_to_run_the_step_again(string type, string target)
@@ -123,13 +176,13 @@ public sealed class AgentStepRebuildTests
 
     private static WorkflowRunId RunId() => WorkflowRunId.Of(WorkflowSlug.From("timer-test"), revision: 1, occurrence: 1);
 
-    private async Task<(AgentNodeLaunching Launching, AgentNodeRef Node)> Setup(string type, string trigger)
+    private async Task<(AgentNodeLaunching Launching, AgentNodeRef Node)> Setup(string type, string trigger, JsonObject? config = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
         var workflows = new InMemoryWorkflowStore(slice.Clock);
         var runs = new InMemoryWorkflowRunStore(slice.Clock);
-        var agent = new GraphNode(_agent, type, Title: null, Config(), OnFailure: null);
+        var agent = new GraphNode(_agent, type, Title: null, config ?? Config(), OnFailure: null);
         var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, _agent)]);
         _ = (await workflows.Create(_workflow, WorkflowSlug.From("timer-test"), spec, "owner", Token)).Value;
         _ = (await runs.Insert(new WorkflowRun(RunId(), _workflow, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;

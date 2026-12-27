@@ -13,6 +13,9 @@ public sealed class ResumeStepSettingsTests
     private static readonly LaunchId _step = LaunchId.From("LCH-" + new string('0', 31) + "1");
     private static readonly LaunchId _resume = LaunchId.From("LCH-" + new string('0', 31) + "2");
     private static readonly LaunchId _again = LaunchId.From("LCH-" + new string('0', 31) + "3");
+    private static readonly LaunchId _older = LaunchId.From("LCH-" + new string('0', 31) + "4");
+    private static readonly LaunchId _elsewhere = LaunchId.From("LCH-" + new string('0', 31) + "5");
+    private static readonly LaunchId _opened = LaunchId.From("LCH-" + new string('0', 31) + "6");
     private static readonly SessionId _session = SessionId.From("0198f2a1-0000-7000-8000-000000000001");
 
     private readonly LauncherRig _rig = new();
@@ -63,6 +66,38 @@ public sealed class ResumeStepSettingsTests
         var asked = _rig.Launcher.Requests[^1];
         Assert.NotNull(asked.Step?.Policy);
         Assert.Equal((true, forMessage, forMessage), (asked.ByPerson, asked.KeepsStepTime, asked.NoViewer));
+    }
+
+    // why: rows written before the field are read as a press of Resume, and the field is written only when set, so those rows stay as they were
+    [Fact]
+    public async Task A_request_written_before_the_field_reads_as_before()
+    {
+        await StepRan();
+        Assert.True(await Resume(_resume, _step));
+
+        var row = Assert.Single(_rig.Recorded(EventTypes.ItemOpenRequested));
+
+        Assert.DoesNotContain("forMessage", row.Envelope.Payload, StringComparison.OrdinalIgnoreCase);
+        Assert.False(_rig.Payload<ItemOpenRequested>(row).ForMessage);
+    }
+
+    // why: a session id can be on more than one row; the newest step of this card wins, and a row of another card never does
+    [Fact]
+    public async Task Two_launches_with_one_session_give_the_newest_steps_settings_of_that_card()
+    {
+        await _rig.Boot();
+        await _rig.Item();
+        _ = await _rig.Tick();
+        _rig.Launcher.PreChosenSession = _session;
+        var other = ItemId.From("ITM-" + new string('9', 32));
+        await Stepped(_older, A.FirstItemId, "dev@3:1");
+        await Stepped(_step, A.FirstItemId, "dev@4:1");
+        await Stepped(_elsewhere, other, "dev@5:1");
+        await Row(_opened, LaunchMode.Resume, folder: null);   // the conversation's newest row names no step and no earlier launch
+
+        Assert.True(await Resume(_resume, _opened));
+
+        Assert.Equal([_step], _rig.Steps.Asked);
     }
 
     [Fact]
@@ -133,14 +168,20 @@ public sealed class ResumeStepSettingsTests
         await _rig.Boot();
         await _rig.Item();
         _ = await _rig.Tick();
+        await Row(_step, mode, folder);
+    }
+
+    private async Task Row(LaunchId launch, LaunchMode mode, string? folder)
+    {
+        _rig.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         var started = new LaunchStarted(
-            _step, A.FirstItemId, mode, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
+            launch, A.FirstItemId, mode, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
             ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: null)
         {
             Folder = folder,
         };
-        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + _step.Value, A.FirstItemId);
-        await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
+        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + launch.Value, A.FirstItemId);
+        await _rig.Append(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), "session.ended:" + launch.Value, A.FirstItemId);
     }
 
     private async Task StepRan()
@@ -149,15 +190,21 @@ public sealed class ResumeStepSettingsTests
         await _rig.Item();
         _ = await _rig.Tick();
         _rig.Launcher.PreChosenSession = _session;   // a resumed conversation keeps its id
+        await Stepped(_step, A.FirstItemId, "dev@3:1");
+    }
+
+    private async Task Stepped(LaunchId launch, ItemId item, string run)
+    {
+        _rig.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
         var started = new LaunchStarted(
-            _step, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
+            launch, item, LaunchMode.Open, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
             ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: "build")
         {
-            Run = "dev@3:1",
+            Run = run,
             Node = "build",
         };
-        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + _step.Value, A.FirstItemId);
-        await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
+        await _rig.Append(EventTypes.LaunchStarted, started, "launch.outcome:" + launch.Value, item);
+        await _rig.Append(EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), "session.ended:" + launch.Value, item);
     }
 
     private async Task<bool> Resume(LaunchId launch, LaunchId? from, bool noViewer = false, bool forMessage = false)
