@@ -13,7 +13,7 @@ using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>The room on the closed phone (issue 6138): no tab bar over the keyboard, the Mate's buttons beside the computer, and the answer's button in view.</summary>
+/// <summary>The room on the closed phone (issue 6138): no tab bar over the keyboard, the Mate's buttons under the title's row, and the answer's button in view.</summary>
 [Trait("Lane", "integration")]
 public sealed class MateRoomTests
 {
@@ -82,7 +82,7 @@ public sealed class MateRoomTests
     [InlineData(381, 678, 1.5)]
     [InlineData(866, 669, 1)]
     [InlineData(866, 669, 1.5)]
-    public Task Terminal_and_Restart_stand_in_the_computers_row_or_under_the_title(double width, double height, double text) => OnUi(text, () =>
+    public Task Terminal_and_Restart_stand_on_the_second_row(double width, double height, double text) => OnUi(text, () =>
     {
         var (window, _) = Open("9-mate", width, height);
         var pill = Assert.Single(Buttons(window), static b => b.Classes.Contains("pill"));
@@ -90,11 +90,10 @@ public sealed class MateRoomTests
         Assert.Equal(2, buttons.Count);
 
         var chip = Area(pill, window);
-        var under = width < 400;   // why: the title, the computer and both buttons do not fit one row of the closed phone
         Assert.All(buttons, b =>
         {
             var area = Area(b, window);
-            Assert.True(under ? area.Top >= chip.Bottom : Math.Abs(area.Center.Y - chip.Center.Y) <= 1 && area.Left >= chip.Right, $"{b.Content} is at {area}, the computer's chip at {chip}");
+            Assert.True(area.Top >= chip.Bottom - 0.5, $"{b.Content} is at {area}, the computer's chip at {chip}");
             Assert.True(area.Right <= width - 15.5 && area.Height >= 44, $"{b.Content} is at {area}");
         });
 

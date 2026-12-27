@@ -62,9 +62,28 @@ public sealed class TitleRowTests
         window.Close();
     });
 
+    // why: 28 points of body text over 17 is iOS's accessibility-medium
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(1.5, false)]
+    [InlineData(28d / 17, false)]
+    [InlineData(28d / 17, true)]
+    public Task The_computer_s_name_is_never_cut_beside_the_tab_s_name(double text, bool open) => OnUi(text, () =>
+    {
+        var (window, _, _) = Open("6-home", open);
+        foreach (var tab in (string[])["Boards", "Needs You", "Wall", "Usage"])
+        {
+            Choose(window, tab);
+            var name = Pill(window).GetVisualDescendants().OfType<TextBlock>().Single();
+            Assert.DoesNotContain(name.TextLayout.TextLines, static l => l.HasCollapsed);
+        }
+
+        window.Close();
+    });
+
     [Theory]
     [MemberData(nameof(Sizes))]
-    public Task A_long_computer_name_is_cut_beside_the_tab_s_name(double text, bool open) => OnUi(text, () =>
+    public Task A_long_computer_name_goes_under_the_tab_s_name_and_is_cut_only_there(double text, bool open) => OnUi(text, () =>
     {
         var (window, width, _) = Open("6-home", open);
         var pill = Pill(window);
@@ -74,9 +93,60 @@ public sealed class TitleRowTests
 
         var chip = Area(pill, window);
         var title = Area(Title(window), window);
-        Assert.InRange(chip.Center.Y - title.Center.Y, -1, 1);
-        Assert.True(chip.Right <= title.Left && title.Right <= width, $"the computer is at {chip}, the name at {title}");
+        Assert.True(chip.Top >= title.Bottom - 0.5 && chip.Right <= width - 15.5, $"the computer is at {chip}, the name at {title}");
         Assert.Contains(name.TextLayout.TextLines, static l => l.HasCollapsed);
+        window.Close();
+    });
+
+    // why: the screen's top left corner is round, with a radius of about 55 points
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task The_round_corner_cuts_nothing_of_the_computer(double text, bool open) => OnUi(text, () =>
+    {
+        var (window, _, _) = Open("6-home", open);
+        ClearOfTheCorner(Area(Pill(window), window));
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task The_round_corner_cuts_nothing_of_a_page_s_Back(double text, bool open) => OnUi(text, () =>
+    {
+        var (window, _, _) = Open("8d-card-terminal", open);
+        var back = Assert.Single(Buttons(window), static b => Named(b, "Back"));
+        Assert.Equal(back.Bounds.Height / 2, Math.Min(back.CornerRadius.TopLeft, back.Bounds.Height / 2));
+        ClearOfTheCorner(Area(back, window));
+        window.Close();
+    });
+
+    // why: a second tap, meant for "Terminal" again, must find the way back and never "Type" or the computer
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task What_replaces_Terminal_under_the_finger_is_the_way_back(double text, bool open) => WallScreen.OnUi(text, async () =>
+    {
+        var (window, _, _) = Open("9-mate", open);
+        var terminal = Assert.Single(Buttons(window), static b => b.Content as string is { } words && string.Equals(words, "Terminal", StringComparison.Ordinal));
+        var spot = Area(terminal, window).Center;
+        var top = HeaderOf(window);
+
+        terminal.Command!.Execute(terminal.CommandParameter);
+        var back = open ? "Hide terminal" : "Chat";
+        for (var i = 0; i < 500; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var under = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false).GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
+            Assert.Equal(back, under?.Content as string);
+            if (Buttons(window).Any(static b => Named(b, "Type")))
+            {
+                break;
+            }
+
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Contains(Buttons(window), static b => Named(b, "Type"));
+        Assert.Equal(top, HeaderOf(window));
         window.Close();
     });
 
@@ -239,6 +309,22 @@ public sealed class TitleRowTests
         var button = Buttons(window).Single(b => b.Classes.Contains("tab") && string.Equals(AutomationProperties.GetName(b), tab, StringComparison.Ordinal));
         button.Command!.Execute(button.CommandParameter);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // No point of a pill's outline, round at both ends, lies outside a corner of radius 55.
+    private static void ClearOfTheCorner(Rect area)
+    {
+        const double corner = 55;
+        var round = area.Height / 2;
+        for (var degrees = 0; degrees <= 90; degrees++)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            var (x, y) = (area.Left + round - (round * cos), area.Top + round - (round * sin));
+            if (x < corner && y < corner)
+            {
+                Assert.True(Math.Sqrt(((corner - x) * (corner - x)) + ((corner - y) * (corner - y))) <= corner, string.Create(CultureInfo.InvariantCulture, $"the corner cuts {area} at {x}, {y}"));
+            }
+        }
     }
 
     private static bool Named(Button button, string name) => string.Equals(AutomationProperties.GetName(button), name, StringComparison.Ordinal);

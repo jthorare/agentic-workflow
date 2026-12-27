@@ -37,10 +37,11 @@ public sealed class ComputerRowTests
                 var buttons = window.GetVisualDescendants().OfType<MateRowView>().SelectMany(static r => r.GetVisualDescendants().OfType<Button>()).Where(static b => b.IsEffectivelyVisible).ToList();
                 Assert.Equal(2, buttons.Count);
                 Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(b.Bounds.Width, 0), window)!.Value.X, 0, width));
-                if (text <= 1 && open)
+                // with "Type" and "Fit to phone" on the title's row the computer is beside the buttons, else it is on that row, over them
+                if (text <= 1)
                 {
-                    // one row: the closed phone has the buttons under the title's row
-                    Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, -4, 4));
+                    var beside = string.Equals(fixture, "9c-mate-terminal", StringComparison.Ordinal) ? 0 : pill.Bounds.Height;
+                    Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, beside - 8, beside + 8));
                 }
             }
             finally
