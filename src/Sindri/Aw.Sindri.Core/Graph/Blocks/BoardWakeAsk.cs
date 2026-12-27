@@ -16,5 +16,5 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     public string? BaseSha { get; init; }
 
     /// <summary>One message per card and key.</summary>
-    public string EventKey => "checks:" + HeadSha;
+    public string EventKey => Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
 }

@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Gives a red pull request to its card's own agent (issues 5979 and 6003), as a wake of the card: it waits for a running agent's turn to end, an ended one goes on in its own conversation,
+/// Gives a red or conflicting pull request to its card's own agent (issues 5979 and 6003), as a wake of the card: it waits for a running agent's turn to end, an ended one goes on in its own conversation,
 /// and one event key is one message. A card's first agent is never started here: the workflow starts one, when this says the card has none.
 /// </summary>
 /// <param name="cards">The card with its links.</param>
@@ -108,8 +108,10 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
 
     private static NewCardWake Message(BoardWakeAsk ask, BoardCardId card)
     {
-        var key = "checks:" + ask.HeadSha;
-        var line = CardWakeFence.FromEvent($"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push.");
+        var key = ask.EventKey;
+        var line = CardWakeFence.FromEvent(ask.Conflict
+            ? $"{ask.Pr} conflicts with its base branch at commit {ask.HeadSha}. Merge the base branch into the pull request's branch, resolve the conflicts and push."
+            : $"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push.");
 
         // why: one id per card and key, so a step the engine runs again, or a second run, finds the first message
         var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"board_card_wake:{card.Value}:{key}")).AsSpan(0, 16)).ToString("D");

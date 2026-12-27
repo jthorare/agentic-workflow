@@ -34,23 +34,43 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         }
 
         // why: before the card's lock, which must not wait for the forge
-        if (await MovedOn(ask, cancellationToken).ConfigureAwait(false))
+        var (told, skip) = await Read(ask, card.Id, cancellationToken).ConfigureAwait(false);
+        if (skip is not null)
         {
-            return new BoardWoken(BoardWakeBranch.Skip, card.Id, "the commit is no longer the red head of an open pull request");
+            return skip with { EventKey = told.EventKey };
         }
 
-        var woken = await gate.Automated(card.Id, (row, ct) => Held(ask, row, ct), cancellationToken).ConfigureAwait(false);
-        return woken.IsError && string.Equals(woken.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
-            ? new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card is hands-off")
-            : woken;
+        var woken = await gate.Automated(card.Id, (row, ct) => Held(told, row, ct), cancellationToken).ConfigureAwait(false);
+        if (woken.IsError)
+        {
+            return string.Equals(woken.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
+                ? new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card is hands-off")
+                : woken.Error;
+        }
+
+        return woken.Value with { EventKey = told.EventKey };
     }
 
-    // why: a pull request that can't be read counts as red, because its event said so
-    private async ValueTask<bool> MovedOn(BoardWakeAsk ask, CancellationToken cancellationToken) =>
-        await pulls.Get(PrWaitBlock.LinkOf(ask.Pr), cancellationToken).ConfigureAwait(false) is { IsSuccess: true } read
-        && (read.Value.State != PullState.Open
-            || !read.Value.HeadSha.StartsWith(ask.HeadSha, StringComparison.OrdinalIgnoreCase)
-            || (read.Value.Checks.State == PullChecksState.Passing && string.Equals(read.Value.Checks.Sha, read.Value.HeadSha, StringComparison.OrdinalIgnoreCase)));
+    // the ask with what the forge says now, and why nobody is woken when the pull request moved on
+    private async ValueTask<(BoardWakeAsk Ask, BoardWoken? Skip)> Read(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var read = await pulls.Get(PrWaitBlock.LinkOf(ask.Pr), cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            // why: a conflict is told once per head and base, and only the forge says the base; a red commit was said by its event
+            return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null);
+        }
+
+        var now = ask.Conflict ? ask with { BaseSha = read.Value.BaseSha } : ask;
+        var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
+        return (now, MovedOn(ask, read.Value) ? new BoardWoken(BoardWakeBranch.Skip, card, why) : null);
+    }
+
+    // why: a forge that still computes whether the pull request merges leaves it a conflict, because its event said so
+    private static bool MovedOn(BoardWakeAsk ask, PullView pull) =>
+        pull.State != PullState.Open
+        || !pull.HeadSha.StartsWith(ask.HeadSha, StringComparison.OrdinalIgnoreCase)
+        || (ask.Conflict ? pull.Mergeable == true : pull.Checks.State == PullChecksState.Passing && string.Equals(pull.Checks.Sha, pull.HeadSha, StringComparison.Ordinal));
 
     private async ValueTask<Result<BoardWoken>> Held(BoardWakeAsk ask, BoardCardRow card, CancellationToken cancellationToken)
     {

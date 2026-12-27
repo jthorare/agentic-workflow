@@ -1,11 +1,12 @@
 # `board_card_wake`
 
-Wakes the agent of a pull request's card when the pull request's checks end red. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
+Wakes the agent of a pull request's card when the pull request's checks end red, or when it conflicts with its base branch. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
 
 | Config | Type | Meaning |
 |---|---|---|
 | `pr` | text | The pull request, as `owner/repo#number`, or references that give one: `"{{checks.repo}}#{{checks.number}}"`. |
 | `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. |
+| `event` | text, optional | `checks` (the default) or `conflict`. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -13,6 +14,7 @@ Wakes the agent of a pull request's card when the pull request's checks end red.
 | `cardId` | string | The pull request's card. Empty when no card holds the pull request. |
 | `reason` | string | Why the step took this branch. |
 | `askAgain` | boolean | True when the step still had nobody to wake after 12 hours. |
+| `eventKey` | string | The key of the message asked about. |
 
 The step leaves by one branch. A branch with no edge ends the run as succeeded.
 
@@ -46,7 +48,7 @@ A red commit fires one event, so no second run comes for it. In these cases the 
 
 ## One message per commit
 
-The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. The step never starts a second agent beside one that is not proven gone.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, so a conflict with a newer base is told again. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone.
 
 A test run records "would have: wake the agent" and takes `skip`.
 

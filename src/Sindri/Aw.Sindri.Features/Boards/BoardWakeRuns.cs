@@ -65,7 +65,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         var same = about.FindAll(r => r.WorkflowId == self.WorkflowId);
         foreach (var run in same)
         {
-            var woke = await WokeSomebody(run, ask.Node, cancellationToken).ConfigureAwait(false);
+            var woke = await WokeSomebody(run, ask.Node, key: null, cancellationToken).ConfigureAwait(false);
             if (woke.IsError || woke.Value)
             {
                 return woke.IsError ? woke.Error : new BoardWakeBusy($"the run {run.Id.Value} already works on this pull request", AskAgain: false);
@@ -118,7 +118,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
 
         foreach (var run in recent.Value.Where(r => r.Id != ask.Run && IsAbout(r, ask) && IsSameCommit(r, ask)))
         {
-            var woke = await WokeSomebody(run, ask.Node, cancellationToken).ConfigureAwait(false);
+            var woke = await WokeSomebody(run, ask.Node, ask.Conflict ? ask.EventKey : null, cancellationToken).ConfigureAwait(false);
             if (woke.IsError || woke.Value)
             {
                 return woke;
@@ -128,15 +128,17 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         return false;
     }
 
-    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, string? key, CancellationToken cancellationToken)
     {
         var nodes = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
-        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output));
+        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output, key));
     }
 
-    private static bool Woke(string? output) =>
+    // why: a key is given for a conflict, whose base may have moved since that run
+    private static bool Woke(string? output, string? key) =>
         JsonObjects.TryParse(output) is { } parsed && JsonObjects.Text(parsed, BoardCardWakeBlock.OutcomeField) is { } outcome
-        && !string.Equals(outcome, BoardCardWakeBlock.Name(BoardWakeBranch.Skip), StringComparison.Ordinal);
+        && !string.Equals(outcome, BoardCardWakeBlock.Name(BoardWakeBranch.Skip), StringComparison.Ordinal)
+        && (key is null || string.Equals(JsonObjects.Text(parsed, BoardCardWakeBlock.EventKeyField), key, StringComparison.Ordinal));
 
     private async ValueTask<Result<List<GraphNode>>> RunningSteps(WorkflowRun run, CancellationToken cancellationToken)
     {
