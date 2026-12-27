@@ -80,6 +80,38 @@ check "permission_prompt while asking input: unchanged" "$(field '[.state, .reas
 fresh; run session-start; run notification-permission
 check "permission_prompt on an idle file: unchanged" "$(field .state)" "idle"
 
+# --- SessionStart by source (#7003): Claude fires it again after it summarized the conversation, often in the middle of a turn. That one keeps the
+# file as it is; a real start, a resume and a clear say idle. ---
+for src in startup resume clear compact; do jq --arg s "$src" '.source = $s' "$FIX/session-start.json" > "$WORK/start-$src.json"; done
+start() { OUT="$(bash "$HOOK" < "$WORK/start-$1.json" 2>&1)"; RC=$?; } # <source>
+keeps() { # <label> <state the file holds>
+  cp "$FILE" "$WORK/before-compact"; start compact
+  check "compact $1: exit 0, silent, the file is byte-identical" "$RC:$OUT:$(field .state):$(cmp -s "$FILE" "$WORK/before-compact" && echo same || echo changed)" "0::$2:same"
+}
+fresh; run prompt-submit; keeps "after a prompt" running
+run pre-tool-use; keeps "between two tools" running
+run permission-request; keeps "while asking approval" asking
+run post-tool-use; run notification-elicitation; keeps "while asking input" asking
+run stop; keeps "by hand between two turns" idle
+run prompt-submit; start compact; run pre-tool-use
+check "a tool after a compact: still running, with the tool" "$(field '[.state, .event, .tool] | join(" ")'):$(valid "$FILE")" "running PreToolUse Read:valid"
+fresh; start compact
+check "compact with no file: running, for a turn may be going on" "$RC:$OUT:$(field '[.state, .event] | join(" ")'):$(valid "$FILE")" "0::running SessionStart:valid"
+echo 'not json {' > "$FILE"; start compact
+check "compact over an unparseable file: running" "$(field .state):$(valid "$FILE")" "running:valid"
+for src in startup resume clear; do
+  fresh; start "$src"
+  check "$src with no file: idle" "$(field .state):$(valid "$FILE")" "idle:valid"
+  run prompt-submit; start "$src"
+  check "$src over a running file: idle" "$(field .state)" "idle"
+  run permission-request; start "$src"
+  check "$src over an asking file: idle" "$(field .state)" "idle"
+done
+for p in codex cursor antigravity; do
+  fresh; AW_HOOK_PROVIDER=$p bash "$HOOK" < "$FIX/prompt-submit.json"; AW_HOOK_PROVIDER=$p bash "$HOOK" < "$WORK/start-compact.json"
+  check "$p: a SessionStart with source compact still says idle" "$(jq -r .state "$AW_FLEET_DIR/$p/$SID.json")" "idle"
+done
+
 # --- PostToolUse over an empty or unparseable file leaves it alone ---
 fresh; run session-start
 : > "$FILE"; run post-tool-use
