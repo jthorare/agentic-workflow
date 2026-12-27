@@ -26,7 +26,18 @@ internal sealed partial class MateChat
     public string? Start { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what reading older messages says while it takes long or after it failed, or null.</summary>
-    public string? OlderNote { get; private set => Set(ref field, value); }
+    public string? OlderNote
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasOlderFailed));
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the note says that a read failed.</summary>
+    public bool HasOlderFailed => Is(OlderNote, MateChatWords.OlderFailed);
 
     private bool HasMore => _earlier || _lines.LetGo;
 
