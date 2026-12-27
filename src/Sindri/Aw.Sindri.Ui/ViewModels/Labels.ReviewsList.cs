@@ -34,6 +34,9 @@ internal static partial class Labels
     /// <summary>CI is running.</summary>
     internal const string ReviewsCiRunning = "running";
 
+    /// <summary>A check was cancelled and none failed.</summary>
+    internal const string ReviewsCiNotRun = "didn't run";
+
     /// <summary>No CI ran.</summary>
     internal const string ReviewsCiNone = "no CI";
 

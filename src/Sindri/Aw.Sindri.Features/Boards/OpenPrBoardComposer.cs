@@ -244,14 +244,15 @@ internal sealed class OpenPrBoardComposer(
 
     private async ValueTask<BoardPrStatus> Status(ReviewPull pull, BoardPrSyncSettings sync, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var ci = await Ci(pull, cancellationToken).ConfigureAwait(false);
+        var summary = await Summary(pull, cancellationToken).ConfigureAwait(false);
+        var ci = summary?.Ci;
         var conflict = pull.Mergeable is { } mergeable ? !mergeable : (bool?)null;
         return new BoardPrStatus(BoardPr.Format(pull.Repo, pull.Number), pull.Title, pull.Author, pull.Url, pull.Draft, BoardRadarRules.Review(pull), ci, conflict, pull.UpdatedAt,
-            BoardRadarRules.Bucket(pull, ci, sync.Stale, now));
+            BoardRadarRules.Bucket(pull, ci, sync.Stale, now), summary?.NotRun);
     }
 
     // why: the cache only; a missing head, a bad name or no summary on that head all read as "CI unknown", never as a failure of the board
-    private async ValueTask<ReviewCi?> Ci(ReviewPull pull, CancellationToken cancellationToken)
+    private async ValueTask<ReviewSummary?> Summary(ReviewPull pull, CancellationToken cancellationToken)
     {
         if (pull.HeadSha is not { } sha || !ReviewPullRef.IsSha(sha) || ReviewPullRef.TryParse(pull.Repo, pull.Number) is not { } reference)
         {
@@ -259,6 +260,6 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var summary = await summaries.Read(reference, sha, cancellationToken).ConfigureAwait(false);
-        return summary.IsError ? null : summary.Value?.Ci;
+        return summary.IsError ? null : summary.Value;
     }
 }
