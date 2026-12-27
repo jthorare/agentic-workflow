@@ -40,6 +40,34 @@ public sealed class WorkflowsCreateTests
         Assert.Equal(("weekday-check", "Weekday check"), (page.SelectedTemplate, page.SelectedChoice!.Title));
     }
 
+    [Fact]
+    public async Task The_form_offers_every_template_Sindri_serves()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(
+            HttpStatusCode.OK,
+            """{"templates":[],"starters":[{"name":"weekday-check","title":"Weekday check","description":"Ask every weekday."},{"name":"pr-review","title":"Review a pull request","description":"A fresh agent reviews it."}]}""");
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "pr-review"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("Weekday check", page.SelectedChoice!.Title);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "{}")]
+    [InlineData(HttpStatusCode.OK, """{"templates":[]}""")]
+    public async Task A_list_that_could_not_be_read_leaves_the_built_in_three_and_says_so(HttpStatusCode status, string body)
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(status, body);
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("Showing three basic templates: Sindri's full list couldn't be read.", page.TemplatesNote);
+    }
+
     // Sindri has no route that lists templates, so the form carries the names GraphTemplates (Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs) accepts.
     // When a template there is renamed, added or removed, this fails: update Labels.WfTemplates with it.
     [Fact]

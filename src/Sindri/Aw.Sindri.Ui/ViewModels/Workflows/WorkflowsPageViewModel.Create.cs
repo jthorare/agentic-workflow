@@ -168,6 +168,12 @@ internal sealed partial class WorkflowsPageViewModel
         }
     }
 
+    /// <summary>The read of the templates Sindri can start a workflow from, started when the form opens.</summary>
+    internal Task TemplatesRead { get; private set; } = Task.CompletedTask;
+
+    /// <summary>What the form says when it offers only the built-in templates; empty when Sindri's own list shows.</summary>
+    public string TemplatesNote { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>Closes the form and forgets what was typed.</summary>
     internal void CancelCreate()
     {

@@ -13,6 +13,6 @@ internal sealed class ListWorkflowTemplatesService : IService<ListWorkflowTempla
         var views = StockTemplates.All
             .Select(static t => new WorkflowTemplateView(t.Key, t.Title, t.Trigger, t.Spec.Nodes.Count, t.Needs, LastRunAt: null))
             .ToList();
-        return ValueTask.FromResult<Result<ListWorkflowTemplatesResponse>>(new ListWorkflowTemplatesResponse(views));
+        return ValueTask.FromResult<Result<ListWorkflowTemplatesResponse>>(new ListWorkflowTemplatesResponse(views, Starters: []));
     }
 }
