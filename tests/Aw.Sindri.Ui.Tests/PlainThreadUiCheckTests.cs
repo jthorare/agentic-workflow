@@ -18,6 +18,11 @@ public sealed class PlainThreadUiCheckTests
     public void An_Avalonia_object_on_a_plain_thread_is_named() =>
         Assert.Contains(PlainThreadUiCheckAttribute.Advice, Checked(static () => _ = new SolidColorBrush())?.Message ?? string.Empty, StringComparison.Ordinal);
 
+    // why: a project that lost the line in its project file would be green with nothing checked
+    [Fact]
+    public void The_check_is_on_in_this_assembly() =>
+        Assert.NotNull(typeof(PlainThreadUiCheckTests).Assembly.GetCustomAttribute<PlainThreadUiCheckAttribute>());
+
     [Fact]
     public void A_test_without_one_passes() => Assert.Null(Checked(static () => { }));
 
