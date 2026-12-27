@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.Views.Terminal;
 namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
 
 /// <summary>What a paste takes off the clipboard (issue 6083): a picture goes only when there is no text, so a text paste stays as it was.</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class TerminalClipboardFilesTests
 {
     [Theory]
