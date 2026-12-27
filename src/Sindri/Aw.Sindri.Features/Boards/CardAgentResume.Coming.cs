@@ -118,6 +118,26 @@ internal sealed partial class CardAgentResume
         return started.Find(l => !string.IsNullOrEmpty(l.Step.Run) && !proof.Over(l)) ?? started.Find(static l => string.IsNullOrEmpty(l.Step.Run)) ?? started.FirstOrDefault();
     }
 
+    // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
+    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                return false;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is null)
+            {
+                return asked.IsError ? asked.Error : false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The linked sessions that no launch names.</summary>
     internal static IEnumerable<string> Foreign(IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
         links.Where(id => !launches.Any(l => CardSessionLinks.Names(l, [id])));

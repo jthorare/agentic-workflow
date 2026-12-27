@@ -39,7 +39,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     {
         var found = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal)
             ? await resume.FindOwn(card, cancellationToken).ConfigureAwait(false)
-            : await resume.Find(card, cancellationToken).ConfigureAwait(false);
+            : await resume.Find(card, besideForeign: string.Equals(message.Source, BoardWakeMessenger.Source, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;

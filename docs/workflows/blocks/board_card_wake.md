@@ -21,7 +21,7 @@ The step leaves by one branch. A branch with no edge ends the run as succeeded.
 | Branch | When |
 |---|---|
 | `start` | The card has no open run, and it never had an agent or its conversation is lost. Connect this branch to the step that starts an agent. |
-| `told` | The card's agent gets one line that names the pull request and the commit. The line is kept until the agent takes it. |
+| `told` | The card's agent gets one line that names the pull request and the commit. The line is kept until the agent takes it. For a red check it also says: if the base branch fails the same check, don't fix it here, say so on the card. |
 | `skip` | Nobody has to be woken. See the list below. |
 
 The step takes `skip` in these cases:
@@ -47,11 +47,12 @@ A red commit fires one event, so no second run comes for it. In these cases the 
 - A run of the card is between two agents, or it waits for your answer and no agent runs. The line is kept.
 - The card's agent is not proven gone, or another session works on the card's item. The line is kept.
 - The card's agent runs and takes no line now. The line is kept.
+- The card's queue is full, or an earlier message is uncertain. Nothing is kept until the queue takes the line again.
 - Another open run started from an event of the same pull request. Of two workflows that use this step, the older run goes first.
 
 ## One message per commit
 
-The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, so a conflict with a newer base is told again. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, so a conflict with a newer base is told again. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
 
 A test run records "would have: wake the agent" and takes `skip`.
 

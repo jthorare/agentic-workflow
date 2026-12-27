@@ -22,7 +22,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="wakes">Keeps the message for an agent that is still starting.</param>
 internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agents, ICallerContextAccessor callers, CardOwnAgents own, CardAgentProof proof, ICardWakes wakes)
 {
-    private const string Source = "pr-event";
+    /// <summary>The source of a line an event of the card's pull request sends.</summary>
+    internal const string Source = "pr-event";
 
     /// <summary>Tells the agent. The caller holds the card's lock.</summary>
     /// <param name="ask">The pull request and the run that asks.</param>
@@ -88,8 +89,9 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return Results.Success<BoardWoken?>(value: null);
         }
 
-        // why: the message is kept and nothing may start beside this agent, so a later ask of the same key goes on with it
-        return Is(why, SindriErrors.WakeAgentUnreachable)
+        // why: an agent that takes nothing keeps the message, and nothing may start beside it. A queue that is full or holds an uncertain message kept nothing,
+        // and a commit fires one event. A later ask of the same key, for 12 hours, finds the agent or the queue free
+        return Is(why, SindriErrors.WakeAgentUnreachable) || Is(why, SindriErrors.WakeUncertainEarlier) || Is(why, SindriErrors.WakeQueueFull)
             ? new BoardWoken(BoardWakeBranch.Skip, card, why.Message) { AskAgain = true }
             : why;
     }
@@ -120,7 +122,8 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         var key = ask.EventKey;
         var line = CardWakeFence.FromEvent(ask.Conflict
             ? $"{ask.Pr} conflicts with its base branch at commit {ask.HeadSha}. Merge the base branch into the pull request's branch, resolve the conflicts and push."
-            : $"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push.");
+            : $"CI is red on {ask.Pr} at commit {ask.HeadSha}. Read the failing checks, fix them on the pull request's branch and push. "
+              + "If the base branch fails the same check, don't fix it here; say so on the card.");
 
         // why: one id per card and key, so a step the engine runs again, or a second run, finds the first message
         var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"board_card_wake:{card.Value}:{key}")).AsSpan(0, 16)).ToString("D");
