@@ -8,6 +8,7 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 internal static class GitProcess
 {
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _outputGrace = TimeSpan.FromSeconds(3);   // after git's exit: all that git wrote is in the pipes by then
 
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
@@ -30,6 +31,8 @@ internal static class GitProcess
         var start = ChildEnvironment.Start(git, ["-C", repository, .. guard, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
+        start.RedirectStandardInput = true;
+        _ = start.Environment.Remove("TMUX");   // a hook must never reach the tmux of whoever started Sindri
         start.Environment["LC_ALL"] = "C";   // git's messages are matched in English
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";   // never wait for a credential
         if (!systemConfig)
@@ -64,10 +67,20 @@ internal static class GitProcess
         deadline.CancelAfter(budget);
         try
         {
-            var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
-            var error = git.StandardError.ReadToEndAsync(deadline.Token);
+            git.StandardInput.Close();
+            var output = PipeText.Of(git.StandardOutput, deadline.Token);
+            var error = PipeText.Of(git.StandardError, deadline.Token);
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+            try
+            {
+                await Task.WhenAll(output.Ended, error.Ended).WaitAsync(_outputGrace, deadline.Token).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // a process that a hook left behind holds a pipe open: take what arrived
+            }
+
+            return new GitRun(git.ExitCode, output.Take().Trim(), error.Take());
         }
         catch (OperationCanceledException)
         {
