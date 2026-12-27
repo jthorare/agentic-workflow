@@ -184,9 +184,9 @@ failed_block() { # <name> <frames>
   local i; for i in $(seq 1 "$2"); do printf '    at Frame%s.Of_%s()\n' "$i" "$1"; done
 }
 
-run_red() { # <name>; the stub prints $WORK/<name>.out and exits 2
+run_red() { # <name> [<exit code>]; the stub prints $WORK/<name>.out and exits with the code (2, failed tests, by default)
   local d="$WORK/$1"; make_fixture "$d"; : > "$WORK/log"
-  export STUB_EXIT_Aw_Foo_Data_Tests_integration=2 STUB_OUT_Aw_Foo_Data_Tests_integration="$WORK/$1.out"
+  export STUB_EXIT_Aw_Foo_Data_Tests_integration="${2:-2}" STUB_OUT_Aw_Foo_Data_Tests_integration="$WORK/$1.out"
   run_check "$d" --budget unit=5,integration=5
   unset STUB_EXIT_Aw_Foo_Data_Tests_integration STUB_OUT_Aw_Foo_Data_Tests_integration
   [ "$RC" -eq 1 ] || fail "a failing dotnet test must exit 1, got $RC:
@@ -241,6 +241,30 @@ $OUT"
   printf '%s\n' "$OUT" | has -F '    |   failed: 25' || fail "the totals must follow a long list:
 $OUT"
   echo "PASS: test_a_failing_run_prints_20_failed_tests_and_counts_the_rest"
+}
+
+test_a_crash_after_a_failed_test_keeps_the_crash_text() {
+  { failed_block First 2; printf 'Exit code: 134\n  Error output: Unhandled exception. boom\nTest run summary: Failed!\n  total: 1\n'; } > "$WORK/red-both.out"
+  run_red red-both 134
+  printf '%s\n' "$OUT" | has -F 'failed Aw.Foo.Data.Tests.Widgets.First' || fail "the failed test must be named:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'Unhandled exception. boom' || fail "an exit code other than 2 must show the run's last lines, not only its totals:
+$OUT"
+  echo "PASS: test_a_crash_after_a_failed_test_keeps_the_crash_text"
+}
+
+test_a_message_line_that_starts_with_at_is_not_a_stack_line() {
+  {
+    printf 'failed Aw.Foo.Data.Tests.Widgets.Rows (3ms)\n  Bad count:\n  at least 3 rows expected\n'
+    for i in $(seq 1 7); do printf '  row %s\n' "$i"; done
+    printf '    at Frame1.Of_Rows()\nTest run summary: Failed!\n  total: 1\n'
+  } > "$WORK/red-at.out"
+  run_red red-at
+  printf '%s\n' "$OUT" | has -F '    |   row 7' || fail "the whole message must be printed:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'at Frame1.Of_Rows()' || fail "the stack must be printed:
+$OUT"
+  echo "PASS: test_a_message_line_that_starts_with_at_is_not_a_stack_line"
 }
 
 test_tool_errors_exit_2() {
@@ -392,6 +416,8 @@ test_a_failing_run_names_its_failed_test_past_the_log_lines
 test_a_failing_run_prints_each_failed_test_once_and_the_totals
 test_a_failing_run_without_a_failed_test_prints_its_last_40_lines
 test_a_failing_run_prints_20_failed_tests_and_counts_the_rest
+test_a_crash_after_a_failed_test_keeps_the_crash_text
+test_a_message_line_that_starts_with_at_is_not_a_stack_line
 test_tool_errors_exit_2
 test_no_test_project_is_a_tool_error
 test_path_need_not_be_the_first_attribute
