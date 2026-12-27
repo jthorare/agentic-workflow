@@ -33724,6 +33724,23 @@ static Aw.Sindri.Core.Launch.TmuxProblem.In(string! message, bool mac) -> Aw.Sin
 static Aw.Sindri.Core.Launch.TmuxProblem.Of(string? code, bool mac) -> Aw.Sindri.Core.Launch.TmuxProblem!
 static Aw.Sindri.Core.Launch.TmuxProblem.operator !=(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
 static Aw.Sindri.Core.Launch.TmuxProblem.operator ==(Aw.Sindri.Core.Launch.TmuxProblem? left, Aw.Sindri.Core.Launch.TmuxProblem? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardSeatWait
+Aw.Sindri.Core.Boards.BoardCardSeatWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardSeatWait!
+Aw.Sindri.Core.Boards.BoardCardSeatWait.BoardCardSeatWait(string! Reason, System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Deconstruct(out string! Reason, out System.DateTimeOffset Since) -> void
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Reason.get -> string!
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Reason.init -> void
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Since.init -> void
+override Aw.Sindri.Core.Boards.BoardCardSeatWait.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardCardSeatWait.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardCardSeatWait.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardCardSeatWait.operator !=(Aw.Sindri.Core.Boards.BoardCardSeatWait? left, Aw.Sindri.Core.Boards.BoardCardSeatWait? right) -> bool
+static Aw.Sindri.Core.Boards.BoardCardSeatWait.operator ==(Aw.Sindri.Core.Boards.BoardCardSeatWait? left, Aw.Sindri.Core.Boards.BoardCardSeatWait? right) -> bool
+Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.get -> Aw.Sindri.Core.Boards.BoardCardSeatWait?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.SeatWait.init -> void
+Aw.Sindri.Core.Boards.BoardCardSeatWait.Equals(Aw.Sindri.Core.Boards.BoardCardSeatWait? other) -> bool
+static Aw.Sindri.Core.Launch.CardWaits.IsOtherStep(string! reason) -> bool
 Aw.Sindri.Core.Launch.McpForm.AntigravityPlugin = 3 -> Aw.Sindri.Core.Launch.McpForm
 Aw.Sindri.Core.Reviews.ReviewCi.Cancelled = 5 -> Aw.Sindri.Core.Reviews.ReviewCi
 Aw.Sindri.Core.Reviews.RequiredCheckStatus.Cancelled = 7 -> Aw.Sindri.Core.Reviews.RequiredCheckStatus
@@ -33738,3 +33755,7 @@ static Aw.Sindri.Core.Forge.CheckConclusions.IsCancelled(string! conclusion) -> 
 static Aw.Sindri.Core.Forge.CheckConclusions.IsFailed(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
+Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
+Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
+Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!

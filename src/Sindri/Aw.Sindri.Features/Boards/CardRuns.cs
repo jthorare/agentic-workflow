@@ -50,7 +50,7 @@ internal static class CardRuns
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
         var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
-        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent) { Scan = sources.Scan };
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent) { Scan = sources.Scan, Seats = progress?.Seats };
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
@@ -82,6 +82,8 @@ internal static class CardRuns
         CardRunLookup Runs,
         FrozenSet<string> WithAgent)
     {
+        public CardStepSeats? Seats { get; init; }
+
         public SessionSnapshot? Scan { get; init; }
     }
 
@@ -177,7 +179,7 @@ internal static class CardRuns
     {
         if (question is null && !sessionWaits)
         {
-            return summary with { LockWait = LockWaitOf(launch, env) };
+            return summary with { LockWait = LockWaitOf(launch, env), SeatWait = RunWords.IsActive(summary.Status) ? env.Seats?.WaitOf(summary.RunId) : null };
         }
 
         return summary with
