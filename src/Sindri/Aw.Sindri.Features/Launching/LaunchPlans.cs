@@ -53,9 +53,13 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
 
         var history = request.Mode == LaunchMode.Resume ? await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<LaunchRow>>([]);
         var ended = history.IsError ? null : Ended(request, history.Value);
-        if (ended is not null && StepOf(ended, history.Value) is { } step)
+        if (ended is not null)
         {
-            return await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false);
+            var (step, known) = Origin(ended, history.Value);
+            if (step is not null || !known)
+            {
+                return await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var path = RepoPath(item.Value?.Repo, approved.Value?.Profile.Repos);
@@ -83,17 +87,26 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         request.Resumes is { } from ? history.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
             : LaunchRules.ResumeCandidate(history.Where(row => row.Target == request.Target));
 
-    // the step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step
-    private static LaunchRow? StepOf(LaunchRow ended, IReadOnlyList<LaunchRow> history) =>
-        ended.ResumableId is not { } session ? null
-            : history.Where(row => row.ResumableId == session && (row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null)).MinBy(static row => row.RequestedAt);
+    // The step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step. 'Known' is false when no launch
+    // under that id is a step's or the one that opened the conversation, so it could be either.
+    private static (LaunchRow? Step, bool Known) Origin(LaunchRow ended, IReadOnlyList<LaunchRow> history)
+    {
+        if (ended.ResumableId is not { } session)
+        {
+            return (null, true);   // there is nothing to resume, which is refused below
+        }
+
+        var conversation = history.Where(row => row.ResumableId == session).ToList();
+        var step = conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MinBy(static row => row.RequestedAt);
+        return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open));
+    }
 
     // why: a step's agent comes back as the launch its step made, never as a plain session of the item
-    private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow step, CancellationToken cancellationToken)
+    private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)
     {
-        if (_steps is null || ended.ResumableId is not { } session)
+        if (step is null || _steps is null || ended.ResumableId is not { } session)
         {
-            return SindriErrors.LaunchNoSession.With("Sindri can't tell what settings this step's agent had, so it can't come back. Run the step again.");
+            return SindriErrors.LaunchNoSession.With("Sindri can't tell what settings this agent had, so it can't come back. Run its step again, or open the item again.");
         }
 
         var again = await _steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
