@@ -104,4 +104,35 @@ public sealed class LongRunWorkflowWaitTests
         Assert.Equal(4, rig.Calls.Waits);
         Assert.Equal(2, (await Callees(rig)).Count);
     }
+
+    [Fact]
+    public async Task Two_waits_in_one_run_end_with_their_results_after_a_restart_of_the_worker_during_a_pass()
+    {
+        // why: no cache: the time-skipping server never moves a workflow task off a stopped worker's sticky queue
+        await using var rig = await GraphRig.StartAsync(agents: null!, static o => o.MaxCachedWorkflows = 0);
+        var callee = await Callee(rig);
+        var workflow = await rig.Define(GraphRig.Spec("unlimited",
+            [GraphRig.Node("start", "manual"), Call(callee), GraphRig.Node("next", "run_workflow", config: Call(callee).Config.DeepClone().AsObject())],
+            [GraphRig.Edge("start", "call"), GraphRig.Edge("call", "next")]));
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Calls.Waiting = async (number, cancel) =>
+        {
+            if (number == 2)
+            {
+                _ = second.TrySetResult();
+                await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, cancel);
+            }
+
+            return number % 2 == 1 ? _open : null;
+        };
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited, """{"kind":"manual"}""");
+        await second.Task.WaitAsync(TimeSpan.FromMinutes(1), Token);
+
+        await rig.RestartWorker();
+        var run = await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
+        Assert.Equal("succeeded", (await rig.NodeOutput(run.Id, "call"))!["status"]!.GetValue<string>());
+        Assert.Equal("succeeded", (await rig.NodeOutput(run.Id, "next"))!["status"]!.GetValue<string>());
+    }
 }
