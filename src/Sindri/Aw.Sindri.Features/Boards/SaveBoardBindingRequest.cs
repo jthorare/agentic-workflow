@@ -8,9 +8,10 @@ internal sealed record SaveBoardBindingRequest(
     string Board,
     string Column,
     string Event,
-    string Workflow,
+    string? Workflow,
     string? ActionName = null,
     BoardBindingFilter? Filter = null,
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
-    string? Id = null) : ICommand<BoardBindingResponse>;
+    string? Id = null,
+    IReadOnlyList<BoardColumnSkill>? Skills = null) : ICommand<BoardBindingResponse>;

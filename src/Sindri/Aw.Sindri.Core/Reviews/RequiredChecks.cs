@@ -29,7 +29,7 @@ public static class RequiredChecks
         return results.Count(static r => r.IsOpen);
     }
 
-    /// <summary>The CI roll-up of a row: any failure is fail, else any cancelled run is cancelled, else any run not completed is running, else any run is pass, no run is none. Only runs on the head count.</summary>
+    /// <summary>The CI roll-up of a row: any failure is fail, else any run not completed is running, else any cancelled run is cancelled, else any run is pass, no run is none. Only runs on the head count.</summary>
     /// <param name="runs">The check runs.</param>
     /// <param name="headSha">The head commit.</param>
     /// <returns>The roll-up.</returns>
@@ -39,8 +39,9 @@ public static class RequiredChecks
         var onHead = runs.Where(r => SameSha(r.Sha, headSha)).ToList();
         return onHead.Count == 0 ? ReviewCi.None
             : onHead.Exists(static r => CheckConclusions.IsFailed(r.Conclusion)) ? ReviewCi.Fail
-            : CheckConclusions.OnlyCancelled(onHead) ? ReviewCi.Cancelled
+            // why: running while anything still runs, because GitHub can't run the cancelled job again before the rest has ended anyway; the cancelled check is named as soon as it has (#6903)
             : onHead.Exists(static r => Classify(r.Conclusion) == RequiredCheckStatus.Running) ? ReviewCi.Running
+            : CheckConclusions.OnlyCancelled(onHead) ? ReviewCi.Cancelled
             : ReviewCi.Pass;
     }
 

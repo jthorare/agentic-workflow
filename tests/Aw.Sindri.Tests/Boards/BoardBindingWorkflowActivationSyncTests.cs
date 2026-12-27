@@ -120,7 +120,7 @@ public sealed class BoardBindingWorkflowActivationSyncTests
                 harness.Boards.Views.Views, harness.Boards.Slice.Store, harness.Boards.Slice.Held,
                 harness.Boards.Slice.Events, harness.Boards.Views.Progress, workflows, harness.Boards.Slice.Clock);
             var starter = new RecordingStarter();
-            var dispatcher = new BoardBindingDispatcher(bindings, starter, cards, gate);
+            var dispatcher = new BoardBindingDispatcher(bindings, starter, cards, gate, new RecordingColumnSkills(), new CardHistoryEntries());
             return new SyncRig(harness, workflows, cards, bindings, starter, dispatcher);
         }
 

@@ -87,7 +87,9 @@ internal sealed class CardAgentProof(
     internal static bool Is(ObservedSession session, LaunchRow row) =>
         session.LaunchId == row.Id || session.Ref.Id == row.SessionId || session.Ref.Id == row.ReportedSessionId;
 
-    private static bool Hides(SessionProblem problem) =>
+    /// <summary>Whether a problem of a pass can hide a session: the pass then lists too few, so a session it doesn't list may still be there.</summary>
+    /// <param name="problem">The problem.</param>
+    internal static bool Hides(SessionProblem problem) =>
         string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal)
         // why: a pass that overran published the list before it, or an empty one when there was none
         || (string.Equals(problem.Source, "collector", StringComparison.Ordinal) && string.Equals(problem.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal));

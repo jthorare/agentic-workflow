@@ -35,7 +35,7 @@ public sealed class LiveBoardBindingDispatcherContractTests : BoardBindingDispat
         var handsOff = (await cards.SetHandsOff(new BoardCardFlagging(hoRaw.Id, HandsOff: true, hoRaw.Version), Token)).Value.Card;
         await harness.Boards.CatchUp();
 
-        var dispatcher = new BoardBindingDispatcher(bindings, _starter, cards, gate);
+        var dispatcher = new BoardBindingDispatcher(bindings, _starter, cards, gate, new RecordingColumnSkills(), new CardHistoryEntries());
         return (dispatcher, active, handsOff);
     }
 

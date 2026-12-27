@@ -32,6 +32,7 @@ public sealed class CardBranchPullsTests
     private readonly Tips _tips = new();
     private readonly Launches _launches = new();
     private readonly Sink _log = new();
+    private readonly RecordingColumnSkills _columns = new();
     private CardGateRig _rig = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -65,6 +66,19 @@ public sealed class CardBranchPullsTests
         await Tick();
 
         Assert.Equal("acme/api#1", (await _rig.Row(card)).PrimaryPr);
+    }
+
+    [Fact]
+    public async Task A_pull_request_that_moves_the_card_to_In_Review_sends_that_columns_skill_once()
+    {
+        var card = await Card("a", branch: "wf/build/work");
+        await SkillOn("In Review", "review");
+        _ = Open("wf/build/work");
+
+        await Tick();
+        await Tick();
+
+        Assert.Equal((card, "review"), (Assert.Single(_columns.Sent).Card, _columns.Sent[0].Skill));
     }
 
     [Fact]
@@ -428,10 +442,19 @@ public sealed class CardBranchPullsTests
         var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
         var pulls = new CardBranchPulls(
             views, new CardBranches(views, _launches, repos, _tips), new BranchPulls(repos, new FakeForgeRepos().Put(Checkout, _repo).Put(Web, new PullRepo("github.com", "acme", "web")), _forge, slice.Clock), _rig.Gate,
-            new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock), _log);
+            new CardPullShown(store, dies ? new DiesOnMove(_rig.H.Cards(_rig.Gate)) : _rig.H.Cards(_rig.Gate), slice.Clock),
+            new BoardBindingDispatcher(store, _rig.Starter, _rig.H.Cards(_rig.Gate), _rig.Gate, _columns, new CardHistoryEntries()), _log);
         var ran = await pulls.Run(Token);
         Assert.True(ran.IsError == fails, ran.IsError ? ran.Error.Message : "no error");
         await _rig.H.Boards.CatchUp();
+    }
+
+    private async Task SkillOn(string column, string skill)
+    {
+        using var person = _rig.H.Boards.Human();
+        var slice = _rig.H.Boards.Slice;
+        var store = new BoardBindings(_rig.H.Boards.Views.Views, slice.Store, slice.Held, slice.Events, new BoardCardsHarness.Folding(_rig.H, lag: 0), _rig.Workflows, slice.Clock);
+        _ = (await store.Save(new SaveBoardBindingRequest(BoardCardsHarness.Work.Value, column, BoardBindingRules.EventEnter, Workflow: null, Skills: [new BoardColumnSkill(skill)]), Token)).Value;
     }
 
     // the process ends after the link is written and before the move
