@@ -181,6 +181,19 @@ public sealed class SessionMessagesTests : IDisposable
         Assert.Equal("ask", Assert.Single((await Read(messages, after: null)).Messages).Text);
     }
 
+    // why: messages found before an older end of the file would stand in front of the new one, and everything between would be missing
+    [Fact]
+    public async Task What_was_found_before_is_dropped_when_the_file_is_read_again_from_later_on()
+    {
+        _ = _roots.Write(Claude, _t, ClaudeLines.User("ask", _t), Result(5));
+        var messages = _roots.Messages();
+        _ = await Read(messages, after: null);
+
+        _roots.Append(Claude, ClaudeLines.Assistant(_t, "between") + "\n" + Result(13) + "\n" + ClaudeLines.Assistant(_t, "after") + "\n");
+
+        Assert.Equal(["after"], (await Read(messages, after: null)).Messages.Select(static m => m.Text), StringComparer.Ordinal);
+    }
+
     [Fact]
     public async Task A_file_that_got_shorter_is_read_from_its_start()
     {

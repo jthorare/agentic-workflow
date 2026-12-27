@@ -124,6 +124,21 @@ public sealed class PrReviewBlocksTests
         Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
     }
 
+    [Fact]
+    public async Task The_named_place_counts_toward_the_cap_and_stays_on_every_finding_that_is_kept()
+    {
+        var named = new string('é', 300);
+        var reported = "[" + string.Join(',', Enumerable.Repeat($$"""{"severity":"issue","path":"{{named}}","line":7,"text":"{{new string('é', 1000)}}"}""", 30)) + "]";
+
+        var result = ResultOf(await Report("needsChanges", reported));
+
+        var findings = result["findings"]!.AsArray();
+        Assert.InRange(findings.Count, 1, 29);
+        Assert.Equal(30 - findings.Count, result["more"]!.GetValue<int>());
+        Assert.All(findings, f => Assert.Equal((named, 7), (f!["namedPath"]!.GetValue<string>(), f["namedLine"]!.GetValue<int>())));
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
+    }
+
     private static string Full(string text, string comment) =>
         "[" + string.Join(',', Enumerable.Repeat($$"""{"severity":"issue","text":"{{text}}","comment":"{{comment}}"}""", 30)) + "]";
 
@@ -198,11 +213,12 @@ public sealed class PrReviewBlocksTests
     [Theory]
     [InlineData("src/made-up.cs", "[]")]
     [InlineData("src/b.cs", """["src/b.cs"]""")]
-    public async Task A_path_that_was_not_in_the_diff_is_not_repeated(string path, string unread)
+    public async Task A_path_that_was_not_in_the_diff_is_kept_only_as_the_named_place(string path, string unread)
     {
         var result = ResultOf(await Report("needsChanges", $$"""[{"path":"{{path}}","line":3,"text":"t"}]""", unread));
 
-        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+        // 'path' and 'line' stay null: what may be drawn or posted on a line. The named place is for a person to read.
+        Assert.Equal($$"""{"path":null,"line":null,"severity":"issue","text":"t","namedPath":"{{path}}","namedLine":3}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
     }
 
     [Fact]
