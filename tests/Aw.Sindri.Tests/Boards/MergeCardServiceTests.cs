@@ -137,6 +137,20 @@ public sealed class MergeCardServiceTests
         Assert.Empty(_forge.Merges);
     }
 
+    [Fact]
+    public async Task The_question_before_a_merge_names_the_head_and_the_blocker_and_merges_nothing()
+    {
+        var pull = Green(1);
+        pull.Draft = true;
+        var card = await Card(pull);
+
+        var looked = await new GetCardMergeService(_rig.H.Cards(), _forge).Handle(new GetCardMergeRequest(card.Value), Token);
+
+        Assert.Equal(("acme/api#1", Head), (looked.Value.Pull, looked.Value.Head));
+        Assert.Contains("draft", looked.Value.Blocker, StringComparison.Ordinal);
+        Assert.Empty(_forge.Merges);
+    }
+
     private FakePull Green(int number)
     {
         var pull = _forge.Add(_repo, number, "work/" + number, Head);
