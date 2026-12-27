@@ -42,26 +42,51 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, string git
             return SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {request.RepoRoot}: {Reason(pruned)}");
         }
 
+        var (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);
+        if (PruneBroke(failure))
+        {
+            (answer, failure) = await PlanAndAdd(request, cancellationToken).ConfigureAwait(false);   // planned again: the failed add has made its branch by then
+        }
+
+        if (answer is not null)
+        {
+            return answer;
+        }
+
+        // A retry racing its predecessor: look again, and answer what is there now (the checkout, or why it can't be) before calling it a git failure.
+        var again = await Plan(request, cancellationToken).ConfigureAwait(false);
+        return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {failure}");
+    }
+
+    /// <summary>One look at the repo and, when nothing answers the request yet, one 'git worktree add': the answer, or why the add failed (empty with an answer).</summary>
+    private async Task<(Result<WorktreeCheckout>? Answer, string Failure)> PlanAndAdd(WorktreeRequest request, CancellationToken cancellationToken)
+    {
         var plan = await Plan(request, cancellationToken).ConfigureAwait(false);
         if (plan.Answer is { } answer)
         {
-            return answer;
+            return (answer, string.Empty);
         }
 
         string[] add = plan.BranchExists
             ? ["worktree", "add", "--quiet", request.Path, request.Branch]
             : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
         var made = await GitProcess.RunUnbounded(git, request.RepoRoot, add, cancellationToken).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
-        if (made.Exit == 0)
+        if (made.Exit != 0)
         {
-            _repos[Normal(request.Path)] = request.RepoRoot;
-            return new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch);
+            return (null, Reason(made));
         }
 
-        // A retry racing its predecessor: look again, and answer what is there now (the checkout, or why it can't be) before calling it a git failure.
-        var again = await Plan(request, cancellationToken).ConfigureAwait(false);
-        return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {Reason(made)}");
+        _repos[Normal(request.Path)] = request.RepoRoot;
+        return (new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch), string.Empty);
     }
+
+    /// <summary>
+    /// Whether a prune beside the add deleted the folder under '.git/worktrees' that the add was just making (issue 6852): git's own maintenance starts one after a fetch or a commit.
+    /// The folder goes before the add writes 'locked' in it, or right after; git has a message for each.
+    /// </summary>
+    private static bool PruneBroke(string failure) =>
+        failure.Contains("/worktrees/", StringComparison.Ordinal)
+        && (failure.Contains("/locked' for writing: No such file or directory", StringComparison.Ordinal) || failure.Contains("fatal: not a git repository: ", StringComparison.Ordinal));
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)
     {
