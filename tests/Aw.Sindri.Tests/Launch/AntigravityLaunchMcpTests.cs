@@ -17,6 +17,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("aw-agy-mcp-").FullName;
     private readonly FakeSessionHost _host = new();
+    private readonly List<string> _warnings = [];
     private TempGitRepo? _repo;
 
     private string Launched => Path.Combine(_dir, "home", "launch");
@@ -35,6 +36,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
         return new(new LauncherParts(new AgentCatalog([agent]), _ => _host, new FakeTerminalViewer(), new LauncherOptions(Path.Combine(_dir, "home")) { SindriHome = Path.Combine(_dir, "sindri") }, new FakeTimeProvider(KnownInstants.Epoch))
         {
             Sandbox = sandbox,
+            Warn = _warnings.Add,
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             McpFor = static (_, _) => ValueTask.FromResult<McpTarget?>(new McpTarget("web", 7410)),
         });
@@ -53,15 +55,16 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
     }
 
     [Fact]
-    public async Task The_agent_is_given_a_folder_whose_sindri_launch_server_names_the_launch_and_the_plain_one_is_denied()
+    public async Task A_card_s_open_is_given_the_folder_that_names_the_launch_and_still_no_settings()
     {
         var (request, argv) = await Launch(sandbox: null);
 
         var folder = Path.Combine(Launched, "agy-" + request.Launch.Value);
         var plugin = Path.Combine(folder, ".agents", "plugins", "sindri-launch");
         // every flag before the prompt's own: agy reads none behind it, and the prompt stays right behind its flag
-        Assert.Equal(["agy", "--add-dir", folder, "--no-server", "--settings", """{"permissions":{"deny":["mcp(sindri/*)"]}}""", "--dangerously-skip-permissions", "--prompt-interactive"], argv.Take(argv.Count - 1), StringComparer.Ordinal);
+        Assert.Equal(["agy", "--add-dir", folder, "--no-server", "--dangerously-skip-permissions", "--prompt-interactive"], argv.Take(argv.Count - 1), StringComparer.Ordinal);
         Assert.StartsWith("Sindri item ", argv[^1], StringComparison.Ordinal);
+        Assert.Contains(_warnings, static w => w.Contains("aren't denied", StringComparison.Ordinal));
         var server = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(plugin, "mcp_config.json"), TestContext.Current.CancellationToken))!["mcpServers"]!["sindri-launch"]!;
         Assert.Equal("http://127.0.0.1:7410/sindri/mcp", (string?)server["url"]);
         Assert.Equal(request.Launch.Value, (string?)server["headers"]!["X-Sindri-Launch"]);
