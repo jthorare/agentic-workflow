@@ -1308,7 +1308,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
 | `SND-AGENT-012` | A one-off start named a repo that is not in the profile, or whose folder is gone (400) |
 | `SND-AGENT-013` | The agent is not installed or not signed in; the message carries the sign-in command (400) |
-| `SND-AGENT-014` | The worktree could not be made, tmux is not installed, or tmux did not start the session in 4 s; the half-made session and worktree were removed (503) |
+| `SND-AGENT-014` | The worktree could not be made, tmux is not installed, too old or not answering, or tmux did not start the session in 4 s; the half-made session and worktree were removed (503) |
 | `SND-AGENT-017` | The prompt is over 8,000 characters (400) |
 | `SND-AGENT-020` | Sindri can't tell yet whether the session is there: no scan has finished, the last one couldn't look, or tmux took too long (WebSocket close 4017; a client tries again) |
 | `SND-AGENT-018` | The one-off worktree was not removed: it has changes, no start recorded it, or its session still runs (409) |
@@ -1553,7 +1553,7 @@ scripts/binaries-lock.sh fetch temporal && scripts/binaries-lock.sh fetch tempor
 bash src/Sindri/aot-smoke/run.sh                                                # publish framework-dependent and drive the published apphost (expected.txt)
 ```
 
-The item detail route (`GET /sindri/items/{itemId}`) carries a `launch` block (modes, default agent, attach and resume targets, confirm, blockers; UI spec E-2), and doctor prints `launcher`, `launcher:agents` and `launcher:adoption` rows (and a `launcher:stalled` warn row naming each agent session that went idle with no report and was not relaunched, `SND-ENGINE-005`). The session launcher (`launcher.json`, the agent catalog, terminal templates and the T3 Code fallback) is in `docs/csharp/sindri-launcher.md`; the profile reference is in `docs/csharp/sindri-profile.md`.
+The item detail route (`GET /sindri/items/{itemId}`) carries a `launch` block (modes, default agent, attach and resume targets, confirm, blockers; UI spec E-2), and doctor prints `launcher`, `launcher:agents` and `launcher:adoption` rows (and a `launcher:stalled` warn row naming each agent session that went idle with no report and was not relaunched, `SND-ENGINE-005`, and a `launcher:tmux` row when tmux can't run an agent). The session launcher (`launcher.json`, the agent catalog, terminal templates and the T3 Code fallback) is in `docs/csharp/sindri-launcher.md`; the profile reference is in `docs/csharp/sindri-profile.md`.
 
 ### Startup timing for automatic maintenance
 

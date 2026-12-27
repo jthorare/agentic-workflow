@@ -49,7 +49,7 @@
     },
     {
       "name": "hello-sindri",
-      "title": "hello-sindri",
+      "title": "Say hello",
       "description": "Four steps with no account, model or network: make a greeting in code, tell you, and add an item. The setup service makes this one for the first repo."
     },
     {
@@ -64,17 +64,17 @@
     },
     {
       "name": "board-project-stage",
-      "title": "board-project-stage",
+      "title": "Work on a project stage",
       "description": "Produce scope, technical design, system design, tickets or alpha QA for a board card. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
     },
     {
       "name": "board-plan-build",
-      "title": "board-plan-build",
+      "title": "Plan and build a card",
       "description": "Plan a card, wait for human approval, build locally and review the commit independently. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
     },
     {
       "name": "board-pr-follow-up",
-      "title": "board-pr-follow-up",
+      "title": "Follow up on a card's pull request",
       "description": "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
     },
     {

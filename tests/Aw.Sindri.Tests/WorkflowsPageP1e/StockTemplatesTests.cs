@@ -72,6 +72,14 @@ public sealed class StockTemplatesTests
         Assert.Distinct(result.Value.Starters.Select(static t => t.Title), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task No_starter_shows_its_machine_name_as_its_title()
+    {
+        var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
+
+        Assert.Empty(result.Value.Starters.Where(static t => string.Equals(t.Title, t.Name, StringComparison.Ordinal)).Select(static t => t.Name));
+    }
+
     [Theory]
     [InlineData("board-project-stage")]
     [InlineData("board-plan-build")]
