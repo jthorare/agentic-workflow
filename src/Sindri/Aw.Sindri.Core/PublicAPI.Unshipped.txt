@@ -33820,3 +33820,23 @@ const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> stri
 static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.CardAgentSeat.Choices.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardSeatChoice!>?
+Aw.Sindri.Core.Boards.CardAgentSeat.Choices.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice
+Aw.Sindri.Core.Boards.CardSeatChoice.CardSeatChoice(Aw.Sindri.Core.Launch.AgentId Id, string! Name, bool Picked, string? Missing = null) -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Id.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Boards.CardSeatChoice.Id.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Name.get -> string!
+Aw.Sindri.Core.Boards.CardSeatChoice.Name.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Picked.get -> bool
+Aw.Sindri.Core.Boards.CardSeatChoice.Picked.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Missing.get -> string?
+Aw.Sindri.Core.Boards.CardSeatChoice.Missing.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Id, out string! Name, out bool Picked, out string? Missing) -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Equals(Aw.Sindri.Core.Boards.CardSeatChoice? other) -> bool
+override Aw.Sindri.Core.Boards.CardSeatChoice.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardSeatChoice.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardSeatChoice.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardSeatChoice.operator ==(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
+static Aw.Sindri.Core.Boards.CardSeatChoice.operator !=(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
+Aw.Sindri.Core.Boards.CardSeatChoice.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatChoice!

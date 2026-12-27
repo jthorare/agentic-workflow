@@ -51,4 +51,7 @@ public sealed record CardAgentSeat(
 
     /// <summary>Why the card's last start or resume failed, where nothing runs and a wake still works; null otherwise. A press is not refused.</summary>
     public CardSeatRefusal? LastFailure { get; init; }
+
+    /// <summary>The agents a person can choose for the next Start, where it opens a new conversation; null everywhere else.</summary>
+    public IReadOnlyList<CardSeatChoice>? Choices { get; init; }
 }

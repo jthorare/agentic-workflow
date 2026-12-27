@@ -535,6 +535,35 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(first.Cards.Linked);
     }
 
+    [Fact]
+    public async Task The_seat_of_a_card_without_an_agent_lists_the_agents_to_choose_from()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w, agent: AgentId.From("codex"));
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal(
+            [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
+            seat.Choices!);
+    }
+
+    [Theory]
+    [InlineData(false, true, "not installed")]
+    [InlineData(true, false, "not signed in")]
+    public async Task An_agent_that_is_not_ready_is_listed_with_the_reason(bool installed, bool signedIn, string missing)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        (first.Checks.Installed, first.Checks.SignedIn) = (installed, signedIn);
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.All(seat.Choices!, choice => Assert.Equal(missing, choice.Missing));
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Exit)]
     [InlineData(SessionEndReason.Limit)]
