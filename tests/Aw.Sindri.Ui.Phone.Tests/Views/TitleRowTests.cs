@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -62,7 +63,7 @@ public sealed class TitleRowTests
         var (window, width, _) = Open("6-home", open);
         var pill = Pill(window);
         var name = pill.GetVisualDescendants().OfType<TextBlock>().Single();
-        name.Text = "the-build-computer-under-the-desk-in-the-second-office-by-the-window-on-the-left-hand-side";
+        name.Text = string.Concat(Enumerable.Repeat("the-build-computer-under-the-desk-in-the-second-office-by-the-window-", 3));
         Dispatcher.UIThread.RunJobs();
 
         var chip = Area(pill, window);
@@ -73,22 +74,113 @@ public sealed class TitleRowTests
         window.Close();
     });
 
+    // why: the banner takes its own height over the tab; nothing else may move
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task The_computer_stays_where_it_is_while_the_link_comes_back(bool open) => OnUi(1, () =>
+    public Task The_computer_moves_only_by_the_banner_while_the_link_comes_back(bool open) => OnUi(1, () =>
     {
         static Rect Spot(string fixture, bool open)
         {
             var (window, _, _) = Open(fixture, open);
-            var pill = Pill(window);
-            var page = window.GetVisualDescendants().OfType<DockPanel>().Single(static p => string.Equals(p.Name, "TabPage", StringComparison.Ordinal));
-            var spot = new Rect(pill.TranslatePoint(default, page)!.Value, pill.Bounds.Size);
+            var banner = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("banner"));
+            var spot = Area(Pill(window), window);
+            var over = banner.IsVisible ? banner.Bounds.Height : 0;
             window.Close();
-            return spot;
+            return spot.Translate(new Vector(0, -over));
         }
 
         Assert.Equal(Spot("6-home", open), Spot("4b-home-reconnecting", open));
+    });
+
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task No_tab_change_moves_the_computer_or_the_page(double text, bool open) => OnUi(text, () =>
+    {
+        var (window, _, _) = Open("6-home", open);
+        Pill(window).GetVisualDescendants().OfType<TextBlock>().Single().Text = "build-mac-1";
+        Dispatcher.UIThread.RunJobs();
+        var (chip, top) = (Area(Pill(window), window), HeaderOf(window));
+        foreach (var tab in (string[])["Needs You", "Wall", "Usage", "Boards"])
+        {
+            Choose(window, tab);
+            Assert.Equal(chip, Area(Pill(window), window));
+            Assert.Equal(top, HeaderOf(window));
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task Folding_and_unfolding_keeps_the_computer_beside_the_name(double text) => OnUi(text, () =>
+    {
+        var (window, _, view) = Open("6-home", open: true);
+        foreach (var open in (bool[])[false, true])
+        {
+            (window.Width, window.Height) = open ? (866, 669) : (466, 678);
+            Dispatcher.UIThread.RunJobs();
+            view.Fit(open ? default : new Thickness(0, 0, 85, 0), 0);
+            Dispatcher.UIThread.RunJobs();
+
+            var chip = Area(Pill(window), window);
+            var title = Area(Title(window), window);
+            Assert.InRange(chip.Center.Y - title.Center.Y, -1, 1);
+            Assert.True(chip.Right <= title.Left && title.Right <= (open ? 866 : 381), $"the computer is at {chip}, the name at {title}");
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_screen_reader_meets_the_tab_s_name_before_the_computer(bool open) => OnUi(1, () =>
+    {
+        var (window, _, _) = Open("6-home", open);
+        var order = window.GetVisualDescendants().ToList();
+        Assert.True(order.IndexOf(Title(window)) < order.IndexOf(Pill(window)), "the computer comes first");
+        window.Close();
+    });
+
+    // why: with "Type" and "Fit to phone" in the title's row the computer has a row of its own, whether they show or not
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task With_the_Mate_s_terminal_open_the_computer_stands_under_the_name_and_stays(double text, bool open) => WallScreen.OnUi(text, async () =>
+    {
+        var (window, _, view) = Open("9c-mate-terminal", open);
+        for (var i = 0; i < 500 && !Buttons(window).Any(static b => Named(b, "Type")); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Area(Pill(window), window).Top >= Area(Title(window), window).Bottom - 0.5, $"the computer is at {Area(Pill(window), window)}");
+        List<Button> still = [Pill(window), .. Buttons(window).Where(static b => b.Content as string is "Hide terminal" or "Chat" or "Restart")];
+        Assert.Equal(3, still.Count);
+        var spots = still.ConvertAll(b => Area(b, window));
+
+        if (open)
+        {
+            Assert.True(window.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal)).Focus());
+            view.Fit(default, 270);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(spots, still.ConvertAll(b => Area(b, window)));
+            view.Fit(default, 0);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // what the terminal does when its link drops
+        foreach (var button in Buttons(window).Where(static b => Named(b, "Type") || Named(b, "Fit to phone")).ToList())
+        {
+            button.IsVisible = false;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(spots, still.ConvertAll(b => Area(b, window)));
+        window.Close();
     });
 
     [Theory]
@@ -140,6 +232,8 @@ public sealed class TitleRowTests
         button.Command!.Execute(button.CommandParameter);
         Dispatcher.UIThread.RunJobs();
     }
+
+    private static bool Named(Button button, string name) => string.Equals(AutomationProperties.GetName(button), name, StringComparison.Ordinal);
 
     private static IEnumerable<Button> Buttons(Window window) => window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible);
 

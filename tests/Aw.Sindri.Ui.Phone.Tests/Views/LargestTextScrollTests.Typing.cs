@@ -61,7 +61,7 @@ public sealed partial class LargestTextScrollTests
         Assert.Equal(shows, view.GetVisualDescendants().OfType<Button>().Any(static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible));
         view.Fit(default, 0);
         Settle();
-        Assert.True(view.GetVisualDescendants().OfType<Button>().Any(static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible));
+        Assert.Contains(view.GetVisualDescendants().OfType<Button>(), static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible);
         window.Close();
     });
 

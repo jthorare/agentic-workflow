@@ -66,16 +66,25 @@
     </Panel>
     <Panel>
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
-      <!-- The computer, the page's name and what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
+      <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
            the tab that shows puts beside the computer. One row where they fit. -->
-      <l:TitleRow DockPanel.Dock="Top">
+      <l:TitleRow DockPanel.Dock="Top" HasTools="{Binding HasTools}">
+        <!-- As wide as the widest tab's name, so that the computer stands in the same place on every tab. -->
+        <Panel TextElement.FontSize="{DynamicResource Phone.Size.Body}" TextElement.FontWeight="SemiBold">
+          <ItemsControl ItemsSource="{Binding Pages}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhonePage"><l:WordRoom Word="{Binding Label}" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="phone-title" Text="{Binding Title}" />
+        </Panel>
         <Button Classes="phone pill computer" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <Border Classes="dot" Classes.ok="{Binding IsLive}" />
             <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <TextBlock Classes="phone-title" Text="{Binding Title}" />
         <ItemsControl x:Name="TitleTools" ItemsSource="{Binding Pages}" Margin="0,0,8,0">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

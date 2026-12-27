@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
 #pragma warning disable MA0182 // why: HomeView.axaml places it, which the analyzer cannot see
 /// <summary>
-/// A tab's head, its four children in reading order: the computer, the tab's name, the buttons on the name's row, and the buttons about
-/// the computer. All stand in one row. What doesn't fit goes to a second one: the last buttons first, and then the computer with them.
+/// A tab's head, its four children in reading order: the tab's name, the computer, the buttons on the name's row, and the buttons about
+/// the computer. The computer stands left of the name, and the buttons about it right of it. What doesn't fit goes to a second row: those
+/// buttons first, and then the computer with them. With buttons on the name's row the computer is always on the second one.
 /// </summary>
 internal sealed class TitleRow : Panel
 #pragma warning restore MA0182
@@ -20,28 +22,45 @@ internal sealed class TitleRow : Panel
     // why: "Hide keyboard" lies over the row's right end while a message is typed, and the row must not change as it shows
     private const double End = 52;
 
-    // why: about eight letters of a computer's name and the dots, as a multiple of the title's letters
-    private const double Least = 7.5;
+    // why: a cut name keeps about five letters and the dots: as a multiple of the title's letters, and never under the points
+    private const double Least = 4.5;
+    private const double LeastPoints = 90;
 
     private bool _up;
     private bool _buttonsUp;
     private bool _stacked;
     private double _row;
 
+    /// <summary>Whether the tab that shows has buttons for the name's row, shown at the moment or not.</summary>
+    public static readonly StyledProperty<bool> HasToolsProperty = AvaloniaProperty.Register<TitleRow, bool>(nameof(HasTools));
+
+    static TitleRow()
+    {
+        AffectsMeasure<TitleRow>(HasToolsProperty);
+    }
+
+    /// <summary>Gets or sets a value indicating whether the tab that shows has buttons for the name's row.</summary>
+    public bool HasTools
+    {
+        get => GetValue(HasToolsProperty);
+        set => SetValue(HasToolsProperty, value);
+    }
+
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        var (computer, title, tools, buttons) = (Children[0], (TextBlock)Children[1], Children[2], Children[3]);
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var free = new Size(double.PositiveInfinity, availableSize.Height);
-        foreach (var child in Children)
-        {
-            child.Measure(free);
-        }
+        title.Measure(free);
+        computer.Measure(free);
+        buttons.Measure(free);
+        tools.Measure(availableSize);   // why: they choose their words by the row's width
 
         var width = availableSize.Width;
-        var room = width - Side - Gap - title.DesiredSize.Width - Gap - Math.Max(Taken(tools), End);
+        var room = width - Side - Gap - title.DesiredSize.Width - Gap - End;
         var natural = computer.DesiredSize.Width;
-        _up = room >= Math.Min(natural, Least * title.FontSize);
+        var least = Math.Max(LeastPoints, Least * TextElement.GetFontSize(title));
+        _up = !HasTools && room >= Math.Min(natural, least);
         _buttonsUp = _up && Taken(buttons) > 0 && natural + Gap + buttons.DesiredSize.Width <= room;
         return new Size(width, _up ? Beside(width, room) : Under(availableSize));
     }
@@ -67,9 +86,9 @@ internal sealed class TitleRow : Panel
 
     private double Beside(double width, double room)
     {
-        var (computer, title, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        var (title, computer, buttons) = (Children[0], Children[1], Children[3]);
         computer.Measure(new Size(Math.Max(0, room), double.PositiveInfinity));
-        _row = Math.Max(Math.Max(Touch, computer.DesiredSize.Height), Math.Max(title.DesiredSize.Height, tools.DesiredSize.Height));
+        _row = Math.Max(Touch, Math.Max(computer.DesiredSize.Height, title.DesiredSize.Height));
         if (_buttonsUp)
         {
             _row = Math.Max(_row, buttons.DesiredSize.Height);
@@ -85,7 +104,7 @@ internal sealed class TitleRow : Panel
 
     private double Under(Size available)
     {
-        var (computer, title, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var side = Taken(tools) > 0 ? Taken(tools) + Gap : 0;
         title.Measure(available.WithWidth(Math.Max(0, available.Width - side)));
         _row = Math.Max(Touch, Math.Max(title.DesiredSize.Height, tools.DesiredSize.Height));
@@ -101,12 +120,12 @@ internal sealed class TitleRow : Panel
 
     private void ArrangeBeside(double width)
     {
-        var (computer, title, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var (chip, name, set) = (computer.DesiredSize, title.DesiredSize, buttons.DesiredSize);
         computer.Arrange(new Rect(Side, (_row - chip.Height) / 2, chip.Width, chip.Height));
-        tools.Arrange(new Rect(Math.Max(0, width - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, _row));
+        tools.Arrange(new Rect(width, 0, 0, _row));   // why: there are none here
 
-        var right = width - Math.Max(Taken(tools), End);
+        var right = width - End;
         if (_buttonsUp)
         {
             right -= set.Width;
@@ -125,7 +144,7 @@ internal sealed class TitleRow : Panel
 
     private void ArrangeUnder(double width)
     {
-        var (computer, title, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var side = Taken(tools) > 0 ? Taken(tools) + Gap : 0;
         title.Arrange(new Rect(0, 0, Math.Max(0, width - side), _row));
         tools.Arrange(new Rect(Math.Max(0, width - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, _row));
