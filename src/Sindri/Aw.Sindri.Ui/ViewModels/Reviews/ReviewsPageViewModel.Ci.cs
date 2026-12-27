@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Reviews;
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>
-/// The shown page's own reads while CI is running or unread (<see cref="ReviewsPageViewModel"/>, continued; #5996). The server asks GitHub about such a PR only after a list was read, and on a quiet box
+/// The shown page's own reads while CI is running, unread or was cancelled (<see cref="ReviewsPageViewModel"/>, continued; #5996). The server asks GitHub about such a PR only after a list was read, and on a quiet box
 /// no event makes the app read one.
 /// </summary>
 internal sealed partial class ReviewsPageViewModel
@@ -25,7 +25,8 @@ internal sealed partial class ReviewsPageViewModel
         }
     }
 
-    private static bool IsMoving(string? ci) => string.Equals(ci, "running", StringComparison.Ordinal) || string.Equals(ci, "notRead", StringComparison.Ordinal);
+    private static bool IsMoving(string? ci) =>
+        string.Equals(ci, "running", StringComparison.Ordinal) || string.Equals(ci, "notRead", StringComparison.Ordinal) || string.Equals(ci, "cancelled", StringComparison.Ordinal);
 
     private async Task ReadLater(Uri url, int read, CancellationToken cancellationToken)
     {

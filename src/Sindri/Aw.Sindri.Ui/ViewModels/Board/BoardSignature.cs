@@ -122,7 +122,7 @@ internal static class BoardSignature
     }
 
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
-        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
+        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.NotRun}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
 
     private static string Joined(IReadOnlyList<string>? list) => list is null ? string.Empty : string.Join('\t', list);
 }

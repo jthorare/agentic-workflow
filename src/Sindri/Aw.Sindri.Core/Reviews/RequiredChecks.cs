@@ -29,7 +29,7 @@ public static class RequiredChecks
         return results.Count(static r => r.IsOpen);
     }
 
-    /// <summary>The CI roll-up of a row: any failure is fail, else any run not completed is running, else any run is pass, no run is none. Only runs on the head count.</summary>
+    /// <summary>The CI roll-up of a row: any failure is fail, else any cancelled run is cancelled, else any run not completed is running, else any run is pass, no run is none. Only runs on the head count.</summary>
     /// <param name="runs">The check runs.</param>
     /// <param name="headSha">The head commit.</param>
     /// <returns>The roll-up.</returns>
@@ -37,11 +37,28 @@ public static class RequiredChecks
     {
         ArgumentNullException.ThrowIfNull(runs);
         var onHead = runs.Where(r => SameSha(r.Sha, headSha)).ToList();
-        return onHead.Count == 0
-            ? ReviewCi.None
-            : onHead.Exists(static r => Classify(r.Conclusion) == RequiredCheckStatus.Fail)
-                ? ReviewCi.Fail
-                : onHead.Exists(static r => Classify(r.Conclusion) == RequiredCheckStatus.Running) ? ReviewCi.Running : ReviewCi.Pass;
+        return onHead.Count == 0 ? ReviewCi.None
+            : onHead.Exists(static r => CheckConclusions.IsFailed(r.Conclusion)) ? ReviewCi.Fail
+            : CheckConclusions.OnlyCancelled(onHead) ? ReviewCi.Cancelled
+            : onHead.Exists(static r => Classify(r.Conclusion) == RequiredCheckStatus.Running) ? ReviewCi.Running
+            : ReviewCi.Pass;
+    }
+
+    /// <summary>The cancelled checks on the head in words (#6883): "Bash tests", or "Bash tests and 1 more".</summary>
+    /// <param name="runs">The runs.</param>
+    /// <param name="headSha">The head commit.</param>
+    /// <returns>The words, or null when no check on the head was cancelled.</returns>
+    public static string? CancelledText(IReadOnlyList<PullCheckRun> runs, string headSha)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(headSha);
+        var names = runs.Where(r => SameSha(r.Sha, headSha) && CheckConclusions.IsCancelled(r.Conclusion)).Select(static r => r.Name).Distinct(StringComparer.Ordinal).ToList();
+        return names.Count switch
+        {
+            0 => null,
+            1 => names[0],
+            _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{names[0]} and {names.Count - 1} more"),
+        };
     }
 
     /// <summary>When the oldest failing check on the head completed (#4506): the earliest completed time among the head's failing runs that carry one.</summary>
@@ -52,7 +69,7 @@ public static class RequiredChecks
     {
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(headSha);
-        var times = runs.Where(r => SameSha(r.Sha, headSha) && Classify(r.Conclusion) == RequiredCheckStatus.Fail && r.CompletedAt is not null).Select(static r => r.CompletedAt!.Value).ToList();   // why: the filter keeps only runs with a time
+        var times = runs.Where(r => SameSha(r.Sha, headSha) && CheckConclusions.IsFailed(r.Conclusion) && r.CompletedAt is not null).Select(static r => r.CompletedAt!.Value).ToList();   // why: the filter keeps only runs with a time
         return times.Count == 0 ? null : times.Min();
     }
 
@@ -85,6 +102,7 @@ public static class RequiredChecks
         var onHead = Matching(name, app, inputs).Where(r => SameSha(r.Sha, inputs.HeadSha)).Select(static r => Classify(r.Conclusion)).ToList();
         return onHead.Count == 0 ? RequiredCheckStatus.Running
             : onHead.Contains(RequiredCheckStatus.Fail) ? RequiredCheckStatus.Fail
+            : onHead.Contains(RequiredCheckStatus.Cancelled) ? RequiredCheckStatus.Cancelled
             : onHead.Contains(RequiredCheckStatus.Running) ? RequiredCheckStatus.Running
             : onHead.Contains(RequiredCheckStatus.Pass) ? RequiredCheckStatus.Pass
             : RequiredCheckStatus.Skipped;
@@ -93,7 +111,8 @@ public static class RequiredChecks
     private static string CiDetail(string name, string? app, RequiredCheckInputs inputs)
     {
         var sha7 = Short(inputs.HeadSha);
-        var run = Matching(name, app, inputs).FirstOrDefault(r => SameSha(r.Sha, inputs.HeadSha));
+        // why: two workflows may name a job alike; the run that decided the status is the one to show
+        var run = Matching(name, app, inputs).Where(r => SameSha(r.Sha, inputs.HeadSha)).OrderBy(static r => CheckConclusions.IsFailed(r.Conclusion) ? 0 : CheckConclusions.IsCancelled(r.Conclusion) ? 1 : 2).FirstOrDefault();
         return run is null ? $"{name}: no run on {sha7} yet" : $"{name}: {run.Conclusion} on {sha7}";
     }
 
@@ -102,7 +121,7 @@ public static class RequiredChecks
         "success" => RequiredCheckStatus.Pass,
         "skipped" or "neutral" => RequiredCheckStatus.Skipped,
         Pending or "" => RequiredCheckStatus.Running,
-        _ => RequiredCheckStatus.Fail,
+        _ => CheckConclusions.IsCancelled(conclusion) ? RequiredCheckStatus.Cancelled : RequiredCheckStatus.Fail,
     };
 
     private static RequiredCheckStatus Covers(RequiredCheckInputs inputs) =>
