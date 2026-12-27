@@ -34,13 +34,20 @@ internal sealed class ListBoardBindingsService(IViewReader views, ICallerContext
         }
 
         var listed = await views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, boardId.Value, cancellationToken).ConfigureAwait(false);
-        return listed.IsError ? listed.Error : new ListBoardBindingsResponse(row.Id, row.AutoMove, Ordered(listed.Value), BoardBindingCircles.Sentences(listed.Value));
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var ordered = Ordered(listed.Value);
+        return new ListBoardBindingsResponse(
+            row.Id, row.AutoMove, [.. ordered.Where(static b => b.Skills is null)], BoardBindingCircles.Sentences(listed.Value), [.. ordered.Where(static b => b.Skills is not null)]);
     }
 
     private static List<BoardBindingRow> Ordered(IReadOnlyList<BoardBindingRow> rows) =>
         [.. rows
             .OrderBy(static b => b.Column, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static b => b.Event, StringComparer.Ordinal)
-            .ThenBy(static b => b.Workflow.Value, StringComparer.Ordinal)
+            .ThenBy(static b => b.Workflow?.Value, StringComparer.Ordinal)
             .ThenBy(static b => b.Id.Value, StringComparer.Ordinal)];
 }
