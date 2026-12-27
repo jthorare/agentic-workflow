@@ -244,6 +244,41 @@ public sealed class RunSkillWatchKeepsOwnerWaitingTests : IDisposable
         Assert.Equal((waits, rows), (_s.Files.OwnerWaiting(Launch), OwnerWaitingRows()));
     }
 
+    // why: the other way round, the prompt that falls between the two reads starts the next turn and answers nothing about the turn that was read
+    [Fact]
+    public async Task A_prompt_after_a_turns_end_does_not_answer_the_question_for_that_turn()
+    {
+        await _s.Started(run: "pr-review@1:1", node: "skill");
+        _s.Liveness.Beat(Launch, _s.Now);
+        Question();
+        var watch = new SkillWatch(Launch.Value, ItemId.From("ITM-00000000000000000000000000000001"), "review", SkillFixtures.Review, _directory, _s.Now.AddMinutes(-10))
+        {
+            Asks = new SkillQuestionTarget(WorkflowRunId.From("pr-review@1:1"), NodeId.From("skill"), Item: null),
+        };
+        using var limit = new CancellationTokenSource(_limit, TimeProvider.System);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token, limit.Token);
+        var settled = _s.Now - SkillStepWatching.Settle;
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-3));   // the turn that asked
+        var port = new ClosingQuestionPort();
+        var watched = Watching(port).Watch(watch, () => Interlocked.Increment(ref _polls), stop.Token);
+        await TwoMorePolls(stop.Token);
+
+        var prompted = false;
+        _s.Files.OnceAfterTurnRead(settled.AddSeconds(-2), () =>
+        {
+            _s.Files.StartTurn(Launch);
+            _s.Files.Prompt(Launch, _s.Now);
+            prompted = true;
+        });
+        _s.Files.EndTurn(Launch, settled.AddSeconds(-2));   // a turn with no prompt of the owner's, a background task's notice
+        await TwoMorePolls(stop.Token);
+        var seen = (prompted, port.Closed, OwnerWaitingRows(), _s.Files.OwnerWaiting(Launch));
+        _sessions.End(Launch, SessionEndReason.Exit, exitCode: 0);
+        _ = await watched;
+
+        Assert.Equal((true, 0, 1, true), seen);
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Idle)]
     [InlineData(SessionEndReason.Exit)]
