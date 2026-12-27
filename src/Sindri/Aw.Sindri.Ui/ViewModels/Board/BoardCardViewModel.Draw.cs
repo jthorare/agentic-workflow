@@ -182,7 +182,7 @@ internal sealed partial class BoardCardViewModel
             return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
 
-        return _pr is null ? string.Empty : string.Equals(_pr.Ci, "cancelled", StringComparison.Ordinal) ? $"{PrCiLabel} · {PrNumberText}" : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
+        return _pr is null ? string.Empty : IsCheckNotRun ? $"{PrCiLabel} · {PrNumberText}" : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
     }
 
     private string SessionStatusLine()

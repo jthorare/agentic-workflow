@@ -311,7 +311,7 @@ public sealed class BoardCardViewModelTests
     {
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(44, "Fix CI", ci: "cancelled") with { NotRun = "Bash\u202e tests\u001b" }), Ports);
 
-        Assert.Equal(("Bash tests didn't run \u00b7 #44", "Bash tests didn't run", false, false, false), (card.StatusLine, card.PrCiLabel, card.IsFailed, card.IsPrBroken, card.IsPrCiOk));
+        Assert.Equal(("Bash tests didn't run \u00b7 #44", "Bash tests didn't run", false, false, false, false), (card.StatusLine, card.PrCiLabel, card.IsFailed, card.IsPrBroken, card.IsPrCiOk, card.IsStatusOk));
         var chip = Assert.Single(card.Chips, static c => c.Text.Contains("didn't run", StringComparison.Ordinal));
         Assert.Equal(BoardTone.Neutral, chip.Tone);
         Assert.DoesNotContain(card.Chips, static c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
