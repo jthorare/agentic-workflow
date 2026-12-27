@@ -26,6 +26,8 @@ Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.get -> string!
 Aw.Sindri.Core.Boards.CardSeatQuestion.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatQuestion!
 Aw.Sindri.Core.Boards.CardSeatRefusal
 Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.init -> void
+Aw.Sindri.Core.Boards.CardSeatRefusal.Session.get -> string?
+Aw.Sindri.Core.Boards.CardSeatRefusal.Session.init -> void
 Aw.Sindri.Core.Boards.CardSeatQuestion.Deconstruct(out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices) -> void
 override Aw.Sindri.Core.Boards.CardSeatRefusal.ToString() -> string!
 Aw.Sindri.Core.Boards.CardWaitingMessage.Request.get -> string!
