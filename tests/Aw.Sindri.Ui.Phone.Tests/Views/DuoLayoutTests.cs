@@ -41,6 +41,22 @@ public sealed class DuoLayoutTests
         window.Close();
     });
 
+    // why: 255 characters are all Linear takes, so a title that long and ending in the middle of a sentence was cut there
+    [Theory]
+    [InlineData(Closed, 1)]
+    [InlineData(Open, 2)]
+    public Task A_title_cut_at_Linear_s_limit_ends_with_an_ellipsis(double width, int places) => OnUi(1, () =>
+    {
+        var window = Show("6j-card-longest-title", width);
+        var titles = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Check every report", StringComparison.Ordinal) == true).ToList();
+
+        Assert.Equal(places, titles.Count);
+        Assert.All(titles, static t => Assert.EndsWith("every mo\u2026", t.Text, StringComparison.Ordinal));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.Text?.StartsWith("Dark mode", StringComparison.Ordinal) == true && t.Text.EndsWith('\u2026'));
+        window.Close();
+    });
+
     // why: a finger's 44 (.agents/rules/iphone-duo.md)
     [Theory]
     [InlineData("8-live-wall")]
