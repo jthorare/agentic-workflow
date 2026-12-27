@@ -37,7 +37,7 @@ internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog c
         var facts = await host.Probe(cancellationToken).ConfigureAwait(false);
         return facts.Present
             ? new StartPlan(repo.Value, agent)
-            : SindriErrors.AgentStartFailed.With($"tmux is not installed (fix: {InstallCommand()})");
+            : SindriErrors.AgentStartFailed.With(TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS()).Text);
     }
 
     private async ValueTask<Result<string>> RepoPath(StartSessionRequest request, CancellationToken cancellationToken)
@@ -65,6 +65,4 @@ internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog c
         using var parsed = JsonDocument.Parse(buffer.WrittenMemory);
         return parsed.RootElement.Clone();
     }
-
-    private static string InstallCommand() => OperatingSystem.IsMacOS() ? "brew install tmux" : "sudo apt install tmux";
 }
