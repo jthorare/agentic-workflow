@@ -18,13 +18,14 @@ public sealed class UsageFlowTests : IDisposable
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
     private readonly UsageViewModel _tab;
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
     public UsageFlowTests()
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new FakeTimeProvider(KnownInstants.Epoch));
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
     }
 
     public void Dispose() => _http.Dispose();
@@ -38,17 +39,26 @@ public sealed class UsageFlowTests : IDisposable
         _sindri.On("GET /sindri/home", $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{string.Join(',', rows)}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
 
     [Theory]
-    [InlineData("""{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"aw-meta did not answer"}""", "Sindri can't see agent usage on this computer: aw-meta did not answer")]
-    [InlineData("""{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}""", "Sindri can't see agent usage on this computer")]
-    [InlineData("""{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""", "Sindri can't see agent usage on this computer")]
-    public async Task A_computer_Sindri_cannot_see_usage_on_does_not_say_nobody_is_out(string source, string said)
+    [InlineData(
+        """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null,"reason":"aw-meta has no team on this box"}""",
+        "No agents to show",
+        "This page shows the agents of an aw\u2011meta team. None is set up on this computer, and nothing is wrong.")]
+    [InlineData(
+        """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"aw-meta did not answer"}""",
+        "Sindri can't see agent usage on this computer: aw-meta did not answer",
+        "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more.")]
+    [InlineData(
+        """{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""",
+        "Sindri can't see agent usage on this computer",
+        "The Sindri on it doesn't send this. Updating Sindri there may add it.")]
+    public async Task A_computer_Sindri_cannot_see_usage_on_says_why_and_not_that_nobody_is_out(string source, string said, string next)
     {
         HomeFrom(source);
 
         await _tab.Load();
 
         Assert.False(_tab.IsEmpty);
-        Assert.Equal(said, _tab.Unseen);
+        Assert.Equal((said, next), (_tab.Unseen, _tab.UnseenNext));
     }
 
     [Fact]
@@ -59,8 +69,22 @@ public sealed class UsageFlowTests : IDisposable
         await _tab.Load();
 
         _ = Assert.Single(_tab.Stops);
-        Assert.Equal("Not read lately. This is from Jan 1 09:30 UTC.", _tab.Old);
         Assert.False(_tab.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("2026-01-01T09:30:00Z", "Not read lately. This is from 11:30 AM.")]
+    [InlineData("2025-12-31T09:30:00Z", "Not read lately. This is from yesterday 11:30 AM.")]
+    [InlineData("2025-12-29T09:30:00Z", "Not read lately. This is from Dec 29 11:30 AM.")]
+    public async Task A_stale_read_is_dated_in_the_phones_zone_as_the_bars_are(string read, string said)
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
+        _clock.Advance(TimeSpan.FromHours(10));
+        HomeFrom($$"""{"name":"home-lanes","state":"stale","lastGoodRead":"{{read}}"}""");
+
+        await _tab.Load();
+
+        Assert.Equal(said, _tab.Old);
     }
 
     [Fact]

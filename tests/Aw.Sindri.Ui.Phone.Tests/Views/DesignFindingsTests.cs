@@ -51,13 +51,15 @@ public sealed class DesignFindingsTests
     });
 
     [Theory]
-    [InlineData(381, 678)]
-    [InlineData(866, 669)]
-    public Task A_computer_whose_usage_is_unseen_says_what_to_do_there(int width, int height) => OnUi(() =>
+    [InlineData("10b-usage-unseen", "nothing is wrong", 381, 678)]
+    [InlineData("10b-usage-unseen", "nothing is wrong", 866, 669)]
+    [InlineData("10c-usage-unread", "says more", 381, 678)]
+    [InlineData("10c-usage-unread", "says more", 866, 669)]
+    public Task A_computer_whose_usage_is_unseen_says_what_that_means(string name, string words, int width, int height) => OnUi(() =>
     {
-        var (window, _) = Open("10b-usage-unseen", width, height);
+        var (window, _) = Open(name, width, height);
 
-        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text == "Sindri reads this from aw\u2011meta. Run aw\u2011meta status on the computer to check it.");
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text?.Contains(words, StringComparison.Ordinal) == true);
         window.Close();
     });
 

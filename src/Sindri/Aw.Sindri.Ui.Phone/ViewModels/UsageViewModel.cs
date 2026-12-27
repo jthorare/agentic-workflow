@@ -47,6 +47,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the line for a computer whose agent usage Sindri can't see, or null.</summary>
     public string? Unseen { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets what the unseen line means for this computer, or null.</summary>
+    public string? UnseenNext { get; private set => Set(ref field, value); }
+
     /// <summary>Gets the line that says from when the rows are, or null when they are current.</summary>
     public string? Old { get; private set => Set(ref field, value); }
 
