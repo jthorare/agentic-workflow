@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Testing.Forge;
@@ -235,7 +236,41 @@ public sealed class BoardCardWakerMainRedTests
 
         _ = await rig.Red();
 
-        Assert.Equal("Main fails the same checks (commit bbb2222), so this waits for main.", (await rig.Cards.Row(card)).AutoMove?.Text);
+        Assert.Equal("The base branch fails the same checks (commit bbb2222), so this waits for it.", (await rig.Cards.Row(card)).AutoMove?.Text);
+    }
+
+    // why: the line speaks about the newest commit, and this one is red for a reason of its own
+    [Fact]
+    public async Task A_newer_red_commit_that_the_base_does_not_fail_takes_the_waiting_line_away()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        var pull = Red(rig, "build");
+        Base(rig, "build");
+        _ = await rig.Red();
+
+        pull.HeadSha = "feed5678";
+        pull.FailingChecks.Clear();
+        pull.FailingChecks.Add("test");
+        _ = await rig.Red("feed5678");
+
+        Assert.Null((await rig.Cards.Row(card)).AutoMove);
+    }
+
+    [Theory]
+    [InlineData("green", null)]
+    [InlineData("red", BoardAutoMoveReasons.MainRed)]
+    public async Task Only_green_checks_take_the_waiting_line_away(string conclusion, string? line)
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        _ = await rig.Red();
+
+        await rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", "d-1", conclusion), "test.pr-observed:" + conclusion);
+
+        Assert.Equal(line, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
 
     private static void Later(BoardWakeRig rig) => rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
