@@ -169,13 +169,15 @@ public sealed partial class LargestTextScrollTests
     public Task A_double_tap_at_the_largest_text_takes_the_word_under_the_finger(bool open) => OnUiAsync(Largest, async () =>
     {
         var (window, view) = Open("9-mate", open);
-        window.Height += 6;   // why: the tab's head starts that far down, and the word's line is at the chat's top
-        Settle();
         var words = view.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
         words.Background = Avalonia.Media.Brushes.Transparent;
         Settle();
-        var at = On(window, words, "checks");
         var chat = words.FindAncestorOfType<ScrollViewer>()!;
+        // why: at this size the chat shows a few lines, and the word's line can start above them
+        var above = chat.TranslatePoint(default, window)!.Value.Y + 22 - On(window, words, "checks").Y;
+        chat.Offset = chat.Offset.WithY(chat.Offset.Y - Math.Max(0, above));
+        Settle();
+        var at = On(window, words, "checks");
         var before = chat.Offset;
 
         Drag(window, at, []);
