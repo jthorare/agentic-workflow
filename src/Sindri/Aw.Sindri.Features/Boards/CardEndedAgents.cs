@@ -46,7 +46,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
     private LaunchRow? Resumes(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
     {
         var followed = CardSessionLinks.Follow(launches, ids);
-        var last = CardAgentResume.Last(launches, ids);
+        var last = CardAgentResume.Last(launches, ids, proof);
         if (last is null || followed.Any(l => CardLaunches.Alive(l, proof.Now)))
         {
             return null;

@@ -63,10 +63,10 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
                 return true;
             }
 
-            var same = await targets.Conversation(aimed, cancellationToken).ConfigureAwait(false);
-            if (same.IsError || same.Value.Contains(launch.Value))
+            var reaches = await targets.Reaches(aimed, launch.Value, cancellationToken).ConfigureAwait(false);
+            if (reaches.IsError || reaches.Value)
             {
-                return same.IsError ? same.Error : true;
+                return reaches.IsError ? reaches.Error : true;
             }
         }
 

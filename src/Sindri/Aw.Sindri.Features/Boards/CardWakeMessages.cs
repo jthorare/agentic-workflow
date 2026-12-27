@@ -13,5 +13,5 @@ internal sealed class CardWakeMessages(ICardWakes wakes, CardWakeTurns turns) : 
 
     // why: a queue that can't be read may hold a message, so the sweep ends nothing then
     public async ValueTask<bool> Waiting(LaunchId launch, CancellationToken cancellationToken) =>
-        await wakes.OpenFor(launch.Value, cancellationToken).ConfigureAwait(false) is not { IsError: false, Value.Count: 0 };
+        await wakes.OpenFor(launch.Value, cancellationToken).ConfigureAwait(false) is not { IsError: false } open || open.Value.Any(static w => !w.Failed);
 }
