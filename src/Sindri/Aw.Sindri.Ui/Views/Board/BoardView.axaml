@@ -430,7 +430,7 @@
                                         </StackPanel>
                                       </Button>
                                       <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
-                                      <Button Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                                      <Button Classes="board-qa-menu" Content="{Binding ColumnMenuText}" Click="OnQuickActionMenu"
                                               IsEnabled="{Binding CanOpenQuickActionMenu}"
                                               ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
                                               AutomationProperties.Name="{Binding QuickActionMenuName}" />

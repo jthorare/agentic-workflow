@@ -27,7 +27,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
             return listed.Error;
         }
 
-        var ended = new Dictionary<BoardCardId, CardSeatRefusal?>();
+        var ended = new List<BoardCardId>();
         foreach (var card in linked)
         {
             // why: an open run may start its next step at any moment
@@ -35,17 +35,28 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
                 && Resumes(launched.Launches, launched.Links[card.Id]) is { } gone
                 && !await silent.Is(gone, proof, cancellationToken).ConfigureAwait(false))   // why: an agent that wrote no conversation has nothing to resume
             {
-                var open = await wakes.Open(card.Id, cancellationToken).ConfigureAwait(false);
-                if (open.IsError)
-                {
-                    return open.Error;
-                }
-
-                ended[card.Id] = CardWakeSentences.Held(card.Id, open.Value);
+                ended.Add(card.Id);
             }
         }
 
-        return ended;
+        return await WithRefusals(ended, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: one read for all cards; without it nothing says whether a Resume would be refused, so none of them reads as ended
+    private async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> WithRefusals(List<BoardCardId> ended, CancellationToken cancellationToken)
+    {
+        if (ended.Count == 0)
+        {
+            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
+        }
+
+        var uncertain = await wakes.Uncertain(cancellationToken).ConfigureAwait(false);
+        if (uncertain.IsError)
+        {
+            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
+        }
+
+        return ended.ToDictionary(static card => card, card => CardWakeSentences.Held(card, [.. uncertain.Value.Where(w => w.Card == card)]));
     }
 
     // the ended launch whose conversation the card's seat would offer to resume, or null

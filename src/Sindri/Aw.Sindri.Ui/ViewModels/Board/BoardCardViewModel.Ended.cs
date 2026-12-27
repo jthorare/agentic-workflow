@@ -41,19 +41,20 @@ internal sealed partial class BoardCardViewModel
                 field = value;
                 OnChanged(nameof(ResumeRefusedText));
                 OnChanged(nameof(ShowsResumeRefusal));
+                OnChanged(nameof(ColumnMenuText));
                 RefreshQuickAction();
             }
         }
     }
 
-    /// <summary>Why Resume would be refused, and what to do, in the words the opened card uses; empty when nothing refuses it.</summary>
-    public string ResumeRefusedText => ResumeRefusal is { } refusal ? BoardText.Refusal(refusal) : string.Empty;
+    /// <summary>Why Resume would be refused, and where to go on: the opened card says what to do. Empty when nothing refuses it.</summary>
+    public string ResumeRefusedText => ResumeRefusal is { } refusal ? $"{BoardText.RefusalReason(refusal)} {Labels.BoardResumeRefusedOpen}" : string.Empty;
 
     /// <summary>True when the card in its column says why: not while the panel beside it shows the same words.</summary>
     public bool ShowsResumeRefusal => ResumeRefusal is not null && !IsSelected;
 
     /// <summary>What the column's menu button shows: an arrow beside the primary action, the word where the action is refused, so no lone arrow stands for it.</summary>
-    public string ColumnMenuText { get; } = "▾";
+    public string ColumnMenuText => ResumeRefusal is null ? "▾" : Labels.BoardQuickActionMore;
 
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }

@@ -35,6 +35,9 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unopenable is { } closed ? closed : Results.Success<IReadOnlyList<CardWake>>([.. Waiting.Where(static w => w.State == CardWakeState.Uncertain)]));
+
     public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();

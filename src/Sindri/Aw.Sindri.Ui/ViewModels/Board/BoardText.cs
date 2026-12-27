@@ -104,6 +104,8 @@ internal static class BoardText
     private static bool IsHidden(Rune rune) => Rune.IsControl(rune) || (rune.Value != Joiner && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format);
 
     /// <summary>A refusal of the card's seat as one line: what happened, then what to do.</summary>
-    internal static string Refusal(CardSeatRefusalView refusal) =>
-        $"{(Clean(refusal.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere)} {Clean(refusal.Fix)}".TrimEnd();
+    internal static string Refusal(CardSeatRefusalView refusal) => $"{RefusalReason(refusal)} {Clean(refusal.Fix)}".TrimEnd();
+
+    /// <summary>What happened, without what to do.</summary>
+    internal static string RefusalReason(CardSeatRefusalView refusal) => Clean(refusal.Detail) is { Length: > 0 } detail ? detail : Labels.RailAgentElsewhere;
 }
