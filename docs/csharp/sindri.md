@@ -1492,7 +1492,7 @@ Whenever Sindri runs, it opens a second port on `127.0.0.1` (default 7411, `AW_S
 | `sindri remote status [--json]` | Prints on or off, why a port is closed, the ssh tunnel command, the address and each paired device. `GET /sindri/remote`. Never starts serve. Works over `ssh <host> sindri remote status --json`. | 0 on and listening, 1 off or not running, 2 refused |
 | `sindri remote on [--json]` | Opens the port again after an `off` and records it. `POST /sindri/remote/on`. | 0 ok, 1 not running, 2 refused |
 | `sindri remote off [--json]` | Ends every open remote connection and closes the port. The pairings stay. The choice holds over restarts and upgrades. `POST /sindri/remote/off`. | 0 ok, 1 not running, 2 refused |
-| `sindri remote pair [--json]` | Prints a pair code that lives 5 minutes. `POST /sindri/remote/pair-codes`. | 0 ok, 1 not running, 2 refused (`SND-REMOTE-004` when off) |
+| `sindri remote pair [--json]` | Prints a pair code that lives 5 minutes. `POST /sindri/remote/pair-codes`. | 0 ok, 1 not running, 2 refused (`SND-REMOTE-004` when off, `SND-REMOTE-024` while the port opens) |
 | `sindri remote revoke <device> [--json]` | Revokes the device and ends its open connections. `POST /sindri/remote/devices/{id}/revoke`. | 0 ok, 1 not running, 2 refused or `SND-REMOTE-007` |
 | `sindri serve install-daemon [--remove] [--dry-run]` | macOS: installs or removes the launchd job that runs `sindri serve` at login. In process. | 0 ok, 1 `launchctl` failed, 2 usage or not macOS (`SND-REMOTE-006`) |
 

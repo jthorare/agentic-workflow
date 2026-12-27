@@ -31,6 +31,7 @@ internal static class PhoneFixtures
         ["3b-fingerprint-changed"] = () => new FingerprintViewModel(
             _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
+        ["4a-connecting-starting"] = ConnectingStarting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
         ["4e-home-still-away"] = StillAway,
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
@@ -71,6 +72,7 @@ internal static class PhoneFixtures
         ["5.13-local-network"] = () => Failure(LinkFailure.Unreachable, asksForLocalNetwork: true),
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
+        ["5.16-still-starting"] = () => Failure(LinkFailure.SindriStarting),
         ["11-remove"] = () => Remove(problem: null),
         ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
         ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
@@ -105,6 +107,13 @@ internal static class PhoneFixtures
 
     private static ComputerFormViewModel Form(FormMode mode, string host) =>
         new(mode, _studio, new OneTimePassword(), new FormActions(static _ => Task.CompletedTask, static _ => Task.CompletedTask, Skip, Skip)) { Host = host };
+
+    private static ConnectingViewModel ConnectingStarting()
+    {
+        var view = Connecting();
+        view.Follow(LinkState.WaitingForSindri);
+        return view;
+    }
 
     private static ConnectingViewModel Connecting()
     {

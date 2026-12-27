@@ -17,11 +17,32 @@ internal static class StatusJudge
             return null;
         }
 
+        // A port that gives a reason stays closed, whatever else is said.
+        if (status.Enabled == true && string.Equals(status.ClosedCode, LinkRules.PortOpeningCode, StringComparison.Ordinal) && string.IsNullOrWhiteSpace(status.ClosedReason))
+        {
+            return StillStarting();
+        }
+
         // Enabled is false only after a person ran 'sindri remote off'. Enabled and not listening has a reason of its own.
         return status.Enabled == true
             ? DialOutcome.Stop(LinkFailure.Other, ClosedText(status.ClosedReason))
             : DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer");
     }
+
+    /// <summary>Reads why the computer made no pair code, or null when the refusal is none the link knows.</summary>
+    internal static DialOutcome? PairRefusal(string stderr)
+    {
+        if (stderr.Contains(LinkRules.PortOpeningCode, StringComparison.Ordinal))
+        {
+            return StillStarting();
+        }
+
+        return stderr.Contains("SND-REMOTE-004", StringComparison.Ordinal)
+            ? DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer")
+            : null;
+    }
+
+    private static DialOutcome StillStarting() => DialOutcome.Stop(LinkFailure.SindriStarting, "Sindri is still starting on the computer");
 
     /// <summary>Tells whether a running Sindri is past opening its remote port: it listens, remote access is off, or it says why the port is closed.</summary>
     internal static bool Settled(SindriStatus status) => status.Listening || status.Enabled == false || !string.IsNullOrWhiteSpace(status.ClosedReason);

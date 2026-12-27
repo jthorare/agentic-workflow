@@ -31,6 +31,9 @@ public static partial class SindriErrors
     /// <summary>SND-REMOTE-009: the ledger can't be read, so the gate can't check the device (HTTP 503). Never 401: a client forgets its credential on 401.</summary>
     public static readonly ErrorDefinition RemoteDataUnreadable = new("SND-REMOTE-009", ErrorKind.Unavailable, "Sindri can't read its data, so it can't check this device; the pairing is kept (fix: try again; if it stays, run 'sindri doctor' on the host)");
 
+    /// <summary>SND-REMOTE-024: Sindri just started and its remote port is still opening, so no pair code is made yet.</summary>
+    public static readonly ErrorDefinition RemoteOpening = new("SND-REMOTE-024", ErrorKind.Unavailable, "The remote port is still opening (fix: run this again)");
+
     private static ErrorDefinition[] EveryRemote() =>
-        [RemoteUnauthorized, RemotePairRefused, RemoteOriginRefused, RemoteOff, RemotePairRateLimited, RemoteDaemonUnavailable, RemoteDeviceNotFound, RemotePageNotFound, RemoteDataUnreadable];
+        [RemoteUnauthorized, RemotePairRefused, RemoteOriginRefused, RemoteOff, RemotePairRateLimited, RemoteDaemonUnavailable, RemoteDeviceNotFound, RemotePageNotFound, RemoteDataUnreadable, RemoteOpening];
 }
