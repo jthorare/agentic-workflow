@@ -16,9 +16,9 @@ internal static class GitProcess
     internal static Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null) =>
         Execute(Start(repository, args, guarded: hardened, systemConfig: !hardened), budget ?? _budget, cancellationToken);
 
-    /// <summary><see cref="Run"/> with the executable <paramref name="git"/> (a path or a name on PATH) and no time bound: it ends with git or with the caller's cancellation.</summary>
-    internal static Task<GitRun> RunUnbounded(string git, string repository, string[] args, CancellationToken cancellationToken) =>
-        Execute(Start(repository, args, guarded: false, systemConfig: true, git), Timeout.InfiniteTimeSpan, cancellationToken);
+    /// <summary><see cref="Run"/> with the executable <paramref name="git"/> (a path or a name on PATH) and no time bound: it ends with git or with the caller's cancellation, which ends git's children too when <paramref name="wholeTree"/> is set (the 'reset' that an add checks out with).</summary>
+    internal static Task<GitRun> RunUnbounded(string git, string repository, string[] args, CancellationToken cancellationToken, bool wholeTree = false) =>
+        Execute(Start(repository, args, guarded: false, systemConfig: true, git), Timeout.InfiniteTimeSpan, cancellationToken, wholeTree);
 
     /// <summary>A hardened <see cref="Run"/> that keeps the system config, for a read that must apply its content filters and ignore rules.</summary>
     internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken, TimeSpan? budget = null) =>
@@ -40,7 +40,7 @@ internal static class GitProcess
         return start;
     }
 
-    private static async Task<GitRun> Execute(ProcessStartInfo start, TimeSpan budget, CancellationToken cancellationToken)
+    private static async Task<GitRun> Execute(ProcessStartInfo start, TimeSpan budget, CancellationToken cancellationToken, bool wholeTree = false)
     {
         Process? git;
         try
@@ -54,11 +54,11 @@ internal static class GitProcess
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget, wholeTree, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, TimeSpan budget, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, TimeSpan budget, bool wholeTree, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(budget);
@@ -71,7 +71,7 @@ internal static class GitProcess
         }
         catch (OperationCanceledException)
         {
-            git.Kill();   // the budget or the caller's cancellation: never leave git running
+            git.Kill(wholeTree);   // the budget or the caller's cancellation: never leave git running
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;

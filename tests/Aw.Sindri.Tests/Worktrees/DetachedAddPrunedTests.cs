@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
@@ -78,6 +79,44 @@ public sealed class DetachedAddPrunedTests : IAsyncLifetime
 
         Assert.Equal(SindriErrors.LaunchRepoMissing.Code, error?.Code);
         Assert.Equal(1, await _git.Adds());
+    }
+
+    [Fact]
+    public async Task A_cancelled_add_ends_gits_children_too()
+    {
+        var pid = Path.Combine(_temp.Path, "pid");
+        var git = ExecutableScript.Write(Path.Combine(_temp.Path, "git"), $"sleep 60 &\necho $! > '{pid}.new'\nmv '{pid}.new' '{pid}'\nwait\n");   // the child stands for the 'git reset' that an add checks out with
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var add = WorktreeAdd.Detached(git, _repo.Path, Tree, _head, caller.Token);
+        while (!File.Exists(pid))
+        {
+            await Task.Delay(5, Token);
+        }
+
+        await caller.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => add);
+
+        var child = int.Parse(await File.ReadAllTextAsync(pid, Token), System.Globalization.CultureInfo.InvariantCulture);
+        for (var tries = 0; tries < 200 && Lives(child); tries++)   // the kill is sent; the box takes a moment to clear the process away
+        {
+            await Task.Delay(10, Token);
+        }
+
+        Assert.False(Lives(child), "git's child went on after the cancel");
+    }
+
+    private static bool Lives(int process)
+    {
+        try
+        {
+            using var found = System.Diagnostics.Process.GetProcessById(process);
+            return !found.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;   // no such process
+        }
     }
 
     private async Task<Error?> Make(string place, string message, int failures)

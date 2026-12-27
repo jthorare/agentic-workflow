@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -38,7 +39,7 @@ internal sealed class GitScratchCheckouts(string git = "git") : IScratchCheckout
 
         try
         {
-            if (await ViewerProcess.Output(git, ["-C", repoPath, "worktree", "add", "--detach", path, headSha], _gitBudget, cancellationToken).ConfigureAwait(false) is not null)
+            if (await WorktreeAdd.Detached(git, repoPath, path, headSha, cancellationToken).ConfigureAwait(false))
             {
                 return path;
             }

@@ -91,10 +91,10 @@ internal static class LaunchWorktree
     private static async ValueTask<bool> Detached(LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
         var (worktree, prStartRef, git) = target;
-        string[] start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? [prStartRef]
-            : IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? [trunk]
-            : [];
-        return await ViewerProcess.Output(git, ["-C", request.RepoPath, "worktree", "add", "--detach", worktree, .. start], _gitBudget, cancellationToken).ConfigureAwait(false) is not null;
+        var start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? prStartRef
+            : IsTrial(request) ? await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false)
+            : null;
+        return await WorktreeAdd.Detached(git, request.RepoPath, worktree, start, cancellationToken).ConfigureAwait(false);
     }
 
     // A graph node's worktree starts on its own new branch from the fetched PR head (for PR-scoped skills) else the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
