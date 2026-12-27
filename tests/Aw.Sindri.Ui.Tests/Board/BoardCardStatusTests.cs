@@ -239,6 +239,21 @@ public sealed class BoardCardStatusTests
     }
 
     [Fact]
+    public async Task A_tick_moves_the_panels_words_too_while_background_work_runs()
+    {
+        var hub = await Shown(Card("In Progress", Status("Running", "quiet", "Running · work runs in the background", TimeSpan.FromMinutes(2))));
+        var card = Drawn(hub);
+        var raised = new List<string?>();
+        card.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        hub.TickRunProgress();
+
+        Assert.Equal([nameof(card.CardLine), nameof(card.DetailAgentStatus)], raised, StringComparer.Ordinal);
+        Assert.Equal("Running · work runs in the background · 3 min", card.DetailAgentStatus);
+    }
+
+    [Fact]
     public async Task A_tick_leaves_a_line_with_no_start_alone()
     {
         var hub = await Shown(Card("In Progress", Status("Running", "active", "Working") with { Since = null }));

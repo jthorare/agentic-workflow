@@ -69,7 +69,13 @@ public static class CardStatusRules
     }
 
     // rows 8 to 11: nothing runs and nothing waits
-    private static CardStatus Resting(CardFacts facts) => facts.Finished ? Finished(facts) : AfterLastRun(facts.Run);
+    // why: work left in the background is said in the quiet colour; a dev server never ends, and the card must not look busy for ever
+    private static CardStatus Resting(CardFacts facts) => facts switch
+    {
+        { BackgroundSince: { } since } => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
+        { Finished: true } => Finished(facts),
+        _ => AfterLastRun(facts.Run),
+    };
 
     private static CardStatus Finished(CardFacts facts) => facts switch
     {

@@ -211,7 +211,7 @@ internal sealed partial class BoardHubViewModel
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsToneActive;
-            entry.StatusText = card.StatusWord;
+            entry.StatusText = card.AgentStatusText;
             entries.Add(entry);
         }
 
