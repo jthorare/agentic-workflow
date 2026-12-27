@@ -14,6 +14,9 @@ internal sealed class ReviewHeadReads(TimeProvider clock)
     /// <summary>The shortest time between two asks handed out.</summary>
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a head whose checks failed or were cancelled keeps its answer: a check can run again on the same commit, and nothing tells Sindri (#6883).</summary>
+    internal static readonly TimeSpan RerunEvery = TimeSpan.FromMinutes(5);
+
     private readonly Channel<ReviewHeadAsk> _wanted = Channel.CreateBounded<ReviewHeadAsk>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private DateTimeOffset _next = DateTimeOffset.MinValue;   // only the one reader reads and writes it
 
@@ -27,6 +30,10 @@ internal sealed class ReviewHeadReads(TimeProvider clock)
             _ = _wanted.Writer.TryWrite(new ReviewHeadAsk(pulls, review));
         }
     }
+
+    /// <summary>Notes that the forge was asked about these PRs.</summary>
+    /// <param name="pulls">The PRs of an ask that is done.</param>
+    internal void Answered(IReadOnlyList<ReviewPull> pulls) => _ = (pulls, _next);
 
     /// <summary>Waits for the next ask, and until <see cref="Every"/> has passed since the last one. One caller at a time.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>

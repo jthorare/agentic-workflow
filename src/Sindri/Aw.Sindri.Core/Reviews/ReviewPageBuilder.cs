@@ -98,6 +98,7 @@ public static partial class ReviewPageBuilder
             RequiredCheckStatus.Claimed => "claimed",
             RequiredCheckStatus.NeedsTick => "needsTick",
             RequiredCheckStatus.Ticked => "ticked",
+            RequiredCheckStatus.Cancelled => "cancelled",
             _ => "fail",
         };
         return new ReviewPageCheck(r.Key, r.Title, r.Need, status, r.Status == RequiredCheckStatus.Claimed ? "claimed in body" : r.Detail, r.Status == RequiredCheckStatus.Fail);

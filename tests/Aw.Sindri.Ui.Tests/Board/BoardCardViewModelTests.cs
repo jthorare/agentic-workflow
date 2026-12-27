@@ -306,6 +306,17 @@ public sealed class BoardCardViewModelTests
         Assert.Equal(("+342 -51", "CI failing · #44", true), (failCard.PrDiffText, failCard.StatusLine, failCard.IsStatusFailed));
     }
 
+    [Fact]
+    public void A_cancelled_check_is_named_and_the_card_is_not_red()
+    {
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(44, "Fix CI", ci: "cancelled") with { NotRun = "Bash tests" }), Ports);
+
+        Assert.Equal(("Bash tests didn't run \u00b7 #44", "Bash tests didn't run", false, false, false), (card.StatusLine, card.PrCiLabel, card.IsFailed, card.IsPrBroken, card.IsPrCiOk));
+        var chip = Assert.Single(card.Chips, static c => c.Text.Contains("didn't run", StringComparison.Ordinal));
+        Assert.Equal(BoardTone.Neutral, chip.Tone);
+        Assert.DoesNotContain(card.Chips, static c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(1, "Agent working \u00b7 1 session", true)]
     [InlineData(0, "1 session", false)]     // linked, but idle or gone
