@@ -13,7 +13,6 @@ public sealed class NotifySendNotifierTests : IDisposable
     // records how it was called; with an action it waits, unless the test says the banner was clicked or closed
     private static readonly string _notifySend = string.Join(
         '\n',
-        "#!/bin/sh",
         "dir=$(dirname \"$0\")",
         "if [ \"$1\" = \"--help\" ]; then cat \"$dir/help\"; exit 0; fi",
         "echo $$ > \"$dir/pid\"",
@@ -26,7 +25,6 @@ public sealed class NotifySendNotifierTests : IDisposable
 
     private static readonly string _app = string.Join(
         '\n',
-        "#!/bin/sh",
         "dir=$(dirname \"$0\")",
         "printf '%s' \"$*\" > \"$dir/opened.tmp\" && mv \"$dir/opened.tmp\" \"$dir/opened\"",
         "");
@@ -93,20 +91,9 @@ public sealed class NotifySendNotifierTests : IDisposable
             File.WriteAllText(Path.Combine(_dir, outcome), string.Empty);
         }
 
-        var notifySend = Script("notify-send", _notifySend);
-        return new NotifySendNotifier(_ => notifySend, Script("sindri-ui", _app));
-    }
-
-    private string Script(string name, string body)
-    {
-        var path = Path.Combine(_dir, name);
-        File.WriteAllText(path, body);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        return path;
+        var notifySend = ExecutableScript.Write(Path.Combine(_dir, "notify-send"), _notifySend);
+        var app = ExecutableScript.Write(Path.Combine(_dir, "sindri-ui"), _app);
+        return new NotifySendNotifier(_ => notifySend, app);
     }
 
     private async Task<string> Written(string name)
