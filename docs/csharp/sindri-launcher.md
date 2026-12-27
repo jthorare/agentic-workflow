@@ -415,6 +415,8 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   would block an open now.
 - **Doctor** prints `launcher` (viewer and config problems), `launcher:agents` (each entry's resolved bin, the Steps that would park) and
   `launcher:adoption` (opens of the last 30 days by viewer and agent).
+  When tmux can't run an agent, it also prints `launcher:tmux`. The words come from `TmuxProblem`, which a failed start, the card and the New agent form use too:
+  tmux is missing, too old, does not run, or did not answer in time.
 - **The old `profile approve` preview** (gone with the approval step, #2258) showed, for each added or changed `agents.<id>.stepArgvHash`, the entry on this box that has the hash, or "no entry on this box
   has the hash" (L-16).
 

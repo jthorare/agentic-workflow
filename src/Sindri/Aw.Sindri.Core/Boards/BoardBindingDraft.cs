@@ -6,4 +6,8 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="ActionName">Action name when Event is 'action', or null.</param>
 /// <param name="OutcomeDestination">Optional column moved to on success.</param>
 /// <param name="SpecHash">Pinned workflow spec hash ('sha256:...').</param>
-public sealed record BoardBindingDraft(string? Column, string? Event, string? ActionName, string? OutcomeDestination, string? SpecHash);
+public sealed record BoardBindingDraft(string? Column, string? Event, string? ActionName, string? OutcomeDestination, string? SpecHash)
+{
+    /// <summary>The rule holds a column's skills and no workflow.</summary>
+    public bool HasSkills { get; init; }
+}
