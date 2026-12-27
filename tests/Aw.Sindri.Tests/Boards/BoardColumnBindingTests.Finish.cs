@@ -15,16 +15,6 @@ public sealed partial class BoardColumnBindingTests
 
     private static readonly BoardColumnSkill[] _two = [new("rootCause"), new("review")];
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData(1, false)]
-    [InlineData(2, true)]
-    public async Task The_line_asks_for_the_report_when_the_column_has_a_skill_after_it(int skills, bool asks)
-    {
-        var (rig, _) = await Sent([.. _two.Take(skills)]);
-
-        Assert.Equal(asks, Assert.Single(rig.Columns.Sent).AsksReport);
-    }
-
     [Fact, Trait("Lane", "unit")]
     public async Task The_cards_agent_reports_once_and_the_card_says_so()
     {
@@ -90,11 +80,31 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal("1 of 2: rootCause", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
     }
 
+    // why: most columns have one skill, and its end is what a person waits to see
     [Fact, Trait("Lane", "unit")]
-    public async Task A_column_with_one_skill_waits_for_no_report()
+    public async Task A_columns_one_skill_shows_its_line_and_the_report_ends_it()
     {
         var (rig, card) = await Sent(_two[0]);
+        Assert.Equal("1 of 1: rootCause", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
 
+        _ = (await Finisher(rig, card, _agent)(new FinishColumnSkillRequest("rootCause", ColumnReport.Done))).Value;
+        await rig.CatchUp();
+
+        Assert.Equal("1 of 1: rootCause - done", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+    }
+
+    // why: a line sent by a build before this one has nothing to report about, and the card says nothing wrong
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_with_no_column_state_shows_no_line_and_takes_no_report()
+    {
+        var rig = await Rig.Start();
+        var card = (await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12")).Id;
+        var wakes = new NoWakes();
+        wakes.Lines.Add(Delivered(card, "3f2b8a10-5c1e-4d7a-9b61-0a4c2e8f9d11", _agent));
+
+        var refused = await Reports(rig, wakes, _agent)(new FinishColumnSkillRequest("rootCause", ColumnReport.Done));
+
+        Assert.True(refused.IsError);
         Assert.Null((await rig.Harness.Detail(card)).Card.AutoMove);
     }
 
