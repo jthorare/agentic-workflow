@@ -18,6 +18,7 @@ public sealed class LauncherStepSettingsTests : IDisposable
 {
     private readonly TempHome _home = new();
     private readonly FakeSessionHost _host = new();
+    private readonly FakeTerminalViewer _viewer = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -46,19 +47,46 @@ public sealed class LauncherStepSettingsTests : IDisposable
         Assert.Equal("resume", document.RootElement.GetProperty("hooks").GetProperty("SessionStart")[0].GetProperty("matcher").GetString());
     }
 
+    [Theory]
+    [InlineData(HostKind.Tmux, false, 1)]
+    [InlineData(HostKind.None, false, 1)]   // no session host: the window is where the agent runs
+    [InlineData(HostKind.Tmux, true, 0)]    // a card shows the terminal itself
+    public async Task A_person_gets_a_window_unless_their_card_shows_the_terminal(HostKind host, bool card, int windows)
+    {
+        var sessions = new FakeSessionHost { Kind = host };
+        var request = ByHand(_home.Path) with { NoViewer = card };
+
+        var started = Assert.IsType<StartedLaunch>(await Launcher(sessions: sessions).Launch(request, Token));
+
+        Assert.Equal(windows, _viewer.Requests.Count);
+        Assert.Equal(windows == 0 ? ViewerOutcomeKind.Skipped : ViewerOutcomeKind.Opened, started.Viewer.Kind);
+    }
+
+    [Fact]
+    public async Task A_step_agent_whose_folder_is_gone_is_not_started()
+    {
+        var failed = Assert.IsType<FailedLaunch>(await Launcher().Launch(ByHand(Path.Combine(_home.Path, "gone")), Token));
+
+        Assert.Equal(SindriErrors.LaunchNoSession.Code, failed.Error.Code);
+        Assert.Empty(_host.Started);
+    }
+
     [Fact]
     public async Task A_person_never_waits_for_memory()
     {
-        var request = A.LaunchRequest().InDirectory(_home.Path).InWorktree(_home.Path).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "run_agent"))).Resuming(SessionId.From("5e55e55e-0000-4000-8000-000000000001")).Build() with { ByPerson = true };
+        var request = ByHand(_home.Path);
         var full = Launcher(static (_, _) => ValueTask.FromResult<Error?>(SindriErrors.LaunchSessionWait.With("no memory")));
 
         _ = Assert.IsType<StartedLaunch>(await full.Launch(request, Token));
     }
 
-    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Error?>>? memory = null)
+    private LaunchRequest ByHand(string folder) =>
+        A.LaunchRequest().InDirectory(_home.Path).InWorktree(folder).Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "run_agent"))).Resuming(SessionId.From("5e55e55e-0000-4000-8000-000000000001")).Build() with { ByPerson = true };
+
+    private Launcher Launcher(Func<LaunchId, CancellationToken, ValueTask<Error?>>? memory = null, FakeSessionHost? sessions = null)
     {
         var options = new LauncherOptions(_home.Path) { SindriHome = _home.Path };
-        return new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _host, new FakeTerminalViewer(), options, new FakeTimeProvider(KnownInstants.Epoch))
+        return new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => sessions ?? _host, _viewer, options, new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             MemoryWait = memory ?? (static (_, _) => ValueTask.FromResult<Error?>(null)),

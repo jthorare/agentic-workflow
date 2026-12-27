@@ -18,5 +18,6 @@ public sealed class PersonsStepWallTests
 
         Assert.Equal(byPerson, plan.Value.Limits.Wall is null);
         Assert.True(plan.Value.Limits.MemoryMaxBytes > 0);
+        Assert.Equal(InnerMode.Refuse, plan.Value.Policy.Mode);   // the step's rules stay: a tool they don't list is refused, not asked about
     }
 }

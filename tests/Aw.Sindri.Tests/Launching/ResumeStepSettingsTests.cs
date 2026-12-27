@@ -35,6 +35,20 @@ public sealed class ResumeStepSettingsTests
         Assert.NotNull(asked.Step?.Policy);
     }
 
+    [Theory]
+    [InlineData(false, "warp")]   // 'sindri open --resume': the recorded viewer is the person's
+    [InlineData(true, "none")]    // a card asks for no window
+    public async Task A_person_gets_the_viewer_their_request_asks_for(bool card, string viewer)
+    {
+        await StepRan();
+
+        Assert.True(await Resume(_resume, _step, noViewer: card));
+
+        Assert.Equal(card, _rig.Launcher.Requests[^1].NoViewer);
+        var started = Assert.Single(_rig.Recorded(EventTypes.LaunchStarted).Select(_rig.Payload<LaunchStarted>), s => s.Launch == _resume);
+        Assert.Equal(viewer, started.Viewer.Kind);
+    }
+
     [Fact]
     public async Task A_second_resume_goes_back_to_the_steps_own_launch()
     {
@@ -130,10 +144,10 @@ public sealed class ResumeStepSettingsTests
         await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
     }
 
-    private async Task<bool> Resume(LaunchId launch, LaunchId? from)
+    private async Task<bool> Resume(LaunchId launch, LaunchId? from, bool noViewer = false)
     {
         using var caller = _rig.Caller();
-        var asked = new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "default") { Resumes = from };
+        var asked = new ItemOpenRequested(launch, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "default") { Resumes = from, NoViewer = noViewer };
         await _rig.Append(EventTypes.ItemOpenRequested, asked, "item.open-requested:" + launch.Value, A.FirstItemId);
         return await _rig.Launch(Assert.Single(await _rig.Tick(), p => p.Request.Launch == launch));
     }
