@@ -76,7 +76,7 @@ public static class BoardAutoMoveReasons
         PullRequestOpen => $"Its pull request is open. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestMerged => $"Its pull request is merged. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
-        MainRed => "The checks are red, and the base branch fails the same ones, so no agent was woken.",
+        MainRed => "Main fails the same checks, so this waits for main.",
         MainRedGaveUp => "The checks are red and the base branch fails the same ones; nobody was told for this commit.",
         MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
