@@ -38,7 +38,12 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 
     public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken)
     {
-        _ = start;
+        // why: Sindri types to the Mate only after it has started
+        if (!start.Started())
+        {
+            return MateSend.Starting;
+        }
+
         return target.Rex is { } block
             ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
             : await tmux.SendReply(_session, line, cancellationToken, () => IsThere(target, cancellationToken)).ConfigureAwait(false) switch

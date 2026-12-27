@@ -1183,7 +1183,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
 | `SND-MATE-006` | The watch's `--after` is neither an older cursor nor the offered one (400; CLI exit 2) |
 | `SND-MATE-007` | The saved watch progress can't be read, saved or matched to the ledger; it is never reset (503; CLI exit 5) |
-| `SND-MATE-009` | The Mate has no chat: it isn't running, Sindri has not seen its session yet, its agent has no transcript to follow, or its terminal takes no input; nothing was typed (503) |
+| `SND-MATE-009` | The Mate has no chat: it isn't running, Sindri has not seen its session yet, its agent has no transcript to follow, its terminal takes no input, or it has not reported its start yet (open its terminal and see what it is waiting for); nothing was typed (503) |
 | `SND-MATE-010` | The message was written for the Mate's conversation before a restart or a cleared session; nothing was typed (409) |
 | `SND-MATE-011` | The Mate shows a list to pick from, so Enter would pick an option; nothing was typed (409; answer in its terminal) |
 | `SND-MATE-012` | The message id was used for another text, or it is older than every receipt Sindri keeps; nothing was typed (409; send with a new id) |
