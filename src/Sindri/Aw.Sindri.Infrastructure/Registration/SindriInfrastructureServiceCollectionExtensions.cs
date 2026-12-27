@@ -81,6 +81,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflow.Code;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -216,7 +217,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
-            .AddSingleton<IOsNotifier>(static _ => OperatingSystem.IsLinux() ? new NotifySendNotifier() : new OsascriptNotifier())   // engine P6 unit (c): the only OS notifiers (README X5, X50)
+            .AddSingleton<IOsNotifier>(static sp => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier(OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))

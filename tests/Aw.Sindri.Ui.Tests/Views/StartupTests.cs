@@ -112,6 +112,31 @@ public sealed class StartupTests : IDisposable
         }
     });
 
+    // A banner's click with the app closed: the launch carries the link itself.
+    [Theory]
+    [InlineData("item/ITM-01JC8")]
+    [InlineData("sindri://item/ITM-01JC8")]
+    public Task The_first_launch_follows_the_link_it_was_started_with(string argument) => OnUi(async () =>
+    {
+        var instance = new FakeSingleInstance(_channel);
+        Assert.True(await instance.TryClaim(Token));
+        _desktop.Args = [argument];
+        _ = Start(instance);
+        await Until(() => _desktop.MainWindow is { IsVisible: true } && _tray.Shown is not null);
+
+        try
+        {
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellWindow>(_desktop.MainWindow).DataContext);
+            await Until(() => shell.IsSheetOpen);
+            Assert.Equal("ITM-01JC8", shell.SheetSubject);
+        }
+        finally
+        {
+            Quit();
+            await instance.DisposeAsync();
+        }
+    });
+
     // The real start path: a palette Settings entry run through the app's shell must reach the Settings page's filter (#3362). Deleting the SindriApp line that joins them turns it red.
     private async Task RunTextSizeEntry(Func<ShellViewModel, SettingsViewModel, Task>? before = null)
     {
