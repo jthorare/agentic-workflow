@@ -22,6 +22,7 @@ internal sealed partial class AgentsPageViewModel
     {
         var was = IsActive;
         _shown = shown;
+        HoldTerminal(shown);
         Settle(was);
     }
 
@@ -32,6 +33,20 @@ internal sealed partial class AgentsPageViewModel
         var was = IsActive;
         _minimised = minimised;
         Settle(was);
+    }
+
+    // why: an open socket keeps its size on the agent's window, so a card that shows the same agent stays cut (issue 6908)
+    private void HoldTerminal(bool shown)
+    {
+        _left = !shown;
+        if (_left)
+        {
+            StopSession();
+        }
+        else if (_session is null)
+        {
+            Reconnect();
+        }
     }
 
     // Becoming active reads at once and starts the poll; leaving it stops the poll. A read already on its way when it stops is not wanted.
