@@ -11,13 +11,20 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 internal sealed class WordRoom : Control
 #pragma warning restore MA0182
 {
+    /// <summary>The word to make room for.</summary>
+    public static readonly StyledProperty<string> WordProperty = AvaloniaProperty.Register<WordRoom, string>(nameof(Word), "");
+
     static WordRoom()
     {
-        AffectsMeasure<WordRoom>(TextElement.FontSizeProperty, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
+        AffectsMeasure<WordRoom>(WordProperty, TextElement.FontSizeProperty, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
     }
 
     /// <summary>Gets or sets the word.</summary>
-    public string Word { get; set; } = "";
+    public string Word
+    {
+        get => GetValue(WordProperty);
+        set => SetValue(WordProperty, value);
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
