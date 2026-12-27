@@ -24,22 +24,16 @@ internal static partial class CardStartFailure
     private static readonly Dictionary<string, (string What, string First)> _withReason = new(StringComparer.Ordinal)
     {
         [SindriErrors.LaunchNoViewer.Code] = ("There is no terminal window to open the agent in", "Run Sindri where it can open one"),
-        [SindriErrors.LaunchNotApproved.Code] = ("This agent isn't approved to work on its own", "Approve it in your profile"),
-        [SindriErrors.LaunchFormUnsupported.Code] = ("The agent can't run with this step's model or permissions", "Change the step, or name another agent"),
+        [SindriErrors.LaunchFormUnsupported.Code] = ("The agent can't run with the chosen model or permissions", "Choose another model or agent"),
         [SindriErrors.LaunchSandboxUnavailable.Code] = ("The sandbox isn't available on this computer", "Run sindri doctor and repair what it says"),
-        [SindriErrors.LaunchUnconfinable.Code] = ("The agent can't be kept inside this step's permissions", "Change the step, or name another agent"),
+        [SindriErrors.LaunchUnconfinable.Code] = ("The agent can't be kept inside its permissions", "Choose another model or agent"),
         [SindriErrors.LaunchSelfCheckFailed.Code] = ("The sandbox's self-check failed", "Repair what it names (sindri doctor lists it)"),
         [SindriErrors.LaunchLoginUnavailable.Code] = ("The agent's sign-in for this work isn't ready", "Sign it in with sindri sandbox login"),
         [SindriErrors.LaunchGitHubTokenFailed.Code] = ("Sindri couldn't make a GitHub token for the agent", "Check the GitHub connection"),
-        [SindriErrors.LaunchLimitHit.Code] = ("A sandbox limit ended the agent", "Raise the limit or make the task smaller"),
-        [SindriErrors.LaunchPrepareFailed.Code] = ("The repository's packages couldn't be prepared", "Check the network and the repository's install step"),
         [SindriErrors.LaunchPrePushForeign.Code] = ("Sindri couldn't write its pre-push guard", "Check the repository's hooks folder"),
-        [SindriErrors.LaunchTrustUnavailable.Code] = ("The agent's trust file couldn't be updated", "Accept the trust prompt once by hand, or repair the file"),
         [SindriErrors.LaunchT3Unavailable.Code] = ("T3 Code can't be reached", "Start T3 Code"),
         [SindriErrors.LaunchT3NoProject.Code] = ("The repository isn't a T3 Code project", "Add it in T3 Code"),
         [SindriErrors.LaunchT3NoProvider.Code] = ("T3 Code can't run that agent", "Name another agent"),
-        [SindriErrors.LaunchNoUsableAgent.Code] = ("No agent may run this step", "Allow one in launcher.json"),
-        [SindriErrors.LaunchFactFileTracked.Code] = ("A step's file would overwrite a tracked file", "Rename or untrack that file"),
     };
 
     /// <summary><paramref name="seat"/>, with the reason where the launch of the card that was asked for last failed.</summary>
@@ -65,7 +59,8 @@ internal static partial class CardStartFailure
             .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
             .FirstOrDefault();
 
-        return last is not null && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) } } : seat;
+        // why: a workflow step's launch is not the card's start: it only clears an older reason
+        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) } } : seat;
     }
 
     // why: 'First' is what to do before a press helps: null when pressing again is enough, a whole sentence when it ends with a full stop
@@ -119,13 +114,17 @@ internal static partial class CardStartFailure
     // the launch's own words on one line, without what the redaction hides or an environment's values
     private static string Reason(string? message, ITextScrubber scrubber)
     {
-        var line = (message ?? string.Empty).Split('\n', 2)[0].Trim();
+        // why: the message's own "(... fix: ...)" tail names commands, and the card already says what to do
+        var line = FixTail.Replace((message ?? string.Empty).Split('\n', 2)[0].Trim(), string.Empty);
         var safe = Assignment.Replace(scrubber.Scrub(line), "${name}=...").TrimEnd('.', ' ');
         return safe.Length <= ReasonMax ? safe : safe[..(char.IsHighSurrogate(safe[ReasonMax - 1]) ? ReasonMax - 1 : ReasonMax)] + "...";
     }
 
     [GeneratedRegex(@"\b(?<name>[A-Z][A-Z0-9_]{2,})=(?:""[^""]*""|'[^']*'|\S+)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Assignment { get; }
+
+    [GeneratedRegex(@"\s*\((?:[^()]|\([^()]*\))*\bfix:(?:[^()]|\([^()]*\))*\)[. ]*$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FixTail { get; }
 
     // one code, several causes: the launch's message tells them apart
     private static (string What, string? First) Slow(string message, string code, string reason)

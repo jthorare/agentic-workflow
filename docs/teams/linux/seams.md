@@ -252,7 +252,7 @@ Promises:
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
 | `refusal` | `{code, detail, fix}` when `route` is `none` |
-| `lastFailure` | `{code, detail, fix, session}` or null; `session` is the failed launch's. Why the card's last start or resume failed, while nothing runs and `route` is `wake`. A press is not refused. It goes with the next start that works |
+| `lastFailure` | `{code, detail, fix, session}` or null; `session` (optional) is the failed launch's: an app ties the failure to the start it waits for by it, and without it (an older server) waits for a later seat read. Why the card's last start or resume failed, while nothing runs and `route` is `wake`. A press is not refused. It goes with the next start that works |
 | `provider` | `claude-code`, `codex`, `cursor`, `antigravity` or null |
 | `model` | the model, from L24 on; null when nobody sits there or Sindri does not know |
 | `effort` | how hard the model thinks, from L24 on; null when nobody sits there or the model has no such choice |

@@ -47,6 +47,9 @@ public sealed partial class CardReplyServiceTests
     [InlineData("SND-TEST-001", "the helper is gone.\nsecond line", "The agent didn't start (SND-TEST-001): the helper is gone.", "Repair that, then press Start.")]
     [InlineData("SND-TEST-001", "GH_TOKEN=abc123 was refused", "The agent didn't start (SND-TEST-001): GH_TOKEN=... was refused.", "Repair that, then press Start.")]
     [InlineData("SND-TEST-001", "", "The agent didn't start (SND-TEST-001).", "Press Start to try again.")]
+    [InlineData("SND-LAUNCH-025", "T3 Code didn't answer (fix: open T3 Code)", "T3 Code can't be reached: T3 Code didn't answer.", "Start T3 Code, then press Start.")]
+    [InlineData("SND-TEST-001", "no helper (looked in (a); fix: add it).", "The agent didn't start (SND-TEST-001): no helper.", "Repair that, then press Start.")]
+    [InlineData("SND-LAUNCH-013", "agy can't take the model", "The agent can't run with the chosen model or permissions: agy can't take the model.", "Choose another model or agent, then press Start.")]
     public async Task Each_cause_of_a_failed_start_has_its_own_sentence(string code, string message, string detail, string fix)
     {
         var w = await World.Start(_home.Path);
@@ -90,6 +93,22 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(failed);
         first.Views.Runs.Add(FinishedRun());
         first.Views.Launches.Add(Running(asked) with { Id = _other, RequestedAt = failed.RequestedAt.AddMinutes(1), Step = new LaunchStep { Run = "nightly@3:1" } });
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Null(seat.LastFailure);
+    }
+
+    [Fact]
+    public async Task A_workflow_steps_failed_launch_is_not_the_cards_failed_start()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, asked) = await OneStart(w);
+        var own = TimedOut(asked);
+        first.Views.Launches.Add(own);
+        first.Views.Runs.Add(FinishedRun());
+        first.Views.Launches.Add(own with { Id = _other, RequestedAt = own.RequestedAt.AddMinutes(1), Step = new LaunchStep { Run = "nightly@3:1" } });
 
         var seat = (await first.Seat()).Value;
 
