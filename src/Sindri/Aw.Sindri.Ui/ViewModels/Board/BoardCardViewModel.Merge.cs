@@ -11,7 +11,10 @@ internal sealed partial class BoardCardViewModel
     /// <summary>What the card asks about before it merges; null when it asks nothing.</summary>
     internal CardMergeView? AskedMerge { get; private set; }
 
-    public bool ShowMergeButton => HasPr && !IsPrOnly && !IsDoneColumn && AskedMerge is null;
+    // the pull request a confirmed press merged: the board's stored record may still call it open until the next read from GitHub
+    private string? _mergedPull;
+
+    public bool ShowMergeButton => HasPr && !IsPrOnly && !IsDoneColumn && AskedMerge is null && !string.Equals(_pr?.Pr, _mergedPull, StringComparison.OrdinalIgnoreCase);
 
     public bool IsAskingMerge => AskedMerge is not null;
 
@@ -46,6 +49,13 @@ internal sealed partial class BoardCardViewModel
     {
         AskMerge(asked: null);
         QuickActionStatusText = said;
+    }
+
+    /// <summary>The server answered that it merged.</summary>
+    internal void Merged(string pull)
+    {
+        _mergedPull = pull;
+        EndMerge(Labels.BoardMerged(pull));
     }
 
     // why: the card carries no head or base, so any change of its pull request drops the question; the server checks all three again

@@ -32,10 +32,13 @@ internal sealed partial class BoardHubViewModel
 
         var body = new CardMergeBody(card.Id, asked.Head, Guid.NewGuid().ToString("D"), asked.Pull, asked.Base);
         var merged = await _api.MergeBoardCard(url, body, cancellationToken).ConfigureAwait(true);
-        card.EndMerge(merged.IsError ? merged.Error.Message : Labels.BoardMerged(merged.Value.Pull));
-        if (!merged.IsError)
+        if (merged.IsError)
         {
-            await Refresh(url, cancellationToken).ConfigureAwait(true);
+            card.EndMerge(merged.Error.Message);
+            return;
         }
+
+        card.Merged(merged.Value.Pull);
+        await Refresh(url, cancellationToken).ConfigureAwait(true);
     }
 }
