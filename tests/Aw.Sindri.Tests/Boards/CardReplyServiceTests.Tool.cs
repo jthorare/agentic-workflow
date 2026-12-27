@@ -125,4 +125,21 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal(waits, claimed);
     }
+
+    [Fact]
+    public async Task A_scan_from_before_the_agent_ended_does_not_show_that_it_is_gone()
+    {
+        var (w, first, asked) = await Running();
+        var launcher = new FakeLauncher();
+        var seat = await StepSeat(w, first, launcher);
+        first.Snapshot.Publish(new SessionSnapshot([], [], [], w.Slice.Clock.GetUtcNow()));
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(10));
+        first.Views.Launches.Clear();
+        first.Views.Launches.Add(Ended(SessionEndReason.Idle) with { Id = asked.Launch, Item = asked.Item, Ended = new LaunchEnd(SessionEndReason.Idle, ExitCode: 0, w.Slice.Clock.GetUtcNow()) });
+
+        var claimed = await seat.Claim();
+
+        Assert.Equal(CardWaits.Unknown, claimed);
+        Assert.Empty(launcher.Stops);
+    }
 }
