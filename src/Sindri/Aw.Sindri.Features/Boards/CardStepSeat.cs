@@ -31,9 +31,25 @@ internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate g
             return Results.Success<string?>(value: null);
         }
 
-        return held
+        var claimed = held
             ? await Held((card, step, run), cancellationToken).ConfigureAwait(false)
             : await gate.Owner(card, ct => Held((card, step, run), ct), cancellationToken).ConfigureAwait(false);
+        return claimed.IsError ? claimed : Told((run, step), claimed.Value);
+    }
+
+    // why: the card says why its step waits (issue 6886); a hands-off card says that itself
+    private Result<string?> Told((WorkflowRunId Run, LaunchId Step) asked, string? waits)
+    {
+        if (waits is null || string.Equals(waits, CardWaits.HandsOff, StringComparison.Ordinal))
+        {
+            holder.Passed(asked.Step);
+        }
+        else
+        {
+            holder.Waits(asked, waits);
+        }
+
+        return Results.Success(waits);
     }
 
     public void Release(LaunchId step) => holder.Release(step);

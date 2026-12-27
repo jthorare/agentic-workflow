@@ -407,7 +407,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   then `$TERMINAL` when on `PATH`, then `x-terminal-emulator` when on `PATH`, resolved through its symlink chain (`readlink -f`; a Warp named by `$TERM_PROGRAM` (`WarpTerminal`, `warp`, `warp-terminal`), `$TERMINAL` or that target keeps the `warp` kind). `aw-meta-launch --init-launcher` follows the same order; then Warp when present, because nothing else resolved; the first row of `terminals.json` on the login PATH; else `print`. The default terminal comes first (owner, 2026-11-30). A `$TERMINAL` or
   `x-terminal-emulator` that `terminals.json` knows uses that row's argv, otherwise the generic `<bin> -T {title} -e {cmd...}`.
 - **MCP at launch** (the entry's `mcp` form): `claude-config-file` writes `<home>/launch/mcp-<launchId>.json` (0600, no token, deleted with the launch and
-  swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `none` adds nothing. Both name
+  swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `agy-plugin` is in [Antigravity and MCP at launch](sindri-agent-mcp.md); `none` adds nothing. Both name
   `http://127.0.0.1:<port>/sindri/mcp` and the `X-Sindri-Repo` header only. The Step run header and the `sindri-step` server are a later phase (BA-1 of the
   blocks-over-MCP spec).
 - **The item's launch block** (`GET /sindri/items/{id}` `launch`, UI spec E-2) is computed at read from projections (`LaunchOptions.For`): modes (open,
@@ -415,6 +415,8 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   would block an open now.
 - **Doctor** prints `launcher` (viewer and config problems), `launcher:agents` (each entry's resolved bin, the Steps that would park) and
   `launcher:adoption` (opens of the last 30 days by viewer and agent).
+  When tmux can't run an agent, it also prints `launcher:tmux`. The words come from `TmuxProblem`, which a failed start, the card and the New agent form use too:
+  tmux is missing, too old, does not run, or did not answer in time.
 - **The old `profile approve` preview** (gone with the approval step, #2258) showed, for each added or changed `agents.<id>.stepArgvHash`, the entry on this box that has the hash, or "no entry on this box
   has the hash" (L-16).
 

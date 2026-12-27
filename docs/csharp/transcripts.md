@@ -25,6 +25,9 @@ chat that asks every second. It knows Claude Code and Codex. Any other session, 
 - `after` null gives the newest messages. `Earlier` says that older ones are left out. `More` says that newer ones follow.
 - The adapter `FileSessionMessages` keeps the last session's file and reads only the added bytes. It holds 4 to 16 MB of
   the file's end. A position from before that part gives the newest messages with `Earlier` true.
+- `ReadBefore(agentSession, before, most)` gives the newest messages before a place. It reads backwards from the place, at
+  most 4 MB for one call. `Before` on the answer is the place to ask from next. Null means that the place is not the start
+  of a whole line, or that no transcript can be read.
 - The whole session id must match the file name. A part of an id finds nothing.
 
 A message typed while Claude Code works is an `attachment` line of type `queued_command`, not a `user` line. The reader

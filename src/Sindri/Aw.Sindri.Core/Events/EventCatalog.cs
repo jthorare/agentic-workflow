@@ -193,6 +193,7 @@ public static class EventCatalog
         new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardArchived, Public: true, typeof(BoardEventPublic), "board.archived:<board>:<archived>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingSaved, Public: true, typeof(BoardEventPublic), "board.binding.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardColumnRuleSaved, Public: true, typeof(BoardEventPublic), "board.column.rule.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.TriageReopened, Public: false, PublicPayload: null, "triage.reopened:<command id>"),
         new(EventTypes.BoardBindingStateSet, Public: true, typeof(BoardEventPublic), "board.binding.state:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingDispatched, Public: false, PublicPayload: null, "board.binding.dispatch:<binding>:r<revision>:<card>:v<version>:<event>:<column>"),

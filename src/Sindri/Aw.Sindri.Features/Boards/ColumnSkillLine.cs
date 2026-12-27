@@ -51,7 +51,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
     private static partial Regex Argument { get; }
 
     [GeneratedRegex("""^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,99})?\z""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Name { get; }
+    internal static partial Regex Name { get; }
 
     private static string Named(ColumnSkill skill) => skill.Input switch
     {
