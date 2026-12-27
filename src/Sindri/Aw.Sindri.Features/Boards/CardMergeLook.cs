@@ -247,7 +247,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
         PullChecksState.None => NotReady("This pull request has no checks"),
         _ when !string.Equals(view.Checks.Sha, view.HeadSha, StringComparison.OrdinalIgnoreCase) => NotReady("Its checks have not run on this head yet"),
         PullChecksState.Passing => null,
-        PullChecksState.Failing => NotReady("A check failed"),
+        PullChecksState.Failing => NotReady(view.Checks.Failing is [{ Length: > 0 } name, ..] ? $"The check '{name}' did not finish as a pass" : "A check failed"),
         PullChecksState.Pending => NotReady("Its checks are still running"),
         _ => NotReady("GitHub reports no state for its checks"),
     };
