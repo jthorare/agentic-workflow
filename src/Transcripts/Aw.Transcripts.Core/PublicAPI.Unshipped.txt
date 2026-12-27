@@ -266,3 +266,6 @@ static Aw.Transcripts.Core.Messages.SessionMessages.operator !=(Aw.Transcripts.C
 static Aw.Transcripts.Core.Messages.SessionMessages.operator ==(Aw.Transcripts.Core.Messages.SessionMessages? left, Aw.Transcripts.Core.Messages.SessionMessages? right) -> bool
 Aw.Transcripts.Core.Ports.ISessionMessages
 Aw.Transcripts.Core.Ports.ISessionMessages.Read(string! agentSession, long? after, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>
+Aw.Transcripts.Core.Messages.SessionMessages.Before.get -> long?
+Aw.Transcripts.Core.Messages.SessionMessages.Before.init -> void
+Aw.Transcripts.Core.Ports.ISessionMessages.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>
