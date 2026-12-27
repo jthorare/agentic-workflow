@@ -188,6 +188,18 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: LIVE AGENTS lists a card for its seat too, and a board read that changed nothing redraws nothing
+    private void ListAgentsAgain() => RebuildSidebarAgents([.. Columns.SelectMany(static c => c.Cards)]);
+
+    private void Unseat(BoardCardViewModel leaving)
+    {
+        if (leaving.SeatSession is not null)
+        {
+            leaving.SeatSession = null;
+            ListAgentsAgain();
+        }
+    }
+
     private void RebuildSidebarAgents(IReadOnlyList<BoardCardViewModel> cards)
     {
         var entries = new List<BoardAgentEntry>();

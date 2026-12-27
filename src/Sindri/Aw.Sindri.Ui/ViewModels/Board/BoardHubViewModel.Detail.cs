@@ -172,7 +172,7 @@ internal sealed partial class BoardHubViewModel
         if (SelectedCard is { } leaving)
         {
             _ = SaveDetails(leaving, CancellationToken.None);
-            leaving.SeatSession = null;
+            Unseat(leaving);
         }
 
         SelectedCard?.IsSelected = false;
