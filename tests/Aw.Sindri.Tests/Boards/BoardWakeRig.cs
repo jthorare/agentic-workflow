@@ -65,14 +65,14 @@ internal sealed class BoardWakeRig : IDisposable
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
         var store = new BoardBindings(views, slice.Store, slice.Held, slice.Events, new BoardCardsHarness.Folding(Cards.H, lag: 0), Cards.Workflows, slice.Clock);
-        _base ??= new BoardBaseChecks(Forge);
+        _base ??= new BoardBaseChecks(Forge, slice.Clock);
         return new BoardCardWaker(
             Cards.Gate,
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
             new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes),
-            new BoardMainRed(_base, store));
+            new BoardMainRed(_base, store, Cards.Runs, slice.Clock));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>

@@ -57,6 +57,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The base branch no longer fails the same checks, so the card's agent was told (issue 6950).</summary>
     public const string MainRedOver = "main-red-over";
 
+    /// <summary>The base branch still failed the same checks when the run stopped asking, so nobody was told for the commit (issue 6950).</summary>
+    public const string MainRedGaveUp = "main-red-gave-up";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
@@ -74,6 +77,7 @@ public static class BoardAutoMoveReasons
         PullRequestMerged => $"Its pull request is merged. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
         MainRed => "The checks are red, and the base branch fails the same ones, so no agent was woken.",
+        MainRedGaveUp => "The checks are red and the base branch fails the same ones; nobody was told for this commit.",
         MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,

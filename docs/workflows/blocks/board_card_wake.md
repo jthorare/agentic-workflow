@@ -43,7 +43,7 @@ The line goes to the run's own agent while it is live. Only when no run's agent 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.
 
 - A run of the card is at a `review` or `root-cause` step. That agent only reads the code, so the step does not tell it to push.
-- The checks are red, and every failed one also fails on the base branch's tip. The card says so in one line. A base check that is unknown, still running or cancelled doesn't count. When the base passes it, the agent gets the line, also though the head's checks did not run again.
+- The checks are red, and every failed one also fails on the base branch's tip. The card says so in one line. A first look that finds the base check unknown, still running or cancelled wakes. A card that waits already goes on waiting then. When the base passes it, the agent gets the line, also though the head's checks did not run again. A rerun on the same base commit is seen within five minutes. After 12 hours the card says that nobody was told for this commit.
 - A conflict while a run of the card is at a `pr_wait` step. That wait doesn't end on a conflict.
 - A run of the card is between two agents, or it waits for your answer and no agent runs. The line is kept.
 - The card's agent is not proven gone, or another session works on the card's item. The line is kept.
