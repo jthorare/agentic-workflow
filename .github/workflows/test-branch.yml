@@ -82,6 +82,10 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        run: git config --global maintenance.auto false
       - name: Install zsh for the ssh link script tests
         if: contains(matrix.projects, 'RemoteLink')
         run: command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
