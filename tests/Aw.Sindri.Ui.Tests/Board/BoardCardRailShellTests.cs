@@ -78,6 +78,26 @@ public sealed class BoardCardRailShellTests : FrameHost
     });
 
     [Theory]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Enter)]
+    public Task The_terminal_does_not_get_the_keys_back_when_the_add_field_closes(PhysicalKey key) => OnRail(Running, open: true, async (window, shell) =>
+    {
+        await Until(window, () => shell.Board.DetailTerminal.State == ViewModels.Agents.TerminalState.Attached);
+        _ = Panel(window).ChatTerminal.Focus(NavigationMethod.Tab);
+        Settle(window);
+        Click(window, window.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("board-add-card") && b.IsEffectivelyVisible));
+        Settle(window);
+        Type(window, PhysicalKey.C, "c");
+
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        await Until(window, () => shell.Board.Columns.All(static c => !c.IsAddingCard));
+        Type(window, PhysicalKey.B, "b");
+
+        Assert.False(Panel(window).ChatTerminal.IsKeyboardFocusWithin);
+        Assert.DoesNotContain(_connector.Sent, static m => m.Contains("\"b\"", StringComparison.Ordinal));
+    });
+
+    [Theory]
     [InlineData(Way.Rail)]
     [InlineData(Way.RailByKey)]
     [InlineData(Way.ColumnClosed)]
