@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace Aw.Sindri.Infrastructure.Notifications;
 
 /// <summary>
@@ -6,22 +8,34 @@ namespace Aw.Sindri.Infrastructure.Notifications;
 /// opens Script Editor, not the app, so none is posted: without terminal-notifier or a deep link, elsewhere, or when it doesn't
 /// finish within 5 s, nothing is shown. The notifications file is the record, and a notice is never failed for want of a banner.
 /// </summary>
-internal sealed class OsascriptNotifier : IOsNotifier
+/// <param name="isMacOs">Whether this box is a Mac.</param>
+/// <param name="onPath">Finds a program on PATH.</param>
+/// <param name="uiBinary">The full path of the app's binary.</param>
+/// <param name="refusals">Where a run that found notifications off is recorded.</param>
+/// <param name="log">Where that is said, once.</param>
+internal sealed partial class OsascriptNotifier(bool isMacOs, Func<string, string?> onPath, string uiBinary, BannerRefusals refusals, ILogger<OsascriptNotifier> log) : IOsNotifier
 {
     public async ValueTask Show(string title, string text, string? deepLink, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsMacOS())
+        if (!isMacOs)
         {
             return;
         }
 
-        var notifier = NotifierCommand.OnPath("terminal-notifier");
+        var notifier = onPath("terminal-notifier");
         if (notifier is null || deepLink is null || !NotifierCommand.Shows(deepLink, notifier))
         {
             return;
         }
 
-        var command = NotifierCommand.For(title, text, deepLink, notifier, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory));
-        await BannerProcesses.Run(command, cancellationToken).ConfigureAwait(false);
+        var command = NotifierCommand.For(title, text, deepLink, notifier, uiBinary);
+        var ended = await BannerProcesses.Run(command, BannerProcesses.Budget, cancellationToken).ConfigureAwait(false);
+        if (refusals.Record(ended?.ExitCode))
+        {
+            LogTurnedOff();
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No banner was shown: macOS notifications are off for terminal-notifier. Turn them on in System Settings > Notifications.")]
+    private partial void LogTurnedOff();
 }

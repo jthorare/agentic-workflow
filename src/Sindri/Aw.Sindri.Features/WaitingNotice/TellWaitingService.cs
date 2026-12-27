@@ -28,7 +28,14 @@ internal sealed class TellWaitingService(
             return waits.Error;
         }
 
-        var claimed = await Claim(waits.Value, cancellationToken).ConfigureAwait(false);
+        // why: the questions are told when the asking agents can't be read; the read's error is still the answer
+        var told = await Tell(waits.Value.Waits, now, cancellationToken).ConfigureAwait(false);
+        return waits.Value.Unread is { } unread ? unread : told;
+    }
+
+    private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var claimed = await Claim(waits, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
         {
             return claimed.Error;
@@ -49,7 +56,7 @@ internal sealed class TellWaitingService(
         return new TellWaitingResponse(untold.Count);
     }
 
-    private async ValueTask<Result<IReadOnlyList<Wait>>> Waits(DateTimeOffset now, CancellationToken cancellationToken)
+    private async ValueTask<Result<(IReadOnlyList<Wait> Waits, Error? Unread)>> Waits(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var records = await views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
@@ -68,11 +75,11 @@ internal sealed class TellWaitingService(
         var cards = await asking.Due(now, cancellationToken).ConfigureAwait(false);
         if (cards.IsError)
         {
-            return cards.Error;
+            return (waits, cards.Error);
         }
 
         waits.AddRange(cards.Value.Select(static a => new Wait(WaitingRule.Mark(a.Card.Card, a.Since), a.Card.Card.Value, a.Card, Row: null)));
-        return waits;
+        return (waits, Unread: null);
     }
 
     // the waits that weren't told before, marked as told now. why: a card that was told while it already waited for one thing is not told again for a second

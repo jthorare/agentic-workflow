@@ -27,6 +27,14 @@ public sealed class BannerDoctorChecksTests
     }
 
     [Fact]
+    public async Task A_Mac_that_has_notifications_off_for_terminal_notifier_warns_and_says_where_to_turn_them_on()
+    {
+        var check = Assert.Single(await new BannerDoctorChecks(isMacOs: true, static () => "/opt/homebrew/bin/terminal-notifier", isLinux: false, static () => null, static () => true).Run(Token));
+
+        Assert.Equal(new DoctorCheck("setup:banners", CheckState.Warn, "macOS notifications are off for terminal-notifier.", "Turn them on in System Settings > Notifications."), check);
+    }
+
+    [Fact]
     public async Task Other_systems_get_no_line() =>
         Assert.Empty(await new BannerDoctorChecks(isMacOs: false, static () => null, isLinux: false, static () => null).Run(Token));
 

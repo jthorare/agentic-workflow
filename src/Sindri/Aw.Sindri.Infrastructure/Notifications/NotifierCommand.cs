@@ -41,7 +41,7 @@ internal static partial class NotifierCommand
     /// <param name="uiBinary">The full path of the app's binary.</param>
     /// <returns>The command.</returns>
     internal static BannerProcess For(string title, string text, string deepLink, string terminalNotifier, string uiBinary) =>
-        new(terminalNotifier, ["-title", title, "-message", text, "-execute", Quote(uiBinary) + " " + deepLink]);
+        new(terminalNotifier, ["-title", Value(title), "-message", Value(text), "-execute", Quote(uiBinary) + " " + deepLink]);
 
     /// <summary>The command for a Linux banner that waits for its click ('--action' implies '--wait') and then prints <see cref="Clicked"/>.</summary>
     /// <param name="title">The title.</param>
@@ -75,6 +75,9 @@ internal static partial class NotifierCommand
     internal static string? OnPath(string name) =>
         (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(directory => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
+
+    // why: terminal-notifier reads each value as a property list or as its next option, and takes a leading backslash off
+    private static string Value(string value) => value is ['[' or '(' or '{' or '"' or '<' or '-' or '\\', ..] ? "\\" + value : value;
 
     private static string Plain(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal)
         .Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);

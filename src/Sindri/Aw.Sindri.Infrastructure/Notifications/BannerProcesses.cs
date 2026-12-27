@@ -10,15 +10,17 @@ internal static class BannerProcesses
     /// <summary>How long a program that only shows a banner, or prints its help, may take.</summary>
     internal static readonly TimeSpan Budget = TimeSpan.FromSeconds(5);
 
-    internal static async ValueTask Run(NotifierCommand.BannerProcess command, CancellationToken cancellationToken) =>
-        _ = await Read(command, Budget, cancellationToken).ConfigureAwait(false);
+    /// <summary>What a program that ran to its end printed and how it ended.</summary>
+    /// <param name="Output">Its standard output.</param>
+    /// <param name="ExitCode">Its exit code.</param>
+    internal sealed record Ended(string Output, int ExitCode);
 
-    /// <summary>Runs the program to its end and returns what it printed. It is killed when the budget passes or the caller cancels.</summary>
+    /// <summary>Runs the program to its end and returns what it printed and its exit code. It is killed when the budget passes or the caller cancels.</summary>
     /// <param name="command">The command.</param>
     /// <param name="budget">The longest it may run; <see cref="Timeout.InfiniteTimeSpan"/> for no limit.</param>
     /// <param name="cancellationToken">Kills the program before the cancel returns.</param>
-    /// <returns>Its standard output; null when it didn't start or ran past the budget.</returns>
-    internal static async ValueTask<string?> Read(NotifierCommand.BannerProcess command, TimeSpan budget, CancellationToken cancellationToken)
+    /// <returns>How it ended; null when it didn't start or ran past the budget.</returns>
+    internal static async ValueTask<Ended?> Run(NotifierCommand.BannerProcess command, TimeSpan budget, CancellationToken cancellationToken)
     {
         var start = ChildEnvironment.Start(command.File, command.Arguments);
         start.RedirectStandardOutput = true;
@@ -48,7 +50,7 @@ internal static class BannerProcesses
         }
     }
 
-    private static async Task<string?> Output(Process banner, TimeSpan budget, CancellationToken cancellationToken)
+    private static async Task<Ended?> Output(Process banner, TimeSpan budget, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(budget);
@@ -59,7 +61,7 @@ internal static class BannerProcesses
             var error = banner.StandardError.ReadToEndAsync(deadline.Token);
             await banner.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
             _ = await error.ConfigureAwait(false);
-            return await output.ConfigureAwait(false);
+            return new(await output.ConfigureAwait(false), banner.ExitCode);
         }
         catch (OperationCanceledException)
         {

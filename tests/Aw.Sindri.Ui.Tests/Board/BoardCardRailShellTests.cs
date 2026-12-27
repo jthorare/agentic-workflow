@@ -297,6 +297,26 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.Null(shell.Board.SelectedCard);
     });
 
+    [Fact]
+    public Task A_card_link_whose_read_failed_is_let_go_when_the_person_opens_another_page() => OnRail(Card, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+        Server.BoardsError = new Error("SND-API-001", ErrorKind.Unavailable, "not running");
+        Follow(shell, "card/brd_1/crd_1");
+        await shell.Board.CatchUp;
+        Settle(window);
+
+        shell.GoTo(PageId.Home);
+        Server.BoardsError = null;
+        _ = shell.OpenBoard();
+        await shell.Board.CatchUp;
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+        Settle(window);
+
+        Assert.Null(shell.Board.SelectedCard);
+    });
+
     // the app was closed: the link is followed before Sindri has answered anything
     [Fact]
     public Task A_card_link_followed_before_the_first_read_opens_the_card_when_it_arrives() => OnUi(async () =>

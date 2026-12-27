@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
@@ -18,7 +17,6 @@ using Aw.Sindri.Features.WaitingNotice;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Notifications;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.WaitingNotice;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
@@ -35,7 +33,8 @@ public sealed class TellWaitingServiceTests
     private readonly InMemoryDeskNotices _banners = new();
     private readonly InMemoryWaitingMarks _marks = new();
     private readonly InMemorySessionSnapshot _sessions = new();
-    private readonly List<(string Session, DateTimeOffset Since)> _asking = [];
+    private readonly List<(string Session, DateTimeOffset Since, LaunchId? Launch)> _asking = [];
+    private IAskingCards? _unreadable;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -171,7 +170,7 @@ public sealed class TellWaitingServiceTests
         Advance(30);
         var answered = await Look();
 
-        _asking.Add(("ses_1", _views.Slice.Clock.GetUtcNow()));
+        _asking.Add(("ses_1", _views.Slice.Clock.GetUtcNow(), null));
         Advance(20);
         var again = await Look();
 
@@ -226,6 +225,83 @@ public sealed class TellWaitingServiceTests
         Assert.Equal(("2 things wait for you on the board Atlas.", "home/needs-you"), (banner.Text, banner.DeepLink));
     }
 
+    // a Start links its launch on the card and nothing puts it in the session links view
+    [Fact]
+    public async Task An_agent_that_a_Start_began_on_a_card_is_told()
+    {
+        var launch = LaunchId.From("LCH-" + new string('1', 32));
+        var item = ItemId.From("ITM-" + new string('3', 32));
+        var agent = AgentId.From("claude-code");
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardCardLinked, new BoardCardLinked(BoardCardId.From("crd-1"), BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch), From: null));
+        await _views.Fold(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, item, LaunchMode.Open, agent, "click"));
+        await _views.Fold(EventTypes.LaunchStarted, new LaunchStarted(launch, item, LaunchMode.Open, agent, SessionId.From("conversation"), "tab",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:" + new string('a', 64)));
+        _asking.Add(("conversation", _views.Slice.Clock.GetUtcNow(), launch));
+        Advance(20);
+
+        _ = await Look();
+
+        Assert.Equal("card/brd-1/crd-1", Assert.Single(_banners.Sent).DeepLink);
+    }
+
+    [Theory]
+    [InlineData(10)]   // the second asks before the card was told
+    [InlineData(25)]   // and after it
+    public async Task A_card_with_two_asking_agents_is_told_once_also_when_the_older_is_answered(int second)
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Asks("ses_1", "crd-1");
+        Advance(second);
+        _ = await Look();
+        await Asks("ses_2", "crd-1");
+        Advance(30 - second);
+        _ = await Look();
+        _asking.RemoveAt(0);
+        Advance(60);
+        _ = await Look();
+
+        _ = Assert.Single(_banners.Sent);
+    }
+
+    [Fact]
+    public async Task A_failed_read_of_the_asking_agents_still_tells_the_questions()
+    {
+        _unreadable = new FailingAskingCards();
+        await Ask(1);
+        Advance(20);
+
+        var failed = await Assert.ThrowsAnyAsync<Xunit.Sdk.XunitException>(() => Look());
+
+        Assert.Contains("SND-TEST", failed.Message, StringComparison.Ordinal);   // the read's error is still reported
+        _ = Assert.Single(_banners.Sent);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_question_on_a_card_that_is_gone_is_told_without_it(bool archivedBoard)
+    {
+        await Ask(1);
+        await OnBoard(Run(1), "Atlas");
+        await (archivedBoard
+            ? _views.Fold(EventTypes.BoardArchived, new BoardArchived(BoardId.From("brd-1")))
+            : _views.Fold(EventTypes.BoardCardRemoved, new BoardCardRemoved(BoardCardId.From("crd-1"))));
+        Advance(20);
+
+        _ = await Look();
+
+        var banner = Assert.Single(_banners.Sent);
+        Assert.Equal("Something waits for you.", banner.Text);
+        Assert.DoesNotContain("card/", banner.DeepLink, StringComparison.Ordinal);
+    }
+
+    private sealed class FailingAskingCards : IAskingCards
+    {
+        public ValueTask<Result<IReadOnlyList<AskingCard>>> Due(DateTimeOffset now, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<IReadOnlyList<AskingCard>>>(new Error("SND-TEST", ErrorKind.Unavailable, "no read"));
+    }
+
     private async Task Card(string card, string title)
     {
         var board = BoardId.From("brd-1");
@@ -240,7 +316,7 @@ public sealed class TellWaitingServiceTests
     private async Task Asks(string session, string card)
     {
         await _views.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From(session), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From(card)));
-        _asking.Add((session, _views.Slice.Clock.GetUtcNow()));
+        _asking.Add((session, _views.Slice.Clock.GetUtcNow(), null));
     }
 
     private static WorkflowRunId Run(int n) => WorkflowRunId.From(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"nightly@3:{n}"));
@@ -258,10 +334,9 @@ public sealed class TellWaitingServiceTests
         _ = await slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), live.Source), Token);
         var now = slice.Clock.GetUtcNow();
         _sessions.Publish(new SessionSnapshot(
-            [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since))], [], [], now));
-        var composer = new OpenPrBoardComposer(_views.Views, new BoardPullReads(new FakeReviewFacts(), new FakeOpenPrIndex()), new NoSummaries(), slice.Profiles, slice.Clock, new BoardLiveSources(new FakeFleetStates(), _sessions));
+            [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since) { LaunchId = a.Launch })], [], [], now));
         var banner = new WaitingBanner(_banners, slice.Profiles, new PassThroughScrubber());
-        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), new BoardAskingCards(_views.Views, composer, _sessions), marks ?? _marks, [banner], slice.Clock);
+        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), _unreadable ?? new BoardAskingCards(_views.Views, _sessions), marks ?? _marks, [banner], slice.Clock);
         var told = await service.Handle(new TellWaitingRequest(), Token);
         Assert.True(told.IsSuccess, told.IsError ? told.Error.ToString() : null);
         return told.Value.Told;
@@ -281,15 +356,6 @@ public sealed class TellWaitingServiceTests
             _ = (await rows.Put(ViewNames.BoardCards, card.Value, new BoardCardRow(card, board, "Todo", "A card", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, at), Token)).Value;
             return await rows.Put(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(card, 1), new BoardCardHistoryRow(card, board, 1, at, "human", BoardCardChange.Linked, target), Token);
         })], at, Token)).Value;
-    }
-
-    private sealed class NoSummaries : IReviewSummaries
-    {
-        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
-
-        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
-
-        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
     }
 
     private const string SeedType = "test.seed";

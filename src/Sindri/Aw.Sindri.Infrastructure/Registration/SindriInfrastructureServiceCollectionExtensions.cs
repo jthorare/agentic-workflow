@@ -81,6 +81,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflow.Code;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -216,7 +217,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
-            .AddSingleton<IOsNotifier>(static _ => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier())   // engine P6 unit (c): the only OS notifiers (README X5, X50)
+            .AddSingleton<BannerRefusals>().AddSingleton<IOsNotifier>(static sp => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier(OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory), sp.GetRequiredService<BannerRefusals>(), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
@@ -233,7 +234,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddScoped<IDoctorChecks, DeployDoctorChecks>()
             .AddScoped<IDoctorChecks>(_ => new UiEvidenceDoctorChecks(environment, Environment.ProcessPath, new ProcessToolRunner()))   // cutover §3.1: `setup:ui-evidence`
             .AddScoped<IDoctorChecks>(static sp => new ResourceDoctorChecks(sp.GetRequiredService<IResourceFiles>(), sp.GetRequiredService<ResourceProvisioner>()))   // agent-first PR 14: the `resources` row
-            .AddScoped<IDoctorChecks>(static _ => new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () => NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send")));   // #1111: `setup:banners`
+            .AddScoped<IDoctorChecks>(static sp => new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () => NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send"), () => sp.GetRequiredService<BannerRefusals>().Off));   // #1111: `setup:banners`
 
     /// <summary>The claude CLI and the providers' MCP config files, with their settings.</summary>
     private static IServiceCollection AddSindriMcp(this IServiceCollection services, Func<string, string?> environment)

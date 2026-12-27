@@ -25,7 +25,7 @@ internal sealed class NotifySendNotifier(Func<string, string?> onPath, string ui
             return;
         }
 
-        await BannerProcesses.Run(NotifierCommand.ForNotifySend(title, text, notifySend), cancellationToken).ConfigureAwait(false);
+        _ = await BannerProcesses.Run(NotifierCommand.ForNotifySend(title, text, notifySend), BannerProcesses.Budget, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()
@@ -35,15 +35,15 @@ internal sealed class NotifySendNotifier(Func<string, string?> onPath, string ui
     }
 
     private static async ValueTask<bool> KnowsActions(string notifySend, CancellationToken cancellationToken) =>
-        await BannerProcesses.Read(new(notifySend, ["--help"]), BannerProcesses.Budget, cancellationToken).ConfigureAwait(false) is { } help
+        await BannerProcesses.Run(new(notifySend, ["--help"]), BannerProcesses.Budget, cancellationToken).ConfigureAwait(false) is { Output: var help }
         && help.Contains("--action", StringComparison.Ordinal);
 
     private async Task OpenOnClick(NotifierCommand.BannerProcess banner, string deepLink)
     {
         try
         {
-            var printed = await BannerProcesses.Read(banner, Timeout.InfiniteTimeSpan, _stopped.Token).ConfigureAwait(false);
-            if (string.Equals(printed?.Trim(), NotifierCommand.Clicked, StringComparison.Ordinal))
+            var ended = await BannerProcesses.Run(banner, Timeout.InfiniteTimeSpan, _stopped.Token).ConfigureAwait(false);
+            if (string.Equals(ended?.Output.Trim(), NotifierCommand.Clicked, StringComparison.Ordinal))
             {
                 BannerProcesses.Open(new(uiBinary, [deepLink]));
             }
