@@ -24,5 +24,7 @@ internal static partial class Labels
 
     internal static string BoardMergeChecks(string checks) => string.Equals(checks, "Passing", StringComparison.Ordinal) ? "Checks passed" : "Checks not passed";
 
+    internal const string BoardMergeUnread = "Sindri hasn't read this pull request from GitHub yet.";
+
     internal static string BoardMerged(string pull) => $"Merged {pull}.";
 }

@@ -12,7 +12,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 {
     private static readonly string[] _computed =
     [
-        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowMergeButton), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
+        nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowMergeButton), nameof(MergeUnreadNote), nameof(HasMergeUnreadNote), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
         nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
         nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),

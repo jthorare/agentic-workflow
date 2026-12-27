@@ -155,6 +155,7 @@
         <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <boardViews:BoardAdvanceQuestion x:Name="DetailAdvanceQuestion" Margin="0,0,0,4" />
           <Button x:Name="DetailMergeButton" Classes="plain" HorizontalAlignment="Left" Margin="0" Content="Merge" Click="OnMergeAsk" IsVisible="{Binding ShowMergeButton}" AutomationProperties.Name="Merge the pull request" />
+          <TextBlock x:Name="DetailMergeUnread" Classes="caption" Text="{Binding MergeUnreadNote}" IsVisible="{Binding HasMergeUnreadNote}" TextWrapping="Wrap" />
           <StackPanel Spacing="{StaticResource Space.XSM}" IsVisible="{Binding IsAskingMerge}">
             <TextBlock x:Name="DetailMergeQuestion" Classes="caption" Text="{Binding MergeQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <WrapPanel ItemSpacing="{StaticResource Space.XSM}" LineSpacing="{StaticResource Space.XSM}">
