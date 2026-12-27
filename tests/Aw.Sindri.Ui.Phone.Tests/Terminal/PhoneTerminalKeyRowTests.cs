@@ -109,7 +109,7 @@ public sealed class PhoneTerminalKeyRowTests
         var before = row.Offset.X;
         // why: this swipe sometimes leaves the row where it was (issue 6860): the failure says what the finger hit and who moved the row
         var said = Told(window, row);
-        await Fingers.Swipe(window, row, Middle(keys[start], window), new Vector(by, 0));
+        Fingers.Swipe(window, Middle(keys[start], window), new Vector(by, 0));
 
         Assert.True(Math.Abs(row.Offset.X - before) > 50, string.Create(CultureInfo.InvariantCulture, $"the row moved from {before} to {row.Offset.X}: {said}"));
         Assert.Empty(_terminals.Sent);
