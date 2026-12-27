@@ -63,6 +63,7 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            ByPerson = request.ByPerson,
             AllowedPushBranch = request.PrHeadBranch,
             McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };

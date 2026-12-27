@@ -87,8 +87,8 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         request.Resumes is { } from ? history.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
             : LaunchRules.ResumeCandidate(history.Where(row => row.Target == request.Target));
 
-    // The step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step. 'Known' is false when no launch
-    // under that id is a step's or the one that opened the conversation, so it could be either.
+    // The step's own launch of the conversation 'ended' goes on with: a resume keeps the session id and records no step. 'Known' is false when the
+    // launch that opened the conversation is not in the history and a launch of it ran in a run's worktree.
     private static (LaunchRow? Step, bool Known) Origin(LaunchRow ended, IReadOnlyList<LaunchRow> history)
     {
         if (ended.ResumableId is not { } session)
@@ -98,8 +98,13 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
 
         var conversation = history.Where(row => row.ResumableId == session).ToList();
         var step = conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MinBy(static row => row.RequestedAt);
-        return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open));
+        return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open) || !conversation.Exists(InARunsFolder));
     }
+
+    // a run's worktree is 'wf-…' or 'sindri-…'; 'sindri-open-…' is a person's own
+    private static bool InARunsFolder(LaunchRow row) =>
+        row.Folder is { } folder && (folder.Contains("/.claude/worktrees/wf-", StringComparison.Ordinal)
+            || (folder.Contains("/.claude/worktrees/sindri-", StringComparison.Ordinal) && !folder.Contains("/.claude/worktrees/sindri-open-", StringComparison.Ordinal)));
 
     // why: a step's agent comes back as the launch its step made, never as a plain session of the item
     private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)

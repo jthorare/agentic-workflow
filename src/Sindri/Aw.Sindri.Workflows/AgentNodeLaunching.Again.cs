@@ -55,11 +55,6 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
             return Refused("Sindri can't tell what settings this step's agent had, so it can't come back.");
         }
 
-        if (step.Target.Value is not ("claude-code" or "codex"))
-        {
-            return Refused($"A {step.Target.Value} step's agent has no terminal conversation to come back to.");
-        }
-
         var node = new AgentNodeRef(WorkflowRunId.From(run), NodeId.From(name), step.Step.LoopItem);
         try
         {
