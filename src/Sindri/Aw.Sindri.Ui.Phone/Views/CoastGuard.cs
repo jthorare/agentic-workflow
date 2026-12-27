@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Input;
+using Avalonia.Input.GestureRecognizers;
 using Avalonia.Interactivity;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// </summary>
 internal static class CoastGuard
 {
-    private static readonly ConditionalWeakTable<Interactive, Drag> Drags = [];
+    private static readonly ConditionalWeakTable<Interactive, Drag> _drags = [];
     private static bool _watching;
 
     /// <summary>Watches every scroll gesture from now on.</summary>
@@ -35,7 +36,7 @@ internal static class CoastGuard
             return;
         }
 
-        var drag = Drags.GetOrCreateValue(at);
+        var drag = _drags.GetOrCreateValue(at);
         if (drag.Id != e.Id)
         {
             (drag.Id, drag.Path, drag.Back) = (e.Id, new FingerPath(), false);
@@ -53,9 +54,14 @@ internal static class CoastGuard
 
     private static void Lifted(Interactive at, ScrollGestureInertiaStartingEventArgs e)
     {
-        if (ReferenceEquals(at, e.Source) && Drags.TryGetValue(at, out var drag) && drag.Id == e.Id)
+        if (ReferenceEquals(at, e.Source) && at is InputElement source && _drags.TryGetValue(at, out var drag) && drag.Id == e.Id)
         {
-            drag.Back = drag.Path.Against(e.Inertia);
+            // the recognizers say which way the page scrolls: a scroller's presenter binds its own to the scroller's two directions
+            var scrolls = source.GestureRecognizers.OfType<ScrollGestureRecognizer>().ToList();
+            drag.Back = drag.Path.Against(
+                e.Inertia,
+                scrolls.Exists(static r => r.CanHorizontallyScroll),
+                scrolls.Exists(static r => r.CanVerticallyScroll));
         }
     }
 

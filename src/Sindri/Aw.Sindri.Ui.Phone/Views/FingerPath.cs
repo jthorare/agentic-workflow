@@ -15,13 +15,18 @@ internal sealed class FingerPath
         _y.Moved(delta.Y);
     }
 
-    /// <summary>Whether a coast at this speed goes back against the finger, on the axis the finger travelled farther along.</summary>
-    internal bool Against(Vector coast) => _x.Travel > _y.Travel ? _x.Against(coast.X) : _y.Against(coast.Y);
+    /// <summary>
+    /// Whether a coast at this speed goes back against the finger. Only an axis the page scrolls along is judged; with both, the one the
+    /// finger travelled farther along decides.
+    /// </summary>
+    internal bool Against(Vector coast, bool across, bool down) =>
+        across && (!down || _x.Travel > _y.Travel) ? _x.Against(coast.X) : down && _y.Against(coast.Y);
 
     private sealed class Axis
     {
-        // a finger twitches as it lifts: it has turned only when it is this far back from the farthest it got
-        private const double Turn = 4;
+        // A finger twitches as it lifts: it has turned only when it is this far back from the farthest it got. It is also the recognizer's
+        // start distance, which it reports on an axis the finger never moved along: that alone is no way.
+        private const double Turn = 5;
 
         private double _at;
         private double _farthest;
