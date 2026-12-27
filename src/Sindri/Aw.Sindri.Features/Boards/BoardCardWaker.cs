@@ -70,7 +70,11 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
     private static bool MovedOn(BoardWakeAsk ask, PullView pull) =>
         pull.State != PullState.Open
         || !pull.HeadSha.StartsWith(ask.HeadSha, StringComparison.OrdinalIgnoreCase)
-        || (ask.Conflict ? pull.Mergeable == true : pull.Checks.State == PullChecksState.Passing && string.Equals(pull.Checks.Sha, pull.HeadSha, StringComparison.Ordinal));
+        || (ask.Conflict ? pull.Mergeable == true : NothingFailed(pull.Checks, pull.HeadSha));
+
+    // why: a cancelled check ran nothing to the end, so the card names it as cancelled and not as CI failing (#6883). There is nothing for the agent to fix
+    private static bool NothingFailed(PullChecks checks, string head) =>
+        string.Equals(checks.Sha, head, StringComparison.Ordinal) && (checks.State == PullChecksState.Passing || CheckConclusions.OnlyCancelled(checks.Runs ?? []));
 
     private async ValueTask<Result<BoardWoken>> Held(BoardWakeAsk ask, BoardCardRow card, CancellationToken cancellationToken)
     {
