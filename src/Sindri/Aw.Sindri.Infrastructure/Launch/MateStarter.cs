@@ -67,19 +67,17 @@ internal sealed class MateStarter(
             return files.Error;
         }
 
-        if (launch.Mint().IsError)
+        var expecting = Expect(agent);
+        if (expecting.IsError)
         {
-            return SindriErrors.MateStartFailed.With("the launch secret could not be written");
+            return expecting.Error;
         }
 
+        var expected = expecting.Value;
         var conversation = MateConversation.For(agent, resume);
         var argv = Argv(agent, files.Value.McpConfig, forwarderPort, instructions, conversation);
-        if (watching)
-        {
-            argv = [.. argv, .. TaskArguments(agent, conversation.Resumed ? MateSession.WatchAgainTask : MateSession.WatchTask)];
-        }
-
-        var started = await StartHost(target, files.Value.Folder, argv, cancellationToken).ConfigureAwait(false);
+        argv = Arguments(agent, argv, expected, watching ? conversation : null);
+        var started = await StartHost(target, files.Value.Folder, argv, expected, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
         {
             return started.Error;
@@ -87,6 +85,24 @@ internal sealed class MateStarter(
 
         return new MateRecord(Wanted: true, target, conversation.Id, conversation.Note);
     }
+
+    // why: before the start, so that the report is this start's; before Mint, so that a folder that can't be written costs a standing Mate nothing
+    private Result<MateStartExpected> Expect(AgentEntry agent)
+    {
+        var expecting = folder.ExpectStart(agent.PolicyForm == PolicyForm.ClaudeSettingsFile);
+        if (expecting.IsError || !launch.Mint().IsError)
+        {
+            return expecting;
+        }
+
+        expecting.Value.PutBack();   // no host was asked
+        return SindriErrors.MateStartFailed.With("the launch secret could not be written");
+    }
+
+    // the report's arguments, then the first task of a Mate that watches
+    private static string[] Arguments(AgentEntry agent, string[] argv, MateStartExpected expected, MateConversation? watched) => watched is null
+        ? [.. argv, .. expected.Arguments]
+        : [.. argv, .. expected.Arguments, .. TaskArguments(agent, watched.Resumed ? MateSession.WatchAgainTask : MateSession.WatchTask)];
 
     // the fixed first task, as each launcher's prompt argument
     private static string[] TaskArguments(AgentEntry agent, string task) => string.Equals(agent.Id.Value, "antigravity", StringComparison.Ordinal)
@@ -100,7 +116,7 @@ internal sealed class MateStarter(
         _ => null,
     };
 
-    private async ValueTask<Result<HostRef>> StartHost(AgentId target, string folderPath, string[] argv, CancellationToken cancellationToken)
+    private async ValueTask<Result<HostRef>> StartHost(AgentId target, string folderPath, string[] argv, MateStartExpected expected, CancellationToken cancellationToken)
     {
         if (rexHost is not null)
         {
@@ -120,6 +136,12 @@ internal sealed class MateStarter(
         var started = await host.Start(BuildTmux(target, folderPath, argv), _startDeadline, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
         {
+            // why: only this answer says that no new session was made; after any other one the new Mate may be up
+            if (string.Equals(started.Error.Code, KernelErrors.Conflict.Code, StringComparison.Ordinal))
+            {
+                expected.PutBack();
+            }
+
             launch.Forget();
             return SindriErrors.MateStartFailed.With(started.Error.Message);
         }
