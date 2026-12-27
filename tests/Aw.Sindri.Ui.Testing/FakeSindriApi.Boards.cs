@@ -584,7 +584,7 @@ internal sealed partial class FakeSindriApi
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var named = body.Skills is null ? body.Workflow : string.Join(",", body.Skills.Select(static s => $"/{s.Skill}:{s.Input}"));
+        var named = body.Skills is null ? body.Workflow : string.Join(',', body.Skills.Select(static s => $"/{s.Skill}:{s.Input}"));
         var call = $"save-binding {board}|{body.Column}|{body.Event}|{named}";
         lock (_gate)
         {
