@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -15,10 +14,10 @@ public sealed partial class StopRollTests
     public Task The_stopping_touch_is_no_tap_no_long_press_and_no_double_tap_before_the_next_one() => OnUi(() =>
     {
         var words = new Border { Height = 60, Background = Avalonia.Media.Brushes.Gray };
-        var (taps, doubles, menus) = (0, 0, 0);
+        var (taps, doubles, holds) = (0, 0, 0);
         words.Tapped += (_, _) => taps++;
         words.DoubleTapped += (_, _) => doubles++;
-        words.ContextRequested += (_, _) => menus++;
+        words.Holding += (_, _) => holds++;
         using var phone = new Phone(new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 100 }, words, new Border { Height = 2000 } } } }, 381, 600);
         using (var coast = new Coast(words.FindAncestorOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!, step: -4))
         {
@@ -29,7 +28,7 @@ public sealed partial class StopRollTests
             phone.Window.TouchEnd(finger, spot);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal((0, 0, 0), (taps, doubles, menus));
+            Assert.Equal((0, 0, 0), (taps, doubles, holds));
 
             // at once, in the same place
             phone.Touch(words);
@@ -39,7 +38,8 @@ public sealed partial class StopRollTests
 
         words.RaiseEvent(new HoldingRoutedEventArgs(HoldingState.Started, default, PointerType.Touch));
 
-        Assert.False(words.FindAncestorOfType<ScrollViewer>() is null);
+        // the control: the same long press counts after a touch that stopped nothing
+        Assert.Equal(1, holds);
     });
 
     [Theory]
