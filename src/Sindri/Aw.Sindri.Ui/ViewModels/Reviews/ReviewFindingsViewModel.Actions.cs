@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
@@ -23,6 +25,12 @@ internal sealed partial class ReviewFindingsViewModel
         finding.Posting();
         var send = new ReviewFindingSend(result.Head, path, line, finding.Draft, finding.Words);
         var told = await api.PostReviewFinding(url, _repo, _number, send, cancellationToken).ConfigureAwait(true);
+        if (told.IsError ? NoAnswer(told.Error) : told.Value.Unsure)
+        {
+            finding.Told(posted: false, Labels.ReviewUnsure);
+            return;
+        }
+
         if (told.IsError)
         {
             finding.Told(posted: false, Labels.ReviewNotPosted(told.Error.Message));
@@ -46,6 +54,10 @@ internal sealed partial class ReviewFindingsViewModel
         finding.Marked(dismissed: false, posted: false);
         return Keep(finding, state: null);
     }
+
+    // why: a request that got no readable answer may still have posted, so the app never calls it "not posted"
+    private static bool NoAnswer(Error error) =>
+        string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
 
     // why: the finding's words can be long, and the preferences keep one entry per finding
     private static string Stamp(ReviewFindingViewModel finding) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(finding.Key)))[..32];

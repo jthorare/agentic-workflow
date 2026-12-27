@@ -36,7 +36,15 @@ internal sealed class PostReviewFindingService(ICallerContextAccessor callers, R
         var comment = new PullReviewComment(request.Path, request.Line, request.Text.Trim());
         var review = new PullReview(found.Value.Link, request.Head, PullReviewVerdict.Comment, string.Empty, [comment], Marker(found.Value.Link, request));
         var outcome = await pulls.SubmitReview(review, cancellationToken).ConfigureAwait(false);
-        return outcome.IsError ? outcome.Error : Told(outcome.Value);
+        if (outcome.IsError)
+        {
+            // why: the forge may have taken the comment before the answer was lost, so this is no refusal; the next press reads the marker first
+            return string.Equals(outcome.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)
+                ? new PostReviewFindingResponse(Already: false, Unsure: true)
+                : outcome.Error;
+        }
+
+        return Told(outcome.Value);
     }
 
     private static Result<PostReviewFindingResponse> Told(PullReviewOutcome outcome) => outcome switch
