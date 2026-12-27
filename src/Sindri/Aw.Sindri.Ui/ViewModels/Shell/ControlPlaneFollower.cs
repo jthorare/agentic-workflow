@@ -254,6 +254,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
                 if (ping.IsSuccess && ping.Value.Pid == _pid && ping.Value.Epoch == _epoch)
                 {
                     health.Answered();
+                    await health.Beat(url, stop.Token).ConfigureAwait(true);
                 }
                 else if (ping.IsError && ping.Error.Kind == ErrorKind.Forbidden)
                 {

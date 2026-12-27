@@ -6,7 +6,6 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
@@ -46,7 +45,8 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         }
 
         // why: the asking launches also take waiting lines out of the folded rows, which the served rows alone don't show
-        var tag = TagOf(marks.Value + "asking=" + string.Join(',', asking.Select(static a => a.Value).Order(StringComparer.Ordinal)), setup, current, json);
+        var told = asking.Count == 0 ? "" : "asking=" + string.Join(',', asking.Select(static a => a.Value).Order(StringComparer.Ordinal));
+        var tag = TagOf(marks.Value + told, setup, current, json);
         if (request.IfNoneMatch is not null && string.Equals(request.IfNoneMatch, tag, StringComparison.Ordinal))
         {
             return new GetNeedsYouResponse([], Empty: null, current.AsOf, Tag: tag, NotModified: true);

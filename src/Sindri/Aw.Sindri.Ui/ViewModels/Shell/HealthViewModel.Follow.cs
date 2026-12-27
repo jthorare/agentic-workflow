@@ -27,7 +27,14 @@ internal sealed partial class HealthViewModel
 
     /// <summary>As <see cref="Follow"/>, and also re-read at each ping: for what changes with no event.</summary>
     /// <param name="view">Reads the view from the API's base URL.</param>
-    internal void FollowOnBeat(Func<Uri, CancellationToken, Task> view) => Follow(view);
+    internal void FollowOnBeat(Func<Uri, CancellationToken, Task> view) => _views.Add(new Followed(view) { OnBeat = true });
+
+    /// <summary>Re-reads the views followed on the beat; one still reading is not started a second time.</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>A task that completes when the reads have ended.</returns>
+    internal Task Beat(Uri url, CancellationToken cancellationToken) =>
+        Task.WhenAll(_views.Where(static v => v.OnBeat).Select(v => Start(v, url, cancellationToken)));
 
     /// <summary>
     /// Re-reads the context map (once on connect, on System, or after a context/map/profile event) and every followed view at once (#2775): each read starts here, in the order the views were added, and
@@ -173,6 +180,8 @@ internal sealed partial class HealthViewModel
     private sealed class Followed(Func<Uri, CancellationToken, Task> read)
     {
         internal Func<Uri, CancellationToken, Task> Read { get; } = read;
+
+        internal bool OnBeat { get; init; }
 
         internal Task? Reading { get; set; }
 

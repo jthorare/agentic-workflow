@@ -21,8 +21,8 @@ internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore run
     /// <returns>The rows, without those of a source that can't be read, and the launches of the agents the card rows speak of.</returns>
     public async ValueTask<(IReadOnlyList<NeedsYouRow> Rows, IReadOnlyList<LaunchId> Asking)> Read(CallerContext caller, CancellationToken cancellationToken)
     {
-        var cards = await CardRows(caller, cancellationToken).ConfigureAwait(false);
-        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, scrubber, cancellationToken).ConfigureAwait(false), .. cards.Rows], cards.Asking);
+        var (cards, waiting) = await CardRows(caller, cancellationToken).ConfigureAwait(false);
+        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, scrubber, cancellationToken).ConfigureAwait(false), .. cards], waiting);
     }
 
     // one row per card; a session reads its own repo's only

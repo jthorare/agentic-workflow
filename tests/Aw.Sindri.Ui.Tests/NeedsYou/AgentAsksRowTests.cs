@@ -30,7 +30,7 @@ public sealed class AgentAsksRowTests
     [Fact]
     public void The_row_is_listed_as_asking_with_no_action_and_no_dismiss()
     {
-        var feed = NeedsYouMapper.Map(new NeedsYouList([Asking("crd_1"), Asking("crd_2")], Empty: null, new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false)), new CommandList([]), default!);
+        var feed = NeedsYouMapper.Map(new NeedsYouList([Asking("crd_1"), Asking("crd_2")], Empty: null, new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false)), new CommandList([]), new HomeCounts(0, 0, 0));
 
         Assert.Empty(feed.Notices);
         Assert.Equal(2, feed.Rows.Count);
