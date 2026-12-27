@@ -64,13 +64,21 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
     /// Whether the card waits for the base branch now, and writes its line when that changed: it waits, its agent is told after all, or the run gave up. A head is
     /// written once each way.
     /// </summary>
-    internal async ValueTask<Result<bool>> Say(BoardWakeAsk ask, BoardCardId card, BaseRed there, CancellationToken cancellationToken)
+    internal async ValueTask<Result<bool>> Say(BoardWakeAsk ask, BoardCardRow row, BaseRed there, CancellationToken cancellationToken)
     {
+        var card = row.Id;
         var failsToo = there.FailsToo;
         var waited = failsToo == true ? Results.Success(value: true) : await Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false);
         if (waited.IsError || !waited.Value)
         {
-            return waited;
+            // why: this commit never waited, so a line that says the card waits is about an older one
+            if (waited.IsError || row.AutoMove?.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedGaveUp))
+            {
+                return waited;
+            }
+
+            var dropped = await Write(ask, card, BoardAutoMoveReasons.MainRedCleared, detail: null, cancellationToken).ConfigureAwait(false);
+            return dropped.IsError ? dropped.Error : false;
         }
 
         var holds = failsToo ?? true;
@@ -80,14 +88,20 @@ internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, I
             return reason.Error;
         }
 
+        var written = await Write(ask, card, reason.Value, there.Commit is { Length: > 7 } sha ? sha[..7] : there.Commit, cancellationToken).ConfigureAwait(false);
+        return written.IsError ? written.Error : holds;
+    }
+
+    private async ValueTask<Result<Unit>> Write(BoardWakeAsk ask, BoardCardId card, string reason, string? detail, CancellationToken cancellationToken)
+    {
         if (store.Held.Current is not { } grant)
         {
             return BoardBindings.NotRunning();
         }
 
-        var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, reason.Value) { Detail = there.Commit is { Length: > 7 } sha ? sha[..7] : there.Commit }, Key(reason.Value, ask.Pr, ask.HeadSha, card));
+        var entry = store.Events.Entry(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, reason) { Detail = detail }, Key(reason, ask.Pr, ask.HeadSha, card));
         var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : holds;
+        return appended.IsError ? appended.Error : Unit.Value;
     }
 
     // why: the workflow ends the wait after its limit without running the block again, so the last ask before it says so

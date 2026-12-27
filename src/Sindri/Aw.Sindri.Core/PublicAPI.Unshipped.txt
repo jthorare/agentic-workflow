@@ -33664,6 +33664,7 @@ const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestMerged = "pull-reque
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRed = "main-red" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedOver = "main-red-over" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedGaveUp = "main-red-gave-up" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedCleared = "main-red-cleared" -> string!
 Aw.Sindri.Core.Events.BoardPrClosed.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.BoardPrClosed.At.init -> void
 Aw.Sindri.Core.Forge.PullEnding
