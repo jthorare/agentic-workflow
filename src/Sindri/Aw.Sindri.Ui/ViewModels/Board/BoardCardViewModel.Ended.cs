@@ -52,6 +52,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the card in its column says why: not while the panel beside it shows the same words.</summary>
     public bool ShowsResumeRefusal => ResumeRefusal is not null && !IsSelected;
 
+    /// <summary>What the column's menu button shows: an arrow beside the primary action, the word where the action is refused, so no lone arrow stands for it.</summary>
+    public string ColumnMenuText { get; } = "▾";
+
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }
 

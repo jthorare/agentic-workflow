@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
@@ -54,6 +55,17 @@ public sealed partial class BoardStartedAgentTests
 
         Assert.Equal((true, code), (card.AgentEnded, card.ResumeRefusal?.Code));
         Assert.Equal(code is not null, card.ResumeRefusal?.Fix.Contains($"sindri board card reply {_card.Value} --release {message}", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task A_card_whose_messages_cannot_be_read_is_left_out_of_the_ended_ones_and_the_board_still_reads()
+    {
+        await Stopped(SessionEndReason.Exit);
+        _wakes.Unopenable = SindriErrors.InvalidInput.With("no read");
+
+        var card = (await Board()).Cards.Single(c => c.Card.Id == _card);
+
+        Assert.False(card.AgentEnded);
     }
 
     [Fact]

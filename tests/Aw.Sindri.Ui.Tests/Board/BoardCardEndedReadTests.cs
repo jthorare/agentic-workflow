@@ -49,9 +49,9 @@ public sealed class BoardCardEndedReadTests
         Assert.Equal((true, Labels.RailResume), Says(card));
     }
 
-    private static readonly CardSeatRefusalView _held = new("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Look at the agent's terminal, then release it.");
+    private static readonly CardSeatRefusalView _held = new("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Look at the agent's terminal, then release it: sindri board card reply crd_1 --release 1111");
 
-    private const string HeldLine = "An earlier message to this card may not have arrived. Look at the agent's terminal, then release it.";
+    private const string HeldLine = "An earlier message to this card may not have arrived. Open the card to see what to do.";
 
     [Fact]
     public async Task A_card_whose_resume_is_refused_offers_none_and_says_why()
@@ -61,8 +61,12 @@ public sealed class BoardCardEndedReadTests
 
         Assert.Equal((true, string.Empty, HeldLine), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
 
+        Assert.DoesNotContain("sindri board card", card.ResumeRefusedText, StringComparison.Ordinal);
+        Assert.Equal("More", card.ColumnMenuText);
+
         await Read(hub, Ended);
 
+        Assert.Equal("▾", card.ColumnMenuText);
         Assert.Equal((true, Labels.RailResume, string.Empty), (Says(card).Ended, Says(card).Action, card.ResumeRefusedText));
     }
 
