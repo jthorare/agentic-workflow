@@ -36,4 +36,7 @@ internal static class ReviewRoutes
     internal static string Fix(string repo, int number) => Page(repo, number) + "/fix";
 
     internal static string Action(string repo, int number) => Page(repo, number) + "/action";
+
+    /// <summary>POST: one finding as a comment on its line.</summary>
+    internal static string Comment(string repo, int number) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/sindri/reviews/{repo}/{number}/comment");
 }

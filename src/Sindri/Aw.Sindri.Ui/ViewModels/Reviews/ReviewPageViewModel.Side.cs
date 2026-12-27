@@ -16,7 +16,7 @@ internal sealed partial class ReviewPageViewModel
         }
 
         Chat.Bind(api, pr.Repo, pr.Number, pr.Url, pr.Title);
-        Findings.Bind(api, pr.Url, pr.Head.Sha);
+        Findings.Bind(api, new ReviewFindingsTarget(pr.Repo, pr.Number, pr.Url, pr.Head.Sha));
         Actions.Bind(new ReviewActionTarget(api, pr.Repo, pr.Number, pr.Url, pr.Head.Branch, pr.Base));
         _ = Chat.LoadWidth(CancellationToken.None);
         _ = Actions.Load(CancellationToken.None);

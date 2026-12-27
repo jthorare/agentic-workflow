@@ -42,6 +42,7 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
+        await ReadMarks(cancellationToken).ConfigureAwait(true);
         var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
         Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
         var runs = await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true);

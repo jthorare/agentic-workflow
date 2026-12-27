@@ -1,0 +1,106 @@
+using System.Security.Cryptography;
+using System.Text;
+using Aw.Sindri.Ui.Api.Reviews;
+
+namespace Aw.Sindri.Ui.ViewModels.Reviews;
+
+/// <summary>A person's presses on a finding (<see cref="ReviewFindingsViewModel"/>, continued). Only <see cref="Post"/> sends anything.</summary>
+internal sealed partial class ReviewFindingsViewModel
+{
+    private const string Dismissed = "dismissed";
+    private const string Posted = "posted";
+
+    private readonly Dictionary<string, string> _marks = new(StringComparer.Ordinal);
+
+    /// <summary>Posts the finding as a comment on its line. A press while one posts does nothing.</summary>
+    internal async Task Post(ReviewFindingViewModel finding, CancellationToken cancellationToken)
+    {
+        if (!finding.CanPost || string.IsNullOrWhiteSpace(finding.Draft) || _url is not { } url || _result is not { } result || finding is not { Path: { } path, Line: { } line })
+        {
+            return;
+        }
+
+        finding.Posting();
+        var send = new ReviewFindingSend(result.Head, path, line, finding.Draft, finding.Words);
+        var told = await api.PostReviewFinding(url, _repo, _number, send, cancellationToken).ConfigureAwait(true);
+        if (told.IsError)
+        {
+            finding.Told(posted: false, Labels.ReviewNotPosted(told.Error.Message));
+            return;
+        }
+
+        finding.Told(posted: true, told.Value.Already ? Labels.ReviewAlreadyPosted : Labels.ReviewPosted);
+        await Keep(finding, Posted).ConfigureAwait(true);
+    }
+
+    /// <summary>Folds the finding away.</summary>
+    internal Task Dismiss(ReviewFindingViewModel finding)
+    {
+        finding.Marked(dismissed: true, posted: false);
+        return Keep(finding, Dismissed);
+    }
+
+    /// <summary>Brings a dismissed finding back.</summary>
+    internal Task Undo(ReviewFindingViewModel finding)
+    {
+        finding.Marked(dismissed: false, posted: false);
+        return Keep(finding, state: null);
+    }
+
+    // why: the finding's words can be long, and the preferences keep one entry per finding
+    private static string Stamp(ReviewFindingViewModel finding) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(finding.Key)))[..32];
+
+    private async Task Keep(ReviewFindingViewModel finding, string? state)
+    {
+        var stamp = Stamp(finding);
+        if (state is null)
+        {
+            _ = _marks.Remove(stamp);
+        }
+        else
+        {
+            _marks[stamp] = state;
+        }
+
+        if (preferences is not null)
+        {
+            await preferences.Update(p => p with { ReviewsFindings = p.WithFindingMark(_pull, stamp, state) }).ConfigureAwait(true);
+        }
+    }
+
+    private async Task ReadMarks(CancellationToken cancellationToken)
+    {
+        _marks.Clear();
+        if (preferences is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // why: a press a moment ago may still wait in the write queue
+            await preferences.Flush().ConfigureAwait(true);
+            var stored = await preferences.Load(cancellationToken).ConfigureAwait(true);
+            foreach (var (stamp, state) in stored.ReviewsFindings?.GetValueOrDefault(_pull) ?? new Dictionary<string, string>(StringComparer.Ordinal))
+            {
+                _marks[stamp] = state;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // the marks are a convenience: GitHub's own marker stops a second post
+        }
+    }
+
+    // why: a finding that isn't on a line of this head says why, and what the viewer did before comes back with it
+    private void Place(ReviewRunResult result, bool current, IReadOnlyList<ReviewFindingViewModel> unplaced)
+    {
+        foreach (var finding in result.Findings)
+        {
+            var why = !current ? Labels.ReviewNoPostOlder : unplaced.Contains(finding) ? Labels.ReviewNoPostLine : string.Empty;
+            finding.Stands(why);
+            var mark = _marks.GetValueOrDefault(Stamp(finding));
+            finding.Marked(dismissed: string.Equals(mark, Dismissed, StringComparison.Ordinal), posted: string.Equals(mark, Posted, StringComparison.Ordinal));
+        }
+    }
+}

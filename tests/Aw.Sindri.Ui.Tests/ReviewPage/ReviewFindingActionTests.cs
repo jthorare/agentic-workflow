@@ -1,0 +1,150 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Reviews;
+
+namespace Aw.Sindri.Ui.Tests.ReviewPage;
+
+/// <summary>A person posts a finding as a comment on its line, changes its words first, or dismisses it (issue 6742).</summary>
+[Lane(TestLane.Unit)]
+public sealed class ReviewFindingActionTests
+{
+    private const string File = "src/Api/A/A.Core/X.cs";
+    private const string Why = "Loses data.";
+
+    private readonly ReviewPageFixture _f = new();
+    private readonly Preferences _preferences = new(new InMemoryPreferencesStore());
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Post_sends_the_findings_comment_on_its_line()
+    {
+        var finding = ReviewFindingsRun.Finding(File, 12, "blocking", Why);
+        finding["comment"] = "This loses the second write.";
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+        var page = await Opened();
+
+        await page.Findings.Post(Placed(page), Token);
+
+        Assert.Equal(new ReviewFindingSend(ReviewFindingsRun.Head, File, 12, "This loses the second write.", Why), Assert.Single(_f.Server.FindingSends));
+        Assert.True(Placed(page).IsPosted);
+        Assert.False(Placed(page).CanPost);
+    }
+
+    [Fact]
+    public async Task Without_a_comment_the_text_is_posted_and_an_edit_replaces_it()
+    {
+        Serve();
+        var page = await Opened();
+        var finding = Placed(page);
+        Assert.Equal(Why, finding.Draft);
+
+        finding.Draft = "Said by me.";
+        await page.Findings.Post(finding, Token);
+
+        var sent = Assert.Single(_f.Server.FindingSends);
+        Assert.Equal(("Said by me.", Why), (sent.Text, sent.Finding));
+    }
+
+    [Fact]
+    public async Task A_second_press_while_one_posts_sends_nothing()
+    {
+        Serve();
+        var page = await Opened();
+        var gate = _f.Server.ReviewFindingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = page.Findings.Post(Placed(page), Token);
+        var second = page.Findings.Post(Placed(page), Token);
+        gate.SetResult();
+        await Task.WhenAll(first, second);
+        await page.Findings.Post(Placed(page), Token);
+
+        _ = Assert.Single(_f.Server.FindingSends);
+    }
+
+    [Fact]
+    public async Task A_post_that_fails_says_why_and_can_be_pressed_again()
+    {
+        Serve();
+        var page = await Opened();
+        _f.Server.ReviewFindingAnswer = RouteAnswer.Api("reviews-page", "no-such-fixture");
+
+        await page.Findings.Post(Placed(page), Token);
+
+        Assert.True(Placed(page).CanPost);
+        Assert.NotEmpty(Placed(page).PostNote);
+    }
+
+    [Fact]
+    public async Task A_finding_of_an_older_head_is_not_posted_and_says_why()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", head: "0123456789abcdef", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));
+        var page = await Opened();
+        var finding = Assert.Single(page.Findings.Above);
+
+        await page.Findings.Post(finding, Token);
+
+        Assert.False(finding.CanPost);
+        Assert.Contains("older commit", finding.WhyNoPost, StringComparison.Ordinal);
+        Assert.Empty(_f.Server.FindingSends);
+    }
+
+    [Fact]
+    public async Task A_finding_with_only_a_named_place_is_never_posted_there()
+    {
+        var finding = ReviewFindingsRun.Finding(path: null, line: null, "issue", Why);
+        (finding["namedPath"], finding["namedLine"]) = (File, 12);
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+        var page = await Opened();
+
+        await page.Findings.Post(Assert.Single(page.Findings.Above), Token);
+
+        Assert.Contains("no line", page.Findings.Above[0].WhyNoPost, StringComparison.Ordinal);
+        Assert.Empty(_f.Server.FindingSends);
+    }
+
+    [Fact]
+    public async Task Dismiss_stays_after_a_reopen_and_undo_brings_it_back()
+    {
+        Serve();
+        var page = await Opened();
+
+        await page.Findings.Dismiss(Placed(page));
+        var again = await Opened();
+        var kept = Placed(again).IsDismissed;
+        await again.Findings.Undo(Placed(again));
+        var third = await Opened();
+
+        Assert.True(kept);
+        Assert.False(Placed(third).IsDismissed);
+    }
+
+    [Fact]
+    public async Task A_posted_finding_still_says_so_after_a_reopen()
+    {
+        Serve();
+        var page = await Opened();
+        await page.Findings.Post(Placed(page), Token);
+
+        var again = await Opened();
+
+        Assert.True(Placed(again).IsPosted);
+        Assert.False(Placed(again).CanPost);
+    }
+
+    private void Serve() => ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));
+
+    private static ReviewFindingViewModel Placed(ReviewPageViewModel page) => Assert.Single(page.Diff.Rows.OfType<ReviewDiffFindingRow>()).Finding;
+
+    // a page that keeps what the viewer did, as the app's does
+    private async Task<ReviewPageViewModel> Opened()
+    {
+        _f.Serve("full");
+        var page = new ReviewPageViewModel(_f.Server, _f.Memory, _preferences, clock: _f.Clock) { IsWide = true };
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+        await page.Findings.Work;
+        return page;
+    }
+}

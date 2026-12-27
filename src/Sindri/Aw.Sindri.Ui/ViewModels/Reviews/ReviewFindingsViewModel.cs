@@ -7,13 +7,15 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// The review of the pull request on screen (issue 6742): "Review this change" runs the 'pr-review' workflow, which posts nothing; its findings are drawn
 /// under their lines, and those the diff can't place are listed above it.
 /// </summary>
-internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiffViewModel diff, TimeProvider clock) : ObservableObject, IDisposable
+internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiffViewModel diff, TimeProvider clock, Preferences? preferences) : ObservableObject, IDisposable
 {
     private Uri? _url;
     private string _pull = string.Empty;
     private string _head = string.Empty;
     private CancellationTokenSource? _work;
     private ReviewRunResult? _result;
+    private string _repo = string.Empty;
+    private int _number;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>"Review this change".</summary>
@@ -39,8 +41,10 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     internal Task Work { get; private set; } = Task.CompletedTask;
 
     /// <summary>The page shows this pull request at this head: its newest review is read and shown. A newer read of the same head shows what is known.</summary>
-    internal void Bind(Uri url, string pull, string head)
+    internal void Bind(Uri url, ReviewFindingsTarget target)
     {
+        var (pull, head) = (target.Pull, target.Head);
+        (_repo, _number) = (target.Repo, target.Number);
         var same = string.Equals(pull, _pull, StringComparison.Ordinal) && string.Equals(head, _head, StringComparison.Ordinal);
         (_url, _pull, _head) = (url, pull, head);
         if (same && _result is not null)
@@ -94,6 +98,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         Drawing?.Invoke(this, EventArgs.Empty);
         var unplaced = diff.ShowFindings(current ? result.Findings : []);
         Above = current ? unplaced : result.Findings;
+        Place(result, current, Above);
         Status = result.Words(current);
     }
 
