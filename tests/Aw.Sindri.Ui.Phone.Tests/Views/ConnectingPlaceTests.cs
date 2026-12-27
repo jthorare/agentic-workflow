@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -43,7 +44,7 @@ public sealed class ConnectingPlaceTests
         // why: the page may scroll to show the line, so a place is one in the page and not on the glass
         Assert.Equal(before, Places(window));
         var (top, area) = (Area(page, window).Top, Area(line, window));
-        Assert.True(area.Top >= top - 0.5 && area.Bottom <= window.Height + 0.5, FormattableString.Invariant($"the line is at {area}, the page from {top} to {window.Height}"));
+        Assert.True(area.Top >= top - 0.5 && area.Bottom <= window.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"the line is at {area}, the page from {top} to {window.Height}"));
         Assert.True(line.TextLayout.Width <= line.Bounds.Width + 0.5, "the line is cut at the side");
         window.Close();
     });
@@ -101,7 +102,7 @@ public sealed class ConnectingPlaceTests
         button.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         var area = Area(button, window);
-        Assert.True(button.Bounds.Height >= 44 && area.Top >= 0 && area.Bottom <= window.Height + 0.5, FormattableString.Invariant($"the button is at {area}"));
+        Assert.True(button.Bounds.Height >= 44 && area.Top >= 0 && area.Bottom <= window.Height + 0.5, $"the button is at {area}");
         window.Close();
     });
 
