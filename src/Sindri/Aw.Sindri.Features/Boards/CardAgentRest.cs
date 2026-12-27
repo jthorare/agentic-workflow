@@ -68,7 +68,8 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
         return Person(row, seen) ?? Turn(row, seen);
     }
 
-    private bool Gone(LaunchRow row) => Scanned() is { } current && CardAgentProof.Missing(current, row);
+    // why: a scan from before the agent ended, or was asked for, can't list what came after it
+    private bool Gone(LaunchRow row) => Scanned() is { } current && current.ObservedAt >= (row.Ended?.At ?? row.RequestedAt) && CardAgentProof.Missing(current, row);
 
     private SessionSnapshot? Scanned() => snapshot.Current is { } current && proof.Now - current.ObservedAt <= _fresh ? current : null;
 
