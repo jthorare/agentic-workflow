@@ -1153,6 +1153,38 @@
     }
   },
   {
+    "name": "board_card_finish",
+    "description": "Call this when the skill a board column sent you has ended: done, blocked (you can't finish it) or needs-answer (you wait for the person). A turn that ends is not taken as done. The card comes from your own session.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skill": {
+          "type": "string",
+          "description": "The skill's name, such as review"
+        },
+        "outcome": {
+          "type": "string",
+          "description": "done, blocked or needs-answer"
+        },
+        "note": {
+          "type": "string",
+          "description": "What you can't do, or what you ask"
+        }
+      },
+      "required": [
+        "skill",
+        "outcome"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_card_reopen",
     "description": "Reopen a Sindri board card with a reason and optional reverting PR reference.",
     "inputSchema": {

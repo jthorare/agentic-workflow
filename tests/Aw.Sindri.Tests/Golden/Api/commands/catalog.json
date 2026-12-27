@@ -1034,6 +1034,24 @@
       "confirm": null
     },
     {
+      "action": "FinishColumnSkill",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/finish-skill",
+      "cli": "sindri",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "FocusRexSession",
       "class": "desk",
       "allowedCallers": [
