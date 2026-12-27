@@ -6,9 +6,9 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Launch;
-using Temporalio.Testing;
 using Temporalio.Activities;
 using Temporalio.Client;
+using Temporalio.Testing;
 
 namespace Aw.Sindri.Tests.Workflows;
 

@@ -63,6 +63,7 @@ public sealed class BoardStartedAgentRouteTests
         await Record(host, EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, 0), ct);
         if (stepRanAfter)
         {
+            await ViewScenarios.CatchUp(host, ct);
             var step = LaunchId.From("LCH-" + new string('3', 32));
             var named = await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{card}}","kind":"session","reference":"claude-code/{{LaunchSessionName.For(step)}}"}""", human));
             Assert.Equal(HttpStatusCode.OK, named.Status);
