@@ -241,7 +241,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         {
             if (!ports.Files.Started(launch))
             {
-                return null;   // why: it may still ask its first question, and the Enter would answer it
+                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
             }
 
             var now = clock.GetUtcNow();

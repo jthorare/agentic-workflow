@@ -40,13 +40,12 @@ internal sealed partial class Launcher
     {
         try
         {
-            var path = StepPolicyFile.WriteStart(parts.Options.PolicyDirectory, launch);
-            StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, launch);
-            return ["--settings", path];
+            StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, launch);   // first: without the file the agent is still waited for
+            return ["--settings", StepPolicyFile.WriteStart(parts.Options.PolicyDirectory, launch)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return [];   // boundary: without the hook the session is typed into only after another report
+            return [];   // boundary: the session starts without the hook, and nothing is typed into it before another report
         }
     }
 

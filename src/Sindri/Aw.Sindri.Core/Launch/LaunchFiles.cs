@@ -42,7 +42,7 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.turn-failed'.</returns>
     public static string TurnFailedName(LaunchId launch) => launch.Value + TurnFailedSuffix;
 
-    /// <summary>The end of the name of the file the SessionStart hook touches: the agent runs and is past its first question.</summary>
+    /// <summary>The end of the name of the file the SessionStart hook touches: the agent has reported its start.</summary>
     public const string StartedSuffix = ".started";
 
     /// <summary>The file the SessionStart hook touches for <paramref name="launch"/>.</summary>

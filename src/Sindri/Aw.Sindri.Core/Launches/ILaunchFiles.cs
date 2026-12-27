@@ -26,7 +26,7 @@ public interface ILaunchFiles
     public bool HadTurn(LaunchId launch) => false;
 
     /// <summary>False while Sindri gave the launch's agent a session-start hook and nothing of it has reported yet: neither that hook, nor a turn, a prompt
-    /// or a tool call. Sindri types into no such agent, for what it asks is unknown. True for an agent that got no such hook.</summary>
+    /// or a tool call. Sindri types into no such agent, for text typed earlier can get lost. True for an agent that got no such hook.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>Whether Sindri may type into it.</returns>
     public bool Started(LaunchId launch) => true;

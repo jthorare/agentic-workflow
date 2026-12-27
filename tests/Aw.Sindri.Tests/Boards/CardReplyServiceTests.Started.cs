@@ -3,7 +3,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>Sindri types only to an agent that has started: one that never reported itself may still ask its first question.</summary>
+/// <summary>Sindri types only to an agent that has started: text typed earlier can get lost.</summary>
 public sealed partial class CardReplyServiceTests
 {
     [Fact]
@@ -50,6 +50,27 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(0, typedEarly);
         Assert.True(later.IsSuccess, later.IsError ? later.Error.Message : null);
         Assert.Equal("delivered", later.Value.Outcome);
+    }
+
+    [Fact]
+    public async Task A_reply_that_may_wait_is_kept_for_an_agent_that_has_not_started_and_typed_after_it_did()
+    {
+        var w = await World.Start(_home.Path);
+        w.Files.Await(_launch);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var kept = await w.Reply(First, Line, ["queued"]);
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        var typedEarly = w.Terminal.Sent.Count;
+        w.Files.Start(_launch);
+        w.EndTurn();
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.True(kept.IsSuccess, kept.IsError ? kept.Error.Message : null);
+        Assert.Equal("queued", kept.Value.Outcome);
+        Assert.Equal(0, typedEarly);
+        Assert.Equal([Line], w.Terminal.Sent);
     }
 
     [Fact]

@@ -62,6 +62,19 @@ public sealed class LauncherResumeHooksTests : IDisposable
         Assert.False(files.ReportsTurnEnds(A.FirstLaunchId));
     }
 
+    [Fact]
+    public async Task A_session_whose_start_hook_cannot_be_written_starts_and_is_still_waited_for()
+    {
+        var (launcher, files) = Start();
+        // why: a directory where the settings file goes, so the write fails
+        _ = Directory.CreateDirectory(Path.Combine(new LauncherOptions(_home.Path).PolicyDirectory, A.FirstLaunchId.Value + ".start.json"));
+
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(A.LaunchRequest().InDirectory(_home.Path).Build(), Token));
+
+        Assert.DoesNotContain("--settings", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
+        Assert.False(files.Started(A.FirstLaunchId));
+    }
+
     private (Launcher Launcher, LaunchFileStore Files) Start()
     {
         var options = new LauncherOptions(_home.Path);
