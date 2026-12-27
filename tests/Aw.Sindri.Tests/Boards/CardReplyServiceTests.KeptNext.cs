@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Microsoft.Extensions.Time.Testing;
@@ -46,11 +47,50 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var step = Step(_runLaunch, sequence: 1);
-        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Sequence = 2 };
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), SessionId = null, Sequence = 2 };
 
         _ = await Waker(w, new Launches(step, own) { Runs = [Run(StepRun, "succeeded")] }).Handle(Wake(First), Token);
 
         Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_press_brings_back_the_newer_codex_agent_that_has_an_id_never_the_older_steps()
+    {
+        var (w, waker, own) = await NewerCodex();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var told = await waker.Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal((own, "codex"), (asked.Resumes, asked.Target.Value));
+    }
+
+    // why: a red check, a timer and an agent's wake come with another source than the person's, and none of them is a press
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("mate")]
+    public async Task A_message_to_an_ended_codex_agent_is_kept_and_starts_nothing(string source)
+    {
+        var (w, waker, _) = await NewerCodex();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var told = await waker.Handle(Wake(First, source), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains("when you press Resume", told.Value.Note, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
+    // a step's agent, then the card's own Codex agent, which ended with a saved id
+    private async Task<(World World, WakeCardAgentService Waker, LaunchId Own)> NewerCodex()
+    {
+        var w = await World.Start(_home.Path);
+        var step = Step(_runLaunch, sequence: 1);
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Sequence = 2 };
+        return (w, Waker(w, new Launches(step, own) { Runs = [Run(StepRun, "succeeded")] }), own.Id);
     }
 
     [Fact]
