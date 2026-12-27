@@ -32233,6 +32233,7 @@ Aw.Sindri.Core.Mate.IMateScanIndexFactory.Open() -> Aw.Kernel.Result<Aw.Sindri.C
 Aw.Sindri.Core.Boards.BoardRunOrigin
 Aw.Sindri.Core.Graph.Runs.ICardRuns.CancelQueued(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, string! by, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static Aw.Sindri.Core.Boards.BoardRunOrigin.Card(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
+static Aw.Sindri.Core.Boards.BoardRunOrigin.EnteredColumn(string? trigger) -> string?
 static Aw.Sindri.Core.Boards.BoardRunOrigin.Of(string? trigger) -> System.Text.Json.Nodes.JsonObject?
 Aw.Sindri.Core.Connections.ConnectionEvents.PrObserved(Aw.Sindri.Core.Events.BoardPrObserved! observed, Aw.Sindri.Core.Lease.LeaseGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Connections.Polling.IEventPoller.Repos(Aw.Sindri.Core.Connections.Connection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>

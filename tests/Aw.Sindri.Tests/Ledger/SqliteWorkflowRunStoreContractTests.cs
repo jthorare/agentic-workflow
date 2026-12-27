@@ -37,6 +37,28 @@ public sealed class SqliteWorkflowRunStoreContractTests : WorkflowRunStoreContra
         return new SqliteWorkflowRunStore(database, clock);
     }
 
+    [Fact]
+    public async Task Waiting_runs_keep_their_order_over_a_restart()
+    {
+        var workflow = WorkflowId.From("WF-00000000000000000000000000000009");
+        var slug = WorkflowSlug.From("restart-order");
+        var at = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var stop = TestContext.Current.CancellationToken;
+        var before = Create(TimeProvider.System);
+        foreach (var (occurrence, status) in new[] { (1, WorkflowRunStatus.Running), (2, WorkflowRunStatus.Queued), (3, WorkflowRunStatus.Queued) })
+        {
+            var run = new WorkflowRun(WorkflowRunId.Of(slug, 1, occurrence), workflow, 1, """{"kind":"manual"}""", status, Outputs: null, Error: null, ItemId: null, at.AddMinutes(occurrence), EndedAt: null);
+            _ = (await before.Insert(run, stop)).Value;
+        }
+
+        var after = Create(TimeProvider.System);
+        foreach (var (ends, next) in new[] { (1, 2), (2, 3) })
+        {
+            _ = (await after.SetStatus(WorkflowRunId.Of(slug, 1, ends), WorkflowRunStatus.Succeeded, outputs: null, error: null, stop)).Value;
+            Assert.Equal(WorkflowRunId.Of(slug, 1, next), (await after.PromoteOldestQueued(workflow, stop)).Value!.Id);
+        }
+    }
+
     protected override async Task SetMaxRuns(IWorkflowRunStore store, WorkflowId workflow, int maxRuns)
     {
         await Sql($"INSERT INTO workflow (id, slug, name, active_revision, created_by) VALUES ('{workflow.Value}', 'contract-drift', 'Contract', 1, 'test')");

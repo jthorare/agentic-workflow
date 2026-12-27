@@ -59,7 +59,12 @@ public static class CardStatusRules
 
     private static CardStatus Waiting(BoardCardRunSummary live)
     {
-        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Is(live, WorkflowRunStatus.Queued) ? null : Began(live));
+        if (Is(live, WorkflowRunStatus.Queued))
+        {
+            return At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting for its turn: the workflow is working on another card", live, since: null);
+        }
+
+        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Began(live));
         if (live.SeatWait is { } wait)
         {
             return at with { Line = Line(wait.Reason), Since = wait.Since };

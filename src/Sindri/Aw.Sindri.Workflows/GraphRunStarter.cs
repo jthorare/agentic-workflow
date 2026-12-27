@@ -50,7 +50,7 @@ internal sealed partial class GraphRunStarter(IWorkflowRunStore runs, IGraphRunL
         ArgumentNullException.ThrowIfNull(request);
         // why: every trigger comes through here (a hand start, a re-run, a test, a schedule, a poll, a workflow_call), so this is where a run bound to a board card meets the card's
         // lock: the hands-off check, the admit and the launch are one step, and hands-off on (the same lock) lands before it or after it (NoBabysitterLaunchWhenHandsOff)
-        var tried = await WithCard(request.Trigger, ct => TryStart(request, ct), cancellationToken).ConfigureAwait(false);
+        var tried = await WithCard(request.Trigger, (_, ct) => TryStart(request, ct), cancellationToken).ConfigureAwait(false);
         if (tried.IsError)
         {
             return tried.Error;

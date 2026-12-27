@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -17,12 +18,12 @@ internal sealed partial class GraphRunStarter
     /// <param name="Freed">True when the run was recorded and then ended as failed, so the workflow's next queued run may have its turn.</param>
     private sealed record Attempt(Result<GraphStart> Answer, bool Freed);
 
-    private async ValueTask<Result<T>> WithCard<T>(string trigger, Func<CancellationToken, ValueTask<Result<T>>> act, CancellationToken cancellationToken) =>
+    private async ValueTask<Result<T>> WithCard<T>(string trigger, Func<BoardCardRow?, CancellationToken, ValueTask<Result<T>>> act, CancellationToken cancellationToken) =>
         _cards is not null && CardBoundRun.CardOf(trigger) is { } card
-            ? await _cards.Automated(card, (_, ct) => act(ct), cancellationToken).ConfigureAwait(false)
-            : await act(cancellationToken).ConfigureAwait(false);
+            ? await _cards.Automated(card, (row, ct) => act(row, ct), cancellationToken).ConfigureAwait(false)
+            : await act(null, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>Launches a run that just left the queue. Its card may have turned hands-off after the run was queued (the owner's cancel can lose the race to the promotion), so it is checked again.</summary>
+    /// <summary>Launches a run that just left the queue. Its card may have left the column it waited in, or turned hands-off after the run was queued (the owner's cancel can lose the race to the promotion), so it is checked again.</summary>
     /// <returns>True: launched. False: the run ended (failed, or cancelled because of its card) and the next queued run may have the turn. An error: the run is back in the queue, or its row could not be written.</returns>
     private async ValueTask<Result<bool>> LaunchPromoted(WorkflowRun run, CancellationToken cancellationToken)
     {
@@ -30,8 +31,14 @@ internal sealed partial class GraphRunStarter
         try
         {
             // the outer result is the card's answer, the inner one the launch's
-            var asked = await WithCard(run.Trigger, async ct =>
+            var waitedIn = BoardRunOrigin.EnteredColumn(run.Trigger);
+            var asked = await WithCard<Result<bool>>(run.Trigger, async (card, ct) =>
             {
+                if (card is not null && waitedIn is not null && !string.Equals(card.Column, waitedIn, StringComparison.OrdinalIgnoreCase))
+                {
+                    return SindriErrors.CardConflict.With($"the card left '{waitedIn}' before the run's turn");
+                }
+
                 enteredLaunch = true;
                 return Results.Success(await Launch(run, fromQueue: true, ct).ConfigureAwait(false));
             }, cancellationToken).ConfigureAwait(false);
@@ -79,7 +86,8 @@ internal sealed partial class GraphRunStarter
     }
 
     private static bool Refused(Error error) =>
-        string.Equals(error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal);
+        string.Equals(error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.CardConflict.Code, StringComparison.Ordinal);
 
     // the queued run ends as cancelled, under the event key every other cancel uses, so a run cancelled twice has one event
     private async ValueTask<Result<bool>> EndRefused(WorkflowRun run, Error why, CancellationToken cancellationToken)

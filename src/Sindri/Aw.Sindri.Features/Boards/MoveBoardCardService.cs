@@ -34,7 +34,6 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
             return card.Error;
         }
 
-        _ = runs;
         var move = new BoardCardMoving(card.Value, request.Column ?? string.Empty, request.Version);
         var moved = await gate.Owner(card.Value, ct => MoveCapturingPrior(card.Value, move, ct), cancellationToken).ConfigureAwait(false);
         if (moved.IsError)
@@ -44,7 +43,7 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
 
         if (moved.Value.Written.Changed)
         {
-            var dispatched = await DispatchMove(moved.Value.PriorColumn, moved.Value.Written.Card, cancellationToken).ConfigureAwait(false);
+            var dispatched = await DispatchMove(moved.Value.PriorColumn, moved.Value.Written.Card, caller.Value.Actor, cancellationToken).ConfigureAwait(false);
             if (dispatched.IsError)
             {
                 return dispatched.Error;
@@ -72,11 +71,17 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
         return written.IsError ? written.Error : (priorColumn, written.Value);
     }
 
-    private async ValueTask<Result<Unit>> DispatchMove(string? priorColumn, BoardCardRow moved, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> DispatchMove(string? priorColumn, BoardCardRow moved, string by, CancellationToken cancellationToken)
     {
-        if (dispatcher is null || string.Equals(priorColumn, moved.Column, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(priorColumn, moved.Column, StringComparison.OrdinalIgnoreCase))
         {
             return Unit.Value;
+        }
+
+        var dropped = await DropWaiting(moved.Id, by, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError || dispatcher is null)
+        {
+            return dropped;
         }
 
         var exit = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventExit, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
@@ -87,5 +92,31 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
 
         var enter = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
         return enter.IsError ? enter.Error : Unit.Value;
+    }
+
+    // why: a run that still waits was for a column the card has left; dropped before the new column's run is asked for, so a card moved out and back waits once
+    private async ValueTask<Result<Unit>> DropWaiting(BoardCardId card, string by, CancellationToken cancellationToken)
+    {
+        if (runs is null)
+        {
+            return Unit.Value;
+        }
+
+        var active = await runs.Active(card, cancellationToken).ConfigureAwait(false);
+        if (active.IsError)
+        {
+            return active.Error;
+        }
+
+        foreach (var run in active.Value.Where(static r => r.Status == WorkflowRunStatus.Queued && BoardRunOrigin.EnteredColumn(r.Trigger) is not null))
+        {
+            var cancelled = await runs.CancelQueued(run.Id, by, cancellationToken).ConfigureAwait(false);
+            if (cancelled.IsError)
+            {
+                return cancelled.Error;
+            }
+        }
+
+        return Unit.Value;
     }
 }

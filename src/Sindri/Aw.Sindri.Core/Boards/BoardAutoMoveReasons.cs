@@ -75,6 +75,7 @@ public static class BoardAutoMoveReasons
         PullRequestMerged => $"Its pull request is merged. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
+        WorkflowBusy => $"Not started: this column's workflow is busy with another card. When it is done, move this card out of {column} and back.",
         SkillNotSent => detail is null ? null : $"The column's skill was not sent. {detail}",
         _ => null,
     };

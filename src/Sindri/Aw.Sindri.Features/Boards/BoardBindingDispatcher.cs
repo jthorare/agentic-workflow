@@ -191,7 +191,7 @@ internal sealed partial class BoardBindingDispatcher(
     {
         var request = new GraphStartRequest(
             plan.Workflow.Id, plan.Workflow.Slug, plan.Binding.WorkflowRevision,
-            GraphOccurrence.Of(plan.DedupeKey), plan.TriggerJson, GraphConcurrencyParser.Parse(plan.Revision.Spec.Concurrency));
+            GraphOccurrence.Of(plan.DedupeKey), plan.TriggerJson, ConcurrencyOf(plan));
         var started = await starter.Start(request, ct).ConfigureAwait(false);
         if (started.IsError)
         {
@@ -202,6 +202,14 @@ internal sealed partial class BoardBindingDispatcher(
 
         if (started.Value.Kind == GraphStartKind.Skipped)
         {
+            // why: nothing picks a skipped card up later, so the card says it
+            var busy = new BoardBindingSettled(plan.CardId, Moved: false, BoardAutoMoveReasons.WorkflowBusy, plan.Binding.Column);
+            var said = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, busy, BoardRunOutcomeRules.Key(plan.CardId, plan.CardVersion)), grant, ct).ConfigureAwait(false);
+            if (said.IsError)
+            {
+                return said.Error;
+            }
+
             return new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: true, Code: "skipped", Reason: $"Skipped by concurrency policy for {plan.DedupeKey}");
         }
 
@@ -217,6 +225,12 @@ internal sealed partial class BoardBindingDispatcher(
         var linked = await cards.Link(new BoardCardLinking(plan.CardId, BoardCardLinkKind.Run, runId.Value, From: $"binding:{plan.Binding.Id.Value}"), ct).ConfigureAwait(false);
         return linked.IsError ? linked.Error : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: true, Deduplicated: false, RunId: runId.Value);
     }
+
+    // why: a column's workflow that names no concurrency lets the next card wait instead of dropping it (issue 6927); a press on a card is a start by hand and stays as it was
+    private static GraphConcurrency ConcurrencyOf(DispatchPlan plan) =>
+        plan.Revision.Spec.Concurrency is null && !string.Equals(plan.Event, BoardBindingRules.EventAction, StringComparison.OrdinalIgnoreCase)
+            ? GraphConcurrency.Queue
+            : GraphConcurrencyParser.Parse(plan.Revision.Spec.Concurrency);
 
     private static BoardBindingDispatchEntry? SkipEntry(BoardBindingRow binding, BoardBindingDecision decision) =>
         string.Equals(decision.Code, "transition_mismatch", StringComparison.Ordinal)
