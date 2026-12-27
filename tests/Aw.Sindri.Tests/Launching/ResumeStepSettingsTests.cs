@@ -72,6 +72,24 @@ public sealed class ResumeStepSettingsTests
         Assert.Contains("Run the step again.", Assert.Single(_rig.Failures).Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_resumed_conversation_whose_opening_is_not_known_is_refused()
+    {
+        await _rig.Boot();
+        await _rig.Item();
+        _ = await _rig.Tick();
+        var resumed = new LaunchStarted(
+            _step, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), _session, "sindri", new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null),
+            ["tmux"], CatalogSource.Builtin, "sha256:a", Instance: null, State: null);
+        await _rig.Append(EventTypes.LaunchStarted, resumed, "launch.outcome:" + _step.Value, A.FirstItemId);
+        await _rig.Append(EventTypes.SessionEnded, new SessionEnded(_step, SessionEndReason.Exit, 0), "session.ended:" + _step.Value, A.FirstItemId);
+
+        Assert.False(await Resume(_resume, _step));
+
+        Assert.Empty(_rig.Launcher.Requests);
+        Assert.Contains("can't tell", Assert.Single(_rig.Failures).Message, StringComparison.Ordinal);
+    }
+
     private async Task StepRan()
     {
         await _rig.Boot();
