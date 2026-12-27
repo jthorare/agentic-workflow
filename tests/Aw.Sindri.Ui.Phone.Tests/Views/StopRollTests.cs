@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -9,7 +10,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -50,7 +50,7 @@ public sealed partial class StopRollTests
         using var phone = Lists(width);
         var button = phone.Button("left 2");
 
-        using var coast = new Coast(phone.Roller(button));
+        using var coast = new Coast(Phone.Roller(button));
         var spot = Fingers.Middle(phone.Window, button);
         var finger = phone.Window.TouchBegin(spot);
         Dispatcher.UIThread.RunJobs();
@@ -85,7 +85,7 @@ public sealed partial class StopRollTests
         using var phone = Lists(381);
         var button = phone.Button("left 2");
 
-        using var coast = new Coast(phone.Roller(button), step: -0.4, moves: 30);
+        using var coast = new Coast(Phone.Roller(button), step: -0.4, moves: 30);
         phone.Touch(button);
 
         Assert.Equal(1, phone.Clicks);
@@ -116,7 +116,7 @@ public sealed partial class StopRollTests
     public Task A_list_that_rolls_beside_the_touch_does_not_swallow_it() => OnUi(() =>
     {
         using var phone = Lists(866);
-        using var coast = new Coast(phone.Roller(phone.Button("left 2")));
+        using var coast = new Coast(Phone.Roller(phone.Button("left 2")));
 
         phone.Touch(phone.Button("right 2"));
 
@@ -158,12 +158,12 @@ public sealed partial class StopRollTests
         using var phone = Lists(width);
         var button = phone.Button("left 4");
         var scroller = button.FindAncestorOfType<ScrollViewer>()!;
-        using var coast = new Coast(phone.Roller(button));
+        using var coast = new Coast(Phone.Roller(button));
         var before = scroller.Offset.Y;
 
         Fingers.Swipe(phone.Window, Fingers.Middle(phone.Window, button), new Vector(0, -200));
 
-        Assert.True(scroller.Offset.Y > before + 100, $"from {before} only to {scroller.Offset.Y}");
+        Assert.True(scroller.Offset.Y > before + 100, string.Create(CultureInfo.InvariantCulture, $"from {before} only to {scroller.Offset.Y}"));
         Assert.Equal(0, phone.Clicks);
     });
 
@@ -173,7 +173,7 @@ public sealed partial class StopRollTests
     {
         using var phone = Lists(381);
         var button = phone.Button("left 2");
-        using var coast = new Coast(phone.Roller(button));
+        using var coast = new Coast(Phone.Roller(button));
 
         ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(button)).Invoke();
         Dispatcher.UIThread.RunJobs();

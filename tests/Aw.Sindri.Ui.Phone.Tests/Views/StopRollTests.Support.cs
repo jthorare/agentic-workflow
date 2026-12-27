@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -21,7 +22,7 @@ public sealed partial class StopRollTests
         static ScrollViewer List(string name)
         {
             var rows = new StackPanel();
-            rows.Children.AddRange(Enumerable.Range(0, 40).Select(i => new Button { Content = $"{name} {i}", Height = 60 }));
+            rows.Children.AddRange(Enumerable.Range(0, 40).Select(i => new Button { Content = string.Create(CultureInfo.InvariantCulture, $"{name} {i}"), Height = 60 }));
             return new ScrollViewer { Content = rows };
         }
 
@@ -49,7 +50,7 @@ public sealed partial class StopRollTests
 
         internal Button Button(string content) => Window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, content));
 
-        internal ScrollContentPresenter Roller(Control inside) => inside.FindAncestorOfType<ScrollContentPresenter>()!;
+        internal static ScrollContentPresenter Roller(Control inside) => inside.FindAncestorOfType<ScrollContentPresenter>()!;
 
         internal void Touch(Control target)
         {

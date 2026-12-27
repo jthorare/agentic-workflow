@@ -34,7 +34,6 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, e) => e.Handled |= CoastGuard.Stopped(e.Pointer), RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
         Cover.PropertyChanged += (_, e) =>
@@ -132,7 +131,7 @@ internal sealed partial class PhoneView : UserControl
     private void OnTapped(object? sender, TappedEventArgs e)
     {
         // why: the source too, for a button that hid itself on this very tap, as the paste question's do
-        if (CoastGuard.Stopped(e.Pointer) || !Classes.Contains("typing") || IsControl(e.Source as Visual) || this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
+        if (!Classes.Contains("typing") || IsControl(e.Source as Visual) || this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
         {
             return;
         }
@@ -159,8 +158,7 @@ internal sealed partial class PhoneView : UserControl
     // would send a half-typed reply. That press is nobody's; the platform says how close in time and place makes it the second.
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        // why: handled, so that nothing lights up, clicks or takes the focus; the scroller still hears it and can roll on
-        if (CoastGuard.Stops(e) || (_closed && e.ClickCount > 1))
+        if (_closed && e.ClickCount > 1)
         {
             e.Handled = true;
         }
