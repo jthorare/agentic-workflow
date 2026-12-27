@@ -15,6 +15,8 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();
 
+    public ValueTask<Result<PullChecks>> ChecksAt(string link, string sha, CancellationToken cancellationToken) => None<PullChecks>();
+
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => None<int>();
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => None<string>();

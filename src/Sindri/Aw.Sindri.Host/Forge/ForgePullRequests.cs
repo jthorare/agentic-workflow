@@ -35,7 +35,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var s = snapshot.Value;
-        return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, new PullChecks(Checks(s.Checks.State), s.Checks.Sha, s.Checks.Failing, s.Checks.Passed, s.Checks.Pending, s.Checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList()), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
+        return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, Summary(s.Checks), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
     }
 
     public async ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
@@ -140,6 +140,18 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
 
         var count = await forge.RerunChecks(pull.Value, sha, cancellationToken).ConfigureAwait(false);
         return count.IsError ? PullErrors.From(count.Error) : count.Value;
+    }
+
+    public async ValueTask<Result<PullChecks>> ChecksAt(string link, string sha, CancellationToken cancellationToken)
+    {
+        var pull = forge.Parse(link);
+        if (pull.IsError)
+        {
+            return PullErrors.From(pull.Error);
+        }
+
+        var read = await forge.ChecksAt(pull.Value, sha, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? PullErrors.From(read.Error) : Summary(read.Value);
     }
 
     public async ValueTask<Result<string>> Self(CancellationToken cancellationToken)
@@ -260,6 +272,9 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         PullStatus.Merged => PullState.Merged,
         _ => throw new UnreachableException($"pull status {status} has no mapping"),
     };
+
+    private static PullChecks Summary(ChecksSummary checks) =>
+        new(Checks(checks.State), checks.Sha, checks.Failing, checks.Passed, checks.Pending, checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList());
 
     private static PullChecksState Checks(ChecksState state) => state switch
     {

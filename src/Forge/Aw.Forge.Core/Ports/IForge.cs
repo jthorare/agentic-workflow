@@ -119,6 +119,13 @@ public interface IForge
     /// <returns>How many checks were re-run.</returns>
     public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken);
 
+    /// <summary>Reads the checks of one commit of the pull request's repository, such as its base branch's tip.</summary>
+    /// <param name="pull">The pull request, which names the repository.</param>
+    /// <param name="sha">The commit.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The checks; none where the forge knows no check of the commit.</returns>
+    public ValueTask<Result<ChecksSummary>> ChecksAt(ForgeRef pull, string sha, CancellationToken cancellationToken);
+
     /// <summary>The login the credential acts as, as the forge reports it (GitHub: GET /user, read once and kept).</summary>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The login.</returns>

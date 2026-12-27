@@ -10633,6 +10633,7 @@ Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, Sy
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Push(Aw.Sindri.Core.Forge.PullPush! push, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullPushOutcome>!>
+Aw.Sindri.Core.Forge.IPullRequests.ChecksAt(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullChecks!>>
 Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Forge.IPullRequests.Update(string! link, string? title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.SindriErrors.NoForge -> Aw.Kernel.ErrorDefinition!
@@ -33658,6 +33659,8 @@ static Aw.Sindri.Core.Graph.Runs.CardBoundRun.StampedCardOf(string? trigger) -> 
 Aw.Sindri.Core.Attachments.AttachmentCard
 static Aw.Sindri.Core.Attachments.AttachmentCard.Of(string? trigger, string? beganTrigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestMerged = "pull-request-merged" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRed = "main-red" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedOver = "main-red-over" -> string!
 Aw.Sindri.Core.Events.BoardPrClosed.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.BoardPrClosed.At.init -> void
 Aw.Sindri.Core.Forge.PullEnding

@@ -231,6 +231,17 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         }));
     }
 
+    /// <summary>Gets the checks of commits that are no pull request's head, such as a base branch's tip, by sha.</summary>
+    public IDictionary<string, PullChecks> CommitChecks { get; } = new Dictionary<string, PullChecks>(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public ValueTask<Result<PullChecks>> ChecksAt(string link, string sha, CancellationToken cancellationToken)
+    {
+        Calls.Add("ChecksAt");
+        var none = new PullChecks(PullChecksState.None, sha, [], Passed: 0, Pending: 0);
+        return Done(Locate(link).Map(_ => CommitChecks.TryGetValue(sha, out var checks) ? checks : none));
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
     {

@@ -51,6 +51,12 @@ public static class BoardAutoMoveReasons
     /// <summary>The card's pull request merged and the board's Auto-move is off (issue 6811).</summary>
     public const string PullRequestMerged = "pull-request-merged";
 
+    /// <summary>The card's pull request is red and its base branch fails the same checks, so its agent was not woken (issue 6950).</summary>
+    public const string MainRed = "main-red";
+
+    /// <summary>The base branch no longer fails the same checks, so the card's agent was told (issue 6950).</summary>
+    public const string MainRedOver = "main-red-over";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
@@ -67,6 +73,8 @@ public static class BoardAutoMoveReasons
         PullRequestOpen => $"Its pull request is open. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestMerged => $"Its pull request is merged. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
+        MainRed => "The checks are red, and the base branch fails the same ones, so no agent was woken.",
+        MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,
     };

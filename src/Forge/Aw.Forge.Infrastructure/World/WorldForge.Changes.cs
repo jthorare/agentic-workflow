@@ -45,6 +45,16 @@ internal partial class WorldForge
     public ValueTask<Result<MergeOutcome>> Merge(MergeRequest request, CancellationToken cancellationToken) =>
         Done(Guard(request.Pull.Host) ?? Write(request.Pull, (_, p) => MergePull(p, request)));
 
+    // why: the world keeps checks by pull request only, so a commit has the checks a seed gave a pull request for it
+    public ValueTask<Result<ChecksSummary>> ChecksAt(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
+        Done(Guard(pull.Host) ?? Read(pull, (state, _) =>
+        {
+            var of = state.Pulls.FirstOrDefault(p => string.Equals(p.ChecksSha, sha, StringComparison.Ordinal));
+            return Results.Success(of is null
+                ? new ChecksSummary(ChecksState.None, sha, [], Passed: 0, Pending: 0)
+                : new ChecksSummary(of.Checks, sha, [.. of.Failing], of.PassedChecks, of.PendingChecks));
+        }));
+
     public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Write(pull, (_, p) =>
         {
