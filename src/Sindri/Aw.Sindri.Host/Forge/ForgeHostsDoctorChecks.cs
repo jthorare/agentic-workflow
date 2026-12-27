@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Host.Forge;
 
 /// <summary>
-/// 'forge:hosts': a warning that names each profile repo whose origin host the forge does not list, so Sindri reads no pull request there (issues 6849, 6876).
+/// 'forge:hosts': a warning that names each profile repo whose origin host the forge does not list, so Sindri does not look for pull requests from its branches (issues 6849, 6876).
 /// No row when each host is listed, when a repo has no origin, or when there is no forge: no 'workflow.forge.adapter' and no connected GitHub.
 /// </summary>
 /// <param name="approvals">The profile.</param>

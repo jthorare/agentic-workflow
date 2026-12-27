@@ -78,7 +78,7 @@
     "prOnly": [],
     "leftBehind": 0,
     "github": null,
-    "pullsSkipped": "workflow.forge.hosts does not list the host of widgets (forge.test), so Sindri does not look for pull requests from branches there. Fix: add forge.test to workflow.forge.hosts in profile.yaml."
+    "pullsSkipped": "Sindri doesn\u0027t look for pull requests from widgets\u0027s branches: its server forge.test isn\u0027t listed. Add it to workflow.forge.hosts (profile.yaml)."
   },
   "sessions": []
 }

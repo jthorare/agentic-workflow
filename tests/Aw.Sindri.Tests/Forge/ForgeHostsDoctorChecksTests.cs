@@ -29,11 +29,23 @@ public sealed class ForgeHostsDoctorChecksTests
     public async Task A_listed_host_leaves_no_row(string listed) =>
         Assert.Empty(await Run(new ForgeSettings(Adapter: "file", Hosts: ["other.test", listed])));
 
-    [Theory]
-    [InlineData("ssh.github.com")]
-    [InlineData("github-work")]
-    public void An_ssh_name_is_not_offered_as_a_host_to_list(string host) =>
-        Assert.StartsWith($"'{host}' is an ssh name, not a server", ForgeSkips.Words(new ForgeSettings(Adapter: "file"), [("widgets", host)]).Fix, StringComparison.Ordinal);
+    [Fact]
+    public void Githubs_ssh_door_is_not_offered_as_a_host_to_list() =>
+        Assert.Equal(
+            "'ssh.github.com' is an ssh name, not a server: set the repo's origin to the server's own address, such as github.com",
+            ForgeSkips.Words(new ForgeSettings(Adapter: "file"), [("widgets", "ssh.github.com")]).Fix);
+
+    [Fact]
+    public void A_server_with_no_dot_in_its_name_is_listed_and_the_ssh_case_is_only_an_if() =>
+        Assert.Equal(
+            "add gitserver to workflow.forge.hosts in profile.yaml; if gitserver is a name from your ssh config, set the repo's origin to the server's own address instead",
+            ForgeSkips.Words(new ForgeSettings(Adapter: "file"), [("widgets", "gitserver")]).Fix);
+
+    [Fact]
+    public void Every_skipped_host_gets_its_advice() =>
+        Assert.Equal(
+            "add forge.example to workflow.forge.hosts in profile.yaml; 'ssh.github.com' is an ssh name, not a server: set the repo's origin to the server's own address, such as github.com",
+            ForgeSkips.Words(new ForgeSettings(Adapter: "file"), [("widgets", "ssh.github.com"), ("gadgets", "forge.example")]).Fix);
 
     [Fact]
     public async Task An_adapter_with_no_hosts_names_the_host_to_add()

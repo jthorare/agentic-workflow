@@ -40,7 +40,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True for a stored card with no pull request yet.</summary>
     public bool ShowLinkPr => IsStoredCard && SelectedCard is { ShowsPr: false };
 
-    /// <summary>Why a card of this board has no pull request while Sindri reads none of its repo; empty otherwise.</summary>
+    /// <summary>Why a card of this board has no pull request while Sindri does not look for any from the branches of its repo; empty otherwise.</summary>
     public string PullsSkipped { get; private set { Set(ref field, value); Changed(nameof(HasPullsSkipped)); } } = string.Empty;
 
     /// <summary>True when there is such a line.</summary>
