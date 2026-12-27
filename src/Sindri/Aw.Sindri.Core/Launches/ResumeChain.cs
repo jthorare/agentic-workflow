@@ -66,7 +66,7 @@ public static class ResumeChain
 
         var conversation = history.Where(row => row.ResumableId == session).ToList();
         var step = StepRow(ended, history).Step   // the chain holds across a new session id; the id holds where a resume names no earlier launch
-            ?? conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MaxBy(static row => row.RequestedAt);
+            ?? (ended.Mode == LaunchMode.Open ? null : conversation.Where(static row => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null).MaxBy(static row => row.RequestedAt));
         return (step, step is not null || conversation.Exists(static row => row.Mode == LaunchMode.Open) || !conversation.Exists(InARunsFolder));
     }
 
@@ -74,4 +74,22 @@ public static class ResumeChain
     private static bool InARunsFolder(LaunchRow row) =>
         row.Folder is { } folder && (folder.Contains("/.claude/worktrees/wf-", StringComparison.Ordinal)
             || (folder.Contains("/.claude/worktrees/sindri-", StringComparison.Ordinal) && !folder.Contains("/.claude/worktrees/sindri-open-", StringComparison.Ordinal)));
+
+    /// <summary>Whether <paramref name="launch"/>'s conversation is a workflow step's, or may be one: a card's own agent never takes its place.</summary>
+    /// <param name="launch">A launch of the conversation.</param>
+    /// <param name="history">The launches of all items.</param>
+    /// <returns>True when it is.</returns>
+    public static bool OfAStep(LaunchRow launch, IReadOnlyList<LaunchRow> history)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        ArgumentNullException.ThrowIfNull(history);
+        var chain = StepRow(launch, history);   // why: first, so a step's own launch counts also when it has no session id
+        if (chain.Step is not null || !chain.Whole)
+        {
+            return true;
+        }
+
+        var (step, known) = Origin(launch, [.. history.Where(row => row.Item == launch.Item)]);
+        return step is not null || !known;
+    }
 }

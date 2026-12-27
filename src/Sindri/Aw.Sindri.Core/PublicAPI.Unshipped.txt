@@ -33802,3 +33802,4 @@ Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Launches.ResumeChain.OfAStep(Aw.Sindri.Core.Launches.LaunchRow! launch, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>! history) -> bool

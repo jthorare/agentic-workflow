@@ -63,6 +63,73 @@ public sealed partial class CardReplyServiceTests
         }
     }
 
+    // why: another tool's conversation can't be reopened, and without an id there is none to reopen
+    [Theory]
+    [InlineData("codex", true, "ran in codex")]
+    [InlineData("claude-code", false, "no record")]
+    public async Task A_steps_agent_with_no_way_back_gets_no_new_agent_and_keeps_the_message(string target, bool id, string why)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From(target), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        step = id ? step : step with { SessionId = null };
+        first.Views.Launches.Add(step);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains(why, told.Value.Note, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
+    }
+
+    // why: the card is no dead end: a person's press gives it an agent of its own, which takes what waited; nobody else's call does
+    [Fact]
+    public async Task Only_a_persons_press_gives_a_stuck_card_a_new_agent_and_it_takes_the_waiting_message()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        first.Views.Launches.Add(step);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
+
+        _ = await first.Waker().Handle(Wake(Second, "mate", string.Empty), Token);
+        Assert.Empty(await Requests(w));
+
+        var pressed = await first.Waker().Handle(Wake(Third, text: string.Empty), Token);
+
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal(LaunchMode.Open, asked.Mode);
+        Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
+
+        first.Views.Launches.Add(Running(asked) with { Sequence = 2 });
+        var next = await first.Waker().Handle(Wake("5f000000-0000-4000-8000-000000000004", text: "and then this"), Token);
+
+        Assert.True(next.IsSuccess, next.IsError ? next.Error.Message : null);
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Fact]
+    public async Task A_cards_own_agent_with_no_way_back_still_gets_a_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex") };
+        first.Views.Launches.Add(own);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(LaunchMode.Open, Assert.Single(await Requests(w)).Mode);
+    }
+
     // why: a resume in a run's folder whose opening is not known may be a step's agent; only a person can say what it may do
     [Theory]
     [InlineData("/work/app/.claude/worktrees/wf-dev-1", true)]

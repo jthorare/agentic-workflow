@@ -189,7 +189,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
         }
 
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken).ConfigureAwait(false);
+        // why: the seat says what a press of Start would do, and a press gets an agent where a step's can't come back
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken, pressed: true).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
@@ -220,15 +221,13 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var step = await resume.OfAStep(gone, cancellationToken).ConfigureAwait(false);
-        return step.IsError ? step.Error
-            : step.Value ? ended with { Resumable = false, Route = None, Refusal = NotBuilt("The conversation of this step's agent is lost, and no other agent takes its place.", "Start the card's workflow.") }
-            : await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false);
+        return step.IsError ? step.Error : await Replaced(card, ended with { Resumable = false }, step.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
-    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, bool pressed, CancellationToken cancellationToken)
     {
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken, pressed).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
