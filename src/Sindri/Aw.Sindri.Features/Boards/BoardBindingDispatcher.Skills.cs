@@ -93,6 +93,38 @@ internal sealed partial class BoardBindingDispatcher
             : new BoardBindingDispatchEntry(plan.Binding.Id.Value, Dispatched: false, Deduplicated: false, sent.Error.Code, sent.Error.Message);
     }
 
+    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
+    // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before
+    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, bool autoMove, DispatchBatch batch, CancellationToken ct)
+    {
+        if (!autoMove && batch.Skills.Count == 0)
+        {
+            return batch;
+        }
+
+        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        {
+            return batch;
+        }
+
+        if (store.Held.Current is not { } grant)
+        {
+            return BoardBindings.NotRunning();
+        }
+
+        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
+        return recorded.IsError
+            ? recorded.Error
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], autoMove ? [] : batch.Plans);
+    }
+
     // the history line that put the card where it is
     private async ValueTask<Result<long>> LastMove(BoardCardRow card, CancellationToken ct)
     {

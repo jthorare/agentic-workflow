@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Starts or resumes the card's own agent for a column's waiting line that has none (issue 6782): it was kept while a run had the seat, or the agent
-/// it was queued for has ended. A failed start is not asked again here; the column repeats its key.
+/// it was queued for has ended. A failed start is not asked again: the card says why, and a press or a move back sends the line.
 /// </summary>
 internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts starts, CardWakeTurns turns, IViewReader views)
 {
