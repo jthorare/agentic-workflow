@@ -22,7 +22,7 @@ public sealed class BoardHeadPullsSkippedViewTests
     public async Task The_head_shows_the_line_only_while_the_board_has_one(string? words, bool shown)
     {
         var ct = TestContext.Current.CancellationToken;
-        var seen = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardHeadPullsSkippedViewTests).Assembly).Dispatch(async () =>
+        var (waiting, shownLine) = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardHeadPullsSkippedViewTests).Assembly).Dispatch(async () =>
         {
             var server = new FakeSindriApi();
             server.SeedBoards(BoardTopLineSamples.Board(BoardTopLineSamples.Waiting("crd_a", "Export totals", 30), BoardTopLineSamples.Quiet("crd_b", "Round fees")) with { PullsSkipped = words });
@@ -44,7 +44,7 @@ public sealed class BoardHeadPullsSkippedViewTests
             }
         }, ct);
 
-        Assert.True(seen.Waiting);
-        Assert.Equal(shown ? words : null, seen.Line);
+        Assert.True(waiting);
+        Assert.Equal(shown ? words : null, shownLine);
     }
 }
