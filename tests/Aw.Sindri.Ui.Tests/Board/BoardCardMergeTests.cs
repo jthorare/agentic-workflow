@@ -83,6 +83,21 @@ public sealed class BoardCardMergeTests
     }
 
     [Fact]
+    public async Task A_merged_pull_request_that_left_the_open_list_is_not_called_unread()
+    {
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+        await hub.AskMerge(card, Token);
+        await hub.Merge(card, Token);
+        var linked = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+
+        _server.SeedBoards(BoardSamples.Board([linked with { Card = linked.Card with { PrimaryPr = "acme/api#1" } }], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+
+        Assert.Empty(card.MergeUnreadNote);
+    }
+
+    [Fact]
     public async Task A_pull_request_that_changed_drops_the_old_question()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
