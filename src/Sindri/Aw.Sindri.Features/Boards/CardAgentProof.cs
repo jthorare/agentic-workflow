@@ -29,19 +29,25 @@ internal sealed class CardAgentProof(
     internal DateTimeOffset Now => _clock.GetUtcNow();
 
     /// <summary>
-    /// True after an exit, a limit and a stop by Sindri, and after a loss once a later scan no longer has the session. An agent ended as idle
-    /// is not: bringing it back is issue 6752.
+    /// True after an exit, a limit and a stop by Sindri, and after a loss once a later scan no longer has the session. An idle end is not: it
+    /// stops nothing. See Revivable for whether its conversation may be brought back.
     /// </summary>
     /// <param name="row">The agent's launch.</param>
     internal bool Over(LaunchRow row) =>
         !row.Live && row.Ended is { } end && (_stopped.Contains(end.Reason) || (end.Reason == SessionEndReason.Lost && NotScanned(row, end.At)));
+
+    /// <summary>
+    /// Whether the conversation may be brought back: its agent is proven gone, or was ended as idle. An idle end is no proof, so whoever starts a
+    /// session then stops the old one first (<see cref="CardOldSession"/>).
+    /// </summary>
+    internal bool Revivable(LaunchRow row) => Over(row) || row is { Live: false, Ended.Reason: SessionEndReason.Idle };
 
     /// <summary>True when the agent is gone and left no conversation, so a resume would find none.</summary>
     /// <param name="row">The agent's launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     internal async ValueTask<bool> NoConversation(LaunchRow row, CancellationToken cancellationToken)
     {
-        if (!Over(row) || !Unwritten(row))
+        if (!Revivable(row) || !Unwritten(row))
         {
             return false;
         }

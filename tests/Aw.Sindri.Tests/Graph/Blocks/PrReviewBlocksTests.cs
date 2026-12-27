@@ -56,6 +56,35 @@ public sealed class PrReviewBlocksTests
     }
 
     [Fact]
+    public async Task A_suggested_comment_comes_back_redacted_beside_the_text()
+    {
+        var result = ResultOf(await Report("needsChanges", """[{"path":"src/a.cs","line":3,"severity":"issue","text":"t","comment":"Please drop hunter2 here."}]"""));
+
+        Assert.Equal("""{"path":"src/a.cs","line":3,"severity":"issue","text":"t","comment":"Please drop *** here."}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_long_suggested_comment_is_redacted_and_then_cut_like_the_text()
+    {
+        var result = ResultOf(await Report("needsChanges", $$"""[{"text":"t","comment":"{{new string('x', 997)}}hunter2{{new string('y', 100)}}"}]"""));
+
+        Assert.Equal(new string('x', 997) + "***...", Assert.Single(result["findings"]!.AsArray())!["comment"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(""","comment":null""")]
+    [InlineData(""","comment":""  """)]
+    [InlineData(""","comment":7""")]
+    [InlineData(""","comment":{"text":"c"}""")]
+    public async Task A_finding_without_a_comment_in_words_has_no_comment_field(string comment)
+    {
+        var result = ResultOf(await Report("needsChanges", "[{\"text\":\"t\"" + comment + "}]"));
+
+        Assert.Equal("""{"path":null,"line":null,"severity":"issue","text":"t"}""", Assert.Single(result["findings"]!.AsArray())!.ToJsonString());
+    }
+
+    [Fact]
     public async Task A_pass_on_a_pull_request_that_changes_no_file_is_no_pass()
     {
         var result = ResultOf(await Report("pass", "[]", files: "[]"));
