@@ -119,7 +119,8 @@ internal sealed partial class PhoneView : UserControl
     // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
     private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
     {
-        if (e is { Source: TextBox { ContextFlyout: { } bubble }, NewFocusedElement: not MenuItem })
+        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
+        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
         {
             bubble.Hide();
         }
