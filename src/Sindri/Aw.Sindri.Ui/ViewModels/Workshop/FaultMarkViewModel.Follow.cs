@@ -52,7 +52,7 @@ internal sealed partial class FaultMarkViewModel
     /// <param name="cancellationToken">Cancels the question.</param>
     /// <returns>True when a part is marked.</returns>
     internal Task<bool> Take(CancellationToken cancellationToken) =>
-        _number is { } number && !HasPart ? Mark(PagePartScript.Number(number), cancellationToken) : Task.FromResult(false);
+        _number is { } number && !HasPart ? Mark(PagePartScript.Number(number), point: null, cancellationToken) : Task.FromResult(false);
 
     private void Forget() => (_next, _number, _shown, _view, Near) = (null, null, null, null, string.Empty);
 

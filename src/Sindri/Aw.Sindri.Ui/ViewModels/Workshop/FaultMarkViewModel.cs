@@ -171,9 +171,9 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <param name="down">How far down the page, 0 to 1.</param>
     /// <param name="cancellationToken">Cancels the question.</param>
     /// <returns>True when a part is marked.</returns>
-    internal Task<bool> Mark(double across, double down, CancellationToken cancellationToken) => Mark(PagePartScript.At(across, down), cancellationToken);
+    internal Task<bool> Mark(double across, double down, CancellationToken cancellationToken) => Mark(PagePartScript.At(across, down), (across, down), cancellationToken);
 
-    private async Task<bool> Mark(string script, CancellationToken cancellationToken)
+    private async Task<bool> Mark(string script, (double Across, double Down)? point, CancellationToken cancellationToken)
     {
         if (!IsMarking || IsSending || KeepsText())
         {
@@ -198,8 +198,15 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
         _made = FaultText.Details(part);
         (Part, Picture, Outline, Details) = (part, picture, part.Box, _made);
         Forget();
-        (_shown, _view) = (script, part.View);
+        (_shown, _view) = (Again(part, point) ?? script, part.View);
         return true;
+    }
+
+    // a part with a name of its own is asked for by it, because it can move away from the point
+    private static string? Again(MarkedPart part, (double Across, double Down)? point)
+    {
+        var (across, down) = point ?? (part.Box.Left + (part.Box.Width / 2), part.Box.Top + (part.Box.Height / 2));
+        return part.Id.Length + part.TestId.Length > 0 ? PagePartScript.Again(across, down, part) : null;
     }
 
     // why: a page in an endless loop never answers, so marking it ends; an older question's silence says nothing about a newer mark

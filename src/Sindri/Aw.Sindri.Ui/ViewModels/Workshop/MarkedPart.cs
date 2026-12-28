@@ -101,12 +101,12 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
         };
     }
 
-    /// <summary>True when another answer is about the same part: it can have moved, and with an id its words can have changed.</summary>
+    /// <summary>True when another answer is about the same part: it can have moved, and with an id its words can have changed. A test id alone is often on each row of a list.</summary>
     /// <param name="other">The other answer.</param>
     /// <returns>Whether both name one part.</returns>
     internal bool IsSame(MarkedPart other) =>
         (Tag, Type, Role, Id, TestId, Within, Path) == (other.Tag, other.Type, other.Role, other.Id, other.TestId, other.Within, other.Path)
-        && (Id.Length > 0 || TestId.Length > 0 || string.Equals(Name, other.Name, StringComparison.Ordinal));
+        && (Id.Length > 0 || string.Equals(Name, other.Name, StringComparison.Ordinal));
 
     // the part of the box that is inside the window
     private static PartBox? BoxOf(JsonElement root)

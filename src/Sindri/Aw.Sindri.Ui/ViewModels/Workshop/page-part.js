@@ -1,8 +1,9 @@
 // Names the part of a page under a point. It only reads: it changes nothing on the page, adds no listener and sends no event, so the page can't notice it.
 // The app calls it with the point as fractions of the window (0 to 1) and gets one JSON text back, or "null".
+// With an id and a test id as the third value it names the one part that has them, or else the part at the point.
 // With a third number it names the part with that number among those in view, for the keyboard. It counts round: after the last comes the first.
 // It never reads what a person typed: no field's value, no text of an editable area. The one exception is the caption of a submit, reset or plain button input.
-(function (across, down, number) {
+(function (across, down, which) {
   'use strict';
   var LIMIT = 2000;
   var NODES = 400;
@@ -97,7 +98,19 @@
     for (var i = 0; i < all.length && i < MOST; i++) {
       if (stands(all[i], wide, high)) { parts.push(all[i]); }
     }
-    return parts.length ? parts[((number % parts.length) + parts.length) % parts.length] : null;
+    return parts.length ? parts[((which % parts.length) + parts.length) % parts.length] : null;
+  }
+
+  // The part that was marked, where it stands now. Two parts with one name could be mixed up, so then the point decides.
+  function known(wide, high) {
+    var all = document.querySelectorAll('[id],[data-testid],[data-test-id],[data-test],[data-cy],[data-qa]'), found = null;
+    if (all.length > MOST) { return null; }
+    for (var i = 0; i < all.length; i++) {
+      if (attr(all[i], 'id') !== which.id || testIdOf(all[i]) !== which.testId) { continue; }
+      if (found) { return null; }
+      found = all[i];
+    }
+    return found && stands(found, wide, high) ? found : null;
   }
 
   // The view of a page that changes without loading, as a number: its address stays on the page.
@@ -154,8 +167,8 @@
   try {
     var wide = window.innerWidth, high = window.innerHeight;
     var x = across * wide, y = down * high, left = 0, top = 0;
-    var chosen = typeof number === 'number' ? numbered(wide, high) : null;
-    if (typeof number === 'number' && !chosen) { return 'null'; }
+    var chosen = typeof which === 'number' ? numbered(wide, high) : which ? known(wide, high) : null;
+    if (typeof which === 'number' && !chosen) { return 'null'; }
     var hit = chosen || deepest(document, x, y);
     for (var inside = hit && !chosen && frameDocument(hit), depth = 0; inside && depth < 5; inside = frameDocument(hit), depth++) {
       var frame = hit.getBoundingClientRect();

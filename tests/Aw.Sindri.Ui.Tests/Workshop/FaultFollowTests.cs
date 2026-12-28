@@ -127,7 +127,7 @@ public sealed class FaultFollowTests
         await Later();
 
         Assert.DoesNotContain("steal(\"", _page.Scripts[^1], StringComparison.Ordinal);
-        Assert.Contains("\\u0022});", _page.Scripts[^1], StringComparison.Ordinal);
+        Assert.Contains("\"id\":\"\\u0027}); steal(\\u0027", _page.Scripts[^1], StringComparison.Ordinal);
     }
 
     [Fact]
