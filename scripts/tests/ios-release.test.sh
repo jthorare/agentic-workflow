@@ -64,7 +64,7 @@ rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
 uploads() { grep -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null | grep -vc export-check; }   # the local export uploads nothing
 none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
-fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
 
 A=$(commit "$U/a.cs")
 echo "== dry run"
@@ -219,6 +219,15 @@ fresh; rights aps-environment production; touch "$F/export-drops"; rel; expect "
 check_not "and it is not marked as maybe up" test -e "$R/state/uploading-sha"
 fresh; rights aps-environment production; echo com.apple.developer.extra >"$F/export-adds"; rel; expect "a right the export added stops it" 1 "com.apple.developer.extra"; none "added right"
 fresh; rights aps-environment production; echo 70 >"$F/local-export.exit"; rel; expect "a local export that fails uploads nothing" 1 "local export failed"; none "failed local export"
+fresh; rights aps-environment production; echo 1 >"$F/msbuild.exit"; rel; expect "a project that can't be asked for its rights stops" 1 "could not read the app's entitlements"; none "failed msbuild"
+check_not "nothing is built (failed msbuild)" grep -q "^build " "$MAC/calls/dotnet"
+for x in application-identifier=OTHER.com.example.fixture application-identifier=fixtureteam.x com.apple.developer.team-identifier=OTHER get-task-allow; do
+  fresh; rights aps-environment production; echo "$x" >"$F/export-adds"; rel; expect "an exported app with $x stops it" 1 "not on the list: ${x%%=*}"; none "$x"
+done
+fresh; rights aps-environment production; touch "$F/codesign-silent"; rel; expect "codesign that prints nothing stops it" 1 "could not be read"; none "silent codesign"
+for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns; do
+  fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension"; none "$x"
+done
 fresh; : >"$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e.cs"); rel; expect "a file every build would sign with still stops it" 1 "Entitlements.plist"; none "Entitlements.plist"
 rm "$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e2.cs")
 
