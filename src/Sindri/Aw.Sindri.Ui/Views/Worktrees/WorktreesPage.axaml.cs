@@ -41,6 +41,7 @@ internal sealed partial class WorktreesPage : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Follow(page: null);
+        FollowTab(window: null);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -49,6 +50,7 @@ internal sealed partial class WorktreesPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         Follow(DataContext as WorktreesPageViewModel);
+        FollowTab(TopLevel.GetTopLevel(this));
     }
 
     private void Follow(WorktreesPageViewModel? page)

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views.Worktrees;
@@ -8,6 +9,8 @@ namespace Aw.Sindri.Ui.Views.Worktrees;
 /// <summary>Keyboard use of the virtualized rows (<see cref="WorktreesPage"/>, continued; issue 7118).</summary>
 internal sealed partial class WorktreesPage
 {
+    private TopLevel? _window;
+
     private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e) => TabInOrder(e.Container, e.Index);
 
     private void OnRowIndexChanged(object? sender, ContainerIndexChangedEventArgs e) => TabInOrder(e.Container, e.NewIndex);
@@ -46,6 +49,42 @@ internal sealed partial class WorktreesPage
             BuildRow(next);
         }
     }
+
+    // why the window: Tab can come into the rows from any control of it, and its own handler has already moved the focus when a key bubbles up to it
+    private void FollowTab(TopLevel? window)
+    {
+        _window?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
+        _window = window;
+        _window?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    // why: the row that had the focus last is where Avalonia's Tab comes back into the rows, also when that row is no longer built, and then the key does nothing.
+    // So that row is forgotten once the focus is outside. Tab comes in at the first row in view, Shift+Tab at the last row of the list, which is built for it.
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab || !IsEffectivelyVisible || _window?.FocusManager is not { } focus || ContainerOf(focus.GetFocusedElement()) is not null)
+        {
+            return;
+        }
+
+        WorktreeRows.ClearValue(KeyboardNavigation.TabOnceActiveElementProperty);
+        var back = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (ContainerOf(focus.FindNextElement(back ? NavigationDirection.Previous : NavigationDirection.Next)) is not null)
+        {
+            KeyboardNavigation.SetTabOnceActiveElement(WorktreeRows, back ? LastRow() : FirstRowInView());
+        }
+    }
+
+    private Control? LastRow()
+    {
+        BuildRow(WorktreeRows.ItemCount - 1);
+        return WorktreeRows.ContainerFromIndex(WorktreeRows.ItemCount - 1);
+    }
+
+    private Control? FirstRowInView() =>
+        this.FindAncestorOfType<ScrollViewer>() is { } scroll
+            ? WorktreeRows.GetRealizedContainers().Where(c => c.TranslatePoint(new Point(0, c.Bounds.Height), scroll)?.Y > 0).MinBy(WorktreeRows.IndexFromContainer)
+            : null;
 
     private void BuildRow(int index)
     {
