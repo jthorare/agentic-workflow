@@ -965,6 +965,61 @@
     }
   },
   {
+    "name": "board_card_add_many",
+    "description": "Add up to 50 cards to a Sindri board in one call, each with a title and notes. One card that is refused refuses the whole call: the answer names it by its place in the list and no card is added. Send the same key with the same titles again and nothing is added twice. A title is taken as it is: an issue key in it brings no issue in.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "key": {
+          "type": "string",
+          "description": "Your key for this call, 1 to 100 characters on one line; repeat it on a retry"
+        },
+        "cards": {
+          "type": "array",
+          "description": "The cards, 1 to 50",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Card title, 1 to 300 characters on one line"
+              },
+              "notes": {
+                "type": "string",
+                "description": "The card's notes, at most 8000 characters"
+              }
+            }
+          },
+          "maxItems": 50
+        },
+        "column": {
+          "type": "string",
+          "description": "The column of the new cards; left out, the board's first"
+        }
+      },
+      "required": [
+        "board",
+        "key",
+        "cards"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_card_upsert",
     "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
     "inputSchema": {
