@@ -20,7 +20,7 @@ internal sealed partial class ShellView
     {
         if (e.Key == Key.V && e.KeyModifiers == _command && Shell is { } shell && TakesPaste(shell, e.Source as Visual))
         {
-            _ = OpenPasted(shell);
+            _ = OpenPasted(shell, ReadClipboard);
         }
 
         return false;
@@ -38,25 +38,22 @@ internal sealed partial class ShellView
         BuiltOrNull<Border>("WorkflowDeleteConfirm") is { IsEffectivelyVisible: true }
         || this.GetVisualDescendants().OfType<BoardAdvanceQuestion>().Any(static question => question.IsEffectivelyVisible);
 
-    // why: the read takes a while, so what may take the paste is asked again after it
-    private async Task OpenPasted(ShellViewModel shell)
-    {
-        if (TopLevel.GetTopLevel(this) is not { Clipboard: { } clipboard } top)
-        {
-            return;
-        }
+    private Task<string?> ReadClipboard() => TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? clipboard.TryGetTextAsync() : Task.FromResult<string?>(null);
 
+    // why: the read takes a while, so what may take the paste is asked again after it
+    internal async Task OpenPasted(ShellViewModel shell, Func<Task<string?>> read)
+    {
         string? text;
         try
         {
-            text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
+            text = await read().ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is TimeoutException or ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
         {
             return;   // nothing was asked for by name, so there is nothing to say
         }
 
-        if (TakesPaste(shell, top.FocusManager?.GetFocusedElement() as Visual))
+        if (TakesPaste(shell, TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual))
         {
             shell.Palette.PasteLink(text);
         }
