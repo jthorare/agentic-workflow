@@ -57,7 +57,9 @@ internal sealed class WallScreen : IDisposable
     internal async Task Settle()
     {
         bool Live() => Panes().Count == _wall.Panes.Count && Panes().TrueForAll(static p => p.Bounds.Width > 50 && !p.Dimmed);
-        for (var i = 0; i < 500 && !Live(); i++)
+        // why: on a loaded computer 500 turns can pass before the picture is there, so both limits must be over
+        var from = TimeProvider.System.GetTimestamp();
+        for (var i = 0; !Live() && (i < 500 || TimeProvider.System.GetElapsedTime(from) < TimeSpan.FromSeconds(30)); i++)
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(2, TestContext.Current.CancellationToken);
