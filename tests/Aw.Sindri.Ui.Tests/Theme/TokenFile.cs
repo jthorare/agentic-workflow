@@ -17,7 +17,10 @@ internal sealed class TokenFile
     internal XDocument Document { get; }
 
     /// <summary>Theme/Tokens.axaml.</summary>
-    internal static TokenFile Load() => new(XDocument.Load(Path.Combine(UiSource.Theme, "Tokens.axaml")));
+    internal static TokenFile Load() => Load("Tokens.axaml");
+
+    /// <summary>A resource dictionary file under Theme/.</summary>
+    internal static TokenFile Load(string fileName) => new(XDocument.Load(Path.Combine(UiSource.Theme, fileName)));
 
     /// <summary>Every resource element with its x:Key.</summary>
     internal IReadOnlyDictionary<string, XElement> Resources =>

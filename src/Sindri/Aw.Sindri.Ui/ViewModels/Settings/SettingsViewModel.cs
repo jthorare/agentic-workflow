@@ -225,6 +225,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             ReduceMotion = stored.ReduceMotion;
             TextScale = stored.TextScale;
+            Theme = stored.Theme;
             HomeAsRows = string.Equals(stored.HomeLayout, UiPreferences.HomeRows, StringComparison.Ordinal);
             SystemReducesMotion = _motion.ReduceMotion;
         }
@@ -256,14 +257,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Save();
     }
 
-    private void Apply() => _apply(new AppearanceSettings(TextScale, IsMotionReduced));
+    private void Apply() => _apply(new AppearanceSettings(TextScale, IsMotionReduced, Theme));
 
-    // Writes the two values over whatever else the file holds by then, through the app's one write queue (shared with the
+    // Writes the three values over whatever else the file holds by then, through the app's one write queue (shared with the
     // shell). A refused write leaves the setting applied for this session; the next change tries again.
     private void Save()
     {
-        var (scale, reduce) = (TextScale, ReduceMotion);
-        _ = _preferences.Update(p => p with { TextScale = scale, ReduceMotion = reduce });
+        var (scale, reduce, theme) = (TextScale, ReduceMotion, Theme);
+        _ = _preferences.Update(p => p with { TextScale = scale, ReduceMotion = reduce, Theme = theme });
     }
 
     private void OnMotionChanged(object? sender, EventArgs e) => _ui.PostOrInline(Reread);

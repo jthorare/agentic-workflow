@@ -21,6 +21,8 @@ public sealed class TokenTests
         ("HairlineStrong", "#34343a"),
         ("HairlineTertiary", "#3e3e44"),
         ("Ink", "#f7f8f8"),
+        ("Terminal.Canvas", "#08090a"),
+        ("Terminal.Ink", "#f7f8f8"),
         ("InkMuted", "#d0d6e0"),
         ("InkSubtle", "#8a8f98"),
         ("InkTertiary", "#74787f"),
