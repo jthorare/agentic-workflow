@@ -42,6 +42,9 @@ internal sealed class GetSessionMessagesService(SessionSeats seats, IMateTranscr
 
     private static string Doing(SessionSeat seat) => seat.Ended ? "ended" : ChatPage.Doing(seat.Session.State);
 
+    private static bool IsForeign(SessionSeat seat, MateTranscript part) =>
+        part.Provider is { } by && !string.Equals(by, seat.Session.Ref.Provider.Value, StringComparison.Ordinal);
+
     private static GetSessionMessagesResponse NoChat(SessionSeat seat) =>
         new(Conversation: null, Doing(seat), [], Earlier: false, More: false, Continues: false, CanSend: false);
 
@@ -56,7 +59,7 @@ internal sealed class GetSessionMessagesService(SessionSeats seats, IMateTranscr
         // why: a place belongs to one transcript file; in another one it would hide messages
         var continues = MateConversation.SameTranscript(request.Conversation, seat.Conversation);
         var read = await transcript.Read(seat.Session.Ref.Id.Value, continues ? request.After : null, ChatPage.Most, cancellationToken).ConfigureAwait(false);
-        return read is null ? NoChat(seat) : Answer(seat, read, continues, canSend);
+        return read is null || IsForeign(seat, read) ? NoChat(seat) : Answer(seat, read, continues, canSend);
     }
 
     // why: never the newest messages in place of older ones, so a place that can't be used is refused
@@ -67,7 +70,7 @@ internal sealed class GetSessionMessagesService(SessionSeats seats, IMateTranscr
             return SindriErrors.SessionConversationChanged.With("ask again without 'before'");
         }
 
-        return await transcript.ReadBefore(seat.Session.Ref.Id.Value, before, ChatPage.Most, cancellationToken).ConfigureAwait(false) is { } older
+        return await transcript.ReadBefore(seat.Session.Ref.Id.Value, before, ChatPage.Most, cancellationToken).ConfigureAwait(false) is { } older && !IsForeign(seat, older)
             ? Answer(seat, older, continues: true, canSend)
             : SindriErrors.SessionPlaceRefused.With("ask again without 'before'");
     }
