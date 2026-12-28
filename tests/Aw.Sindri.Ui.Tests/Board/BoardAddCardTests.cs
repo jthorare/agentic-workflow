@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -52,6 +53,7 @@ public sealed class BoardAddCardTests
     [Theory]
     [InlineData("https://github.com/acme/app/issues/12 Change only the read.", "https://github.com/acme/app/issues/12", "Change only the read.")]
     [InlineData("https://github.com/Acme/App/issues/12/  Change only the read.\nNot the rule.", "https://github.com/Acme/App/issues/12/", "Change only the read.\nNot the rule.")]
+    [InlineData("https://github.com/acme/app/issues/12 Change only the read.\r\n\r\nNot  the rule.", "https://github.com/acme/app/issues/12", "Change only the read.\n\nNot  the rule.")]
     [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login Change only the read.", "https://linear.app/acme/issue/AW-12/fix-the-login", "Change only the read.")]
     public Task A_text_that_begins_with_an_issue_link_is_that_issue_and_the_rest_its_notes(string text, string title, string notes) => OnBoard(async (window, hub) =>
     {
@@ -89,6 +91,19 @@ public sealed class BoardAddCardTests
 
         Assert.Equal("mine\n\nChange only the read.", Assert.Single(_server.DetailSaves).Notes);
         Assert.Equal(Added, _server.Woken[0].Text);
+    });
+
+    [Fact]
+    public Task A_card_that_no_server_stored_still_shows_its_notes() => OnBoard(async (window, hub) =>
+    {
+        _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards answered 404");
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.");
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => !hub.Columns[0].IsAddingCard);
+
+        var card = hub.Columns[0].All.Single(static c => string.Equals(c.Title, "https://github.com/acme/app/issues/12", StringComparison.Ordinal));
+        Assert.Equal("Change only the read.", card.Notes);
     });
 
     [Fact]

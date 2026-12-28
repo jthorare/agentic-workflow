@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>What the add box makes of a message: the first line is the card's title, the rest its notes (issue 6774). Of a line that begins with an issue link only the link is the title, because the server makes the issue's card of a bare link (issue 7036).</summary>
+/// <summary>What the add box makes of a message: the first line is the card's title, the rest its notes (issue 6774). Of a text that begins with an issue link only the link is the title, because the server makes the issue's card of a bare link (issue 7036).</summary>
 /// <param name="Title">The title; empty when the message holds no text.</param>
 /// <param name="Notes">The notes, or null when the title says it all.</param>
 internal sealed record NewCardMessage(string Title, string? Notes)
@@ -29,14 +29,14 @@ internal sealed record NewCardMessage(string Title, string? Notes)
     internal static NewCardMessage Of(string? draft, string? repo)
     {
         var message = UntrustedText.Block((draft ?? string.Empty).ReplaceLineEndings("\n")).Trim();
-        var end = message.IndexOf('\n', StringComparison.Ordinal);
-        var first = BoardText.Clean(end < 0 ? message : message[..end]);
-        var rest = end < 0 ? string.Empty : message[(end + 1)..].Trim();
-        if (OfIssue(first, rest, repo) is { } issue)
+        if (OfIssue(message, repo) is { } issue)
         {
             return issue;
         }
 
+        var end = message.IndexOf('\n', StringComparison.Ordinal);
+        var first = BoardText.Clean(end < 0 ? message : message[..end]);
+        var rest = end < 0 ? string.Empty : message[(end + 1)..].Trim();
         if (first.Length <= MaxTitle)
         {
             return new(first, rest.Length > 0 ? rest : null);
@@ -46,15 +46,15 @@ internal sealed record NewCardMessage(string Title, string? Notes)
         return new(first[..(word > 0 ? word : MaxTitle)], message);
     }
 
-    // an issue's link as the title and what follows it as the notes; null for any other line
-    private static NewCardMessage? OfIssue(string first, string rest, string? repo)
+    // an issue's link as the title and what follows it, as it was typed, as the notes; null for any other text
+    private static NewCardMessage? OfIssue(string message, string? repo)
     {
-        var link = _issueLink.Match(first);
+        var link = _issueLink.Match(message);
         if (!link.Success || (link.Groups["repo"] is { Success: true } named && !string.Equals(named.Value, repo, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
 
-        return new(link.Groups["link"].Value, (first[link.Length..].Trim() + "\n" + rest).Trim());
+        return new(link.Groups["link"].Value, message[link.Length..].Trim());
     }
 }
