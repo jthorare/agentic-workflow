@@ -86,6 +86,23 @@ public sealed partial class LargestTextScrollTests
         window.Close();
     });
 
+    [Fact]
+    public Task With_a_refusal_note_and_the_keyboard_up_the_open_phones_pills_keep_a_buttons_height() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("6c-boards-icons", open: true);
+        var tab = (BoardsViewModel)view.GetVisualDescendants().OfType<BoardsView>().Single(static v => v.IsEffectivelyVisible).DataContext!;
+        tab.Refused.Text = "This card changed since the board was read. Look at it again, then move it.";
+        Settle();
+
+        view.Fit(default, view.Bounds.Height * Keyboard);
+        Settle();
+        Settle();
+
+        var pills = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "PillScroll", StringComparison.Ordinal));
+        Assert.True(pills.Bounds.Height >= Reach - Edge, $"the pills have {pills.Bounds.Height} points");
+        window.Close();
+    });
+
     // whether a point of the pill lies inside its rounded border; a radius larger than half a side is drawn as half that side
     private static bool Within(Point at, Button pill)
     {
