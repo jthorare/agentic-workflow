@@ -25,8 +25,10 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
-    <TextBlock DockPanel.Dock="Top" Margin="16,8" TextWrapping="Wrap" Text="{Binding Message}"
-               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <StackPanel DockPanel.Dock="Top" Margin="16,8" Spacing="8" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+      <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding CanRetry}" />
+    </StackPanel>
     <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
     <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="12,0,8,0" />
     <Border x:Name="WallPane" Background="Transparent">

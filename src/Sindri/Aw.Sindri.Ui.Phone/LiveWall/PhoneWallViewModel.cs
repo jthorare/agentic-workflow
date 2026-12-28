@@ -20,6 +20,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    /// <summary>What the wall says until the first read has ended.</summary>
+    internal const string Loading = "Loading…";
+
     private const string Ended = "ended";
 
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
@@ -62,7 +65,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
-    public string Message { get; private set => Set(ref field, value); } = string.Empty;
+    public string Message { get; private set => Set(ref field, value); } = Loading;
+
+    /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
+    public bool CanRetry { get; private set => Set(ref field, value); }
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -165,14 +171,18 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         if (read.IsError)
         {
             // why: a read that ran when the link went fails too, and its line would push the pictures down
-            Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
+            if (_shown)
+            {
+                (Message, CanRetry) = ("Couldn't read the sessions: " + read.Error.Message, true);
+            }
+
             _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
             Sync();
             return;
         }
 
         _sessions = KeepingEnded(read.Value.Sessions);
-        Message = _sessions.Count == 0 ? NoSessions : string.Empty;
+        (Message, CanRetry) = (_sessions.Count == 0 ? NoSessions : string.Empty, false);
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
