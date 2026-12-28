@@ -23,6 +23,12 @@ public sealed class MateTerminalTmuxTests : IDisposable
 
     private string Pane => Path.Combine(_tmux.Scratch, "pane");
 
+    private string Shown => Path.Combine(_tmux.Scratch, "screen");
+
+    private const string Holding = "───\n› hello\n───\n";
+
+    private const string Question = "  Do you want to proceed?\n❯ 1. Yes\n  2. No\n";
+
     public void Dispose() => _tmux.Dispose();
 
     [Fact(Timeout = 30_000)]
@@ -80,21 +86,63 @@ public sealed class MateTerminalTmuxTests : IDisposable
     [Fact]
     public async Task Another_session_in_the_pane_gets_the_text_and_enter_in_its_own_terminal()
     {
-        var typing = new SessionTyping(Host("7"), _processes);
+        var typing = new SessionTyping(Host("7", shownAfterText: Holding), _processes);
 
         Assert.Equal(MateSend.Delivered, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
         Assert.Equal(2, Keys().Count(static k => k.Contains("sindri-acme", StringComparison.Ordinal)));
         Assert.False(await typing.IsThere("sindri-acme", 7, 101, TestContext.Current.CancellationToken));
     }
 
+    // why: the agent can ask for a permission while the text waits for its Enter, and the Enter would answer it (issue 7040)
+    [Fact]
+    public async Task A_question_that_appears_in_the_pause_gets_no_enter()
+    {
+        var typing = new SessionTyping(Host("7", shownAfterText: Holding + Question), _processes);
+
+        Assert.Equal(MateSend.Uncertain, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        _ = Assert.Single(Keys());
+    }
+
+    [Fact]
+    public async Task The_mate_that_asks_in_the_pause_gets_no_enter_either()
+    {
+        Assert.Equal(MateSend.Uncertain, await Terminal("7", shownAfterText: Question).Send(_mate, "hello", TestContext.Current.CancellationToken));
+        _ = Assert.Single(Keys());
+    }
+
+    // why: a box without our text means something else has the keyboard
+    [Fact]
+    public async Task A_session_whose_box_lost_the_text_gets_no_enter()
+    {
+        var typing = new SessionTyping(Host("7"), _processes);
+
+        Assert.Equal(MateSend.Uncertain, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        _ = Assert.Single(Keys());
+    }
+
+    [Fact]
+    public async Task A_screen_that_cant_be_read_gets_no_text()
+    {
+        var typing = new SessionTyping(Host("7", unreadable: true), _processes);
+
+        Assert.Equal(MateSend.Asking, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Empty(Keys());
+    }
+
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
-    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null) =>
-        new(Host(pane, afterText, dead), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
+    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null, string? shownAfterText = null) =>
+        new(Host(pane, afterText, dead, shownAfterText), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
 
-    private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0")
+    private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0", string? shownAfterText = null, bool unreadable = false)
     {
         File.WriteAllText(Pane, pane);
+        const string empty = "───\n› \n───\n";
+        File.WriteAllText(Shown, empty);
+        var next = Path.Combine(_tmux.Scratch, "next");
+        var cleared = Path.Combine(_tmux.Scratch, "cleared");
+        File.WriteAllText(next, shownAfterText ?? empty);
+        File.WriteAllText(cleared, empty);
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
         var replace = afterText is null ? "" : $"printf %s '{afterText}' > '{Pane}'";
         string[] lines =
@@ -103,9 +151,10 @@ public sealed class MateTerminalTmuxTests : IDisposable
             """case " $* " in""",
             $"""  *pane_pid*) echo "{dead} $(cat '{Pane}')";;""",
             """  *" display-message "*) echo '0 0';;""",
-            """  *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 \n\342\224\200\342\224\200\342\224\200\n';;""",
-            $"""  *" -l "*) : ; {replace}""",
+            unreadable ? """  *" capture-pane "*) exit 1;;""" : $"""  *" capture-pane "*) cat '{Shown}';;""",
+            $"""  *" -l "*) cp '{next}' '{Shown}'; {replace}""",
             "  ;;",
+            $"""  *" Enter "*) cp '{cleared}' '{Shown}';;""",
             "esac",
             "",
         ];

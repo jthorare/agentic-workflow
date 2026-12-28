@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Testing;
 
@@ -81,6 +82,16 @@ public sealed class MessageSessionTests
 
         Assert.Equal("uncertain", (await _world.Send(1, "hello")).Value.Outcome);
         _ = Assert.Single(_world.Typing.Typed);
+    }
+
+    // why: the receipt of an id this old may be gone, so it could have been typed already
+    [Fact]
+    public async Task An_id_older_than_every_receipt_kept_is_not_typed()
+    {
+        _ = _world.Receipts.Save(new MateReceipts([], MateMessageId.From(SessionChatWorld.Id(5))));
+
+        Assert.Equal(SindriErrors.SessionMessageRefused.Code, (await _world.Send(4, "hello")).Error.Code);
+        Assert.Empty(_world.Typing.Typed);
     }
 
     [Theory]
