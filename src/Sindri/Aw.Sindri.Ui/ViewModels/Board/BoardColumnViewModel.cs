@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>One column of the board: its name, its Clawban 5-role color accent, collapse toggle, inline quick-add, and filtered cards.</summary>
-internal sealed class BoardColumnViewModel : ObservableObject
+internal sealed partial class BoardColumnViewModel : ObservableObject
 {
     private static readonly string[] _done = ["Done", "Merged", "Shipped", "Closed"];
     private static readonly string[] _todo = ["To Do", "Todo"];
@@ -155,9 +155,6 @@ internal sealed class BoardColumnViewModel : ObservableObject
 
     /// <summary>The button under the input that also starts the card's agent.</summary>
     public string AddAndStartText => Labels.BoardAddAndStart;
-
-    /// <summary>The tooltip of that button.</summary>
-    public string AddAndStartTip => Labels.BoardAddAndStartTip;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Every card of the column, whatever the filter.</summary>
@@ -191,6 +188,7 @@ internal sealed class BoardColumnViewModel : ObservableObject
         AddProblem = string.Empty;
         NewCardTitle = string.Empty;
         IsAddingCard = false;
+        PickAgent(agent: null);
     }
 
     /// <summary>Updates the column header's active workflow binding badges (issue 5524).</summary>

@@ -214,7 +214,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return Unresolved(target.Error);
         }
 
-        if (target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
+        if (target.Value.Terminal is not { } launch || await EndedTurn(launch, cancellationToken).ConfigureAwait(false) is not { } turn)
         {
             return none;
         }
@@ -232,11 +232,11 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return own.IsError ? own.Error : none;
         }
 
-        return EndedTurn(launch) is { } turn ? (launch, turn) : none;
+        return await EndedTurn(launch, cancellationToken).ConfigureAwait(false) is { } turn ? (launch, turn) : none;
     }
 
     // the turn that takes a message now, or null: a session a person holds is left alone
-    private DateTimeOffset? EndedTurn(LaunchId launch)
+    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
     {
         if (ports.Files.TakenOver(launch))
         {
@@ -255,7 +255,13 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return turns.Due(launch, now, now) ? now : null;
         }
 
-        return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is { } turn && turns.Due(launch, turn, clock.GetUtcNow()) ? turn : null;
+        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
+        {
+            return null;
+        }
+
+        // the message before began no turn that was reported, so only an empty box says that the agent waits for text
+        return !turns.Took(launch, turn) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false) ? turn : null;
     }
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one

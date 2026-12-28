@@ -54,12 +54,14 @@ public sealed class GoldenContractTests
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
+        ["boards-id-agents"] = As<BoardAgentsView>,   // GET /sindri/boards/{board}/agents: the Add card form's list (#7014)
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,
         ["decisions-id"] = As<CommandAcceptedView>,   // POST /decisions/{id}'s accepted goldens; the refusals are ProblemDetails
         ["requests"] = AsRequests,
         ["sessions"] = As<SessionList>,   // GET /sessions (collector CO-3); the 503 SND-SESSION-002 bodies are ProblemDetails
+        ["sessions-id-last-message"] = As<StepMessageView>,   // GET /sessions/{provider}/{id}/last-message: a recently ended session's last message (issue 7009)
         ["sessions-id"] = As<SessionView>,   // GET /sessions/{provider}/{id}; the 404 is ProblemDetails
         ["context-lenses"] = As<LensesView>,
         ["context-concepts"] = As<ContextConceptsView>,   // GET /sindri/context/concepts: the Context page's concept band (ui #1012); the refusals are ProblemDetails
@@ -193,6 +195,7 @@ public sealed class GoldenContractTests
     {
         "stop",
         "remote-pair-codes",   // issue 5561: 'sindri remote pair --json' prints this; Settings' Remote access card makes no code
+        "workshop", "workshop-approve",   // issue 7047: no screen yet; the CLI's `workshop` verbs call these
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)

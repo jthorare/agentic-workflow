@@ -42,6 +42,7 @@ internal static class DoctorParts
 
     private static async ValueTask<DoctorCheck[]> Read(DoctorPart part, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
     {
+        using var named = options.Running?.Begin(part.Name);
         var work = Task.Run(async () => await part.Run(cancellationToken).ConfigureAwait(false), CancellationToken.None);
         try
         {

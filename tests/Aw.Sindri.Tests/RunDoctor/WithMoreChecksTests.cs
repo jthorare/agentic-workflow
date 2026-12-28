@@ -141,6 +141,47 @@ public sealed class WithMoreChecksTests
         _ = Assert.NotNull(rows[2].ElapsedMs);   // why: a class that threw took time too
     }
 
+    [Fact]
+    public async Task Every_added_check_is_named_as_running_until_it_ends()
+    {
+        var running = new RunningChecks(TimeProvider.System);
+        var held = new Held();
+        IReadOnlyList<RunningCheck> meanwhile = [];
+        var doctor = new WithMoreChecks(new Core([_ok], exitCode: 0), [held]);
+        var request = new RunDoctorRequest
+        {
+            Running = running,
+            Harnesses = _ =>
+            {
+                meanwhile = running.Now();
+                held.Release.SetResult();
+                return ValueTask.FromResult<IReadOnlyList<DoctorCheck>>([]);
+            },
+        };
+
+        _ = await doctor.Handle(request, TestContext.Current.CancellationToken).AsTask().WaitAsync(_cap, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["held", "harnesses"], meanwhile.Select(c => c.Name), StringComparer.Ordinal);
+        Assert.Empty(running.Now());
+    }
+
+    [Fact]
+    public async Task A_check_that_throws_is_not_left_as_running()
+    {
+        var running = new RunningChecks(TimeProvider.System);
+
+        _ = await new WithMoreChecks(new Core([_ok], exitCode: 0), [new Throws()]).Handle(new RunDoctorRequest { Running = running }, TestContext.Current.CancellationToken);
+
+        Assert.Empty(running.Now());
+    }
+
+    [Theory]
+    [InlineData("SandboxDoctorChecks", "sandbox")]
+    [InlineData("GitHubPlacesDoctorChecks", "github places")]
+    [InlineData("OnyxLeftoverDoctor", "onyx leftover")]
+    [InlineData("harnesses", "harnesses")]
+    public void A_class_is_named_in_plain_words(string type, string words) => Assert.Equal(words, WithMoreChecks.Words(type));
+
     private sealed class Waits(string name) : IDoctorChecks
     {
         private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);

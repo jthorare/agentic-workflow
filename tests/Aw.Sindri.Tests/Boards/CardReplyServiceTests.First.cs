@@ -548,7 +548,7 @@ public sealed partial class CardReplyServiceTests
         var seat = (await first.Seat()).Value;
 
         Assert.Equal(
-            [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
+            [new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false), new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true)],
             seat.Choices);
     }
 
@@ -872,7 +872,8 @@ public sealed partial class CardReplyServiceTests
             Live = live;
             Proof = proof;
             Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes);
+            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes,
+                new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held));
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }

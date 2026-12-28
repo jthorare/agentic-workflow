@@ -18,6 +18,15 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     /// <summary>True when the forge just said that <see cref="HeadSha"/> is the pull request's head, so a line about another head is old.</summary>
     public bool HeadSeen { get; init; }
 
+    /// <summary>True when a new comment on the pull request is what asks.</summary>
+    public bool Comment { get; init; }
+
+    /// <summary>The key of a comment's message, so two comments are two messages and one comment is one.</summary>
+    public string CommentKey { get; init; } = string.Empty;
+
+    /// <summary>The login whose comment asks; the agent acts on that login's comments only.</summary>
+    public string Commenter { get; init; } = string.Empty;
+
     /// <summary>One message per card and key.</summary>
-    public string EventKey => Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
+    public string EventKey => Comment ? CommentKey : Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
 }

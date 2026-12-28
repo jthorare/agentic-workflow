@@ -18,6 +18,9 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
     public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => inner.Input(launch, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => inner.HasEmptyBox(launch, cancellationToken);
+
+    /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {
         var waited = await ledger.LatestByKeyPrefix($"launch.owner-waiting:{launch.Value}:", cancellationToken).ConfigureAwait(false);

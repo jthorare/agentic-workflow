@@ -30,6 +30,8 @@ internal sealed class BoardWakeRig : IDisposable
     private static readonly WorkflowSlug _stageSlug = WorkflowSlug.From("stage-in-review");
     private static readonly WorkflowId _conflicts = WorkflowId.From("WF-00000000000000000000000000000004");
     private static readonly WorkflowSlug _conflictSlug = WorkflowSlug.From("event-pr-conflict");
+    private static readonly WorkflowId _comments = WorkflowId.From("WF-00000000000000000000000000000005");
+    private static readonly WorkflowSlug _commentSlug = WorkflowSlug.From("event-pr-review-comment");
     private static readonly NodeId _wake = NodeId.From("wake");
 
     private BoardBaseChecks? _base;
@@ -56,6 +58,7 @@ internal sealed class BoardWakeRig : IDisposable
         var rig = new BoardWakeRig(await CardGateRig.Start());
         await rig.Workflow(_events, _eventSlug, Node("checks", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
         await rig.Workflow(_conflicts, _conflictSlug, Node("conflict", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Skill("fix", "pr-champion"));
+        await rig.Workflow(_comments, _commentSlug, Node("comment", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName));
         await rig.Workflow(_stages, _stageSlug, Skill("build", "spec-to-proven-pr"), Skill("review", "review"), Skill("diagnose", "root-cause"), Skill("champion", "pr-champion"), Node("wait_ci", PrWaitBlock.TypeName));
         return rig;
     }
@@ -74,7 +77,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes),
+            new BoardWakeMessenger(Cards.H.Cards(), Live, slice.Callers, new CardOwnAgents(views, slice.Store), new CardAgentProof(slice.Clock), Wakes, new NoHistory()),
             new BoardMainRed(_base, store, Cards.Runs, slice.Clock));
     }
 
@@ -99,6 +102,26 @@ internal sealed class BoardWakeRig : IDisposable
         Run(_conflicts, _conflictSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["headSha"] = Sha, ["kind"] = "connection_event", ["event"] = "github.pr.conflict" });
 
     internal ValueTask<Result<BoardWoken>> WakeConflict(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token);
+
+    /// <summary>A running run a comment on the pull request started.</summary>
+    internal Task<WorkflowRunId> CommentRun(string body = "please rename this") =>
+        Run(_comments, _commentSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["body"] = body, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });
+
+    /// <summary>A run of a comment workflow that also has a step of <paramref name="type"/>, as the one installed before the ops file has.</summary>
+    internal async Task<WorkflowRunId> CommentRunWithStep(string type)
+    {
+        var id = WorkflowId.From("WF-00000000000000000000000000000006");
+        var slug = WorkflowSlug.From("comment-with-agent");
+        await Workflow(id, slug, Node("comment", "connection_event"), Node("wake", BoardCardWakeBlock.TypeName), Node("address", type));
+        return await Run(id, slug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });
+    }
+
+    /// <summary>What the wake node of a comment run decides; the comment's own run when none is given.</summary>
+    internal async ValueTask<Result<BoardWoken>> Comment(WorkflowRunId? run = null, string delivery = "d1")
+    {
+        var asking = run ?? await CommentRun();
+        return await Waker().Wake(new BoardWakeAsk(asking, _wake, Pr, string.Empty) { Comment = true, CommentKey = "comment:" + delivery, Commenter = "jthorare" }, Token);
+    }
 
     /// <summary>The pull request is open, red and does not merge.</summary>
     internal void RedAndConflicting()

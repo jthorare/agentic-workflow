@@ -25,8 +25,10 @@ internal sealed partial class WorkshopPage : UserControl
     {
         base.OnDataContextChanged(e);
         _followed?.Shown -= OnShown;
+        _followed?.Marking?.Stopped -= OnMarkingStopped;
         _followed = Page;
         _followed?.Shown += OnShown;
+        _followed?.Marking?.Stopped += OnMarkingStopped;
     }
 
     /// <inheritdoc />
@@ -46,6 +48,17 @@ internal sealed partial class WorkshopPage : UserControl
             _ = WorkshopAddress.Focus(NavigationMethod.Tab);
         }
     }
+
+    // The form and the layer are gone, and the keyboard was in one of them.
+    private void OnMarkingStopped(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (WorkshopMark is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+        {
+            _ = WorkshopMark.Focus();
+        }
+    }, DispatcherPriority.Loaded);
+
+    private void OnMark(object? sender, RoutedEventArgs e) => Page?.Mark();
 
     private void OnAddressKey(object? sender, KeyEventArgs e)
     {

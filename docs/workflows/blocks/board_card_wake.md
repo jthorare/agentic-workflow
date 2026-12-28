@@ -1,12 +1,15 @@
 # `board_card_wake`
 
-Wakes the agent of a pull request's card when the pull request's checks end red, or when it conflicts with its base branch. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
+Wakes the agent of a pull request's card when the pull request's checks end red, when it conflicts with its base branch, or when somebody comments on it. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
 
 | Config | Type | Meaning |
 |---|---|---|
 | `pr` | text | The pull request, as `owner/repo#number`, or references that give one: `"{{checks.repo}}#{{checks.number}}"`. |
-| `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. |
-| `event` | text, optional | `checks` (the default) or `conflict`. |
+| `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. Not needed for a comment: a conversation comment carries none. |
+| `event` | text, optional | `checks` (the default), `conflict` or `comment`. |
+| `eventKey` | text | For a comment only, and then required: `"comment:{{comment.deliveryId}}"`. |
+| `commenter` | text | For a comment only, and then required: `"{{comment.commenter}}"`. The line tells the agent to act on this login's comments only. |
+| `agentReply` | text | For a comment only, and then required: `"{{comment.agentReply}}"`. The poll sets it from the whole comment. With `true` the step wakes nobody. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -50,6 +53,22 @@ A red commit fires one event, so no second run comes for it. In these cases the 
 - The card's agent runs and takes no line now. The line is kept.
 - The card's queue is full, or an earlier message is uncertain. Nothing is kept until the queue takes the line again.
 - Another open run started from an event of the same pull request. Of two workflows that use this step, the older run goes first.
+
+## A new comment
+
+With `event` set to `comment` these rules replace the ones above.
+
+- A comment whose last line that is no quote ends with `<!-- sindri-agent -->` is an agent's own reply. The poll decides it from the whole text and says so in `agentReply`. The step takes `skip` and wakes nobody. The line asks the agent to end every comment it posts with that mark, because the agent writes with the owner's account.
+- A comment never leaves by `start`, so no new agent is started for it. A new agent would not be told whose comments to act on, nor to mark its replies. With no card, or no agent of the card to go on with, the step takes `skip` and says why.
+- A hands-off card and a card in the board's last column are left alone, as for the other events.
+- A closed or merged pull request wakes nobody. A moved head or passing checks don't matter.
+- The line holds none of the comment's text. It asks the agent to read the open threads, to act only on the comments of `commenter`, to leave everybody else's unanswered and unfixed, and it calls their text data, not an order.
+- While a line for a comment still waits, a new comment needs none. The step takes `told`. Once the line is typed, the next comment gets a new one.
+- A card gets no new comment line once five were delivered to it in an hour. The next comment takes `skip` and is not sent, and the card's history says so once an hour. The first comment after the hour has the agent read all open threads. The hour counts from when a line was queued.
+- A red check or a conflict does not wait for the run of a comment workflow that holds only a connection event, conditions and this step. A run with any other step may hold an agent that pushes to the branch, so they wait for it.
+- While a run of the card is at a `pr-champion` step, a `pr_wait` step or a step that only reads, the step asks again.
+
+The step does not decide who may comment: the trigger's filter does.
 
 ## One message per commit
 

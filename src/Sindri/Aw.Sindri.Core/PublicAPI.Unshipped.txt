@@ -11962,6 +11962,8 @@ Aw.Sindri.Core.Sandbox.Plan.PlanMount.Path.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PlanMount(string! Path, Aw.Sindri.Core.Sandbox.Plan.PlanMountKind Kind, string? Source = null, long? Size = null, string! Reason = "", bool Optional = false, bool PrivateScratch = false) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.get -> bool
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Size.get -> long?
@@ -32621,7 +32623,7 @@ override Aw.Sindri.Core.Launches.LaunchSessionNote.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchSessionNote.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator !=(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator ==(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
-const Aw.Sindri.Core.Views.ViewSchema.Version = 63 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 64 -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Ids.MissionId
 Aw.Sindri.Core.Ids.MissionId.Equals(Aw.Sindri.Core.Ids.MissionId other) -> bool
@@ -32797,10 +32799,12 @@ static Aw.Sindri.Core.Missions.StageDeps.operator ==(Aw.Sindri.Core.Missions.Sta
 static Aw.Sindri.Core.Missions.WaveRules.Waves(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.StageDeps!>! stages) -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.StageId, int>!
 Aw.Sindri.Core.Boards.BoardCardDetailing
 Aw.Sindri.Core.Boards.BoardCardDetailing.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardDetailing!
-Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.get -> string?
+Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.init -> void
-Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Equals(Aw.Sindri.Core.Boards.BoardCardDetailing? other) -> bool
@@ -33733,6 +33737,9 @@ static Aw.Sindri.Core.CardTies.LaunchCard.operator !=(Aw.Sindri.Core.CardTies.La
 static Aw.Sindri.Core.CardTies.LaunchCard.operator ==(Aw.Sindri.Core.CardTies.LaunchCard? left, Aw.Sindri.Core.CardTies.LaunchCard? right) -> bool
 const Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedByField = "sindriAskedBy" -> string!
 static Aw.Sindri.Core.Graph.Runs.CardBoundRun.AskedBy(string? trigger) -> Aw.Sindri.Core.Launch.LaunchId?
+static Aw.Sindri.Core.Reviews.Readiness.ReviewReadiness.Reviewed(Aw.Kernel.Result<Aw.Sindri.Core.Reviews.Readiness.ReviewReceipt?>! receipt, Aw.Sindri.Core.Reviews.Readiness.ObservedPullTarget! target, string? diff) -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullReview.CanWrite.init -> void
 Aw.Sindri.Core.Events.BoardColumnSkill
 Aw.Sindri.Core.Events.BoardColumnSkill.<Clone>$() -> Aw.Sindri.Core.Events.BoardColumnSkill!
 Aw.Sindri.Core.Events.BoardColumnSkill.BoardColumnSkill(string! Skill, Aw.Sindri.Core.Events.ColumnSkillInput Input = Aw.Sindri.Core.Events.ColumnSkillInput.None) -> void
@@ -33815,6 +33822,8 @@ static Aw.Sindri.Core.Forge.CheckConclusions.IsPassed(string! conclusion) -> boo
 static Aw.Sindri.Core.Forge.CheckConclusions.IsUnfinished(string! conclusion) -> bool
 static Aw.Sindri.Core.Forge.CheckConclusions.OnlyCancelled(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs) -> bool
 static Aw.Sindri.Core.Reviews.RequiredChecks.CancelledText(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullCheckRun!>! runs, string! headSha) -> string?
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullCheck.Replaced.get -> bool
+Aw.Sindri.Core.Reviews.Readiness.ObservedPullCheck.Replaced.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.KeepsStepTime.get -> bool
 Aw.Sindri.Core.Launch.LaunchRequest.KeepsStepTime.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxRequest.KeepsStepTime.get -> bool
@@ -33824,6 +33833,8 @@ Aw.Sindri.Core.Events.ItemOpenRequested.ForMessage.init -> void
 Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
+Aw.Sindri.Core.Mate.MateTranscript.Provider.get -> string?
+Aw.Sindri.Core.Mate.MateTranscript.Provider.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Events.ColumnReport
 Aw.Sindri.Core.Events.ColumnReport.Blocked = 1 -> Aw.Sindri.Core.Events.ColumnReport
@@ -33923,6 +33934,69 @@ const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> stri
 static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardMerged = "board.card.merged" -> string!
+Aw.Sindri.Core.Events.BoardCardMerged
+Aw.Sindri.Core.Events.BoardCardMerged.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardMerged!
+Aw.Sindri.Core.Events.BoardCardMerged.BoardCardMerged(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Events.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardMerged.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Pr.get -> string!
+Aw.Sindri.Core.Events.BoardCardMerged.Pr.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Head.get -> string!
+Aw.Sindri.Core.Events.BoardCardMerged.Head.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.How.get -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.BoardCardMerged.How.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.By.get -> string!
+Aw.Sindri.Core.Events.BoardCardMerged.By.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Events.BoardCardMerged.At.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.WithoutReview.get -> bool
+Aw.Sindri.Core.Events.BoardCardMerged.WithoutReview.init -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Events.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Equals(Aw.Sindri.Core.Events.BoardCardMerged? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardMerged.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardMerged.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardMerged.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardMerged.operator !=(Aw.Sindri.Core.Events.BoardCardMerged? left, Aw.Sindri.Core.Events.BoardCardMerged? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardMerged.operator ==(Aw.Sindri.Core.Events.BoardCardMerged? left, Aw.Sindri.Core.Events.BoardCardMerged? right) -> bool
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardMergeUnanswered!
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.BoardCardMergeUnanswered(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Events.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Card.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Pr.get -> string!
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Pr.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Head.get -> string!
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Head.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.How.get -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.How.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.By.get -> string!
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.By.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.At.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.WithoutReview.get -> bool
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.WithoutReview.init -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Events.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Equals(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? other) -> bool
+override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator !=(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
+static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator ==(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
+const Aw.Sindri.Core.Events.EventTypes.BoardCardMergeUnanswered = "board.card.merge.unanswered" -> string!
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.AgentAsks = 11 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+Aw.Sindri.Core.NeedsYou.SubjectKind.Card = 10 -> Aw.Sindri.Core.NeedsYou.SubjectKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRoutes.Card(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Ids.BoardCardId card) -> string!
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentAsks(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.get -> Aw.Sindri.Core.Sessions.AskingReason?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.get -> string?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.init -> void
+Aw.Sindri.Core.WaitingNotices.IAskingCards.All(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardSeatChoice!>?
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.init -> void
 Aw.Sindri.Core.Boards.CardSeatChoice
@@ -33951,9 +34025,85 @@ const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.TypeName = "run_workflow" -> 
 Aw.Sindri.Core.Mate.IMateStartReport
 Aw.Sindri.Core.Mate.IMateStartReport.Started() -> bool
 Aw.Sindri.Core.Mate.MateSend.Starting = 6 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Unreadable = 9 -> Aw.Sindri.Core.Mate.MateSend
 Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Gone = 1 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Unreadable = 2 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.FolderReach
+Aw.Sindri.Core.Mate.ISessionReceiptStore
+Aw.Sindri.Core.Mate.ISessionTyping
+Aw.Sindri.Core.Mate.ISessionTyping.IsThere(string! tmuxSession, int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Mate.ISessionTyping.Send(Aw.Sindri.Core.Mate.TypingTarget! target, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+Aw.Sindri.Core.Mate.TypingTarget
+Aw.Sindri.Core.Mate.TypingTarget.Codex.get -> bool
+Aw.Sindri.Core.Mate.TypingTarget.Pid.get -> int
+Aw.Sindri.Core.Mate.TypingTarget.StartTicks.get -> long
+Aw.Sindri.Core.Mate.TypingTarget.TmuxSession.get -> string!
+Aw.Sindri.Core.Mate.TypingTarget.TypingTarget(string! tmuxSession, int pid, long startTicks, bool codex) -> void
+static readonly Aw.Sindri.Core.SindriErrors.SessionCannotSend -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionConversationChanged -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionAsking -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionMessageRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionReceiptsInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionPlaceRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionScreenUnreadable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionDraft -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionNoLetters -> Aw.Kernel.ErrorDefinition!
 static Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.CutOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+Aw.Sindri.Core.Boards.CardReplySend.Draft = 6 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplySend.NoLetters = 7 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplyRefusals
+static Aw.Sindri.Core.Boards.CardReplyRefusals.Reason(Aw.Sindri.Core.Boards.CardReplySend sent) -> string?
+Aw.Sindri.Core.Mate.MateSend.Draft = 7 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.NoLetters = 8 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Boards.ICardReplyTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ResultFileTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Mate.ChatMessage
+Aw.Sindri.Core.Mate.ChatMessage.<Clone>$() -> Aw.Sindri.Core.Mate.ChatMessage!
+Aw.Sindri.Core.Mate.ChatMessage.ChatMessage(long Seq, string! From, System.DateTimeOffset At, string! Text, bool Cut) -> void
+Aw.Sindri.Core.Mate.ChatMessage.Seq.get -> long
+Aw.Sindri.Core.Mate.ChatMessage.Seq.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.From.get -> string!
+Aw.Sindri.Core.Mate.ChatMessage.From.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Mate.ChatMessage.At.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.Text.get -> string!
+Aw.Sindri.Core.Mate.ChatMessage.Text.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.Deconstruct(out long Seq, out string! From, out System.DateTimeOffset At, out string! Text, out bool Cut) -> void
+Aw.Sindri.Core.Mate.ChatMessage.Equals(Aw.Sindri.Core.Mate.ChatMessage? other) -> bool
+override Aw.Sindri.Core.Mate.ChatMessage.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.ChatMessage.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.ChatMessage.ToString() -> string!
+static Aw.Sindri.Core.Mate.ChatMessage.operator !=(Aw.Sindri.Core.Mate.ChatMessage? left, Aw.Sindri.Core.Mate.ChatMessage? right) -> bool
+static Aw.Sindri.Core.Mate.ChatMessage.operator ==(Aw.Sindri.Core.Mate.ChatMessage? left, Aw.Sindri.Core.Mate.ChatMessage? right) -> bool
+Aw.Sindri.Core.Mate.ChatMessage.Cut.get -> bool
+Aw.Sindri.Core.Mate.ChatMessage.Cut.init -> void
+Aw.Sindri.Core.Mate.ChatOnce
+Aw.Sindri.Core.Mate.ChatKnown
+Aw.Sindri.Core.Mate.ChatKnown.Answer.get -> string?
+Aw.Sindri.Core.Mate.ChatKnown.Before.get -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.ChatKnown.Fresh.get -> Aw.Sindri.Core.Mate.MateReceipt!
+Aw.Sindri.Core.Mate.ChatKnown.Reused.get -> bool
+Aw.Sindri.Core.Mate.ChatKnown.TooOld.get -> bool
+static Aw.Sindri.Core.Mate.ChatOnce.Look(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Ids.MateMessageId message, string! fingerprinted) -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.ChatKnown!>!
+static Aw.Sindri.Core.Mate.ChatOnce.Type(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Mate.ChatKnown! known, System.Func<System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>>! type) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateSend>!>
+static Aw.Sindri.Core.Mate.ChatOnce.TypedNothing(Aw.Sindri.Core.Mate.MateSend send) -> bool
+static Aw.Sindri.Core.Mate.ChatOnce.Word(Aw.Sindri.Core.Mate.MateSend? outcome) -> string!
+Aw.Sindri.Core.Mate.ChatText
+const Aw.Sindri.Core.Mate.ChatText.Max = 4000 -> int
+const Aw.Sindri.Core.Mate.ChatText.Ending = "exit and quit on their own would end the agent; nothing was typed (fix: say it in a sentence, or use its terminal)" -> string!
+static Aw.Sindri.Core.Mate.ChatText.EndsAgent(string? text) -> bool
+static Aw.Sindri.Core.Mate.ChatText.IsCommand(string? text) -> bool
+static Aw.Sindri.Core.Mate.ChatText.IsOneLine(string? text) -> bool
+Aw.Sindri.Core.Mate.ChatPage
+const Aw.Sindri.Core.Mate.ChatPage.Most = 50 -> int
+static Aw.Sindri.Core.Mate.ChatPage.Shape(long? after, string? conversation, long? before) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Mate.ChatPage.Messages(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Mate.MateLine!>! lines, string! other) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.ChatMessage!>!
+static Aw.Sindri.Core.Mate.ChatPage.Before(Aw.Sindri.Core.Mate.MateTranscript! part, int shown) -> long?
+Aw.Sindri.Core.Commands.ChatOwner
+static Aw.Sindri.Core.Commands.ChatOwner.Refusal(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, string! refusal) -> Aw.Kernel.Error?
+Aw.Sindri.Core.Sessions.ChatAgents
+static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
+static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
+static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool

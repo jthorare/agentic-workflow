@@ -99,6 +99,29 @@ public sealed class DoctorPartsTests
         Assert.Equal(["first", "held", "last"], timer.Parts.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_part_is_named_as_running_until_it_answers()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var running = new RunningChecks(clock);
+        var timer = new Times();
+        DoctorPart[] parts =
+        [
+            new("held", async ct => { await held.Task.WaitAsync(ct); return [Row("held")]; }),
+            new("quick", _ => ValueTask.FromResult<DoctorCheck[]>([Row("quick")])),
+        ];
+
+        var pass = DoctorParts.Run(parts, _cap, new DoctorPartsOptions(Timer: timer) { Clock = clock, Running = running }, Ct).AsTask();
+        await timer.First.WaitAsync(_cap, TimeProvider.System, Ct);
+        var meanwhile = running.Now();
+        held.SetResult();
+        _ = await pass.WaitAsync(_cap, TimeProvider.System, Ct);
+
+        Assert.Equal(["held"], meanwhile.Select(c => c.Name), StringComparer.Ordinal);   // why: "quick" is done; its row waits its turn, and it must not be blamed for the wait
+        Assert.Empty(running.Now());
+    }
+
     // a clock nobody moves: no part of these tests can meet its limit
     private static DoctorPartsOptions Unhurried() => new() { Clock = new FakeTimeProvider(KnownInstants.Epoch) };
 

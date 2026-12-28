@@ -33,6 +33,12 @@ public static partial class EventTypes
     /// <summary>A card was reopened (issue 5247).</summary>
     public const string BoardCardReopened = "board.card.reopened";
 
+    /// <summary>A card's pull request merged through Sindri's own call (issue 6029).</summary>
+    public const string BoardCardMerged = "board.card.merged";
+
+    /// <summary>A merge was asked for and the forge gave no answer (issue 6029).</summary>
+    public const string BoardCardMergeUnanswered = "board.card.merge.unanswered";
+
     /// <summary>Records board.card.reply.requested.</summary>
     public const string BoardCardReplyRequested = "board.card.reply.requested";
 
@@ -116,4 +122,10 @@ public static partial class EventTypes
 
     /// <summary>A poll saw a merge, review, finished checks or new conflict on a pull request of a repository a card links (issue 5730); only with 'workflow.poll.observeBoardPrs'.</summary>
     public const string BoardPrObserved = "board.pr.observed";
+
+    /// <summary>A page was published or replaced with a new version on a board or card (W39, #6098).</summary>
+    public const string CanvasPublished = "canvas.published";
+
+    /// <summary>A page was removed from its board or card (W39, #6098).</summary>
+    public const string CanvasRemoved = "canvas.removed";
 }
