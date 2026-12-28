@@ -19,12 +19,16 @@ public sealed class AgentPromptShowsTests
     [InlineData("2. No", "Which one?\n  1. Yes\n\u203A 2. No\n")]
     [InlineData("1. Yes", "Which one?\n\u203A 1. Yes, and more\n")]
     [InlineData("1. Yes, do it now", "Which one?\n\u203A 1. Yes\n  2. No\n")]
+    [InlineData("1. Yes", "Which one?\n\u203A 1. Yes\n")]
+    [InlineData("1. Yes", "Which one?\n\u203A 1. Yes\n\n\n")]
+    [InlineData("1. Yes", "Which one?\n\u203A 1. Yes\n  and keep going\n\n  90% context left\n")]
     public async Task A_mark_on_a_row_that_was_not_typed_is_a_no(string line, string screen) => Assert.False(await Shows(line, screen));
 
     [Theory]
     [InlineData("1. yes", "Done.\n\n\u203A 1. yes\n\n  90% context left\n")]
-    [InlineData("1. yes", "  1. Keep it\n  2. Drop it\n\n\u203A 1. yes\n")]
-    [InlineData("1. yes to that 2. run the tests", "Done.\n\n\u203A 1. yes to that\n  2. run the tests\n")]
+    [InlineData("1. yes", "  1. Keep it\n  2. Drop it\n\n\u203A 1. yes\n\n  90% context left\n")]
+    [InlineData("1. yes to that 2. run the tests", "Done.\n\n\u203A 1. yes to that\n  2. run the tests\n\n  90% context left\n")]
+    [InlineData("1. yes", "\u2502 \u203A 1. yes  \u2502\n\u2570\u2500\u2500\u2500\u256F\n")]
     public async Task A_typed_text_that_starts_with_a_number_is_no_list(string line, string screen) => Assert.Null(await Shows(line, screen));
 
     [Fact]
