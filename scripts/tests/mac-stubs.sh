@@ -51,8 +51,33 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
+  *" -exportArchive "*) p=; for a; do [ "$p" = -exportOptionsPlist ] && opts=$a; [ "$p" = -exportPath ] && out=$a; p=$a; done
+    # destination "export": a local .ipa, signed as Apple's tool signs a store build. export-drops and export-adds spoil its rights
+    if grep -q '<string>export</string>' "$opts"; then [ ! -f "$F/local-export.exit" ] || exit "$(cat "$F/local-export.exit")"
+      mkdir -p "$out"; python3 -I - "$out/Phone.ipa" "$F" <<'P'
+import os, plistlib, sys, zipfile
+ipa, f = sys.argv[1:]
+r = {"application-identifier": "T.x", "com.apple.developer.team-identifier": "T", "beta-reports-active": True, "get-task-allow": False}
+if os.path.exists(f + "/signed-rights.plist"):
+    r.update(plistlib.load(open(f + "/signed-rights.plist", "rb")))
+if os.path.exists(f + "/export-drops"):
+    r.pop("aps-environment", None)
+if os.path.exists(f + "/export-adds"):
+    r[open(f + "/export-adds").read().strip()] = True
+with zipfile.ZipFile(ipa, "w") as z:
+    z.writestr("Payload/Phone.app/stub-rights.plist", plistlib.dumps(r))
+P
+      exit 0; fi
+    if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
     p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+esac
+S
+  # signing keeps the entitlements file it got; -d prints what the exported stand-in app holds
+  mac_stub codesign <<'S'
+for last; do :; done
+case " $* " in
+  *" -d "*) cat "$last/stub-rights.plist" ;;
+  *) p=; for a; do [ "$p" = --entitlements ] && cp "$a" "$F/signed-rights.plist"; p=$a; done ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -147,6 +172,7 @@ case "$1" in
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
     [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
+    [ ! -f "$F/app-framework" ] || mkdir -p "$app/Frameworks/libSkiaSharp.framework"
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
     [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"
