@@ -27,9 +27,13 @@ public sealed class PrReviewBlocksTests
         _pull = _pulls.Add(new PullRepo("github.com", "acme", "app"), 1, "feat/x", "sha1");
     }
 
-    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000, string files = """["src/a.cs","src/b.cs"]""")
+    private async Task<Result<BlockResult>> Report(string? verdict, string findings, string unread = "[]", int unlisted = 0, int diffSize = 500, int diffCap = 1000, string files = """["src/a.cs","src/b.cs"]""", string? reasons = null)
     {
         var reviewer = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { ["review.verdict"] = verdict, ["review.findings"] = JsonNode.Parse(findings) };
+        if (reasons is not null)
+        {
+            reviewer["review.reasons"] = JsonNode.Parse(reasons);
+        }
         var config = new JsonObject
         {
             ["pull"] = "https://github.com/acme/app/pull/1",
@@ -254,6 +258,38 @@ public sealed class PrReviewBlocksTests
         Assert.Equal(asked, port.Asked);
         Assert.Equal("the diff", done.Value.Outputs["diff"]!.GetValue<string>());
         Assert.Equal(("app", "sha1", "main"), (done.Value.Outputs["repo"]!.GetValue<string>(), done.Value.Outputs["head"]!.GetValue<string>(), done.Value.Outputs["base"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_reason_for_a_shown_file_comes_back_redacted()
+    {
+        var result = ResultOf(await Report("pass", "[]", reasons: """[{"path":"src/a.cs","why":"Uses hunter2 token"},{"path":"src/other.cs","why":"Not in files"}]"""));
+
+        Assert.Equal("""{"path":"src/a.cs","why":"Uses *** token"}""", Assert.Single(result["reasons"]!.AsArray())!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(""" "text" """)]
+    public async Task A_review_without_reasons_has_no_reasons_field(string? reasons)
+    {
+        var result = ResultOf(await Report("pass", "[]", reasons: reasons));
+
+        Assert.False(result.ContainsKey("reasons"));
+    }
+
+    [Fact]
+    public async Task Reasons_go_before_comments_when_the_result_is_too_big()
+    {
+        var files = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)$"src/file{i}.cs")]);
+        var reasons = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)new JsonObject { ["path"] = $"src/file{i}.cs", ["why"] = new string('r', 180) })]);
+        var findings = Full(new string('x', 1000), new string('é', 1000));
+        var withoutReasons = ResultOf(await Report("needsChanges", findings, files: files.ToJsonString()));
+        var result = ResultOf(await Report("needsChanges", findings, files: files.ToJsonString(), reasons: reasons.ToJsonString()));
+
+        Assert.Equal(withoutReasons["commentsLeftOut"]!.GetValue<int>(), result["commentsLeftOut"]!.GetValue<int>());
+        Assert.InRange(result["reasons"]?.AsArray().Count ?? 0, 0, 59);
+        Assert.InRange(Stored(result), 1, NodeRunLimits.PayloadBytes);
     }
 
     private sealed class Mask : ITextScrubber
