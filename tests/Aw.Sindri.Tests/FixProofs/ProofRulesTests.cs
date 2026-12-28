@@ -51,10 +51,10 @@ public sealed class ProofRulesTests
     [Fact]
     public void One_window_size_that_says_nothing_makes_the_whole_run_say_nothing()
     {
-        var read = ProofRules.Read([.. Steps("desktop", "goto:passed click:failed"), .. Steps("phone", "goto:passed click:broken")]);
+        var (answer, reason) = ProofRules.Read([.. Steps("desktop", "goto:passed click:failed"), .. Steps("phone", "goto:passed click:broken")]);
 
-        Assert.Equal(ProofAnswer.Unknown, read.Answer);
-        Assert.Contains("phone", read.Reason, StringComparison.Ordinal);
+        Assert.Equal(ProofAnswer.Unknown, answer);
+        Assert.Contains("phone", reason, StringComparison.Ordinal);
     }
 
     [Theory]

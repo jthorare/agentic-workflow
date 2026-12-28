@@ -36,6 +36,7 @@ internal sealed partial class BoardHubViewModel
             value?.PropertyChanged += OnSelectedNote;
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
             FollowDecision();
+            LoadLastMessage();
         }
     }
 

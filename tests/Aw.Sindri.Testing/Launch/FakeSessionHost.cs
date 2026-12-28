@@ -130,6 +130,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     public ValueTask<TmuxPaneId?> PaneId(HostRef host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
+        cancellationToken.ThrowIfCancellationRequested();   // as tmux does: a caller that left cancels the question
         return ValueTask.FromResult(PaneLookupFails || !_panes.TryGetValue(host.Name, out var pane) ? (TmuxPaneId?)null : TmuxPaneId.From(pane));
     }
 

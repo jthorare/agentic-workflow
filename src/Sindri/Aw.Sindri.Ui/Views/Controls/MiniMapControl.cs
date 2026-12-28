@@ -40,6 +40,7 @@ internal sealed class MiniMapControl : Control
     {
         Cursor = new Cursor(StandardCursorType.Hand);
         ClipToBounds = true;   // nothing the control draws lies outside its card
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();   // the brushes are looked up while drawing, so a theme switch needs a new pass
     }
 
     /// <summary>Raised when the pointer asks to centre the stage on a point of the world.</summary>

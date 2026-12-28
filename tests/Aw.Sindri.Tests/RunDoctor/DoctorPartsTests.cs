@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Features.RunDoctor;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.RunDoctor;
 
@@ -25,7 +26,7 @@ public sealed class DoctorPartsTests
             new("b", async ct => { second.SetResult(); await first.Task.WaitAsync(ct); return [Row("b")]; }),
         ];
 
-        var rows = await DoctorParts.Run(parts, _cap, new DoctorPartsOptions(), Ct).AsTask().WaitAsync(_cap, Ct);
+        var rows = await DoctorParts.Run(parts, _cap, Unhurried(), Ct).AsTask().WaitAsync(_cap, Ct);
 
         Assert.Equal(["a", "a:more", "b"], rows.Select(r => r.Name), StringComparer.Ordinal);
     }
@@ -35,12 +36,36 @@ public sealed class DoctorPartsTests
     {
         var never = new TaskCompletionSource<DoctorCheck[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         DoctorPart[] parts = [new("context:map", _ => new ValueTask<DoctorCheck[]>(never.Task)), new("context:store", _ => ValueTask.FromResult<DoctorCheck[]>([Row("context:store")]))];
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var timer = new Times();
 
-        var rows = await DoctorParts.Run(parts, TimeSpan.FromMilliseconds(50), new DoctorPartsOptions(), Ct).AsTask().WaitAsync(_cap, Ct);
+        var running = DoctorParts.Run(parts, TimeSpan.FromMilliseconds(50), new DoctorPartsOptions(Timer: timer) { Clock = clock }, Ct).AsTask();
+        await timer.First.WaitAsync(_cap, TimeProvider.System, Ct);   // why: the limit passes only after the quick part has answered, however long that took
+        clock.Advance(TimeSpan.FromMilliseconds(50));
+        var rows = await running.WaitAsync(_cap, TimeProvider.System, Ct);
 
         Assert.Equal(new DoctorCheck("context:map", CheckState.Warn, "not checked: no answer within 0.05 s", "sindri doctor (AW_LOG_LEVEL=debug sindri doctor shows each check's time)"), rows[0]);
         Assert.Equal(Row("context:store"), rows[1]);
         never.SetResult([]);
+    }
+
+    // why: the answer and the limit can both be there when the wait ends; the answer is what a person asked for
+    [Fact]
+    public async Task An_answer_that_is_there_at_the_limit_is_used()
+    {
+        var rows = await DoctorParts.AtTheLimit(Task.FromResult<DoctorCheck[]>([Row("context:store")]), Row("not checked"));
+
+        Assert.Equal([Row("context:store")], rows);
+    }
+
+    [Fact]
+    public async Task A_part_that_ended_in_its_own_timeout_at_the_limit_gives_that_error()
+    {
+        var own = new TimeoutException("the store's own");
+
+        var thrown = await Assert.ThrowsAsync<TimeoutException>(async () => await DoctorParts.AtTheLimit(Task.FromException<DoctorCheck[]>(own), Row("not checked")));
+
+        Assert.Same(own, thrown);
     }
 
     [Fact]
@@ -57,7 +82,7 @@ public sealed class DoctorPartsTests
             new("last", _ => { lastDone.SetResult(); return ValueTask.FromResult<DoctorCheck[]>([Row("last")]); }),
         ];
 
-        var running = DoctorParts.Run(parts, _cap, new DoctorPartsOptions(row => { lock (seen) { seen.Add(row.Name); } }, timer), Ct).AsTask();
+        var running = DoctorParts.Run(parts, _cap, new DoctorPartsOptions(row => { lock (seen) { seen.Add(row.Name); } }, timer) { Clock = new FakeTimeProvider(KnownInstants.Epoch) }, Ct).AsTask();
         await lastDone.Task.WaitAsync(_cap, Ct);
         string[] early;
         lock (seen)
@@ -74,10 +99,17 @@ public sealed class DoctorPartsTests
         Assert.Equal(["first", "held", "last"], timer.Parts.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    // a clock nobody moves: no part of these tests can meet its limit
+    private static DoctorPartsOptions Unhurried() => new() { Clock = new FakeTimeProvider(KnownInstants.Epoch) };
+
     private sealed class Times : IPartTimer
     {
         private readonly Lock _gate = new();
         private readonly List<string> _parts = [];
+
+        private readonly TaskCompletionSource _first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task First => _first.Task;
 
         public IReadOnlyList<string> Parts
         {
@@ -96,6 +128,8 @@ public sealed class DoctorPartsTests
             {
                 _parts.Add(part);
             }
+
+            _ = _first.TrySetResult();
         }
     }
 }
