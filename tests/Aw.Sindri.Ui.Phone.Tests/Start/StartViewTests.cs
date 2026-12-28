@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -230,6 +231,21 @@ public sealed class StartViewTests
         Assert.Equal(Right(arrow, window), Right(track, window), 1.5);
         window.Close();
     });
+
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task At_the_largest_text_the_title_is_whole_and_a_short_repo_name_is_one_line(double width, double height) => OnUi(() => WithLargestText(() =>
+    {
+        var (window, view, _) = Open("9-start", width, height);
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).ToList();
+
+        var title = texts.Single(static t => string.Equals(t.Text, "New agent", StringComparison.Ordinal) && t.Classes.Contains("closes"));
+        var wide = TitleText.WidthOf("New agent", new Typeface(title.FontFamily, title.FontStyle, title.FontWeight), title.FontSize);
+        Assert.True(wide <= title.Bounds.Width + 0.5, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the title needs {wide} and has {title.Bounds.Width}"));
+        _ = Assert.Single(texts.Single(static t => string.Equals(t.Text, "shop-api", StringComparison.Ordinal)).TextLayout.TextLines);
+        window.Close();
+    }));
 
     private static double Right(Control control, Window window) => control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
 
