@@ -20,7 +20,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
-        EventTypes.BoardCardReplied,
+        EventTypes.BoardCardReplied, EventTypes.BoardPrObserved,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -41,6 +41,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardReplied => Replied(fold),
             EventTypes.BoardCardRemoved => Removed(fold),
             EventTypes.BoardBindingSettled => Settled(fold),
+            EventTypes.BoardPrObserved => Observed(fold),
             _ => Field(fold),
         };
     }
@@ -136,6 +137,11 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var p = payload.Value;
+        if (string.Equals(p.Reason, BoardAutoMoveReasons.MainRedCleared, StringComparison.Ordinal))
+        {
+            return await ForgetStaleWait(fold, p.Card).ConfigureAwait(false);
+        }
+
         if (p.Moved || BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not { } text)
         {
             return Unit.Value;
@@ -150,6 +156,55 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var target = p.Run is { } run ? BoardCardTarget.Of(BoardCardLinkKind.Run, run.Value) : null;
         return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, fold.At, p.Run) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
     }
+
+    // why: green checks leave nothing to wait for, and no run asks about a green commit
+    private async ValueTask<Result<Unit>> Observed(Fold fold)
+    {
+        var payload = events.Payload<BoardPrObserved>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        if (!string.Equals(p.Kind, "checks", StringComparison.Ordinal) || !string.Equals(p.Outcome, "green", StringComparison.Ordinal))
+        {
+            return Unit.Value;
+        }
+
+        var cards = await fold.Rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.PrimaryPr, BoardPr.Format(p.Repo, p.Number), fold.Cancellation).ConfigureAwait(false);
+        if (cards.IsError)
+        {
+            return cards.Error;
+        }
+
+        foreach (var card in cards.Value)
+        {
+            var forgot = await ForgetBaseLine(fold, card).ConfigureAwait(false);
+            if (forgot.IsError)
+            {
+                return forgot.Error;
+            }
+        }
+
+        return Unit.Value;
+    }
+
+    private static async ValueTask<Result<Unit>> ForgetStaleWait(Fold fold, BoardCardId id)
+    {
+        var card = await fold.Card(id).ConfigureAwait(false);
+        return card.IsError ? card.Error : card.Value is { } held ? await ForgetBaseLine(fold, held).ConfigureAwait(false) : Unit.Value;
+    }
+
+    private static async ValueTask<Result<Unit>> ForgetBaseLine(Fold fold, BoardCardRow card) =>
+        AboutTheBase(card.AutoMove?.Reason)
+            ? await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { AutoMove = null }, fold.Cancellation).ConfigureAwait(false)
+            : Unit.Value;
+
+    private static bool AboutTheBase(string? reason) =>
+        string.Equals(reason, BoardAutoMoveReasons.MainRed, StringComparison.Ordinal)
+        || string.Equals(reason, BoardAutoMoveReasons.MainRedOver, StringComparison.Ordinal)
+        || string.Equals(reason, BoardAutoMoveReasons.MainRedGaveUp, StringComparison.Ordinal);
 
     // the card goes, and its history with it, so what it held is free again
     private async ValueTask<Result<Unit>> Removed(Fold fold)
