@@ -22,7 +22,7 @@ internal sealed partial class ShellViewModel
         ActivePageSheet = Context.PageSheet;
         if (ActivePageSheet is not null)
         {
-            OpenSheet(DeepLink.PageSheet);
+            _ = OpenSheet(DeepLink.PageSheet);
         }
         else if (IsPageSheet)
         {

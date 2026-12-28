@@ -37,7 +37,8 @@ public sealed class DecisionsFramesTests : FrameHost
     {
         var (window, _) = await WithDecisionOpen();
 
-        var served = GoldenFiles.Node("decisions", "pending")["decisions"]![0]!;
+        var served = GoldenFiles.Node("needs-you", "large")["rows"]!.AsArray()
+            .First(static r => string.Equals((string?)r!["subject"]?["id"], Pending, StringComparison.Ordinal))!["decision"]!;   // the row carries its decision (#2953)
         Assert.Equal((string)served["question"]!, Named<TextBlock>(window, "DecisionQuestion").Text);   // the served question (proof B4), not the row's title
         Assert.Equal(served["options"]!.AsArray().Select(o => (string)o!["label"]!), Named<Control>(window, "DecisionSheet").GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("decision-option")).Select(b => (string?)b.Content ?? ""), StringComparer.Ordinal);
         Frame(window, "decision-sheet");

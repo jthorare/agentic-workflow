@@ -78,6 +78,47 @@ public sealed class NeedsYouViewModelTests
     }
 
     [Fact]
+    public async Task Only_failed_runs_offer_no_Mark_all_read_and_a_press_says_nothing()
+    {
+        var list = await List(NeedsYouRows.FailedRun("nightly@1:1"), NeedsYouRows.FailedRun("nightly@1:2"), NeedsYouRows.FailedRun("nightly@1:3"));
+
+        Assert.False(list.HasNewRows);
+        list.MarkAllSeen();   // Shift+A works without the button
+
+        Assert.False(list.Seen.UndoOffered);
+    }
+
+    [Fact]
+    public async Task Mark_all_read_is_offered_while_a_shown_row_is_new_and_Undo_brings_it_back()
+    {
+        var list = await List(NeedsYouRows.FailedRun("nightly@1:1"));
+        var told = 0;
+        list.PropertyChanged += (_, e) => told += string.Equals(e.PropertyName, nameof(list.HasNewRows), StringComparison.Ordinal) ? 1 : 0;
+
+        list.Update(Feed(NeedsYouRows.Park(), NeedsYouRows.FailedRun("nightly@1:1")));
+        Assert.Equal((true, 1), (list.HasNewRows, told));
+
+        list.MarkAllSeen();
+        Assert.Equal((false, 2, "1 marked read"), (list.HasNewRows, told, list.Seen.UndoText));
+
+        list.Seen.Undo();
+        Assert.Equal((true, 3), (list.HasNewRows, told));
+    }
+
+    [Fact]
+    public async Task Mark_all_read_counts_the_rows_on_screen_and_the_inbox_counts_them_all()
+    {
+        var list = await List([.. Enumerable.Range(1, NeedsYouViewModel.Cap + 2).Select(NeedsYouRows.Many)]);
+
+        list.MarkAllSeen();
+        Assert.Equal((NeedsYouViewModel.Cap, 2, false), (list.Seen.UndoCount, list.Seen.Rows.Count(r => r.HasNewWord), list.HasNewRows));
+
+        list.Seen.Undo();
+        list.MarkAllSeen(everyRow: true);
+        Assert.Equal((NeedsYouViewModel.Cap + 2, 0), (list.Seen.UndoCount, list.Seen.Rows.Count(r => r.HasNewWord)));
+    }
+
+    [Fact]
     public async Task Row_shows_chip_id_title_repo_reason_and_age()
     {
         var list = await List(NeedsYouRows.Park(minutes: 12), NeedsYouRows.Profile(), NeedsYouRows.Failure());
@@ -280,14 +321,14 @@ public sealed class NeedsYouViewModelTests
     }
 
     [Fact]
-    public async Task A_cleared_selected_row_moves_to_the_next_and_announces_id_cleared()
+    public async Task A_cleared_selected_row_moves_to_the_next_and_announces_title_cleared()
     {
         var list = await List(NeedsYouRows.Park(), NeedsYouRows.Decision(), NeedsYouRows.Failure());
         list.Select("decision:DEC-1");
 
         list.Update(Feed(NeedsYouRows.Park(), NeedsYouRows.Failure()));
 
-        Assert.Equal(("failure:service:index", "REQ-01JD4 cleared"), (list.SelectedId, list.Announcement));
+        Assert.Equal(("failure:service:index", "Re-scope: drop the iOS head from this item cleared"), (list.SelectedId, list.Announcement));
     }
 
     [Fact]
@@ -310,6 +351,17 @@ public sealed class NeedsYouViewModelTests
         list.Update(Feed());
 
         Assert.Null(list.SelectedId);
+        Assert.Equal("Retry storm in outbox dispatcher cleared", list.Announcement);
+    }
+
+    [Fact]
+    public async Task A_cleared_row_with_no_title_falls_back_to_its_id()
+    {
+        var list = await List(NeedsYouRows.Park() with { Title = "" });
+        list.Select("park:ITM-01JC8");
+
+        list.Update(Feed());
+
         Assert.Equal("ITM-01JC8 cleared", list.Announcement);
     }
 

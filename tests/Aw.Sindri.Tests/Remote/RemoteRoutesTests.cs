@@ -19,6 +19,8 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     private static readonly Dictionary<string, string> _bodies = new(StringComparer.Ordinal)
     {
         ["/app/ticket"] = """{"path":"/sindri/sessions/claude-code/x/terminal"}""",
+        ["/sindri/agents/wake"] = """{"requestId":"00000000-0000-4000-8000-000000000001","source":"phone","card":"x","text":"t"}""",
+        ["/sindri/agents/wake/cancel"] = """{"requestId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/board-cards"] = """{"board":"x","title":"t","localKey":"k"}""",
         ["/sindri/board-cards/hands-off"] = """{"card":"x","on":true}""",
         ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
@@ -35,6 +37,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = """{"opened":{"name":"a"},"set":{"name":"b"}}""",
         ["/sindri/linear/projects/{}/updates"] = """{"clientId":"00000000-0000-4000-8000-000000000001","health":"onTrack","body":"b"}""",
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
+        ["/sindri/sessions/{}/{}/messages"] = """{"id":"0193f000-0000-7000-8000-000000000001","text":"t","conversation":"c"}""",   // to a session that doesn't exist
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
     };
 
@@ -48,6 +51,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/projects/{}/updates"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/triage/{}/act"] = ["ENG-1"],
+        ["/sindri/sessions/{}/{}/messages"] = ["claude-code", "00000000-0000-0000-0000-000000000000"],   // no agent makes an all-zero id, so no real chat is reached
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = ["nightly%403%3A12", "ask"],
     };
 
@@ -95,12 +99,13 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     [Fact(Timeout = 60_000)]
     public async Task No_listed_route_refuses_a_paired_device()
     {
-        // Six routes are not called.
+        // Seven routes are not called.
         string[] skipped =
         [
             "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
             "GET /sindri/mate/messages",   // this host sees the sessions of this machine, so it would read a real Mate's chat; RemoteMateChatTests calls both on fakes
             "POST /sindri/mate/messages",
+            "POST /sindri/sessions",   // it starts an agent on this machine; RemoteStartSessionTests calls it on fakes
             "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
             "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
             "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine

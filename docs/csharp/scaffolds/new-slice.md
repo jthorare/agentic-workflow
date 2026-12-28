@@ -85,10 +85,10 @@ IL2026/IL3050 (errors under warnings-as-errors). The test reaches the `internal`
 | File | Change |
 |---|---|
 | `src/<Pkg>/Aw.<Pkg>.Features/<Pkg>FeaturesServiceCollectionExtensions.cs` | Registers the service, its validator, and the validation decorator as the `IService<,>` (template below) |
-| `src/<Pkg>/Aw.<Pkg>.Features/PublicAPI.Unshipped.txt` | `shape: full` only: the request and response records and all their members, compiler-generated ones included, annotated — recorded from the build's `RS0016` diagnostics (below). In a `small` package the records are `internal`, so `App`'s PublicAPI files stay at `#nullable enable` and this step is skipped |
+| `src/<Pkg>/Aw.<Pkg>.Features/PublicAPI.Unshipped.txt`; for Sindri `src/Sindri/Aw.Sindri.Features/PublicAPI.Unshipped.Engine.txt` | `shape: full` only: the request and response records and all their members, compiler-generated ones included, annotated — recorded from the build's `RS0016` diagnostics (below). In a `small` package the records are `internal`, so `App`'s PublicAPI files stay at `#nullable enable` and this step is skipped |
 | `src/<Pkg>/Aw.<Pkg>.Host/Endpoints/EndpointTable.cs` or `Commands/CommandTable.cs` | One line mapping the route or command |
-| `src/<Pkg>/Aw.<Pkg>.Host/<Pkg>JsonContext.cs` | `[JsonSerializable]` for `<Slice>Request`, `<Slice>Response`, and `<Slice>Body` (http) |
-| `src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt` | When `ids` is non-empty or a new port interface is added. Each new id adds its type and its Vogen-generated members (about 17 lines for a string id), and each new port its interface, all recorded from the build's `RS0016` diagnostics (below; `docs/csharp/typed-ids.md`, "Public ids and PublicAPI files") and reviewed |
+| `src/<Pkg>/Aw.<Pkg>.Host/<Pkg>JsonContext.cs`; for Sindri `src/Sindri/Aw.Sindri.Host/SindriEngineJsonContext.cs` | `[JsonSerializable]` for `<Slice>Request`, `<Slice>Response`, and `<Slice>Body` (http). `SindriJsonContext.cs` takes no new rows (`ARCH-JSON-CLOSED-001`) |
+| `src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt`; for Sindri `src/Sindri/Aw.Sindri.Core/PublicAPI.Unshipped.Engine.txt` | When `ids` is non-empty or a new port interface is added. Each new id adds its type and its Vogen-generated members (about 17 lines for a string id), and each new port its interface, all recorded from the build's `RS0016` diagnostics (below; `docs/csharp/typed-ids.md`, "Public ids and PublicAPI files") and reviewed |
 | `tests/Aw.<Pkg>.Testing/A.cs` | One factory method: `public static <Slice>RequestBuilder <Slice>Request() => new();` |
 | `tests/Aw.<Pkg>.Testing/` | A fake and a contract base per new port, one type per file. The contract base lives here, not in `Aw.Kernel.Testing`, and derives from a Kernel base where one fits (`ReadRepositoryContract`); the fake and every real adapter pass it (`.agents/rules/csharp.md`, Seams) |
 
@@ -113,15 +113,17 @@ only what belongs to the slice:
   lacks one;
 - new ports with their fake and contract base;
 - the slice's own lines in three shared files: `A.cs` (its factory method), `IdsJsonContext.cs` (one line per new id)
-  and each project's `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above).
+  and each project's `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above; `Aw.Sindri.Core` and
+  `Aw.Sindri.Features` take the lines in `PublicAPI.Unshipped.Engine.txt`).
 
 Parallel branches append at the same anchors in those three files, so merging them gives adjacent-line conflicts. The
 integrator resolves them by keeping both sides (the spec's "Parallel delivery"), deduplicating a line both branches
 added: two slices that declare the same new id each add its `[JsonSerializable]` and PublicAPI lines, and a duplicate
 PublicAPI line fails the build. An id more than one slice needs belongs in the contract unit.
 
-It leaves out the registration, the `CommandTable` arm or `EndpointTable` call, the `<Pkg>JsonContext` lines, and
-the surface files (`Endpoints/<Slice>Endpoint.cs`, `Endpoints/<Slice>Body.cs`, `Commands/<Slice>Command.cs`). After
+It leaves out the registration, the `CommandTable` arm or `EndpointTable` call, the `<Pkg>JsonContext` lines
+(`SindriEngineJsonContext` for Sindri), and the surface files (`Endpoints/<Slice>Endpoint.cs`,
+`Endpoints/<Slice>Body.cs`, `Commands/<Slice>Command.cs`). After
 the file list it prints a "Shared lines to add in your branch" block. It lists the lines the normal mode would have
 inserted at each anchor, with the usings each needs, rather than a byte-exact splice (the `EndpointTable` call goes on
 the `MapGroup` chain, before its `;`). It also lists the surface files to write by hand and, for Sindri only, a
@@ -327,11 +329,14 @@ The public API lines come from the build, not from the `RS0016` code fix: on .NE
 project in reference order (`Core` when the slice adds an id or a port, then `Features` in `shape: full`; skipped for
 `App`), the generator builds the project and appends every `RS0016` symbol the build reports for that project to its
 `PublicAPI.Unshipped.txt`, sorted, after the lines already there (`declarePublicApi` in `scripts/scaffold/lib/checks.mjs`).
+For `Aw.Sindri.Core` and `Aw.Sindri.Features` the generator appends to `PublicAPI.Unshipped.Engine.txt` instead
+(`unshippedFile` in the same script).
 It edits the files through its journal, so a failed check restores them too. A build that fails with no `RS0016` to
 declare is `SCAFFOLD-PUBLICAPI`.
 
 ```bash
 # when `ids` is non-empty or a port was added (Core), then shape: full (Features): by hand, the same step is
+# (for Sindri, append to PublicAPI.Unshipped.Engine.txt in both commands)
 dotnet build src/<Pkg>/Aw.<Pkg>.Core 2>&1 \
   | sed -n "s/.*RS0016: Symbol '\(.*\)' is not part of the declared public API.*/\1/p" | sort -u \
   >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt                      # each id's type and Vogen members, each new port; review them

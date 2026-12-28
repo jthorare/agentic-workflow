@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Decisions;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.FileRequest;
@@ -51,7 +52,7 @@ public sealed class CliRequestVerbsTests : IDisposable
 
         var code = await Verbs(api, NoToken).Run(["request", "rescope", "--item", A.FirstItemId.Value, "Split", "the", "work."], Token);
 
-        Assert.Equal((0, $"{A.FirstRequestId.Value} filed; {A.FirstDecisionId.Value} waits for a human (sequence 6)\n"), (code, Out));
+        Assert.Equal((0, $"{A.FirstRequestId.Value} filed; {A.FirstDecisionId.Value} waits for a decision (sequence 6)\n"), (code, Out));
         var call = Assert.Single(api.Calls);
         Assert.Equal(("POST", "session", $$"""{"kind":"rescope","text":"Split the work.","item":"{{A.FirstItemId.Value}}"}"""), (call.Method, call.Headers[SindriHeaders.Caller], call.Body));
     }
@@ -176,14 +177,14 @@ public sealed class CliRequestVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Cli_decide_as_a_session_prints_the_servers_refusal_and_exits_2()
+    public async Task Cli_decide_prints_the_servers_refusal_and_exits_2()
     {
-        var api = new RoutedApi().OnRaw("/sindri/decisions/" + A.FirstDecisionId.Value, HttpStatusCode.Forbidden, """{"type":"about:blank","title":"SND-AUTH-002","status":403,"detail":"only a human decides"}""");
+        var api = new RoutedApi().OnRaw("/sindri/decisions/" + A.FirstDecisionId.Value, HttpStatusCode.Forbidden, """{"type":"about:blank","title":"SND-AUTH-002","status":403,"detail":"Decide needs a caller"}""");
 
         var code = await Verbs(api, NoToken).Run(["decide", A.FirstDecisionId.Value, "accept"], Token);
 
         Assert.Equal(2, code);
-        Assert.StartsWith("SND-AUTH-002 only a human decides", _error.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("SND-AUTH-002 Decide needs a caller", _error.ToString(), StringComparison.Ordinal);
         Assert.Equal("session", Assert.Single(api.Calls).Headers[SindriHeaders.Caller]);
     }
 
@@ -210,6 +211,17 @@ public sealed class CliRequestVerbsTests : IDisposable
         var code = await Verbs(api, Human).Run(["needs-you"], Token);
 
         Assert.Equal((0, $"decision · re-scope  {row.Title}  since 2026-01-01T00:00:00Z\n  {row.Reason}\n  {row.Notice}\n  {row.Cli}\n"), (code, Out));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Cli_needs_you_reads_and_prints_the_row_of_an_asking_agent()
+    {
+        var row = A.NeedsYouRow().Build() with { Kind = NeedsYouKind.AgentAsks, Subject = new NeedsYouSubject(SubjectKind.Card, SubjectId.From("crd-1")), Label = "agent · asked you a question", Notice = null };
+        var api = new RoutedApi().On("/sindri/needs-you", HttpStatusCode.OK, new GetNeedsYouResponse([row], Empty: null, _fresh));
+
+        var code = await Verbs(api, Human).Run(["needs-you"], Token);
+
+        Assert.Equal((0, $"agent · asked you a question  {row.Title}  since 2026-01-01T00:00:00Z\n  {row.Reason}\n  {row.Cli}\n"), (code, Out));
     }
 
     [Fact, Trait("Lane", "unit")]

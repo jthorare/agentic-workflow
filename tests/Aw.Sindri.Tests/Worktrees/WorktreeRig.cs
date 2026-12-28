@@ -52,10 +52,16 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The checkout path the profile names for 'demo' when a test sets one (a link to <see cref="Repo"/>); the repo's own path otherwise.</summary>
     internal string? RepoPath { get; set; }
 
+    /// <summary>Profile repos beside 'demo' and 'other' that a test adds.</summary>
+    internal List<RepoEntry> MoreRepos { get; } = [];
+
     /// <summary>The repo's worktree root.</summary>
     internal string Root { get; }
 
     internal GitWorktreeInspector Inspector { get; } = new();
+
+    /// <summary>The reasons of the last cleanup of ended runs, as the list reads them.</summary>
+    internal EndedRunKept Kept { get; } = new();
 
     /// <summary>The inspector the list reads through when a test puts one in front of <see cref="Inspector"/> (issue 5497: a git that never answers); null for the real one.</summary>
     internal IWorktreeInspector? ListInspector { get; set; }
@@ -67,7 +73,12 @@ internal sealed class WorktreeRig : IDisposable
     internal IWorktreeRegistry Registry => _registry;
 
     /// <summary>The one removal 'sindri worktree remove' and 'board_settle' share, over the rig's git repos.</summary>
-    internal TrackedWorktreeRemoval Removal => new(new HookedWorktrees(this), _registry, Inspector, Tracking, Gate, Removals, Creations);
+    internal TrackedWorktreeRemoval Removal => new(new HookedWorktrees(this), _registry, RemovalInspector, Tracking, Gate, Removals, Creations);
+
+    /// <summary>A file that appears in a tree while the removal checks it: after whoever called the removal looked, and before git deletes (issue 6140).</summary>
+    internal string? LateFile { get; set; }
+
+    private IWorktreeInspector RemovalInspector => LateFile is { } file ? new WritesWhileChecked(Inspector, file) : Inspector;
 
     /// <summary>The process-wide command gate, as the composed app has one.</summary>
     internal Features.Commands.CommandGateLock GateLock { get; }
@@ -110,6 +121,9 @@ internal sealed class WorktreeRig : IDisposable
 
     /// <summary>The collector's snapshot the list reads; nothing is published until a test does.</summary>
     internal InMemorySessionSnapshot Sessions { get; } = new();
+
+    /// <summary>The cached states a cached list reads, over the list's inspector as it is at the first use.</summary>
+    internal WorktreeStateCache States => field ??= new(ListInspector ?? Inspector, Clock);
 
     internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
@@ -163,8 +177,8 @@ internal sealed class WorktreeRig : IDisposable
         return await Repo.Git("rev-parse", "HEAD");
     }
 
-    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null, bool cached = false) =>
+        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, States, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals, Kept), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale, cached), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
@@ -198,7 +212,7 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     private WorktreeAccess Access(CallerContext caller) => new(new FixedCallerContextAccessor(caller), new Approved(new LoadedProfile(
-        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", RepoPath ?? Repo.Path), new RepoEntry("other", Other.Path)]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
+        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", RepoPath ?? Repo.Path), new RepoEntry("other", Other.Path), .. MoreRepos]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
 
     private sealed class SetSizes(Dictionary<string, long> sizes) : IWorktreeSizes
     {
@@ -252,5 +266,40 @@ internal sealed class WorktreeRig : IDisposable
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(profile);
+    }
+
+    private sealed class WritesWhileChecked(IWorktreeInspector inner, string file) : IWorktreeInspector
+    {
+        public async ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
+        {
+            await File.WriteAllTextAsync(Path.Combine(path, file), "late", cancellationToken);
+            return await inner.HeldBy(path, cancellationToken);
+        }
+
+        public ValueTask<IReadOnlyList<string>?> Ignored(string path, CancellationToken cancellationToken) => inner.Ignored(path, cancellationToken);
+
+        public ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken) => inner.Inspect(worktree, cancellationToken);
+
+        public ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken) => inner.Untracked(repoRoot, tracked, cancellationToken);
+
+        public ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken) => inner.IsBranchName(repoRoot, branch, cancellationToken);
+
+        public bool IsContained(string root, string path) => inner.IsContained(root, path);
+
+        public bool FolderExists(string path) => inner.FolderExists(path);
+
+        public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken) => inner.Unpushed(worktree, cancellationToken);
+
+        public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => inner.StatusSummary(path, cancellationToken);
+
+        public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => inner.HeadCommit(path, cancellationToken);
+
+        public bool IsLeftover(string path) => inner.IsLeftover(path);
+
+        public bool HasGit(string path) => inner.HasGit(path);
+
+        public string? HalfMade(string path) => inner.HalfMade(path);
+
+        public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => inner.CurrentBranch(path, cancellationToken);
     }
 }

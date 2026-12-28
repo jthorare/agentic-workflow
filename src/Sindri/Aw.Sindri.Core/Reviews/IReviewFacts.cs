@@ -14,4 +14,9 @@ public interface IReviewFacts
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The open PRs and GitHub freshness (with empty claims and empty library counts), or the error.</returns>
     public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken);
+
+    /// <summary>Reads the open PR records alone: no source's state, so it builds no feed and looks up no sign-in.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The open PRs the current caller may read, without claims, or the error.</returns>
+    public ValueTask<Result<IReadOnlyList<ReviewPull>>> OpenPulls(CancellationToken cancellationToken);
 }

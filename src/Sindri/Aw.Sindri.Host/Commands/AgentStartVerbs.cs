@@ -46,7 +46,9 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
     /// <param name="started">The started session.</param>
     /// <returns>The two lines.</returns>
     internal static string StartedText(StartedSession started) =>
-        $"started {started.Id.Value} (act id {started.ActId.Value}, pane {started.Host.Pane})\nattach: {TmuxAttachLine.NamedLine(started.Host.Socket, started.Host.Session)}\n";
+        started.Host is { } host
+            ? $"started {started.Id.Value} (act id {started.ActId.Value}, pane {host.Pane})\nattach: {TmuxAttachLine.NamedLine(host.Socket, host.Session)}\n"
+            : $"started {started.Id.Value} (act id {started.ActId.Value})\n";   // no host is a paired device's answer, and a device runs no CLI
 
     internal async Task<int> RemoveWorktree(string[] args, bool json, CancellationToken ct)
     {

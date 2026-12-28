@@ -35,7 +35,7 @@ internal sealed class TemporalGraphRunAnswerer(Func<CancellationToken, ValueTask
         try
         {
             var options = new WorkflowUpdateOptions { Id = answer.DeliveryKey, Rpc = new RpcOptions { CancellationToken = limit.Token } };
-            _ = await client.Value.GetWorkflowHandle(answer.BatchWorkflow ?? answer.Run.Value).ExecuteUpdateAsync<string>("Answer", [new GraphAnswerInput(answer.Node.Value, answer.Text, answer.Choice, answer.By) { Item = answer.Item ?? 0 }], options).ConfigureAwait(false);
+            _ = await client.Value.GetWorkflowHandle(answer.BatchWorkflow ?? answer.Run.Value).ExecuteUpdateAsync<string>("Answer", [new GraphAnswerInput(answer.Node.Value, answer.Text, answer.Choice, answer.By) { Item = answer.Item ?? 0, Note = answer.Note }], options).ConfigureAwait(false);
             return Unit.Value;
         }
         catch (Exception e) when (e is TemporalException or OperationCanceledException)   // boundary: Temporal said no, the server is down, or the worker did not answer in time
@@ -63,7 +63,7 @@ internal sealed class TemporalGraphRunAnswerer(Func<CancellationToken, ValueTask
 
             var options = new WorkflowQueryOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } };
             var taken = await client.Value.GetWorkflowHandle(answer.BatchWorkflow ?? answer.Run.Value).QueryAsync<GraphAnswerInput?>("taken-answer", [answer.Node.Value, answer.Item ?? 0], options).ConfigureAwait(false);
-            return taken is null ? null : new GraphAnswer(answer.Run, answer.Node, taken.Text, taken.Choice, taken.By) { Item = answer.Item, BatchWorkflow = answer.BatchWorkflow };
+            return taken is null ? null : new GraphAnswer(answer.Run, answer.Node, taken.Text, taken.Choice, taken.By) { Item = answer.Item, BatchWorkflow = answer.BatchWorkflow, Note = taken.Note };
         }
         catch (Exception e) when (e is TemporalException or OperationCanceledException)   // boundary: the server is down, the run is not there, or no worker answered the query in time
         {

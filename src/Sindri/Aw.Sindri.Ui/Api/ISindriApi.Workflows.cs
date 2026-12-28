@@ -12,6 +12,12 @@ internal partial interface ISindriApi
     /// <returns>The list, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowList>> Workflows(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows, read for Home's Running panel: the runs under way are in each row's recent runs (#6180).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The list, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows?includeArchived=true: every workflow, archived ones too. An archived slug stays reserved, so the create form checks a new short id against these; the page's own list stays live workflows only.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -55,6 +61,13 @@ internal partial interface ISindriApi
     /// <returns>The runs, SND-GRAPH-008 for an unknown workflow, SND-GRAPH-105 for one that is off, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunList>> WorkflowRuns(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows/{slug}/runs?status=running: the runs that aren't over (queued, running or waiting), newest first.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The runs, or what <see cref="WorkflowRuns"/> fails with.</returns>
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows/{slug}/runs?before=ID: the runs older than <paramref name="before"/>, newest first (#3305: Show older runs; #4557: by the oldest run shown, so a run that came or went meanwhile moves nothing).</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
@@ -69,6 +82,22 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The run, SND-GRAPH-101 for an unknown one, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message: what the agent step that ended last said (issue 6762).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The message or why there is none, SND-GRAPH-101 for an unknown run, or SND-UI-002/003.</returns>
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message?node=&amp;item=: what one agent step said last (issue 6762).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="node">The step.</param>
+    /// <param name="item">The item's position, 0 for a step that runs once.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The message or why there is none, SND-GRAPH-101 for an unknown run, or SND-UI-002/003.</returns>
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflows/{slug}/runs: starts a run of the active revision by hand. A human action, sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>
@@ -89,9 +118,10 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
     /// <param name="revision">The saved revision to run.</param>
+    /// <param name="payloadJson">The payload as one JSON object, or null for none.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>What the trigger became, SND-GRAPH-105 for a workflow that is off, SND-GRAPH-008 for an unknown revision, SND-GRAPH-002 for one that fails the activation checks, or SND-UI-002/003.</returns>
-    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken);
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/cancel: asks a run in flight to stop. Sent once.</summary>
     /// <param name="api">The base URL.</param>
@@ -149,6 +179,12 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The node's new agent state, a refusal as served, or SND-UI-002/003.</returns>
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workflows/templates: the templates a new workflow can start from.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The templates, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken);
 
     /// <summary>GET /sindri/workflows/blocks: the block types by group, with the config fields the editor's form is made from.</summary>
     /// <param name="api">The base URL.</param>

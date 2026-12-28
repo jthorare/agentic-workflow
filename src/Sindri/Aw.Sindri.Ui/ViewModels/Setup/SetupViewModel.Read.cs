@@ -32,6 +32,14 @@ internal sealed partial class SetupViewModel
         return Read(url, cancellationToken);
     }
 
+    /// <summary>The shell found nothing answering, or an answer again. With Sindri down no read is sent, so this is how the list learns it (#3054).</summary>
+    /// <param name="down">True when nothing answers.</param>
+    internal void SindriDown(bool down)
+    {
+        IsNotRunning = down;
+        IsReading = !down && !HasSteps && !IsNotServed && !IsUnreadable && !IsFailed;
+    }
+
     private async Task<bool> Read(Uri url, CancellationToken cancellationToken)
     {
         var read = ++_reads;

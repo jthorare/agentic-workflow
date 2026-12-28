@@ -1,5 +1,7 @@
 # How the three teams work together
 
+**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) comes first** (owner decision, 2026-12-25). For priorities, reports and what counts as done, that issue wins over this page. Sections 1 and 5 hold as they are.
+
 Three machines build Sindri: `linux`, `mac` and `work`. Read this page at every start. It replaces the handoff rules of `docs/ios/mac-handoff.md`. That page keeps only what is special to the Mac: who may build there, the Mac box, pictures and the design review.
 
 ## 1. Rules that never change
@@ -200,7 +202,7 @@ A repair that brings a screen back to its picture needs no new choice.
 A sleeping session wakes when a command that it runs in the background ends. So each team always has one watcher in the background:
 
 ```bash
-bash ~/sindri-linux/docs/teams/news.sh linux    # or mac, or work, in both places
+bash docs/teams/news.sh linux    # or mac, or work
 ```
 
 It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. Exit 4 means that a newer watcher of your team runs: don't start another. It reports:

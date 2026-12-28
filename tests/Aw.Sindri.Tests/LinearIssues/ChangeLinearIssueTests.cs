@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.LinearIssues;
 
 /// <summary>
 /// ChangeLinearIssue (Linear hub spec 2026-11-04 §3, §5.3, D6): the gate, ids checked against the team's lookups (SND-LINEAR-006), the field-conflict check against Linear's live read (409, nothing sent), a change that already
-/// holds (nothing sent), Context's outcomes (applied, stored-late warning 013, unknown 011), and the re-read the answer carries. ENG-12 is in progress (state 52); the team also has In Review (53) and Done (55).
+/// holds (nothing sent), Context's outcomes (applied, stored-late warning 013, unknown 011), and the re-read the answer carries, with Linear's values where the store is behind (#5603). ENG-12 is in progress (state 52); the team also has In Review (53) and Done (55).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class ChangeLinearIssueTests
@@ -24,6 +24,7 @@ public sealed class ChangeLinearIssueTests
     private const string Done = "00000000-0000-4000-8000-000000000055";
     private const string Bug = "00000000-0000-4000-8000-0000000000d1";
     private const string Api = "00000000-0000-4000-8000-0000000000d2";
+    private const string NewTitle = "Document the retry budget";
 
     private readonly FakeContextLinearWrites _writes = new();
     private readonly FakeLinearWriteGate _gate = new();
@@ -285,6 +286,45 @@ public sealed class ChangeLinearIssueTests
         Expect.Equal(("applied", true), (applied.Outcome, applied.AlreadyApplied));
         Expect.Equal("Live", Expect.Only(_writes.Calls).Method);
         Assert.Empty(_recorder.Recorded);   // why: nothing was sent, so there is no write to attribute
+    }
+
+    private static ChangeLinearIssueRequest Retitle() => Edit("ENG-12", """{"title":"Title of ENG-12"}""", $$"""{"title":"{{NewTitle}}"}""");
+
+    [Fact]
+    public async Task A_title_linear_took_and_the_store_missed_is_the_title_the_answer_carries()
+    {
+        _writes.SetLive(Live(description: "Linear's own description"));
+        _writes.Next(new LinearWriteAppliedNotStored(Live(title: NewTitle, description: "Linear's own description")));
+
+        var applied = (await Ok(Retitle())).Applied!;
+
+        Expect.Equal(("applied", "SND-LINEAR-013", NewTitle), (applied.Outcome, applied.Warning, applied.Issue.Title));
+        Expect.Equal("The description", applied.Issue.Description);   // why: the edit didn't send it, so Linear's uncleaned text stays out of the answer
+    }
+
+    [Fact]
+    public async Task A_title_linear_already_holds_is_the_title_the_answer_carries()
+    {
+        _writes.SetLive(Live(title: NewTitle));
+
+        var applied = (await Ok(Retitle())).Applied!;
+
+        Expect.Equal(("applied", true, NewTitle), (applied.Outcome, applied.AlreadyApplied, applied.Issue.Title));
+    }
+
+    [Fact]
+    public async Task An_assignee_and_a_cycle_the_lookups_lack_keep_their_stored_names()
+    {
+        const string gone = "00000000-0000-4000-8000-0000000000a9";
+        const string old = "00000000-0000-4000-8000-0000000000c9";
+        _ = _facts.WithDetails(new LinearIssueDetailFacts(Row("ENG-12", new LinearPersonView(gone, "Ada Gone"), cycleId: old), "The description", Removed: false, []));
+        var live = Live() with { AssigneeId = ExternalId.From(gone), CycleId = ExternalId.From(old) };
+        _writes.SetLive(live);
+        _writes.Next(new LinearWriteAppliedNotStored(live with { Title = NewTitle }));
+
+        var issue = (await Ok(Retitle())).Applied!.Issue;
+
+        Expect.Equal(("Ada Gone", old), (issue.Assignee?.Name, issue.Cycle?.Id));
     }
 
     [Fact]

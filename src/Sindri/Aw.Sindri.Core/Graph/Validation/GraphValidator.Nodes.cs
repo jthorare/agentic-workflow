@@ -15,6 +15,8 @@ public sealed partial class GraphValidator
             found.Add(Found.At("GRAPH-NODE-003", id, "onFailure", $"'{onFailure}' is not an 'onFailure' value", "write 'stop' (halt the run when this node fails, the default), 'continue' (keep walking) or 'skip-item' (on a for_each body node: drop the item and go on with the next)"));
         }
 
+        Effect(node, found);
+
         if (!context.Blocks.TryGetValue(node.Type, out var block))
         {
             found.Add(Found.At("GRAPH-BLOCK-001", id, "type", $"there is no block type '{node.Type}'", $"use one of: {string.Join(", ", context.Blocks.Keys.Order(StringComparer.Ordinal))}"));
@@ -22,6 +24,7 @@ public sealed partial class GraphValidator
         }
 
         ContinuePath(node, block, found);
+        WeakerEffect(node, block, found);
 
         foreach (var (field, problem) in block.Config.Check(node.Config))
         {
@@ -44,6 +47,22 @@ public sealed partial class GraphValidator
         }
 
         Names(node, found);
+    }
+
+    private static void Effect(GraphNode node, List<GraphFinding> found)
+    {
+        if (node.Effect is { } effect && !GraphEffect.IsKnown(effect))
+        {
+            found.Add(Found.At("GRAPH-NODE-006", node.Id.Value, "effect", $"'{effect}' is not an 'effect' value: use read, keyed, checked or once", "write 'read' (changes nothing outside), 'keyed' (a second call does nothing), 'checked' (the block can look first) or 'once' (ask the owner), or remove 'effect'"));
+        }
+    }
+
+    private static void WeakerEffect(GraphNode node, IGraphBlockType block, List<GraphFinding> found)
+    {
+        if (node.Effect is { } effect && GraphEffect.IsKnown(effect) && !block.AllowsEffect(effect))
+        {
+            found.Add(Found.At("GRAPH-NODE-007", node.Id.Value, "effect", $"'{node.Id.Value}' says effect '{effect}', which is weaker than the {node.Type} block's '{block.Effect}'", $"write '{block.Effect}' or a stricter word (read, keyed, checked, once), or remove 'effect'"));
+        }
     }
 
     // why: a failed node takes no named branch, so a node with only named outputs has nowhere to continue and every node after it would be skipped (#3003)

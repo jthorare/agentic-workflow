@@ -1,0 +1,521 @@
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.MotionReaderTests.MacOS_reads_the_accessibility_setting
+  macOS only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Tests/release/Aw.Sindri.Ui.Frames.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2m 58s 843ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.BugFix.Tests/release/Aw.BugFix.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Rendering.Tests/release/Aw.Sindri.Ui.Rendering.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 10s 000ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.CodeIndex.Tests/release/Aw.CodeIndex.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Terminal.PhoneTerminalFitTests.The_tails_of_the_last_row_end_above_the_scroll_bar(text: 3.1176470588235294)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Terminal.PhoneTerminalFitTests.The_tails_of_the_last_row_end_above_the_scroll_bar(text: 1)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.CodeIndex.Tests.Graph.GraphifyRunnerContractTests.On_macos_the_sandboxed_command_resolves_its_environment_and_reads_its_run_folder_under_the_hidden_state_directory
+  sandbox-exec is macOS only
+  from /work/repo/artifacts/bin/Aw.CodeIndex.Tests/release/Aw.CodeIndex.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.CodeIndex.Tests.Graph.GraphProcessDieWithParentTests.A_sandboxed_run_outlives_the_thread_that_started_it
+  no root-owned bwrap at /usr/bin/bwrap or /bin/bwrap
+  from /work/repo/artifacts/bin/Aw.CodeIndex.Tests/release/Aw.CodeIndex.Tests.dll (net10.0|x64)
+^[[31mfailed^[[m Aw.Sindri.Ui.Phone.Tests.Terminal.PhoneTerminalKeyRowTests.A_swipe_that_starts_on_a_key_presses_nothing_and_leaves_the_keyboard_up(start: 7, by: 100) ^[[90m(548ms)^[[m
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[31m  Assert.Equal() Failure: Collections differ
+                          ↓ (pos 0)
+  Expected: <generated>  ["{\"t\":\"key\",\"key\":\"Up\"}"]
+  Actual:   List<string> []
+^[[m^[[90m    at Aw.Sindri.Ui.Phone.Tests.Terminal.PhoneTerminalKeyRowTests.<>c__DisplayClass5_0.<<A_swipe_that_starts_on_a_key_presses_nothing_and_leaves_the_keyboard_up>b__0>d.MoveNext() in /_/tests/Aw.Sindri.Ui.Phone.Tests/Terminal/PhoneTerminalKeyRowTests.cs:127^[[90m
+    --- End of stack trace from previous location ---
+^[[90m    at Aw.Sindri.Ui.Phone.Tests.Terminal.PhoneTerminalKeyRowTests.<>c__DisplayClass13_0.<<OnUi>b__0>d.MoveNext() in /_/tests/Aw.Sindri.Ui.Phone.Tests/Terminal/PhoneTerminalKeyRowTests.cs:201^[[90m
+    --- End of stack trace from previous location ---
+^[[90m    at Avalonia.Headless.HeadlessUnitTestSession.<>c__DisplayClass12_0`1.<DispatchCore>b__0()
+    --- End of stack trace from previous location ---
+^[[90m    --- End of stack trace from previous location ---
+^[[m^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Views.AwayKeepsPlaceTests.The_first_frame_after_leaving_is_the_cover_alone(width: 866, popUpAndKeyboard: False)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Views.AwayKeepsPlaceTests.The_first_frame_after_leaving_is_the_cover_alone(width: 381, popUpAndKeyboard: False)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Views.AwayKeepsPlaceTests.The_first_frame_after_leaving_is_the_cover_alone(width: 381, popUpAndKeyboard: True)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Phone.Tests.Views.AwayKeepsPlaceTests.The_first_frame_after_leaving_is_the_cover_alone(width: 866, popUpAndKeyboard: True)
+  pixels are drawn only with AW_UI_FRAMES=1
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.CodeIndex.Tests/release/Aw.CodeIndex.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(22s 143ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Evidence.Tests/release/Aw.Evidence.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Evidence.Tests.Cutover.JudgeCliJudgeRealTests.The_real_judge_decides_from_its_rules_offline_and_escalates_what_rules_cannot_decide
+  AW_JUDGE_BIN names no built judge
+  from /work/repo/artifacts/bin/Aw.Evidence.Tests/release/Aw.Evidence.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Evidence.Tests/release/Aw.Evidence.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(26s 008ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Forge.Tests/release/Aw.Forge.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Forge.Tests/release/Aw.Forge.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3s 270ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Kernel.Telemetry.Tests/release/Aw.Kernel.Telemetry.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Kernel.Telemetry.Tests/release/Aw.Kernel.Telemetry.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 450ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Kernel.Testing.Tests/release/Aw.Kernel.Testing.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Kernel.Testing.Tests/release/Aw.Kernel.Testing.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(969ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Kernel.Tests/release/Aw.Kernel.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Kernel.Tests/release/Aw.Kernel.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 078ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.BugFix.Tests/release/Aw.BugFix.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 15s 196ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Toolkit.Tests/release/Aw.Sindri.Toolkit.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Toolkit.Tests/release/Aw.Sindri.Toolkit.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 887ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Ui.Controls.Tests/release/Aw.Sindri.Ui.Controls.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.MacDockBadgeContractTests.Last_write_wins
+  the dock tile is macOS only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.MacDockBadgeContractTests.It_starts_clear
+  the dock tile is macOS only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.MacDockBadgeContractTests.Zero_clears_the_badge
+  the dock tile is macOS only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.MacDockBadgeContractTests.Shows_a_count
+  the dock tile is macOS only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.WindowsDockBadgeContractTests.It_starts_clear
+  the taskbar overlay is Windows only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.WindowsDockBadgeContractTests.Zero_clears_the_badge
+  the taskbar overlay is Windows only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.WindowsDockBadgeContractTests.Last_write_wins
+  the taskbar overlay is Windows only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Ui.Tests.Desktop.WindowsDockBadgeContractTests.Shows_a_count
+  the taskbar overlay is Windows only
+  from /work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Text.PassThroughScrubberContractTests.Scrub_removes_a_token_shaped_secret
+  the pass-through scrubber recognises no secret; the Aw.Redaction adapter's binding runs this case
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_launch_with_a_linked_home_passes_its_self_check_and_works(link: "{state}")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_launch_with_a_linked_home_passes_its_self_check_and_works(link: "{sindri}")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_bind_that_shows_the_real_folder_under_another_name_does_not_open_it
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_home_whose_real_path_is_unknown_is_refused(link: "{home}/gone", loops: False)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_home_whose_real_path_is_unknown_is_refused(link: "{sindri}", loops: False)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_home_whose_real_path_is_unknown_is_refused(link: "{sindri}", loops: True)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_home_whose_real_path_is_unknown_is_refused(link: "{state}", loops: True)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_linked_profile_folder_stays_readable
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_linked_home_that_is_the_worktree_is_refused_by_name
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_profile_named_by_the_real_path_of_the_home_does_not_open_the_home
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_folder_above_the_homes_may_be_the_link
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}/auth/human.token", closed: "{sindri}/auth/human.token")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{state}", closed: "{state}/owner.txt")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{state}", closed: "{sindri}/auth/human.token")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{home}/.codex", closed: "{home}/.codex/auth.json")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{home}/.ssh", closed: "{home}/.ssh/id_test")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}/auth", closed: "{sindri}/auth/human.token")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}/ledger.db", closed: "{sindri}/ledger.db")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}", closed: "{sindri}/auth/human.token")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{state}/packets", closed: "{state}/packets/one.json")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{home}/.config/gh", closed: "{home}/.config/gh/hosts.yml")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}", closed: "{sindri}/agent-homes/codex/auth.json")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}/agent-homes/codex", closed: "{sindri}/agent-homes/codex/auth.json")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}", closed: "{sindri}/ledger.db")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_closed_path_is_closed_at_its_real_path_too(link: "{sindri}/agent-homes", closed: "{sindri}/agent-homes/codex/auth.json")
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLinkedPathsTests.A_worktree_below_the_real_folder_of_a_linked_home_stays_usable
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSecretsTests.The_secret_file_is_gone_after_the_wrapper_ran_and_the_agent_sees_the_value_but_no_open_descriptor_to_it
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLoginCanaryTests.Login_canary_passes_with_the_original_masked_and_the_copy_readable
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapLoginCanaryTests.Login_canary_fails_when_the_owner_login_is_writable
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.SandboxExecSurvivesThreadTests.Exec_command_survives_the_thread_that_started_it
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64) ^[[31mfailed with 1 error(s)^[[m ^[[90m(3m 26s 357ms)^[[m
+Exit code: 2
+  Error output: aw-ui-frames: no PNG written for 'phone-large-narrow-5.3b-no-network' (and none will be): headless drawing renders no pixels; set AW_UI_FRAMES=1 to save the key frames.
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Home.Tests/release/Aw.Sindri.Ui.Frames.Home.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Environment_has_no_secret_names
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Denied_path_is_absent
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Hook_canary_denies_a_destructive_recursive_delete_of_the_root
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Plan_and_wrap_keep_the_agent_argv_last
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.The_hosts_other_loopback_port_is_unreachable
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Git_commit_and_update_ref_on_the_run_ref_work_and_the_rest_of_the_repo_is_read_only
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Self_check_passes_with_the_hook_canary_and_the_judge_round_trip
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Dotnet_restore_of_a_fixture_works_with_the_cache_paths
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSandboxContractTests.Write_outside_the_set_fails
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Control.ServeLauncherContractTests.A_mac_without_taskpolicy_still_starts_serve
+  taskpolicy is only put in front on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Control.ServeLauncherContractTests.A_process_in_the_background_class_is_read_as_held_back
+  the background class is macOS's
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Control.ServeLauncherContractTests.The_child_of_a_background_parent_runs_at_normal_priority
+  the background class that children inherit is macOS's
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Control.ServeLauncherContractTests.An_executable_that_cannot_be_spawned_is_the_reason_the_start_reports
+  taskpolicy is only put in front on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.SyncMessagesTests.Message_appears_within_30s_on_the_poll_path
+  red until M1e: the stub throws (SyncMessages is not built yet: messages spec §14 phase M1e)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.SyncMessagesTests.Cold_start_fill_gives_a_sample
+  red until M1e: the stub throws (SyncMessages is not built yet: messages spec §14 phase M1e)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.SyncMessagesTests.Gap_without_marker_fails
+  red until M1e: the stub throws (SyncMessages is not built yet: messages spec §14 phase M1e)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.SyncMessagesTests.Reply_in_an_old_thread_is_seen
+  red until M1e: the stub throws (SyncMessages is not built yet: messages spec §14 phase M1e)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.DoneAndReadPointerTests.E_in_unread_moves_the_pointer_and_writes_no_home_event
+  red until M1h: the stub throws (MoveReadPointer is not built yet: messages spec §14 phase M1h)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Messages.DoneAndReadPointerTests.Done_leaves_needs_reply_and_returns_on_a_new_dm
+  red until M1h: the stub throws (MessageTriage.ReturnsAfterDone is not built yet: messages spec §14 phase M1h)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sessions.MacSourcesIntegrationTests.A_child_with_a_planted_secret_shows_only_its_allowlisted_names
+  the macOS sources run on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sessions.MacSourcesIntegrationTests.The_table_finds_this_test_process_with_its_start_cwd_and_files
+  the macOS sources run on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sessions.MacSourcesIntegrationTests.HostRules_and_macOS_sources_detect_a_real_tmux_server_socket_session_and_pane
+  the macOS sources run on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sessions.MacSourcesIntegrationTests.A_socket_this_process_listens_on_is_found_through_its_descriptor_and_the_socket_table
+  the macOS sources run on macOS
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_path_look_canary_fails_on_a_folder_under_one_it_cannot_examine
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_protects_the_agents_files_folder_with_a_home_under_tmp
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_refuses_every_link_from_a_writable_folder_to_the_agents_files
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "first", readOnly: True)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "fourth", readOnly: True)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "second", readOnly: True)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "fourth", readOnly: False)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "third", readOnly: True)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "third", readOnly: False)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "second", readOnly: False)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_never_starts_a_launch_with_an_unusual_place(place: "first", readOnly: False)
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltMacOsRealExecTests.Real_sandbox_exec_opens_every_folder_above_the_agents_files_and_refuses_to_change_them
+  needs sandbox-exec, which only a Mac has
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Controls.Tests/release/Aw.Sindri.Ui.Controls.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2m 38s 908ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Pages.Tests/release/Aw.Sindri.Ui.Frames.Pages.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(5m 17s 825ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Panels.Tests/release/Aw.Sindri.Ui.Frames.Panels.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.CheckSandbox.CheckAgainFindsWhatALaunchFindsTests.The_fixture_self_check_passes_fs_deny_on_a_box_where_bwrap_runs
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Home.Tests/release/Aw.Sindri.Ui.Frames.Home.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 10s 836ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Services.Tests/release/Aw.Sindri.Ui.Frames.Services.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.SeparateLoginHooksRunCanaryTests.Hooks_run_passes_with_the_hooks_sandbox_login_installed_in_the_agent_home
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapHumanTokenCanaryTests.A_command_inside_the_box_can_not_read_the_real_homes_human_token
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapHumanTokenCanaryTests.A_command_inside_the_box_can_not_read_the_human_token_or_the_ledger_of_a_home_reached_through_a_link(targetElsewhere: True)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapHumanTokenCanaryTests.A_command_inside_the_box_can_not_read_the_human_token_or_the_ledger_of_a_home_reached_through_a_link(targetElsewhere: False)
+  bwrap cannot create a sandbox here: 
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Judge.JudgeCliChoiceRealJudgeTests.With_only_the_rules_provider_a_choose_call_escalates_with_a_decision_id
+  AW_SINDRI_JUDGE does not name a judge program (set it to the C# judge to run this)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Judge.JudgeCliChoiceRealJudgeTests.An_empty_prompt_is_refused_by_the_real_judge_as_a_failure
+  AW_SINDRI_JUDGE does not name a judge program (set it to the C# judge to run this)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Hook_canary_denies_a_destructive_recursive_delete_of_the_root
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.The_hosts_other_loopback_port_is_unreachable
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Dotnet_restore_of_a_fixture_works_with_the_cache_paths
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Environment_has_no_secret_names
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Write_outside_the_set_fails
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Git_commit_and_update_ref_on_the_run_ref_work_and_the_rest_of_the_repo_is_read_only
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Bubblewrap.PassThroughSandboxContractTests.Denied_path_is_absent
+  this adapter does not confine the session
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Seatbelt.SeatbeltVerbsEdgeTests.Exec_removes_the_seatbelt_temp_directory_its_plan_mounts
+  /private/tmp cannot be made here (Seatbelt's per-launch temp lives there on a Mac)
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.PlanSandbox.PlanSandboxTests.PlanSandbox_in_the_product_host_on_macOS_returns_a_seatbelt_plan
+  macOS registers Seatbelt; ProductHostSandboxTests covers which sandbox each platform gets
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.PlanSandbox.PlanSandboxTests.PlanSandbox_in_the_product_host_on_an_unsupported_platform_is_refused_with_014
+  Linux registers bubblewrap and macOS registers Seatbelt; ProductHostSandboxTests covers which sandbox each platform gets
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Egress.EgressIntegrationTests.Socat_forward_chain_carries_a_call_to_sindri
+  socat is not installed
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Sindri.Tests.Sandbox.Egress.EgressInitRunTests.The_rendered_init_with_the_real_socat_carries_a_call_to_sindri
+  socat is not installed
+  from /work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(6m 56s 806ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Judge.Tests/release/Aw.Judge.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Judge.Tests/release/Aw.Judge.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(11s 532ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Kernel.Data.Tests/release/Aw.Kernel.Data.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Kernel.Data.Tests/release/Aw.Kernel.Data.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 025ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessLivenessContractTests.A_pid_no_process_has_is_not_alive
+  this adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessLivenessContractTests.A_process_that_has_exited_is_not_alive
+  this adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessLivenessContractTests.A_running_process_is_alive_for_a_file_written_after_it_started
+  this adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessLivenessContractTests.A_process_that_started_after_the_file_was_written_is_a_reused_pid
+  this adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessLivenessContractTests.A_batch_answers_each_claim_in_order_as_the_single_call_does
+  this adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacHostResourcesContractTests.A_free_lock_has_no_holders
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacHostResourcesContractTests.Held_slots_list_their_holders_and_whether_they_run
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacHostResourcesContractTests.Memory_and_disk_are_reported
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Panels.Tests/release/Aw.Sindri.Ui.Frames.Panels.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 37s 451ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Packets.Tests/release/Aw.Packets.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.HostProcessLocationsContractTests.On_macOS_under_LC_ALL_C_a_process_in_a_directory_with_an_accent_a_space_and_a_backslash_is_found
+  lsof is the macOS scan
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.HostProcessLocationsContractTests.On_macOS_a_process_whose_terminal_is_gone_does_not_stop_the_scan
+  lsof is the macOS scan
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.HostProcessLocationsContractTests.On_macOS_a_scan_keeps_only_paths_inside_the_asked_directories_and_still_finds_a_file_held_from_outside
+  lsof is the macOS scan; /proc keeps every path
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Pages.Tests/release/Aw.Sindri.Ui.Frames.Pages.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(4m 37s 221ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.RemoteLink.Tests/release/Aw.RemoteLink.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessTableContractTests.Terminating_an_unknown_pid_fails
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessTableContractTests.Terminate_removes_the_process
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[33mskipped^[[m Aw.Meta.Tests.Ports.MacProcessTableContractTests.A_started_process_is_listed_with_host_figures
+  the macOS adapter runs on macOS
+  from /work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(38s 675ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Sindri.Engine.Tests/release/Aw.Sindri.Engine.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.RemoteLink.Tests/release/Aw.RemoteLink.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(22s 479ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Transcripts.Tests/release/Aw.Transcripts.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Transcripts.Tests/release/Aw.Transcripts.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 206ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.UiDriver.Avalonia.Tests/release/Aw.UiDriver.Avalonia.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.UiDriver.Avalonia.Tests/release/Aw.UiDriver.Avalonia.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(4s 664ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.UiDriver.Tests/release/Aw.UiDriver.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Packets.Tests/release/Aw.Packets.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(48s 627ms)^[[m
+^[[m/work/repo/artifacts/bin/Aw.UiDriver.Tests/release/Aw.UiDriver.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 411ms)^[[m
+Running tests from /work/repo/artifacts/bin/Aw.Redaction.Tests/release/Aw.Redaction.Tests.dll (net10.0|x64)
+Running tests from /work/repo/artifacts/bin/Aw.Readiness.Tests/release/Aw.Readiness.Tests.dll (net10.0|x64)
+^[[m/work/repo/artifacts/bin/Aw.Redaction.Tests/release/Aw.Redaction.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(5s 073ms)^[[m
+^[[m/work/repo/artifacts/bin/Aw.Readiness.Tests/release/Aw.Readiness.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(8s 033ms)^[[m
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Services.Tests/release/Aw.Sindri.Ui.Frames.Services.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 58s 548ms)^[[m
+^[[m/work/repo/artifacts/bin/Aw.Sindri.Engine.Tests/release/Aw.Sindri.Engine.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(37s 403ms)^[[m
+
+  In process file artifacts produced:
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_20_56.374111.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_20_56.369003.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_21_00.575797.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_20_56.476507.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_20_59.403776.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_20_56.369094.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_21_06.523641.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_21_02.007669.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_22_26.881344.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_22_25.303726.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_24_17.218202.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_25_27.739961.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_25_50.671886.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_17.250804.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_21.053164.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_22.974784.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_24.389500.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_25_24.518050.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_40.241779.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_24_07.070239.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_42.770492.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_24_49.307718.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_27_33.951741.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_26_25.866139.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_33_22.990645.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_33_34.844185.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_30_07.607602.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_29_22.106415.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_33_37.208384.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_33_59.910298.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_23.381632.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_26.655641.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_33_45.614414.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_31.941344.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_35.028625.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_34.831684.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_30_45.321875.ctrf
+    - /work/repo/TestResults/runner_runnervmdxvd2_2026-12-26_07_34_16.395319.ctrf
+
+^[[31mTest run summary: Failed!
+  ^[[m/work/repo/artifacts/bin/Aw.Meta.Tests/release/Aw.Meta.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(38s 675ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Architecture.Tests/release/Aw.Architecture.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 30s 123ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.UiDriver.Tests/release/Aw.UiDriver.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 411ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.SystemPage.Tests/release/Aw.Sindri.Ui.Frames.SystemPage.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 00s 085ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Tests/release/Aw.Sindri.Ui.Frames.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2m 58s 843ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Kernel.Testing.Tests/release/Aw.Kernel.Testing.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(969ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Home.Tests/release/Aw.Sindri.Ui.Frames.Home.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 10s 836ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Readiness.Tests/release/Aw.Readiness.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(8s 033ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Context.Tests/release/Aw.Context.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 25s 476ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Engine.Tests/release/Aw.Sindri.Engine.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(37s 403ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Services.Tests/release/Aw.Sindri.Ui.Frames.Services.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 58s 548ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Kernel.Telemetry.Tests/release/Aw.Kernel.Telemetry.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 450ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Pages.Tests/release/Aw.Sindri.Ui.Frames.Pages.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(4m 37s 221ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.RemoteLink.Tests/release/Aw.RemoteLink.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(22s 479ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Packets.Tests/release/Aw.Packets.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(48s 627ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Kernel.Data.Tests/release/Aw.Kernel.Data.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 025ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Kernel.Tests/release/Aw.Kernel.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 078ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Redaction.Tests/release/Aw.Redaction.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(5s 073ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Panels.Tests/release/Aw.Sindri.Ui.Frames.Panels.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 37s 451ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Rendering.Tests/release/Aw.Sindri.Ui.Rendering.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 10s 000ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Connectors.Tests/release/Aw.Connectors.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 488ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Workflows.Tests/release/Aw.Sindri.Ui.Frames.Workflows.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2m 22s 051ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Judge.Tests/release/Aw.Judge.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(11s 532ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Embeddings.Tests/release/Aw.Embeddings.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(983ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Evidence.Tests/release/Aw.Evidence.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(26s 008ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Frames.Shell.Tests/release/Aw.Sindri.Ui.Frames.Shell.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3m 14s 808ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Toolkit.Tests/release/Aw.Sindri.Toolkit.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1s 887ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Tests/release/Aw.Sindri.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(6m 56s 806ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Controls.Tests/release/Aw.Sindri.Ui.Controls.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2m 38s 908ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Transcripts.Tests/release/Aw.Transcripts.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(2s 206ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Forge.Tests/release/Aw.Forge.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3s 270ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.BugFix.Tests/release/Aw.BugFix.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(1m 15s 196ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.UiDriver.Avalonia.Tests/release/Aw.UiDriver.Avalonia.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(4s 664ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Analyzers.Tests/release/Aw.Analyzers.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(3s 823ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.CodeIndex.Tests/release/Aw.CodeIndex.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(22s 143ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Tests/release/Aw.Sindri.Ui.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(5m 17s 825ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/release/Aw.Sindri.Ui.Phone.Tests.dll (net10.0|x64) ^[[31mfailed with 1 error(s)^[[m ^[[90m(3m 26s 357ms)^[[m
+  ^[[m/work/repo/artifacts/bin/Aw.Context.Testing.Tests/release/Aw.Context.Testing.Tests.dll (net10.0|x64) ^[[32mpassed^[[m ^[[90m(9s 536ms)^[[m
+
+^[[m  total: 53397
+^[[31m  failed: 1
+^[[m  succeeded: 53277
+  skipped: 119
+  duration: 13m 57s 935ms
+Test run completed with non-success exit code: 2 (see: https://aka.ms/testingplatform/exitcodes)
+shm-tmp: peak use 81 MB, lowest memory available 6792 MB
+shm-tmp: 1 MB left at the end, 7992 MB free in /dev/shm
+##[error]Process completed with exit code 2.
+##[group]Run sudo apt-get remove -y -qq bubblewrap
+^[[36;1msudo apt-get remove -y -qq bubblewrap^[[0m
+^[[36;1msudo rm -f /etc/apparmor.d/bwrap^[[0m
+^[[36;1m! command -v bwrap && echo "bwrap: removed"^[[0m
+shell: /usr/bin/bash -e {0}
+env:
+  FORCE_COLOR: 0
+  CHANGED: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  AVALONIA_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1

@@ -26,7 +26,7 @@ public sealed class NeedsYouActionCliTests
         Golden<NeedsYouList>("needs-you", "fixture").Rows.Single(r => r.Kind == NeedsYouKinds.Failure);
 
     private static NeedsYouEntry Map(NeedsYouRowView row, CommandList? catalog = null) =>
-        NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture") with { Rows = [row] }, catalog ?? Catalog(), decisions: null, _counts).Rows[0];
+        NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture") with { Rows = [row] }, catalog ?? Catalog(), _counts).Rows[0];
 
     private static NeedsYouAction Pause(NeedsYouEntry entry) => entry.Actions.Single(a => a.CatalogId == "PauseService");
 

@@ -17,6 +17,10 @@ public sealed record LaunchStep(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Run = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Node = null)
 {
+    /// <summary>Which item of a 'for_each' body the node run is, from 1; 0 otherwise, and then left out of the JSON.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int LoopItem { get; init; }
+
     /// <summary>A launch that belongs to no instance: attended, or recorded before the fields existed.</summary>
     public static LaunchStep None { get; } = new();
 }

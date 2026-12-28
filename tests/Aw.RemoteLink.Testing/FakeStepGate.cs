@@ -1,3 +1,5 @@
+using Xunit;
+
 namespace Aw.RemoteLink.Testing;
 
 /// <summary>Holds a fake's call at one step until the test lets it go or cancels it. Nothing waits on a clock.</summary>
@@ -19,14 +21,29 @@ public sealed class FakeStepGate
         }
     }
 
-    /// <summary>Gets a task that completes when a call waits at the step.</summary>
+    /// <summary>Gets a task that completes when a call waits at the step. It fails after 5 s, so a call that never comes fails one test and hangs no run.</summary>
     /// <param name="step">The step.</param>
     /// <returns>The task.</returns>
     public Task Reached(FakeStep step)
     {
         lock (_lock)
         {
-            return _holds.TryGetValue(step, out var hold) ? hold.Reached.Task : Task.FromException(new InvalidOperationException($"{step} is not paused"));
+            return _holds.TryGetValue(step, out var hold)
+                ? Bounded(hold.Reached.Task, $"no call reached the paused step {step} within 5 s")
+                : Task.FromException(new InvalidOperationException($"{step} is not paused"));
+        }
+    }
+
+    // For a wait on a signal that a fault can take away.
+    internal static async Task Bounded(Task signal, string lost)
+    {
+        try
+        {
+            await signal.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException late)
+        {
+            throw new InvalidOperationException(lost, late);
         }
     }
 

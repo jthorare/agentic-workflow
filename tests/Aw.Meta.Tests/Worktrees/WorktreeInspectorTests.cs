@@ -125,6 +125,54 @@ public sealed class WorktreeInspectorTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_process_scan_is_asked_about_every_listed_worktree_by_name_and_by_resolved_path()
+    {
+        Script();
+        _world.WorktreeFiles.Link("/work", "/private/work");
+
+        _ = await _world.Inspector.Inspect(Team(), WorktreeScope.All, fetch: true, onlyPath: null, CancellationToken.None);
+
+        Assert.Equal(["/private/work", Gate, "/work"], [.. _world.Locations.Asked.Order(StringComparer.Ordinal)]);
+    }
+
+    // On a disk that ignores case, git's worktree list keeps the spelling `worktree add` was given; --show-toplevel and lsof say the disk's.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_process_under_the_toplevel_keeps_a_tree_the_worktree_list_spells_with_other_letter_case()
+    {
+        var onDisk = "/state/meta/Gates/7/tree";
+        _ = _world.Runner.When("rev-parse --show-toplevel", onDisk + "\n");
+        Script();
+        _world.Locations.Add(new ProcessLocation(600, "nvim", [onDisk + "/notes.md"]));
+
+        var report = await GateTreeReport();
+
+        Assert.Equal(WorktreeDecision.Kept, report.Decision);
+        Assert.Contains(report.Reasons, r => r.Contains("600", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_tree_the_scan_can_not_tell_about_is_kept_though_nothing_is_seen_in_it()
+    {
+        Script();
+        _world.Locations.Tells = directory => directory != Gate;
+
+        var report = await GateTreeReport();
+
+        Assert.Equal(WorktreeDecision.Kept, report.Decision);
+        Assert.Contains(report.Reasons, r => r.Contains("can't be matched", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_check_of_one_tree_asks_git_for_the_directory_of_that_tree_only()
+    {
+        Script();
+
+        _ = await _world.Inspector.Inspect(Team(), WorktreeScope.All, fetch: true, onlyPath: Gate, CancellationToken.None);
+
+        _ = Assert.Single(_world.Runner.Lines, line => line.Contains("rev-parse --show-toplevel", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task The_main_worktree_and_the_shared_checkout_are_never_removable()
     {
         Script();

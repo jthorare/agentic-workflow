@@ -14,7 +14,7 @@ namespace Aw.Sindri.Ui.Api.Setup;
 /// <param name="Progress">How far a counted step is, or null.</param>
 /// <param name="Items">One line per repo for a step that counts repos; null or empty otherwise (an older Sindri sends none).</param>
 /// <param name="Preview">What the profile allows in plain words (the profile step only); null otherwise, and for an older Sindri.</param>
-/// <param name="Cli">The exact command an agent runs for <paramref name="Action"/>; null for an owner-only action and for an older Sindri. The app shows it only under Details.</param>
+/// <param name="Cli">The exact command an agent runs for <paramref name="Action"/>; null for an action with no command and for an older Sindri. The app shows it only under Details.</param>
 internal sealed record SetupStepView(
     string Id,
     string Title,

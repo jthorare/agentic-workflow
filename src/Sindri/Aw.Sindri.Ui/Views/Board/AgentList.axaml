@@ -1,0 +1,17 @@
+<ComboBox xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+          x:Class="Aw.Sindri.Ui.Views.Board.AgentList"
+          AutomationProperties.Name="Agent">
+  <!-- The agents a start can take, on an opened card and in the Add card form: one that can't start is listed with its reason and can't be picked. -->
+  <ComboBox.ItemTemplate>
+    <DataTemplate x:DataType="board:RailAgentChoice">
+      <TextBlock Text="{Binding Label}" Classes.subtle="{Binding !Enabled}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </ComboBox.ItemTemplate>
+  <ComboBox.ItemContainerTheme>
+    <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="board:RailAgentChoice">
+      <Setter Property="IsEnabled" Value="{Binding Enabled}" />
+    </ControlTheme>
+  </ComboBox.ItemContainerTheme>
+</ComboBox>

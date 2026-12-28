@@ -16,7 +16,11 @@ internal static class AntigravityWire
             var metadata = Field(payload, 5);
             var seconds = Scalar(Field(metadata, 1));
             var at = seconds > 0 ? DateTimeOffset.FromUnixTimeSeconds(seconds) : fallback;
-            file.Saw(at);
+            if (seconds > 0)
+            {
+                file.Saw(at);   // why: the fallback is when the file was written, which says nothing about when the conversation began
+            }
+
             var entry = Scalar(payload) switch
             {
                 14 => Human(file, line, at, Field(payload, 19), scrub),

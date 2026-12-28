@@ -44,4 +44,11 @@ public sealed class FakeReviewFacts : IReviewFacts
         PullReads++;
         return ValueTask.FromResult(_snapshot);
     }
+
+    public ValueTask<Result<IReadOnlyList<ReviewPull>>> OpenPulls(CancellationToken cancellationToken)
+    {
+        Reads++;
+        PullReads++;
+        return ValueTask.FromResult(_snapshot.Map(static s => s.Pulls));
+    }
 }

@@ -105,6 +105,22 @@ public sealed class BuildCodeIndexServiceTests
         Assert.Equal(6, report.Counts.Symbols);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("README.md", false)]
+    [InlineData("src/Api.csproj", true)]
+    public async Task Calls_are_resolved_again_only_when_code_or_the_projects_changed_gh6417(string added, bool resolves)
+    {
+        var harness = Arranged();
+        var first = await harness.Build(BuildHarness.First, cancellationToken: Token);
+        _ = harness.Snapshot.WithFile(BuildHarness.Second, "src/A.cs", "class A").WithFile(BuildHarness.Second, "src/B.cs", "class B").WithFile(BuildHarness.Second, added, "changed");
+        var lines = new Lines();
+
+        var report = await harness.Build(BuildHarness.Second, lines, Token);
+
+        Assert.Equal(resolves, lines.All.Contains("resolving calls", StringComparer.Ordinal));
+        Assert.Equal((first.UnresolvedShare, first.AmbiguousShare, first.Counts.Edges), (report.UnresolvedShare, report.AmbiguousShare, report.Counts.Edges));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_file_that_left_the_commit_is_dropped_with_its_symbols()
     {

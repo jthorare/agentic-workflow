@@ -64,7 +64,8 @@ fi
 #   - `git -C $VAR push`: the literal text is not a directory, so there is no branch and the bare push is allowed. The
 #     hook fails open here, as it does for any directory that does not exist or is not a git repo.
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
-FLAT=$(printf '%s\n' "$COMMAND" | awk '
+FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
+# Byte by byte (C locale): the macOS awk stops on half a UTF-8 character. Only ASCII is looked for.
 # An empty quoted word (a pair of quotes with nothing between) becomes the byte 0x1d, so `cd` with it is not a bare cd (review of #5084).
 function closeq(line, i) {
   nx = substr(line, i + 1, 1)
@@ -132,7 +133,7 @@ END { if (acc != "") print acc }')
 # `git push <rest>`, the directory the command names, the git dir it names (each empty when it names none).
 BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
 if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
-PUSHES=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" awk '
+PUSHES=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" LC_ALL=C awk '
 function join(base, d) { if (base == "" || d ~ /^[\/~$]/) return d; return base "/" d }
 # A path the hook cannot expand: a variable other than $HOME, $(...), a backtick.
 function unknown(d) { return (d ~ /[$`]/ && d !~ /^\$(HOME|\{HOME\})(\/[^$`]*)?$/) }

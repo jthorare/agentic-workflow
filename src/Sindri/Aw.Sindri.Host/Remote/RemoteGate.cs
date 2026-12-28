@@ -30,6 +30,7 @@ internal static partial class RemoteGate
     private const string Bearer = "Bearer ";
 
     private static readonly object _callerKey = new();
+    private static readonly object _withdrawnKey = new();
     private static readonly TimeSpan _touchEvery = TimeSpan.FromMinutes(1);
     private static readonly Refusal _off = new(SindriErrors.RemoteOff.Code, StatusCodes.Status503ServiceUnavailable, "Remote access is off (fix: on the host run 'sindri remote on')");
     private static readonly Refusal _unknown = new(SindriErrors.RemoteUnauthorized.Code, StatusCodes.Status401Unauthorized,
@@ -42,13 +43,16 @@ internal static partial class RemoteGate
     private static readonly Refusal _unreadable = new(SindriErrors.RemoteDataUnreadable.Code, StatusCodes.Status503ServiceUnavailable, SindriErrors.RemoteDataUnreadable.Title);
 
     private static readonly Refusal _closedRoute = new(SindriErrors.AuthRefused.Code, StatusCodes.Status403Forbidden,
-        "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar and Linear (fix: run it on the host)");
+        "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar, Linear, the Mate and the chat with agents (fix: run it on the host)");
 
     private static readonly string[] _callerHeaders =
         [SindriHeaders.Caller, SindriHeaders.Terminal, SindriHeaders.Client, SindriHeaders.Repo, SindriHeaders.Launch, SindriHeaders.LaunchSecret, SindriHeaders.Token];
 
     /// <summary>The caller the gate decided for a request on the remote port, or null for a request on Sindri's own port.</summary>
     internal static CallerContext? Caller(HttpContext context) => context.Items.TryGetValue(_callerKey, out var caller) ? caller as CallerContext : null;
+
+    /// <summary>A token that ends when the request's device loses its access (revoke, 'remote off'); none for a request no paired device made.</summary>
+    internal static CancellationToken Withdrawn(HttpContext context) => context.Items.TryGetValue(_withdrawnKey, out var token) && token is CancellationToken withdrawn ? withdrawn : default;
 
     internal static WebApplication UseRemoteGate(this WebApplication app)
     {
@@ -222,6 +226,7 @@ internal static partial class RemoteGate
         context.Items[_callerKey] = CallerContext.Remote(device, services.GetRequiredService<IIdGenerator>());
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, connection.Token);
         context.RequestAborted = linked.Token;
+        context.Items[_withdrawnKey] = connection.Token;
         // why: a stream or a socket may not look at its token for a long time, so a revoke also drops the connection under it
         var abort = connection.Token.Register(static state => ((HttpContext)state!).Abort(), context);   // why: Register hands back the state it was given, the context
         await using (abort.ConfigureAwait(false))

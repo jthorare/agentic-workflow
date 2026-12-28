@@ -1,5 +1,6 @@
 using Aw.Forge.Core.Ports;
 using Aw.Forge.Core.Pulls;
+using Aw.Forge.Core.Refs;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Profile;
@@ -27,6 +28,20 @@ public sealed class ForgePullRequestsContractTests : PullRequestsContract, IDisp
         void SeedRuns(string link, IReadOnlyList<PullCheckRun> runs) =>
             _ = seed.SeedChecks(new SeedChecksRequest(forge.Parse(link).Value, runs.Any(r => r.Conclusion == "failure") ? ChecksState.Failing : ChecksState.Passing, [.. runs.Where(r => r.Conclusion == "failure").Select(r => r.Name)], new Dictionary<string, string>(StringComparer.Ordinal), Runs: [.. runs.Select(r => new CheckRun(r.Name, r.App, r.Conclusion, r.Sha))])).Value;
         return new PullRequestsUnderTest(new ForgePullRequests(forge), new PullRepo("forge.test", "acme", "widgets"), "elsewhere.test", SeedThread, SeedFiles, SeedRuns, CanPush: false);
+    }
+
+    [Fact]
+    public async Task The_newest_commit_of_a_branch_is_its_first_commit()
+    {
+        var directory = Directory.CreateTempSubdirectory("aw-sindri-pulls-");
+        _directories.Add(directory);
+        var forge = ForgeAdapters.Create(new ForgeSettings("file", ["forge.test"]), name => name == "AW_STATE_DIR" ? directory.FullName : null, TimeProvider.System).Value;
+        var seed = (IForgeSeed)forge;
+        _ = seed.SeedHistory(new SeedHistoryRequest(new ForgeRepo("forge.test", "acme", "widgets"), "main", [new CommitChecks(new string('b', 40), []), new CommitChecks(new string('a', 40), [])]));
+
+        var head = await new ForgePullRequests(forge).BranchHead(new PullRepo("forge.test", "acme", "widgets"), "main", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new string('b', 40), head.Value);
     }
 
     public void Dispose()

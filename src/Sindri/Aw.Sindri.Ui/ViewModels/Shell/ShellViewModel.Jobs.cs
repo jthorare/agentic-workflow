@@ -29,7 +29,6 @@ internal sealed partial class ShellViewModel
         JobSheet = new JobSheetViewModel(_api);
         JobSheet.Wire(Health.Catalog, _clock);
         Health.Follow(Jobs.Refresh);
-        Health.Follow((url, token) => IsJobSheet && IsSheetOpen ? JobSheet.Refresh(url, token) : Task.CompletedTask);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsJobs), StringComparison.Ordinal))
@@ -38,6 +37,7 @@ internal sealed partial class ShellViewModel
             }
         };
         Jobs.OpenRequested += (_, e) => OpenSheet(e.Link);
+        WireRestart(Jobs.Restart);
         Health.JobRequested += (_, e) => Navigate(e.Link);
         Jobs.ServicesRequested += (_, _) =>
         {
@@ -66,15 +66,6 @@ internal sealed partial class ShellViewModel
         if (Health.ApiUrl() is { } url)
         {
             _ = JobSheet.Open(url, subject, CancellationToken.None);
-        }
-    }
-
-    // The job part of reopening the sheet (ReopenSheet): the job may have ended while the sheet was closed, so it is read again before it is trusted.
-    private void OnJobSheetReopened()
-    {
-        if (IsJobSheet && Health.ApiUrl() is { } url)
-        {
-            _ = JobSheet.Refresh(url, CancellationToken.None);
         }
     }
 }

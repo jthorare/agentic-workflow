@@ -12,7 +12,7 @@ namespace Aw.Sindri.Host.Commands;
 /// 'sindri workflow complete &lt;address&gt; --run &lt;t&gt; --outcome &lt;o&gt; [--output &lt;fact&gt;=&lt;file&gt;]… [--nonce
 /// &lt;n&gt;] [--json]' (engine spec rev 8.1 §5.3, §6.3; engine P4 unit (c)). The CLI reads each output file (at most
 /// 1 MiB) and sends its content, never its path, to the API's complete route, where the command chain classes the caller
-/// (an agent session is refused SND-AUTH-002). It prints the new status header and what happened ('-> checks', or
+/// (an agent's run is reported only by the session launched for it, SND-AUTH-002). It prints the new status header and what happened ('-> checks', or
 /// 'already applied (-> checks)' for a repeated nonce); '--json' prints the response with the nonce it used. Without
 /// '--nonce' the instance's nonce route issues one first. A launched session (AW_SINDRI_LAUNCH_SECRET set) waits out a control plane that is down for up to AW_SINDRI_COMPLETE_WAIT seconds (default 15 min), see <see cref="ConnectRetry"/>. Exit 0 applied, 1 not running, 2 invalid, refused (SND-WF-005, -008, -009 …) or error.
 /// </summary>

@@ -133,15 +133,15 @@ internal static partial class Labels
         _ => ("○", status.Length == 0 ? status : char.ToUpperInvariant(status[0]) + status[1..]),
     };
 
-    /// <summary>A run row's accessible name.</summary>
-    /// <param name="id">The run.</param>
+    /// <summary>A run row's accessible name: the workflow name and when it ran lead, never the raw run id (#3360).</summary>
+    /// <param name="workflow">The workflow's name, or empty.</param>
+    /// <param name="when">When it started or ended.</param>
     /// <param name="word">The status word in lower case.</param>
     /// <param name="trigger">The trigger word in lower case.</param>
-    /// <param name="when">When.</param>
     /// <param name="error">Why it failed, or empty.</param>
     /// <returns>The words.</returns>
-    internal static string WfRunRowName(string id, string word, string trigger, string when, string error) =>
-        string.Join(", ", new[] { id, word, trigger, when, error }.Where(p => p.Length > 0));
+    internal static string WfRunRowName(string workflow, string when, string word, string trigger, string error) =>
+        string.Join(", ", new[] { workflow, when, word, trigger, error }.Where(static p => p.Length > 0));
 
     /// <summary>The run page before its first answer.</summary>
     internal const string WfRunReading = "Reading the run…";
@@ -182,6 +182,9 @@ internal static partial class Labels
     /// <param name="count">How many items it ran for.</param>
     /// <returns>The words.</returns>
     internal static string WfNodeItems(string node, int count) => string.Create(CultureInfo.InvariantCulture, $"{node} · {count} items");
+
+    /// <summary>The one line the skipped steps fold into: "4 steps skipped".</summary>
+    internal static string WfStepsSkipped(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "step" : "steps")} skipped");
 
     /// <summary>One item of a for_each node.</summary>
     /// <param name="index">The item's position as served, counted from 1.</param>

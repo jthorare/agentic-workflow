@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Features.StartSession;
 
 /// <summary>
-/// Start a one-off agent session in tmux (POST /sindri/sessions, 'sindri agents start', MCP 'agents_start'; agents spec §15.8; human only). The tmux session is named 'sindri-&lt;actId&gt;'.
+/// Start a one-off agent session in tmux (POST /sindri/sessions, 'sindri agents start', MCP 'agents_start'; agents spec §15.8; a person or an agent session). The tmux session is named 'sindri-&lt;actId&gt;'.
 /// Only a 2xx result is stored under <paramref name="ActId"/>; a replay of a started actId answers the first result and starts nothing.
 /// </summary>
 /// <param name="Repo">A repo of the profile.</param>

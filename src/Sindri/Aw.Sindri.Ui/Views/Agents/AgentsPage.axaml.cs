@@ -98,6 +98,7 @@ internal sealed partial class AgentsPage : UserControl
     {
         var open = Page?.IsTerminalOpen == true;
         _tick.IsEnabled = open;
+        AgentsListColumn.Classes.Set("pane-open", open);
         var narrow = Bounds.Width < NarrowBelow;
         AgentsSplit.ColumnDefinitions[0].Width = open ? new GridLength(narrow ? 56 : 360) : new GridLength(1, GridUnitType.Star);
         AgentsSplit.ColumnDefinitions[1].Width = open ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -134,6 +135,8 @@ internal sealed partial class AgentsPage : UserControl
 
     // Under 640 px only Status, Agent and For stay: the page tells the rows, and the head's columns follow.
     private void OnSized(object? sender, SizeChangedEventArgs e) => Split();
+
+    private void OnStartAgent(object? sender, RoutedEventArgs e) => Page?.RequestNewAgent();
 
     private void OnClearFilters(object? sender, RoutedEventArgs e)
     {

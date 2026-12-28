@@ -35,9 +35,10 @@
         "possible": false,
         "why": "not-built"
       },
-      "title": "private title",
+      "title": "<untrusted source=\"sindri:session\">private title</untrusted>",
       "launch": null,
-      "pid": 111
+      "pid": 111,
+      "trust": "untrusted"
     },
     {
       "ref": "codex/bbbbbbbb-0000-4000-8000-000000000002",

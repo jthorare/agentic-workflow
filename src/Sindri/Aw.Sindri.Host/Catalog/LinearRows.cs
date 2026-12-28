@@ -4,7 +4,7 @@ using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The Linear hub's writes (Linear hub spec 2026-11-04 §3, Ph3 1b, #5249). Desk class like the project writes, and a session is refused by the service (SND-AUTH-002).</summary>
+/// <summary>The Linear hub's writes (Linear hub spec 2026-11-04 §3, Ph3 1b, #5249). Desk class like the project writes, and an agent session may call them.</summary>
 internal static class LinearRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

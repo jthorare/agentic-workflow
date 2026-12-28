@@ -554,4 +554,34 @@ public sealed class WorktreeManagerFlowTests
             _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "--no-ff", "-q", "-m", "merge " + branch, branch);
         }
     }
+
+    // issue 6199: a paused run goes on in its tree, so nothing that sweeps may take it, even when its work is merged
+    [Fact]
+    public async Task Sweep_apply_keeps_a_merged_tree_of_a_paused_run()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo-1-1-build");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo/1-1-build/work", tree);
+        _ = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work");
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "-q", "--no-ff", "-m", "merge", "wf/demo/1-1-build/work");
+
+        var swept = await rig.Sweep(WorktreeRig.Human(), apply: true);
+
+        Assert.Empty(swept.Value.Reclaimed);
+        Assert.True(Directory.Exists(tree));
+    }
+
+    [Fact]
+    public async Task Sixty_four_workflow_trees_do_not_stop_a_session_from_making_its_own()
+    {
+        using var rig = await WorktreeRig.Create();
+        for (var i = 1; i <= 64; i++)
+        {
+            _ = await rig.Repo.Git("worktree", "add", "-q", "-b", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf/demo/1-{i}-build/work"), Path.Combine(rig.Repo.Path, ".claude", "worktrees", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf-demo-1-{i}-build")));
+        }
+
+        var made = await rig.Create(WorktreeRig.Session(), "feat/own");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
+    }
 }

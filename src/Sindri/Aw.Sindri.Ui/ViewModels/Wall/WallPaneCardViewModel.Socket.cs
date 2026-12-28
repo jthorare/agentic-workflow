@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -91,13 +92,8 @@ internal sealed partial class WallPaneCardViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, RaiseFrameDrawn);
         (_socketEnds, _socket) = (ends, session);
-        _ = session.Attend(_attention, CancellationToken.None);
+        TerminalSocketOps.Prime(session, _fit, _attention);
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
-        if (_fit.HasValue)
-        {
-            _ = session.FitSize(cols, rows, CancellationToken.None);
-        }
-
         _ = TerminalSocketOps.Pump(
             session,
             new TerminalOpen(apiUrl, Provider, Id, cols, rows),
@@ -111,6 +107,13 @@ internal sealed partial class WallPaneCardViewModel
             });
     }
 
+    // the server's "unknown" is a kind, not a name to show
+    private static string HostName(SessionHostView host)
+    {
+        var label = string.Equals(host.Kind, "unknown", StringComparison.Ordinal) ? string.Empty : WallSanitizer.Clean(host.Label);
+        return label.Length > 0 ? label : Labels.WallUnknownHost;
+    }
+
     private void OpenTerminalTarget()
     {
         var target = new TerminalTarget
@@ -119,7 +122,7 @@ internal sealed partial class WallPaneCardViewModel
             Name = Title,
             Kind = TerminalKind.Listed,
             CanAttach = CanStream,
-            CantAttachReason = CanStream ? string.Empty : "No tmux pane or Rex block attached.",
+            CantAttachReason = CanStream ? string.Empty : _noOutput,
             RexBlock = RexBlock ?? string.Empty,
         };
         Terminal.Open(target, TerminalOpenIntent.Look);

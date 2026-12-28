@@ -67,6 +67,10 @@ public sealed record WorkflowSettings(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Editor { get; init; }
 
+    /// <summary>After how many minutes an agent step that waits for its own background command gets a line on Needs you (issue 6245): 0 is off, default 60, at most 10080.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? WaitingNoticeMinutes { get; init; }
+
     /// <summary>The 'budget:' section (#3805): the token budget of a run whose workflow spec sets none (<see cref="RunBudgetSettings"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RunBudgetSettings? Budget { get; init; }

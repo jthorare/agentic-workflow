@@ -38,7 +38,8 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
     {
         if (pasted is not null && NamesIssue(request))
         {
-            var put = await pasted.Put(board, request.Title, request.Column, cancellationToken).ConfigureAwait(false);
+            // why: a person who types a removed card's key wants it back; an agent that sends its list again must not undo a removal (issue 6102)
+            var put = await pasted.Put(board, request.Title, request.Column, keepRemoved: caller.Class == CallerClass.Session, cancellationToken).ConfigureAwait(false);
             if (put.IsError)
             {
                 return put.Error;
@@ -50,6 +51,11 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
             }
         }
 
+        if (await SecondCard(request, board, cancellationToken).ConfigureAwait(false) is { } second)
+        {
+            return second;
+        }
+
         var source = Source(request, caller);
         return source.IsError
             ? source.Error
@@ -58,6 +64,25 @@ internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAc
 
     private static bool NamesIssue(UpsertBoardCardRequest request) =>
         request is { TitleMayNameIssue: true, Title: not null, LinearIssue: null, IssueKey: null, LocalKey: null, PrimaryPr: null };
+
+    // a key title beside a PR or a key of its own would make a second, plain card next to the issue's card
+    private async ValueTask<Error?> SecondCard(UpsertBoardCardRequest request, BoardId board, CancellationToken cancellationToken)
+    {
+        if (pasted is null || request is not { TitleMayNameIssue: true, Title: not null, LinearIssue: null } || (request.PrimaryPr ?? request.LocalKey ?? request.IssueKey) is null)
+        {
+            return null;
+        }
+
+        var names = await pasted.Names(board, request.Title, cancellationToken).ConfigureAwait(false);
+        if (names.IsError)
+        {
+            return names.Error;
+        }
+
+        return names.Value
+            ? SindriErrors.InvalidInput.With("a title that is only an issue key or link takes no pr, localKey or issueKey: send it alone and link the PR with board_card_link, or send source 'local' for a plain card")
+            : null;
+    }
 
     private static Result<BoardCardSource> Source(UpsertBoardCardRequest request, CallerContext caller)
     {

@@ -47,7 +47,7 @@ internal static class CodeIndexProblems
             return first;
         }
 
-        return health.State == "stale"
+        return string.Equals(health.State, "stale", StringComparison.Ordinal) && !health.BehindExpected
             ? new(CodeIndexErrors.IndexBehind.Code, $"{repo}: code index is behind main; {StaleCause(health)}", $"the code index for {repo} is behind main")
             : null;
     }
@@ -75,6 +75,7 @@ internal static class CodeIndexProblems
         {
             { Paused: true } => $"{service} is paused, so nothing rebuilds it: sindri services resume {service}",
             { OffDefaultNoTip: true } => "the checkout is not on its default branch and there is no main or origin/main to build from, so nothing rebuilds it: switch the repo's checkout to its default branch",
+            { Interrupted: true } => $"a restart interrupted its build; {service} starts it again on its next tick",
             _ => $"{service} rebuilds it on its next tick",
         };
     }

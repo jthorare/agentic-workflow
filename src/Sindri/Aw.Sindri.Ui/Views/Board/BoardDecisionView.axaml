@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardDecisionView"
+             x:DataType="board:CardDecisionViewModel">
+  <!-- The card's open decision (issue 5251): what was seen, what is suggested, one button per effect, then the effect and target to confirm. Long proof scrolls here, never the panel. -->
+  <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="6">
+      <SelectableTextBlock x:Name="DecisionQuestion" Classes="body-strong" Text="{Binding Question}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Question}" />
+      <TextBlock x:Name="DecisionMore" Classes="caption subtle" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" TextWrapping="Wrap" />
+      <SelectableTextBlock x:Name="DecisionObserved" Classes="caption subtle" Text="{Binding Observed}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
+      <SelectableTextBlock x:Name="DecisionSuggestion" Classes="caption" Text="{Binding Suggestion}" IsVisible="{Binding HasSuggestion}" TextWrapping="Wrap" />
+      <SelectableTextBlock x:Name="DecisionProof" Classes="caption subtle" Text="{Binding Proof}" IsVisible="{Binding HasProof}" TextWrapping="Wrap" />
+      <SelectableTextBlock x:Name="DecisionLog" Classes="caption mono subtle" Text="{Binding Log}" IsVisible="{Binding HasLog}" TextWrapping="Wrap" />
+      <SelectableTextBlock x:Name="DecisionClarification" Classes="caption subtle" Text="{Binding Clarification}" IsVisible="{Binding HasClarification}" TextWrapping="Wrap" />
+      <TextBlock x:Name="DecisionCannot" Classes="caption subtle" Text="{Binding Cannot}" IsVisible="{Binding HasCannot}" TextWrapping="Wrap" />
+      <TextBox x:Name="DecisionText" Text="{Binding Text, Mode=TwoWay}" IsVisible="{Binding TakesText}" PlaceholderText="Your own words" AutomationProperties.Name="Your own words" AcceptsReturn="False" />
+      <ItemsControl x:Name="DecisionMoves" ItemsSource="{Binding Moves}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="board:DecisionMove">
+            <Button Content="{Binding Label}" Click="OnPick" ToolTip.Tip="{Binding Effect}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Effect}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel x:Name="DecisionPending" Spacing="6" IsVisible="{Binding IsPending}">
+        <TextBlock x:Name="DecisionPendingText" Classes="body" Text="{Binding PendingText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button x:Name="DecisionConfirm" Classes="board-btn-primary" Content="Confirm" Click="OnConfirm" IsEnabled="{Binding CanSend}" />
+          <Button x:Name="DecisionCancel" Content="Cancel" Click="OnCancel" IsEnabled="{Binding CanSend}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock x:Name="DecisionError" Classes="caption error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="DecisionDone" Classes="caption subtle" Text="{Binding DoneText}" IsVisible="{Binding HasDone}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

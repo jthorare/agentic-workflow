@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -147,6 +148,73 @@ public sealed class WorktreeCreateGateTests
         Assert.True((await third.WaitAsync(_patience, TimeProvider.System, Token)).IsSuccess);
     }
 
+    // why (issue 6016): 'sindri stop' killed the running git, and the next create of the branch handed the half-made tree out
+    [Fact]
+    public async Task Stop_lets_a_worktree_create_finish()
+    {
+        using var rig = await WorktreeRig.Create();
+        var git = HoldGit(rig, "feat/stopped");
+
+        var making = rig.Create(WorktreeRig.Human(), "feat/stopped").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        rig.GateLock.Stop();
+        var answered = await making.WaitAsync(_patience, TimeProvider.System, Token);   // the caller is answered while git still runs
+
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        await NextStartGets(rig, git, "feat/stopped");
+    }
+
+    [Fact]
+    public async Task Stop_lets_the_checkout_of_a_switched_tree_finish()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/x")).Value;
+        _ = await TempGitRepo.GitOut(tree.Path, "switch", "-q", "-c", "feat-x");
+        var git = HoldGit(rig, "feat-x");
+
+        var making = rig.Create(WorktreeRig.Human(), "feat-x").AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        rig.GateLock.Stop();
+        var answered = await making.WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        await NextStartGets(rig, git, "feat-x");
+    }
+
+    [Fact]
+    public async Task Stop_lets_the_switch_of_a_reused_tree_finish()
+    {
+        using var rig = await WorktreeRig.Create();
+        Assert.True((await rig.Create(WorktreeRig.Human(), "feat/idle")).IsSuccess);
+        var git = HoldGit(rig, "feat/next");
+
+        var making = rig.Create(WorktreeRig.Human(), "feat/next", reuseClean: true).AsTask();
+        await git.Reached.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        rig.GateLock.Stop();
+        var answered = await making.WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.Equal(SindriErrors.CommandBusy.Code, answered.Error.Code);
+        git.Go.SetResult();
+        await git.Finished.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        Assert.False(git.Ended);
+    }
+
+    // git goes on to its end, and a create after the next start gets the whole tree
+    private static async Task NextStartGets(WorktreeRig rig, HeldGit git, string branch)
+    {
+        git.Go.SetResult();
+        await git.Finished.Task.WaitAsync(_patience, TimeProvider.System, Token);
+        Assert.False(git.Ended);
+        rig.Decorate = null;
+        using var gate = new Features.Commands.CommandGateLock();
+        rig.Gate = new Features.Commands.CommandGateAccess(gate, TimeProvider.System);
+
+        var next = await rig.Create(WorktreeRig.Human(), branch).AsTask().WaitAsync(_patience, TimeProvider.System, Token);
+
+        Assert.True(next.IsSuccess);
+        Assert.Equal(branch, Assert.Single(await rig.Tracked()).Branch);
+    }
+
     private sealed class HeldGit(string branch, Error? fail)
     {
         private int _calls;
@@ -160,6 +228,9 @@ public sealed class WorktreeCreateGateTests
         public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public TaskCompletionSource Go { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Set when the held git has run to its end.</summary>
+        public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         /// <summary>True when the token git was given had ended by the time the test let git go: the real git would have been killed.</summary>
         public bool Ended { get; set; }
@@ -179,17 +250,24 @@ public sealed class WorktreeCreateGateTests
                 return await inner.Ensure(request, cancellationToken);
             }
 
-            git.Count();
-            _ = git.Reached.TrySetResult();
-            await git.Go.Task;
-            git.Ended = cancellationToken.IsCancellationRequested;
-            cancellationToken.ThrowIfCancellationRequested();
+            await Hold(cancellationToken);
             if (git.Fail is { } error)
             {
                 return error;
             }
 
-            return await inner.Ensure(request, cancellationToken);
+            var made = await inner.Ensure(request, cancellationToken);
+            _ = git.Finished.TrySetResult();
+            return made;
+        }
+
+        private async Task Hold(CancellationToken cancellationToken)
+        {
+            git.Count();
+            _ = git.Reached.TrySetResult();
+            await git.Go.Task;
+            git.Ended = cancellationToken.IsCancellationRequested;
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         public ValueTask<Result<string>> BaseOf(string repoRoot, string reference, CancellationToken cancellationToken) => inner.BaseOf(repoRoot, reference, cancellationToken);
@@ -200,6 +278,17 @@ public sealed class WorktreeCreateGateTests
 
         public ValueTask<Result<string>> Root(string repoRoot, CancellationToken cancellationToken) => inner.Root(repoRoot, cancellationToken);
 
-        public ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken) => inner.Reuse(path, branch, baseCommit, cancellationToken);
+        public async ValueTask<Result<Unit>> Reuse(string path, string branch, string baseCommit, CancellationToken cancellationToken)
+        {
+            if (!string.Equals(branch, git.Branch, StringComparison.Ordinal))
+            {
+                return await inner.Reuse(path, branch, baseCommit, cancellationToken);
+            }
+
+            await Hold(cancellationToken);
+            var switched = await inner.Reuse(path, branch, baseCommit, cancellationToken);
+            _ = git.Finished.TrySetResult();
+            return switched;
+        }
     }
 }

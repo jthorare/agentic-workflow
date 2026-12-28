@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed partial class ShellViewModel
 {
     private const string SetupRowKind = "setup";
+    private const string ConnectAccountAction = "ConnectAccount";
 
     // The longest the setup list goes unread while events arrive; a step that changes sends its own event, so this only covers one that was missed.
     private static readonly TimeSpan _setupEvery = TimeSpan.FromMinutes(5);
@@ -20,13 +21,33 @@ internal sealed partial class ShellViewModel
     /// <summary>The setup checklist behind Settings' first section and Home's line.</summary>
     public SetupViewModel Setup { get; }
 
-    private static bool OpensInApp(string action) => action switch
+    // The actions whose button opens a page of the app; the accounts step's is the Connections page, where a source's connection is made.
+    private static bool OpensInApp(string action) => string.Equals(action, ConnectAccountAction, StringComparison.Ordinal);
+
+    private void InitSetupFixes()
     {
-        _ => false,
-    };
+        Setup.Starter = Start.CanStart ? Start : null;
+        Health.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(HealthViewModel.IsNotRunning), StringComparison.Ordinal))
+            {
+                Setup.SindriDown(Health.IsNotRunning);
+            }
+        };
+        Setup.ActionRequested += (_, _) => GoTo(PageId.Connections);   // only an OpensInApp action gets here
+    }
+
+    // Settings at its setup checklist, for the ways in that name setup.
+    private bool OpenSetup()
+    {
+        Setup.AimAtChecklist();
+        GoTo(PageId.Settings);
+        return true;
+    }
 
     private void InitSetup()
     {
+        InitSetupFixes();
         var follow = new SlowFollow(Health, _clock, () => Health.SetupEvents, () => IsSettings, _setupEvery);
         Health.Follow((url, token) => follow.Read(url, () => Setup.TryRefresh(url, token)));
         PropertyChanged += (_, e) =>
@@ -36,9 +57,9 @@ internal sealed partial class ShellViewModel
                 _ = Setup.Refresh(url, CancellationToken.None);   // the checklist's page was opened: it is never older than the last setup event there
             }
         };
-        Health.SetupRequested += (_, _) => GoTo(PageId.Settings);
+        Health.SetupRequested += (_, _) => OpenSetup();
         Health.AgentsRequested += (_, _) => GoTo(PageId.Agents);   // the System page's Agents card link (#4012)
-        Setup.ChecklistRequested += (_, _) => GoTo(PageId.Settings);
+        Setup.ChecklistRequested += (_, _) => OpenSetup();
         Setup.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(SetupViewModel.IsHomeLineShown), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HomeStepId), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HasAnswered), StringComparison.Ordinal))

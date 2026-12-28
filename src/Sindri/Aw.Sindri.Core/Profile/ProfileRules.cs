@@ -8,6 +8,9 @@ namespace Aw.Sindri.Core.Profile;
 /// <summary>The checks the JSON shape can't express: version, required text, service names and cadences.</summary>
 public static class ProfileRules
 {
+    /// <summary>The longest 'repos[].workflow.agentRules': it goes into every agent step's first message.</summary>
+    public const int MaxAgentRules = 4000;
+
     /// <summary>Checks <paramref name="profile"/> and returns it with defaults applied (sorted services and repos).</summary>
     /// <param name="profile">The deserialized profile.</param>
     /// <returns>The canonical profile, or SND-PROFILE-002 naming the key path and the fix.</returns>
@@ -49,7 +52,7 @@ public static class ProfileRules
     private static Error? Sections(SindriProfile profile) =>
         OnyxLeftover(profile.Context) ?? Services(profile.Services) ?? Workflow(profile) ?? ProfileGlobRules.Check(profile) ?? IndexRules.Check(profile) ?? LaunchKeys(profile.Launch) ?? AgentKeys(profile.Agents) ?? SetupKeys(profile.Setup) ?? SandboxRules.Check(profile.Sandbox) ?? Later(profile);
 
-    private static Error? Later(SindriProfile profile) => PrReviewRules.Check(profile) ?? TodoObsidianRules.Check(profile) ?? WorktreeRules.Check(profile.Worktrees) ?? DigestRules.Check(profile.Digest) ?? McpRules.Check(profile.Mcp);
+    private static Error? Later(SindriProfile profile) => PrReviewRules.Check(profile) ?? TodoObsidianRules.Check(profile) ?? WorktreeRules.Check(profile.Worktrees) ?? DigestRules.Check(profile.Digest) ?? McpRules.Check(profile.Mcp) ?? AgentRules(profile);
 
     /// <summary>A 'context.sources.onyx' section left from before Onyx was removed is refused for one release, never ignored (owned-index spec Q15).</summary>
     private static Error? OnyxLeftover(JsonElement? context) =>
@@ -272,6 +275,11 @@ public static class ProfileRules
             }
         }
     }
+
+    private static Error? AgentRules(SindriProfile profile) =>
+        profile.Repos?.FirstOrDefault(static r => r.Workflow?.AgentRules?.Length > MaxAgentRules) is { } repo
+            ? Invalid($"repos.{repo.Name}.workflow.agentRules", string.Create(CultureInfo.InvariantCulture, $"is longer than {MaxAgentRules} characters"))
+            : null;
 
     private static Error Invalid(string keyPath, string problem) =>
         SindriErrors.ProfileInvalid.With($"{keyPath}: {problem}");

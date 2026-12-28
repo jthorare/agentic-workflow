@@ -71,6 +71,20 @@ public sealed class ShellIssueSheetLeaveTests
     }, Token);
 
     [Fact]
+    public Task A_link_from_another_page_shows_the_issue_with_unsaved_edits_again_to_ask() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Navigate(Link("linear/ENG-12"));
+        await Editing(shell);
+        var openedOn = shell.CurrentPage;
+        shell.GoTo(PageId.Context);
+
+        shell.Navigate(Link("item/ITM-1"));
+
+        Assert.Equal((true, true, openedOn), (shell.IssueSheet.IsConfirmingDiscard, shell.IsSheetOpen, shell.CurrentPage));
+    }, Token);
+
+    [Fact]
     public Task A_link_with_only_a_typed_comment_asks_first() => UiThread.Run(async () =>
     {
         var shell = await Shell();

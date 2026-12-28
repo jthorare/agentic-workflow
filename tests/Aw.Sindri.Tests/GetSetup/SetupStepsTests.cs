@@ -170,7 +170,7 @@ public sealed class SetupStepsTests
         var one = SetupSteps.Sources(InMemorySetupFacts.NamedSources(("slack", true)));
         var both = SetupSteps.Sources(InMemorySetupFacts.NamedSources(("github", true), ("slack", true)));
 
-        Assert.Equal((SetupState.Done, null, "Every source your profile names is connected.", "Slack."), (one.State, one.Action, one.Why, one.Detail));
+        Assert.Equal((SetupState.Done, null, "Your accounts are connected.", "Slack."), (one.State, one.Action, one.Why, one.Detail));
         Assert.Equal((SetupState.Done, null, "GitHub, Slack."), (both.State, both.Action, both.Detail));
         Assert.Equal(2, both.Items.Count);
     }

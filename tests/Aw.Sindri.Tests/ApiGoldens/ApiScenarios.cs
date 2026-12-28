@@ -40,7 +40,7 @@ internal static class ApiScenarios
         ["Todos"] = TodoScenarios.All,
         ["Skills"] = SkillScenarios.All,
         ["LinearIssues"] = LinearIssueScenarios.All,
-        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
+        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReadPullRequestsScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
         ["LinearReads"] = LinearReadScenarios.All,
         ["LinearWrite"] = LinearWriteScenarios.All,
         ["LinearConnection"] = LinearConnectionScenarios.All,
@@ -52,6 +52,7 @@ internal static class ApiScenarios
         ["Resources"] = ResourceScenarios.All,
         ["AgentStarts"] = AgentStartScenarios.All,
         ["Toolkits"] = ToolkitScenarios.All,
+        ["Workshop"] = WorkshopScenarios.All,
         ["Proposals"] = ProposalScenarios.All,
         ["Digest"] = DigestScenarios.All,
         ["Remote"] = RemoteScenarios.All,
@@ -114,10 +115,12 @@ internal static class ApiScenarios
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
         WorktreeScenarios.Handles(slug, scenario)
             ? await WorktreeScenarios.Start(ct)
+            : WorkshopScenarios.Handles(slug, scenario)
+            ? await WorkshopScenarios.Start(ct)
             : UsageLimitScenarios.Handles(slug, scenario)
             ? await UsageLimitScenarios.Start(scenario, ct)
             : BoardScenarios.Handles(slug, scenario)
-            ? await BoardScenarios.Start(slug, ct)
+            ? await BoardScenarios.Start(slug, scenario, ct)
             : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
@@ -153,7 +156,7 @@ internal static class ApiScenarios
 
     /// <summary>Whether the scenario belongs to the Reviews group (the pages, the login save, the library and one doc of it).</summary>
     private static bool IsReviews(string slug, string scenario) =>
-        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
+        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReadPullRequestsScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
 
     /// <summary>The host of a Reviews-group scenario.</summary>
     private static Task<GoldenHost> StartReviews(string slug, string scenario, CancellationToken ct) =>
@@ -220,6 +223,7 @@ internal static class ApiScenarios
         : AgentStartScenarios.Handles(slug, scenario) ? () => AgentStartScenarios.Body(host, slug, scenario)
         : ResourceScenarios.Handles(slug, scenario) ? () => ResourceScenarios.Body(host, slug, scenario, ct)
         : ToolkitScenarios.Handles(slug, scenario) ? () => ToolkitScenarios.Body(host, slug, scenario, ct)
+        : WorkshopScenarios.Handles(slug, scenario) ? () => WorkshopScenarios.Body(host, slug, scenario)
         : ProposalScenarios.Handles(slug, scenario) ? () => ProposalScenarios.Body(host, slug, scenario, ct)
         : DelegatedHomeOrOther(host, slug, scenario, ct);
 
@@ -275,6 +279,7 @@ internal static class ApiScenarios
     /// <summary>The body of a Reviews write scenario (the login save, the fix task, the custom action), else null.</summary>
     private static Func<Task<string>>? ReviewWriteBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         ReviewLoginScenarios.Handles(slug, scenario) ? () => ReviewLoginScenarios.Body(host, scenario, ct)
+        : ReadPullRequestsScenarios.Handles(slug, scenario) ? () => ReadPullRequestsScenarios.Body(host, scenario, ct)
         : ReviewFixScenarios.Handles(slug, scenario) ? () => ReviewFixScenarios.Body(host, scenario, ct)
         : ReviewActionScenarios.Handles(slug, scenario) ? () => ReviewActionScenarios.Body(host, scenario, ct)
         : null;

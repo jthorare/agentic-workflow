@@ -3,6 +3,7 @@ using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
@@ -14,6 +15,7 @@ using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.OpenItem;
@@ -45,7 +47,7 @@ public sealed class OpenItemTests : IDisposable
     private OpenItemService Service(params AgentEntry[] catalog)
     {
         var launches = new LaunchViews(_h.Views);
-        return new(new OpenChecks(new ViewItemResolver(_h.Views), launches, _requests, _h.Slice.Clock),
+        return new(new OpenChecks(new ViewItemResolver(_h.Views), launches, _requests, _h.Slice.Clock, new LaunchCards(new FakeGraphLaunchRuns(), new InMemoryWorkflowRunStore(_h.Slice.Clock), _h.Views)),
             new OpenTarget(_h.Slice.Profiles, launches, new AgentCatalog(catalog.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Codex] : catalog), _gatedSpend ?? _spend),
             _h.Slice.Held, _h.Slice.Store, _h.Slice.Events, _h.Slice.Ids, _h.Slice.Callers);
     }
@@ -114,14 +116,29 @@ public sealed class OpenItemTests : IDisposable
     }
 
     [Fact]
-    public async Task A_request_past_its_deadline_is_not_in_flight()
+    public async Task A_request_past_its_deadline_and_stop_is_not_in_flight()
     {
         await Seed();
         await _h.Request(_earlier);
-        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(1));
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + LaunchRules.StopGrace + TimeSpan.FromSeconds(1));
         using var entered = Human();
 
         Assert.True((await Service().Handle(A.OpenItemRequest().Build(), Token)).IsSuccess);
+    }
+
+    // why: a launch claimed at the last moment reaches its limit at the deadline, and stopping its session takes up to 16 s before its failure is written
+    [Fact]
+    public async Task A_request_whose_launch_is_being_stopped_is_still_in_flight()
+    {
+        await Seed();
+        await _h.Request(_earlier);
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(17));
+        using var entered = Human();
+
+        var result = await Service().Handle(A.OpenItemRequest().Build(), Token);
+
+        Assert.True(result.IsError);
+        Expect.Equal(SindriErrors.LaunchInProgress.Code, result.Error.Code);
     }
 
     [Fact]
@@ -355,6 +372,27 @@ public sealed class OpenItemTests : IDisposable
         Expect.Equal((LaunchMode.Resume, _codex), (Requested().Mode, Requested().Target));
     }
 
+    // why: a step's time limit is left out only for a person's own press; whatever an agent asks keeps it
+    [Theory]
+    [InlineData("human", false)]
+    [InlineData("session", true)]
+    [InlineData("mate", true)]
+    public async Task Only_a_persons_resume_leaves_a_steps_time_limit_out(string who, bool keeps)
+    {
+        await Seed();
+        await _h.Request(_earlier, target: _codex);
+        await _h.Start(_earlier, target: _codex, session: SessionId.From("sess-1"));
+        await _h.End(launch: _earlier);
+        var caller = who switch { "session" => A.Caller().Session(), "mate" => A.Caller().Mate(), _ => A.Caller().Human() };
+        using var entered = _h.Slice.Callers.Enter(caller.Build());
+
+        var asked = await Service().Handle(A.OpenItemRequest().InMode(LaunchMode.Resume).Build(), Token);
+
+        Assert.True(asked.IsSuccess, asked.IsError ? asked.Error.ToString() : null);
+        var appended = _h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.ItemOpenRequested, StringComparison.Ordinal));
+        Assert.Equal(keeps, _h.Slice.Events.Payload<ItemOpenRequested>(appended).Value.ForMessage);
+    }
+
     [Fact]
     public async Task Resume_of_a_session_that_still_runs_is_refused_and_points_at_attach()
     {
@@ -450,6 +488,22 @@ public sealed class OpenItemTests : IDisposable
         Expect.Equal(SindriErrors.LaunchInProgress.Code, second.Error.Code);
         Assert.Contains(first.Value.Launch.Value, second.Error.Message, StringComparison.Ordinal);
         Assert.True(third.IsSuccess, third.IsError ? third.Error.ToString() : null);
+    }
+
+    // why: a view that is far behind must not let a second start in while the first launch is being stopped
+    [Fact]
+    public async Task An_open_the_view_has_not_shown_stays_in_progress_while_its_launch_is_stopped()
+    {
+        await Seed();
+        using var entered = Human();
+        var service = Service();
+        Assert.True((await service.Handle(A.OpenItemRequest().Build(), Token)).IsSuccess);
+        _h.Slice.Clock.Advance(LaunchRules.Deadline + TimeSpan.FromSeconds(17));
+
+        var second = await service.Handle(A.OpenItemRequest().Build(), Token);
+
+        Assert.True(second.IsError);
+        Expect.Equal(SindriErrors.LaunchInProgress.Code, second.Error.Code);
     }
 
     [Fact]

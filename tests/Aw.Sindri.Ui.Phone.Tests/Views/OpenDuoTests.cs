@@ -248,7 +248,9 @@ public sealed class OpenDuoTests : IDisposable
 
         Resize(window, Open);
 
+        // why: the box stays typed in, and the list lets go as it is drawn anew (issue 6854)
         _ = Assert.Single(tab.Cards);
+        Assert.Same(Assert.Single(Shown<TextBox>(window)), window.FocusManager.GetFocusedElement());
         window.Close();
     });
 

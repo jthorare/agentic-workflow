@@ -10,7 +10,8 @@ namespace Aw.Context.Infrastructure.Labeling;
 /// <summary>
 /// Remembers what the labeler answered (q149: model calls happen at setup and on new data only). A cluster's key is the sha256 of the files the model would be shown, scrubbed
 /// the way <see cref="ModelLabeler"/> scrubs them, never the cluster's positional id (one new slot renumbers every later one). Hits come back under the cluster's current id; only
-/// misses go to the inner labeler, and what it names is saved. A cache that can't be read is all misses and one that can't be written still returns the labels: the build never fails on it.
+/// misses go to the inner labeler, and what it names is saved. A cluster the token cap kept from the pick is saved apart, with the model's names, so a later pass
+/// asks only the pick about it. A cache that can't be read is all misses and one that can't be written still returns the labels: the build never fails on it.
 /// </summary>
 /// <param name="inner">The labeler asked about the misses.</param>
 /// <param name="cache">The saved labels.</param>
@@ -30,30 +31,55 @@ internal sealed class CachingLabeler(ILabeler inner, ILabelCache cache, IScrubbe
         // One question per pass; a pick that is on but cannot go out (no key) is keyed apart, so the key arriving later misses once and Jev runs.
         var unavailable = choice is not null && options is { Pick: true } ? await choice.Unavailable(ChoiceKind.Labeling, cancellationToken).ConfigureAwait(false) : null;
         var keys = clusters.Select(c => Key(c, built.Value.Egress, options, unavailable)).ToList();
-        var known = await cache.Find(keys, cancellationToken).ConfigureAwait(false);
-        var saved = known.IsError ? new Dictionary<string, string>(StringComparer.Ordinal) : known.Value;
-
-        var (hits, misses, missKeys) = Split(clusters, keys, saved);
+        var (hits, misses, missKeys) = Split(clusters, keys, await Saved(keys, cancellationToken).ConfigureAwait(false));
         if (misses.Count == 0)
         {
             return new LabelPass(hits);
         }
 
-        var asked = await inner.Label(misses, extraPatterns, maxTokens, options, cancellationToken).ConfigureAwait(false);
+        var asked = await inner.Label(await WithWaitingNames(misses, missKeys, built.Value.Egress, cancellationToken).ConfigureAwait(false), extraPatterns, maxTokens, options, cancellationToken).ConfigureAwait(false);
         if (asked.IsError)
         {
             // A model error with answers in hand is an incomplete pass, not a failed one.
             return hits.Count > 0 ? new LabelPass(hits, Complete: false) : asked.Error;
         }
 
-        var named = asked.Value.Labels.Where(l => missKeys.ContainsKey(l.Id.Value)).ToList();
-        if (named.Count > 0)
-        {
-            // best effort: a cache that can't be written costs the next build a model call, never this one its labels
-            _ = await cache.Save([.. named.Select(l => KeyValuePair.Create(missKeys[l.Id.Value], l.Label))], cancellationToken).ConfigureAwait(false);
-        }
+        // best effort: a cache that can't be written costs the next build a model call, never this one its labels
+        _ = await cache.Save(Entries(asked.Value, missKeys), cancellationToken).ConfigureAwait(false);
 
         return asked.Value with { Labels = [.. hits, .. asked.Value.Labels] };
+    }
+
+    // The waiting keys are looked up for the misses only.
+    private async ValueTask<List<FileCluster>> WithWaitingNames(List<FileCluster> misses, Dictionary<string, string> missKeys, IEgressScrubber egress, CancellationToken cancellationToken)
+    {
+        var waiting = await Saved([.. missKeys.Values.Select(Owed)], cancellationToken).ConfigureAwait(false);
+        return [.. misses.Select(c => waiting.TryGetValue(Owed(missKeys[c.Id.Value]), out var names) ? c with { Candidates = Names(names, egress) } : c)];
+    }
+
+    // A cache that can't be read is all misses.
+    private async ValueTask<IReadOnlyDictionary<string, string>> Saved(List<string> keys, CancellationToken cancellationToken)
+    {
+        var found = await cache.Find(keys, cancellationToken).ConfigureAwait(false);
+        return found.IsError ? new Dictionary<string, string>(StringComparer.Ordinal) : found.Value;
+    }
+
+    // Saved names go out to Jev again, so they pass the patterns in force now: the owner may have added one since they were saved.
+    private static List<string> Names(string saved, IEgressScrubber egress) =>
+        [.. saved.Split('\n').Select(n => LabelPrompt.Clean(egress.Scrub(n).Text)).Where(static n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    // The key of a cluster whose names still wait for the pick, apart from the finished label's key: that one always holds plain text.
+    private static string Owed(string key) => key + "/pick";
+
+    // A finished label under the cluster's key; for one the pick still owes, the model's names, a line each (a cleaned label holds no line break).
+    private static List<KeyValuePair<string, string>> Entries(LabelPass pass, Dictionary<string, string> missKeys)
+    {
+        var owed = pass.Unpicked.Select(static c => c.Id.Value).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. pass.Labels.Where(l => missKeys.ContainsKey(l.Id.Value) && !owed.Contains(l.Id.Value)).Select(l => KeyValuePair.Create(missKeys[l.Id.Value], l.Label)),
+            .. pass.Unpicked.Where(c => missKeys.ContainsKey(c.Id.Value)).Select(c => KeyValuePair.Create(Owed(missKeys[c.Id.Value]), string.Join('\n', c.Candidates))),
+        ];
     }
 
     private static (List<ClusterLabel> Hits, List<FileCluster> Misses, Dictionary<string, string> MissKeys) Split(

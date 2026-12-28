@@ -99,4 +99,26 @@ public sealed class FlowSettingsTests
         Assert.Contains("'sheet'", error.Message, StringComparison.Ordinal);
         Assert.Contains("'steps'", error.Message, StringComparison.Ordinal);
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(10080, true)]
+    [InlineData(10081, false)]
+    public void The_waiting_notice_is_0_to_10080_minutes(int minutes, bool ok)   // issue 6245
+    {
+        var profile = _valid with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = minutes } };
+
+        var checkedProfile = ProfileRules.Check(profile);
+
+        Assert.Equal(ok, checkedProfile.IsSuccess);
+        if (!ok)
+        {
+            Assert.Contains("workflow.waitingNoticeMinutes", checkedProfile.Error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_change_of_the_waiting_notice_is_in_the_profile_diff() =>
+        Assert.Equal(["workflow.waitingNoticeMinutes"], ProfileDiff.Between(_valid, _valid with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 30 } }));
 }

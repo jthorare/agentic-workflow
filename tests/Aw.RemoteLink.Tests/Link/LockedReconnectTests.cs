@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
 
 namespace Aw.RemoteLink.Tests.Link;
@@ -65,9 +66,32 @@ public sealed class LockedReconnectTests
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting, times: 3);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
+        Assert.True(f.Link.State.KeyUnusable);
         f.Rig.Secrets.Refuses = false;
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    // why: the dial that follows can take long, and the phone's key is no longer what stands in its way
+    [Fact]
+    public async Task A_key_that_reads_again_is_no_longer_blamed_while_the_dial_runs()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Rig.Secrets.Refuses = true;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 2);
+        Assert.True(f.Link.State.KeyUnusable);
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+        var dialling = f.Rig.Gate.Reached(FakeStep.Open);
+        f.Rig.Secrets.Refuses = false;
+
+        await f.Until(() => dialling.IsCompleted);
+        await dialling;
+
+        Assert.Equal((LinkPhase.Reconnecting, false), (f.Link.State.Phase, f.Link.State.KeyUnusable));
+        f.Rig.Gate.Release(FakeStep.Open);
         _ = await f.Link.Disconnect();
     }
 
@@ -88,6 +112,8 @@ public sealed class LockedReconnectTests
         await f.UntilPhase(LinkPhase.Failed);
 
         Assert.Equal(LinkFailure.ConnectionLost, f.Link.State.Failure);
+        Assert.Null(f.Link.State.LastTry);   // the phone's own trouble, not a kind of failure to reach the computer
+        Assert.True(f.Link.State.KeyUnusable);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(30), f.Rig.Observer.Times[^1] - dropped);
 
@@ -131,12 +157,36 @@ public sealed class LockedReconnectTests
         _ = await f.Connected();
         _ = await f.Link.Disconnect();
         Refuse(f, secrets, on: true);
+        LockAtTheRead(f, secrets, () => _ = f.Link.Suspend());   // a lock before the dial begins would leave nothing to read
         _ = f.Link.Resume();
-        _ = f.Link.Suspend();
         await Until(() => f.Link.State.Phase == LinkPhase.Failed);
 
+        LockAtTheRead(f, secrets, locks: null);
         Refuse(f, secrets, on: false);
         await Settle();
+        _ = f.Link.Resume();
+
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
+    // why: a dial after a return was made lately, so this one waits out the gap and the lock is sure to come first
+    [Fact]
+    public async Task A_lock_before_the_dial_begins_leaves_nothing_dialled_until_the_next_return()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        _ = f.Link.Resume();
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+        var opened = f.Transport.SessionsOpened;
+
+        _ = f.Link.Resume();
+        _ = f.Link.Suspend();
+        await f.Clock.Step(LinkRules.DialGap);
+        await Settle();
+        Assert.Equal((LinkPhase.Idle, opened), (f.Link.State.Phase, f.Transport.SessionsOpened));
         _ = f.Link.Resume();
 
         await Until(() => f.Link.State.Phase == LinkPhase.Connected);
@@ -182,6 +232,18 @@ public sealed class LockedReconnectTests
         else
         {
             f.Rig.Keys.Refuses = on;
+        }
+    }
+
+    private static void LockAtTheRead(LinkFixture f, bool secrets, Action? locks)
+    {
+        if (secrets)
+        {
+            f.Rig.Secrets.Reading = locks;
+        }
+        else
+        {
+            f.Rig.Keys.Reading = locks;
         }
     }
 

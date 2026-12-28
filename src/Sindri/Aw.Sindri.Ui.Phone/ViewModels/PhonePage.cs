@@ -17,6 +17,9 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     /// <summary>Gets the view model.</summary>
     public IPhoneTab Model { get; } = model;
 
+    /// <summary>Gets what makes the view that stands beside the computer while this shows, or null.</summary>
+    public Func<object>? Beside { get; init; }
+
     /// <summary>Gets what makes the view.</summary>
     public Func<object> View { get; } = view;
 

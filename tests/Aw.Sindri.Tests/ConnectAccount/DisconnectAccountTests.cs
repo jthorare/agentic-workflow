@@ -8,7 +8,7 @@ using Aw.Sindri.Tests.Connections;
 
 namespace Aw.Sindri.Tests.ConnectAccount;
 
-/// <summary>DELETE /sindri/setup/accounts/github: undoes the accounts step's GitHub writes and nothing else; the owner's only.</summary>
+/// <summary>DELETE /sindri/setup/accounts/github: undoes the accounts step's GitHub writes and nothing else.</summary>
 public sealed class DisconnectAccountTests
 {
     private readonly ConnectAccountRig _rig = new();

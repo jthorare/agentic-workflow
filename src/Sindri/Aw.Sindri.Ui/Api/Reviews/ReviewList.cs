@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="Groups">Waiting on you, then Yours; a group with no rows is left out.</param>
 /// <param name="Empty">The empty state's lines when there are no rows; null otherwise.</param>
 /// <param name="Connect">The Connect GitHub / Sign in again action (#2499) while GitHub has no usable connection; null otherwise.</param>
+/// <param name="Unread">The boards' repos (owner/name) to offer reading while GitHub is connected and no GitHub repo is read; null otherwise.</param>
 internal sealed record ReviewList(
     string? Login,
     ReviewLoginPromptView? LoginPrompt,
@@ -21,4 +22,5 @@ internal sealed record ReviewList(
     int WaitingCount,
     IReadOnlyList<ReviewGroupView> Groups,
     ReviewEmptyView? Empty,
-    ReviewConnectView? Connect);
+    ReviewConnectView? Connect,
+    IReadOnlyList<string>? Unread = null);

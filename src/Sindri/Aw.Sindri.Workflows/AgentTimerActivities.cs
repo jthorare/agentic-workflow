@@ -88,12 +88,11 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         var launched = await launching.StopFirst(LaunchId.From(previousLaunch), cancel).ConfigureAwait(false) is { } running
             ? NotStarted(running.Code, running.Message)
             : previous?.ResumableId is { } session
-                ? await ResumeUnlessHandsOff(node, found.Run, new Wake(launch, session, Line(found)), cancel).ConfigureAwait(false)
+                ? await ResumeUnlessHandsOff(node, found.Run, new Wake(launch, (session, previous.Model), Line(found)), cancel).ConfigureAwait(false)
                 : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
-            _ = GraphFailures.Value(await timers.SetState(WorkflowTimerId.From(timer), WorkflowTimer.Failed, failure.Text, cancel).ConfigureAwait(false));
-            _ = await notify.Post(node.Run, node.Node, "A timer could not wake its agent", $"{found.Note}\n{failure.Text}", cancel).ConfigureAwait(false);
+            await TimerFailed(node, timer, found.Note, failure.Text, cancel).ConfigureAwait(false);
         }
         else if (!launched.Waiting)
         {
@@ -103,22 +102,32 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         return new TimerResumed(launch.Value, new AgentNodeLaunched(launched, Input: null, TimeSpan.Zero));
     }
 
+    private async Task TimerFailed(AgentNodeRef node, string timer, string note, string failure, CancellationToken cancellationToken)
+    {
+        _ = GraphFailures.Value(await timers.SetState(WorkflowTimerId.From(timer), WorkflowTimer.Failed, failure, cancellationToken).ConfigureAwait(false));
+        var source = new NotifySource(node.Run, node.Node, node.ItemIndex > 0 ? node.ItemIndex : null);
+        _ = await notify.Post(source, "A timer could not wake its agent", $"{note}\n{failure}", cancellationToken).ConfigureAwait(false);
+    }
+
     // The card's lock is held over the check and the launch, as for a run's start. Any other card error retries the activity.
     private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, Wake wake, CancellationToken cancellationToken)
     {
         var row = GraphFailures.Value(await runs.Get(run, cancellationToken).ConfigureAwait(false));
-        if (cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card)
+        var asked = cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card
+            ? Results.Success(await launching.Resume(node, wake.Launch, wake.Ended, wake.Line, cancellationToken).ConfigureAwait(false))
+            : await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, wake.Launch, wake.Ended, wake.Line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal)))
         {
-            return await launching.Resume(node, wake.Launch, wake.Session, wake.Line, cancellationToken).ConfigureAwait(false);
+            return NotStarted(asked.Error.Code, asked.Error.Message);
         }
 
-        var asked = await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, wake.Launch, wake.Session, wake.Line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
-        return asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal))
-            ? NotStarted(asked.Error.Code, asked.Error.Message)
-            : GraphFailures.Value(asked);
+        var resumed = GraphFailures.Value(asked);
+        // why: after the card's lock is released, since each link takes it again
+        await launching.PutOnCard(row, resumed.OnCard, cancellationToken).ConfigureAwait(false);
+        return resumed.Launched;
     }
 
-    private sealed record Wake(LaunchId Launch, SessionId Session, string Line);
+    private sealed record Wake(LaunchId Launch, (SessionId Session, string? Model) Ended, string Line);
 
     private static AgentLaunched NotStarted(string code, string why) =>
         new(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, code, why));

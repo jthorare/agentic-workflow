@@ -17,13 +17,19 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private readonly Dictionary<string, ProjectGroupViewModel> _groups = new(StringComparer.Ordinal);   // by grouping and key, so a group keeps its rows' controls across reads
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
+    private readonly string _paletteKey;
     private int _reads;
     private CancellationTokenSource? _shown;
     private Uri? _url;
 
-    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock)
+    /// <summary>Makes the page.</summary>
+    /// <param name="api">Sindri's API.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="paletteKey">The palette's key as the search field says it: "⌘K" on macOS, "Ctrl+K" elsewhere.</param>
+    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock, string paletteKey)
     {
-        (_api, _clock) = (api, clock);
+        (_api, _clock, _paletteKey) = (api, clock, paletteKey);
+        KeyHints = Hints(Labels.ProjectsKeyHints(_paletteKey));
         Triage = new ProjectsTriageViewModel(api, clock);
         Triage.CountChanged += (_, _) =>
         {
@@ -34,6 +40,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         };
         Triage.ConnectRequested += (_, _) => RequestConnect();
         Triage.BackRequested += (_, _) => SetView(ProjectView.NeedsMe);
+        WatchFolds();
     }
 
     /// <summary>The Triage tab's view model (#5249).</summary>
@@ -249,9 +256,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         NamesOnly = list.Freshness.Any(f => string.Equals(f.Source, "context", StringComparison.Ordinal) && string.Equals(f.State, "failing", StringComparison.Ordinal));
         (Sentence, ShowsConnect) = (ProjectsLinear.Sentence(list, _clock.GetUtcNow()), ProjectsLinear.OffersConnect(list));
         IsEmptyBlock = list.Projects.Count == 0 && list.Empty is not null;
-        // Linear not set up is not a failure: a quiet line with Connect, never the red box (#3719).
+        // Linear not set up is not a failure: a quiet line with Connect, never the red box (#3719, #4085).
         IsLinearMissing = string.Equals(list.EmptyCode, "linear-missing", StringComparison.Ordinal);
-        ShowsLinearNote = list.Projects.Count > 0 && IsLinearMissing;
+        ShowsLinearNote = !IsEmptyBlock && IsLinearMissing;
         IsBanner = list.Projects.Count > 0 && list.Empty is not null && !ShowsLinearNote;
         BannerIsNote = string.Equals(list.EmptyTone, "note", StringComparison.Ordinal);
         FactsMissing = ProjectRows.FactsMissing(list);

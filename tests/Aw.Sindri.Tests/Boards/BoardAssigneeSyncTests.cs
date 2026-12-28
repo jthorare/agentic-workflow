@@ -115,6 +115,22 @@ public sealed class BoardAssigneeSyncTests
     }
 
     [Fact]
+    public async Task The_finished_list_holds_only_cards_a_restore_brings_back()
+    {
+        var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));
+        using var human = w.H.Boards.Human();
+        var old = (await w.Cards.Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("note"), "My own note"), Token)).Value.Card;
+        _ = (await w.Cards.Move(new BoardCardMoving(old.Id, "Done", old.Version, Automated: true) { Archive = true }, Token)).Value;
+        Assert.Equal(old.Id, Assert.Single((await w.Composed(BoardCardsHarness.Work)).Finished!).Id);
+
+        _ = (await w.OptIn.Handle(new SetBoardAssigneeRequest(BoardCardsHarness.Work.Value), Token)).Value;
+
+        var composed = await w.Composed(BoardCardsHarness.Work);
+        Assert.Null(composed.Finished);
+        Assert.Equal(0, composed.FinishedCount);
+    }
+
+    [Fact]
     public async Task Hands_off_is_left_alone_and_a_manual_add_is_refused()
     {
         var w = await World.Start(Issue(A, "ENG-1", "Mine", "Todo", "unstarted"));

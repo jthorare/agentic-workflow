@@ -49,7 +49,7 @@ public sealed class HostAdaptersTests
         var locks = await provider.GetRequiredService<IHostResources>().HeavyLocks(TestContext.Current.CancellationToken);
         var alive = await provider.GetRequiredService<IProcessLiveness>().IsRunning(5, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
         var stop = await provider.GetRequiredService<IProcessTable>().Terminate(5, TestContext.Current.CancellationToken);
-        var scan = await provider.GetRequiredService<IProcessLocations>().Locations(TestContext.Current.CancellationToken);
+        var scan = await provider.GetRequiredService<IProcessLocations>().Locations([], TestContext.Current.CancellationToken);
 
         foreach (var error in new[] { snapshot.Error, resources.Error, locks.Error, alive.Error, stop.Error, scan.Error })
         {

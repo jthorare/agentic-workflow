@@ -23,6 +23,18 @@ internal sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, Js
     /// <summary>How long the node ran in seconds; null while it has not ended or when the row has no times. Issue 3683.</summary>
     public double? Seconds { get; init; }
 
+    /// <summary>When the step began, on a step that has not ended; left out otherwise (issue 6293).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>How long a step that has not ended has run so far, in seconds; left out otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RunningSeconds { get; init; }
+
+    /// <summary>What the agent of a running 'run_agent' step is doing; left out when its session says nothing.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AgentActivity? Activity { get; init; }
+
     /// <summary>True when a re-run copied this row from its source run instead of running the step again (#4785); left out when false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Restored { get; init; }

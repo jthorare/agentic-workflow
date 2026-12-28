@@ -33,6 +33,7 @@ internal static class WorkflowReadScenarios
         ("workflow-runs-run", "agent-waiting"), ("workflow-runs-run", "agent-taken-over"), ("workflow-runs-run", "failed"),
         ("workflow-runs-run", "called-over-budget-parent"), ("workflow-runs-run", "called-over-budget"),
         ("workflow-runs-run", "rerun-restored"),
+        ("workflow-runs-run-last-message", "unrecorded"), ("workflow-runs-run-last-message", "not-found"),
     ];
 
     /// <summary>Whether this class owns the scenario.</summary>
@@ -70,6 +71,12 @@ internal static class WorkflowReadScenarios
                 return await Ask(host, Get("/sindri/workflows/nope", human));
             case ("workflows-slug-runs", _):
                 return await RunsRead(host, scenario, human, ct);
+            case ("workflow-runs-run-last-message", "not-found"):
+                return await Ask(host, Get(RunRoute(9) + "/last-message", human));
+            case ("workflow-runs-run-last-message", _):
+                await Create(host, _morning, _morningSlug, "Morning check", activate: true, ct);
+                await FinishedRun(host, ct);
+                return await Ask(host, Get(RunRoute(1) + "/last-message", human));
             default:
                 return await RunRead(host, scenario, human, ct);
         }
@@ -179,7 +186,7 @@ internal static class WorkflowReadScenarios
     private static GraphSpec ScheduleSpec(string name) =>
         Spec(name) with { Nodes = [new GraphNode(NodeId.From("start"), "schedule", Title: null, new JsonObject { ["cron"] = "0 7 * * 1-5", ["timezone"] = "UTC" }), Spec(name).Nodes[1]] };
 
-    private static async Task Create(GoldenHost host, WorkflowId id, WorkflowSlug slug, string name, bool activate, CancellationToken ct)
+    internal static async Task Create(GoldenHost host, WorkflowId id, WorkflowSlug slug, string name, bool activate, CancellationToken ct)
     {
         var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
         _ = (await workflows.Create(id, slug, Spec(name), "owner", ct)).Value;

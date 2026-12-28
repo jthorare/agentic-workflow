@@ -21,9 +21,15 @@ internal static partial class BoardTools
         SyncLinear => CallSyncLinear(services, arguments, ct),
         CardGet => CallCardGet(services, arguments, ct),
         CardUpsert => CallCardUpsert(services, arguments, ct),
+        CardDetails => CallCardDetails(services, arguments, ct),
+        RepoList => CallRepoList(services, arguments, ct),
+        LinearTeamList => CallLinearTeamList(services, arguments, ct),
         CardLink => CallCardLink(services, arguments, ct),
+        CardFinish => CallCardFinish(services, arguments, ct),
         CardMove => CallCardMove(services, arguments, ct),
         CardReply => CallCardReply(services, arguments, ct),
+        AgentWake => CallAgentWake(services, arguments, ct),
+        AgentGet => CallAgentGet(services, arguments, ct),
         CardReopen => CallCardReopen(services, arguments, ct),
         CardRemove => CallCardRemove(services, arguments, ct),
         CardHandsOff => CallCardHandsOff(services, arguments, ct),
@@ -168,7 +174,7 @@ internal static partial class BoardTools
 
         var sent = await services.GetRequiredService<IService<ReplyToCardRequest, ReplyToCardResponse>>()
             .Handle(new ReplyToCardRequest(card.Value, replyId.Value ?? Guid.NewGuid().ToString("D"), text.Value, read.Value.Card.Version, read.Value.Reply?.Target ?? "none"), ct).ConfigureAwait(false);
-        return McpResults.From(services, sent, static r => $"reply {r.ReplyId.Value}: {r.Outcome}", FencePlan.BoardCard);
+        return McpResults.From(services, sent, static r => $"reply {r.ReplyId.Value}: {r.Outcome}{(r.To is { } to ? " to " + to : string.Empty)}", FencePlan.BoardCard);
     }
 
     private static async ValueTask<Error?> CatchUp(IServiceProvider services, long sequence, CancellationToken ct)

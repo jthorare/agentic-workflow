@@ -60,6 +60,25 @@
            Text="$(MSBuildProjectName) sits at $(_AwRelDir) but is not a *.Tests or *.Testing project. Move it out of tests/, or rename it if it is test code: tests/.editorconfig would drop library rules (RS0016, CS1591, CA2007) for it." />
   </Target>
 
+  <!-- A build that is not a publish copies only the native libraries this computer can load (#6304): packages ship them
+       for every platform, which was most of each output folder. Publish reads the package assets itself and deps.json is
+       written from them too, so neither changes. A build for a RuntimeIdentifier, and a platform not matched here, keep
+       the SDK's own choice. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(NETCoreSdkPortableRuntimeIdentifier)', '^(linux|linux-musl|osx|win)-(x64|arm64)$'))">
+    <_AwNativeArch>$([System.Text.RegularExpressions.Regex]::Match('$(NETCoreSdkPortableRuntimeIdentifier)', '(x64|arm64)$').Value)</_AwNativeArch>
+    <_AwNativeOs>$([System.Text.RegularExpressions.Regex]::Replace('$(NETCoreSdkPortableRuntimeIdentifier)', '-(x64|arm64)$', ''))</_AwNativeOs>
+    <_AwNativeSystems Condition="'$(_AwNativeOs)' == 'linux'">linux|unix</_AwNativeSystems>
+    <_AwNativeSystems Condition="'$(_AwNativeOs)' == 'linux-musl'">linux-musl|linux|unix</_AwNativeSystems>
+    <_AwNativeSystems Condition="'$(_AwNativeOs)' == 'osx'">osx|unix</_AwNativeSystems>
+    <_AwNativeSystems Condition="'$(_AwNativeOs)' == 'win'">win</_AwNativeSystems>
+    <_AwNativeRids>^((($(_AwNativeSystems))(-$(_AwNativeArch))?)|any)$</_AwNativeRids>
+  </PropertyGroup>
+  <Target Name="AwKeepOwnPlatformNatives" AfterTargets="ResolveLockFileCopyLocalFiles" Condition="'$(_AwNativeRids)' != ''">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="'%(ReferenceCopyLocalPaths.AssetType)' == 'native' and '%(ReferenceCopyLocalPaths.RuntimeIdentifier)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(ReferenceCopyLocalPaths.RuntimeIdentifier)', '$(_AwNativeRids)'))" />
+    </ItemGroup>
+  </Target>
   <!-- CI lock-file guard (spec §4b.6, §4d). Locked restore (RestoreLockedMode, set when CI=true) only fails when
        package references drift from the lock file; with no lock file at all it quietly writes a new one.
        This target makes a missing packages.lock.json an error in CI. -->

@@ -53,11 +53,13 @@ internal sealed partial class ShellViewModel
         await Wall.Restore(cancellationToken).ConfigureAwait(true);   // the live Wall's Grid/Columns mode and rollback flag
         await Reviews.Restore(cancellationToken).ConfigureAwait(true);   // the Reviews queue's board pick, repo order, folds and hidden repos
         CurrentPage = Enum.TryParse<PageId>(_preferences.LastPage, out var page) ? page : PageId.Home;
+        _sheetPage = CurrentPage;   // a sheet a link opened while this loaded shows over the restored page
         Start.ShowPage(PageName);
         Queue.PageShown(RowScopeOf(CurrentPage));
         OpenPage(CurrentPage);   // a restored page was not navigated to, but it is entered all the same
         await NeedsYou.Restore(cancellationToken).ConfigureAwait(true);
         IsHomeRows = string.Equals(_preferences.HomeLayout, UiPreferences.HomeRows, StringComparison.Ordinal);
+        Tour.Restore(_preferences.TourDone);
         Changed(_pageProperties);
         Changed(nameof(Window), nameof(SheetWidth));
     }

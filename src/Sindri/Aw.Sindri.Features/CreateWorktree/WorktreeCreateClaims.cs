@@ -41,8 +41,21 @@ internal sealed class WorktreeCreateClaims(IWorktreeRegistry registry, IWorktree
     /// <param name="OverQuota">SND-WT-005, or null.</param>
     internal sealed record Admitted(ManagedWorktree? Held, Error? OverQuota);
 
-    /// <summary>Gets the token cancelled when the process stops: the git work of a create ends with it.</summary>
+    /// <summary>Gets the token cancelled when the process stops.</summary>
     internal CancellationToken Stopping { get; } = gate.Stopping;
+
+    /// <summary>
+    /// Runs a git step that writes a checkout. It gets no token: neither a caller that leaves nor a stop of the process ends it, because a git killed in its checkout leaves a half-made tree (issue 6016).
+    /// A stop only ends the wait, so the create is answered and git goes on by itself. None starts once the process is stopping.
+    /// </summary>
+    /// <param name="git">Starts the step.</param>
+    /// <typeparam name="T">What the step answers.</typeparam>
+    /// <returns>The step's answer; throws <see cref="OperationCanceledException"/> when the process stops first.</returns>
+    internal Task<T> LetFinish<T>(Func<CancellationToken, ValueTask<T>> git)
+    {
+        Stopping.ThrowIfCancellationRequested();
+        return git(CancellationToken.None).AsTask().WaitAsync(Stopping);
+    }
 
     /// <summary>The turn of the repo's main checkout: whoever holds it runs 'git worktree add' there.</summary>
     /// <param name="repoRoot">The main checkout.</param>

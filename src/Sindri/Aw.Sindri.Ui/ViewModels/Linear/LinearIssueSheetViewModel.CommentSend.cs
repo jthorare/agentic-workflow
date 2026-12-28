@@ -94,7 +94,7 @@ internal sealed partial class LinearIssueSheetViewModel
     {
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
-            CanEdit = false;   // a session may not write: the box reads as off, with no banner
+            CanEdit = false;   // the write was refused (SND-AUTH-002): the box reads as off, with no banner
             if (!CommentUnknown)
             {
                 return;

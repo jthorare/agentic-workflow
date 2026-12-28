@@ -22,7 +22,11 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
     /// <inheritdoc/>
-    public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken)
+    public ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken) =>
+        Open(session, size, startedBySindri: false, cancellationToken);
+
+    /// <summary>Opens a block whose session the pane locator knows the start of; a bare block id says nothing about who started it.</summary>
+    public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, bool startedBySindri, CancellationToken cancellationToken)
     {
         var block = session.Id.Value;
         if (!RexBlockId.IsValid(block))
@@ -36,13 +40,13 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         }
 
         // The runner is synchronous: its calls leave the caller's thread.
-        var facts = await Task.Run(() => _cli.Answers(rex, cancellationToken) ? _cli.Inspect(rex, block, cancellationToken) : null, cancellationToken).ConfigureAwait(false);
+        var (answers, facts) = await Task.Run(() => _cli.Answers(rex, cancellationToken) ? (true, _cli.Inspect(rex, block, cancellationToken)) : (false, null), cancellationToken).ConfigureAwait(false);
         if (facts is null)
         {
-            return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
+            return answers ? SindriErrors.AgentPaneGone.With("Rex does not know that block") : SindriErrors.AgentPaneUnknown.With("Rex did not answer");
         }
 
-        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40);
+        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40) { StartedBySindri = startedBySindri };
     }
 
     private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows) : IOpenTerminalPane
@@ -56,6 +60,10 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
 
         public bool ReadOnly { get; } = !facts.CanAttach;
+
+        public bool StartedBySindri { get; init; }
+
+        public bool Resizable => false;
 
         public void Attend(PaneAttention attention)
         {
@@ -73,7 +81,13 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(facts.Session, block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
                 if (captured is null)
                 {
-                    yield break;   // Rex or the block went away: the socket closes with 4016
+                    // why: a Rex that does not answer says nothing about the block; the socket reads this cancel as a call that took too long (4017, #6261)
+                    if (!await Task.Run(() => cli.Answers(rex, cancellationToken), cancellationToken).ConfigureAwait(false))
+                    {
+                        throw new OperationCanceledException("Rex did not answer");
+                    }
+
+                    yield break;   // Rex answers and no longer shows the block: the socket closes with 4016
                 }
 
                 var attention = (PaneAttention)Volatile.Read(ref _attention);

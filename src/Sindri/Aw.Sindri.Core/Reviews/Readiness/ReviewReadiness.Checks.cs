@@ -80,6 +80,17 @@ public static partial class ReviewReadiness
 
     private static bool IsBad(string conclusion) => _bad.Contains(conclusion, StringComparer.Ordinal);
 
+    /// <summary>Whether a receipt stands for the pull request as it is now: the decision would hold nothing against it.</summary>
+    /// <param name="receipt">The newest receipt, or why it couldn't be read.</param>
+    /// <param name="target">The pull request as the forge read it.</param>
+    /// <param name="diff">The digest of its diff now.</param>
+    /// <returns>True when the head counts as reviewed.</returns>
+    public static bool Reviewed(Result<ReviewReceipt?> receipt, ObservedPullTarget target, string? diff)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return !Receipt(receipt, target, diff).Any();
+    }
+
     private static IEnumerable<ReadinessHold> Receipt(Result<ReviewReceipt?> receipt, ObservedPullTarget target, string? diff)
     {
         if (receipt.IsError)

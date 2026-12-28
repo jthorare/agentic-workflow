@@ -12,7 +12,7 @@ namespace Aw.Context.Features.RunBacktest;
 /// <summary>
 /// The backtest (spec §9.1, S-7A): the eligible samples (an issue and the merge that closed it), each cut at the last commit before the issue existed; the
 /// sample's as-of map, built from git and cached; every requested arm run through the real planner; scoring against the files the merge changed; the §9.4 pass
-/// line; and one report in files. A human or service job under one heavy-job slot. No model is called here (the adjudicator, when on, is a later pass).
+/// line; and one report in files. A job under one heavy-job slot. No model is called here (the adjudicator, when on, is a later pass).
 /// </summary>
 internal sealed class RunBacktestService(CorpusLoader corpus, SampleScorer scorer, IEvalStore store, IHeavyJobLock heavy, IScrubberFactory scrubberFactory, TimeProvider clock)
     : IService<BacktestRequest, BacktestRun>

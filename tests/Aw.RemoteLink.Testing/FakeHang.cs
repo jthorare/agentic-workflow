@@ -7,7 +7,7 @@ public sealed class FakeHang
     private readonly TaskCompletionSource<bool> _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Gets a task that completes when the call waits.</summary>
-    public Task Asked => _asked.Task;
+    public Task Asked => FakeStepGate.Bounded(_asked.Task, "the call that should hang was not made within 5 s");
 
     /// <summary>Gets a value indicating whether the caller gave the call up.</summary>
     public bool Cancelled { get; private set; }

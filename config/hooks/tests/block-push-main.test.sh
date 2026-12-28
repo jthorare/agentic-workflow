@@ -476,4 +476,20 @@ blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "gi
 blocked_in "-qo ci.skip origin (bundled o takes the next word)" "$MAIN_TREE" "git push -qo ci.skip origin"
 blocked_in "-ofoo origin HEAD:main (attached value, no next word)" "$WT" "git push -ofoo origin HEAD:main"
 
+# Text that is not ASCII, in a UTF-8 locale: the macOS awk met half a character and stopped, so the hook denied the call
+# with an awk error instead of judging it.
+if locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null; then # no -q: it would end the pipe early under pipefail
+  A=$'\xe2\x86\x92'
+  SAVED_LC_ALL="${LC_ALL-}"; export LC_ALL=en_US.UTF-8
+  allowed "UTF-8 locale: quoted arrow" "echo \"a $A b\""
+  allowed "UTF-8 locale: single-quoted arrow" "echo 'a $A b'"
+  allowed "UTF-8 locale: a mention of a push beside an arrow" "echo \"$A git push origin main\""
+  allowed "UTF-8 locale: feature push with a non-ASCII message" "git commit -m \"a $A b\" && git push origin feature"
+  blocked "UTF-8 locale: push to main after a quoted arrow" "git commit -m \"a $A b\" && git push origin main"
+  blocked "UTF-8 locale: push to main with an arrow in quotes" "git push -o \"$A\" origin main"
+  if [ -n "$SAVED_LC_ALL" ]; then export LC_ALL="$SAVED_LC_ALL"; else unset LC_ALL; fi
+else
+  echo "ok - UTF-8 locale rows skipped: en_US.UTF-8 is not installed"
+fi
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1

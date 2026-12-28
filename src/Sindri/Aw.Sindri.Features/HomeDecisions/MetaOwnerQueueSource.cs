@@ -58,22 +58,17 @@ internal sealed class MetaOwnerQueueSource(IMetaTeamReader team, ITextScrubber s
             [.. board.OwnerQuestions.Where(static q => q.Number > 0).Select(q => Sighting(name, q, now)), .. alerts, .. held.SelectMany(h => Answered(h, name, board.AnsweredQuestions)), .. elsewhere]);
     }
 
-    // The answers to the held questions of every team but the selected one, each team read once. A team that can't be read has no answers, so its rows stay.
-    private async ValueTask<List<HomeSighting>> AnsweredElsewhere(IReadOnlyList<HomeRow> held, string selected, CancellationToken cancellationToken)
+    // The answers to the held questions of every team but the selected one, each team read once and all side by side, since a read that hangs takes its whole
+    // time limit. A team that can't be read has no answers, so its rows stay.
+    private async ValueTask<IReadOnlyList<HomeSighting>> AnsweredElsewhere(IReadOnlyList<HomeRow> held, string selected, CancellationToken cancellationToken)
     {
-        var answers = new List<HomeSighting>();
-        var others = held
+        string[] others = [.. held
             .Select(static h => h.Decision is { } decision ? HomeDecisionIdentity.MetaTeamOf(decision.Key) : null)
             .OfType<string>()
             .Where(t => !string.Equals(t, selected, StringComparison.Ordinal))
-            .Distinct(StringComparer.Ordinal);
-        foreach (var other in others)
-        {
-            var board = await team.ReadBoard(other, cancellationToken).ConfigureAwait(false);
-            answers.AddRange(held.SelectMany(h => Answered(h, other, board.AnsweredQuestions)));
-        }
-
-        return answers;
+            .Distinct(StringComparer.Ordinal)];
+        var boards = await Task.WhenAll(others.Select(t => team.ReadBoard(t, cancellationToken).AsTask())).ConfigureAwait(false);
+        return [.. others.Zip(boards).SelectMany(read => held.SelectMany(h => Answered(h, read.First, read.Second.AnsweredQuestions)))];
     }
 
     // The held row's report when aw-meta has the answer to that very ask (team, number and time asked).

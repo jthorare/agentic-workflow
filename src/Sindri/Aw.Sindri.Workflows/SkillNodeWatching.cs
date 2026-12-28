@@ -119,6 +119,14 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return null;
         }
 
+        // why: this poll read the prompt before the turn's end, so the owner's whole turn may have fallen between the two (issue 6601). Read it again. If the end changed meanwhile, that prompt
+        // started the next turn and says nothing about this one: the next poll judges what stands then
+        seen.OwnerPrompted = files.OwnerPromptedAt(seen.Launch) ?? seen.OwnerPrompted;
+        if (files.TurnEndedAt(seen.Launch) != turn)
+        {
+            return null;
+        }
+
         if (await TurnEnded(seen, turn, cancellationToken).ConfigureAwait(false) is { } decision)
         {
             return Ended(state, decision, seen.Watch.Block, seen.Watch.Launch);
@@ -144,7 +152,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
         var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
-        var decision = Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted);
+        var decision = SkillBackgroundWork.Own(files, id, Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted));
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);
@@ -284,5 +292,5 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
-        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, ReportVersion = watch.ReportVersion };
+        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, ReportVersion = watch.ReportVersion, Bounds = SkillResultFiles.BoundsOf(watch) };
 }

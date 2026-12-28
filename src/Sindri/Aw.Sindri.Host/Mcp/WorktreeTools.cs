@@ -53,7 +53,7 @@ internal static class WorktreeTools
     private static Tool ReleaseTool { get; } = new()
     {
         Name = Release,
-        Description = "Remove a worktree this session made, by its worktreeId (never a path), without --force. SND-WT-004 when it has uncommitted, untracked or unpushed work; SND-WT-007 while a process works in it; SND-AUTH-002 for another session's.",
+        Description = "Remove a worktree this session made, by its worktreeId (never a path), without --force. SND-WT-004 when it has uncommitted, untracked or unpushed work; SND-WT-007 while a process works in it, or, with a clean status, while a rebase, merge or other git operation is under way; SND-AUTH-002 for another session's.",
         InputSchema = ContextTools.Schema(new JsonObject { ["worktreeId"] = ContextTools.Property("string", "The id worktree_create or worktree_list answered, 'wt_' and hex") }, required: ["worktreeId"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = true, IdempotentHint = true, OpenWorldHint = false },
     };

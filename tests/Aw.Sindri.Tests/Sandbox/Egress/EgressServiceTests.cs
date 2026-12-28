@@ -175,6 +175,22 @@ public sealed class EgressServiceTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Closing_before_the_flush_loop_got_a_thread_warns_about_nothing()
+    {
+        var socat = FakeSocat();
+        var warnings = new List<string>();
+        var service = new EgressService(new FakeEgressResolver(new Dictionary<string, System.Net.IPAddress[]>(StringComparer.Ordinal)), new FakeEgressDialer(), n => n == SandboxEnvironment.Socat ? socat : null, Path.Combine(_temp.Path, "run"), warnings.Add);
+
+        // Start and close race for the thread, so one round proves little; a hundred rounds hit both orders.
+        for (var i = 0; i < 100; i++)
+        {
+            await service.Start(Network(Path.Combine(_temp.Path, "n")), EgressCaps.Default).Value.DisposeAsync();
+        }
+
+        Assert.Empty(warnings);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_flush_that_keeps_failing_warns_once_not_every_tick()
     {
         var socat = FakeSocat();

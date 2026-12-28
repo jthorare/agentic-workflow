@@ -1,6 +1,4 @@
-using System.Text;
 using Aw.Transcripts.Core.Messages;
-using Aw.Transcripts.Core.Turns;
 using Aw.Transcripts.Infrastructure.Files;
 
 namespace Aw.Transcripts.Infrastructure.Reading;
@@ -11,19 +9,26 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// </summary>
 /// <param name="file">The file.</param>
 /// <param name="reader">Makes the provider's line reader.</param>
-internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader reader)
+/// <param name="windows">The most windows to search for a message before what is held, when that has none.</param>
+internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader reader, int windows = 16)
 {
     private const int Tail = 4 * 1024 * 1024;
     private const int MostHeld = 16 * 1024 * 1024;
 
-    private ParsedFile _parsed = new();
-    private ILineReader _lines = reader.LineReader(file);
-
-    // The start of the line each entry first came from. why: Codex replaces an entry when its second record comes, and the message keeps its position
-    private List<long> _starts = [];
+    private MessageLines _lines = new(reader.LineReader(file));
     private long _first;
     private long _next;
     private bool _begun;
+
+    // where the first whole line starts that is held; null until its end is read
+    private long? _whole;
+
+    // the messages before what is held, and the place they were searched from; only when what is held had none
+    private IReadOnlyList<SessionMessage> _older = [];
+    private long? _searched;
+
+    // no message from here on is unknown
+    private long _from;
 
     /// <summary>Reads what was added.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -32,7 +37,7 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
     {
         try
         {
-            var stream = new FileStream(file.Path, new FileStreamOptions { Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.Asynchronous });
+            var stream = Open();
             await using (stream.ConfigureAwait(false))
             {
                 var length = stream.Length;
@@ -61,23 +66,94 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
     /// <summary>The messages after a position, or the newest ones.</summary>
     /// <param name="after">The position; null, or one from before what is held, gives the newest messages.</param>
     /// <param name="most">The most messages to give.</param>
-    /// <returns>The messages.</returns>
-    public SessionMessages Page(long? after, int most)
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The messages; null when the file can't be read.</returns>
+    public async ValueTask<SessionMessages?> Page(long? after, int most, CancellationToken cancellationToken)
     {
-        var all = _parsed.Entries.Zip(_starts)
-            .Where(static e => e.First is { Kind: EntryKind.Human or EntryKind.Assistant, Text.Length: > 0 })
-            .Select(static e => new SessionMessage(e.Second, e.First.Kind == EntryKind.Human, e.First.At, e.First.Text))
-            .ToList();
-        if (after is not { } position || position < _first)
+        var held = _lines.Messages();
+        if (held.Count == 0 && _first > 0 && !await FindOlder(most, cancellationToken).ConfigureAwait(false))
         {
-            return new SessionMessages([.. all.TakeLast(most)], Earlier: _first > 0 || all.Count > most, More: false);
+            return null;
+        }
+
+        List<SessionMessage> all = [.. _older, .. held];
+        if (after is not { } position || position < _from)
+        {
+            return Newest(all, most);
         }
 
         var newer = all.Where(m => m.Seq > position).ToList();
         return new SessionMessages([.. newer.Take(most)], Earlier: false, More: newer.Count > most);
     }
 
-    private void StartOver(long at) => (_parsed, _lines, _starts, _first, _next, _begun) = (new ParsedFile(), reader.LineReader(file), [], at, at, true);
+    /// <summary>The newest messages before a place; call <see cref="Follow"/> first, which also sees a file that was replaced.</summary>
+    /// <param name="before">The place.</param>
+    /// <param name="most">The most messages to give.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The messages; null when no whole line starts there or the file can't be read.</returns>
+    public async ValueTask<SessionMessages?> PageBefore(long before, int most, CancellationToken cancellationToken)
+    {
+        // why: the place comes from outside, so only one inside the whole lines of this file is read
+        if (before < 0 || before >= _next)
+        {
+            return null;
+        }
+
+        try
+        {
+            var stream = Open();
+            await using (stream.ConfigureAwait(false))
+            {
+                return await EarlierMessages.Read(new(stream, before, most, () => reader.LineReader(file)), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private SessionMessages Newest(List<SessionMessage> all, int most) =>
+        new([.. all.TakeLast(most)], Earlier: _from > 0 || all.Count > most, More: false) { Before = all.Count == 0 && _from > 0 ? _from : null };
+
+    // why: a huge tool result can fill all that is held, and the chat would look empty (issue 6936). Asked every second, so what was found is kept
+    private async ValueTask<bool> FindOlder(int most, CancellationToken cancellationToken)
+    {
+        var start = _whole ?? _first;
+        if (_searched == start)
+        {
+            return true;
+        }
+
+        try
+        {
+            var stream = Open();
+            await using (stream.ConfigureAwait(false))
+            {
+                var place = _whole ?? await EarlierMessages.LineStart(stream, _first, EarlierMessages.DefaultBlock, cancellationToken).ConfigureAwait(false);
+                var found = await EarlierMessages.Search(new(stream, place, most, () => reader.LineReader(file)), windows, cancellationToken).ConfigureAwait(false);
+                if (found is null)
+                {
+                    return false;
+                }
+
+                (_older, _searched, _from) = (found.Messages, start, found.Before ?? 0);
+                return true;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private FileStream Open() => new(file.Path, new FileStreamOptions { Mode = FileMode.Open, Access = FileAccess.Read, Share = FileShare.ReadWrite | FileShare.Delete, Options = FileOptions.Asynchronous });
+
+    private void StartOver(long at)
+    {
+        (_lines, _first, _next, _begun) = (new MessageLines(reader.LineReader(file)), at, at, true);
+        (_whole, _older, _searched, _from) = (null, [], null, at);
+    }
 
     private void Take(ReadOnlySpan<byte> added)
     {
@@ -88,27 +164,13 @@ internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader rea
         {
             if (!inside)
             {
-                Line(Encoding.UTF8.GetString(added[..end]));
+                _lines.Add(added[..end], _next);
             }
 
             inside = false;
             _next += end + 1;
             added = added[(end + 1)..];
-        }
-    }
-
-    private void Line(string line)
-    {
-        if (string.IsNullOrWhiteSpace(line))
-        {
-            return;
-        }
-
-        // the number is only a label here: a message is known by where its line starts
-        TranscriptFileReader.ReadLine(_lines, _starts.Count + 1, line, _parsed);
-        while (_starts.Count < _parsed.Entries.Count)
-        {
-            _starts.Add(_next);
+            _whole ??= _next;
         }
     }
 }

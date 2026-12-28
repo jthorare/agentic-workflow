@@ -13,11 +13,19 @@ namespace Aw.Sindri.Infrastructure.Connections;
 /// status or the transport failure, never the credential or the server's body. (Its OAuth side, discovery and RFC 7591 registration, is <see cref="LoopbackSignIn.StartMcp"/>'s.)
 /// </summary>
 /// <param name="http">The HTTP client the transport uses (tests point it at the fake MCP server).</param>
-internal sealed class McpConnectionClient(HttpClient http) : IMcpConnectionClient
+/// <param name="discoverLimit">How long the server has for its first answer; null is <see cref="DiscoverLimit"/>. Tests shorten it.</param>
+internal sealed class McpConnectionClient(HttpClient http, TimeSpan? discoverLimit = null) : IMcpConnectionClient
 {
-    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
+    /// <summary>How long one use of a server may take, the connect included.</summary>
+    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    // why: the SDK asks 'server/discover' first and gives up after 5 s by default; an answer close to that limit makes its fallback send
+    // a version header the server refuses (#6341). Under Limit, so a server that never answers the question still gets the fallback.
+    // No pinned protocol version instead: the SDK takes a pinned version as the minimum too, so older servers would be refused.
+    internal static readonly TimeSpan DiscoverLimit = TimeSpan.FromSeconds(10);
 
     private readonly HttpClient _http = http;
+    private readonly TimeSpan _discoverLimit = discoverLimit ?? DiscoverLimit;
 
     public ValueTask<Result<IReadOnlyList<string>>> ListTools(Uri server, TokenSet tokens, CancellationToken cancellationToken)
         => Use(server, tokens, async (client, token) =>
@@ -74,7 +82,7 @@ internal sealed class McpConnectionClient(HttpClient http) : IMcpConnectionClien
         ArgumentNullException.ThrowIfNull(server);
         ArgumentNullException.ThrowIfNull(tokens);
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limited.CancelAfter(_limit);
+        limited.CancelAfter(Limit);
         try
         {
 #pragma warning disable CA2000 // the client below owns the transport and is disposed with it
@@ -87,7 +95,7 @@ internal sealed class McpConnectionClient(HttpClient http) : IMcpConnectionClien
                 },
                 _http, loggerFactory: null, ownsHttpClient: false);
 #pragma warning restore CA2000
-            var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" } };
+            var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" }, DiscoverProbeTimeout = _discoverLimit };
             var client = await McpClient.CreateAsync(transport, options, loggerFactory: null, limited.Token).ConfigureAwait(false);
             try
             {

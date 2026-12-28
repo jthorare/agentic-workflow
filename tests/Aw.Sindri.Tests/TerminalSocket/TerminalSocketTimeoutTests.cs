@@ -21,7 +21,7 @@ public sealed class TerminalSocketTimeoutTests
     private static SessionRef Live() => new(AgentId.From("claude-code"), SessionId.From("live"));
 
     [Fact]
-    public async Task A_capture_that_times_out_closes_4016_instead_of_freezing_the_screen()
+    public async Task A_capture_that_times_out_closes_4017_instead_of_freezing_the_screen()
     {
         var source = FakeTerminalPaneSource.FromFixture();
         source.CaptureTimesOut = true;
@@ -29,11 +29,11 @@ public sealed class TerminalSocketTimeoutTests
 
         await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
 
-        Assert.Equal(4016, channel.Closed?.Code);
+        Assert.Equal(4017, channel.Closed?.Code);
     }
 
     [Fact]
-    public async Task A_send_that_times_out_closes_4016_instead_of_ending_without_a_close_frame()
+    public async Task A_send_that_times_out_closes_4017_instead_of_ending_without_a_close_frame()
     {
         var source = FakeTerminalPaneSource.FromFixture();
         source.SendTimesOut = true;
@@ -41,11 +41,11 @@ public sealed class TerminalSocketTimeoutTests
 
         await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
 
-        Assert.Equal(4016, channel.Closed?.Code);
+        Assert.Equal(4017, channel.Closed?.Code);
     }
 
     [Fact]
-    public async Task A_typed_text_send_that_times_out_closes_4016()
+    public async Task A_typed_text_send_that_times_out_closes_4017()
     {
         var source = FakeTerminalPaneSource.FromFixture();
         source.SendTimesOut = true;
@@ -53,7 +53,31 @@ public sealed class TerminalSocketTimeoutTests
 
         await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
 
-        Assert.Equal(4016, channel.Closed?.Code);
+        Assert.Equal(4017, channel.Closed?.Code);
+    }
+
+    [Fact]
+    public async Task A_close_by_Sindri_waits_for_the_answer_before_it_stops_receiving()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.CaptureTimesOut = true;
+        var channel = new FakeTerminalChannel(Hello()) { AnswersClose = true };
+
+        await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
+
+        Assert.False(channel.ReceiveCancelled);   // a cancelled receive aborts the socket: a TCP reset in place of the 4017
+    }
+
+    [Fact]
+    public async Task A_close_by_Sindri_that_is_never_answered_stops_receiving()
+    {
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.CaptureTimesOut = true;
+        var channel = new FakeTerminalChannel(Hello());
+
+        await Build(source).Run(Live(), channel, Cancel).AsTask().WaitAsync(_within, Cancel);
+
+        Assert.True(channel.ReceiveCancelled);
     }
 
     [Theory]

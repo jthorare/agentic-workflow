@@ -13,6 +13,9 @@ public sealed class FakeLabeler : ILabeler
     /// <summary>When true, the pass names every cluster but reports it incomplete (a later batch failed).</summary>
     public bool Incomplete { get; set; }
 
+    /// <summary>When set, the pass reports it as its <see cref="LabelPass.PickUnavailable"/> reason.</summary>
+    public string? PickUnavailable { get; set; }
+
     /// <summary>When set, every pass succeeds with no labels and this as its <see cref="LabelPass.Unavailable"/> note.</summary>
     public string? Unavailable { get; set; }
 
@@ -49,6 +52,6 @@ public sealed class FakeLabeler : ILabeler
             Shown.Add(cluster);
         }
 
-        return ValueTask.FromResult(Results.Success(new LabelPass([.. clusters.Select(c => new ClusterLabel(c.Id, "Labeled " + c.Id.Value))], Complete: !Incomplete) { Spent = Spent }));
+        return ValueTask.FromResult(Results.Success(new LabelPass([.. clusters.Select(c => new ClusterLabel(c.Id, "Labeled " + c.Id.Value))], Complete: !Incomplete) { Spent = Spent, PickUnavailable = PickUnavailable }));
     }
 }

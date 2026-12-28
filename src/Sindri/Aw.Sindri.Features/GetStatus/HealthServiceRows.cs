@@ -1,5 +1,7 @@
 using Aw.Sindri.Core.Health;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Setup;
@@ -33,6 +35,12 @@ internal sealed class HealthServiceRows(IViewReader views, IEnumerable<BuiltInSe
     /// <returns>The report; the same one outside an install.</returns>
     public HealthReport WithStaleBuild(HealthReport report) => builds is null ? report : HealthSummary.WithStaleBuild(report, builds.Running(), builds.Installed());
 
+    /// <summary>The report with the pause of the writes (issue 7057): the one that lasts now, or one that ended a short time ago.</summary>
+    /// <param name="report">The report so far.</param>
+    /// <param name="pause">The last pause, or null.</param>
+    /// <returns>The report; the same one when there is nothing to say.</returns>
+    public HealthReport WithPause(HealthReport report, LeasePause? pause) => HealthSummary.WithPause(report, pause, clock?.GetUtcNow());
+
     /// <summary>How many agent runs ended their turn without reporting and are still not ended (issue #1000).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The count; 0 when this build has no launcher.</returns>
@@ -55,6 +63,15 @@ internal sealed class HealthServiceRows(IViewReader views, IEnumerable<BuiltInSe
     {
         var rows = await views.List<ServiceRow>(ViewNames.Services, cancellationToken).ConfigureAwait(false);
         return rows.IsSuccess ? ApprovedServices.Of(rows.Value, approved, builtIns) : null;
+    }
+
+    /// <summary>When each service last ran, from the view the services list reads, so both answers agree (#6434).</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time per service, null for one that never ran; empty when the view can't be read.</returns>
+    public async ValueTask<IReadOnlyDictionary<ServiceName, DateTimeOffset?>> LastRuns(CancellationToken cancellationToken)
+    {
+        var rows = await views.List<ServiceRow>(ViewNames.Services, cancellationToken).ConfigureAwait(false);
+        return rows.IsSuccess ? rows.Value.ToDictionary(static r => r.Name, static r => r.LastRun?.RanAt) : [];
     }
 
     /// <summary>The code index's problems for the approved profile's repos.</summary>

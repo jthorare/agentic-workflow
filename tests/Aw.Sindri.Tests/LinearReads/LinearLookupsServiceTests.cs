@@ -6,7 +6,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.LinearReads;
 
-/// <summary>GET /sindri/linear/lookups/{team} (Linear hub spec 2026-11-04 §3, §4.2): owner only; a team never synced is a 200 with nothing in it.</summary>
+/// <summary>GET /sindri/linear/lookups/{team} (Linear hub spec 2026-11-04 §3, §4.2): a team never synced is a 200 with nothing in it.</summary>
 [Lane(TestLane.Unit)]
 public sealed class LinearLookupsServiceTests
 {

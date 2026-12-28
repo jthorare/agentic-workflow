@@ -61,6 +61,19 @@ public sealed class WithMoreChecksTests
     }
 
     [Fact]
+    public async Task A_core_row_that_the_core_handed_on_itself_is_not_handed_on_twice()
+    {
+        var seen = new List<string>();
+        var views = new DoctorCheck("views", CheckState.Ok, "ok", Fix: null);
+        var doctor = new WithMoreChecks(new HandsOn(first: _ok, then: views), [new More(new DoctorCheck("later", CheckState.Ok, "ok", Fix: null))]);
+
+        var report = (await doctor.Handle(new RunDoctorRequest { OnRow = row => seen.Add(row.Name) }, TestContext.Current.CancellationToken)).Value;
+
+        Assert.Equal(["lease", "views", "later"], seen, StringComparer.Ordinal);   // why: the core handed "lease" on early (issue 6585); "views" came only in its answer
+        Assert.Equal(["lease", "views", "later"], report.Checks.Select(c => c.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_row_waits_for_the_class_before_it_even_when_its_own_class_finished_first()
     {
         var seen = new List<string>();
@@ -115,6 +128,60 @@ public sealed class WithMoreChecksTests
         Assert.Equal(2, report.ExitCode);
     }
 
+    [Fact]
+    public async Task Every_added_row_says_how_long_its_class_took_and_a_core_row_keeps_its_own_time()
+    {
+        var doctor = new WithMoreChecks(new Core([_ok with { ElapsedMs = 7 }], exitCode: 0),
+            [new More(new DoctorCheck("untimed", CheckState.Ok, "ok", Fix: null)), new Throws()]);
+
+        var rows = (await doctor.Handle(new RunDoctorRequest(), TestContext.Current.CancellationToken)).Value.Checks;
+
+        Assert.Equal(7, rows[0].ElapsedMs);
+        _ = Assert.NotNull(rows[1].ElapsedMs);
+        _ = Assert.NotNull(rows[2].ElapsedMs);   // why: a class that threw took time too
+    }
+
+    [Fact]
+    public async Task Every_added_check_is_named_as_running_until_it_ends()
+    {
+        var running = new RunningChecks(TimeProvider.System);
+        var held = new Held();
+        IReadOnlyList<RunningCheck> meanwhile = [];
+        var doctor = new WithMoreChecks(new Core([_ok], exitCode: 0), [held]);
+        var request = new RunDoctorRequest
+        {
+            Running = running,
+            Harnesses = _ =>
+            {
+                meanwhile = running.Now();
+                held.Release.SetResult();
+                return ValueTask.FromResult<IReadOnlyList<DoctorCheck>>([]);
+            },
+        };
+
+        _ = await doctor.Handle(request, TestContext.Current.CancellationToken).AsTask().WaitAsync(_cap, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["held", "harnesses"], meanwhile.Select(c => c.Name), StringComparer.Ordinal);
+        Assert.Empty(running.Now());
+    }
+
+    [Fact]
+    public async Task A_check_that_throws_is_not_left_as_running()
+    {
+        var running = new RunningChecks(TimeProvider.System);
+
+        _ = await new WithMoreChecks(new Core([_ok], exitCode: 0), [new Throws()]).Handle(new RunDoctorRequest { Running = running }, TestContext.Current.CancellationToken);
+
+        Assert.Empty(running.Now());
+    }
+
+    [Theory]
+    [InlineData("SandboxDoctorChecks", "sandbox")]
+    [InlineData("GitHubPlacesDoctorChecks", "github places")]
+    [InlineData("OnyxLeftoverDoctor", "onyx leftover")]
+    [InlineData("harnesses", "harnesses")]
+    public void A_class_is_named_in_plain_words(string type, string words) => Assert.Equal(words, WithMoreChecks.Words(type));
+
     private sealed class Waits(string name) : IDoctorChecks
     {
         private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -145,6 +212,16 @@ public sealed class WithMoreChecksTests
     private sealed class Throws : IDoctorChecks
     {
         public ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken) => throw new InvalidOperationException("broken");
+    }
+
+    /// <summary>A core that hands its first row on by itself and answers with both.</summary>
+    private sealed class HandsOn(DoctorCheck first, DoctorCheck then) : IService<RunDoctorRequest, RunDoctorResponse>
+    {
+        public ValueTask<Result<RunDoctorResponse>> Handle(RunDoctorRequest request, CancellationToken cancellationToken)
+        {
+            request.OnRow?.Invoke(first);
+            return ValueTask.FromResult<Result<RunDoctorResponse>>(new RunDoctorResponse([first, then], 0));
+        }
     }
 
     private sealed class Core : IService<RunDoctorRequest, RunDoctorResponse>

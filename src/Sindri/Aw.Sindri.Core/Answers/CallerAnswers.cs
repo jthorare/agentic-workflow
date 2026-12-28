@@ -44,7 +44,7 @@ public sealed class CallerAnswers(QuestionDelivery delivery, ICallerContextAcces
         return row.Value is { Risk: TriageRisk.Low }
             ? null
             : SindriErrors.TriageHighRisk.With(row.Value is null
-                ? "the question's risk isn't known yet, so it is held for the person at the keyboard (fix: wait a moment and answer again, or answer from your own terminal, the app or a paired device)"
-                : "a high-risk question is for the person at the keyboard (fix: answer it from your own terminal, the app or a paired device)");
+                ? "the question's risk isn't known yet, so it is held for a person or an agent session (fix: wait a moment and answer again, or answer from a terminal, the app or a paired device)"
+                : "a high-risk question is for a person or an agent session (fix: answer it from a terminal, the app or a paired device)");
     }
 }

@@ -5,7 +5,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.Sindri.Features.ContextCalls;
 
-/// <summary>What is left to decide in the latest draft, through the engine (which refuses sessions: 020).</summary>
+/// <summary>What is left to decide in the latest draft, through the engine.</summary>
 internal sealed class GetContextReviewService(ContextScopes scopes, IContextEngine engine) : IService<GetContextReviewRequest, ReviewQueueView>
 {
     public async ValueTask<Result<ReviewQueueView>> Handle(GetContextReviewRequest request, CancellationToken cancellationToken)

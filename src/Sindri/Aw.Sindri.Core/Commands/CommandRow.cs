@@ -22,7 +22,11 @@ namespace Aw.Sindri.Core.Commands;
 /// <param name="Ui">The UI status: 'ready', 'pending:&lt;phase&gt;' or 'cli-only:&lt;reason&gt;'.</param>
 /// <param name="AppConfirm">True on exactly the three rows the app may confirm (setup-once spec §4 item 7): the app passes the table, and the handler redeems the challenge before its first write.</param>
 /// <param name="Confirm">How the app confirms it: 'typed' or 'held'; null on every other row.</param>
-/// <param name="SessionOk">True on the context rows an agent session may also run (owner q93, 2026-10-23): the table adds sessions to the class's callers for this row only.</param>
+/// <param name="SessionOk">Marks a row written with agent sessions in mind. <see cref="Authorization"/> doesn't read it: its table lets a session run every class that runs through the API.</param>
 public sealed record CommandRow(ActionId Action, Type? CommandType, string? Variant, ActionClass Class,
     IReadOnlyList<string> ServiceGrants, bool NeedsTerminal, bool SelfAudited, bool Destructive, bool ReadsViews,
-    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false);
+    string? Shortcut, string? Method, string? Route, CliForm Cli, string Ui, bool AppConfirm = false, string? Confirm = null, bool SessionOk = false)
+{
+    /// <summary>Marks a row whose service takes the owner in person only. The command list then names no session and no service for it; the refusal itself is the service's.</summary>
+    public bool OwnerOnly { get; init; }
+}

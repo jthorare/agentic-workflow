@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsChatCommand(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -147,7 +147,19 @@ public sealed class ChainRegistrationTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateMessage, expectedCount: 1);
 
-    private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service);
+    // An ask waits inside the command for the Mate's answer (up to AskMateRequest.MaxTimeoutSeconds): holding the gate would block every other command, the answer included. Asks take turns on MateAskGate (issue 6109).
+    [Fact, Trait("Lane", "unit")]
+    public void An_ask_to_the_mate_does_not_hold_the_command_gate_while_it_waits() => AssertUngatedCommands(IsMateAsk, expectedCount: 1);
+
+    private static bool IsMateAsk(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.AskMateRequest);
+
+    // A message waits for the session's input box, and a phone sends it; messages wait for each other inside the service (issue 7040).
+    [Fact, Trait("Lane", "unit")]
+    public void A_message_to_a_session_does_not_hold_the_command_gate() => AssertUngatedCommands(IsSessionMessage, expectedCount: 1);
+
+    private static bool IsSessionMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.SessionChat.MessageSessionRequest);
+
+    private static bool IsChatCommand(Type service) => IsMateRestart(service) || IsMateMessage(service) || IsMateAsk(service) || IsSessionMessage(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 

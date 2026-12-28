@@ -95,7 +95,7 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
     {
         const string Observed = "visible: /home/owner/.ssh/id_ed25519";
         var sandbox = new FailingSelfCheck(SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, Observed));
-        var checks = new SandboxChecks(sandbox, new NoBlockers(), new NoBlockers(), new FixedFixture(SandboxRequests.ReadOnly), new NoFixtureLogin(), new SandboxResumeList(new NoParks(), new FreeSlots()));
+        var checks = new SandboxChecks(sandbox, new NoBlockers(), new NoBlockers(), new FixedFixture(SandboxRequests.ReadOnly), new NoFixtureLogin(), new SandboxResumeList(new NoParks()));
 
         var response = (await new CheckSandboxService(checks, new LastSandboxCheck()).Handle(new CheckSandboxRequest(), Token)).Value;
 
@@ -117,7 +117,7 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
             .AddSingleton<ILaunchSetup>(new Setup(installed))
             .AddSingleton(approved);
         return services
-            .AddScoped<ISandboxLoginCheck, NoBlockers>().AddScoped<ISandboxParks, NoParks>().AddScoped<ISandboxSlots, FreeSlots>();
+            .AddScoped<ISandboxLoginCheck, NoBlockers>().AddScoped<ISandboxParks, NoParks>();
     }
 
     private ServiceProvider Build(IServiceCollection services)
@@ -174,11 +174,6 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
     private sealed class NoParks : ISandboxParks
     {
         public ValueTask<IReadOnlyList<ParkedOnSandbox>> Parked(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<ParkedOnSandbox>>([]);
-    }
-
-    private sealed class FreeSlots : ISandboxSlots
-    {
-        public ValueTask<int> Free(CancellationToken cancellationToken) => ValueTask.FromResult(3);
     }
 
     private sealed class FixedFixture(SandboxRequest request) : ISandboxFixture

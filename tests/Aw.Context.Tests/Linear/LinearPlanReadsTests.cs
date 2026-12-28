@@ -1,3 +1,4 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
@@ -50,6 +51,14 @@ public sealed class LinearPlanReadsTests : IAsyncLifetime
         var result = await call(scope.ServiceProvider.GetRequiredService<IContextEngine>());
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : "");
         return result.Value;
+    }
+
+    private async Task<Error> Refused<T>(Func<IContextIssues, ValueTask<Result<T>>> call)
+    {
+        await using var scope = _world.Provider.CreateAsyncScope();
+        var result = await call(scope.ServiceProvider.GetRequiredService<IContextEngine>());
+        Assert.True(result.IsError);
+        return result.Error;
     }
 
     private Task<LinearIssueDetail?> ByKey(string key, ContextScope? scope = null) =>
@@ -137,9 +146,9 @@ public sealed class LinearPlanReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_session_of_a_repo_the_profile_does_not_name_reads_null_by_key_and_one_of_its_repos_reads_the_issue()
+    public async Task A_session_of_a_repo_the_profile_does_not_name_is_refused_by_key_and_one_of_its_repos_reads_the_issue()
     {
-        Assert.Null(await ByKey("ENG-1", Session("unlisted")));
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, (await Refused(i => i.IssueGet(LinearIssueKey.Parse("ENG-1").Value, Session("unlisted"), Ct))).Code);
         Assert.NotNull(await ByKey("ENG-1", Session("split-panes")));
     }
 
@@ -176,13 +185,12 @@ public sealed class LinearPlanReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_session_outside_the_audience_counts_nothing_and_one_inside_counts_everything()
+    public async Task A_session_outside_the_profile_is_refused_counts_and_one_inside_counts_everything()
     {
-        var stranger = await Counts(scope: Session("unlisted"));
+        var stranger = await Refused(i => i.IssueCounts(new LinearIssueFilter(), Session("unlisted"), Ct));
         var own = await Counts(scope: Session("split-panes"));
 
-        Assert.Equal(0, stranger.Total);
-        Assert.Empty(stranger.ByStateType);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, stranger.Code);
         Assert.Equal(6, own.Total);
     }
 

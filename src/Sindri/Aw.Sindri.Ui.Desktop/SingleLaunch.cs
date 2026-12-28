@@ -20,7 +20,6 @@ internal sealed class SingleLaunch(TimeSpan holderWait)
     internal static readonly TimeSpan DefaultHolderWait = TimeSpan.FromSeconds(3);
 
     private static readonly TimeSpan _claimEvery = TimeSpan.FromMilliseconds(50);
-    private const string Scheme = "sindri://";
 
     // A failure inside the app (at start-up or while it ran): the app's log names the cause, which AW_LOG_LEVEL=none hides.
     private const string FailedInApp = "sindri-ui: failed (SND-UI-004); the log names the cause unless AW_LOG_LEVEL is none";
@@ -156,7 +155,7 @@ internal sealed class SingleLaunch(TimeSpan holderWait)
             return InstanceMessages.Focus;
         }
 
-        var link = only.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase) ? only[Scheme.Length..] : only;
+        var link = InstanceMessages.StripScheme(only);
         return InstanceMessages.IsLink(link) && link.Length <= InstanceMessages.MaxLength ? link : InstanceMessages.Focus;
     }
 

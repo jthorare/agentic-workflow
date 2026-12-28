@@ -11,7 +11,9 @@ namespace Aw.Sindri.Tests.Mcp;
 [Lane(TestLane.Unit)]
 public sealed class McpGatewayBridgeTests
 {
-    private static readonly McpGatewayOptions _fast = new(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(600), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(2));
+    // The deadline and the cap are far away: a busy computer that is late with a try must not turn an expected answer into SND-GW-002.
+    private static readonly McpGatewayOptions _fast = new(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(30));
+    private static readonly McpGatewayOptions _givesUp = _fast with { CallDeadline = TimeSpan.FromMilliseconds(600) };   // for the tests that wait for the deadline to pass
     private static readonly Uri _base = new("http://127.0.0.1:7480/");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -53,11 +55,13 @@ public sealed class McpGatewayBridgeTests
     public async Task A_down_Sindri_is_retried_and_the_client_hears_list_changed_once_it_is_back()
     {
         var calls = 0;
-        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
+        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(200), Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
         var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""");
 
         var lines = Lines(output);
-        Assert.Equal(9, (int)JsonNode.Parse(lines[0])!["id"]!);
+        var reply = JsonNode.Parse(lines[0])!;
+        Assert.Equal(9, (int)reply["id"]!);
+        Assert.NotNull(reply["result"]);   // SND-GW-002 has the same id
         Assert.Equal("notifications/tools/list_changed", (string)JsonNode.Parse(lines[1])!["method"]!);
     }
 
@@ -65,7 +69,7 @@ public sealed class McpGatewayBridgeTests
     public async Task A_Sindri_that_stays_down_past_the_deadline_gets_the_client_error_32001()
     {
         var server = new FakeSindri { Reply = static _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") };
-        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":"abc","method":"tools/call","params":{}}""");
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":"abc","method":"tools/call","params":{}}""", options: _givesUp);
 
         var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
         Assert.Equal("abc", (string)reply["id"]!);
@@ -77,7 +81,7 @@ public sealed class McpGatewayBridgeTests
     public async Task A_missing_control_plane_endpoint_counts_as_down()
     {
         var server = new FakeSindri { Reply = static _ => Json("{}") };
-        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", endpoint: false);
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", endpoint: false, options: _givesUp);
 
         Assert.Equal(-32001, (int)JsonNode.Parse(Assert.Single(Lines(output)))!["error"]!["code"]!);
         Assert.Empty(server.Requests);
@@ -106,7 +110,8 @@ public sealed class McpGatewayBridgeTests
 
         input.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
         await Eventually(() => Lines(output.ToString()).Length >= 1);
-        await Task.Delay(150, Token);   // a few polls with an unchanged list
+        // The polls run one after the other: at the third, the bridge holds the first list and has compared it once.
+        await Eventually(() => server.Requests.Where(static r => r.Method == "tools/list").Skip(2).Any());
         Assert.DoesNotContain("list_changed", output.ToString(), StringComparison.Ordinal);
         tools = """[{"name":"toolkit_new"}]""";
         await Eventually(() => output.ToString().Contains("notifications/tools/list_changed", StringComparison.Ordinal));
@@ -213,26 +218,26 @@ public sealed class McpGatewayBridgeTests
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
-    private static McpGatewayBridge Bridge(FakeSindri server, bool endpoint = true) =>
-        new(_ => ValueTask.FromResult(endpoint ? _base : null), server, _fast, new Dictionary<string, string>(StringComparer.Ordinal) { ["X-Sindri-Repo"] = "alpha" }, TextWriter.Null);
+    private static McpGatewayBridge Bridge(FakeSindri server, bool endpoint = true, McpGatewayOptions? options = null) =>
+        new(_ => ValueTask.FromResult(endpoint ? _base : null), server, options ?? _fast, new Dictionary<string, string>(StringComparer.Ordinal) { ["X-Sindri-Repo"] = "alpha" }, TextWriter.Null);
 
-    private static async Task<(string Output, int Code)> RunOnce(FakeSindri server, string first, string? second = null, bool endpoint = true)
+    private static async Task<(string Output, int Code)> RunOnce(FakeSindri server, string first, string? second = null, bool endpoint = true, McpGatewayOptions? options = null)
     {
         var output = new StringWriter();
         var input = new StringReader(second is null ? first + "\n" : first + "\n" + second + "\n");
-        using var bridge = Bridge(server, endpoint);
+        using var bridge = Bridge(server, endpoint, options);
         var code = await bridge.Run(input, output, Token);
         return (output.ToString(), code);
     }
 
     private static async Task Eventually(Func<bool> done)
     {
-        for (var i = 0; i < 200 && !done(); i++)
+        for (var i = 0; i < 500 && !done(); i++)
         {
             await Task.Delay(20, Token);
         }
 
-        Assert.True(done(), "the bridge did not reach the expected output in 4 s");
+        Assert.True(done(), "the bridge did not reach the expected output in 10 s");
     }
 
     // The bridge writes from its own threads while a test reads, which a StringWriter can't take. TextWriter's other writes all end in these two.

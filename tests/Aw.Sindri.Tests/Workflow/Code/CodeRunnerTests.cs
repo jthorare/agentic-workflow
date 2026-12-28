@@ -37,6 +37,17 @@ public sealed class CodeRunnerTests : IDisposable
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task A_missing_bubblewrap_fails_the_node_with_the_package_to_install()
+    {
+        var runner = new CodeRunnerProcess([Path.Combine(_directory.FullName, "bwrap")]);   // the sandboxed command starts with bwrap
+
+        var result = await runner.Run(Path.Combine(_directory.FullName, "code.dll"), "null", new CodeLimits(TimeSpan.FromSeconds(5), MemoryMb: 256), TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-CODE-005", result.Error.Code);
+        Assert.Equal("bubblewrap is not installed, and a Code step needs it. Install it (`sudo apt install bubblewrap`), then run the step again.", result.Error.Message);
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task A_result_between_64_KiB_and_1_MiB_comes_back_whole()
     {
         var ct = TestContext.Current.CancellationToken;

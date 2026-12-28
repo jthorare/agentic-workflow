@@ -330,19 +330,37 @@ public sealed class LinearProjectWritesTests
         Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
     }
 
+    // why: an opened text is Linear's own, read live (#5489), so one that differs from Linear's only by what Sindri's ingest clean drops is still somebody's change
     [Theory]
-    [InlineData("""{"description":"Read the plan first."}""")]
-    [InlineData("""{"name":"Sync worker","description":"Read the plan first."}""")]
-    public async Task An_opened_text_Sindri_cleaned_when_it_stored_it_is_no_conflict(string opened)
+    [InlineData("Read [the plan](https://docs.example/plan-v2) first.", "Read [the plan](https://docs.example/plan) first.")]   // a teammate changed only the link's address
+    [InlineData("Read [the plan](https://docs.example/plan) first.", "Read the plan first.")]   // a teammate put a link around the words
+    [InlineData("Read the plan first. <!-- ask Sam -->", "Read the plan first.")]   // a teammate left a hidden note
+    public async Task An_opened_description_that_differs_from_Linears_only_in_what_the_ingest_clean_drops_is_a_conflict(string live, string opened)
     {
-        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Sync  worker", Description = "Read [the plan](https://docs.example/plan) first." });
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Description = live });
         using var entered = Owner();
 
-        var result = await Change("""{"description":"Done."}""", opened);
+        var result = await Change("""{"description":"Done."}""", JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["description"] = opened }));
 
-        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
-        Assert.Null(result.Value.Conflict);
-        Assert.Equal("Done.", Assert.Single(_writes.Calls, static c => c.Method == "ChangeProject").Change!.Description.Value);
+        var differing = Assert.Single(result.Value.Conflict!.Fields);
+        Assert.Equal(("description", opened, live), (differing.Field, differing.Opened.GetString(), differing.Linear.GetString()));
+        Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
+    }
+
+    [Theory]
+    [InlineData("startDate", "2026-01-04", "2026-01-05")]
+    [InlineData("startDate", null, "2026-01-05")]
+    [InlineData("targetDate", "2026-02-26", "2026-02-27")]
+    public async Task An_opened_date_that_is_not_Linears_is_a_conflict(string field, string? opened, string linear)
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live());
+        using var entered = Owner();
+
+        var result = await Change("{\"" + field + "\":\"2026-04-01\"}", "{\"" + field + "\":" + (opened is null ? "null" : "\"" + opened + "\"") + "}");
+
+        var differing = Assert.Single(result.Value.Conflict!.Fields);
+        Assert.Equal((field, opened, linear), (differing.Field, differing.Opened.GetString(), differing.Linear.GetString()));
+        Assert.DoesNotContain(_writes.Calls, static c => c.Method == "ChangeProject");
     }
 
     [Fact]

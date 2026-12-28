@@ -188,4 +188,43 @@ public sealed class SqliteProposalStoreTests : IDisposable
         _ = command.Parameters.AddWithValue("$id", first.Id.Value);
         Assert.Equal("""["one","two","three"]""", (string?)await command.ExecuteScalarAsync(Token));
     }
+
+    [Theory]
+    [InlineData("draft_branch")]
+    [InlineData("draft_commit")]
+    public async Task A_row_with_half_a_draft_pointer_is_an_error_and_not_a_proposal_without_a_draft(string dropped)
+    {
+        var draft = new ProposalDraft("wf/steering-miner/run_1/work", "0123456789abcdef0123456789abcdef01234567");
+        var saved = (await _store.Save(ProposalSeeds.Saving("Run the tests before saying done") with { Draft = draft }, Token)).Value;
+        await Sql($"UPDATE proposal SET {dropped} = NULL WHERE id = '{saved.Id.Value}'");
+
+        var found = await _store.Find(saved.Id, Token);
+
+        Assert.True(found.IsError);
+        Assert.Equal(SindriErrors.LedgerUnavailable.Code, found.Error.Code);
+        Assert.Contains("draft", found.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_rejection_outlives_an_earlier_merge_of_the_same_target_and_title()
+    {
+        var merged = (await _store.Save(ProposalSeeds.Saving("Run the tests before saying done"), Token)).Value;
+        await Sql($"UPDATE proposal SET state = 'merged' WHERE id = '{merged.Id.Value}'");
+        var again = (await _store.Save(ProposalSeeds.Saving("Run the tests before saying done"), Token)).Value;
+        _ = (await _store.Reject(again.Id, Token)).Value;
+
+        var third = (await _store.Save(ProposalSeeds.Saving("Run the tests before saying done"), Token)).Value;
+
+        Assert.Equal(ProposalSaveOutcome.Saved, again.Outcome);
+        Assert.Equal((again.Id, ProposalSaveOutcome.PreviouslyRejected), (third.Id, third.Outcome));
+    }
+
+    private async Task Sql(string statement)
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_home.Path, "ledger.db")};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = statement;
+        _ = await command.ExecuteNonQueryAsync(Token);
+    }
 }

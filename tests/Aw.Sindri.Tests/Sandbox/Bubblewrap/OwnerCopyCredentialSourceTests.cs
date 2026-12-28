@@ -346,6 +346,20 @@ public sealed class OwnerCopyCredentialSourceTests
     }
 
     [Fact]
+    public async Task A_personal_hook_is_guarded_in_the_copy_only()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        const string Owner = """{ "hooks": { "PostToolUse": [ { "hooks": [ { "type": "command", "command": "clove hook attention" } ] } ] } }""";
+        await File.WriteAllTextAsync(home.Root + "/.claude/settings.json", Owner, TestContext.Current.CancellationToken);
+
+        var prepared = (await home.Source().Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value;
+
+        var copy = await File.ReadAllTextAsync(prepared.Handle.Value + "/settings.json", TestContext.Current.CancellationToken);
+        Assert.Contains("command -v clove", copy, StringComparison.Ordinal);
+        Assert.Equal(Owner, await File.ReadAllTextAsync(home.Root + "/.claude/settings.json", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task An_owner_home_without_settings_stays_without_them()
     {
         using var home = new FakeOwnerHome(LoginState.Ready);

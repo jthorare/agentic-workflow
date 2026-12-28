@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Templates;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -59,7 +60,7 @@ internal static partial class WorkflowTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+        Description = $"Make a workflow, off, at revision 1, from a spec object or a starter template ({string.Join(", ", GraphTemplates.All.Select(static t => t.Name))}). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", "The new workflow's slug: lowercase letters, digits and '-'"),
@@ -72,7 +73,7 @@ internal static partial class WorkflowTools
     private static Tool ApplyOpsTool { get; } = new()
     {
         Name = ApplyOps,
-        Description = "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result). All ops apply or none do; the result is the next revision. "
+        Description = "Edit a workflow with small ops against the revision you read: add_node, set_config (a path set), remove_node, connect, disconnect, rename, set_meta (name, description, concurrency, maxRuns, result), set_effect (node, effect; effect is required, and null leaves the step to its block). add_node takes effect too; a node removed with an effect and added again in the same batch must say it, and so must replace_node. All ops apply or none do; the result is the next revision. "
             + "A stale baseRevision is a conflict that names the current revision.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
@@ -141,7 +142,7 @@ internal static partial class WorkflowTools
     {
         Name = Run,
         Description = "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, "
-            + "the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+            + "the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions. To be told when the run asks something or ends, call workflow_wait with the run id it answers instead of reading workflow_run_get in a loop.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", SlugText),
@@ -160,7 +161,7 @@ internal static partial class WorkflowTools
             ["run"] = ContextTools.Property("string", "The ended run to start from, '<slug>@<revision>:<occurrence>'"),
             ["from"] = ContextTools.Property("string", "The node id of the step to run first again"),
             ["input"] = ContextTools.Property("object", "A JSON object that replaces the step's stored input (the engine does not read it yet)"),
-            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
+            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted, lost or idle agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
         }, required: ["run", "from"]),
         Annotations = Write(),
     };
@@ -215,14 +216,14 @@ internal static partial class WorkflowTools
     {
         Name = Test,
         Description = "Start a test run of a workflow's newest saved revision (revision names another) after it passes the activation checks. The workflow may be off. Nothing real is sent or written: notifications, items, writes and agents are recorded as 'would have' rows. "
-            + "It answers the run at once (mode 'test'); read it with workflow_run_get. A session may not turn on withModel or withAgents (they spend the owner's usage; SND-AUTH-002). Picking a real event and pinning outputs are not built yet.",
+            + "It answers the run at once (mode 'test'); read it with workflow_run_get. withModel and withAgents spend the owner's usage. Picking a real event and pinning outputs are not built yet.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", SlugText),
             ["revision"] = ContextTools.Property("integer", "A saved revision to test; the newest when left out", minimum: 1),
             ["trigger"] = ContextTools.Property("object", "The trigger payload the test hands the workflow, a JSON object; empty when left out"),
-            ["withModel"] = ContextTools.Property("boolean", "True to let 'prompt' steps call the model for real (owner only)"),
-            ["withAgents"] = ContextTools.Property("boolean", "True to let 'run_agent' steps start a real agent in the sandbox (owner only)"),
+            ["withModel"] = ContextTools.Property("boolean", "True to let 'prompt' steps call the model for real (spends the owner's usage)"),
+            ["withAgents"] = ContextTools.Property("boolean", "True to let 'run_agent' steps start a real agent in the sandbox (spends the owner's usage)"),
         }, required: ["slug"]),
         Annotations = Write(),
     };

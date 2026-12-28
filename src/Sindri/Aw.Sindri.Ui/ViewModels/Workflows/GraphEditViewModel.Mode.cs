@@ -9,5 +9,6 @@ internal sealed partial class GraphEditViewModel
         Add,
         Connect,
         Remove,
+        Exit,
     }
 }

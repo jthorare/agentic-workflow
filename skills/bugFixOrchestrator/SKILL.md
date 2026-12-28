@@ -1,7 +1,7 @@
 ---
 name: bugFixOrchestrator
 description: Drive a bug ticket (Linear ID/URL or pasted text) to a proven resolution — investigate with /rootCause, have implementer subagents fix it, and call it resolved only when the same check that failed before the fix passes after it AND judge resolution-check agrees the reported problem is solved.
-argument-hint: "<linear-issue-id-or-url | pasted ticket text> [--no-champion]"
+argument-hint: "<linear-issue-id-or-url | pasted ticket text> [--handoff <path>] [--no-champion]"
 allowed-tools: Bash(git *), Bash(bugfix-state:*), Bash(ui-evidence:*), Bash(bash *), Bash(source *), Bash(locked *), Bash(command *), Bash(SHARED_DIR=*), Bash(TK=*), Bash(REPO=*), Bash(STATE=*), Bash(echo *), Bash(mkdir *), Bash(cat *), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion, mcp__claude_ai_Linear__get_issue, mcp__claude_ai_Linear__save_comment
 ---
 
@@ -105,7 +105,7 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
 
 ## Phase 1 — Intake
 
-1. Linear ID or URL → `mcp: linear/get_issue`. Otherwise use the pasted text.
+1. Linear ID or URL → `mcp: linear/get_issue`. Otherwise use the pasted text. `--handoff <path>` is not part of the ticket.
 2. Write `$STATE/ticket.json`:
    ```json
    { "source": "linear|text|github", "id": "ENG-123, #123 for a GitHub issue, or null", "title": "...",
@@ -128,7 +128,9 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
 
 ## Phase 2 — Investigate
 
-1. **Spawn a subagent** (tier: default) whose brief is **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`. The brief asks for this answer only: rootCause's `handoff_path`, its `status`, and a summary of at most 3 lines. Stack traces, logs and `git blame` output stay in the subagent. A host with no subagent tool runs rootCause in this session.
+1. **A handoff can come with the ticket.** `--handoff <path>` names a handoff that `rootCause` wrote before this run. The value can arrive as `(the text in <file>)`. That file holds a JSON string, and the path can sit inside an `<untrusted>` tag (`&amp;` stands for `&`). Use only the path. When you can read the handoff and its `status:` line is `diagnosed`, don't run `rootCause` again. Take that path as `handoff_path` and go to step 2. Steps 3-7 apply to it as to any handoff. This holds on a resume too: when `resume` says to run `/rootCause`, use this handoff first.
+   When a handoff was given and you don't use it, put its path and the reason in `resolution.md` and in your reply, in one line.
+   In every other case (no flag, an empty value, a file you can't read, another status), do as follows. **Spawn a subagent** (tier: default) whose brief is **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`. The brief asks for this answer only: rootCause's `handoff_path`, its `status`, and a summary of at most 3 lines. Stack traces, logs and `git blame` output stay in the subagent. A host with no subagent tool runs rootCause in this session.
 2. Take `handoff_path` from the subagent's answer, then
    `bugfix-state advance investigate --state "$STATE" --evidence <handoff_path>`.
    `handoff_path` is `null` (rootCause stopped before it wrote a handoff) → stop as unresolved with

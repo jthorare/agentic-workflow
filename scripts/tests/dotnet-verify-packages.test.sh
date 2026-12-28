@@ -43,12 +43,12 @@ touch "$FAKE_PKGS/demo.pkg/1.2.3/demo.pkg.1.2.3.nupkg"
 LOCK='{"version":2,"dependencies":{"net10.0":{"Demo.Pkg":{"type":"Direct","requested":"[1.2.3, 1.2.3]","resolved":"1.2.3","contentHash":"x"}}}}'
 
 new_repo() {
-  REPO="$WORK/repo-$RANDOM"; mkdir -p "$REPO"
+  REPO="$(mktemp -d "$WORK/repo-XXXXXX")"
   git -C "$REPO" init -q
   git -C "$REPO" config user.email t@example.com; git -C "$REPO" config user.name t
   echo '<Solution />' > "$REPO/AgenticWorkflow.slnx"
   echo '<configuration />' > "$REPO/nuget.config"
-  export FAKE_LOG="$WORK/fake-$RANDOM.log"; : > "$FAKE_LOG"
+  FAKE_LOG="$(mktemp "$WORK/fake-log-XXXXXX")"; export FAKE_LOG
   unset FAKE_RESTORE_EDIT FAKE_VERIFY_EXIT FAKE_VERIFY_OUT FAKE_RESTORE_EXIT FAKE_RESTORE_FAIL_ONCE
 }
 add_project() { # name, with-lock(yes|no), dir (default src), in-solution(yes|no, default yes)
@@ -178,7 +178,7 @@ check "restore failure: tried twice" "$(grep -c '^restore' "$FAKE_LOG")" "2"
 
 # --- an advisory-feed outage (NU1900) on the first restore is retried once and then passes ---
 new_repo; add_project Demo.Core yes
-export FAKE_RESTORE_FAIL_ONCE="$WORK/failed-once-$RANDOM"
+export FAKE_RESTORE_FAIL_ONCE="$WORK/failed-once"
 run
 check "NU1900 then success: exit 0" "$CODE" "0"
 check "NU1900 then success: restore ran twice" "$(grep -c '^restore' "$FAKE_LOG")" "2"

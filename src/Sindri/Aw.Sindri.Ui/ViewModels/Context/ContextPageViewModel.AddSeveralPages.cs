@@ -18,7 +18,7 @@ internal sealed partial class ContextPageViewModel
     /// <param name="noConcept">True when it was opened from the pages in no concept, false from a concept's Why drill.</param>
     internal void OpenAddSeveralPages(bool noConcept)
     {
-        if (Ports.Pages is not { } writes)
+        if (Ports.Pages is not { } writes || KeepsTypedSheet())
         {
             return;
         }
@@ -32,7 +32,7 @@ internal sealed partial class ContextPageViewModel
     internal void OpenAcceptAllSuggested(string? concept, IReadOnlyList<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        if (Ports.Pages is not { } writes)
+        if (Ports.Pages is not { } writes || KeepsTypedSheet())
         {
             return;
         }
@@ -47,7 +47,7 @@ internal sealed partial class ContextPageViewModel
     internal void OpenAcceptAllNoConcept(IReadOnlyList<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        if (Ports.Pages is not { } writes)
+        if (Ports.Pages is not { } writes || KeepsTypedSheet())
         {
             return;
         }

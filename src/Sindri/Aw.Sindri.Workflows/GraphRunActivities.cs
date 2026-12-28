@@ -18,7 +18,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="workflows">Where the revisions live.</param>
 /// <param name="queue">Starts the next queued run when one ends.</param>
 /// <param name="mirror">Appends the events to the ledger.</param>
-/// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567); null does nothing.</param>
+/// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567), and links a run that starts on the card it names (issue 6294); null does nothing.</param>
 /// <param name="budget">Resolves the token budget a run walks with and keeps it; null takes the spec's alone.</param>
 /// <param name="receipts">Says a command of a failed node was interrupted; null adds nothing.</param>
 internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, ICommandReceipts? receipts = null)
@@ -99,6 +99,10 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         }
 
         await mirror.AppendStarted(row, cancel).ConfigureAwait(false);
+        if (aftermath is not null)
+        {
+            await aftermath.AfterStart(row, cancel).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Writes one node run row and mirrors it as started, finished or failed ('skipped' and 'cancelled' are finished rows with that status).</summary>

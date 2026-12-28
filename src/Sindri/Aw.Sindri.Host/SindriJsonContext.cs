@@ -111,6 +111,7 @@ using Aw.Sindri.Features.RemoveSessionWorktree;
 using Aw.Sindri.Features.RenameConnection;
 using Aw.Sindri.Features.ResumeJob;
 using Aw.Sindri.Features.ResumeService;
+using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunService;
 using Aw.Sindri.Features.Scrub;
@@ -241,6 +242,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(LaunchShowReport)), JsonSerializable(typeof(LaunchProbed)), JsonSerializable(typeof(SessionEnded)), JsonSerializable(typeof(SessionUsage)), JsonSerializable(typeof(LaunchSessionReported))]
 [JsonSerializable(typeof(Core.Sandbox.Denials.DenialFile)), JsonSerializable(typeof(SandboxDenied)), JsonSerializable(typeof(SandboxLimitHit)), JsonSerializable(typeof(SandboxLearnEnded)), JsonSerializable(typeof(SandboxEntryAllowed)), JsonSerializable(typeof(ReviewLoginSet)), JsonSerializable(typeof(SandboxSummary)), JsonSerializable(typeof(StepPolicy)), JsonSerializable(typeof(ModelLoginSource)), JsonSerializable(typeof(PreparedLogin)), JsonSerializable(typeof(LoginStatus))]   // Sandbox SB-0
 [JsonSerializable(typeof(LaunchViewerAttached)), JsonSerializable(typeof(LaunchTakeoverOpened))]   // issue 1004
+[JsonSerializable(typeof(LaunchReturned)), JsonSerializable(typeof(LaunchRevived)), JsonSerializable(typeof(ReviveSessionRequest))]   // issue 6385
 [JsonSerializable(typeof(GetLaunchTargetsRequest)), JsonSerializable(typeof(LaunchTargets)), JsonSerializable(typeof(ProbeLaunchTargetsRequest)), JsonSerializable(typeof(ProbeLaunchTargetsResult))]   // API P10a (U11): the launch targets and their probe job
 [JsonSerializable(typeof(WorkflowChangedPayload)), JsonSerializable(typeof(Core.Outcomes.OutcomeMetric)), JsonSerializable(typeof(Core.Outcomes.OutcomeObservation)), JsonSerializable(typeof(Core.Outcomes.OutcomeResult))]   // #2258 PR 8: the five workflow lifecycle events; #5262: the outcome cohort contract
 [JsonSerializable(typeof(WorkflowRunRow)), JsonSerializable(typeof(WorkflowRunStartedPayload)), JsonSerializable(typeof(WorkflowRunFinishedPayload)), JsonSerializable(typeof(WorkflowRunCancelledPayload)), JsonSerializable(typeof(WorkflowNodeStartedPayload)), JsonSerializable(typeof(WorkflowNodeAgentChangedPayload)), JsonSerializable(typeof(WorkflowNodeFinishedPayload)), JsonSerializable(typeof(WorkflowNodeFailedPayload)), JsonSerializable(typeof(WorkflowNodeTakenOverPayload)), JsonSerializable(typeof(WorkflowNodeHandedBackPayload))]   // issue 2258 PR 6: the graph runs view and its six events

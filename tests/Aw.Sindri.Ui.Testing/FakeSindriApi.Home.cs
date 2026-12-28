@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Home;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -32,5 +33,32 @@ internal sealed partial class FakeSindriApi
 
         var answer = after is null ? HomeFirstPage : HomePagesAfter.GetValueOrDefault(after, RouteAnswer.Api("home", "empty"));
         return View<HomeView>(api, SindriApiClient.HomePath, answer, sequence: null, gate: null, cancellationToken);
+    }
+
+    private readonly List<(string Id, DecisionActBody Body)> _decisionActs = [];
+
+    public RouteAnswer HomeRowAnswer { get; set; } = RouteAnswer.Api("home-rows-id", "decision");
+
+    /// <summary>One row's own answer; a row with none answers <see cref="HomeRowAnswer"/>.</summary>
+    public Dictionary<string, RouteAnswer> HomeRowAnswers { get; } = new(StringComparer.Ordinal);
+
+    public RouteAnswer DecisionActAnswer { get; set; } = RouteAnswer.Api("home-rows-id-act", "clarified");
+
+    /// <summary>Holds an act until it is completed.</summary>
+    public TaskCompletionSource? DecisionActGate { get; set; }
+
+    public IReadOnlyList<(string Id, DecisionActBody Body)> DecisionActs { get { lock (_gate) { return [.. _decisionActs]; } } }
+
+    public Task<Result<HomeRowOne>> HomeRow(Uri api, string id, CancellationToken cancellationToken) =>
+        View<HomeRowOne>(api, SindriApiClient.HomePath + "/rows/" + Uri.EscapeDataString(id), HomeRowAnswers.GetValueOrDefault(id, HomeRowAnswer), sequence: null, gate: null, cancellationToken);
+
+    public Task<Result<DecisionActedView>> ActOnDecision(Uri api, string id, DecisionActBody body, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _decisionActs.Add((id, body));
+        }
+
+        return View<DecisionActedView>(api, SindriApiClient.HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", DecisionActAnswer, sequence: null, gate: DecisionActGate, cancellationToken);
     }
 }

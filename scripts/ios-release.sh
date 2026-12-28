@@ -323,9 +323,12 @@ masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exp
   -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
 rc=$?
 if [ "$rc" != 0 ]; then
-  # xcodebuild itself said no, so nothing is up and the next run tries again. Stopped by the time limit or a signal: unknown.
   # A log that says "Upload succeeded" is up, whatever failed after it.
-  [ "$rc" = 124 ] || [ "$rc" -ge 128 ] || grep "Upload succeeded" "$logs/upload.log" >/dev/null || rm -f "$STATE/uploading-sha"
+  if grep "Upload succeeded" "$logs/upload.log" >/dev/null; then
+    failed "the app is uploaded, but Xcode failed after it ($logs/upload.log): look in App Store Connect before you use --force"
+  fi
+  # xcodebuild itself said no, so nothing is up and the next run tries again. Stopped by the time limit or a signal: unknown.
+  [ "$rc" = 124 ] || [ "$rc" -ge 128 ] || rm -f "$STATE/uploading-sha"
   failed "the upload failed ($logs/upload.log): $(grep -m 1 -i 'error' "$logs/upload.log")"
 fi
 grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ended well but its log has no \"Upload succeeded\" ($logs/upload.log)"

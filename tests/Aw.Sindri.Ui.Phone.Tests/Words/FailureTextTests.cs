@@ -91,6 +91,33 @@ public sealed class FailureTextTests
         Assert.DoesNotContain("odd answer", Card(LinkFailure.WrongPassword, "odd answer").Lines, StringComparer.Ordinal);
     }
 
+    // why: such a line may be the ssh library's sentence
+    [Theory]
+    [InlineData("No route to STUDIO-MAC.local")]
+    [InlineData("Connection to 192.168.1.20:22 failed")]
+    [InlineData("connect to address fe80::1c2b:3aff:fe4d:5e6f: refused")]
+    [InlineData("could not connect to [::1]:7411")]
+    [InlineData("box-2:22 closed the connection")]
+    [InlineData("nothing answered on port 22")]
+    public void A_line_that_names_an_address_is_not_shown(string line)
+    {
+        Assert.Equal("It met an error that this phone can't explain. Run 'sindri doctor' on the computer.", Assert.Single(Card(LinkFailure.Other, line).Lines));
+        Assert.Equal("It didn't say that the key is gone. Try again.", KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, line)));
+    }
+
+    // why: LinkDialer's own lines say what to do; a time of day is no port
+    [Theory]
+    [InlineData("the ssh library gave no session and no reason")]
+    [InlineData("the computer showed no host key")]
+    [InlineData("the link ended up without a forward or a credential")]
+    [InlineData("pairing gave no credential")]
+    [InlineData("the computer's Sindri gave an answer this app doesn't take")]
+    [InlineData("the computer named no install id or no usable remote port (update Sindri on the computer)")]
+    [InlineData("no answer in 20 seconds, at 12:30 or at 12:30:45")]
+    [InlineData("the command gave exit code:1")]
+    [InlineData("the computer said std::bad_alloc")]
+    public void The_link_s_own_line_is_shown_as_it_is(string line) => Assert.Equal(line, Assert.Single(Card(LinkFailure.Other, line).Lines));
+
     [Fact]
     public void A_stop_without_a_reason_claims_nothing_about_the_computer()
     {
@@ -107,6 +134,15 @@ public sealed class FailureTextTests
     [MemberData(nameof(Every))]
     public void No_failure_claims_that_nothing_was_sent(LinkFailure failure) =>
         Assert.DoesNotContain(Card(failure).Lines, static l => l.Contains("nothing was sent", StringComparison.OrdinalIgnoreCase));
+
+    // why: a short name is also a piece of ordinary words
+    [Theory]
+    [InlineData("pairing gave no credential", false)]
+    [InlineData("the air-gapped step failed", false)]
+    [InlineData("no route to AIR", true)]
+    [InlineData("air: connection closed", true)]
+    public void A_short_host_counts_only_as_a_whole_word(string line, bool names) =>
+        Assert.Equal(names, FailureText.NamesAddress(line, "air"));
 
     private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, asksForLocalNetwork: false);
 }

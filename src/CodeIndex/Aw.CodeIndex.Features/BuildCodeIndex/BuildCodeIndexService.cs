@@ -109,7 +109,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return wrote.Error;
         }
 
-        var edges = await WriteEdges(build, request, ProjectManifests.Directories(context.Inventory.Files.Select(f => f.Path)), cancellationToken).ConfigureAwait(false);
+        var edges = await Edges(context, plan, cancellationToken).ConfigureAwait(false);
         if (edges.IsError)
         {
             return edges.Error;
@@ -166,8 +166,8 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             BuildOutcome.Published,
             published.Value.Meta.Counts,
             [.. published.Value.Layers.Select(l => new LayerStatus(l.Layer, l.State, l.Code, l.Detail))],
-            shares.UnresolvedShare,
-            shares.AmbiguousShare,
+            shares.Unresolved,
+            shares.Ambiguous,
             embedded.Embedded,
             embedded.Embeddable,
             context.Build.Incremental,

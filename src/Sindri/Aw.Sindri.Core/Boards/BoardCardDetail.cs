@@ -16,9 +16,10 @@ public sealed record BoardCardDetail(BoardCardRow Card, IReadOnlyList<BoardCardL
         ArgumentNullException.ThrowIfNull(lines);
         BoardCardHistoryRow[] history = [.. lines.OrderBy(static l => l.Sequence)];
         var primary = card.PrimaryPr is null ? null : BoardCardTarget.OfPr(card.PrimaryPr);
+        // why: a line that holds names a target (IsHold)
         BoardCardLinkView[] links =
         [
-            .. history.Where(static l => l.IsHold()).GroupBy(static l => l.Target ?? string.Empty, StringComparer.Ordinal).Select(g => Link(g, primary)),
+            .. history.Where(static l => l.IsHold() && BoardCardTarget.Kind(l.Target!) != BoardCardTarget.SourceWord).GroupBy(static l => l.Target ?? string.Empty, StringComparer.Ordinal).Select(g => Link(g, primary)),
         ];
         return new BoardCardDetail(card, links, history);
     }

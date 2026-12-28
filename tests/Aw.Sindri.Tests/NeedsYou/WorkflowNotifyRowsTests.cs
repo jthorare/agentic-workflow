@@ -47,6 +47,20 @@ public sealed class WorkflowNotifyRowsTests
     }
 
     [Fact]
+    public async Task Every_item_of_a_loop_has_its_own_row_and_clearing_takes_them_all()
+    {
+        var first = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, _notify, "Drifted", Body: null, "service:workflow") { Item = 1 });
+        var second = Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, _notify, "Drifted", Body: null, "service:workflow") { Item = 2 });
+        await _v.Apply([first, second]);
+        var shown = await Rows();
+
+        await _v.Apply([Cleared(_run, second.Sequence)]);
+
+        Assert.Equal(["workflow-notify:nightly@3:12:notify:1", "workflow-notify:nightly@3:12:notify:2"], shown.Select(static r => r.Row.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Empty(await Rows());
+    }
+
+    [Fact]
     public async Task A_note_without_a_body_is_a_row_with_the_title_only()
     {
         await _v.Apply([Notify(_run, "Done", body: null)]);

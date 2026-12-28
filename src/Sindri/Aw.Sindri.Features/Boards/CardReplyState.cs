@@ -26,7 +26,27 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
     /// <summary>The whole last message of the agent the reply goes to, or null. Untrusted text.</summary>
     public string? LastMessage { get; init; }
 
+    /// <summary>The agent the next reply goes to, as the card's session link names it, and its run when it is a step's; null when no terminal takes the reply (issue 6393).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Agent { get; init; }
+
+    /// <summary>The run that asks, when the route is 'question'.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Run { get; init; }
+
+    /// <summary>The step of that run that asks.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Node { get; init; }
+
     /// <summary>True for a question an agent session asked, so its terminal answers it.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool InTerminal { get; init; }
+
+    /// <summary>True when nothing runs and a reply can still be sent to wait for the card's agent, with <see cref="Target"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CanWait { get; init; }
+
+    /// <summary>The messages that wait for the card's agent, oldest first; absent when none does.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CardReplyWaiting>? Waiting { get; init; }
 }

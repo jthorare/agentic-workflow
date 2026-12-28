@@ -14,15 +14,36 @@ internal sealed class NodeGroupViewModel : ObservableObject
         Node = node;
         var items = runs.Count(static r => r.ItemIndex > 0);
         IsForEach = items > 0;
+        _items = items;
         HeaderText = IsForEach ? Labels.WfNodeItems(node, items) : node;
+        IsSkipped = runs.All(static r => string.Equals(r.Status, "skipped", StringComparison.Ordinal));
         Runs = [.. runs.OrderBy(r => r.ItemIndex).Select(r => new NodeRunViewModel(r, items, control, edit, nodeType, rerun, answer))];
+    }
+
+    private readonly int _items;
+
+    /// <summary>Heads the card, and names its rows, with the title the graph shows. Called before the card is drawn.</summary>
+    /// <param name="title">The title.</param>
+    /// <returns>This card.</returns>
+    internal NodeGroupViewModel Titled(string title)
+    {
+        HeaderText = IsForEach ? Labels.WfNodeItems(title, _items) : title;
+        foreach (var run in Runs)
+        {
+            run.NamedBy(title);
+        }
+
+        return this;
     }
 
     /// <summary>The node's id.</summary>
     public string Node { get; }
 
-    /// <summary>The node's id, or "agent · 3 items" for a for_each node.</summary>
-    public string HeaderText { get; }
+    /// <summary>True when no execution of the node ran.</summary>
+    public bool IsSkipped { get; }
+
+    /// <summary>The title the graph shows for the node, or "Check the repos · 3 items" for a for_each node.</summary>
+    public string HeaderText { get; private set; }
 
     /// <summary>True when the node ran per item (a for_each body step or a collect).</summary>
     public bool IsForEach { get; }

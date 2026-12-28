@@ -174,7 +174,7 @@ public sealed class GraphWorkflowCallerTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_wait_on_a_run_that_never_ends_gives_up_at_the_timeout_with_a_reason()
+    public async Task A_wait_on_a_run_that_does_not_end_answers_that_it_still_runs_once_the_time_is_over()
     {
         var w = await Build();
         await Define(w, "triage", concurrency: "unlimited");
@@ -187,9 +187,59 @@ public sealed class GraphWorkflowCallerTests
             await Task.Delay(10, Token);
         }
 
-        var end = await waiting;
-        Assert.Equal(SindriErrors.GraphBlockFailed.Code, end.Error.Code);
-        Assert.Contains("did not end", end.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("running", (await waiting).Value.Status);
+    }
+
+    // the computer slept through the whole wait, and the called run ended meanwhile: the run is read once more before the time counts
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_that_ended_while_the_computer_slept_is_the_answer_though_the_time_is_over()
+    {
+        var w = await Build();
+        await Define(w, "triage", concurrency: "unlimited");
+        var run = (await w.Caller.Start(Call(), Token)).Value.Run;
+        var waiting = w.Caller.Wait(run, TimeSpan.FromSeconds(30), Token).AsTask();
+        await Task.Delay(100, Token);
+
+        _ = await w.Runs.SetStatus(run, WorkflowRunStatus.Succeeded, """{"answer":42}""", error: null, Token);
+        w.Clock.Advance(TimeSpan.FromHours(2));
+
+        Assert.Equal("succeeded", (await waiting).Value.Status);
+    }
+
+    // a pass that was cut runs the block again, maybe after the called workflow got a new active revision
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_same_call_after_a_new_revision_of_the_callee_is_still_the_one_run()
+    {
+        var w = await Build();
+        await Define(w, "triage", concurrency: "unlimited");
+        var first = (await w.Caller.Start(Call(), Token)).Value;
+        var record = (await w.Workflows.List(includeArchived: false, Token)).Value.Single();
+        var spec = (await w.Workflows.GetRevision(record.Id, 1, Token)).Value.Spec;
+        var next = (await w.Workflows.Save(record.Id, 1, spec, "owner", Token)).Value;
+        _ = (await w.Workflows.Activate(record.Id, next.Revision, Token)).Value;
+
+        var again = await w.Caller.Start(Call(), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.ToString() : null);
+        Assert.Equal(first.Run, again.Value.Run);
+        _ = Assert.Single(w.Launcher.Launched);
+    }
+
+    // the computer sleeps in the middle of a long wait: the step is not failed by it, the workflow goes on waiting (issue 6979)
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_computer_that_sleeps_two_hours_inside_a_long_wait_does_not_fail_the_step()
+    {
+        var w = await Build();
+        await Define(w, "triage", concurrency: "unlimited");
+        var config = new JsonObject { ["workflow"] = "triage", ["wait"] = true, ["waitSeconds"] = 43200 };
+        var context = new BlockContext(_caller, NodeId.From("call"), config, (JsonObject)config.DeepClone(), static _ => null);
+        var step = new RunWorkflowBlock(w.Caller).Execute(context, Token).AsTask();
+        await Task.Delay(200, Token);
+
+        w.Clock.Advance(TimeSpan.FromHours(2));
+        var result = await step;
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
     }
 
     [Fact, Trait("Lane", "unit")]

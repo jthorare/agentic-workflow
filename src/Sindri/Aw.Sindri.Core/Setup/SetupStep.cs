@@ -17,7 +17,7 @@ public sealed record SetupStep(SetupStepId Id, string Title, SetupState State, s
     public IReadOnlyList<SetupItem> Items { get; init; } = [];
 
     /// <summary>
-    /// The exact command an agent runs for <see cref="Action"/>, from the catalog row's form (first-run spec §3.1); null for an owner-only action, a step that runs on its own and a step with no action.
+    /// The exact command an agent runs for <see cref="Action"/>, from the catalog row's form (first-run spec §3.1); null for an action with no command, a step that runs on its own and a step with no action.
     /// The app shows it only under Details.
     /// </summary>
     public string? Cli { get; init; }

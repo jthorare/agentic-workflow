@@ -17,6 +17,15 @@ public interface ILease
     /// <returns>The extended grant, or SND-LEASE-002 when it was lost.</returns>
     public ValueTask<Result<LeaseGrant>> Renew(LeaseGrant grant, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes the lease again after <paramref name="expired"/> ran out, with a new epoch, when nobody took it meanwhile: the row still names this
+    /// holder. It looks and takes in one step, so another host can't get in between.
+    /// </summary>
+    /// <param name="expired">The grant that ran out.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The grant with a higher epoch, or SND-LEASE-002 when another holder took the lease or it was released.</returns>
+    public ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken);
+
     /// <summary>Gives the lease up; the epoch stays, so the next holder gets epoch + 1.</summary>
     /// <param name="grant">The grant.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>

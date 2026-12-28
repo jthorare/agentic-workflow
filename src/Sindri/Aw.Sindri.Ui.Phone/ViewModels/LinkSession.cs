@@ -62,7 +62,10 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void Pick(Computer computer)
     {
+        LetGo(Current, computer);
+        LetGo(_up, computer);
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
+        _wanted = null;
         WasConnected = IsUp(StateOf(computer.Id));
     }
 
@@ -127,45 +130,28 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        foreach (var computer in (Computer?[])[Current, _up, .. _removals.Select(static r => r.Computer)])
+        _wanted = ToDial;   // read before the links close: one may have connected since the app left
+        foreach (var removal in _removals)
         {
-            if (computer is not null)
-            {
-                await Close(computer.Id).ConfigureAwait(true);
-            }
+            removal.Stopped = true;
         }
+
+        await _links.DisconnectAll().ConfigureAwait(true);
     }
 
-    /// <summary>The app left the screen: the connected computer doesn't count as live until <see cref="Resume"/> proved it again.</summary>
-    internal void Suspend()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.Suspend();
-        }
-    }
+    /// <summary>Finds a computer's link, for a test.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>The link, or null when it has none yet.</returns>
+    internal ComputerLink? LinkOf(ComputerId computer) => _links.Find(computer);
 
     /// <summary>Probes a computer's live link now.</summary>
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
 
-    /// <summary>The phone has another network: the connected computer's link is raced against a new one. Under the lock there is no link to tell.</summary>
-    internal void NetworkChanged()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.NetworkChanged();
-        }
-    }
-
-    /// <summary>The app is back: the connected computer is probed, or dialled again when the lock closed it. It never pairs and never asks for a password.</summary>
-    internal void Resume()
-    {
-        if (_up is { } computer)
-        {
-            _ = _links.Find(computer.Id)?.Resume();
-        }
-    }
+    /// <summary>The person tapped "Try again" while a link is being made again: its next try is made now.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>Ends when that try has.</returns>
+    internal Task DialNow(ComputerId computer) => _links.Find(computer)?.DialNow() ?? Task.CompletedTask;
 
     /// <summary>Closes a computer's link, whatever it does.</summary>
     /// <param name="computer">Which computer.</param>
@@ -175,6 +161,11 @@ internal sealed partial class LinkSession
         if (_up?.Id == computer)
         {
             _up = null;
+        }
+
+        if (_wanted?.Id == computer)
+        {
+            _wanted = null;
         }
 
         await Close(computer).ConfigureAwait(true);
@@ -222,6 +213,11 @@ internal sealed partial class LinkSession
         {
             // The person edited a computer whose old link still runs: close that one first.
             await Disconnect(computer.Id).ConfigureAwait(true);
+            if (_away)
+            {
+                return;   // the app left while the old link closed: nothing new is dialled
+            }
+
             link = _links.For(computer);
         }
 
@@ -282,18 +278,6 @@ internal sealed partial class LinkSession
         else if (phase is LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing or LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting)
         {
             ForgetPassword();
-        }
-    }
-
-    private void TakeOver(Computer computer)
-    {
-        WasConnected = true;
-        var before = _up;
-        _up = computer;
-        if (before is not null && before.Id != computer.Id)
-        {
-            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
-            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
         }
     }
 }

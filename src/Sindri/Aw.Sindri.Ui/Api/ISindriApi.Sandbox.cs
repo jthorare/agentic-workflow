@@ -25,7 +25,7 @@ internal partial interface ISindriApi
     /// <returns>One counter per launch, newest first, or the refusal.</returns>
     public Task<Result<DenialsView>> SandboxDenials(Uri api, string item, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/sandbox/allow: a draft profile edit that opens the profile approval. Human only; sent once, the app never retries on its own.</summary>
+    /// <summary>POST /sindri/sandbox/allow: a draft profile edit that opens the profile approval. A person or an agent session; sent once, the app never retries on its own.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="request">The launch, kind and target.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

@@ -24,6 +24,51 @@ public sealed class RunDetailViewModelTests
     }
 
     [Theory]
+    [InlineData("""{"tell":{},"build":{"pr":1}}""")]
+    [InlineData("""{"tell":null,"build":{"pr":1}}""")]
+    public async Task A_step_that_produced_nothing_is_not_listed_in_the_outputs(string outputs)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, "{\n  \"build\": {\n    \"pr\": 1\n  }\n}"), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("""{"tell":{}}""")]
+    [InlineData("""{"tell":null}""")]
+    [InlineData("""{"a":null,"b":{}}""")]
+    [InlineData("{}")]
+    public async Task A_run_whose_steps_produced_nothing_shows_no_outputs(string outputs)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((false, string.Empty), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("""{"a":"","b":[],"c":0,"d":false}""", "{\n  \"a\": \"\",\n  \"b\": [],\n  \"c\": 0,\n  \"d\": false\n}")]
+    [InlineData("""{"a":{"b":{}}}""", "{\n  \"a\": {\n    \"b\": {}\n  }\n}")]
+    [InlineData("""{"a":{"b":null}}""", "{\n  \"a\": {\n    \"b\": null\n  }\n}")]
+    public async Task Every_other_output_value_stays(string outputs, string expected)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, expected), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("[{}]", "[\n  {}\n]")]
+    [InlineData("[]", "[]")]
+    [InlineData("\"done\"", "done")]
+    [InlineData("0", "0")]
+    public async Task Outputs_that_are_not_an_object_stay_as_they_are(string outputs, string expected)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, expected), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
     [InlineData("manual", "Started by hand")]
     [InlineData("schedule", "Started on a schedule")]
     [InlineData("workflow_call", "Started by another workflow")]
@@ -112,7 +157,7 @@ public sealed class RunDetailViewModelTests
         var run = await OpenedWithItems(own: false, items: 3);
 
         var group = Group(run, "agent");
-        Assert.Equal((2, "agent · 3 items", true), (run.Groups.Count, group.HeaderText, group.IsForEach));
+        Assert.Equal((2, "Check the repos · 3 items", true), (run.Groups.Count, group.HeaderText, group.IsForEach));
         Assert.Equal(["Item 1 of 3", "Item 2 of 3", "Item 3 of 3"], group.Runs.Select(r => r.TitleText), StringComparer.Ordinal);
         _ = Assert.Single(Group(run, "start").Runs);
     }
@@ -125,7 +170,7 @@ public sealed class RunDetailViewModelTests
         var run = await OpenedWithItems(own: true, items: 3);
 
         var group = Group(run, "agent");
-        Assert.Equal(("agent · 3 items", true), (group.HeaderText, group.IsForEach));
+        Assert.Equal(("Check the repos · 3 items", true), (group.HeaderText, group.IsForEach));
         Assert.Equal(["Result", "Item 1 of 3", "Item 2 of 3", "Item 3 of 3"], group.Runs.Select(r => r.TitleText), StringComparer.Ordinal);
         Assert.Equal((true, "Result, succeeded"), (group.Runs[0].HasTitle, group.Runs[0].Name));
     }
@@ -145,7 +190,7 @@ public sealed class RunDetailViewModelTests
         var agent = Group(run, "agent").Runs[0];
         Assert.Equal(("✕ Failed", "boom", true), (agent.ChipGlyph + " " + agent.ChipWord, agent.ErrorText, agent.HasError));
         Assert.Equal(("✕ Failed", "node 'agent' failed", true), (run.ChipGlyph + " " + run.ChipWord, run.ErrorText, run.HasError));
-        Assert.Equal("agent, failed, boom", agent.Name);
+        Assert.Equal("Check the repos, failed, boom", agent.Name);
     }
 
     [Theory]
@@ -205,8 +250,8 @@ public sealed class RunDetailViewModelTests
 
         var group = Group(run, "agent");
         var row = Assert.Single(group.Runs);
-        Assert.Equal(("agent", string.Empty, false), (group.HeaderText, row.TitleText, row.HasTitle));
-        Assert.Equal("agent, succeeded", row.Name);   // the screen reader still hears which node
+        Assert.Equal(("Check the repos", string.Empty, false), (group.HeaderText, row.TitleText, row.HasTitle));
+        Assert.Equal("Check the repos, succeeded", row.Name);   // the screen reader still hears which node
     }
 
     [Fact]
@@ -289,4 +334,12 @@ public sealed class RunDetailViewModelTests
     private static JsonNode Node(JsonNode served, string node) => served["nodes"]!.AsArray().Single(n => n!["node"]!.GetValue<string>() == node)!;
 
     private static string[] Served(JsonNode served) => [.. served["nodes"]!.AsArray().Select(static n => n!["node"]!.GetValue<string>()).Distinct(StringComparer.Ordinal)];
+
+    private async Task<RunDetailViewModel> OpenedWithOutputs(string outputs)
+    {
+        var served = Golden("workflow-runs-run", "finished");
+        served["outputs"] = JsonNode.Parse(outputs);
+        _f.ServeRun(served);
+        return await _f.OpenedRun(Token);
+    }
 }

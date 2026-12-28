@@ -17,6 +17,7 @@ namespace Aw.Sindri.Features.GetWorkflow;
 /// <param name="SpecHash">The shown revision's hash.</param>
 /// <param name="Spec">The shown revision's graph, the stored document; GraphJson.Parse reads it back.</param>
 /// <param name="Positions">Where each node of the graph is drawn.</param>
+/// <param name="PayloadReads">The payload fields the shown revision reads, for a caller that starts it by hand.</param>
 /// <param name="Summaries">The line each node shows on the canvas, one per node, built from its config.</param>
 /// <param name="NextRunAt">When the active schedule next runs, the same value as the list row; null when it is off, archived, run by hand or by an event (issue 3756).</param>
 /// <param name="Tested">Set when the newest test of the shown revision passed: its run and how it ran; null when the revision was never tested or its newest test failed (a later failure clears it).</param>
@@ -34,6 +35,7 @@ internal sealed record GetWorkflowResponse(
     string SpecHash,
     JsonNode Spec,
     IReadOnlyList<NodePosition> Positions,
+    PayloadReads PayloadReads,
     IReadOnlyList<NodeSummary>? Summaries = null,
     DateTimeOffset? NextRunAt = null,
     TestedView? Tested = null);

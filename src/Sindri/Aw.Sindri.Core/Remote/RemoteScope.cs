@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Remote;
 
 /// <summary>
 /// What a paired device may do (boards PR 13, D10; issue 5561): two allow lists, so a command or a route added later is closed to a paired device until
-/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar and Linear edits, plus what the shell of
+/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar, Linear edits, starting an agent (issue 7039) and the chat with any agent session (issue 7040), plus what the shell of
 /// the app reads (ping, status, events, the catalog). Never on a list: pairing and revoking devices, turning remote access on or off, restart and stop, the
 /// profile, connections and their keys, setup, the ledger route, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
 /// </summary>
@@ -18,10 +18,16 @@ public static class RemoteScope
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
+        // a card's agent (issue 6030): wake it, and take a waiting message back
+        "WakeCardAgent", "CancelCardWake",
         // the Mate: a restart too (the phone asks "are you sure" first). Its terminal is a wall route
         "RestartMate",
+        // a one-off agent in a repo of the profile (issue 7039): it runs without permission prompts, and it costs usage
+        "StartSession",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
         "MessageMate",
+        // the owner's messages to any other agent (issue 7040): typed into its terminal, never into a question or a draft
+        "MessageSession",
         // Linear edits
         "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
@@ -32,13 +38,15 @@ public static class RemoteScope
         // the device's own session, and what the app's shell reads
         "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands",
         // boards
-        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}",
+        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}", "/sindri/boards/cards/{}/agent",
         // what needs you
         "/sindri/needs-you", "/sindri/decisions", "/sindri/home", "/sindri/home/done", "/sindri/home/rank/{}", "/sindri/home/rows/{}",
         // how much of each provider is left: percentages and times only
         "/sindri/usage-limits",
         // the wall: sessions and a session's terminal (a WebSocket; typing there is a shell on the host)
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
+        // the chat with any agent: what was said in its conversation (issue 7040)
+        "/sindri/sessions/{}/{}/messages",
         // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
         "/sindri/mate", "/sindri/mate/messages",
         // the open-PR radar

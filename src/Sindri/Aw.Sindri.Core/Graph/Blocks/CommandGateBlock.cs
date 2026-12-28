@@ -7,8 +7,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'command_gate' block: runs one command, with no shell, at most once. The workflow runs the block with a single activity attempt, so a worker crash never repeats a mutating command.
-/// 'risk' is a literal word: 'low' runs straight away, anything else is 'high' and needs a person's yes first. A high-risk command runs only when 'approvalNode' names an upstream 'ask_owner' node
-/// whose 'answeredBy' is the owner (<see cref="OwnerApproval"/>: at the keyboard, or on a paired device) and whose 'answer' is 'approveChoice' (default 'approve'); an agent session's answer never counts.
+/// 'risk' is a literal word: 'low' runs straight away, anything else is 'high' and needs a yes first. A high-risk command runs only when 'approvalNode' names an upstream 'ask_owner' node
+/// whose 'answeredBy' is a person (<see cref="OwnerApproval"/>: at the keyboard, or on a paired device) or an agent session, and whose 'answer' is 'approveChoice' (default 'approve').
 /// A device is looked up again right before the command, so the yes of a device revoked since then doesn't count. Without a yes the node leaves by 'refused' and runs nothing.
 /// It leaves by 'succeeded' on exit code 0 and 'failed' on any other end, a timeout included. A test run records "would have run" and starts no process (<see cref="GraphFence.CommandGate"/>).
 /// </summary>
@@ -30,7 +30,7 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
     private static readonly TimeSpan _longest = TimeSpan.FromMinutes(55);
 
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["executed"] = "boolean", ["exitCode"] = "number", ["stdout"] = "string", ["stderr"] = "string", ["reason"] = "string" },
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["executed"] = "boolean", ["exitCode"] = "number", ["stdout"] = "string", ["stderr"] = "string", ["reason"] = "string", ["interrupted"] = "boolean" },
         ["succeeded", "failed", "refused"]);
 
     /// <inheritdoc />
@@ -41,6 +41,10 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
 
     /// <inheritdoc />
     public BlockGroup Group => BlockGroup.Outputs;
+
+    /// <inheritdoc />
+    // why: a step knows what its command does ('terraform plan' changes nothing), so it may say less than the block's 'once' (teams seam 5)
+    public bool AllowsEffect(string effect) => GraphEffect.IsKnown(effect);
 
     /// <inheritdoc />
     public bool IsTrigger => false;
@@ -216,7 +220,17 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
         ["stdout"] = stdout,
         ["stderr"] = stderr,
         ["reason"] = reason,
+        ["interrupted"] = false,
     };
+
+    /// <summary>The outputs of a step that was cut at its time limit, mostly by a sleep of the computer (issue 6979): no result of the command is known.</summary>
+    /// <returns>The outputs, with 'interrupted' true.</returns>
+    public static IReadOnlyDictionary<string, JsonNode?> CutOutputs()
+    {
+        var outputs = Outputs(executed: true, -1, string.Empty, string.Empty, "the step was cut at its one-hour limit (the computer may have slept, or Sindri stopped while it ran); the command may still be running, so check that before you run it again");
+        outputs["interrupted"] = true;
+        return outputs;
+    }
 
     private static BlockResult Leave(string branch, Dictionary<string, JsonNode?> outputs) => new(outputs, [branch]);
 }

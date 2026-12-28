@@ -4,6 +4,7 @@ namespace Aw.Sindri.Tests.Ids;
 
 /// <summary>The id tests' source-generated JSON context.</summary>
 [JsonSerializable(typeof(ActionIdHolder))]
+[JsonSerializable(typeof(CanvasIdHolder))]
 [JsonSerializable(typeof(Launch.AgentIdHolder))]
 [JsonSerializable(typeof(CommandIdHolder))]
 [JsonSerializable(typeof(CorrelationIdHolder))]
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Tests.Ids;
 [JsonSerializable(typeof(JobIdHolder))]
 [JsonSerializable(typeof(JobKeyHolder))]
 [JsonSerializable(typeof(JobKindHolder))]
+[JsonSerializable(typeof(MergeRequestIdHolder))]
 [JsonSerializable(typeof(ItemIdHolder))]
 [JsonSerializable(typeof(ProjectIdHolder))]
 [JsonSerializable(typeof(ItemRefHolder))]

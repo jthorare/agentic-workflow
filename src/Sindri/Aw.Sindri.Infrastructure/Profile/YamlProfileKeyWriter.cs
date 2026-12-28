@@ -7,7 +7,7 @@ namespace Aw.Sindri.Infrastructure.Profile;
 /// <summary><see cref="IProfileKeyWriter"/> over the live profile file: <see cref="ProfileKeyText"/> edits the text and the file is replaced atomically with its mode kept.</summary>
 /// <param name="settings">Where the profile is.</param>
 /// <param name="cache">Told right after a write, so the next read parses the file.</param>
-internal sealed class YamlProfileKeyWriter(SindriSettings settings, Core.Profile.IProfileCache cache) : IProfileKeyWriter
+internal sealed class YamlProfileKeyWriter(SindriSettings settings, Core.Profile.IProfileCache cache) : IProfileKeyWriter, IProfileListWriter
 {
     public Result<ProfileKeyEdit> Plan(string keyPath, string value) => Plan(keyPath, value, asString: false);
 
@@ -37,6 +37,13 @@ internal sealed class YamlProfileKeyWriter(SindriSettings settings, Core.Profile
     {
         ArgumentNullException.ThrowIfNull(keyPath);
         return Edit(text => ProfileKeyText.Remove(text, keyPath));
+    }
+
+    public Result<ProfileKeyEdit> PlanAdd(string keyPath, string item)
+    {
+        ArgumentNullException.ThrowIfNull(keyPath);
+        ArgumentNullException.ThrowIfNull(item);
+        return Edit(text => ProfileKeyText.Add(text, keyPath, item));
     }
 
     private Result<ProfileKeyEdit> Plan(string keyPath, string value, bool asString)

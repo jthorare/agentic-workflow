@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Microsoft.Extensions.Time.Testing;
 
@@ -67,6 +68,24 @@ public sealed class BoardHubLastPictureTests : IDisposable
 
         _connector.Script = [Ready];
         return live;
+    }
+
+    [Fact]
+    public async Task A_retry_in_the_peek_asks_the_server_when_the_card_no_longer_lists_the_session()
+    {
+        (_connector.StaysOpen, _connector.Script, _connector.EndsWith) = (false, [], 4017);
+        await _hub.Refresh(_url, Token);
+        _hub.OpenPeek(Shown("crd_a"));
+        for (var i = 0; i < 200 && _hub.PeekTerminal.State != TerminalState.CantTell; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_a", "In Progress", "crd_a", sessions: 1) with { Sessions = [] }], [], leftBehind: 0, BoardSamples.Github));
+        await _hub.Refresh(_url, Token);
+        _hub.PeekTerminal.RetryNow();
+
+        Assert.Equal(["claude-code/a", "claude-code/a"], _connector.Connected);
     }
 
     [Fact]

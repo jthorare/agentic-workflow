@@ -7,7 +7,7 @@ using Aw.Sindri.Features.HideProject;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The Projects page's writes (projects page spec §5.3): attach, change, remove, and hide or unhide one. Desk class like the item writes, so a session is refused. The page adds, edits, removes and hides a project.</summary>
+/// <summary>The Projects page's writes (projects page spec §5.3): attach, change, remove, and hide or unhide one. Desk class like the item writes: a person or an agent session. The page adds, edits, removes and hides a project.</summary>
 internal static class ProjectRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

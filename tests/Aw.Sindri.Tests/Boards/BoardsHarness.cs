@@ -67,7 +67,7 @@ internal sealed class BoardsHarness
         [.. Slice.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCreated, StringComparison.Ordinal)).Select(e => Slice.Events.Payload<BoardCreated>(e).Value)];
 
     internal GetBoardsService Reads() => new(
-        Views.Views, new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()),
+        Views.Views, new BoardReading(Views.Views, new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot())), new CardStatuses(new InMemorySessionSnapshot(), Slice.Clock)),
         new DefaultBoards(Repos(), Writer(), Views.Progress, Seen), Views.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
@@ -79,7 +79,7 @@ internal sealed class BoardsHarness
 
     /// <summary>The board as a read composes it.</summary>
     internal async Task<ComposedBoard> Compose(BoardRow board) =>
-        (await new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot())
+        (await new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()))
             .Compose(board, TestContext.Current.CancellationToken)).Value!;
 
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());

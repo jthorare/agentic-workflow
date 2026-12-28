@@ -25,7 +25,7 @@ public sealed class BoardFencingTests
         var pr = new BoardPrStatus("a/b#7", Attack, Attack, Url: null, Draft: false, default, Ci: null, Conflict: null, at, Radar: null);
         var sessionCard = new BoardSessionOnlyCard("sess:claude-code/s1", "In Progress", Attack, "FRN-8943", "claude-code", Core.Sessions.SessionState.Running, ["claude-code/s1"], ["block:01a285c6-dc87-7b00-937d-435834b3d14d"], TmuxBacked: false, Worktree: Attack);
         var status = new CardStatus(CardStatusWord.NeedsYou, CardStatusTone.Waiting, Attack, at, NeedsYou: true, Stage: Attack);
-        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
+        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status, PartOf = Attack, Subtasks = BoardSubtasks.Of([new BoardSubtask(Attack, Attack, "started", Attack, Attack)], syncedAt: null) }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
         {
             SessionOnly = [sessionCard with { Status = status }],
         };
@@ -36,15 +36,7 @@ public sealed class BoardFencingTests
         AssertFenced(root.GetProperty("boards")[0].GetProperty("name").GetString());
         var shown = root.GetProperty("board");
         AssertFenced(shown.GetProperty("board").GetProperty("name").GetString());
-        var shownCard = shown.GetProperty("cards")[0].GetProperty("card");
-        AssertFenced(shownCard.GetProperty("title").GetString());
-        AssertFenced(shownCard.GetProperty("issueKey").GetString());
-        AssertFenced(shownCard.GetProperty("reopened").GetProperty("reason").GetString());
-        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
-        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("from").GetString());
-        AssertFenced(shownCard.GetProperty("source").GetProperty("workspace").GetString());
-        Assert.Equal("crd-other", shownCard.GetProperty("conflicts")[0].GetProperty("heldBy").GetString());
-        Assert.Equal("linear", shownCard.GetProperty("source").GetProperty("kind").GetString());
+        AssertCardFenced(shown.GetProperty("cards")[0]);
         var only = shown.GetProperty("prOnly")[0].GetProperty("pr");
         AssertFenced(only.GetProperty("title").GetString());
         AssertFenced(only.GetProperty("author").GetString());
@@ -60,6 +52,25 @@ public sealed class BoardFencingTests
         Assert.Equal(1, shown.GetProperty("leftBehind").GetInt32());
     }
 
+    private static void AssertCardFenced(JsonElement view)
+    {
+        var shownCard = view.GetProperty("card");
+        AssertFenced(shownCard.GetProperty("title").GetString());
+        AssertFenced(shownCard.GetProperty("issueKey").GetString());
+        AssertFenced(shownCard.GetProperty("reopened").GetProperty("reason").GetString());
+        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
+        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("from").GetString());
+        AssertFenced(shownCard.GetProperty("source").GetProperty("workspace").GetString());
+        Assert.Equal("crd-other", shownCard.GetProperty("conflicts")[0].GetProperty("heldBy").GetString());
+        Assert.Equal("linear", shownCard.GetProperty("source").GetProperty("kind").GetString());
+        AssertFenced(view.GetProperty("partOf").GetString());
+        var child = view.GetProperty("subtasks").GetProperty("children")[0];
+        foreach (var field in new[] { "issueKey", "title", "state", "board" })
+        {
+            AssertFenced(child.GetProperty(field).GetString());
+        }
+    }
+
     private static void AssertStatusFenced(params JsonElement[] cards)
     {
         foreach (var card in cards)
@@ -68,6 +79,27 @@ public sealed class BoardFencingTests
             AssertFenced(status.GetProperty("line").GetString());
             AssertFenced(status.GetProperty("stage").GetString());
             Assert.Equal("Needs you", status.GetProperty("word").GetString());
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_fields_of_saved_and_removed_cards_are_fenced_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var card = SampleRow(board.Id, at) with { Notes = Attack, Priority = Attack, Due = Attack, Labels = Attack };
+        var composed = new ComposedBoard(board, [], [], 0, Github: null) { Saved = [card], Removed = [card] };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+
+        foreach (var list in (string[])["saved", "removed"])
+        {
+            var shown = read.RootElement.GetProperty("board").GetProperty(list)[0];
+            foreach (var field in (string[])["notes", "priority", "due", "labels"])
+            {
+                AssertFenced(shown.GetProperty(field).GetString());
+            }
         }
     }
 
@@ -124,6 +156,54 @@ public sealed class BoardFencingTests
             new(card.Id, board, 3, at, "human:cli", BoardCardChange.Reopened, "pr:a/b#9") { Column = "To Do", Reason = Attack },
         ];
         return new GetBoardCardResponse(new AsOf(3, 3, at, Rebuilding: false, Stalled: false), card, links, history);
+    }
+
+    // issue 6030: a waiting message, the terminal's output and a question's choices can hold pull request text.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_seat_of_a_card_is_fenced_alone_and_inside_the_card()
+    {
+        var seat = new CardAgentSeat(1, "step", "asking", "wake", Resumable: true, Queued: 1,
+            [new CardWaitingMessage("11111111-1111-4111-8111-111111111111", Attack, "pr-event", DateTimeOffset.UnixEpoch)])
+        {
+            LastTerminal = Attack,
+            Question = new CardSeatQuestion("q-1", [Attack]),
+        };
+
+        using var alone = await Render(McpFencing.JsonResult(seat, SliceHarness.Json, FencePlan.BoardCard));
+        using var inCard = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Agent = seat }));
+
+        foreach (var read in new[] { alone.RootElement, inCard.RootElement.GetProperty("agent") })
+        {
+            AssertFenced(read.GetProperty("waiting")[0].GetProperty("text").GetString());
+            AssertFenced(read.GetProperty("lastTerminal").GetString());
+            AssertFenced(read.GetProperty("question").GetProperty("choices")[0].GetString());
+            Assert.Equal("q-1", read.GetProperty("question").GetProperty("id").GetString());
+        }
+    }
+
+    // the message is cut to 80 characters before the fence goes around it, so the fence closes also with half an emoji at the cut
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_waiting_reply_is_cut_first_and_then_fenced_whole()
+    {
+        var wake = new CardWake(BoardCardId.From("crd-1"), "11111111-1111-4111-8111-111111111111", "h", new string('a', 79) + "\U0001F600 rest", CardWakeState.Waiting) { Source = Attack };
+        var reply = CardWakeSentences.Add(new CardReplyState("ready"), [wake]);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Reply = reply }));
+
+        var waiting = read.RootElement.GetProperty("reply").GetProperty("waiting")[0];
+        AssertFenced(waiting.GetProperty("from").GetString());
+        var text = waiting.GetProperty("text").GetString()!;
+        AssertFenced(text);
+        Assert.Contains(new string('a', 79), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(text, static c => char.IsSurrogate(c) || c == '\uFFFD');
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_without_a_seat_read_has_no_agent_field()
+    {
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard()));
+
+        Assert.False(read.RootElement.TryGetProperty("agent", out _));
     }
 
     private static async Task<JsonDocument> Render(IResult result)

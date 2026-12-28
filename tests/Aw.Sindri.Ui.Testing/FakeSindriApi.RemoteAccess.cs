@@ -12,6 +12,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>GET /sindri/remote's answer: a bare 404 (an older Sindri) until a test sets one, so the card stays off other pages' tests.</summary>
     public RouteAnswer RemoteAnswer { get; set; } = new(HttpStatusCode.NotFound, string.Empty);
 
+    /// <summary>When set, a read waits for it.</summary>
+    public TaskCompletionSource? RemoteGate { get; set; }
+
     /// <summary>The answer of a switch; null answers like <see cref="RemoteAnswer"/>.</summary>
     public RouteAnswer? RemoteWriteAnswer { get; set; }
 
@@ -21,8 +24,15 @@ internal sealed partial class FakeSindriApi
     /// <summary>The route of every write received, in order.</summary>
     public IReadOnlyList<string> RemoteWrites { get { lock (_gate) { return [.. _remoteWrites]; } } }
 
-    public Task<Result<RemoteStatusView>> RemoteStatus(Uri api, CancellationToken cancellationToken) =>
-        Task.FromResult(Answer<RemoteStatusView>(api, RemoteRoutes.Status, RemoteAnswer));
+    public async Task<Result<RemoteStatusView>> RemoteStatus(Uri api, CancellationToken cancellationToken)
+    {
+        if (RemoteGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(true);
+        }
+
+        return Answer<RemoteStatusView>(api, RemoteRoutes.Status, RemoteAnswer);
+    }
 
     public Task<Result<RemoteStatusView>> SetRemote(Uri api, bool on, CancellationToken cancellationToken)
     {

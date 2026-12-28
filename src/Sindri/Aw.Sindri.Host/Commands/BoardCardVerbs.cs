@@ -10,8 +10,8 @@ using Aw.Sindri.Host.Endpoints;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board card add|link|reopen|hands-off|move|remove|restore|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
-/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move, /board-cards/archive and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
+/// 'sindri board card add|link|reopen|details|hands-off|move|remove|restore|reply|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
+/// /board-cards/reopen, /board-cards/details, /board-cards/hands-off, /board-cards/move, /board-cards/archive, /boards/cards/{card}/reply and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
 /// and an authenticated agent session may run every card verb (no caller gets SND-AUTH-002); 'show' is fenced when stdout isn't a terminal unless --no-fence. They start the
 /// control plane unless --no-start; inside an agent session they never do. A write prints the card's line; --json prints the answer. Exit 0 ok, 1 not running, 2 refused.
 /// </summary>
@@ -118,7 +118,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var written = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n", 0).ConfigureAwait(false);
+            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n{(written.Warning is { } warning ? $"warning: {warning}\n" : string.Empty)}", 0).ConfigureAwait(false);
     }
 
     // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish
@@ -196,9 +196,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         }
 
         var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
-        // why: a failed request may still have arrived, and only the same id is never sent twice
         return sent.IsError
-            ? await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --reply-id {id})" }).ConfigureAwait(false)
+            ? await output.Error(sent.Error with { Message = sent.Error.Message + BoardCardReplyAdvice.For(sent.Error, id) }).ConfigureAwait(false)
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
     }
 
@@ -211,7 +210,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(body, code).ConfigureAwait(false)
-            : await output.Text($"{sent.Outcome} {sent.ReplyId.Value}\n", code).ConfigureAwait(false);
+            : await output.Text($"{sent.Outcome} {sent.ReplyId.Value}{Opt(" to ", sent.To)}\n", code).ConfigureAwait(false);
     }
 
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)
@@ -246,7 +245,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {line.At:u}  {Words(line)}  by {line.Actor}");
         }
 
-        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId?.Value) : string.Empty)}");
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt(" to ", state.Agent) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId?.Value) : string.Empty)}");
         foreach (var reply in read.Replies.Reverse())
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {reply.At:u}  {reply.Caller}: {reply.Text}");
@@ -279,6 +278,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     private static string Words(BoardCardHistoryRow line) => line.Change switch
     {
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
+        BoardCardChange.Updated when line.Reason is { } said => said,
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
         BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
         BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",

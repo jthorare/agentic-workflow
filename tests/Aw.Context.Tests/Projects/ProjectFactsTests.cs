@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Projects;
 using Aw.Context.Core.Records;
@@ -237,16 +238,54 @@ public sealed class ProjectFactsTests
     }
 
     [Fact]
-    public async Task A_session_scoped_to_a_repo_outside_the_profile_sees_no_project()
+    public async Task A_session_scoped_to_a_repo_outside_the_profile_is_refused()
     {
         await Seed(Project(_alpha, "Alpha"));
         using var section = System.Text.Json.JsonDocument.Parse(Teams);
         var scope = MapWorld.Session("not-a-profile-repo") with { Settings = section.RootElement.Clone() };
 
-        var answer = (await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken)).Value;
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
 
-        Assert.Empty(answer.Projects);
-        Assert.Empty(answer.Catalog);
+        Assert.True(answer.IsError);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, answer.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_session_of_a_repo_left_out_of_context_repos_reads_no_project_facts()
+    {
+        using var section = System.Text.Json.JsonDocument.Parse("""{"repos":["other"],"sources":{"linear":{"teams":["SPL"]}}}""");
+        var scope = MapWorld.Session(MapWorld.Repos[0].Name.Value) with { Settings = section.RootElement.Clone() };
+
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
+
+        Assert.True(answer.IsError);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, answer.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_session_that_names_no_repo_reads_no_project_facts()
+    {
+        using var section = System.Text.Json.JsonDocument.Parse(Teams);
+        var scope = MapWorld.Session(repo: null) with { Settings = section.RootElement.Clone() };
+
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
+
+        Assert.True(answer.IsError);
+        Assert.Equal(ContextErrors.McpRepoMissing.Code, answer.Error.Code);
+    }
+
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_no_project_facts()
+    {
+        var section = Assert.IsType<System.Text.Json.Nodes.JsonObject>(System.Text.Json.Nodes.JsonNode.Parse(Teams));
+        section["sessions"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = false };
+        using var document = System.Text.Json.JsonDocument.Parse(section.ToJsonString());
+        var scope = MapWorld.Session("not-a-profile-repo") with { Settings = document.RootElement.Clone() };
+
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
+
+        Assert.True(answer.IsError);
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, answer.Error.Code);
     }
 
     private static SourceProgress Progress(SourceId source, SyncPhase phase, int? reReading = null) =>

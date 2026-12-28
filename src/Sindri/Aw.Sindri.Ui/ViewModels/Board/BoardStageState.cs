@@ -10,4 +10,5 @@ internal enum BoardStageState
     Failed,
     Done,
     Merged,
+    Unknown,
 }

@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -79,6 +81,181 @@ public sealed class BoardCardTerminalOnlyTests
             Assert.Equal((true, true), (Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible, hub.HasReplyHistory));
             return Task.CompletedTask;
         });
+
+    [Theory]
+    [InlineData(false, "card-reply-waiting-before")]
+    [InlineData(true, "card-reply-waiting")]
+    public Task A_waiting_reply_shows_under_a_live_terminal_with_a_way_to_take_it_back(bool waiting, string frame)
+    {
+        var reply = Reply("terminal");
+        if (waiting)
+        {
+            const string note = "Your message is waiting and goes in when the agent takes it.";
+            reply = reply with
+            {
+                Reply = reply.Reply! with
+                {
+                    Waiting = [new CardReplyWaitingView("id-1", note, "run the checks again", "owner"), new CardReplyWaitingView("id-2", note, "then update the description", "phone")],
+                },
+            };
+        }
+
+        return OnPanel(Live, reply, frame, (_, panel, _) =>
+        {
+            Assert.Equal(waiting, panel.GetVisualDescendants().OfType<ItemsControl>().Any(static c => string.Equals(c.Name, "DetailReplyWaiting", StringComparison.Ordinal) && c.IsEffectivelyVisible));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, "card-reply-stopped-before")]
+    [InlineData(true, "card-reply-stopped")]
+    public Task A_stopped_agent_that_can_come_back_takes_a_reply(bool canWait, string frame)
+    {
+        var reply = Reply("terminal") with { Reply = new CardReplyStateView("unavailable", Target: canWait ? "tok-w" : null, Reason: "No agent of this card is running.", CanWait: canWait) };
+
+        return OnPanel(Quiet, reply, frame, (window, panel, _) =>
+        {
+            var hub = Assert.IsType<BoardHubViewModel>(panel.DataContext);
+            hub.ReplyDraft = "carry on with the fix";
+            Settle(window);
+
+            Assert.Equal(canWait, Named<Button>(panel, "DetailReplySend").IsEffectivelyEnabled);
+            if (canWait)
+            {
+                FrameFile.Save(window, frame);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(true, "card-reply-uncertain")]
+    [InlineData(false, "card-reply-uncertain-no-terminal")]
+    public Task An_uncertain_send_can_be_released_and_no_box_opens_under_a_live_terminal(bool live, string frame)
+    {
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived. Check the agent's terminal, then release it."),
+        };
+
+        return OnPanel(live ? Live : Quiet, reply, frame, (window, panel, _) =>
+        {
+            Assert.Equal((live, !live, !live), (Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible,
+                Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible, Named<TextBox>(panel, "DetailReplyBox").IsEffectivelyVisible));
+
+            _server.CardReplies = live ? Reply("terminal") : reply;   // what the server answers after a release
+            Named<Button>(panel, live ? "DetailReleaseOnly" : "DetailReplyRelease").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            Assert.Equal(["req_1"], _server.ReleasedReplies, StringComparer.Ordinal);
+            Assert.Empty(_server.SentReplies);   // a release frees the send and sends nothing
+            if (live)
+            {
+                // the box is closed here, so the row says that it was done and offers no second press
+                Assert.Contains(RowTexts(panel), static t => t.StartsWith("Released.", StringComparison.Ordinal));
+                Assert.False(Named<Button>(panel, "DetailReleaseOnly").IsEffectivelyVisible);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData("Waiting, no agent runs. You can take the message back.", "card-reply-folder-before")]
+    [InlineData("The folder /src/trips is missing, so put it back and the agent comes back by itself. Your message waits.", "card-reply-folder")]
+    public Task A_message_that_waits_with_no_agent_shows_its_whole_reason(string note, string frame)
+    {
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("unavailable", Target: "tok-w", Reason: "No agent of this card is running.", CanWait: true, Waiting: [new CardReplyWaitingView("id-1", note, "carry on with the fix", "owner")]),
+        };
+
+        return OnPanel(Quiet, reply, frame, (_, panel, _) =>
+        {
+            Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, note, StringComparison.Ordinal) && t.TextWrapping == Avalonia.Media.TextWrapping.Wrap);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_refused_release_says_why_under_a_live_terminal(bool gone)
+    {
+        const string why = "Sindri did not answer";
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+        };
+        _server.ReleaseError = new Error("SND-UI-002", ErrorKind.Unavailable, why);
+
+        return OnPanel(Live, reply, "card-reply-release-refused", (window, panel, _) =>
+        {
+            // Sindri gone: the read after the release fails too
+            _server.CardRepliesError = gone ? _server.ReleaseError : null;
+            Named<Button>(panel, "DetailReleaseOnly").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            Assert.Contains(RowTexts(panel), t => t.Contains(why, StringComparison.Ordinal));
+            Assert.False(Named<TextBox>(panel, "DetailReplyBox").IsEffectivelyVisible);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task A_send_that_gets_stuck_while_the_card_is_open_shows_the_row_with_the_next_board_read() =>
+        OnPanel(Live, Reply("terminal"), "card-reply-stuck-while-open", async (window, panel, _) =>
+        {
+            var hub = Assert.IsType<BoardHubViewModel>(panel.DataContext);
+            _server.CardReplies = Reply("terminal") with
+            {
+                Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+            };
+
+            await hub.Refresh(_url, Token);   // the board itself is as it was
+            Settle(window);
+
+            Assert.True(Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible);
+        });
+
+    [Theory]
+    [InlineData(true, "DetailReleaseOnly")]
+    [InlineData(false, "DetailReplyRelease")]
+    public Task Until_the_server_answers_the_release_button_stays_and_is_off(bool live, string name)
+    {
+        const string why = "Sindri did not answer";
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+        };
+        _server.ReleaseError = new Error("SND-UI-002", ErrorKind.Unavailable, why);
+
+        return OnPanel(live ? Live : Quiet, reply, frame: null, (window, panel, _) =>
+        {
+            Named<Button>(panel, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // refused at once
+            Settle(window);
+            _server.ReleaseGate = new TaskCompletionSource();
+
+            Named<Button>(panel, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            var button = Named<Button>(panel, name);
+            Assert.Equal((true, false), (button.IsEffectivelyVisible, button.IsEffectivelyEnabled));
+            if (live)
+            {
+                Assert.DoesNotContain(RowTexts(panel), static t => t.Contains(why, StringComparison.Ordinal));   // the last try's refusal is gone
+            }
+
+            _server.ReleaseGate.SetResult();
+            Settle(window);
+            return Task.CompletedTask;
+        });
+    }
+
+    private static IEnumerable<string> RowTexts(Control panel) =>
+        Named<Grid>(panel, "DetailReleaseRow").GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text ?? string.Empty);
 
     private static BoardCardView Live => BoardSamples.Card("crd_live", "In Progress", "Trip planner dates", sessions: 1);
 

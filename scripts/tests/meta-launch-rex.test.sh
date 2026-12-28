@@ -79,6 +79,10 @@ chmod +x "$WORK/fakes-rex/rex"
 mkdir -p "$WORK/fakes-rex-mac" "$WORK/fakes-none-mac"
 for _m in fakes-rex-mac fakes-none-mac; do printf '#!/bin/sh\necho Darwin\n' > "$WORK/$_m/uname"; chmod +x "$WORK/$_m/uname"; done
 cp "$WORK/fakes-rex/rex" "$WORK/fakes-rex-mac/rex"
+# Linux fakes: the same two with a `uname` that says Linux, for the Linux wording rows, so a Mac runs them too.
+mkdir -p "$WORK/fakes-rex-linux" "$WORK/fakes-none-linux"
+for _m in fakes-rex-linux fakes-none-linux; do printf '#!/bin/sh\necho Linux\n' > "$WORK/$_m/uname"; chmod +x "$WORK/$_m/uname"; done
+cp "$WORK/fakes-rex/rex" "$WORK/fakes-rex-linux/rex"
 
 # launch <fakes dir> [args]: the launcher with only that fakes dir ahead of the farm; sets OUT and RC. A fresh server each time.
 ALL_OUT=""
@@ -134,13 +138,13 @@ $(right ui)
 $(below qa block:0001 50)"
 
 # ---- no rex on PATH ----
-launch "$WORK/fakes-none"
+launch "$WORK/fakes-none-linux"
 check "no rex: exit 1, one line that names the install" "$RC:$(grep -c 'rex is not on PATH' <<< "$OUT"):$(grep -c 'rex server install' <<< "$OUT"):$(grep -c . <<< "$OUT")" "1:1:1:1"
 check "no rex: the refusal comes before any tmux session is made" "$(ttmux has-session -t =t1-api 2> /dev/null && echo made || echo none)" "none"
 
 # ---- the server is not reachable (rex exits 4) ----
 FAKE_REX_STATUS_RC=4; export FAKE_REX_STATUS_RC
-launch "$WORK/fakes-rex"
+launch "$WORK/fakes-rex-linux"
 unset FAKE_REX_STATUS_RC
 check "server unreachable: exit 1, the line names rex server install" "$RC:$(grep -c 'rex server install' <<< "$OUT")" "1:1"
 check "server unreachable: only the probe ran, with autostart off" "$(calls)" "$G|server|status|"
@@ -154,7 +158,7 @@ launch "$WORK/fakes-rex-mac"
 unset FAKE_REX_STATUS_RC
 check "mac, server unreachable: exit 1, names the Rex app (Rex.app runs the server) and exit 4, not rex server install" "$RC:$(grep -c 'open the Rex app (Rex.app runs the server)' <<< "$OUT"):$(grep -c 'exited 4' <<< "$OUT"):$(grep -c 'rex server install' <<< "$OUT"):$(grep -c 'never starts one' <<< "$OUT")" "1:1:1:0:1"
 check "mac, server unreachable: only the probe ran" "$(calls)" "$G|server|status|"
-launch "$WORK/fakes-none"
+launch "$WORK/fakes-none-linux"
 check "linux, no rex: the Linux install URL is still named" "$(grep -c 'superlogical.com/rex/docs/linux' <<< "$OUT")" "1"
 
 # ---- a session labelled <team> exists (labels match without case): no second one ----

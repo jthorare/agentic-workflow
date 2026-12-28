@@ -22,7 +22,7 @@ public enum ItemState
     [JsonStringEnumMemberName("needs-decision")]
     NeedsDecision,
 
-    /// <summary>An open desk task waits for a human's answer.</summary>
+    /// <summary>An open desk task waits for an answer.</summary>
     [JsonStringEnumMemberName("needs-answer")]
     NeedsAnswer,
 

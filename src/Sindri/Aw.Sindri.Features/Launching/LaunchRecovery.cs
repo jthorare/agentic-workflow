@@ -77,7 +77,7 @@ internal sealed class LaunchRecovery(ILedgerStore ledger, IProjectorStatus views
 
         if (row.Live)
         {
-            outcomes.Adopt(row.Id);   // its wrap may be alive or dead: a dead one is silent for 120 s from now and ends as lost
+            await outcomes.Adopt(row, cancellationToken).ConfigureAwait(false);   // a session tmux no longer has is lost at the next sweep; any other may have a live wrap and gets 120 s
         }
 
         if (row.Live && row is { Viewer.Outcome: ViewerOutcomeKind.Unconfirmed, Late: false, OutcomeAt: { } at } && at + timings.Deadline > timings.Clock.GetUtcNow())

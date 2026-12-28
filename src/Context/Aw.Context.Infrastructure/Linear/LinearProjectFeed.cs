@@ -14,7 +14,7 @@ namespace Aw.Context.Infrastructure.Linear;
 /// <param name="deadline">How long each call gets.</param>
 internal sealed class LinearProjectFeed(LinearClient client, TimeSpan deadline) : RecordFeed(LinearSourceIds.Projects)
 {
-    private const int MaxPage = 50;
+    internal const int MaxPage = 50;
 
     /// <inheritdoc />
     public override async ValueTask<Result<RecordPage>> Pull(RecordPull pull, CancellationToken cancellationToken)
