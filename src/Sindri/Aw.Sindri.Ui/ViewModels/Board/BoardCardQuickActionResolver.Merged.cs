@@ -11,7 +11,14 @@ internal static partial class BoardCardQuickActionResolver
     private static string? FinishedColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase)) ?? (columns.Count > 0 ? columns[^1] : null);
 
-    private static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
+    // why: a finished card's button starts no agent, not even on the second press of the move that finished it (issue 7038); the menu does
+    private static bool ResumesFirst(BoardCardViewModel card, IReadOnlyList<string> columns) => card.AgentEnded && !IsFinished(card, columns);
+
+    /// <summary>True when the card stands in a finished column: one that is named so, or the board's last.</summary>
+    /// <param name="card">The board card.</param>
+    /// <param name="columns">The board's columns, in order.</param>
+    /// <returns>True for finished work.</returns>
+    internal static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
         card.IsDoneColumn || (columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
 
     // the column the menu's move goes to; a merged card that stands in a finished column has none
@@ -20,10 +27,10 @@ internal static partial class BoardCardQuickActionResolver
         : IsFinished(card, columns) ? null
         : FinishedColumn(columns);
 
-    // why: Resume gave its place on the button to the finished column, so it stays here, unless it would be refused
+    // why: Resume is not on the button of a finished card or in front of the finished column, so it stays here, unless it would be refused
     private static void AddResumeMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card, IReadOnlyList<string> columns)
     {
-        if (card.AgentEnded && FinishColumn(card, columns) is not null && ResolveEnded(card) is { } resume)
+        if (card.AgentEnded && (IsFinished(card, columns) || FinishColumn(card, columns) is not null) && ResolveEnded(card) is { } resume)
         {
             items.Add(resume);
         }
