@@ -18,6 +18,8 @@ internal sealed class StandingInstructionsViewModel : ObservableObject
     private string? _selected;
     private int _reads;
     private bool _boardsRead;
+    private string _boardsFailed = string.Empty;
+    private string? _lost;
 
     internal StandingInstructionsViewModel(Func<Uri?> url, ISindriApi api)
     {
@@ -109,7 +111,13 @@ internal sealed class StandingInstructionsViewModel : ObservableObject
     private async Task ReadBoards(Uri address, int read, CancellationToken cancellationToken)
     {
         var boards = await _api.ListBoards(address, cancellationToken).ConfigureAwait(true);
-        if (read == _reads && boards.IsSuccess)
+        if (read != _reads)
+        {
+            return;
+        }
+
+        _boardsFailed = boards.IsError ? Labels.InstructionsBoardsFailed(boards.Error) : string.Empty;
+        if (boards.IsSuccess)
         {
             Apply(boards.Value.Boards ?? []);
         }
@@ -134,7 +142,14 @@ internal sealed class StandingInstructionsViewModel : ObservableObject
 
         General.Take(texts.Value.All, generalTurn);
         editor?.Take(texts.Value.Board, boardTurn);
-        Say(string.Empty);
+        Say(_boardsFailed);
+    }
+
+    /// <summary>Sindri stopped while the app runs: the page says so, and a read still under way is dropped.</summary>
+    internal void Stopped()
+    {
+        _reads++;
+        Say(Labels.InstructionsDown);
     }
 
     private static string Why(Error error)
@@ -159,10 +174,15 @@ internal sealed class StandingInstructionsViewModel : ObservableObject
     {
         var rows = live.Select(b => new BoardChoice(b.Id, NameOf(b, live))).ToList();
         KeepRemoved(rows);
+        if (_lost is { } back && live.Any(b => string.Equals(b.Id, back, StringComparison.Ordinal)))
+        {
+            (_lost, BoardNote) = (null, string.Empty);
+        }
+
         if (_selected is { } chosen && !rows.Exists(r => string.Equals(r.Id, chosen, StringComparison.Ordinal)))
         {
             BoardNote = Labels.InstructionsBoardGone(_names.GetValueOrDefault(chosen, chosen));
-            _selected = null;
+            (_lost, _selected) = (chosen, null);
         }
 
         Rename(live);

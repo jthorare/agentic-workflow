@@ -69,7 +69,7 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
 
     public bool IsOver => _text.Trim().Length > Labels.InstructionsLimit;
 
-    public bool HasConflict => Theirs is not null;
+    public bool HasConflict => Theirs is not null && IsDirty;
 
     public bool CanSave => IsDirty && !IsGone && !IsOver && !HasConflict && !_busy;
 
@@ -99,7 +99,7 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
     public string UseTheirsText => Labels.InstructionsUseTheirs;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Counts the saves started: a read asked for before one holds an older text.</summary>
+    /// <summary>Moves when a save starts and when it ends: a read asked for before or during one holds an older text.</summary>
     internal int Turn { get; private set; }
 
     /// <summary>Takes what a read answered. A box nobody typed in shows it; typed text stays, and the difference is offered.</summary>
@@ -120,7 +120,7 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
                 _text = now;
             }
 
-            (_saved, Theirs) = (now, null);
+            (_saved, Theirs, Error) = (now, null, string.Empty);
         }
         else if (string.Equals(now, _saved, StringComparison.Ordinal))
         {
@@ -128,7 +128,7 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
         }
         else if (!IsDirty)
         {
-            (_text, _saved, _note) = (now, now, Labels.InstructionsChangedElsewhere);
+            (_text, _saved, Theirs, _note) = (now, now, null, Labels.InstructionsChangedElsewhere);
         }
         else
         {
@@ -155,18 +155,8 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
         Turn++;
         (_busy, Error) = (true, string.Empty);
         Notify();
-        var now = await api.StandingInstructions(address, board, cancellationToken).ConfigureAwait(true);
-        if (now.IsError)
+        if (!await StillAsShown(address, sent, cancellationToken).ConfigureAwait(true))
         {
-            Fail(Why(now.Error));
-            return;
-        }
-
-        var served = (board is null ? now.Value.All : now.Value.Board).Trim();
-        if (!string.Equals(served, _saved, StringComparison.Ordinal) && !string.Equals(served, sent, StringComparison.Ordinal))
-        {
-            (_busy, Theirs) = (false, served);
-            Notify();
             return;
         }
 
@@ -182,7 +172,35 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
             _text = sent;   // what was typed during the write stays
         }
 
-        (_busy, _saved, _note) = (false, sent, sent.Length == 0 ? Labels.InstructionsRemoved : Labels.InstructionsSaved);
+        (_saved, _note) = (sent, sent.Length == 0 ? Labels.InstructionsRemoved : Labels.InstructionsSaved);
+        End();
+    }
+
+    // Reads the stored text before a write. False ends the save: it couldn't be read, or somebody changed it and the person decides.
+    private async Task<bool> StillAsShown(Uri address, string sent, CancellationToken cancellationToken)
+    {
+        var now = await api.StandingInstructions(address, board, cancellationToken).ConfigureAwait(true);
+        if (now.IsError)
+        {
+            Fail(Why(now.Error));
+            return false;
+        }
+
+        var served = (board is null ? now.Value.All : now.Value.Board).Trim();
+        if (string.Equals(served, _saved, StringComparison.Ordinal) || string.Equals(served, sent, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        Theirs = served;
+        End();
+        return false;
+    }
+
+    private void End()
+    {
+        Turn++;
+        _busy = false;
         Notify();
     }
 
@@ -214,8 +232,8 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
 
     private void Fail(string why)
     {
-        (_busy, Error) = (false, why);
-        Notify();
+        Error = why;
+        End();
     }
 
     private void Notify()

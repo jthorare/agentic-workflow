@@ -13,6 +13,13 @@ internal sealed partial class ShellViewModel
     {
         var card = new StandingInstructionsViewModel(Health.ApiUrl, _api);
         Health.Follow((_, token) => CurrentPage == PageId.Settings ? card.Refresh(token) : Task.CompletedTask);
+        Health.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(HealthViewModel.IsNotRunning), StringComparison.Ordinal) && Health.IsNotRunning)
+            {
+                card.Stopped();
+            }
+        };
         return card;
     }
 }

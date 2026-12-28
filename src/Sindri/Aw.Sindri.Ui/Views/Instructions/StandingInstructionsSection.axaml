@@ -23,7 +23,8 @@
     <TextBlock x:Name="StandingBoardNote" Classes="caption" Text="{Binding BoardNote}" IsVisible="{Binding HasBoardNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
     <TextBlock x:Name="StandingKept" Classes="caption" Text="{Binding KeptText}" IsVisible="{Binding HasKept}" TextWrapping="Wrap" />
     <Panel IsVisible="{Binding HasBoards}">
-      <views:StandingTextEditor x:Name="StandingBoard" DataContext="{Binding Board}" />
+      <!-- One editor for each board, made in code: a box that served two would undo one board's text into the other. -->
+      <Decorator x:Name="StandingBoardSlot" />
     </Panel>
   </StackPanel>
 </UserControl>

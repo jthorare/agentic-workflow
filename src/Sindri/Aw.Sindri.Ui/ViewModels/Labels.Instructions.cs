@@ -10,7 +10,7 @@ internal static partial class Labels
 
     internal const string InstructionsSection = "Instructions";
     internal const string InstructionsTitle = "Standing instructions";
-    internal const string InstructionsIntro = "Sindri adds your text to what it tells an agent when it starts one: the Mate, a card's agent and each workflow step. A running agent doesn't see a change. A text grants no permission.";
+    internal const string InstructionsIntro = "Sindri adds your text to what it tells an agent when it starts one: the Mate, a card's agent and each workflow step that doesn't run a skill. A running agent doesn't see a change. A text grants no permission.";
     internal const string InstructionsAllHeading = "For all agents";
     internal const string InstructionsBoardHeading = "For one board";
     internal const string InstructionsBoardIntro = "Added for the agents Sindri starts on this board's cards, after the text for all agents. Where the two disagree, the board's text wins.";
@@ -54,6 +54,9 @@ internal static partial class Labels
 
     /// <summary>Why a save did not happen.</summary>
     internal static string InstructionsSaveFailed(Error error) => "Not saved. " + error.Message;
+
+    /// <summary>Why the picker may be missing boards or show old names.</summary>
+    internal static string InstructionsBoardsFailed(Error error) => "The list of boards can't be read. " + error.Message;
 
     /// <summary>Why the texts can't be read.</summary>
     internal static string InstructionsReadFailed(Error error) => "The standing instructions can't be read. " + error.Message;
