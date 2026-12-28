@@ -59,6 +59,7 @@ PY
 start_server() { # $1 = mode (ok|err)
   stop_server
   # A new folder each time: in a reused one, the round before's port and inflight pass for this round's (#7042).
+  # To see it fail: name the folder srv-$1-$RANDOM with `mkdir -p`, and set RANDOM=42 before each start_server slow.
   SRV="$(mktemp -d "$WORK/srv-$1-XXXXXX")"
   python3 "$FAKE" "$SRV" "$WORK/pub.pem" "$1" 2>"$SRV/stderr" &
   SERVER_PID=$!
