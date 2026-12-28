@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -15,56 +14,51 @@ namespace Aw.Sindri.Features.SendReview;
 /// head is the one the person read, and the review's id goes along as a hidden marker, so the same review posts once.
 /// </summary>
 /// <param name="callers">The caller.</param>
-/// <param name="repos">The synced repos.</param>
-/// <param name="facts">The stored PR records.</param>
+/// <param name="links">Finds the pull request among the synced ones.</param>
 /// <param name="pulls">The forge port.</param>
-/// <param name="scrubber">Takes secrets out of what goes to GitHub.</param>
+/// <param name="scrubber">Says whether a text holds a secret.</param>
 /// <param name="gate">Keeps two sends from running side by side.</param>
-internal sealed class SendReviewService(ICallerContextAccessor callers, IReviewRepos repos, IReviewFacts facts, IPullRequests pulls, ITextScrubber scrubber, ReviewSendGate gate) : IService<SendReviewRequest, SendReviewResponse>
+internal sealed class SendReviewService(ICallerContextAccessor callers, ReviewPullLinks links, IPullRequests pulls, ITextScrubber scrubber, ReviewSendGate gate) : IService<SendReviewRequest, SendReviewResponse>
 {
+    private const string What = "sending a review";
+
     public async ValueTask<Result<SendReviewResponse>> Handle(SendReviewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "sending a review (it posts on GitHub in your name)") is { } refusal)
+        if (Refusal(request) is { } refused)
         {
-            return refusal;
+            return refused;
         }
 
-        var link = await Link(request, cancellationToken).ConfigureAwait(false);
+        var link = await links.Find(request.Owner, request.Repo, request.Number, cancellationToken).ConfigureAwait(false);
         if (link.IsError)
         {
             return link.Error;
         }
 
-        var review = new PullReview(link.Value, request.Head, VerdictOf(request.Verdict), scrubber.Scrub(request.Body ?? string.Empty),
-            [.. (request.Comments ?? []).Select(c => new PullReviewComment(c.Path, c.Line, scrubber.Scrub(c.Body)))], "sindri.review:" + request.Send);
+        var review = new PullReview(link.Value.Link, request.Head, VerdictOf(request.Verdict), request.Body ?? string.Empty,
+            [.. (request.Comments ?? []).Select(c => new PullReviewComment(c.Path, c.Line, c.Body))], "sindri.review:" + request.Send);
         var outcome = await gate.Alone(() => pulls.SubmitReview(review, cancellationToken), cancellationToken).ConfigureAwait(false);
-        return outcome.IsError ? outcome.Error : new SendReviewResponse(Word(outcome.Value));
+        if (outcome.IsSuccess)
+        {
+            return new SendReviewResponse(Word(outcome.Value));
+        }
+
+        // why: the forge may have taken the review before the answer was lost, so this is no refusal; the next press reads the marker first
+        return string.Equals(outcome.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)
+            ? new SendReviewResponse("unsure")
+            : outcome.Error;
     }
 
-    private async ValueTask<Result<string>> Link(SendReviewRequest request, CancellationToken cancellationToken)
-    {
-        var slug = $"{request.Owner}/{request.Repo}";
-        var synced = await repos.Synced(cancellationToken).ConfigureAwait(false);
-        if (synced.IsError)
-        {
-            return synced.Error;
-        }
+    // why: it publishes in the owner's name, so only their press in the app sends; text is refused, never silently altered
+    private Error? Refusal(SendReviewRequest request) =>
+        OwnerCaller.RefusalUnlessOwner(callers, What)
+        ?? (callers.Current is { Terminal: true } ? SindriErrors.AuthRefused.With(What + " is for a press in the app") : null)
+        ?? ((request.Comments ?? []).Select(static c => c.Body).Prepend(request.Body ?? string.Empty).All(Clean)
+            ? null
+            : SindriErrors.ReviewCommentNotPosted.With("Not sent: the text holds something that looks like a secret. Edit it first."));
 
-        if (!synced.Value.Contains(slug, StringComparer.OrdinalIgnoreCase))
-        {
-            return SindriErrors.ReviewNotSynced.With($"Sindri doesn't sync {slug}. Add it to context.sources.github.repos.");
-        }
-
-        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        var record = read.Value.Pulls.FirstOrDefault(p => string.Equals(p.Repo, slug, StringComparison.OrdinalIgnoreCase) && p.Number == request.Number);
-        return record?.Url is { } link ? link : SindriErrors.ReviewPrNotFound.With($"{slug}#{request.Number.ToString(CultureInfo.InvariantCulture)}: PR not found");
-    }
+    private bool Clean(string text) => string.Equals(scrubber.Scrub(text), text, StringComparison.Ordinal);
 
     private static PullReviewVerdict VerdictOf(string verdict) => verdict switch
     {

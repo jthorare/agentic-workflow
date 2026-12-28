@@ -96,9 +96,6 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets the login <see cref="Self"/> answers.</summary>
     public string SelfLogin { get; set; } = "sindri";
 
-    /// <summary>Runs before <see cref="SubmitReview"/> answers, so a test can hold one send while a second one starts.</summary>
-    public Func<CancellationToken, Task>? BeforeSubmitReview { get; set; }
-
     /// <summary>Gets or sets a task <see cref="Self"/> awaits first (a test makes the forge hang with it).</summary>
     public Func<CancellationToken, Task>? BeforeSelf { get; set; }
 

@@ -1,10 +1,13 @@
 using Aw.Kernel;
 using Aw.Kernel.Ids;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.SendReview;
@@ -33,7 +36,7 @@ public sealed class SendReviewServiceTests : IDisposable
         _pull.Files = [new PullFile("src/Sync.cs", PreviousPath: null, PullFileStatus.Modified, 3, 0, "@@ -40,0 +41,3 @@\n+a\n+b\n+c")];
         var record = new ReviewPull("acme/api", 1, "Add retry budget", "sam-dev", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([record], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        _service = new SendReviewService(_h.Callers, new Repos(), facts, _forge, new Mask(), _gate);
+        _service = new SendReviewService(_h.Callers, new ReviewPullLinks(_h.Profiles, new Repos(), facts), _forge, new Mask(), _gate);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -45,7 +48,16 @@ public sealed class SendReviewServiceTests : IDisposable
 
     private async Task<Result<SendReviewResponse>> Send(SendReviewRequest request, CallerClass caller = CallerClass.Human)
     {
-        using var entered = _h.Callers.Enter(new CallerContext(caller, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null));
+        return await SendAs(Caller(caller), request);
+    }
+
+    private CallerContext Caller(CallerClass caller) => new(caller, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null);
+
+    private async Task<Result<SendReviewResponse>> SendAs(CallerContext caller, SendReviewRequest request)
+    {
+        var profile = SliceHarness.Profile() with { Review = new ReviewSettings { Login = "kim-dev" } };
+        _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        using var entered = _h.Callers.Enter(caller);
         return await _service.Handle(request, Token);
     }
 
@@ -73,32 +85,43 @@ public sealed class SendReviewServiceTests : IDisposable
     [Fact]
     public async Task A_second_send_waits_until_the_first_has_its_answer()
     {
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var entered = 0;
-        _forge.BeforeSubmitReview = async _ =>
-        {
-            entered++;
-            await release.Task;
-        };
+        _forge.ReviewGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var first = Send(Request());
         var second = Send(Request());
-        Assert.Equal(1, entered);
+        Assert.Equal(1, _forge.ReviewsEntered);
 
-        release.SetResult();
+        _forge.ReviewGate.SetResult();
         Assert.Equal(("sent", "already-sent"), ((await first).Value.Outcome, (await second).Value.Outcome));
         _ = Assert.Single(_pull.Reviews);
     }
 
-    [Fact]
-    public async Task A_token_in_the_text_or_in_a_comment_does_not_reach_the_forge()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Text_that_looks_like_a_secret_is_not_sent(bool inBody)
     {
-        var request = Request(comments: [new("src/Sync.cs", 41, "set " + MadeUpToken)]) with { Body = "fails with " + MadeUpToken };
+        var request = inBody
+            ? Request() with { Body = "fails with " + MadeUpToken }
+            : Request(comments: [new("src/Sync.cs", 41, "set " + MadeUpToken)]);
 
-        _ = await Send(request);
+        var sent = await Send(request);
 
-        var review = Assert.Single(_pull.Reviews).Value;
-        Assert.Equal(("fails with [redacted]", "set [redacted]"), (review.Body, Assert.Single(review.Comments).Body));
+        Assert.Equal(SindriErrors.ReviewCommentNotPosted.Code, sent.Error.Code);
+        Assert.Empty(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task An_answer_that_got_lost_is_said_to_be_unsure_and_the_same_press_finds_the_review()
+    {
+        _forge.ReviewAnswerLost = SindriErrors.ForgeUnavailable.With("The line dropped.");
+
+        var lost = await Send(Request());
+        _forge.ReviewAnswerLost = null;
+        var again = await Send(Request());
+
+        Assert.Equal(("unsure", "already-sent"), (lost.Value.Outcome, again.Value.Outcome));
+        _ = Assert.Single(_pull.Reviews);
     }
 
     [Fact]
@@ -130,10 +153,24 @@ public sealed class SendReviewServiceTests : IDisposable
         Assert.Empty(_pull.Reviews);
     }
 
-    [Fact]
-    public async Task A_caller_that_is_neither_a_person_nor_a_session_sends_nothing()
+    [Theory]
+    [InlineData("session")]
+    [InlineData("service")]
+    [InlineData("mate")]
+    [InlineData("phone")]
+    [InlineData("terminal")]
+    public async Task Only_a_persons_press_in_the_app_sends(string who)
     {
-        var sent = await Send(Request(), CallerClass.Service);
+        var caller = who switch
+        {
+            "session" => Caller(CallerClass.Session),
+            "service" => Caller(CallerClass.Service),
+            "mate" => Caller(CallerClass.Human) with { IsMate = true },
+            "phone" => CallerContext.Remote(DeviceId.New(_h.Ids), _h.Ids),
+            _ => Caller(CallerClass.Human) with { Terminal = true },
+        };
+
+        var sent = await SendAs(caller, Request());
 
         Assert.Equal(SindriErrors.AuthRefused.Code, sent.Error.Code);
         Assert.Empty(_pull.Reviews);

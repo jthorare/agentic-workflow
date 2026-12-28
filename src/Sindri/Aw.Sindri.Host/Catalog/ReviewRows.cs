@@ -22,7 +22,7 @@ internal static class ReviewRows
             "POST", "/sindri/reviews/repos", ShellRows.Form("sindri review read <repo>"), "ready"),
         new(ActionId.From("SendReview"), typeof(SendReviewRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/reviews/{owner}/{repo}/{number}/review", ShellRows.Form("sindri review send <pr>"), "pending:W17"),
+            "POST", "/sindri/reviews/{owner}/{repo}/{number}/review", ShellRows.Form("sindri"), "ready") { OwnerOnly = true },
         new(ActionId.From("SendReviewFix"), typeof(SendReviewFixRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/fix", ShellRows.Form("sindri review fix <pr> <text>"), "ready"),
