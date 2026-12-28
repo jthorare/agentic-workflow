@@ -32,6 +32,13 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
     public bool TakesKeys { get; set; } = true;
 
     /// <inheritdoc />
+    public void ShowIn(Decorator place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        place.Child = Surface;
+    }
+
+    /// <inheritdoc />
     public void Go(Uri address)
     {
         ArgumentNullException.ThrowIfNull(address);

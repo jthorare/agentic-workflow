@@ -40,7 +40,7 @@ internal sealed class SystemWebPage : IWebPage
     public event EventHandler<WebPageEventArgs>? Changed;
 
     /// <inheritdoc />
-    public Control Surface => _view;
+    public void ShowIn(Decorator place) => place.Child = _view;
 
     private bool IsReady { get; set; }
 
