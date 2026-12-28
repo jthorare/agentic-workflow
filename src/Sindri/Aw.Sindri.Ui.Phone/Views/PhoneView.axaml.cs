@@ -30,6 +30,7 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
+        AddHandler(ContextRequestedEvent, OnBubbleAsked, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(LosingFocusEvent, OnLosingFocus);
@@ -96,6 +97,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+        CloseBubble();
     }
 
     // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
