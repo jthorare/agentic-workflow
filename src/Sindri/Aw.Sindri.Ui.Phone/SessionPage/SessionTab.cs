@@ -60,8 +60,10 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     /// <summary>Sets a value indicating whether the person types in the terminal; then a chat that arrives waits behind its button.</summary>
     internal bool IsTypingThere
     {
+        private get;
         set
         {
+            field = value;
             if (value && !HasTalk)
             {
                 Want(terminal: true);
@@ -93,6 +95,12 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         get;
         set
         {
+            // why: closing the phone leaves one of the two, and it must be the one a person types in
+            if (field && !value)
+            {
+                _wantsTerminal = IsTypingThere || (_wantsTerminal && !IsTyping);
+            }
+
             field = value;
             Follow();
         }
