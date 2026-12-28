@@ -13,4 +13,8 @@ public interface IPhonePush
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>What came of it; no expected failure throws.</returns>
     public ValueTask<PushOutcome> Send(PushAddress address, PushNote note, CancellationToken cancellationToken);
+
+    /// <summary>Drops what is kept about every address but these: a phone that was revoked or gave a new address leaves nothing behind.</summary>
+    /// <param name="addresses">The addresses that are still in use.</param>
+    public void Keep(IReadOnlyCollection<PushAddress> addresses);
 }

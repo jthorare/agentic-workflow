@@ -50,6 +50,8 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
         return outcome;
     }
 
+    public void Keep(IReadOnlyCollection<PushAddress> addresses) => refusal.Keep(addresses);
+
     private static void Check(PushNote note)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(note.Waiting, 1, nameof(note));

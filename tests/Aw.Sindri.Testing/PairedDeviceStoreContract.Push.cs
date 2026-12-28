@@ -38,6 +38,24 @@ public abstract partial class PairedDeviceStoreContract
     }
 
     [Fact]
+    public async Task The_devices_with_an_address_are_listed_the_address_given_last_first()
+    {
+        var store = Create();
+        var (phone, laptop, tablet) = (await PairOne(store, "1"), await PairOne(store, "2"), await PairOne(store, "3"));
+        _ = await store.SetPushAddress(laptop, "c3d4", "production", Token);
+        Advance(TimeSpan.FromMinutes(1));
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", Token);
+        _ = await store.SetPushAddress(tablet, "e5f6", "sandbox", Token);
+        _ = await store.Revoke(tablet, Owner, Token);
+
+        var targets = (await store.PushTargets(Token)).Value;
+
+        Expect.Equal(
+            phone.Value + " a1b2 Sandbox|" + laptop.Value + " c3d4 Production",
+            string.Join('|', targets.Select(static t => $"{t.Device.Id.Value} {t.Address.DeviceToken} {t.Address.Environment}")));
+    }
+
+    [Fact]
     public async Task An_unknown_device_stores_no_address()
     {
         var store = Create();

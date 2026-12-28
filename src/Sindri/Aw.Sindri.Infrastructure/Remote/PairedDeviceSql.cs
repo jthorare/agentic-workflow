@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Data;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 using Microsoft.Data.Sqlite;
 
@@ -11,6 +12,9 @@ internal static class PairedDeviceSql
     private const string Columns = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by, paired_by";
 
     internal const string SelectDevice = Columns + ", push_token IS NOT NULL FROM paired_devices";
+
+    internal const string SelectPushTargets =
+        Columns + ", push_token IS NOT NULL, push_token, push_environment FROM paired_devices WHERE push_token IS NOT NULL AND revoked_at IS NULL ORDER BY push_given_at DESC, id DESC";
 
     // why: a read doesn't migrate, so a ledger older than the address columns is read without them
     internal const string SelectDeviceWithoutPush = Columns + ", 0 FROM paired_devices";
@@ -60,6 +64,15 @@ internal static class PairedDeviceSql
             PairedBy = reader.IsDBNull(6) ? null : reader.GetString(6),
             Notifications = reader.GetInt64(7) != 0,
         };
+    }
+
+    internal sealed class TargetMapper : IRowMapper<(PairedDevice Device, PushAddress Address)>
+    {
+        internal static readonly TargetMapper Instance = new();
+
+        public (PairedDevice Device, PushAddress Address) Map(SqliteDataReader reader) => (
+            DeviceMapper.Instance.Map(reader),
+            new PushAddress(reader.GetString(8), string.Equals(reader.GetString(9), "sandbox", StringComparison.Ordinal) ? PushEnvironment.Sandbox : PushEnvironment.Production));
     }
 
     internal sealed class TextMapper : IRowMapper<string>

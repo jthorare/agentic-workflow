@@ -4,8 +4,10 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
+using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.PhonePush;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 
@@ -40,6 +42,10 @@ public sealed class RemoteAccessServiceTests
     private static FixedCallerContextAccessor Mate => new(A.Caller().Build() with { IsMate = true, HoldsHomeToken = true });
 
     private static FixedCallerContextAccessor Device(DeviceId? id = null) => new(CallerContext.Remote(id ?? DeviceId.From("dev_" + new string('7', 32)), new SequentialIdGenerator()));
+
+    private readonly FakePhonePush _push = new();
+
+    private PhoneSends Sends => new(_store, _push, _clock);
 
     private RemoteSwitch Switch => new(_store, _listener, _connections);
 
@@ -241,7 +247,7 @@ public sealed class RemoteAccessServiceTests
         using var second = _connections.Register(phone.DeviceId);
         using var other = _connections.Register(laptop.DeviceId);
 
-        var revoked = (await new RevokeDeviceService(_store, _connections, Owner).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Value;
+        var revoked = (await new RevokeDeviceService(_store, _connections, Owner, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Value;
 
         Assert.Equal(2, revoked.Closed);
         _ = Assert.NotNull(revoked.Device.RevokedAt);
@@ -255,7 +261,7 @@ public sealed class RemoteAccessServiceTests
     public async Task A_connection_that_registered_before_it_rechecked_is_closed_whichever_side_of_the_revoke_it_fell_on()
     {
         var phone = await Pair("phone");
-        var revoke = new RevokeDeviceService(_store, _connections, Owner);
+        var revoke = new RevokeDeviceService(_store, _connections, Owner, Sends);
 
         // the connection registered first: the revoke's cancel finds it
         using var before = _connections.Register(phone.DeviceId);
@@ -269,10 +275,23 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
+    public async Task Revoke_keeps_nothing_about_the_revoked_phones_address()
+    {
+        var phone = await Pair("phone");
+        var laptop = await Pair("laptop");
+        _ = await _store.SetPushAddress(phone.DeviceId, "aaaa", "sandbox", Cancel);
+        _ = await _store.SetPushAddress(laptop.DeviceId, "bbbb", "sandbox", Cancel);
+
+        _ = await new RevokeDeviceService(_store, _connections, Owner, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel);
+
+        Assert.Equal(["bbbb"], _push.Kept?.Select(static a => a.DeviceToken));
+    }
+
+    [Fact]
     public async Task Revoking_twice_is_safe_and_an_unknown_device_is_not_found()
     {
         var phone = await Pair("phone");
-        var revoke = new RevokeDeviceService(_store, _connections, Owner);
+        var revoke = new RevokeDeviceService(_store, _connections, Owner, Sends);
 
         var first = (await revoke.Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Value;
         _clock.Advance(TimeSpan.FromMinutes(1));
@@ -293,7 +312,7 @@ public sealed class RemoteAccessServiceTests
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, device).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, device).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, device).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
-        Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, device).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, device, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
 
         Assert.True(_listener.Listening);
         Assert.True((await _store.State(Cancel)).Value.Enabled);
@@ -439,7 +458,7 @@ public sealed class RemoteAccessServiceTests
     {
         var phone = await Pair("phone");
 
-        Assert.True((await new RevokeDeviceService(_store, _connections, Session).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).IsSuccess);
+        Assert.True((await new RevokeDeviceService(_store, _connections, Session, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).IsSuccess);
         Assert.True((await new TurnRemoteOffService(Switch, Reader, Session).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
 
         Assert.False((await _store.IsLive(phone.DeviceId, Cancel)).Value);

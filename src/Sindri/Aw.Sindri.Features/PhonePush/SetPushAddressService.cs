@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.PhonePush;
 /// <summary>Stores the calling device's Apple address. A refusal never repeats the address, and nothing here logs it.</summary>
 /// <param name="store">The paired devices.</param>
 /// <param name="callers">Names the calling device.</param>
-internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers) : IService<SetPushAddressRequest, PushAddressResponse>
+/// <param name="sends">Drops what is kept about the address that is no longer the device's.</param>
+internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers, PhoneSends sends) : IService<SetPushAddressRequest, PushAddressResponse>
 {
     // why a range: Apple says a device token's length may change
     private const int Shortest = 32;
@@ -36,6 +37,7 @@ internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerCon
         }
 
         var written = await store.SetPushAddress(device.Value, token, environment, cancellationToken).ConfigureAwait(false);
+        await sends.Refresh(CancellationToken.None).ConfigureAwait(false);
         return PushCaller.Stored(written, notifications: true);
     }
 }

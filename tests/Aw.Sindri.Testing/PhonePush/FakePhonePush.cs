@@ -12,6 +12,12 @@ public sealed class FakePhonePush : IPhonePush
     /// <summary>Gets what was sent, in order.</summary>
     public IReadOnlyList<(PushAddress Address, PushNote Note)> Sent => _sent;
 
+    /// <summary>Gets the addresses the last <see cref="Keep"/> named; null before the first.</summary>
+    public IReadOnlyCollection<PushAddress>? Kept { get; private set; }
+
+    /// <inheritdoc/>
+    public void Keep(IReadOnlyCollection<PushAddress> addresses) => Kept = [.. addresses];
+
     /// <summary>Says that Apple no longer knows this address.</summary>
     /// <param name="address">The address.</param>
     public void Forgotten(PushAddress address) => _ = _gone.Add(address);

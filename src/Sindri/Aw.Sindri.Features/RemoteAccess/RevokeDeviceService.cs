@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Features.PhonePush;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="store">The devices.</param>
 /// <param name="connections">The open remote connections.</param>
 /// <param name="callers">The current caller.</param>
-internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnections connections, ICallerContextAccessor callers) : IService<RevokeDeviceRequest, RevokeDeviceResponse>
+/// <param name="sends">Drops what is kept about the device's address.</param>
+internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnections connections, ICallerContextAccessor callers, PhoneSends sends) : IService<RevokeDeviceRequest, RevokeDeviceResponse>
 {
     public async ValueTask<Result<RevokeDeviceResponse>> Handle(RevokeDeviceRequest request, CancellationToken cancellationToken)
     {
@@ -23,6 +25,13 @@ internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnec
         }
 
         var revoked = await store.Revoke(request.Id, callers.Current?.Actor ?? "none", cancellationToken).ConfigureAwait(false);
-        return revoked.IsError ? revoked.Error : new RevokeDeviceResponse(RemoteDeviceView.From(revoked.Value), connections.Cancel(request.Id));
+        if (revoked.IsError)
+        {
+            return revoked.Error;
+        }
+
+        var closed = connections.Cancel(request.Id);
+        await sends.Refresh(CancellationToken.None).ConfigureAwait(false);   // why: the revoke is done, so a caller that hangs up doesn't stop it
+        return new RevokeDeviceResponse(RemoteDeviceView.From(revoked.Value), closed);
     }
 }

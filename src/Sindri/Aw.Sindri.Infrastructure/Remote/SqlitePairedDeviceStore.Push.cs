@@ -1,11 +1,12 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Infrastructure.Ledger;
 
 namespace Aw.Sindri.Infrastructure.Remote;
 
-/// <summary>The address Apple reaches a device at (the two columns of 'paired_devices' its own migration added). A revoke empties them in the store's other part.</summary>
+/// <summary>The address Apple reaches a device at (the columns of 'paired_devices' its own migration added). A revoke empties them in the store's other part.</summary>
 internal sealed partial class SqlitePairedDeviceStore
 {
     public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken)
@@ -16,6 +17,17 @@ internal sealed partial class SqlitePairedDeviceStore
     }
 
     public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => WritePush(id, token: null, environment: null, cancellationToken);
+
+    public async ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken)
+    {
+        var schema = await database.Schema(cancellationToken).ConfigureAwait(false);
+        if (schema.IsError || schema.Value.Applied < LedgerDatabase.PushAddressVersion)
+        {
+            return schema.IsError ? schema.Error : Results.Success<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>([]);
+        }
+
+        return await Read(new SqlStatement(PairedDeviceSql.SelectPushTargets), PairedDeviceSql.TargetMapper.Instance, cancellationToken).ConfigureAwait(false);
+    }
 
     private async ValueTask<Result<bool>> WritePush(DeviceId id, string? token, string? environment, CancellationToken cancellationToken)
     {
