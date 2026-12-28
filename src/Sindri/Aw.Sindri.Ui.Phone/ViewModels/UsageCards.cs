@@ -35,7 +35,8 @@ internal static class UsageCards
         var fullest = card.Bars.Where(static b => b.Used is not null).MaxBy(static b => b.Used);
         var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
         string? words;
-        if (fullest is { Used: >= 100 })
+        // why: the card writes the share with no decimals, so from 99.5 it reads "100% used"
+        if (fullest is { Used: >= 99.5 })
         {
             words = Named(fullest);
         }
