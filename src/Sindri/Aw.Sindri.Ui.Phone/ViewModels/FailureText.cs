@@ -116,9 +116,10 @@ internal static partial class FailureText
     {
         if (!_cards.TryGetValue(failure, out var make))
         {
-            var why = string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again."
-                : NamesAddress(detail, computer.Host) ? Hidden(detail)
-                : detail;
+            var line = WithoutHome(detail ?? string.Empty);
+            var why = line.Length == 0 ? $"{computer.Name} gave no reason. Try again."
+                : NamesAddress(line, computer.Host) ? Hidden(line)
+                : line;
             return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", why, _again);
         }
 
@@ -139,15 +140,19 @@ internal static partial class FailureText
         return $"It met an error{named} that this phone can't explain. Run 'sindri doctor' on the computer.";
     }
 
-    /// <summary>Says whether a line of the link names an address or a home folder: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
+    /// <summary>Says whether a line of the link names an address: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
     /// <param name="line">The line.</param>
     /// <param name="host">The computer's own host.</param>
-    /// <returns>True when the line holds the host as a whole word, an IP address, a port (in words, or after a name or a bracket) or a path into a home folder. A time of day is none of them.</returns>
+    /// <returns>True when the line holds the host as a whole word, an IP address, or a port: in words, or after a name or a bracket. A time of day is none of them.</returns>
     internal static bool NamesAddress(string line, string host) =>
         HasWord(line, host)
         || Ipv4OrPort.IsMatch(line)
-        || HomePath.IsMatch(line)
         || Colons.Matches(line).Any(static m => IsIpv6(m.Value.TrimEnd('.')) || IsIpv6(m.Value.TrimEnd('.', ':')));
+
+    /// <summary>Writes a home folder as '~', so that a line keeps its reason and loses the person's name.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The line without home folders.</returns>
+    internal static string WithoutHome(string line) => HomeFolder.Replace(line, "~");
 
     // why: a short host, such as "air", is also a piece of ordinary words
     private static bool HasWord(string line, string word) => Regex.IsMatch(
@@ -162,8 +167,8 @@ internal static partial class FailureText
     [GeneratedRegex(@"\b\d{1,3}(\.\d{1,3}){3}\b|(?<=\b\p{L}[\p{L}\d\-]*):\d{2,5}\b|\]:\d{1,5}\b|\bport\s+\d{1,5}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Ipv4OrPort { get; }
 
-    [GeneratedRegex(@"/(Users|home)/[^\s/]", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HomePath { get; }
+    [GeneratedRegex(@"/(Users|home)/[^\s/:'"",;)]+", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HomeFolder { get; }
 
     [GeneratedRegex(@"\bSND-[A-Z]+-\d{3}\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ErrorCode { get; }

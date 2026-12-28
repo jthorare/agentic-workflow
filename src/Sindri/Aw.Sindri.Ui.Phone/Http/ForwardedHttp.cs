@@ -51,7 +51,7 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
         var answer = await Send(ask, cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
-            return RemoteLinkErrors.PairRefused.With("Nothing answered when the phone tried to pair. Check that the computer is awake, then try again.");
+            return RemoteLinkErrors.PairRefused.With("Nothing answered the pair call. Check that the computer is awake, then try again.");
         }
 
         if (answer.Status != HttpStatusCode.OK)

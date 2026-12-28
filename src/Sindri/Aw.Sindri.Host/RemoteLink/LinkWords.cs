@@ -22,6 +22,7 @@ internal static class LinkWords
             LinkFailure.SindriNotInstalled => SindriErrors.RemoteSindriMissing.With($"{host} has no 'sindri' command (fix: install Sindri there, './setup.sh' in its agentic-workflow checkout; Sindri never installs it from here)"),
             LinkFailure.SindriNotRunning => SindriErrors.RemoteSindriStopped.With($"Sindri isn't running on {host} (fix: start it there, 'ssh {host} sindri --headless'; this command never starts it)"),
             LinkFailure.RemoteOff => SindriErrors.RemoteAccessOff.With($"remote access is off on {host} (fix: run 'sindri remote on' there)"),
+            LinkFailure.PortClosed => SindriErrors.TunnelFailed.With($"the remote port on {host} is closed: {said} (fix: run 'sindri remote status' there)"),
             LinkFailure.ComputerChanged => SindriErrors.HostChanged.With($"{host}: {said} (fix: {Again(host)})"),
             LinkFailure.AccessEnded => Unpaired(host),
             LinkFailure.ForwardingRefused => SindriErrors.TunnelFailed.With($"the ssh server on {host} forbids port forwards (fix: allow them there, 'AllowTcpForwarding local' in its sshd_config)"),
