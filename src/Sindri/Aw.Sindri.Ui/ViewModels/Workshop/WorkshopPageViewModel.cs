@@ -33,6 +33,26 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     /// <summary>Reads which ports are Sindri's own before an address opens; false while nobody can know. Null when no Sindri belongs to this page.</summary>
     internal Func<Task<bool>>? ReadOwnPorts { get; set; }
 
+    /// <summary>Marks a fault on the page (issue 7048), or null when nobody can keep one.</summary>
+    public FaultMarkViewModel? Marking
+    {
+        get;
+        init
+        {
+            field = value;
+            value?.PropertyChanged += (_, e) =>
+            {
+                if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.CanMark), StringComparison.Ordinal))
+                {
+                    OnChanged(nameof(CanMark));
+                }
+            };
+        }
+    }
+
+    /// <summary>True when a part of the shown page can be marked: not while it is on its way, because then nobody sees what a click would hit.</summary>
+    public bool CanMark => IsPageShown && Marking is { CanMark: true };
+
     /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
     public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
 
@@ -116,15 +136,33 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         }
         else
         {
+            Marking?.End(Labels.FaultPageWent);
             Page?.Reload();
         }
     }
 
     /// <summary>Goes one page back.</summary>
-    internal void Back() => Page?.Back();
+    internal void Back()
+    {
+        Marking?.End(Labels.FaultPageWent);
+        Page?.Back();
+    }
 
     /// <summary>Goes one page forward.</summary>
-    internal void Forward() => Page?.Forward();
+    internal void Forward()
+    {
+        Marking?.End(Labels.FaultPageWent);
+        Page?.Forward();
+    }
+
+    /// <summary>Lets the person mark a part of the page.</summary>
+    internal void Mark()
+    {
+        if (CanMark)
+        {
+            _ = Marking?.Start(CancellationToken.None);
+        }
+    }
 
     /// <summary>Says whether the Workshop shows. Hidden, it holds no web page; shown again, it opens the last address.</summary>
     /// <param name="shown">Whether it shows.</param>
@@ -216,6 +254,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     private void Load(IWebEngine from, Uri address)
     {
         _address = address;
+        Marking?.End(Labels.FaultPageWent);
         (FailedTitle, FailedReason) = (string.Empty, string.Empty);
         Page ??= OpenPage(from);
         Loading(address);
@@ -242,6 +281,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
             return;
         }
 
+        Marking?.End(Labels.FaultPageClosed);
         page.Changed -= OnChanged;
         Page = null;
         _closing = Task.WhenAll(_closing, page.Close());

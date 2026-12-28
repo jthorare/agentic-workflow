@@ -11,9 +11,10 @@ internal sealed partial class FaultMarkViewModel
     private static readonly FaultTarget _newCard = new(Card: null, Labels.FaultNewCard);
 
     private FaultSender? _sender;
+    private string? _sentBoard;
 
-    /// <summary>Opens a card in the app; null where the page can't, and then no button for it shows.</summary>
-    internal Action<string>? OpenCard { get; init; }
+    /// <summary>Opens a card of a board in the app; null where the page can't, and then no button for it shows.</summary>
+    internal Action<string, string>? OpenCard { get; init; }
 
     /// <summary>What the person says is wrong.</summary>
     public string Sentence
@@ -30,7 +31,15 @@ internal sealed partial class FaultMarkViewModel
     public const int MaxDetails = 1500;
 
     /// <summary>Everything that goes along with the sentence, for the person to read and change before the send.</summary>
-    public string Details { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
+    public string Details
+    {
+        get;
+        set
+        {
+            Set(ref field, value ?? string.Empty);
+            OnChanged(nameof(IsTextChanged));
+        }
+    } = string.Empty;
 
     /// <summary>The boards a new card can go on.</summary>
     public IReadOnlyList<FaultBoard> Boards
@@ -98,7 +107,7 @@ internal sealed partial class FaultMarkViewModel
     }
 
     /// <summary>True when there is a part, a sentence and a board.</summary>
-    public bool CanSend => CanPress && !IsSending;
+    public bool CanSend => CanPress;
 
     /// <summary>The same while it is on its way: a busy button stays enabled, so the keyboard keeps its place.</summary>
     public bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);
@@ -111,6 +120,7 @@ internal sealed partial class FaultMarkViewModel
         {
             Set(ref field, value);
             OnChanged(nameof(WasSent));
+            OnChanged(nameof(IsOpen));
         }
     } = string.Empty;
 
@@ -134,9 +144,9 @@ internal sealed partial class FaultMarkViewModel
     /// <summary>Opens the card the last fault went to.</summary>
     internal void OpenSentCard()
     {
-        if (SentCard is { } card)
+        if (SentCard is { } card && _sentBoard is { } board)
         {
-            OpenCard?.Invoke(card);
+            OpenCard?.Invoke(board, card);
         }
     }
 
@@ -171,7 +181,7 @@ internal sealed partial class FaultMarkViewModel
                 return;
             }
 
-            _sender = null;
+            (_sender, _draft, _made, _sentBoard) = (null, null, Details, board.Id);   // why: what is sent is no draft
             Sentence = string.Empty;
             (SentText, SentCard) = (sent.Value.Line, sent.Value.Card);
             Stop();

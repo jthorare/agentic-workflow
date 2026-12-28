@@ -31,7 +31,11 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Workshop))]
     private void InitWorkshop(IWebEngine? engine)
     {
-        Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl()) { ReadOwnPorts = ReadOwnPorts };
+        Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl())
+        {
+            ReadOwnPorts = ReadOwnPorts,
+            Marking = new FaultMarkViewModel(_api, Health.ApiUrl, OpenWebPage, _clock) { OpenCard = OpenLinkedCard },
+        };
         Health.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(Health.Api), StringComparison.Ordinal))
@@ -47,6 +51,8 @@ internal sealed partial class ShellViewModel
             }
         };
     }
+
+    private IMarkablePage? OpenWebPage() => Workshop.Page as IMarkablePage;
 
     // Read at each address that opens: the port can change while Sindri runs. A failed read leaves the port of the same Sindri as it was.
     private async Task<bool> ReadOwnPorts()

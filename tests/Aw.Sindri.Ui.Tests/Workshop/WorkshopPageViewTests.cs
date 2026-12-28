@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -6,9 +7,11 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
+using Aw.Sindri.Ui.Views.Workshop;
 
 namespace Aw.Sindri.Ui.Tests.Workshop;
 
@@ -129,6 +132,37 @@ public sealed class WorkshopPageViewTests : FrameHost
         Named<Button>(window, "WorkshopLink").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         Assert.Equal(PageId.Workshop, shell.CurrentPage);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Mark_a_fault_a_click_on_the_page_and_a_sentence_make_a_card() => OnWorkshop((window, shell) =>
+    {
+        Server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
+        Assert.False(Visible(window, "WorkshopMark"));
+        OpenByKeyboard(window);
+        (Page.Answer, Page.Shows) = (PartAnswers.PayButton, PagePictures.Of(ground: 255, others: 900, other: 20));
+        Named<Button>(window, "WorkshopMark").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var layer = Named<MarkLayer>(window, "WorkshopMarkLayer");
+        Assert.True(layer.IsFocused);
+        Assert.Equal(Page.Surface.Bounds.Size, layer.Bounds.Size);
+
+        var at = layer.TranslatePoint(new Point(50, 50), window) ?? default;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+        window.KeyTextInput("Does nothing");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        Settle(window);
+
+        Assert.Equal("Does nothing", Assert.Single(Server.AddedCards).Title);
+        _ = Assert.Single(Server.KeptPictures);
+        Assert.True(Visible(window, "FaultOpenCard"));
+        Assert.True(shell.Workshop.CanMark);
+        Named<Button>(window, "FaultDismiss").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.False(Visible(window, "WorkshopFault"));
         return Task.CompletedTask;
     });
 }
