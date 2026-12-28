@@ -71,8 +71,9 @@ internal sealed partial class BoardCardViewModel
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="resumes">Whether the person pressed Resume, so a failure says that.</param>
     /// <param name="say">What goes with the start; empty for a plain Start.</param>
+    /// <param name="agent">The agent picked in the Add card form, or null.</param>
     /// <returns>A task that ends when the start call finishes.</returns>
-    internal async Task Start(CancellationToken cancellationToken, bool resumes = false, string say = "")
+    internal async Task Start(CancellationToken cancellationToken, bool resumes = false, string say = "", string? agent = null)
     {
         if (!CanStart || !IsDraggable || _ports.StartCard is null)
         {
@@ -85,7 +86,7 @@ internal sealed partial class BoardCardViewModel
         {
             NoteText = string.Empty;
             StartResult = string.Empty;
-            if (await _ports.StartCard(this, say, cancellationToken).ConfigureAwait(true) is { } failed)
+            if (await _ports.StartCard(this, new CardStartAsk(say, agent), cancellationToken).ConfigureAwait(true) is { } failed)
             {
                 NoteText = _startNote = Labels.CardStartFailed(failed, resumes);
             }

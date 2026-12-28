@@ -238,6 +238,11 @@ every 20 s.
   also when the pause begins while they write. Any other step that itself writes to the ledger at the moment the pause
   begins fails: it may have effects outside Sindri, so it never runs twice.
 
+  A stop ends these waits at once (`StoppedBeforeStart`, issue 7119), so the worker stops as fast as without a pause. The
+  record counts one of its ten attempts and runs again after the next start. When it was the last attempt, the run asks
+  for the record again with ten new ones (`AskAgainInterceptor`). A step that still waited did nothing yet, so the run
+  asks for it again too.
+
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
   Sindri that was stopped in a pause stays stopped.
@@ -1484,7 +1489,7 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **An older Sindri** ignores `before` and answers with the newest messages. A client stops when a message's `seq` is not lower than the `before` it sent.
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
-- **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
+- **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
 - **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
 
 ### Watching for events (issue 5730)
@@ -1631,6 +1636,15 @@ A send is reserved in the ledger before it leaves and recorded once it arrived, 
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
 `sindri board card show <card>` lists the delivered replies and where the next one would go.
 
+Before Sindri types a line to Claude Code, it reads the screen (issue 7089). The same steps hold for a card's reply, a wake, a reminder, a workflow's line and the Mate:
+
+1. A draft in the input box stops the send. Sindri types nothing, says so and leaves the draft alone. A prompt that Claude only suggests, in dim text, is no draft.
+2. The prompt can use vim keys. In visual mode Sindri presses Escape, but only when the agent has reported the end of its turn, because Escape stops a running turn. Without that report, and for the Mate, it types nothing and says so. Then it types `i` where no `-- INSERT --` shows, and takes the letter out again when it was text.
+3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown.
+4. After Enter the line must be gone from the box. Only then the message is `delivered`.
+
+When a delivered message begins no turn, the card's next message goes in after 30 seconds, once the input box shows and is empty.
+
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
 
@@ -1643,6 +1657,7 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
 - `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing. For an idle agent whose own work runs in the background it adds `work runs in the background since <time>` (`backgroundSince` in the JSON).
+- In the app, the Add card form lists the agents under **Add and start** (`GET /sindri/boards/{board}/agents`), with the same lines as an opened card. The agent that a plain Start takes is marked. Change nothing, and the start names no agent. Enter adds the card without a start; the card then keeps the agent you picked, and its next Start takes it (`agent` of `POST /sindri/board-cards/details`, which takes only an agent that the card's own list offers now).
 - A card that never had an agent gets one: Claude Code, in a worktree of its own, with the card and your text as its first message. Two calls at the same moment start one agent.
 - A card whose agent ended (exit, ended by a person, its limit, a stop by Sindri, as idle, or a loss that a later scan confirms) resumes the same conversation. When that conversation is gone, a new agent starts. While the resume starts, the card reads `starting`.
 - The last workflow step's agent goes on once the card's runs are over, in the step's worktree, as a session of the card. The finished run stays as it is. It can't go on when that worktree was removed.

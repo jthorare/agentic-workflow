@@ -7,7 +7,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>A card's seat with the agents a person can choose for its next Start (issue 6916): which are offered, and why one can't be picked here.</summary>
 internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, IStartChecks checks) : ICardSeats
 {
-    private static readonly string[] _offered = [CardAgents.Claude, "codex", "antigravity"];
+    // in the order of the list
+    private static readonly string[] _offered = ["antigravity", CardAgents.Claude, "codex"];
 
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
@@ -16,7 +17,7 @@ internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, I
         // why: a choice is offered only where the next Start opens a new conversation; a resume keeps its own agent
         return read.IsError || read.Value is not { Route: "wake", Resumable: false, Occupant: "none", State: "none" or "ended" }
             ? read
-            : read.Value with { Choices = await Choices(card.Card, cancellationToken).ConfigureAwait(false) };
+            : read.Value with { Choices = await Offered(CardAgents.Of(card.Card), catalog, checks, cancellationToken).ConfigureAwait(false) };
     }
 
     /// <summary>Why <paramref name="ready"/> can't start: 'not installed' or 'not signed in'; null when it can.</summary>
@@ -27,9 +28,9 @@ internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, I
         _ => "not installed",
     };
 
-    private async ValueTask<IReadOnlyList<CardSeatChoice>> Choices(BoardCardRow card, CancellationToken cancellationToken)
+    /// <summary>The agents offered where a plain Start takes <paramref name="picked"/>: for a card, and for one that is not on the board yet (issue 7014).</summary>
+    internal static async ValueTask<IReadOnlyList<CardSeatChoice>> Offered(string picked, IAgentCatalog catalog, IStartChecks checks, CancellationToken cancellationToken)
     {
-        var picked = CardAgents.Of(card);
         // why: the closed list shows the marked line, so the card's own agent has one even when it is not one of the three
         var offered = _offered.Contains(picked, StringComparer.Ordinal) ? _offered : [.. _offered, picked];
         var choices = new List<CardSeatChoice>(offered.Length);

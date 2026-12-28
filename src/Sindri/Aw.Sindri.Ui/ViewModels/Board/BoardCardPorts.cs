@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>What a board card's actions call: Open in Rex, opening its PR link, and Clawban card operations (Start, Move, Hands-off, Select detail, Peek terminal, Run workflow).</summary>
 /// <param name="FocusRex">Asks Sindri to focus a Rex block; returns null on success, or the refusal.</param>
 /// <param name="OpenLink">Asks the system to open an https link; returns whether it opened.</param>
-/// <param name="StartCard">Starts work for a card with the text to send, empty for none; returns null on success, or an error.</param>
+/// <param name="StartCard">Starts work for a card with what goes with it; returns null on success, or an error.</param>
 /// <param name="MoveCard">Moves a card to another column; returns null on success, or an error.</param>
 /// <param name="SetHandsOff">Toggles a card's hands-off flag; returns null on success, or an error.</param>
 /// <param name="SelectCard">Opens the right card detail panel for the card.</param>
@@ -24,7 +24,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed record BoardCardPorts(
     Func<string, CancellationToken, Task<Error?>> FocusRex,
     Func<Uri, CancellationToken, Task<bool>> OpenLink,
-    Func<BoardCardViewModel, string, CancellationToken, Task<Error?>>? StartCard = null,
+    Func<BoardCardViewModel, CardStartAsk, CancellationToken, Task<Error?>>? StartCard = null,
     Func<BoardCardViewModel, string, CancellationToken, Task<Error?>>? MoveCard = null,
     Func<BoardCardViewModel, bool, CancellationToken, Task<Error?>>? SetHandsOff = null,
     Action<BoardCardViewModel>? SelectCard = null,
