@@ -63,7 +63,7 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
 
         return notes.TryGetValue(launch, out var note)
             ? WithCodexLimit(shown, note, turns)
-            : shown with { LimitedSince = MarkedLimit(launch) };
+            : shown with { LimitedSince = files.TurnLimitAt(launch) };
     }
 
     // why: the newest record of this session decides; with no id known, the newest in its worktree
@@ -72,10 +72,6 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
         var turn = turns.FirstOrDefault(t => string.Equals(t.Worktree, note.Worktree, StringComparison.Ordinal) && (!row.IdKnown || string.Equals(t.SessionId, row.Id.Value, StringComparison.Ordinal)));
         return turn?.LimitedAt is { } at && at >= note.Since ? row with { LimitedSince = at, LimitOnOwnAccount = turn.OwnAccount } : row;
     }
-
-    // why: a turn that ended well after the mark says the session went on, also where no prompt hook removed the mark
-    private DateTimeOffset? MarkedLimit(LaunchId launch) =>
-        files.TurnLimitAt(launch) is { } at && !(files.TurnEndedAt(launch) > at) ? at : null;
 
     /// <summary><see cref="LaunchSteps.Of"/>.</summary>
     /// <param name="ids">The launches the sessions about to be served name.</param>

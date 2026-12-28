@@ -26,33 +26,41 @@ internal static class UsageCards
     }
 
     /// <summary>
-    /// What holds a session of <paramref name="provider"/> that stopped at <paramref name="since"/>: a window that is full; else one that has started over since, so the wait may be over;
-    /// else the fullest. With its age when the figure is old; null when Sindri has no window of it.
+    /// What holds a session of <paramref name="provider"/> that stopped at <paramref name="since"/>: a window that is full. With none full, a figure read after the stop says that usage is left
+    /// again; an older one names a window that has started over since, else the fullest. With its age when the figure is old; null when Sindri has no window of it.
     /// </summary>
     internal static string? Holding(string provider, UsageLimitsView limits, TimeProvider clock, DateTimeOffset since)
     {
         var card = Card(provider, provider, limits, clock);
         var fullest = card.Bars.Where(static b => b.Used is not null).MaxBy(static b => b.Used);
-        var bar = fullest is { Used: >= 100 } ? fullest : StartedOver(card, provider, limits, clock.GetUtcNow(), since) ?? fullest;
-        if (bar is null)
+        var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
+        string? words;
+        if (fullest is { Used: >= 100 })
         {
-            return null;
+            words = Named(fullest);
+        }
+        else if (card.Bars.Count > 0 && found?.ObservedAt > since)
+        {
+            words = "There is usage left again";
+        }
+        else
+        {
+            var bar = StartedOver(card, found, clock.GetUtcNow(), since) ?? fullest;
+            words = bar is null ? null : Named(bar);
         }
 
-        var words = bar.Label + ": " + bar.Text;
-        return card.IsOld ? words + " (" + card.AsOf + ")" : words;
+        return words is null || !card.IsOld ? words : words + " (" + card.AsOf + ")";
     }
 
+    private static string Named(UsageBar bar) => bar.Label + ": " + bar.Text;
+
     // why: the card holds one bar per window, in the windows' order
-    private static UsageBar? StartedOver(UsageCard card, string provider, UsageLimitsView limits, DateTimeOffset now, DateTimeOffset since)
-    {
-        var windows = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal))?.Windows ?? [];
-        return card.Bars.Zip(windows)
+    private static UsageBar? StartedOver(UsageCard card, UsageProviderView? found, DateTimeOffset now, DateTimeOffset since) =>
+        card.Bars.Zip(found?.Windows ?? [])
             .Where(p => p.Second.ResetsAt is { } at && at <= now && at > since)
             .OrderBy(static p => p.Second.ResetsAt)
             .Select(static p => p.First)
             .FirstOrDefault();
-    }
 
     /// <summary>A time that has been, as the page says it: the day only when it isn't today.</summary>
     internal static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
