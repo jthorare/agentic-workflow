@@ -11,6 +11,7 @@ internal sealed partial class BoardHubViewModel
     private static readonly string[] _takenOutcomes = ["started", "resumed", "answered", "delivered", "queued"];
 
     private const string NeedsRepoCode = "SND-WAKE-017";
+    private const string SeatChangedCode = "SND-WAKE-004";
 
     // the refusals after which Sindri holds nothing under the id, whether or not they say so: a used id and a start that is not built
     private static readonly string[] _nothingKept = ["SND-WAKE-005", "SND-WAKE-099", "SND-BOARD-013"];
@@ -69,13 +70,14 @@ internal sealed partial class BoardHubViewModel
         }
 
         var seat = _replyDetail?.Agent;
-        return new RailPress(_showDetailProperties, seat?.Generation ?? 0, seat?.Session, seat is null ? null : MarkOf(seat));
+        return new RailPress(_showDetailProperties, seat?.Generation ?? -1, seat?.Session, seat is null ? null : MarkOf(seat));
     }
 
     private async Task<Error> RefusedStart(BoardCardViewModel card, CardWakeBody body, RailPress press, Error error)
     {
         var refused = StartRefused(body, press, error);
-        NotePressNote(card, press);
+        // why: the seat this refusal speaks of is the one the next read brings, so that read doesn't take the note away
+        NotePressNote(card, press, overNext: string.Equals(error.Code, SeatChangedCode, StringComparison.Ordinal));
         // why: the line under the button names the list, so it waits to know there is one
         return string.Equals(refused.Code, NeedsRepoCode, StringComparison.Ordinal) && !await OfferRepos(card.Id).ConfigureAwait(true)
             ? new Error(Labels.NoRepoToChooseCode, refused.Kind, refused.Message)

@@ -26,6 +26,20 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((2L, _other.Value, "model-now"), (seat.Generation, seat.Launch, seat.Model));
     }
 
+    [Fact]
+    public async Task A_resumed_agent_counts_and_an_opened_terminal_does_not()
+    {
+        var w = await World.Start(_home.Path);
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        var old = Ended(SessionEndReason.Exit);
+        first.Views.Launches.AddRange([old, old with { Id = _other, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 }, old with { Id = _laterStep, Mode = LaunchMode.Attach, Ended = null, Sequence = 3 }]);
+        await LinkTo(first, old.Id);
+        await LinkTo(first, _other);
+
+        Assert.Equal(2L, (await first.Seat()).Value.Generation);
+    }
+
     // a start that failed ran no agent, and a session that Sindri did not launch is not one of its own
     [Fact]
     public async Task A_failed_start_and_a_foreign_session_leave_the_seat_at_0()

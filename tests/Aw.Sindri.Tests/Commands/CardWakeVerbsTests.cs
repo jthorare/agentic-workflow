@@ -99,16 +99,18 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Contains($"--request-id {Id} --seat 4", Err, StringComparison.Ordinal);
     }
 
-    // the old number is refused each time, so the hint to send the same call again would lead nowhere
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_choice_refused_for_an_old_seat_number_does_not_offer_the_same_call_again()
+    // the same call is refused each time, so the hint to send it again would lead nowhere
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SND-WAKE-004")]
+    [InlineData("SND-WAKE-005")]
+    public async Task A_choice_refused_for_its_number_or_its_id_does_not_offer_the_same_call_again(string refusal)
     {
-        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.Conflict, """{"type":"about:blank","title":"SND-WAKE-004","status":409,"detail":"The card's seat changed"}""");
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.Conflict, $$"""{"type":"about:blank","title":"{{refusal}}","status":409,"detail":"Refused"}""");
 
         var code = await Run(api, "card", "wake", Card, "--text", "x", "--agent", "codex", "--seat", "3", "--request-id", Id);
 
         Assert.Equal(2, code);
-        Assert.StartsWith("SND-WAKE-004 ", Err, StringComparison.Ordinal);
+        Assert.StartsWith(refusal + " ", Err, StringComparison.Ordinal);
         Assert.DoesNotContain("--request-id", Err, StringComparison.Ordinal);
     }
 

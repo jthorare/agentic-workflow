@@ -84,10 +84,10 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         return read.IsError ? read.Error : read.Value.Value.Generation;
     }
 
-    // why: a failed request may still have arrived, and only the same id with the same number is never sent twice; an old number is refused each time
+    // why: a failed request may still have arrived, and only the same id with the same number is never sent twice; an old number, and an id that belongs to another request, are refused each time
     private static Kernel.Error Again(Kernel.Error error, string id, long? seat)
     {
-        if (string.Equals(error.Code, SindriErrors.WakeSeatChanged.Code, StringComparison.Ordinal))
+        if (string.Equals(error.Code, SindriErrors.WakeSeatChanged.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.WakeRequestIdReused.Code, StringComparison.Ordinal))
         {
             return error;
         }

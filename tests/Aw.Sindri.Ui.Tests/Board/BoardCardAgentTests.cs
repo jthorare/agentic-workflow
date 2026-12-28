@@ -101,6 +101,29 @@ public sealed class BoardCardAgentTests
         Assert.Equal(same, string.Equals(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparison.Ordinal));
     }
 
+    // the seat changed under the press: the next read shows the new seat and must not take the reason away
+    [Fact]
+    public async Task A_press_refused_for_an_old_seat_keeps_its_reason_when_the_new_seat_shows()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Offer(marked: "claude-code", antigravity: null, seat: 3);
+        await hub.LoadReplies(Token);
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-004", ErrorKind.Conflict, "The card's seat changed"));
+        await card.Start(Token);
+        var said = card.NoteText;
+
+        Offer(marked: "claude-code", antigravity: null, seat: 4);
+        await hub.LoadReplies(Token);
+        var shown = card.NoteText;
+        Offer(marked: "claude-code", antigravity: null, seat: 5);
+        await hub.LoadReplies(Token);
+
+        Assert.NotEmpty(said);
+        Assert.Equal((said, string.Empty), (shown, card.NoteText));
+    }
+
     [Fact]
     public async Task Start_without_a_choice_names_no_agent()
     {

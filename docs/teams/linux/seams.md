@@ -54,7 +54,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
-| `generation` | the seat's number after this call; it grows with each new session |
+| `generation` | the seat's number right after this call. It grows when the new session has started, so `started` and `resumed` can still hold the old number: read the seat again before the next `expectSeat` |
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
