@@ -17,6 +17,19 @@ public sealed class BoardCardMergeTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_press_on_a_pull_request_merged_already_says_already_merged()
+    {
+        _server.MergeAlready = true;
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+
+        await hub.AskMerge(card, Token);
+        await hub.Merge(card, Token);
+
+        Assert.Equal("Already merged.", card.QuickActionStatusText);
+    }
+
+    [Fact]
     public async Task The_question_names_the_pull_request_the_head_and_the_review_and_the_press_sends_that_head()
     {
         using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());

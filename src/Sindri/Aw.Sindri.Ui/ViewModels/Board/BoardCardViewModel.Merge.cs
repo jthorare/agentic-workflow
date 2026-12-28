@@ -52,10 +52,10 @@ internal sealed partial class BoardCardViewModel
     }
 
     /// <summary>The server answered that it merged.</summary>
-    internal void Merged(string pull)
+    internal void Merged(string pull, bool already)
     {
         _mergedPull = pull;
-        EndMerge(Labels.BoardMerged(pull));
+        EndMerge(already ? Labels.BoardAlreadyMerged : Labels.BoardMerged(pull));
     }
 
     // why: the card carries no head or base, so any change of its pull request drops the question; the server checks all three again

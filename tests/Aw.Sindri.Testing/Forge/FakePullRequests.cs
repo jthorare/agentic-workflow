@@ -326,6 +326,11 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         {
             if (MergeStatus is { } forced)
             {
+                if (MergeLandsAnyway)
+                {
+                    p.State = PullState.Merged;
+                }
+
                 return new PullMergeOutcome(forced, MergedSha: null, MergeReason ?? "set by the test");
             }
 

@@ -38,7 +38,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        card.Merged(merged.Value.Pull);
+        card.Merged(merged.Value.Pull, merged.Value.AlreadyMerged);
         await Refresh(url, cancellationToken).ConfigureAwait(true);
     }
 }

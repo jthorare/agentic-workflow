@@ -55,7 +55,7 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMerg
         var shown = string.Equals(pull.Pr, request.Pull, StringComparison.OrdinalIgnoreCase);
         if (shown && CardMergeLook.IsMergedAt(pull.View, head))
         {
-            return done;
+            return done with { AlreadyMerged = true };
         }
 
         // why: the card's pull request may have changed since the question; only the one that was shown merges
@@ -85,36 +85,45 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMerg
     // why: no cancellation from here: a caller that hangs up must not turn a merge into an unknown one
     private async ValueTask<Result<MergeCardResponse>> MergeAndRecord(Press press)
     {
-        var live = await profile.Latest(CancellationToken.None).ConfigureAwait(false);
-        if (live.IsError)
+        var method = await LiveMethod().ConfigureAwait(false);
+        if (method.IsError)
         {
-            return live.Error;
+            return method.Error;
         }
 
         var (pull, done) = (press.Pull, press.Done);
-        var method = Method(MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod));
-        var merged = await pulls.Merge(new PullMerge(pull.Link, method, done.Head), CancellationToken.None).ConfigureAwait(false);
+        var merged = await pulls.Merge(new PullMerge(pull.Link, method.Value, done.Head), CancellationToken.None).ConfigureAwait(false);
+        var unanswered = merged.IsError && string.Equals(merged.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal);
+
+        // why: a forge that refused and then reads as merged was merged by somebody else
+        var elsewhere = done with { AlreadyMerged = true };
         var result = merged.IsError
-            ? await After(pull.Link, done.Head, done, Said(merged.Error)).ConfigureAwait(false)
+            ? await After(pull.Link, done.Head, unanswered ? done : elsewhere, Said(merged.Error)).ConfigureAwait(false)
             : merged.Value.Status switch
             {
                 PullMergeStatus.Merged => done,
                 PullMergeStatus.HeadMoved => Moved(),
-                PullMergeStatus.Blocked or _ => await After(pull.Link, done.Head, done, Refused(merged.Value.Reason)).ConfigureAwait(false),
+                PullMergeStatus.Blocked or _ => await After(pull.Link, done.Head, elsewhere, Refused(merged.Value.Reason)).ConfigureAwait(false),
             };
-        await Record(press, result.IsSuccess, unanswered: merged.IsError && string.Equals(merged.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)).ConfigureAwait(false);
+        await Record(press, result, unanswered).ConfigureAwait(false);
         return result;
     }
 
+    private async ValueTask<Result<PullMergeMethod>> LiveMethod()
+    {
+        var live = await profile.Latest(CancellationToken.None).ConfigureAwait(false);
+        return live.IsError ? live.Error : Method(MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod));
+    }
+
     // why: GitHub has or may have the merge, so a line that can't be written must not change what the press says
-    private async ValueTask Record(Press press, bool merged, bool unanswered)
+    private async ValueTask Record(Press press, Result<MergeCardResponse> result, bool unanswered)
     {
         var (by, pull) = (press.Done.AllowedBy, press.Done.Pull);
-        if (merged)
+        if (result.IsSuccess && !result.Value.AlreadyMerged)
         {
             _ = await cards.RecordMerge(new BoardCardMerged(press.Card, pull, press.Done.Head, by.How, by.Actor, by.At, press.Unreviewed), CancellationToken.None).ConfigureAwait(false);
         }
-        else if (unanswered)
+        else if (!result.IsSuccess && unanswered)
         {
             _ = await cards.RecordUnansweredMerge(new BoardCardMergeUnanswered(press.Card, pull, press.Done.Head, by.How, by.Actor, by.At, press.Unreviewed), CancellationToken.None).ConfigureAwait(false);
         }

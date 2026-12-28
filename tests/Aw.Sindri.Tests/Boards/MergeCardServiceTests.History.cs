@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
@@ -64,7 +65,56 @@ public sealed partial class MergeCardServiceTests
         var pressed = await Press(card);
 
         Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        Assert.True(pressed.Value.AlreadyMerged);
         Assert.Empty(await MergeLines(card));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_refused_merge_of_a_pull_request_somebody_else_merged_says_already_merged_and_leaves_no_line(bool blocked)
+    {
+        var card = await Card(Green(1));
+        _forge.MergeLandsAnyway = true;
+        if (blocked)
+        {
+            _forge.MergeStatus = PullMergeStatus.Blocked;
+        }
+        else
+        {
+            _forge.MergeFailure = SindriErrors.ForgeRepoRefused.With("AW-FORGE-009: not allowed");
+        }
+
+        var pressed = await Press(card);
+
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        Assert.True(pressed.Value.AlreadyMerged);
+        Assert.Empty(await MergeLines(card));
+    }
+
+    [Fact]
+    public async Task A_reviewed_head_pressed_as_unreviewed_is_kept_as_reviewed()
+    {
+        var card = await Card(Green(1));
+
+        _ = await Press(Shown(card) with { Unreviewed = true });
+
+        var line = Assert.Single(await MergeLines(card));
+        Assert.Equal($"merged acme/api#1 at {Head[..7]}", line.Reason);
+    }
+
+    [Fact]
+    public async Task A_merge_without_a_review_and_without_an_answer_says_both()
+    {
+        var pull = Green(1);
+        Unreviewed(1, pull);
+        var card = await Card(pull);
+        _forge.MergeFailure = Unreachable;
+
+        _ = await Press(Shown(card) with { Unreviewed = true });
+
+        var line = Assert.Single(await MergeLines(card));
+        Assert.Equal($"Merge asked for; GitHub gave no answer (acme/api#1 at {Head[..7]}, without a review)", line.Reason);
     }
 
     private async Task<IReadOnlyList<BoardCardHistoryRow>> MergeLines(Core.Ids.BoardCardId card)
