@@ -784,3 +784,23 @@ const Aw.Sindri.Core.Boards.IAgentLastMessage.MaxCharacters = 20000 -> int
 Aw.Sindri.Core.Graph.Rerun.RestoredSteps
 static Aw.Sindri.Core.Graph.Rerun.RestoredSteps.Of(Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, Aw.Sindri.Core.Graph.Runs.WorkflowRun! run, Aw.Sindri.Core.Graph.GraphSpec? spec, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Graph.Ids.NodeId>!>
 static Aw.Sindri.Core.Graph.Rerun.RestoredSteps.Source(Aw.Sindri.Core.Graph.Runs.WorkflowRun! run) -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId?
+Aw.Sindri.Core.Boards.AgentConversation
+Aw.Sindri.Core.Boards.AgentConversation.<Clone>$() -> Aw.Sindri.Core.Boards.AgentConversation!
+Aw.Sindri.Core.Boards.AgentConversation.AgentConversation(string? Text, string? Folder, System.DateTimeOffset? BeganAt) -> void
+Aw.Sindri.Core.Boards.AgentConversation.Deconstruct(out string? Text, out string? Folder, out System.DateTimeOffset? BeganAt) -> void
+Aw.Sindri.Core.Boards.AgentConversation.Equals(Aw.Sindri.Core.Boards.AgentConversation? other) -> bool
+override Aw.Sindri.Core.Boards.AgentConversation.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.AgentConversation.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.AgentConversation.ToString() -> string!
+static Aw.Sindri.Core.Boards.AgentConversation.operator !=(Aw.Sindri.Core.Boards.AgentConversation? left, Aw.Sindri.Core.Boards.AgentConversation? right) -> bool
+static Aw.Sindri.Core.Boards.AgentConversation.operator ==(Aw.Sindri.Core.Boards.AgentConversation? left, Aw.Sindri.Core.Boards.AgentConversation? right) -> bool
+Aw.Sindri.Core.Boards.AgentConversation.Text.get -> string?
+Aw.Sindri.Core.Boards.AgentConversation.Text.init -> void
+Aw.Sindri.Core.Boards.AgentConversation.Folder.get -> string?
+Aw.Sindri.Core.Boards.AgentConversation.Folder.init -> void
+Aw.Sindri.Core.Boards.AgentConversation.BeganAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.AgentConversation.BeganAt.init -> void
+Aw.Sindri.Core.Boards.IAgentConversations
+Aw.Sindri.Core.Boards.IAgentConversations.Read(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.AgentConversation?>
+Aw.Sindri.Core.Launches.IWorkFolders
+Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool

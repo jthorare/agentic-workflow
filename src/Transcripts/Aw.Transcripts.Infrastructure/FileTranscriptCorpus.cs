@@ -64,7 +64,7 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         return read.Map(r => new SessionTranscript(Session(file, r.Parsed, r.HumanTurns, all), r.Turns, r.Parsed.SkippedLines));
     }
 
-    public async ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken)
+    public async ValueTask<AgentReply?> Of(string agentSession, CancellationToken cancellationToken)
     {
         var file = TranscriptFileFinder.Find(settings.Roots)
             .Where(f => !f.IsSubagentByPlace && Path.GetFileNameWithoutExtension(f.Path).EndsWith(agentSession, StringComparison.OrdinalIgnoreCase))
@@ -75,7 +75,7 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         }
 
         var read = await reader.Read(file, cancellationToken, tailBytes: TailBytes).ConfigureAwait(false);
-        return read.IsError ? null : TurnAssembler.Assemble(file.SessionOf(), read.Value.Entries).LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text;
+        return read.IsError ? null : new AgentReply(TurnAssembler.Assemble(file.SessionOf(), read.Value.Entries).LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text, read.Value.Cwd, read.Value.First);
     }
 
     private TranscriptSession Session(TranscriptFile file, ParsedFile parsed, int humanTurns, IReadOnlyList<TranscriptFile> all)

@@ -91,6 +91,23 @@ public sealed class RunDetailLastMessageTests
     }
 
     [Fact]
+    public async Task Another_runs_page_never_shows_the_message_kept_for_this_one()
+    {
+        const string Next = "morning-check@1:2";
+        Say("said", "From the first run.");
+        var (page, agent) = await Opened();
+        Assert.Equal("From the first run.", agent.LastMessage!.Text);
+        _f.Server.WorkflowRunAnswers[Next] = new RouteAnswer(HttpStatusCode.OK, RouteAnswer.Api("workflow-runs-run", "finished").Body.Replace(RunId, Next, StringComparison.Ordinal));
+        _f.Server.StepMessageAnswers[Next + " agent 0"] = new RouteAnswer(HttpStatusCode.OK, """{"state":"said","node":"agent","item":0,"title":"Look for drift","text":"From the next run.","cut":false}""");
+
+        await page.OpenRun(Next, Token);
+
+        Assert.Equal(Next, page.Run.Id);
+        Assert.Equal("From the next run.", Agent(page).LastMessage?.Text);
+        Assert.Equal([Step, Next + " agent 0"], _f.Server.StepMessageCalls);
+    }
+
+    [Fact]
     public async Task A_failed_read_can_be_asked_for_again()
     {
         _f.Server.StepMessageAnswers[Step] = RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-INTERNAL-001", "it broke");

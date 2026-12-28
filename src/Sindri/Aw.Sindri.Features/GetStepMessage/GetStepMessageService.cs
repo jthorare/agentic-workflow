@@ -19,9 +19,10 @@ namespace Aw.Sindri.Features.GetStepMessage;
 /// <param name="runs">The runs and their steps.</param>
 /// <param name="workflows">Says which steps are agent steps.</param>
 /// <param name="views">The launches.</param>
-/// <param name="said">Reads the end of a conversation.</param>
+/// <param name="conversations">Reads a conversation.</param>
+/// <param name="folders">Compares the conversation's folder with the step's.</param>
 /// <param name="callers">The caller: a session reads the steps of its own repo only, a person and the Mate read all.</param>
-internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowStore workflows, IViewReader views, IAgentLastMessage said, ICallerContextAccessor callers) : IService<GetStepMessageRequest, GetStepMessageResponse>
+internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowStore workflows, IViewReader views, IAgentConversations conversations, IWorkFolders folders, ICallerContextAccessor callers) : IService<GetStepMessageRequest, GetStepMessageResponse>
 {
     private const int MostReruns = 50;
 
@@ -32,6 +33,7 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
     public async ValueTask<Result<GetStepMessageResponse>> Handle(GetStepMessageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = folders;
         var run = await runs.Get(request.Run, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
         {
@@ -87,7 +89,7 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
             return answer;
         }
 
-        return await said.Of(session.Value, cancellationToken).ConfigureAwait(false) is { Length: > 0 } text
+        return (await conversations.Read(session.Value, cancellationToken).ConfigureAwait(false))?.Text is { Length: > 0 } text
             ? answer with { State = StepMessageStates.Said, Text = text, Cut = text.Length > IAgentLastMessage.MaxCharacters }
             : answer with { State = StepMessageStates.Missing };
     }

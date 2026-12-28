@@ -73,6 +73,17 @@ public sealed class BoardCardLastMessageTests : IDisposable
         Assert.False(card.HasLastMessage);
     }
 
+    [Fact]
+    public async Task An_ended_steps_message_is_offered_while_a_later_step_of_the_run_works()
+    {
+        Say("said", "Planned.");
+        var card = await Board("running");
+
+        _hub.SelectCard(card);
+
+        Assert.Equal((true, "Plan it", "Planned."), (card.HasLastMessage, card.LastMessage?.TitleText, card.LastMessage?.Text));
+    }
+
     [Theory]
     [InlineData("missing", Labels.StepMessageMissing)]
     [InlineData("unrecorded", Labels.StepMessageUnrecorded)]

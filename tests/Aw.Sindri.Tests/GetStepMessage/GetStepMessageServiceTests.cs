@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetStepMessage;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
@@ -25,6 +26,7 @@ public sealed class GetStepMessageServiceTests
 {
     private const string Mine = "11111111-1111-4111-8111-111111111111";
     private const string Other = "22222222-2222-4222-8222-222222222222";
+    private const string Folder = "/work/api/.claude/worktrees/wf-morning-check-1";
 
     private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
     private static readonly WorkflowSlug _slug = WorkflowSlug.From("morning-check");
@@ -70,17 +72,17 @@ public sealed class GetStepMessageServiceTests
                 EndedAt = status == NodeRunStatus.Running ? null : KnownInstants.Epoch.AddMinutes(minute),
             }, Token)).Value;
 
-    private void Launch(string node, string? session, string agent = "claude-code", int minute = 0, int item = 0, bool reported = false) =>
+    private void Launch(string node, string? session, string agent = "claude-code", int minute = 0, int item = 0, bool reported = false, string? folder = Folder) =>
         _launches.Add(new LaunchRow(LaunchId.From("LCH-" + (_launches.Count + 1).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)), A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From(agent), "engine",
             LaunchState.Started, KnownInstants.Epoch.AddMinutes(minute), OutcomeAt: null, Code: null, Message: null, Stage: null,
             SessionId: session is null || reported ? null : SessionId.From(session), ReportedSessionId: session is null || !reported ? null : SessionId.From(session), TabTitle: null, Viewer: null, Late: false, Attach: null,
-            CatalogSource: null, ArgvHash: null, new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep(State: node, Run: _run.Value, Node: node) { LoopItem = item }, Sequence: _launches.Count + 1));
+            CatalogSource: null, ArgvHash: null, new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep(State: node, Run: _run.Value, Node: node) { LoopItem = item }, Sequence: _launches.Count + 1) { Folder = folder });
 
     private async Task<Result<GetStepMessageResponse>> Ask(GetStepMessageRequest request, CallerClass caller = CallerClass.Human, string? repo = null)
     {
         var ids = new SequentialIdGenerator();
         var context = new CallerContext(caller, Terminal: false, "test", ids.New<CommandId>(), ids.New<CorrelationId>(), repo is null ? null : RepoName.From(repo));
-        return await new GetStepMessageService(_runs, _workflows, new LaunchViews(_launches), _said, new FixedCallerContextAccessor(context)).Handle(request, Token);
+        return await new GetStepMessageService(_runs, _workflows, new LaunchViews(_launches), _said, new WorkFolders(), new FixedCallerContextAccessor(context)).Handle(request, Token);
     }
 
     private async Task<GetStepMessageResponse> Read(string? node = null, int item = 0, WorkflowRunId? run = null)
@@ -209,16 +211,71 @@ public sealed class GetStepMessageServiceTests
     }
 
     [Fact]
-    public async Task While_an_agent_step_runs_nothing_is_read()
+    public async Task While_a_later_agent_step_runs_the_one_that_ended_answers()
     {
         await Run();
         await Step("build");
         await Step("review", NodeRunStatus.Running, output: null);
         Launch("build", Mine);
+        Launch("review", Other);
+        _said.Say(Mine, "built");
+        _said.Say(Other, "half a review");
+
+        Assert.Equal(("said", _build, "built"), ((await Read()).State, (await Read()).Node, (await Read()).Text));
+        Assert.Equal("running", (await Read("review")).State);
+        Assert.DoesNotContain(Other, _said.Asked);
+    }
+
+    [Fact]
+    public async Task While_the_first_agent_step_runs_nothing_is_read()
+    {
+        await Run();
+        await Step("build", NodeRunStatus.Running, output: null);
+        Launch("build", Mine);
+        _said.Say(Mine, "half a plan");
+
+        Assert.Equal("running", (await Read()).State);
+        Assert.Empty(_said.Asked);
+    }
+
+    [Theory]
+    [InlineData("/work/api", 1)]        // another folder of the same repo
+    [InlineData(Folder + "/src", 1)]
+    [InlineData(null, 1)]               // the transcript names none, as Cursor's
+    [InlineData(Folder, -1)]            // it began before the step
+    [InlineData(Folder, null)]          // the transcript doesn't say when
+    public async Task A_conversation_that_is_not_the_steps_own_counts_as_not_recorded(string? folder, int? beganSecond)
+    {
+        await Run();
+        await Step("build");
+        Launch("build", Mine);
+        _said.Say(Mine, "from elsewhere", folder, beganSecond);
+
+        var read = await Read("build");
+
+        Assert.Equal(("unrecorded", null), (read.State, read.Text));
+    }
+
+    [Fact]
+    public async Task A_step_whose_folder_was_not_recorded_reads_no_conversation()
+    {
+        await Run();
+        await Step("build");
+        Launch("build", Mine, folder: null);
         _said.Say(Mine, "built");
 
-        Assert.Equal(("running", "running"), ((await Read()).State, (await Read("review")).State));
+        Assert.Equal("unrecorded", (await Read("build")).State);
         Assert.Empty(_said.Asked);
+    }
+
+    [Fact]
+    public async Task A_conversation_that_began_with_the_step_is_its_own()
+    {
+        await Run();
+        await Step("build");
+        Launch("build", Mine);
+        _said.Say(Mine, "built", Folder + "/", beganSecond: 0);
+
         Assert.Equal("built", (await Read("build")).Text);
     }
 
@@ -267,18 +324,19 @@ public sealed class GetStepMessageServiceTests
     public async Task An_unknown_run_is_refused() =>
         Assert.Equal("SND-GRAPH-101", (await Ask(new GetStepMessageRequest(_run))).Error.Code);
 
-    private sealed class Conversations : IAgentLastMessage
+    private sealed class Conversations : IAgentConversations
     {
-        private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, AgentConversation> _kept = new(StringComparer.Ordinal);
 
         internal List<string> Asked { get; } = [];
 
-        internal void Say(string session, string text) => _texts[session] = text;
+        internal void Say(string session, string text, string? folder = Folder, int? beganSecond = 1) =>
+            _kept[session] = new AgentConversation(text, folder, beganSecond is { } second ? KnownInstants.Epoch.AddSeconds(second) : null);
 
-        public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken)
+        public ValueTask<AgentConversation?> Read(string agentSession, CancellationToken cancellationToken)
         {
             Asked.Add(agentSession);
-            return ValueTask.FromResult(_texts.GetValueOrDefault(agentSession));
+            return ValueTask.FromResult(_kept.GetValueOrDefault(agentSession));
         }
     }
 
