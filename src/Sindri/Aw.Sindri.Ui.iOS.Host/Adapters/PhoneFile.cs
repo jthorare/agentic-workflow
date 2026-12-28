@@ -15,7 +15,16 @@ internal sealed class PhoneFile : IPhoneStore
         get
         {
             var folder = Path.Combine(Path.GetDirectoryName(_path) ?? string.Empty, "chats");
-            _ = Directory.CreateDirectory(folder);
+            try
+            {
+                _ = Directory.CreateDirectory(folder);
+            }
+            catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+            {
+                // why: a full or broken disk must not stop connecting or removing a computer; the typed text is then only not kept
+                return null;
+            }
+
             using var url = NSUrl.FromFilename(folder);
             _ = url.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true));
             return folder;

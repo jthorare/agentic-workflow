@@ -203,6 +203,8 @@ internal sealed partial class ChatTalk : ObservableObject
     private async Task Post(ChatBubble bubble, string conversation)
     {
         bubble.Id ??= ChatBubble.NewId(_clock);
+        // why: read before Say, which takes the doubt away while the text is on its way
+        var doubted = bubble.IsDoubtful;
         bubble.Say(ChatWords.Sending);
         Note = null;
         Tell(ref _sending, value: true, nameof(CanSend));
@@ -213,7 +215,7 @@ internal sealed partial class ChatTalk : ObservableObject
             // why: a read may have found it in the transcript while the answer was on the way
             if (_lines.IsOpen(bubble))
             {
-                Settle(bubble, sent);
+                Settle(bubble, sent, doubted);
             }
         }
         finally
@@ -229,7 +231,7 @@ internal sealed partial class ChatTalk : ObservableObject
         }
     }
 
-    private void Settle(ChatBubble bubble, Result<MateMessageResult> sent)
+    private void Settle(ChatBubble bubble, Result<MateMessageResult> sent, bool doubted)
     {
         if (!sent.IsError)
         {
@@ -245,6 +247,12 @@ internal sealed partial class ChatTalk : ObservableObject
         {
             // why: the text may have arrived, and a new id would type it a second time
             bubble.GiveUp(Subject.LookThere);
+        }
+        else if (doubted)
+        {
+            // why: this try typed nothing, the one before may have. Only the same id can't type it twice
+            bubble.Say(Subject.Lost, canRetry: true, doubtful: true);
+            Note = ChatWords.WhyNot(sent.Error, bubble.Text, Subject);
         }
         else
         {

@@ -29,6 +29,6 @@ internal partial interface ISindriApi
     /// <param name="session">The session.</param>
     /// <param name="body">The message.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>What became of it, the API's refusal (SND-CHAT-001 to 007: nothing was typed), or SND-UI-002/003.</returns>
+    /// <returns>What became of it, the API's refusal (SND-CHAT-001 to 009: nothing was typed; 008 a draft stands in the agent's box, 009 its prompt reads vim keys), or SND-UI-002/003.</returns>
     public Task<Result<MateMessageResult>> MessageSession(Uri api, SessionKey session, MateMessageBody body, CancellationToken cancellationToken);
 }
