@@ -34107,3 +34107,9 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.init -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.NoteResets(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! rows) -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.ResetsAt(Aw.Sindri.Core.Ids.HomeRowId id) -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.init -> void

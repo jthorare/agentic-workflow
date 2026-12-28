@@ -9,10 +9,10 @@ internal static class UsageCards
     private const string NotKnown = "Sindri doesn't know how much is left.";
     private static readonly TimeSpan _old = TimeSpan.FromMinutes(30);
 
-    internal static IReadOnlyList<UsageCard> From(UsageLimitsView limits, TimeProvider clock) =>
-        [Card("Codex", "codex", limits, clock), Card("Claude", "claude-code", limits, clock)];
+    internal static IReadOnlyList<UsageCard> From(UsageLimitsView limits, PhoneTime time) =>
+        [Card("Codex", "codex", limits, time), Card("Claude", "claude-code", limits, time)];
 
-    private static UsageCard Card(string name, string provider, UsageLimitsView limits, TimeProvider clock)
+    private static UsageCard Card(string name, string provider, UsageLimitsView limits, PhoneTime time)
     {
         var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
         if (found is null || !string.Equals(found.State, "ok", StringComparison.Ordinal))
@@ -20,18 +20,18 @@ internal static class UsageCards
             return new(name, NotKnown, AsOf: null, IsOld: false, []);
         }
 
-        var now = clock.GetUtcNow();
+        var now = time.Now;
         var old = found.ObservedAt is not { } at || now - at > _old;
-        return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + When(seen, now, clock.LocalTimeZone) : "time not known", old, [.. found.Windows.Select(w => Bar(w, now, clock.LocalTimeZone))]);
+        return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + time.Past(seen) : "time not known", old, [.. found.Windows.Select(w => Bar(w, time))]);
     }
 
     /// <summary>
     /// What holds a session of <paramref name="provider"/> that stopped at <paramref name="since"/>: a window that is full. With none full, a figure read after the stop says that usage is left
     /// again; an older one names a window that has started over since, else the fullest. With its age when the figure is old; null when Sindri has no window of it.
     /// </summary>
-    internal static string? Holding(string provider, UsageLimitsView limits, TimeProvider clock, DateTimeOffset since)
+    internal static string? Holding(string provider, UsageLimitsView limits, PhoneTime time, DateTimeOffset since)
     {
-        var card = Card(provider, provider, limits, clock);
+        var card = Card(provider, provider, limits, time);
         var fullest = card.Bars.Where(static b => b.Used is not null).MaxBy(static b => b.Used);
         var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
         string? words;
@@ -46,7 +46,7 @@ internal static class UsageCards
         }
         else
         {
-            var bar = StartedOver(card, found, clock.GetUtcNow(), since) ?? fullest;
+            var bar = StartedOver(card, found, time.Now, since) ?? fullest;
             words = bar is null ? null : Named(bar);
         }
 
@@ -63,21 +63,8 @@ internal static class UsageCards
             .Select(static p => p.First)
             .FirstOrDefault();
 
-    /// <summary>A time that has been, as the page says it: the day only when it isn't today.</summary>
-    internal static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var local = TimeZoneInfo.ConvertTime(at, zone);
-        var day = DaysAhead(local, now, zone) switch
-        {
-            0 => string.Empty,
-            -1 => "yesterday ",
-            _ => Text(local, "MMM d") + " ",
-        };
-        return day + Time(local);
-    }
-
     // why: a share read before the window started over says nothing about the new one, so there is no bar
-    private static UsageBar Bar(UsageWindowView window, DateTimeOffset now, TimeZoneInfo zone)
+    private static UsageBar Bar(UsageWindowView window, PhoneTime time)
     {
         var name = window.Name switch
         {
@@ -85,9 +72,9 @@ internal static class UsageCards
             "weekly" => "Week",
             _ => window.Name,
         };
-        if (window.ResetsAt is { } passed && passed <= now)
+        if (window.ResetsAt is { } passed && passed <= time.Now)
         {
-            return new(name, Used: null, Passed(TimeZoneInfo.ConvertTime(passed, zone), now, zone));
+            return new(name, Used: null, time.Passed(passed));
         }
 
         if (window.UsedPct is not { } used)
@@ -96,34 +83,7 @@ internal static class UsageCards
         }
 
         var share = string.Create(CultureInfo.InvariantCulture, $"{used:0}% used, ");
-        var resets = window.ResetsAt is { } at ? "resets " + Coming(TimeZoneInfo.ConvertTime(at, zone), now, zone) : "reset time not known";
+        var resets = window.ResetsAt is { } at ? "resets " + time.Coming(at) : "reset time not known";
         return new(name, used, share + resets);
     }
-
-    private static string Passed(DateTimeOffset local, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var day = DaysAhead(local, now, zone) == 0 ? string.Empty : Text(local, "MMM d") + " ";
-        return "Reset " + day + "at " + Time(local) + ". Not read since.";
-    }
-
-    // why: a week away falls on today's weekday, so from there on it is a date
-    private static string Coming(DateTimeOffset local, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var days = DaysAhead(local, now, zone);
-        var day = days switch
-        {
-            0 => "today",
-            1 => "tomorrow",
-            < 7 => Text(local, "ddd"),
-            _ => Text(local, "MMM d"),
-        };
-        return day + " " + Time(local);
-    }
-
-    private static int DaysAhead(DateTimeOffset local, DateTimeOffset now, TimeZoneInfo zone) =>
-        DateOnly.FromDateTime(local.DateTime).DayNumber - DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime).DayNumber;
-
-    private static string Time(DateTimeOffset local) => Text(local, "h:mm tt");
-
-    private static string Text(DateTimeOffset local, string format) => local.ToString(format, CultureInfo.InvariantCulture);
 }

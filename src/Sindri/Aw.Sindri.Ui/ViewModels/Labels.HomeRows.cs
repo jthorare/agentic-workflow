@@ -63,6 +63,9 @@ internal static partial class Labels
     /// <returns>The cell's text.</returns>
     internal static string HomeObjectRepo(string repo) => $"repo {repo}";
 
+    /// <summary>The sub-line of a limited row: when its limit resets.</summary>
+    internal static string HomeResets(string day, string time) => $"Resets {day} at {time}";
+
     /// <summary>The object cell of a session's row.</summary>
     /// <param name="session">The session's name.</param>
     /// <returns>The cell's text.</returns>

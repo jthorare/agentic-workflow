@@ -18,13 +18,14 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
+    private readonly Func<bool> _twentyFour;
     private bool _read;
     private UsageLimitsView? _limits;
     private IReadOnlyList<UsageStop> _sessions = [];
 
-    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
+    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<bool>? twentyFour = null)
     {
-        (_api, _address, Clock) = (api, address, clock);
+        (_api, _address, Clock, _twentyFour) = (api, address, clock, twentyFour ?? (static () => false));
         Reload = new PhoneCommand(Load);
     }
 
@@ -86,7 +87,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
                 .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
-                .Select(static r => new UsageStop(r.Title)));
+                .Select(r => new UsageStop(r.Title) { Detail = r.ResetsAt is { } at ? Time().Resets(at) : null }));
             lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
             after = home.Value.Cursor;
         }
@@ -98,18 +99,20 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
     }
 
+    private PhoneTime Time() => new(Clock.GetUtcNow(), Clock.LocalTimeZone, _twentyFour());
+
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
     private async Task<string?> ReadLimits()
     {
         var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
-            Providers = _limits is null ? [] : UsageCards.From(_limits, Clock);
+            Providers = _limits is null ? [] : UsageCards.From(_limits, Time());
             return read.Error.Message;
         }
 
         _limits = read.IsError ? new([]) : read.Value;
-        Providers = UsageCards.From(_limits, Clock);
+        Providers = UsageCards.From(_limits, Time());
         return null;
     }
 
@@ -122,7 +125,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             return read.Error.Message;
         }
 
-        _sessions = read.IsError ? [] : UsageSessionStops.From(read.Value, _limits ?? new([]), Clock);
+        _sessions = read.IsError ? [] : UsageSessionStops.From(read.Value, _limits ?? new([]), Time());
         return null;
     }
 
@@ -165,6 +168,6 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private static string WithReason(string words, string? reason) => reason is null ? words : words + ": " + reason;
 
     private string Since(DateTimeOffset? read) => read is { } at
-        ? "Lanes not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
+        ? "Lanes not read lately. This is from " + Time().Past(at) + "."
         : "Lanes not read lately.";
 }

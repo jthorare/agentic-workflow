@@ -60,7 +60,9 @@ public static class HomeReconcile
         !string.Equals(Why(current), Why(next), StringComparison.Ordinal)
         || !string.Equals(current.WaitsOn, next.WaitsOn, StringComparison.Ordinal)
         || !current.Actions.SequenceEqual(next.Actions, StringComparer.Ordinal)
-        || !current.Links.SequenceEqual(next.Links);
+        || !current.Links.SequenceEqual(next.Links)
+        // why: a limited row's title holds no age, and one an older build wrote still says its reset time in UTC
+        || (next.Kind == HomeKind.AgentLimited && !string.Equals(current.Title, next.Title, StringComparison.Ordinal));
 
     private static string? Why(HomeRow row) => row.Facts.FirstOrDefault(static f => f.Kind == HomeFactKind.Why)?.Text;
 }

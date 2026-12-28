@@ -115,10 +115,11 @@ public static class HomeLaneRows
             "Weekly" => "weekly limit",
             _ => "usage limit",
         };
-        var resets = usage.ResetsAt is { } at ? "resets " + at.UtcDateTime.ToString("MMM d HH:mm 'UTC'", CultureInfo.InvariantCulture) : "reset time unknown";
+        // why: a known reset time is a field, which each screen says in its own zone and clock (issue 5962); the title says only that there is none
+        var unknown = usage.ResetsAt is null ? ", reset time unknown" : string.Empty;
         var from = usage.Agent is { } agent ? scrubber.Scrub(agent) : $"lane {name}";
-        var row = Row(new RowWords(id, HomeKind.AgentLimited, $"{name}: stopped at its {limit}, {resets}", "limited", name, from, LaneWeight), [.. Links(("lane", $"lane:{name}", name))], ["open-session"], source);
-        return new HomeRaise(row, Edges: []);
+        var row = Row(new RowWords(id, HomeKind.AgentLimited, $"{name}: stopped at its {limit}{unknown}", "limited", name, from, LaneWeight), [.. Links(("lane", $"lane:{name}", name))], ["open-session"], source);
+        return new HomeRaise(row, Edges: []) { ResetsAt = usage.ResetsAt };
     }
 
     private static HomeRaise? Ready(MetaQueuedPr queued, string? repo, HomeSource source, ITextScrubber scrubber)

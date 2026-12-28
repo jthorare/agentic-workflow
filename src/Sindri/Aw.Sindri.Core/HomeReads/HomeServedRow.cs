@@ -30,6 +30,10 @@ namespace Aw.Sindri.Core.HomeReads;
 /// <param name="Channel">The owner's queue or the minion queue; the owner's is left out of the wire row.</param>
 public sealed record HomeServedRow(HomeRowId Id, long Version, HomeKind Kind, HomeGroup Group, string Title, IReadOnlyList<HomeFact> Facts, string WaitsOn, DateTimeOffset Since, HomeRank Rank, IReadOnlyList<HomeBlocked> BlocksList, IReadOnlyList<HomeLink> Links, HomeState State, DateTimeOffset? SnoozeUntil, DateTimeOffset? DoneAt, IReadOnlyList<string> Actions, HomeSource Source, RepoName? Repo, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HomeDecision? Decision, HomeUrgency Urgency, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HomeChannel Channel = HomeChannel.Owner)
 {
+    /// <summary>When the limit of an 'agent-limited' row resets, from the latest read of its source; null on every other row and when none is known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ResetsAt { get; init; }
+
     /// <summary>The row to serve, its urgency worked out from what the caller may see of it (cut the row first, <see cref="HomeSessionCut.For"/>).</summary>
     /// <param name="row">The row.</param>
     /// <returns>The served row.</returns>
