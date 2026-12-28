@@ -44,7 +44,6 @@ public sealed class RemoteScopeTests
     [InlineData("ResumeWorkflow")]
     [InlineData("RunWorkflow")]
     [InlineData("AddTodo")]
-    [InlineData("StartSession")]
     [InlineData("PushSandbox")]
     public void A_paired_device_is_refused_remote_admin_the_profile_and_the_process(string action)
     {

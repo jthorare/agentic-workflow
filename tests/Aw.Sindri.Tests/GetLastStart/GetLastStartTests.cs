@@ -1,6 +1,10 @@
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.GetLastStart;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.StartSession;
 
 namespace Aw.Sindri.Tests.GetLastStart;
@@ -16,8 +20,18 @@ public sealed class GetLastStartTests : IDisposable
 
     private StartChoicesFile File_() => new(new FixedHome(_home));
 
-    private static async Task<LastStartView> Ask(Core.Launch.IStartChoices choices) =>
-        (await new GetLastStartService(choices).Handle(new GetLastStartRequest(), Token)).Value;
+    private readonly FakeStartChecks _checks = new();
+    private readonly InMemorySetupFacts _facts = new();
+
+    private GetLastStartService Service(IStartChoices choices) => new(choices, new AgentCatalog(SessionData.Agents), _checks, _facts);
+
+    private async Task<(string? Repo, string? Agent)> Ask(IStartChoices choices)
+    {
+        var view = await View(choices);
+        return (view.Repo, view.Agent);
+    }
+
+    private async Task<LastStartView> View(IStartChoices choices) => (await Service(choices).Handle(new GetLastStartRequest(), Token)).Value;
 
     [Fact, Trait("Lane", "unit")]
     public async Task Present_answers_what_the_last_start_remembered()
@@ -25,12 +39,12 @@ public sealed class GetLastStartTests : IDisposable
         var choices = File_();
         await choices.Remember("demo", "codex", Token);
 
-        Assert.Equal(new LastStartView("demo", "codex"), await Ask(choices));
+        Assert.Equal(("demo", "codex"), await Ask(choices));
     }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Absent_answers_both_null()
-        => Assert.Equal(new LastStartView(Repo: null, Agent: null), await Ask(File_()));
+        => Assert.Equal((null, null), await Ask(File_()));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("{not json")]
@@ -41,10 +55,10 @@ public sealed class GetLastStartTests : IDisposable
     {
         await File.WriteAllTextAsync(Path.Combine(_home, StartChoicesFile.FileName), text, Token);
 
-        var result = await new GetLastStartService(File_()).Handle(new GetLastStartRequest(), Token);
+        var result = await Service(File_()).Handle(new GetLastStartRequest(), Token);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new LastStartView(Repo: null, Agent: null), result.Value);
+        Assert.Equal((null, null), (result.Value.Repo, result.Value.Agent));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -53,7 +67,47 @@ public sealed class GetLastStartTests : IDisposable
         var fake = new FakeStartChoices();
         await fake.Remember("web", "claude-code", Token);
 
-        Assert.Equal(new LastStartView("web", "claude-code"), await Ask(fake));
+        Assert.Equal(("web", "claude-code"), await Ask(fake));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_answer_names_each_repo_and_whether_setup_counts_it_done_and_nothing_else_about_it()
+    {
+        _facts.RepoAnswer = new RepoFact(2) { Items = new SetupItems([new SetupItem("demo", SetupState.Done, "On main at 1a2b3c4"), new SetupItem("web", SetupState.Todo, Detail: null)]) };
+
+        var view = await View(File_());
+
+        Assert.Equal([new LastStartRepo("demo", Onboarded: true), new LastStartRepo("web", Onboarded: false)], view.Repos);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Repos_that_cant_be_read_answer_an_empty_list_and_no_error()
+    {
+        _facts.RepoAnswer = Kernel.KernelErrors.Unavailable.With("the profile can't be read");
+
+        Assert.Empty((await View(File_())).Repos);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task The_answer_names_the_three_agents_with_what_the_start_check_says(bool installed, bool signedIn)
+    {
+        (_checks.Installed, _checks.SignedIn) = (installed, signedIn);
+        var catalog = new AgentCatalog(SessionData.Agents);
+
+        var view = await View(File_());
+
+        Assert.Equal(["claude-code", "codex", "antigravity"], view.Agents.Select(static a => a.Id), StringComparer.Ordinal);
+        foreach (var agent in view.Agents)
+        {
+            var entry = catalog.Resolve(AgentId.From(agent.Id));
+            var expected = entry is null
+                ? new LastStartAgent(agent.Id, agent.Id, Installed: false, SignedIn: false, agent.Id)
+                : new LastStartAgent(agent.Id, entry.Label, installed, signedIn, entry.Bin + " login");
+            Assert.Equal(expected, agent);
+        }
     }
 
     private sealed class FixedHome(string path) : ISindriHome
