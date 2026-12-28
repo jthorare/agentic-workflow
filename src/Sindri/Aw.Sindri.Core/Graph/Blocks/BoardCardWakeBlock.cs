@@ -33,6 +33,8 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     private const string CommentPrefix = "comment:";
     private const string EventProblem = "Use 'checks', 'conflict' or 'comment'";
     private const string KeyProblem = "Use 'comment:' followed by the comment's delivery id";
+    private const string LoginProblem = "Use the login of the comment's writer or a reference to it";
+    private const string BotSuffix = "[bot]";
 
     /// <summary>The seconds between two asks.</summary>
     public const int AskEverySeconds = 300;
@@ -73,6 +75,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         new("event", BlockFieldType.Text, Required: false, Caption: "Event"),
         new("eventKey", BlockFieldType.Text, Required: false, Caption: "Comment key"),
         new("body", BlockFieldType.Text, Required: false, Caption: "Comment text"),
+        new("commenter", BlockFieldType.Text, Required: false, Caption: "Commenter"),
     ]);
 
     /// <inheritdoc />
@@ -107,6 +110,11 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             problems.Add(problem);
         }
 
+        if (CheckCommenter(config) is { } unnamed)
+        {
+            problems.Add(unnamed);
+        }
+
         if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent or CommentEvent))
         {
             problems.Add(("event", EventProblem));
@@ -126,7 +134,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         }
 
         var ask = read.Value;
-        if (ask.Comment && IsAgentReply(context.Config))
+        if (ask.Comment && IsAgentReply(ConfigValues.Text(context.Config["body"])))
         {
             return Done(new BoardWoken(BoardWakeBranch.Skip, Card: null, "an agent wrote this comment") { EventKey = ask.EventKey });
         }
@@ -151,9 +159,10 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         var comment = IsComment(context.Config);
         var key = comment ? ConfigValues.Text(context.Config["eventKey"]) ?? string.Empty : string.Empty;
         var sha = comment ? string.Empty : ConfigValues.Text(context.Config["headSha"]) ?? string.Empty;
-        if (comment ? !IsCommentKey(key) : !IsCommit(sha))
+        var commenter = comment ? ConfigValues.Text(context.Config["commenter"]) ?? string.Empty : string.Empty;
+        if (Wrong(comment, key, sha, commenter) is { } problem)
         {
-            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {(comment ? KeyProblem : ShaProblem)}");
+            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {problem}");
         }
 
         return new BoardWakeAsk(context.RunId, context.Node, BoardPr.Format(repo, number), sha)
@@ -161,8 +170,14 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             Conflict = string.Equals(ConfigValues.Text(context.Config["event"]), ConflictEvent, StringComparison.Ordinal),
             Comment = comment,
             CommentKey = key,
+            Commenter = commenter,
         };
     }
+
+    // why: the line tells the agent whose comments to act on, so without a login there is no line: never "all of them"
+    private static string? Wrong(bool comment, string key, string sha, string commenter) => comment
+        ? !IsCommentKey(key) ? KeyProblem : IsLogin(commenter) ? null : LoginProblem
+        : IsCommit(sha) ? null : ShaProblem;
 
     private static BlockResult Done(BoardWoken woken)
     {
@@ -188,8 +203,24 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             : (field, problem);
     }
 
-    // why: agents answer with the owner's account, so only the mark tells their replies from the owner's words; without this an answer wakes its writer again
-    private static bool IsAgentReply(JsonObject config) => ConfigValues.Text(config["body"])?.Contains(AgentMarker, StringComparison.Ordinal) == true;
+    /// <summary>
+    /// Whether an agent wrote the comment: its last line that is no quote ends with <see cref="AgentMarker"/>. Agents answer with the owner's account, so only the mark tells their replies from the owner's words.
+    /// A person who quotes an agent, or names the mark in the middle of a text, is heard.
+    /// </summary>
+    /// <param name="body">The comment's text.</param>
+    /// <returns>True for an agent's own comment.</returns>
+    public static bool IsAgentReply(string? body) =>
+        body?.Split('\n').Select(static l => l.Trim()).LastOrDefault(static l => l.Length > 0 && l[0] != '>')?.EndsWith(AgentMarker, StringComparison.Ordinal) == true;
+
+    private static (string Field, string Problem)? CheckCommenter(JsonObject config) =>
+        !IsComment(config) || (ConfigValues.Text(config["commenter"]) is { } login && (ConfigValues.IsReference(login) || IsLogin(login))) ? null : ("commenter", LoginProblem);
+
+    // why: the login goes into the line an agent reads
+    private static bool IsLogin(string login)
+    {
+        var name = login.EndsWith(BotSuffix, StringComparison.Ordinal) ? login[..^BotSuffix.Length] : login;
+        return name.Length is > 0 and <= 39 && name.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-');
+    }
 
     private static bool IsComment(JsonObject config) => string.Equals(ConfigValues.Text(config["event"]), CommentEvent, StringComparison.Ordinal);
 

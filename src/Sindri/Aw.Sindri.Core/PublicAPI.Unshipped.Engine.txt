@@ -835,3 +835,4 @@ const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.init -> void
+static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.IsAgentReply(string? body) -> bool

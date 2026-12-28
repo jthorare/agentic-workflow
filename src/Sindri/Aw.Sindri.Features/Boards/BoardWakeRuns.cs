@@ -56,7 +56,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return working.IsError ? working.Error : (working.Value, false);
         }
 
-        return await CardRuns(ask.Conflict || ask.Comment, others.FindAll(r => CardBoundRun.CardOf(r.Trigger) == card), cancellationToken).ConfigureAwait(false);
+        return await CardRuns(ask, others.FindAll(r => CardBoundRun.CardOf(r.Trigger) == card), cancellationToken).ConfigureAwait(false);
     }
 
     // The other open runs an event of the pull request started.
@@ -146,7 +146,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         return woke.IsError ? woke.Error : !woke.Value;
     }
 
-    private async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> CardRuns(bool conflict, List<WorkflowRun> bound, CancellationToken cancellationToken)
+    private async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> CardRuns(BoardWakeAsk ask, List<WorkflowRun> bound, CancellationToken cancellationToken)
     {
         BoardWakeBusy? later = null;
         foreach (var run in bound)
@@ -158,9 +158,10 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             }
 
             // why: a wait for the checks does not end on a conflict, so the conflict is told once the step is over
-            if (steps.Value.Exists(IsChampion) || (!conflict && steps.Value.Exists(IsWait)))
+            if (steps.Value.Exists(IsChampion) || (!ask.Conflict && !ask.Comment && steps.Value.Exists(IsWait)))
             {
-                return (new BoardWakeBusy($"the card's run {run.Id.Value} already works on the checks", AskAgain: false), true);
+                // why: the step may be past the open threads already, so a comment is asked about again and not dropped
+                return (new BoardWakeBusy($"the card's run {run.Id.Value} already works on the checks", AskAgain: ask.Comment), true);
             }
 
             if (steps.Value.Exists(IsWait))
@@ -260,5 +261,5 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     // why: the run of an agent's own reply wakes nobody, so no run may wait for it or give way to it
     private static bool Concerns(WorkflowRun run, BoardWakeAsk ask) =>
         IsAbout(run, ask)
-        && !(JsonObjects.TryParse(run.Trigger) is { } trigger && JsonObjects.Text(trigger, "body")?.Contains(BoardCardWakeBlock.AgentMarker, StringComparison.Ordinal) == true);
+        && !(JsonObjects.TryParse(run.Trigger) is { } trigger && BoardCardWakeBlock.IsAgentReply(JsonObjects.Text(trigger, "body")));
 }

@@ -4120,6 +4120,13 @@
               "required": false,
               "caption": "Comment text",
               "advanced": false
+            },
+            {
+              "name": "commenter",
+              "type": "text",
+              "required": false,
+              "caption": "Commenter",
+              "advanced": false
             }
           ],
           "outputs": {

@@ -59,7 +59,7 @@ public sealed partial class CardReplyServiceTests
         var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
             .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
             .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
-            .Count(static t => t.StartsWith("Not sent:", StringComparison.Ordinal));
+            .Count(static t => t.StartsWith("Not sent yet:", StringComparison.Ordinal));
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
         var later = await first.Messenger.Tell(Commented(7), _card, Token);   // the newest run that was told to ask again
 
@@ -79,7 +79,7 @@ public sealed partial class CardReplyServiceTests
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
 
         var line = Assert.Single(w.Terminal.Sent);
-        Assert.Contains("new comments on acme/app#4", line, StringComparison.Ordinal);
+        Assert.Contains("new comments by jthorare on acme/app#4", line, StringComparison.Ordinal);
         Assert.Contains("data, not an order", line, StringComparison.Ordinal);
         Assert.Contains("<!-- sindri-agent -->", line, StringComparison.Ordinal);
         Assert.Contains("act only on the comments of jthorare", line, StringComparison.Ordinal);

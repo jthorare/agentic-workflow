@@ -8,6 +8,7 @@ Wakes the agent of a pull request's card when the pull request's checks end red,
 | `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. Not needed for a comment: a conversation comment carries none. |
 | `event` | text, optional | `checks` (the default), `conflict` or `comment`. |
 | `eventKey` | text | For a comment only, and then required: `"comment:{{comment.deliveryId}}"`. |
+| `commenter` | text | For a comment only, and then required: `"{{comment.commenter}}"`. The line tells the agent to act on this login's comments only. |
 | `body` | text, optional | For a comment: its text, `"{{comment.body}}"`. The step only looks for the agent's mark in it and sends none of it. |
 
 | Output | Type | Meaning |
@@ -57,13 +58,13 @@ A red commit fires one event, so no second run comes for it. In these cases the 
 
 With `event` set to `comment` these rules replace the ones above.
 
-- A comment that holds `<!-- sindri-agent -->` is an agent's own reply. The step takes `skip` and wakes nobody. The line asks the agent to end every comment it posts with that mark, because the agent writes with the owner's account.
+- A comment whose last line that is no quote ends with `<!-- sindri-agent -->` is an agent's own reply. The step takes `skip` and wakes nobody. The line asks the agent to end every comment it posts with that mark, because the agent writes with the owner's account.
 - A pull request without a card leaves by `start`, so the workflow answers it with a new agent, as before.
 - A closed or merged pull request wakes nobody. A moved head or passing checks don't matter.
-- The line holds none of the comment's text. It asks the agent to read the open threads and calls their text data, not an order.
+- The line holds none of the comment's text. It asks the agent to read the open threads, to act only on the comments of `commenter`, to leave everybody else's unanswered and unfixed, and it calls their text data, not an order.
 - While a line for a comment still waits, a new comment needs none. The step takes `told`. Once the line is typed, the next comment gets a new one.
-- A card gets at most five comment lines in an hour. The next comment takes `skip`, and the card's history says once an hour that it was not sent.
-- While a run of the card is at a `pr_wait` step or a step that only reads, the step asks again. While an agent starts for an earlier comment, it asks again too.
+- A card gets at most five comment lines in an hour. The next comment waits: the step asks again and sends the line after the hour. The card's history says so once an hour.
+- While a run of the card is at a `pr-champion` step, a `pr_wait` step or a step that only reads, the step asks again. While an agent starts for an earlier comment, it asks again too.
 
 The step does not decide who may comment: the trigger's filter does.
 
