@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Start;
@@ -120,6 +123,7 @@ public sealed class StartViewTests
     [Theory]
     [InlineData(381, 678)]
     [InlineData(669, 866)]
+    [InlineData(866, 669)]
     public Task With_the_largest_text_and_the_keyboard_the_page_keeps_two_lines_and_Start_is_reached(double width, double height) => OnUi(() =>
     {
         var resources = Application.Current!.Resources;
@@ -152,6 +156,53 @@ public sealed class StartViewTests
         }
     });
 
+    [Fact]
+    public Task When_the_keyboard_closes_Start_and_its_line_stand_under_the_page_again() => OnUi(() => WithLargestText(() =>
+    {
+        var (window, view, _) = Open("9-start", 381, 678);
+        view.Fit(default, 678 * 0.4);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(StartButton(view).FindAncestorOfType<ScrollViewer>());
+
+        view.Fit(default, 0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(StartButton(view).FindAncestorOfType<ScrollViewer>());
+        var line = view.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "WhereLine", StringComparison.Ordinal));
+        Assert.Null(line.FindAncestorOfType<ScrollViewer>());
+        window.Close();
+    }));
+
+    [Fact]
+    public Task A_tap_on_Start_while_the_keyboard_closes_never_sends_twice() => OnUi(() => WithLargestText(() =>
+    {
+        List<StartAgentRequest> sent = [];
+        var (window, view, _) = Open("9-start", 381, 678);
+        view.GetVisualDescendants().OfType<StartView>().Single().DataContext = Counting(sent);
+        view.Fit(default, 678 * 0.4);
+        Dispatcher.UIThread.RunJobs();
+        var button = StartButton(view);
+        button.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        var finger = Middle(button, window);
+
+        // the finger goes down with the keyboard up, the keyboard closes, the finger lifts where it was
+        window.MouseDown(finger, MouseButton.Left);
+        view.Fit(default, 0);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(finger, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(sent.Count, 0, 1);
+
+        // a second tap, where Start stands now: one send in all, whether the first tap counted or not
+        var again = Middle(button, window);
+        window.MouseDown(again, MouseButton.Left);
+        window.MouseUp(again, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        _ = Assert.Single(sent);
+        window.Close();
+    }));
+
     [Theory]
     [InlineData(381, 678)]
     [InlineData(669, 866)]
@@ -177,6 +228,44 @@ public sealed class StartViewTests
 
     private static void Save(Window window, string name, double width) =>
         FrameFile.Save(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"phone-largest-{name}-9-start-{width}"));
+
+    private static void WithLargestText(Action body)
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, Largest);
+        try
+        {
+            body();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    }
+
+    private static Point Middle(Control control, Window window) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    // a form whose sends are counted and never answered
+    private static StartViewModel Counting(List<StartAgentRequest> sent)
+    {
+        var never = new TaskCompletionSource<Result<AgentStartedView>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var choices = new AgentLastStartView("api", "codex", [new("api", Onboarded: true)], [new("codex", "Codex", Installed: true, SignedIn: true)]);
+        var form = new StartViewModel(new StartPorts(
+            "studio-mac",
+            _ => Task.FromResult<Result<AgentLastStartView>>(choices),
+            request =>
+            {
+                sent.Add(request);
+                return never.Task;
+            },
+            static () => "actid0001",
+            KeptPrompt.InMemory(),
+            static () => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task,
+            TimeProvider.System,
+            static (_, _) => { }));
+        form.Reload.Execute(parameter: null);
+        return form;
+    }
 
     private static Button StartButton(PhoneView view) => view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
 
