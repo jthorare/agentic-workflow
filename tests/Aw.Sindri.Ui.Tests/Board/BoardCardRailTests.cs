@@ -470,6 +470,32 @@ public sealed partial class BoardCardRailTests
     });
 
     [Fact]
+    public Task The_empty_terminal_offers_the_agents_and_sends_the_picked_one() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
+    {
+        _server.CardReplies = FakeSindriApi.NoAgentRead with
+        {
+            Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
+                [new("claude-code", "Claude Code", Picked: true), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]),
+        };
+        await hub.LoadReplies(Token);
+        await Until(window, () => Named<ComboBox>(panel, "DetailRailAgent").IsEffectivelyVisible);
+
+        Named<ComboBox>(panel, "DetailRailAgent").SelectedItem = hub.RailAgents[1];
+        await Until(window, () => Named<TextBlock>(panel, "DetailRailAgentNote").IsEffectivelyVisible);
+        FrameFile.Save(window, "rail-agent-codex");
+        Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = true;
+        await Until(window, () => Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen);
+        var missing = Named<ComboBox>(panel, "DetailRailAgent").ContainerFromIndex(2)!;
+        Assert.False(missing.IsEffectivelyEnabled);
+        FrameFile.Save(window, "rail-agent-list");
+        Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = false;
+        Press(Named<Button>(panel, "DetailRailButton"));
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal("codex", _server.Woken[0].Provider);
+    });
+
+    [Fact]
     public Task A_card_without_a_repo_offers_the_repo() => OnRail(Fresh, frame: null, async (hub, panel, window) =>
     {
         _server.SetupAnswer = SetupWithRepos("trailhead", "basecamp");

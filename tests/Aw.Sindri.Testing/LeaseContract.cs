@@ -145,6 +145,54 @@ public abstract class LeaseContract
         Expect.Equal(Clock.GetUtcNow() + LeaseTiming.Ttl, renewed.ExpiresAt);
     }
 
+    /// <summary>A holder whose grant ran out takes the lease again with a new epoch, and its old grant is worth nothing.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_reclaim_when_nobody_took_over_gets_the_next_epoch()
+    {
+        var lease = (await Create(Clock, Probe)).Lease;
+        var old = (await lease.Acquire(Probe.Self(), Token)).Value;
+        Clock.Advance(LeaseTiming.Ttl + TimeSpan.FromSeconds(1));
+
+        var taken = (await lease.Reclaim(old, Token)).Value;
+
+        Expect.Equal(old.Epoch + 1, taken.Epoch);
+        Expect.Equal(Clock.GetUtcNow() + LeaseTiming.Ttl, taken.ExpiresAt);
+        Expect.Equal(SindriErrors.LeaseLost.Code, (await lease.Renew(old, Token)).Error.Code);
+        Expect.True((await lease.Renew(taken, Token)).IsSuccess);
+    }
+
+    /// <summary>A reclaim whose answer was lost can be asked again with the same old grant; the epoch goes on rising.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_reclaim_asked_twice_succeeds_twice()
+    {
+        var lease = (await Create(Clock, Probe)).Lease;
+        var old = (await lease.Acquire(Probe.Self(), Token)).Value;
+        _ = await lease.Reclaim(old, Token);
+
+        Expect.Equal(old.Epoch + 2, (await lease.Reclaim(old, Token)).Value.Epoch);
+    }
+
+    /// <summary>A reclaim is refused once another host took the lease, also when that host has let go again.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_reclaim_after_another_took_over_is_refused_and_changes_nothing()
+    {
+        var lease = (await Create(Clock, Probe)).Lease;
+        var old = (await lease.Acquire(FakeProcessProbe.Remote(400), Token)).Value;
+        Clock.Advance(LeaseTiming.Ttl + TimeSpan.FromSeconds(1));
+        var theirs = (await lease.Acquire(Probe.Self(), Token)).Value;
+
+        var whileHeld = await lease.Reclaim(old, Token);
+        _ = await lease.Release(theirs, Token);
+        var afterRelease = await lease.Reclaim(old, Token);
+
+        Expect.Equal(SindriErrors.LeaseLost.Code, whileHeld.Error.Code);
+        Expect.Equal(SindriErrors.LeaseLost.Code, afterRelease.Error.Code);
+        Expect.True((await lease.Read(Token)).Value is { Released: true } row && row.Epoch == theirs.Epoch);
+    }
+
     /// <summary>Releasing with a grant that isn't current is refused and changes nothing.</summary>
     /// <returns>The test.</returns>
     [Fact]

@@ -29,8 +29,8 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the selected row (a queue row or a Needs-you row) is the one whose sheet is open.</summary>
     internal bool IsSelectedSheetOpen => IsSelectedRowOpen || IsSelectedNeedsYouRowOpen;
 
-    /// <summary>Marks every current row seen (Shift+A from anywhere but a text field).</summary>
-    internal void MarkAllSeen() => NeedsYou.MarkAllSeen();
+    /// <summary>Takes the word "new" off the rows on screen (Shift+A from anywhere but a text field): in the inbox all of them, else the ones Home shows.</summary>
+    internal void MarkAllSeen() => NeedsYou.MarkAllSeen(everyRow: IsNeedsYouInbox);
 
     // The list shows the rows the Home filter lets through (G D: the decisions); the attention summary always counts them all.
     private void UpdateNeedsYou()

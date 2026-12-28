@@ -250,6 +250,34 @@ public sealed class BoardSettingsPanelTests
         await Task.CompletedTask;
     }, BoardSamples.Typical);
 
+    [Fact]
+    public Task With_workflows_to_pick_the_form_has_the_list_and_no_box() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+
+        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(b => string.Equals(b.Name, "SettingsWorkflowPicker", StringComparison.Ordinal));
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => string.Equals(b.Name, "SettingsWorkflowBox", StringComparison.Ordinal));
+        Assert.True(picker.IsEffectivelyVisible);
+        Assert.False(box.IsEffectivelyVisible);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task With_no_workflow_to_pick_the_form_has_the_box()
+    {
+        _server.WorkflowsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, """{"workflows":[]}""");
+        return OnBoard(async (window, hub) =>
+        {
+            await hub.OpenSettingsAsync(Token);
+            Settle(window);
+
+            var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(b => string.Equals(b.Name, "SettingsWorkflowPicker", StringComparison.Ordinal));
+            var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => string.Equals(b.Name, "SettingsWorkflowBox", StringComparison.Ordinal));
+            Assert.False(picker.IsEffectivelyVisible);
+            Assert.True(box.IsEffectivelyVisible);
+        }, BoardSamples.Typical);
+    }
+
     private static Button OpenByKeyboard(Window window)
     {
         var settings = window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "BoardSettingsButton", StringComparison.Ordinal));
