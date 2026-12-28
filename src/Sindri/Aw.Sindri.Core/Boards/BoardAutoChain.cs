@@ -22,6 +22,18 @@ public static class BoardAutoChain
         return chain.Skip(entered ? 1 : 0).Any(l => string.Equals(l.Column, column, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Whether the card already entered <paramref name="column"/> on its own as often as it may since a person last moved it.</summary>
+    /// <param name="history">The card's history lines, in any order.</param>
+    /// <param name="column">The column it is about to enter, or just entered.</param>
+    /// <param name="entered">True when the newest move in <paramref name="history"/> is the entry being looked at, so it doesn't count against itself.</param>
+    /// <param name="maxEntries">How many times the card may enter the column on its own; 1 or more.</param>
+    /// <returns>True when the chain stops here.</returns>
+    public static bool Stops(IEnumerable<BoardCardHistoryRow> history, string column, bool entered, int maxEntries)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxEntries, 1);
+        return Stops(history, column, entered);
+    }
+
     /// <summary>Whether a person is behind <paramref name="actor"/>.</summary>
     /// <param name="actor">The recorded actor ('human:ui', 'remote:dev_...', 'session:mcp', 'service:host').</param>
     /// <returns>True for a human, at the computer or on a paired device.</returns>

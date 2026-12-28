@@ -46,4 +46,8 @@ public sealed record BoardBindingRow(
     /// <summary>The column's skills. A rule that has them starts no run and pins no workflow.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+
+    /// <summary>How many times a card may enter the column on its own before a person has to move it (1 to 5); null is once.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxAutoEntries { get; init; }
 }

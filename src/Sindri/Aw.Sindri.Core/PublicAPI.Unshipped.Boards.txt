@@ -984,3 +984,8 @@ static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered, int maxEntries) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.init -> void
