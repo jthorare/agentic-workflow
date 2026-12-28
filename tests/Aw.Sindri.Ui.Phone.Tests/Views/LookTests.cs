@@ -21,7 +21,7 @@ public sealed class LookTests
     {
         var window = Open("7-needs-you", width);
         var answers = AnswerButtons.Named(window, "Decline", "Approve");
-        Assert.Equal(["Decline", "Approve"], answers.Select(static b => AutomationProperties.GetName(b)), StringComparer.Ordinal);
+        Assert.Equal(["Decline, Approve push to main?", "Approve, Approve push to main?"], answers.Select(static b => AutomationProperties.GetName(b)), StringComparer.Ordinal);
         var (first, second) = (answers[0].TranslatePoint(default, window)!.Value, answers[1].TranslatePoint(default, window)!.Value);
         Assert.Equal(sideBySide, Math.Abs(first.Y - second.Y) < 0.5);
         Assert.True(sideBySide ? first.X < second.X : first.Y < second.Y);
