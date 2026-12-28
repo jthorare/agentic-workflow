@@ -24,7 +24,19 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     private readonly List<ChatBubble> _open = [];
 
     /// <summary>Gets the messages (<see cref="ChatBubble"/>) and dividers (<see cref="ChatDivider"/>).</summary>
-    internal ObservableCollection<object> All { get; } = [];
+    internal ObservableCollection<object> All
+    {
+        get
+        {
+            if (field is null)
+            {
+                field = [];
+                field.CollectionChanged += static (lines, _) => NumberAlike((IEnumerable<object>)lines!);
+            }
+
+            return field;
+        }
+    }
 
     /// <summary>Gets your messages that the transcript does not hold, oldest first.</summary>
     internal IReadOnlyList<ChatBubble> Open => _open;
@@ -47,6 +59,20 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     /// <param name="bubble">Its bubble.</param>
     /// <returns>True while it isn't.</returns>
     internal bool IsOpen(ChatBubble bubble) => _open.Contains(bubble);
+
+    // two messages that start alike would have buttons of one name
+    private static void NumberAlike(IEnumerable<object> lines)
+    {
+        foreach (var alike in lines.OfType<ChatBubble>().GroupBy(static b => b.Opening, StringComparer.Ordinal))
+        {
+            var several = alike.Skip(1).Any();
+            var number = 0;
+            foreach (var bubble in alike)
+            {
+                bubble.Number = several ? ++number : 0;
+            }
+        }
+    }
 
     /// <summary>Adds a message of yours that is on its way.</summary>
     /// <param name="bubble">Its bubble.</param>

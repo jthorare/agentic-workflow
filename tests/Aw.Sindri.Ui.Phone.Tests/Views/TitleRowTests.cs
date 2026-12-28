@@ -234,7 +234,7 @@ public sealed partial class TitleRowTests
 
     private static void Choose(Window window, string tab)
     {
-        var button = Buttons(window).Single(b => b.Classes.Contains("tab") && string.Equals(AutomationProperties.GetName(b), tab, StringComparison.Ordinal));
+        var button = Buttons(window).Single(b => b.Classes.Contains("tab") && (Named(b, tab) || Named(b, tab + ", selected")));
         button.Command!.Execute(button.CommandParameter);
         Dispatcher.UIThread.RunJobs();
     }

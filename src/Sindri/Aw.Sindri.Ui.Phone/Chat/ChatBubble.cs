@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <summary>One message in the chat. One of yours shows what became of it until the transcript holds it.</summary>
-internal sealed class ChatBubble : ObservableObject
+internal sealed partial class ChatBubble : ObservableObject
 {
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
