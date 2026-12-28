@@ -32,6 +32,7 @@ public sealed class FailureTextTests
     [InlineData(LinkFailure.Unreachable, nameof(PhoneTone.Warning))]
     [InlineData(LinkFailure.SindriNotInstalled, nameof(PhoneTone.Warning))]
     [InlineData(LinkFailure.RemoteOff, nameof(PhoneTone.Warning))]
+    [InlineData(LinkFailure.PortClosed, nameof(PhoneTone.Warning))]
     [InlineData(LinkFailure.AccessEnded, nameof(PhoneTone.Warning))]
     [InlineData(LinkFailure.ForwardingRefused, nameof(PhoneTone.Warning))]
     [InlineData(LinkFailure.SindriNotRunning, nameof(PhoneTone.Primary))]
@@ -47,6 +48,7 @@ public sealed class FailureTextTests
     [InlineData(LinkFailure.SindriNotInstalled, "Sindri isn't installed on studio-mac", nameof(FailureAction.TryAgain))]
     [InlineData(LinkFailure.SindriNotRunning, "Sindri isn't running on studio-mac", nameof(FailureAction.StartSindri))]
     [InlineData(LinkFailure.RemoteOff, "Remote access is off on studio-mac", nameof(FailureAction.TryAgain))]
+    [InlineData(LinkFailure.PortClosed, "studio-mac's remote port is closed", nameof(FailureAction.TryAgain))]
     [InlineData(LinkFailure.HostKeyChanged, "studio-mac's fingerprint changed", nameof(FailureAction.CompareFingerprints))]
     [InlineData(LinkFailure.SindriDataUnreadable, "Can't reach Sindri's data. Try again.", nameof(FailureAction.TryAgain))]
     [InlineData(LinkFailure.SavedIdentityUnreadable, "Can't read the saved identity of studio-mac", nameof(FailureAction.CheckAgain))]
@@ -104,6 +106,31 @@ public sealed class FailureTextTests
         Assert.Equal("It met an error that this phone can't explain. Run 'sindri doctor' on the computer.", Assert.Single(Card(LinkFailure.Other, line).Lines));
         Assert.Equal("It didn't say that the key is gone. Try again.", KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, line)));
     }
+
+    // why: the computer's sentence holds an address, so the phone says its own, with the next step
+    [Fact]
+    public void A_closed_port_says_what_is_wrong_and_what_to_run_without_the_computer_s_sentence()
+    {
+        var card = Card(LinkFailure.PortClosed, "another program holds 127.0.0.1:7411 (fix: close that program)");
+
+        var words = string.Join(' ', card.Lines);
+        Assert.Contains("another program", words, StringComparison.Ordinal);
+        Assert.Contains("'sindri remote status'", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("7411", words, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("'sindri remote pair --json' said: SND-STORE-001: can't open /Users/alex/.agentic-workflow/ledger.db (exit 2)")]
+    [InlineData("'sindri remote status --json' said: SND-STORE-001: 127.0.0.1:7411 refused (exit 2)")]
+    public void A_hidden_line_with_an_error_code_still_names_the_code(string line) => Assert.Equal(
+        "It met an error (SND-STORE-001) that this phone can't explain. Run 'sindri doctor' on the computer.",
+        Assert.Single(Card(LinkFailure.Other, line).Lines));
+
+    [Theory]
+    [InlineData("can't read /home/alex/.config/sindri/profile.yaml")]
+    [InlineData("can't read /Users/alex/.ssh/config")]
+    public void A_line_that_names_a_home_folder_is_not_shown(string line) =>
+        Assert.Equal("It met an error that this phone can't explain. Run 'sindri doctor' on the computer.", Assert.Single(Card(LinkFailure.Other, line).Lines));
 
     // why: LinkDialer's own lines say what to do; a time of day is no port
     [Theory]

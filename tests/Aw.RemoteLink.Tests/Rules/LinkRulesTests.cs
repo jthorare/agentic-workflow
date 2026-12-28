@@ -18,6 +18,7 @@ public sealed class LinkRulesTests
     [InlineData(LinkFailure.Unreachable, true)]
     [InlineData(LinkFailure.ConnectionRefused, true)]
     [InlineData(LinkFailure.Other, true)]
+    [InlineData(LinkFailure.PortClosed, true)]
     [InlineData(LinkFailure.HostKeyChanged, false)]
     [InlineData(LinkFailure.KeyRejected, false)]
     [InlineData(LinkFailure.AccessEnded, false)]

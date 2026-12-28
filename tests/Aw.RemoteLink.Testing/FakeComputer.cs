@@ -53,6 +53,9 @@ public sealed class FakeComputer
     /// <summary>Gets or sets a value indicating whether the closed remote port is still opening, as right after a start.</summary>
     public bool PortOpening { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the pair command finds the remote port closed after 'status' found it open.</summary>
+    public bool PairFindsPortClosed { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the pair command finds the remote port still opening.</summary>
     public bool PairFindsPortOpening { get; set; }
 
@@ -123,6 +126,11 @@ public sealed class FakeComputer
         if (!RemoteEnabled || !SindriRunning)
         {
             return new SshRun(2, string.Empty, "SND-REMOTE-004: remote access is off");
+        }
+
+        if (PairFindsPortClosed)
+        {
+            return new SshRun(2, string.Empty, "SND-REMOTE-004: the remote port is closed, so no pair code is made");
         }
 
         if (PairFindsPortOpening)
