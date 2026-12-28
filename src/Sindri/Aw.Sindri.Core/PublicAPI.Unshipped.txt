@@ -5896,6 +5896,8 @@ Aw.Sindri.Core.Sessions.ClaudeRecord.Status.get -> string?
 Aw.Sindri.Core.Sessions.ClaudeRecord.Status.init -> void
 Aw.Sindri.Core.Sessions.ClaudeRecord.StatusUpdatedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.ClaudeRecord.StatusUpdatedAt.init -> void
+Aw.Sindri.Core.Sessions.ClaudeRecord.Unopened.get -> string?
+Aw.Sindri.Core.Sessions.ClaudeRecord.Unopened.init -> void
 Aw.Sindri.Core.Sessions.ClaudeRecord.Tmux.get -> string?
 Aw.Sindri.Core.Sessions.ClaudeRecord.Tmux.init -> void
 Aw.Sindri.Core.Sessions.EndedSession
@@ -33681,6 +33683,7 @@ const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.PullRequestMerged = "pull-reque
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRed = "main-red" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedOver = "main-red-over" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedGaveUp = "main-red-gave-up" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.MainRedCleared = "main-red-cleared" -> string!
 Aw.Sindri.Core.Events.BoardPrClosed.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.BoardPrClosed.At.init -> void
 Aw.Sindri.Core.Forge.PullEnding
@@ -33875,6 +33878,9 @@ override Aw.Sindri.Core.Boards.CardSeatChoice.ToString() -> string!
 static Aw.Sindri.Core.Boards.CardSeatChoice.operator ==(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
 static Aw.Sindri.Core.Boards.CardSeatChoice.operator !=(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
 Aw.Sindri.Core.Boards.CardSeatChoice.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatChoice!
+Aw.Sindri.Core.Mate.IMateStartReport
+Aw.Sindri.Core.Mate.IMateStartReport.Started() -> bool
+Aw.Sindri.Core.Mate.MateSend.Starting = 6 -> Aw.Sindri.Core.Mate.MateSend
 Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Gone = 1 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach

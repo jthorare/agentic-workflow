@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.StartSession;
 
@@ -35,7 +34,7 @@ public sealed class CardSeatChoicesTests
     {
         var seat = await Read(Seat(state));
 
-        Assert.Equal(["Claude Code", "Codex", "Antigravity"], seat.Choices!.Select(static c => c.Name));
+        Assert.Equal(["Claude Code", "Codex", "Antigravity"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
         Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
         Assert.All(seat.Choices!, static c => Assert.Null(c.Missing));
     }

@@ -218,6 +218,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
 
     private void Fail(Kernel.Error error)
     {
+        Findings.Stop();   // the page is taken away, and the watch with it
         Strip.Clear();
         Panels.Clear();
         ClearGuide();

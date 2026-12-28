@@ -542,6 +542,8 @@ public sealed partial class CardReplyServiceTests
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w, agent: AgentId.From("codex"));
 
+        _ = first.Waker();
+
         var seat = (await first.Seat()).Value;
 
         Assert.Equal(
@@ -558,6 +560,8 @@ public sealed partial class CardReplyServiceTests
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w);
         (first.Checks.Installed, first.Checks.SignedIn) = (installed, signedIn);
+
+        _ = first.Waker();
 
         var seat = (await first.Seat()).Value;
 
@@ -736,7 +740,7 @@ public sealed partial class CardReplyServiceTests
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
 
-        public ICardSeats Seats { get; private set; } = null!;
+        public CardSeatChoices Seats { get; private set; } = null!;
 
         public FakeTranscripts Transcripts { get; } = new();
 
