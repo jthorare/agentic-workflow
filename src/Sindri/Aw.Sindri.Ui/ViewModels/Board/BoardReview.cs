@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Workflows;
-using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -30,7 +29,7 @@ internal sealed record BoardReview(string Pull, string Status, string Head, bool
     /// <param name="head">The pull request's newest commit; null when it is not known.</param>
     internal string Words(string? head)
     {
-        if (ReviewFindingsViewModel.IsGoing(Status))
+        if (ReviewRunResult.IsGoing(Status))
         {
             return Labels.BoardReviewRunning;
         }

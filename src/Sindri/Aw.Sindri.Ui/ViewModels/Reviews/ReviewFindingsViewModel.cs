@@ -14,6 +14,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     private string _head = string.Empty;
     private CancellationTokenSource? _work;
     private ReviewRunResult? _result;
+    private IReadOnlyList<ReviewFindingViewModel> _findings = [];   // of _result, made once: a redraw keeps the same ones
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>"Review this change".</summary>
@@ -110,9 +111,9 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     {
         var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
         Drawing?.Invoke(this, EventArgs.Empty);
-        var unplaced = diff.ShowFindings(current ? result.Findings : []);
-        Above = current ? unplaced : result.Findings;
-        Status = result.Words(current);
+        var unplaced = diff.ShowFindings(current ? _findings : []);
+        Above = current ? unplaced : _findings;
+        Status = Words(result, current);
     }
 
     private void Apply(WorkflowRunView run)
@@ -122,7 +123,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             DropFindings();
         }
 
-        if (IsGoing(run.Status))
+        if (ReviewRunResult.IsGoing(run.Status))
         {
             Status = Labels.ReviewRunRunning;
             return;
@@ -130,7 +131,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
 
         if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ReviewRunResult.Read(run) is { } result)
         {
-            _result = result;
+            (_result, _findings) = (result, [.. result.Findings.Select(static f => new ReviewFindingViewModel(f.Path, f.Line, f.Severity, f.Reason, f.NamedPath, f.NamedLine))]);
             Draw(result);
             return;
         }
@@ -138,6 +139,24 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         Status = Labels.ReviewRunEnded(run.Status, run.Error);
     }
 
-    /// <summary>True for a run that isn't over.</summary>
-    internal static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
+    // The verdict, the number of findings, and what was not read.
+    private static string Words(ReviewRunResult result, bool current)
+    {
+        var parts = new List<string>
+        {
+            current ? Labels.ReviewVerdict(result.Verdict, result.Reason) : Labels.ReviewMadeFor(result.Head),
+            Labels.ReviewCount(result.Findings.Count, partly: result.More > 0 || result.Unread.Count > 0),
+        };
+        if (result.More > 0)
+        {
+            parts.Add(Labels.ReviewMore(result.More));
+        }
+
+        if (result.Unread.Count > 0)
+        {
+            parts.Add(Labels.ReviewUnread(result.Unread));
+        }
+
+        return string.Join(' ', parts);
+    }
 }

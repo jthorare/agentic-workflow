@@ -6,9 +6,6 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The calls of a review (<see cref="ReviewFindingsViewModel"/>, continued): the newest run of this pull request, or a new one, watched to its end.</summary>
 internal sealed partial class ReviewFindingsViewModel
 {
-    /// <summary>The workflow that reviews a pull request.</summary>
-    internal const string Slug = "pr-review";
-
     // why: a run's row doesn't name its pull request, so the newest runs are read one by one (the Reviews route of a later piece answers this in one call)
     private const int RunsLookedAt = 10;
 
@@ -43,19 +40,19 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
-        var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        var workflow = await api.Workflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
         Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
         // why: a run that isn't over wins, however many ended runs are newer; only without one is the newest ended review looked for.
         // While such a run can't be read it may be this pull request's, so the button stays off and it is asked for again.
-        var found = await WatchFirst(url, await api.WorkflowRunsGoing(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+        var found = await WatchFirst(url, await api.WorkflowRunsGoing(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
         while (found is null)
         {
             Status = Labels.ReviewRunUnread;
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(true);
-            found = await WatchFirst(url, await api.WorkflowRunsGoing(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+            found = await WatchFirst(url, await api.WorkflowRunsGoing(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
         }
 
-        if (found is true || await WatchFirst(url, await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true) is true)
+        if (found is true || await WatchFirst(url, await api.WorkflowRuns(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true) is true)
         {
             return;
         }
@@ -98,7 +95,7 @@ internal sealed partial class ReviewFindingsViewModel
         Notice = Labels.ReviewCost;
         DropFindings();   // only now: a press that just shows the notice leaves the findings on screen
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
-        var started = await api.StartWorkflowRun(url, Slug, payload, cancellationToken).ConfigureAwait(true);
+        var started = await api.StartWorkflowRun(url, ReviewRunResult.Slug, payload, cancellationToken).ConfigureAwait(true);
         if (started.IsError || started.Value.Run.Length == 0)
         {
             Status = Labels.ReviewRunEnded("failed", started.IsError ? started.Error.Message : started.Value.Reason);
@@ -118,7 +115,7 @@ internal sealed partial class ReviewFindingsViewModel
     // True when the workflow runs as it is. It is made or turned on only after the page has said that a press does so; else false, and the page says it now.
     private async Task<Result<bool>> Ready(Uri url, CancellationToken cancellationToken)
     {
-        var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        var workflow = await api.Workflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
         if (!TurnsOn(workflow))
         {
             return workflow.IsError ? workflow.Error : true;
@@ -132,14 +129,14 @@ internal sealed partial class ReviewFindingsViewModel
 
         if (workflow.IsError)
         {
-            var made = await api.CreateWorkflow(url, Slug, Slug, cancellationToken).ConfigureAwait(true);
+            var made = await api.CreateWorkflow(url, ReviewRunResult.Slug, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
             if (made.IsError)
             {
                 return made.Error;
             }
         }
 
-        var on = await api.ActivateWorkflow(url, Slug, cancellationToken).ConfigureAwait(true);
+        var on = await api.ActivateWorkflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
         return on.IsError ? on.Error : true;
     }
 
@@ -150,7 +147,7 @@ internal sealed partial class ReviewFindingsViewModel
     private async Task Watch(Uri url, WorkflowRunView run, CancellationToken cancellationToken)
     {
         Apply(run);
-        while (IsGoing(run.Status))
+        while (ReviewRunResult.IsGoing(run.Status))
         {
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(true);
             var read = await api.WorkflowRun(url, run.Id, cancellationToken).ConfigureAwait(true);

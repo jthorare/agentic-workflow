@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Workflows;
-using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -53,8 +52,8 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadReviewsOnce(Uri url)
     {
-        var going = await _api.WorkflowRunsGoing(url, ReviewFindingsViewModel.Slug, CancellationToken.None).ConfigureAwait(true);
-        var newest = await _api.WorkflowRuns(url, ReviewFindingsViewModel.Slug, CancellationToken.None).ConfigureAwait(true);
+        var going = await _api.WorkflowRunsGoing(url, ReviewRunResult.Slug, CancellationToken.None).ConfigureAwait(true);
+        var newest = await _api.WorkflowRuns(url, ReviewRunResult.Slug, CancellationToken.None).ConfigureAwait(true);
         if (going.IsError || newest.IsError)
         {
             return;   // what is known stays
