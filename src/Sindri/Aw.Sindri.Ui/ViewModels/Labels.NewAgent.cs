@@ -23,6 +23,10 @@ internal static partial class Labels
 
     internal const string NewAgentPromptLabel = "Prompt";
 
+    internal const string NewAgentTicketLabel = "Ticket (optional)";
+
+    internal const string NewAgentTicketHint = "#12, ABC-7 or a link";
+
     internal const string NewAgentRepoLabel = "Repo";
 
     internal const string NewAgentAgentLabel = "Agent";
@@ -53,6 +57,8 @@ internal static partial class Labels
         "idle" => "Idle",
         _ => state,
     };
+
+    internal static string NewAgentTicketLine(string ticket) => "Ticket: " + ticket;
 
     internal static string NewAgentStarted(string agent, string repo) => $"Started {agent} in {repo}.";
 

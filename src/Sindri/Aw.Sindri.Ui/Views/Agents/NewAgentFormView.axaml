@@ -3,7 +3,7 @@
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
              x:Class="Aw.Sindri.Ui.Views.Agents.NewAgentFormView"
              x:DataType="ag:NewAgentFormViewModel">
-  <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
+  <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Ticket (issue 6113), Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
        in words; the foot error has Retry; the line after a background start has Show it. Esc closes and keeps the text; there is no Cancel button. -->
   <Grid RowDefinitions="Auto,*,Auto" x:Name="NewAgentForm">
     <Grid ColumnDefinitions="*,Auto" Margin="16,14">
@@ -28,6 +28,11 @@
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption" Text="{Binding PromptError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Classes="caption muted" Text="{Binding TicketLabel}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox x:Name="NewAgentTicket" Text="{Binding Ticket, Mode=TwoWay}" PlaceholderText="{Binding TicketHint}" AutomationProperties.Name="{Binding TicketLabel}" />
         </StackPanel>
 
         <StackPanel Spacing="4">

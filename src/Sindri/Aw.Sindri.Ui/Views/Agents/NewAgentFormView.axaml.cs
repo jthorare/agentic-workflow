@@ -33,6 +33,7 @@ internal sealed partial class NewAgentFormView : UserControl
         (field switch
         {
             NewAgentField.Prompt => (Control?)this.FindControl<TextBox>("NewAgentPrompt"),
+            NewAgentField.Ticket => this.FindControl<TextBox>("NewAgentTicket"),
             NewAgentField.Repo => this.FindControl<ComboBox>("NewAgentRepo"),
             NewAgentField.Agent => this.FindControl<ComboBox>("NewAgentAgent"),
             NewAgentField.Worktree => this.FindControl<ToggleSwitch>("NewAgentWorktree"),

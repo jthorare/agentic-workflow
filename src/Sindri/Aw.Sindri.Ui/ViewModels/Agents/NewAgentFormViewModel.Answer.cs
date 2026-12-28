@@ -12,6 +12,7 @@ internal sealed partial class NewAgentFormViewModel
         var started = new AgentStartedViewRef(view.Id, view.ActId);
         _lastStarted = started;
         Prompt = string.Empty;
+        Ticket = string.Empty;
         ActId = _newActId();
         if (background)
         {
@@ -70,7 +71,7 @@ internal sealed partial class NewAgentFormViewModel
 
     private void Changed()
     {
-        Similar.Check(Prompt, Repo?.Name);
+        Similar.Check(SentPrompt, Repo?.Name);
         foreach (var name in _derived)
         {
             OnChanged(name);
