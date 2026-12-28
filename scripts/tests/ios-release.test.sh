@@ -203,8 +203,8 @@ check_not "no local signature" test -e "$MAC/calls/codesign"; check "one export,
 check "the project is asked about the phone build" called dotnet "-p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements"
 fresh; rights aps-environment production; touch "$F/app-framework"; rel; expect "an app with the listed right is published" 0 "uploaded $D2"
 check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production"}' "$F/signed-rights.plist"
-check "nested code is signed first, then the app" test "$(grep -v -- ' -d ' "$MAC/calls/codesign" | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework Phone.app "
-check "with a local identity, no certificate" test "$(grep -v -- ' -d ' "$MAC/calls/codesign" | grep -vc -- '--sign - ')" -eq 0
+check "nested code is signed first, then the app" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework Phone.app "
+check "with a local identity, no certificate" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | grep -vc -- '--sign - ')" -eq 0
 check "a local export to read, then the upload" test "$(exports) $(uploads)" = "2 1"
 check "the local export comes first" grep -q export-check <(grep -m 1 -- -exportArchive "$MAC/calls/xcodebuild")
 check_not "no id in the new log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"
