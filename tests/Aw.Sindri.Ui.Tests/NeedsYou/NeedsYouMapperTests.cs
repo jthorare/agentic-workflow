@@ -194,6 +194,27 @@ public sealed class NeedsYouMapperTests
     }
 
     [Fact]
+    public void A_lost_agents_chip_says_LOST_AGENT()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "one-request");
+
+        var row = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Kind = "agent-back", Chip = null }] }, Catalog(), _counts).Rows[0];
+
+        Assert.Equal(new StateChip("LOST AGENT", ChipTone.Attn), row.Chip);
+    }
+
+    [Fact]
+    public void A_row_of_a_kind_the_app_doesnt_know_stays_in_the_list()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "one-request");
+
+        var feed = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Kind = "from-the-future" }] }, Catalog(), _counts);
+
+        Assert.Equal(list.Rows[0].Id, Assert.Single(feed.Rows).Id);
+        Assert.Empty(feed.Notices);
+    }
+
+    [Fact]
     public void An_urgency_the_app_doesnt_know_still_shows_as_a_pulse()
     {
         var list = Golden<NeedsYouList>("needs-you", "one-request");

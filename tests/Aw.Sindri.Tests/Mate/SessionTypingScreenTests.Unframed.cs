@@ -92,7 +92,7 @@ public sealed partial class SessionTypingScreenTests
     {
         var typing = new SessionTyping(Host(shownBefore: screen), _processes);
 
-        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, codex: true, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(MateSend.Unreadable, await typing.Send(Pane(), "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());
     }
 
@@ -102,7 +102,7 @@ public sealed partial class SessionTypingScreenTests
     {
         var typing = new SessionTyping(Host(shownAfterText: Unframed("hello"), shownBefore: Unframed(string.Empty)), _processes);
 
-        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, codex: false, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(MateSend.Unreadable, await typing.Send(Pane(codex: false), "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());
     }
 
@@ -113,7 +113,7 @@ public sealed partial class SessionTypingScreenTests
     {
         if (chat)
         {
-            _ = await new SessionTyping(host, _processes).Send("sindri-acme", 7, 100, codex: true, line, TestContext.Current.CancellationToken);
+            _ = await new SessionTyping(host, _processes).Send(Pane(), line, TestContext.Current.CancellationToken);
             return;
         }
 

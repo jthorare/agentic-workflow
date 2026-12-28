@@ -111,7 +111,7 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
     {
         // why: a caller that goes away must not stop the typing between the text and Enter
         var typed = await ChatOnce.Type(receipts, known,
-            () => typing.Send(SessionSeats.OwnSession(session)!, session.Pid, session.StartTicks, string.Equals(provider, "codex", StringComparison.Ordinal), text, CancellationToken.None)).ConfigureAwait(false);   // why: CanType has seen the name
+            () => typing.Send(new TypingTarget(SessionSeats.OwnSession(session)!, session.Pid, session.StartTicks, string.Equals(provider, "codex", StringComparison.Ordinal)), text, CancellationToken.None)).ConfigureAwait(false);   // why: CanType has seen the name
         if (typed.IsError)
         {
             return typed.Error;

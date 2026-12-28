@@ -21,17 +21,18 @@ public sealed class FakeSessionTyping : ISessionTyping
     public ValueTask<bool> IsThere(string tmuxSession, int pid, long startTicks, CancellationToken cancellationToken) => ValueTask.FromResult(Holds(tmuxSession, pid));
 
     /// <inheritdoc/>
-    public ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, bool codex, string line, CancellationToken cancellationToken)
+    public ValueTask<MateSend> Send(TypingTarget target, string line, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
         Before?.Invoke();
-        if (!Holds(tmuxSession, pid))
+        if (!Holds(target.TmuxSession, target.Pid))
         {
             return ValueTask.FromResult(MateSend.Refused);
         }
 
         if (Answer is not (MateSend.Refused or MateSend.Asking))
         {
-            Typed.Add((tmuxSession, line));
+            Typed.Add((target.TmuxSession, line));
         }
 
         return ValueTask.FromResult(Answer);

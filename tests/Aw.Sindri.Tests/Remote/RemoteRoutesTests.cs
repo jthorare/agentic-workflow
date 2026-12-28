@@ -51,6 +51,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/projects/{}/updates"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/triage/{}/act"] = ["ENG-1"],
+        ["/sindri/sessions/{}/{}/messages"] = ["claude-code", "00000000-0000-0000-0000-000000000000"],   // no agent makes an all-zero id, so no real chat is reached
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = ["nightly%403%3A12", "ask"],
     };
 

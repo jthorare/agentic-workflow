@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -475,19 +476,22 @@ public sealed partial class BoardCardRailTests
         _server.CardReplies = FakeSindriApi.NoAgentRead with
         {
             Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
-                [new("claude-code", "Claude Code", Picked: true), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]),
+                [new("antigravity", "Antigravity", Missing: "not installed"), new("claude-code", "Claude Code", Picked: true), new("codex", "Codex")]),
         };
         await hub.LoadReplies(Token);
         await Until(window, () => Named<ComboBox>(panel, "DetailRailAgent").IsEffectivelyVisible);
 
-        Named<ComboBox>(panel, "DetailRailAgent").SelectedItem = hub.RailAgents[1];
+        Named<ComboBox>(panel, "DetailRailAgent").SelectedItem = hub.RailAgents[2];
         await Until(window, () => Named<TextBlock>(panel, "DetailRailAgentNote").IsEffectivelyVisible);
         FrameFile.Save(window, "rail-agent-codex");
         Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = true;
         await Until(window, () => Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen);
-        var missing = Named<ComboBox>(panel, "DetailRailAgent").ContainerFromIndex(2)!;
+        var missing = Named<ComboBox>(panel, "DetailRailAgent").ContainerFromIndex(0)!;
         Assert.False(missing.IsEffectivelyEnabled);
         FrameFile.Save(window, "rail-agent-list");
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Settle(window);
+        FrameFile.Save(window, "rail-agent-list-light");
         Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = false;
         Press(Named<Button>(panel, "DetailRailButton"));
         await Until(window, () => _server.Woken.Count == 1);

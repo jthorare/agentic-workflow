@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Launch;
+
 namespace Aw.Sindri.Core.Launches;
 
 /// <summary>The timing rules of a launch request (UI spec E-1). Pure.</summary>
@@ -34,7 +36,7 @@ public static class LaunchRules
     public static TimeSpan HeartbeatEvery { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>How long a session wrap goes on without an answered heartbeat before it ends its agent: nobody is watching what the agent spends.</summary>
-    public static TimeSpan Lease { get; } = TimeSpan.FromMinutes(30);
+    public static TimeSpan Lease => LaunchLease.Length;
 
     /// <summary>
     /// Whether a stop of Sindri ends the launch's session (issue 6025). By default it doesn't: the session goes on under its wrap, and the next start watches it again.
