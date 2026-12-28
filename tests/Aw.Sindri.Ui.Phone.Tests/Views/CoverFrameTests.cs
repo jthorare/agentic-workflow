@@ -15,19 +15,8 @@ public sealed class CoverFrameTests
     [Theory]
     [InlineData(false, "#08090a")]
     [InlineData(true, "#f7f8f9")]
-    public Task The_cover_has_the_canvas_colour_of_the_look_the_phone_is_in(bool light, string canvas) => OnUi(() =>
-    {
-        var app = (PhoneApp)Application.Current!; // why: the headless session starts the app
-        app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        try
-        {
-            Assert.Equal(Color.Parse(canvas), app.Canvas);
-        }
-        finally
-        {
-            app.RequestedThemeVariant = ThemeVariant.Default;
-        }
-    });
+    public Task The_cover_gets_the_canvas_colour_of_both_looks(bool light, string canvas) => OnUi(() =>
+        Assert.Equal(Color.Parse(canvas), ((PhoneApp)Application.Current!).CanvasOf(light ? ThemeVariant.Light : ThemeVariant.Dark))); // why: the headless session starts the app
 
     [Fact]
     public Task A_frame_of_a_view_on_a_window_ends_when_it_is_drawn() => OnUi(static () =>

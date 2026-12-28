@@ -21,7 +21,7 @@ public sealed partial class PhoneThemeTests
         ("Link", ["Canvas", "Surface1", "Surface2"]),
         ("PrimaryHover", ["PrimarySoft"]),
         ("Error", ["Canvas", "Surface1", "Surface2", "ErrorSoft"]),
-        ("ErrorChipText", ["ErrorSoft"]),
+        ("ErrorChipText", ["ErrorSoft", "PrimarySoft"]),   // PrimarySoft: a computer's trouble on its selected row
         ("Success", ["Canvas", "Surface1", "SuccessSoft"]),
         ("Attention", ["Canvas", "Surface1", "AttentionSoft"]),
         ("OnPrimary", ["Primary"]),
@@ -32,18 +32,18 @@ public sealed partial class PhoneThemeTests
     // Marks: dots, strokes and borders that say something on their own.
     private static readonly (string Foreground, string[] Backgrounds)[] _marks =
     [
-        ("Primary", ["Canvas", "Surface1"]),
-        ("Link", ["Canvas", "Surface1", "PrimarySoft"]),
+        ("Primary", ["Canvas", "Surface1", "PrimarySoft"]),   // PrimarySoft: the lit pill on the Live Wall
+        ("Link", ["Canvas", "Surface1"]),
         ("Success", ["Canvas", "Surface1", "SuccessSoft"]),
         ("Attention", ["Canvas", "Surface1", "Surface2", "AttentionSoft"]),
         ("Error", ["Canvas", "Surface1", "ErrorSoft"]),
         ("InkSubtle", ["Canvas", "Surface1"]),
-        ("InkMuted", ["Surface1"]),
+        ("InkMuted", ["Canvas", "Surface1"]),   // Canvas: a pane's dot
         ("Canvas", ["Success"]),   // the tick in a done step
     ];
 
-    // No minimum, as on the desktop: lines that only separate, and the ink of a button that is off.
-    private static readonly string[] _exempt = ["Hairline", "HairlineStrong", "InkTertiary"];
+    // No minimum, as on the desktop: lines that only separate.
+    private static readonly string[] _exempt = ["Hairline", "HairlineStrong"];
 
     [GeneratedRegex(@"\b(Brush|Color)\.(?<name>[A-Z]\w*(\.[A-Z]\w*)*)\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Token { get; }
@@ -77,6 +77,23 @@ public sealed partial class PhoneThemeTests
         var ratio = TokenFile.Load(file).Contrast(foreground, background);
 
         Assert.True(ratio >= minimum, string.Create(CultureInfo.InvariantCulture, $"{file}: {foreground} on {background} is {ratio:F2}:1, below {minimum}"));
+    }
+
+    // The pairs above hold only while the views write with these inks.
+    [Theory]
+    [InlineData("Theme/PhoneStyles.axaml", "Border.chip.primary > TextBlock", "PrimaryHover")]
+    [InlineData("Theme/PhoneStyles.axaml", "Border.glyph.primary > TextBlock", "PrimaryHover")]
+    [InlineData("Theme/PhoneButtons.axaml", "Button.phone.looking:disabled", "InkSubtle")]
+    [InlineData("Views/PickList.axaml", "Button.phone.row.on TextBlock.phone-problem", "ErrorChipText")]
+    public void Words_on_a_tinted_surface_take_the_ink_that_can_be_read(string file, string selector, string token)
+    {
+        var foreground = XDocument.Load(Path.Combine(Phone, file)).Descendants()
+            .Where(e => string.Equals(e.Attribute("Selector")?.Value, selector, StringComparison.Ordinal))
+            .SelectMany(static style => style.Elements())
+            .Single(static e => string.Equals(e.Attribute("Property")?.Value, "Foreground", StringComparison.Ordinal))
+            .Attribute("Value")!.Value; // why: a setter names its value
+
+        Assert.Equal("{DynamicResource Brush." + token + "}", foreground);
     }
 
     [Fact]
