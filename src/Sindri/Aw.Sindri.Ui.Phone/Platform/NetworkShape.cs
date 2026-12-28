@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Aw.Sindri.Ui.Phone.Platform;
 
 /// <summary>
@@ -16,8 +18,10 @@ public sealed class NetworkShape
     /// <summary>Takes one path update.</summary>
     /// <param name="usable">Whether anything can be reached over it.</param>
     /// <param name="interfaces">The interfaces it has, in the phone's order, each as its name and type.</param>
+    /// <param name="addresses">The addresses on those interfaces.</param>
+    /// <param name="gateways">The addresses of its gateways.</param>
     /// <returns>True when it is another network than the last one.</returns>
-    public bool Changed(bool usable, IReadOnlyList<string> interfaces)
+    public bool Changed(bool usable, IReadOnlyList<string> interfaces, IReadOnlyList<IPAddress> addresses, IReadOnlyList<string> gateways)
     {
         ArgumentNullException.ThrowIfNull(interfaces);
 
