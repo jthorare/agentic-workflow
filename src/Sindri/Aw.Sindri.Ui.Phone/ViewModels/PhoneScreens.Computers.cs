@@ -27,8 +27,11 @@ internal sealed partial class PhoneScreens
         Open(form);
     }
 
-    // why: a removal can end after its page was left, or under the lock, and its problem names the computer
-    private void SayRefused(ObservableObject? page, string why)
+    /// <summary>Speaks why a press was refused, when its page is still the open one and the app is in front.</summary>
+    /// <param name="page">The page of the press.</param>
+    /// <param name="why">The words.</param>
+    // why: a removal or an owner check can end after its page was left, or under the lock, and a removal's problem names the computer
+    internal void SayRefused(ObservableObject? page, string why)
     {
         if (InFront() && ReferenceEquals(_opened, page))
         {

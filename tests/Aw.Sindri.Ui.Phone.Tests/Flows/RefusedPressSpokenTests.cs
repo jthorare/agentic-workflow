@@ -104,6 +104,54 @@ public sealed class RefusedPressSpokenTests
         Assert.Empty(rig.System.Announced);
     }
 
+    // why: the person left the page that asked before the owner check answered
+    [Fact]
+    public void A_refused_lock_change_that_ends_after_Back_is_not_spoken()
+    {
+        var rig = new PhoneRig();
+        LockSettingsViewModel? page = null;
+        rig.Run(async () =>
+        {
+            var (settings, change) = await Changing(rig);
+            page = settings;
+            await settings.Back.Run();
+            rig.Lock.Waits!.SetResult(false);
+            await change;
+        });
+
+        Assert.NotNull(page!.Problem);
+        Assert.Empty(rig.System.Announced);
+    }
+
+    [Fact]
+    public void A_refused_lock_change_that_ends_under_the_lock_is_not_spoken()
+    {
+        var rig = new PhoneRig();
+        LockSettingsViewModel? page = null;
+        rig.Run(async () =>
+        {
+            var (settings, change) = await Changing(rig);
+            page = settings;
+            await rig.App.Leave();
+            rig.Clock.Advance(TimeSpan.FromMinutes(5));
+            await rig.App.Return();
+            rig.Lock.Waits!.SetResult(false);
+            await change;
+        });
+
+        Assert.NotNull(page!.Problem);
+        Assert.Empty(rig.System.Announced);
+    }
+
+    // the lock page, with a change that waits for the owner check
+    private static async Task<(LockSettingsViewModel Page, Task Change)> Changing(PhoneRig rig)
+    {
+        await rig.On<ComputersViewModel>().OpenLock.Run();
+        var page = rig.On<LockSettingsViewModel>();
+        rig.Lock.Waits = new TaskCompletionSource<bool>();
+        return (page, page.Toggle.Run());
+    }
+
     // the remove page, with a removal that waits for the computer
     private static async Task<(RemoveComputerViewModel Page, Task Removal)> Removing(PhoneRig rig)
     {
