@@ -652,6 +652,30 @@ test_a_suite_that_says_skipped_and_fails_is_a_failure() {
   echo "PASS: test_a_suite_that_says_skipped_and_fails_is_a_failure"
 }
 
+# A suite that prints another run's log, with the marker in the middle of it, has run its cases.
+test_the_skip_line_counts_only_as_a_suites_last_line() {
+  local d out rc=0
+  d="$(mktemp -d)"; skip_fixture "$d"
+  printf '%s\n' 'echo "SUITE SKIPPED: a line of a printed log"; echo "ok - a case that ran"' > "$d/t/s.test.sh"
+  out="$(run_skips "$d" true "")" || rc=$?
+  [ "$rc" -eq 0 ] || fail "a printed log made the suite a skip (rc $rc): $out"
+  printf '%s\n' "$out" | has '2 run, 2 passed, 0 failed, 0 skipped' || fail "counted as skipped: $out"
+  rm -r "$d"
+  echo "PASS: test_the_skip_line_counts_only_as_a_suites_last_line"
+}
+
+# main-watch reads which suites passed from the runner's log, on linux. A skipped suite counts there as before, or its full run turns red.
+test_main_watch_counts_the_runners_skip_line_as_a_pass() {
+  local d out got
+  d="$(mktemp -d)"; skip_fixture "$d"
+  out="$(run_skips "$d" "" "")"
+  printf '%s\n' "$out" > "$d/log"
+  got="$(eval "$(grep '^pass_lines()' "$ROOT/scripts/main-watch.sh")"; pass_lines "$d/log" | LC_ALL=C sort | tr '\t\n' ' ;')"
+  [ "$got" = "pass t/a.test.sh;pass t/s.test.sh;" ] || fail "main-watch read '$got' from: $out"
+  rm -r "$d"
+  echo "PASS: test_main_watch_counts_the_runners_skip_line_as_a_pass"
+}
+
 test_every_may_skip_suite_is_listed_and_has_a_reason() {
   local path reason listed n=0
   listed="$(bash "$RUNNER" --list)"
@@ -665,15 +689,15 @@ test_every_may_skip_suite_is_listed_and_has_a_reason() {
   echo "PASS: test_every_may_skip_suite_is_listed_and_has_a_reason"
 }
 
-# A suite that leaves with exit 0 after a skip line must print the line the runner reads, or CI counts it as passed (#6749).
+# A suite that leaves with exit 0 (or its fail flag) after a skip line must print the line the runner reads, or CI counts it as passed (#6749).
 test_every_whole_suite_skip_uses_the_marker() {
   local f hits=""
   while IFS= read -r f; do
     [ "$f" != scripts/tests/ci-bash-tests.test.sh ] || continue
     hits+="$(awk -v f="$f" '
-      /^[[:space:]]*exit 0([[:space:]]|;|$)/ && said { print f ":" said }
+      /^[[:space:]]*exit (0|\$fail)([[:space:]]|;|$)/ && said { print f ":" said }
       { said = 0 }
-      /(echo|printf) .*(SKIP|[Ss]kip)/ && !/SUITE SKIPPED: / { if (/exit 0([[:space:]]|;|}|$)/) print f ":" NR; else said = NR }
+      /(echo|printf) .*(SKIP|[Ss]kip)/ && !/SUITE SKIPPED: / { if (/exit (0|\$fail)([[:space:]]|;|}|$)/) print f ":" NR; else said = NR }
     ' "$ROOT/$f")"
   done < <(git -C "$ROOT" ls-files '*.test.sh')
   [ -z "$hits" ] || fail "a suite skips itself without the 'SUITE SKIPPED: <reason>' line: $hits"
@@ -704,5 +728,7 @@ test_no_suite_with_pipefail_pipes_into_grep_q
 test_a_suite_that_skips_itself_is_counted_and_named_apart
 test_a_skip_on_ci_fails_unless_the_suite_is_listed
 test_a_suite_that_says_skipped_and_fails_is_a_failure
+test_the_skip_line_counts_only_as_a_suites_last_line
+test_main_watch_counts_the_runners_skip_line_as_a_pass
 test_every_may_skip_suite_is_listed_and_has_a_reason
 test_every_whole_suite_skip_uses_the_marker
