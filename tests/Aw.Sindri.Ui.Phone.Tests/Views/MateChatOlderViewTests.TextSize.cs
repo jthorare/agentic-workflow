@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Theme;
 
@@ -47,17 +46,19 @@ public sealed partial class MateChatOlderViewTests
     });
 
     [Theory]
-    [InlineData(false, Bigger)]
-    [InlineData(true, Bigger)]
-    [InlineData(false, Biggest)]
-    [InlineData(true, Biggest)]
-    public Task A_new_text_size_keeps_the_read_row_with_true_heights(bool open, double size) => OnUi(() =>
+    [InlineData(false, 1, Bigger)]
+    [InlineData(true, 1, Bigger)]
+    [InlineData(false, 1, Biggest)]
+    [InlineData(true, 1, Biggest)]
+    [InlineData(false, Biggest, 1)]
+    [InlineData(true, Biggest, 1)]
+    public Task A_new_text_size_keeps_the_read_row_with_true_heights(bool open, double from, double size) => OnUi(() =>
     {
         try
         {
             TextSize(size);
             var truth = Heights(open, 150);
-            TextSize(1);
+            TextSize(from);
             var (window, _) = Built(open, 150);
             ScrollTo(window, Scroll(window).Extent.Height / 2);
             var (row, share) = Edge(window);
@@ -99,6 +100,36 @@ public sealed partial class MateChatOlderViewTests
             TextSize(size);
 
             Assert.True(AtEnd(Scroll(window)));
+            AssertTrue(window, truth);
+            window.Close();
+        }
+        finally
+        {
+            TextSize(1);
+        }
+    });
+
+    // the phone can be folded before the app has drawn the new size
+    [Theory]
+    [InlineData(false, Bigger)]
+    [InlineData(true, Biggest)]
+    public Task A_new_text_size_together_with_a_fold_keeps_the_read_row_with_true_heights(bool open, double size) => OnUi(() =>
+    {
+        try
+        {
+            TextSize(size);
+            var truth = Heights(!open, 150);
+            TextSize(1);
+            var (window, _) = Built(open, 150);
+            ScrollTo(window, Scroll(window).Extent.Height / 2);
+            var (row, share) = Edge(window);
+
+            PhoneTextScale.Apply(Application.Current!.Resources, size);
+            Fold(window, !open);
+
+            var (after, shareAfter) = Edge(window);
+            Assert.Same(row, after);
+            Assert.InRange(shareAfter, share - 0.02, share + 0.02);
             AssertTrue(window, truth);
             window.Close();
         }
