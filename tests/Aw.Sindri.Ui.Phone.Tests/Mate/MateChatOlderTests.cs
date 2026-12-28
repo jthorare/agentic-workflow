@@ -97,7 +97,7 @@ public sealed class MateChatOlderTests
         await _chat.LoadOlder();
         Assert.Equal(10, _asked.Count);
         // why: nothing failed, so it must not say so
-        Assert.Equal(("Scroll up to load more.", true), (_chat.OlderNote, _chat.HasOlderFailed));
+        Assert.Equal((ChatWords.OlderPaused, true), (_chat.OlderNote, _chat.HasOlderFailed));
 
         _chat.AllowOlder();
         _pages.Clear();
