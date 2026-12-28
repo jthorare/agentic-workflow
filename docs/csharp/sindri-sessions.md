@@ -197,6 +197,9 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
   `inWorkflow` means "has a Sindri launch" until the launch join exists.
 - **Background work (issue 7029):** `backgroundSince` is on a live `idle` row whose agent ended its turn while its own background work still runs. The agent goes on by itself when that work ends. The field is left out
   otherwise. It comes from the Stop hook of a Sindri launch, so a session that Sindri did not start never has it. The text says `IDLE · work runs in the background since <time>`.
+- **Usage limit (issue 5953):** `limitedSince` is on a live row of a Sindri launch that stands on a usage or billing limit, and is left out otherwise, also while the session is `running`. Claude Code says it through the launch's
+  `StopFailure` hook, and a turn that ended well after the mark removes it. A Codex workflow node says it through its rollout: the one with the row's session id, or the newest in its worktree when the id is not known; the time is the failed turn's.
+  `limitOnOwnAccount` is true only for a Codex rollout under the owner's own sign-in, whose figures `GET /sindri/usage-limits` reads. A session with only the start hook, or with no launch, has neither field.
 - **Launch step:** `launch{instance, state, attempt}` says which workflow instance, Step (state id) and attempt the session's Sindri launch belongs to, so a row reads "on `<instance>` · `<state>`"
   with no second call (`Core/Sessions/SessionLaunchSteps` looks the launch up in the `launches` view). `launch` is null when no launch of Sindri's is known for the session; its members are
   null for an attended (click) launch. For example, a session with no launch row serves `"launch": null`, while one whose launch was a click serves `"launch": {"instance": null, "state": null, "attempt": null}`. A session's `state` is its own and unrelated to `launch.state`.

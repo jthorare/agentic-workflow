@@ -18,24 +18,64 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
     /// <summary>The row of a live session with what its launch's files say: <see cref="SessionRow.BackgroundSince"/> when it is idle and work of its own still runs, and <see cref="SessionRow.LimitedSince"/>.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The row.</returns>
-    public SessionRow WithOwnWork(SessionRow row)
+    public SessionRow WithOwnWork(SessionRow row) => WithOwnWork([row])[0];
+
+    /// <summary><see cref="WithOwnWork(SessionRow)"/> for a list, with one walk of Codex's records for all of it.</summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The rows, in their order.</returns>
+    public IReadOnlyList<SessionRow> WithOwnWork(IReadOnlyList<SessionRow> rows)
     {
-        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(rows);
+        var notes = CodexNotes(rows);
+        IReadOnlyList<CodexTurn> turns = codex is null || notes.Count == 0
+            ? []
+            : codex.Turns(notes.Values.Select(static n => n.Worktree).ToHashSet(StringComparer.Ordinal), notes.Values.Min(static n => n.Since));
+        return [.. rows.Select(row => WithFiles(row, notes, turns))];
+    }
+
+    // why: a session at work has started a turn since any limit, and its records are not worth reading
+    private Dictionary<LaunchId, LaunchSessionNote> CodexNotes(IReadOnlyList<SessionRow> rows)
+    {
+        var notes = new Dictionary<LaunchId, LaunchSessionNote>();
+        foreach (var row in rows)
+        {
+            if (row is { LaunchId: { } launch } && row.State != SessionState.Running && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal))
+            {
+                notes[launch] = note;
+            }
+        }
+
+        return notes;
+    }
+
+    private SessionRow WithFiles(SessionRow row, Dictionary<LaunchId, LaunchSessionNote> notes, IReadOnlyList<CodexTurn> turns)
+    {
         if (row.LaunchId is not { } launch)
         {
             return row;
         }
 
-        var background = row.State == SessionState.Idle ? files.OwnWorkSince(launch) : null;
-        return row with { BackgroundSince = background, LimitedSince = files.TurnLimitAt(launch) ?? CodexLimitSince(row, launch) };
+        var shown = row with { BackgroundSince = row.State == SessionState.Idle ? files.OwnWorkSince(launch) : null };
+        if (row.State == SessionState.Running)
+        {
+            return shown;
+        }
+
+        return notes.TryGetValue(launch, out var note)
+            ? WithCodexLimit(shown, note, turns)
+            : shown with { LimitedSince = MarkedLimit(launch) };
     }
 
-    // why: a session at work has started a turn since any limit, and its records are not worth reading
-    private DateTimeOffset? CodexLimitSince(SessionRow row, LaunchId launch) =>
-        codex is not null && row.State != SessionState.Running && files.SessionNote(launch) is { } note
-        && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since)
-            ? row.Since
-            : null;
+    // why: the newest record of this session decides; with no id known, the newest in its worktree
+    private static SessionRow WithCodexLimit(SessionRow row, LaunchSessionNote note, IReadOnlyList<CodexTurn> turns)
+    {
+        var turn = turns.FirstOrDefault(t => string.Equals(t.Worktree, note.Worktree, StringComparison.Ordinal) && (!row.IdKnown || string.Equals(t.SessionId, row.Id.Value, StringComparison.Ordinal)));
+        return turn?.LimitedAt is { } at && at >= note.Since ? row with { LimitedSince = at, LimitOnOwnAccount = turn.OwnAccount } : row;
+    }
+
+    // why: a turn that ended well after the mark says the session went on, also where no prompt hook removed the mark
+    private DateTimeOffset? MarkedLimit(LaunchId launch) =>
+        files.TurnLimitAt(launch) is { } at && !(files.TurnEndedAt(launch) > at) ? at : null;
 
     /// <summary><see cref="LaunchSteps.Of"/>.</summary>
     /// <param name="ids">The launches the sessions about to be served name.</param>

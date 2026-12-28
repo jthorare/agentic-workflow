@@ -12,7 +12,8 @@ internal static class UsageSessionStops
     private static UsageStop Stop(SessionRowView session, UsageLimitsView limits, TimeProvider clock)
     {
         var since = "Since " + UsageCards.When(session.LimitedSince.GetValueOrDefault(), clock.GetUtcNow(), clock.LocalTimeZone);
-        var left = UsageCards.Fullest(session.Provider, limits, clock);
+        // why: the figures are of the owner's own sign-in, and a session of another one must not be given them
+        var left = session.LimitOnOwnAccount ? UsageCards.Holding(session.Provider, limits, clock, session.LimitedSince.GetValueOrDefault()) : null;
         return new(Place(session) + ": " + session.ProviderLabel + " stopped at its usage limit") { Detail = left is null ? since : since + ". " + left };
     }
 

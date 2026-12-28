@@ -48,4 +48,8 @@ public sealed record SessionRow(
     /// <summary>Since when the session stands on a usage or billing limit (issue 5953). Null, and left out, when it doesn't or nothing of a Sindri launch says so.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? LimitedSince { get; init; }
+
+    /// <summary>True when <see cref="LimitedSince"/> is of the sign-in whose usage figures Sindri reads, so they belong to this session. False, and left out, when not known.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LimitOnOwnAccount { get; init; }
 }

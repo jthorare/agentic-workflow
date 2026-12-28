@@ -23,6 +23,7 @@ namespace Aw.Sindri.Ui.Api.Sessions;
 /// <param name="Launch">Launch: the Step an engine launch started it for; null when no launch row is known, all-null members for an attended launch.</param>
 /// <param name="Sandbox">Sandbox: the session's sandbox state and memory; null (omitted) for a row with no Sindri launch.</param>
 /// <param name="LimitedSince">LimitedSince: since when it stands on a usage limit; null (omitted) when it doesn't, or nothing says so.</param>
+/// <param name="LimitOnOwnAccount">LimitOnOwnAccount: true when the usage figures Sindri reads are of this session's sign-in.</param>
 internal sealed record SessionRowView(
     string Ref,
     string Provider,
@@ -45,4 +46,5 @@ internal sealed record SessionRowView(
     int? Pid,
     SessionLaunchView? Launch = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LimitedSince = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LimitedSince = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool LimitOnOwnAccount = false);

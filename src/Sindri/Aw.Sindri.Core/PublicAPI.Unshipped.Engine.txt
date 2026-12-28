@@ -961,3 +961,25 @@ Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
 Aw.Sindri.Core.Sessions.SessionRow.LimitedSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.LimitedSince.init -> void
+Aw.Sindri.Core.Sessions.SessionRow.LimitOnOwnAccount.get -> bool
+Aw.Sindri.Core.Sessions.SessionRow.LimitOnOwnAccount.init -> void
+Aw.Sindri.Core.Launches.LaunchFacts.WithOwnWork(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionRow!>! rows) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionRow!>!
+Aw.Sindri.Core.Launches.ICodexLimits.Turns(System.Collections.Generic.IReadOnlySet<string!>! worktrees, System.DateTimeOffset since) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.CodexTurn!>!
+Aw.Sindri.Core.Launches.CodexTurn
+Aw.Sindri.Core.Launches.CodexTurn.CodexTurn(string? SessionId, string! Worktree, System.DateTimeOffset? LimitedAt, bool OwnAccount) -> void
+Aw.Sindri.Core.Launches.CodexTurn.SessionId.get -> string?
+Aw.Sindri.Core.Launches.CodexTurn.SessionId.init -> void
+Aw.Sindri.Core.Launches.CodexTurn.Worktree.get -> string!
+Aw.Sindri.Core.Launches.CodexTurn.Worktree.init -> void
+Aw.Sindri.Core.Launches.CodexTurn.LimitedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.CodexTurn.LimitedAt.init -> void
+Aw.Sindri.Core.Launches.CodexTurn.OwnAccount.get -> bool
+Aw.Sindri.Core.Launches.CodexTurn.OwnAccount.init -> void
+Aw.Sindri.Core.Launches.CodexTurn.<Clone>$() -> Aw.Sindri.Core.Launches.CodexTurn!
+Aw.Sindri.Core.Launches.CodexTurn.Deconstruct(out string? SessionId, out string! Worktree, out System.DateTimeOffset? LimitedAt, out bool OwnAccount) -> void
+Aw.Sindri.Core.Launches.CodexTurn.Equals(Aw.Sindri.Core.Launches.CodexTurn? other) -> bool
+override Aw.Sindri.Core.Launches.CodexTurn.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.CodexTurn.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.CodexTurn.ToString() -> string!
+static Aw.Sindri.Core.Launches.CodexTurn.operator !=(Aw.Sindri.Core.Launches.CodexTurn? left, Aw.Sindri.Core.Launches.CodexTurn? right) -> bool
+static Aw.Sindri.Core.Launches.CodexTurn.operator ==(Aw.Sindri.Core.Launches.CodexTurn? left, Aw.Sindri.Core.Launches.CodexTurn? right) -> bool

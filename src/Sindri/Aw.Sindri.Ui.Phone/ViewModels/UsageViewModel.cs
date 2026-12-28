@@ -13,7 +13,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 {
     private const string Kind = "agent-limited";
     private const string Source = "home-lanes";
-    private const string CantSee = "Sindri can't see which agents are stopped on this computer";
+    private const string CantSee = "Sindri can't see which lanes are stopped on this computer";
     private const int MaxPages = 5;
 
     private readonly ISindriApi _api;
@@ -137,7 +137,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         // why: with no team there are no lanes to miss, so no headline about them stands over a stopped session
         var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
         (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
-        Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
+        Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && Stops.Count == 0, null);
     }
 
@@ -152,19 +152,19 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             : "Stopped lanes come from an aw\u2011meta team. Sindri says: " + lanes.Reason),
         "unavailable" => (WithReason(CantSee, lanes.Reason), "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
         null => (CantSee, "The Sindri on it doesn't send this. Updating Sindri there may add it."),
-        _ => (WithReason("No word on stopped agents", lanes.Reason), "Sindri sent a state this app doesn't know. A newer app may say more."),
+        _ => (WithReason("No word on stopped lanes", lanes.Reason), "Sindri sent a state this app doesn't know. A newer app may say more."),
     };
 
     private static string Kept(HomeSourceHealthView? lanes) => lanes?.State switch
     {
-        "not-set-up" => "Sindri found no agent team on this computer, so these may be old.",
-        "unavailable" => WithReason("Sindri has no fresh read of the agents, so these may be old", lanes.Reason),
-        _ => "Sindri doesn't say when these were read, so they may be old.",
+        "not-set-up" => "Sindri found no agent team on this computer, so the lanes may be old.",
+        "unavailable" => WithReason("Sindri has no fresh read of the lanes, so these may be old", lanes.Reason),
+        _ => "Sindri doesn't say when the lanes were read, so they may be old.",
     };
 
     private static string WithReason(string words, string? reason) => reason is null ? words : words + ": " + reason;
 
     private string Since(DateTimeOffset? read) => read is { } at
-        ? "Not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
-        : "Not read lately.";
+        ? "Lanes not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
+        : "Lanes not read lately.";
 }
