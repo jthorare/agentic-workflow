@@ -73,7 +73,7 @@ internal sealed class WorkshopLeftovers(WorkshopRunParts parts)
             _ = await End(record).ConfigureAwait(false);
         }
 
-        return List().FirstOrDefault(r => string.Equals(r.Id.Value, id, StringComparison.Ordinal));
+        return Find(id);
     }
 
     /// <summary>One of the left runs as it was last seen, also one whose checkout isn't known.</summary>
@@ -152,7 +152,7 @@ internal sealed class WorkshopLeftovers(WorkshopRunParts parts)
         {
             lock (_gate)
             {
-                GiveUp(record with { Boot = parts.Processes.Boot, Processes = Recorded(record) });
+                GiveUp(record with { Boot = parts.Processes.Boot, Processes = [.. known] });
             }
         }
 

@@ -28,7 +28,7 @@ internal sealed class WorkshopEnding(IWorkshopProcesses processes, WorkshopLimit
             var began = clock.GetTimestamp();
             if (processes.Read(run) is not { } all)
             {
-                if (++blind == MaxBlind - 3)
+                if (++blind == MaxBlind)
                 {
                     return false;
                 }

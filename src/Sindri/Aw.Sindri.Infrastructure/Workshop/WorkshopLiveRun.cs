@@ -283,7 +283,7 @@ internal sealed class WorkshopLiveRun : IDisposable
             _state = _cause ?? WorkshopRunState.Stopped;
             _endedAt = _parts.Clock.GetUtcNow();
         });
-        if (!gone && _steps.Count == 0)
+        if (!gone)
         {
             _left.Take(_record with { Processes = [.. known] }, Show());
             GivenUp = true;
