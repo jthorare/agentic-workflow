@@ -97,7 +97,8 @@
             <ItemsControl x:Name="Talk">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" />
+                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" BodySize="{DynamicResource Phone.Size.Body}"
+                              TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.DataTemplates>
