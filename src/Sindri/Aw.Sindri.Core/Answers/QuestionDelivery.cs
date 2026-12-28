@@ -107,11 +107,14 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
 
         var node = send.Answer.Node.Value;
         var typed = await routes.Session.Send(launch, send.Given, CancellationToken.None).ConfigureAwait(false);
-        if (typed is CardReplySend.Asking or CardReplySend.Refused)
+        if (CardReplyRefusals.Reason(typed) is { } why)
         {
-            return typed == CardReplySend.Asking
-                ? SindriErrors.InvalidInput.With("the agent is asking you to pick an option; open its terminal to answer")
-                : SindriErrors.GraphNotWaiting.With($"the session of '{node}' took no input (it may have ended)");
+            return SindriErrors.InvalidInput.With(why);
+        }
+
+        if (typed == CardReplySend.Refused)
+        {
+            return SindriErrors.GraphNotWaiting.With($"the session of '{node}' took no input (it may have ended)");
         }
 
         // why: as a card reply, a send Sindri can't confirm is kept as sent, so a second click never types the answer twice
