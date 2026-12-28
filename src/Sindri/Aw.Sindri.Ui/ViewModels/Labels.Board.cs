@@ -57,6 +57,8 @@ internal static partial class Labels
     /// <summary>The word of a card whose agent ended.</summary>
     internal const string BoardSessionEnded = "Ended";
 
+    internal const string BoardSessionStopped = "Stopped by you";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 

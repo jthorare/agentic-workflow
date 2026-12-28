@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="OfIssue">Whether the card stands for the issue it shows.</param>
 /// <param name="AgentEnded">True when its agent ended and can be resumed; false means unknown, also from an older server.</param>
 /// <param name="ResumeRefusal">Why Resume would be refused for the ended agent; null when nothing refuses it.</param>
+/// <param name="AgentStopped">True when a person stopped the ended agent.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -33,4 +34,5 @@ internal sealed record BoardCardView(
     string? PartOf = null,
     bool OfIssue = false,
     bool AgentEnded = false,
-    CardSeatRefusalView? ResumeRefusal = null);
+    CardSeatRefusalView? ResumeRefusal = null,
+    bool AgentStopped = false);

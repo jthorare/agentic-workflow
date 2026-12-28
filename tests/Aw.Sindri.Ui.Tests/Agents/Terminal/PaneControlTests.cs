@@ -21,13 +21,12 @@ public sealed class PaneControlTests
 
         var stopped = await control.Stop("claude-code/abc", Token);
 
-        Assert.True(stopped);
+        Assert.Equal(new SessionStopAnswer(Stopped: true), stopped);
         Assert.Equal(["claude-code/abc"], stopper.Stopped);
-        Assert.Equal(string.Empty, control.Failure);
     }
 
     [Fact]
-    public async Task A_404_names_the_missing_route_and_the_line_shows_it()
+    public async Task The_line_says_why_an_agent_was_not_stopped()
     {
         var control = new PaneControl(new FakeSessionStopper { Refuse = true }, () => _api, _ => Task.FromResult(true));
         var f = new TerminalFixture();
@@ -39,7 +38,7 @@ public sealed class PaneControlTests
         _ = await view.PressStop(Token);
         _ = await view.PressStop(Token);
 
-        Assert.Equal("Couldn't stop it (404: this Sindri has no stop route yet).", view.ControlLine);
+        Assert.Equal($"Couldn't stop it: {FakeSessionStopper.Refusal}.", view.ControlLine);
     }
 
     [Fact]
@@ -48,7 +47,8 @@ public sealed class PaneControlTests
         var stopper = new FakeSessionStopper();
         var control = new PaneControl(stopper, () => null, _ => Task.FromResult(true));
 
-        Assert.False(await control.Stop("claude-code/abc", Token));
+        Assert.Equal(SessionStopAnswer.Failed("Sindri's address is unknown"), await control.Stop("claude-code/abc", Token));
+        Assert.Null(await control.Commands("claude-code/abc", Token));
         Assert.Empty(stopper.Stopped);
     }
 

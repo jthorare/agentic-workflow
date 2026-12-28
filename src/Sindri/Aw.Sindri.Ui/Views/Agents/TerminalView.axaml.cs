@@ -219,7 +219,7 @@ internal sealed partial class TerminalView : UserControl
     }
 #pragma warning restore MA0155
 
-    // The first Stop press asks for 2 s; the view ticks the view model once the window is over so the label goes back.
+    // The first Stop press asks for some seconds; the view ticks the view model once the window is over so the label goes back.
     private void FollowStopAsk()
     {
         _asking?.StopArmed -= OnStopArmed;
@@ -228,5 +228,5 @@ internal sealed partial class TerminalView : UserControl
     }
 
     private void OnStopArmed(object? sender, EventArgs e) =>
-        DispatcherTimer.RunOnce(() => (DataContext as TerminalViewViewModel)?.Tick(), TerminalViewViewModel.StopWindow + TimeSpan.FromMilliseconds(100));
+        DispatcherTimer.RunOnce(() => (DataContext as TerminalViewViewModel)?.Tick(), (_asking?.StopWaits ?? TerminalViewViewModel.StopWindow) + TimeSpan.FromMilliseconds(100));
 }

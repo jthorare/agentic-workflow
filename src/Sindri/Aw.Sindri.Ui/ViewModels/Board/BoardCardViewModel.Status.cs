@@ -16,7 +16,7 @@ internal sealed partial class BoardCardViewModel
     public bool HasServedStatus => _status is not null;
 
     /// <summary>The word of the card: in the sidebar and on top of the panel.</summary>
-    public string StatusWord => SaysEnded ? Labels.BoardSessionEnded : _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
+    public string StatusWord => SaysEnded ? EndedWord : _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
 
     /// <summary>The one line, with how long it has been so while something runs or waits.</summary>
     public string CardLine
@@ -25,7 +25,7 @@ internal sealed partial class BoardCardViewModel
         {
             if (SaysEnded && _status is not null)
             {
-                return Labels.BoardSessionEnded;
+                return EndedWord;
             }
 
             if (_status is not { } served)

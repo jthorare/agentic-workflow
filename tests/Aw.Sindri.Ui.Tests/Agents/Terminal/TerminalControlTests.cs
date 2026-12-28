@@ -107,6 +107,73 @@ public sealed class TerminalControlTests
     }
 
     [Fact]
+    public async Task What_the_agent_still_runs_is_named_before_the_second_press_and_leaves_time_to_read_it()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Started("qa"));
+        f.Control.Running = new(["npm run dev", "sleep 600"], More: 1);
+
+        _ = await f.View.PressStop(Token);
+        var asked = f.View.ControlLine;
+        f.Clock.Advance(TimeSpan.FromSeconds(7));
+        var stopped = await f.View.PressStop(Token);
+
+        Assert.Equal("It still runs npm run dev and sleep 600 and 1 more. A stop ends that too.", asked);
+        Assert.True(stopped);
+        Assert.Equal("Stopped. Its conversation is kept.", f.View.ControlLine);
+    }
+
+    [Fact]
+    public async Task An_ask_that_runs_out_takes_its_line_away()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Started());
+        f.Control.Running = null;
+        _ = await f.View.PressStop(Token);
+        var asked = f.View.ControlLine;
+
+        f.Clock.Advance(TimeSpan.FromSeconds(8.1));
+        f.View.Tick();
+
+        Assert.Equal(("Couldn't check what it still runs. A stop ends that too.", string.Empty, "Stop…"), (asked, f.View.ControlLine, f.View.StopLabel));
+    }
+
+    [Fact]
+    public async Task While_it_stops_the_button_says_so_and_takes_no_press()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Started("qa"));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Control.Hold = hold.Task;
+        f.Control.Gone = true;
+        _ = await f.View.PressStop(Token);
+
+        var stop = f.View.PressStop(Token);
+        var during = (f.View.StopLabel, f.View.TakesStop);
+        var again = await f.View.PressStop(Token);
+        hold.SetResult();
+
+        Assert.True(await stop);
+        Assert.False(again);
+        Assert.Equal(("Stopping…", false), during);
+        Assert.Equal(["session:claude-code/qa"], f.Control.Stopped);
+        Assert.Equal(("It had ended already.", true), (f.View.ControlLine, f.View.TakesStop));
+    }
+
+    [Fact]
+    public async Task An_answer_that_comes_after_a_switch_says_nothing_about_the_other_session()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Started("a"));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Control.Hold = hold.Task;
+        _ = await f.View.PressStop(Token);
+        var stop = f.View.PressStop(Token);
+
+        f.View.SwitchTo(TerminalFixture.Started("b"));
+        hold.SetResult();
+
+        Assert.True(await stop);
+        Assert.Equal((string.Empty, true), (f.View.ControlLine, f.View.TakesStop));
+    }
+
+    [Fact]
     public async Task Switching_to_another_row_drops_the_ask()
     {
         var f = new TerminalFixture().Attached(TerminalFixture.Started("a"));

@@ -22,7 +22,7 @@ internal sealed partial class BoardCardViewModel
         (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
         ForgetEndOnceRunning();
-        ReadEnd(card.AgentEnded, card.ResumeRefusal);
+        ReadEnd(card.AgentEnded, card.ResumeRefusal, card.AgentStopped);
     }
 
     /// <summary>Draws a PR-only card as it is served now, in place like a stored one.</summary>
@@ -248,7 +248,7 @@ internal sealed partial class BoardCardViewModel
 
     private void AddSessionChips(List<BoardChip> chips)
     {
-        var (label, tone) = SaysEnded ? (Labels.BoardSessionEnded, BoardTone.Neutral)
+        var (label, tone) = SaysEnded ? (EndedWord, BoardTone.Neutral)
             : IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
             : IsActive ? (Labels.BoardSessionRunning, BoardTone.Running)
             : (Labels.BoardSessionIdle, BoardTone.Neutral);

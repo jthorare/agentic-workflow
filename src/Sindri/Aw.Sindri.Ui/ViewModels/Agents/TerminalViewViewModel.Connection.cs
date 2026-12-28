@@ -194,6 +194,7 @@ internal sealed partial class TerminalViewViewModel
             return;
         }
 
+        ForgetStopAsk();
         var now = Clock.GetUtcNow();
         if (_queued.RemoveAll(q => now - q.At > _keyWait) > 0)
         {

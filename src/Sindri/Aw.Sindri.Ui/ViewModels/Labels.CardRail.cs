@@ -15,6 +15,8 @@ internal static partial class Labels
     /// <summary>Heading of an empty terminal whose card's agent ended.</summary>
     internal const string RailEndedTitle = "The agent on this card ended";
 
+    internal const string RailStoppedTitle = "You stopped the agent on this card";
+
     /// <summary>What Start does.</summary>
     internal const string RailStartBody = "Start opens its terminal here.";
 

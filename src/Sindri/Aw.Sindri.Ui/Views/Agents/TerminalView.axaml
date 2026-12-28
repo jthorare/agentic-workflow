@@ -65,7 +65,7 @@
     <Style Selector="TextBlock.state-word.attention"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="TextBlock.state-word.error"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="32,*,28">
+  <Grid RowDefinitions="32,Auto,*,28">
     <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1" Padding="16,0">
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" VerticalAlignment="Center">
         <TextBlock Classes="body subtle" Text="Agents ›" Margin="0,0,12,0" VerticalAlignment="Center" />
@@ -79,14 +79,16 @@
                    HorizontalAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <TextBlock Grid.Column="5" x:Name="HostText" Classes="subtle mono" Text="{Binding HostText}" Margin="0,0,12,0" VerticalAlignment="Center" />
         <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="12">
-          <TextBlock x:Name="ControlLine" Classes="caption attention" Text="{Binding ControlLine}" VerticalAlignment="Center" />
           <Button x:Name="CloseButton" Content="Close" Click="OnClose" />
           <Button x:Name="InterruptButton" Content="Interrupt" IsVisible="{Binding CanInterrupt}" Click="OnInterrupt" AutomationProperties.AutomationId="TerminalInterrupt" />
-          <Button x:Name="StopButton" Content="{Binding StopLabel}" IsVisible="{Binding CanStop}" Click="OnStop" AutomationProperties.AutomationId="{Binding StopAutomationId}" />
+          <Button x:Name="StopButton" Content="{Binding StopLabel}" IsVisible="{Binding CanStop}" IsEnabled="{Binding TakesStop}" Click="OnStop" AutomationProperties.AutomationId="{Binding StopAutomationId}" />
         </StackPanel>
       </Grid>
     </Border>
-    <Grid Grid.Row="1" x:Name="Body">
+    <!-- A row of its own: a long answer wraps here and never moves the buttons (issue 7150). -->
+    <TextBlock Grid.Row="1" x:Name="ControlLine" Classes="caption attention" Text="{Binding ControlLine}" IsVisible="{Binding ControlLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Margin="16,6" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ControlLine}" />
+    <Grid Grid.Row="2" x:Name="Body">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="360" />
         <ColumnDefinition Width="*" />
@@ -97,7 +99,7 @@
       <!-- The live pane, its card states and the ended banner: the chrome-free pane the drawer and the wall embed too (boards spec PR 4). -->
       <term:EmbeddedTerminalPane Grid.Column="1" x:Name="Embedded" Margin="12,8,12,12" />
     </Grid>
-    <Border Grid.Row="2" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,0">
+    <Border Grid.Row="3" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,0">
       <ItemsControl x:Name="Footer" ItemsSource="{Binding FooterParts}" ItemTemplate="{StaticResource FooterPartTemplate}" AutomationProperties.Name="{Binding FooterText}" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       </ItemsControl>

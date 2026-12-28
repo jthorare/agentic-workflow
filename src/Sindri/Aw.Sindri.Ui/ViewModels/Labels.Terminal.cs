@@ -1,4 +1,6 @@
 using System.Globalization;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -59,7 +61,24 @@ internal static partial class Labels
 
     internal const string TerminalInterrupt = "Interrupt";
 
+    internal const string TerminalStopping = "Stopping…";
+
     internal const string TerminalStopFailed = "Couldn't stop it.";
+
+    internal const string TerminalStopUnchecked = "Couldn't check what it still runs. A stop ends that too.";
+
+    /// <summary>What a stop ends besides the agent.</summary>
+    /// <param name="running">What the agent still runs.</param>
+    /// <returns>The line, shown before the second press.</returns>
+    internal static string TerminalStopEnds(SessionCommandsView running) =>
+        "It still runs " + string.Join(" and ", running.Commands) + (running.More > 0 ? string.Create(CultureInfo.InvariantCulture, $" and {running.More} more") : string.Empty) + ". A stop ends that too.";
+
+    /// <summary>What became of a stop.</summary>
+    /// <param name="answer">Sindri's answer.</param>
+    /// <returns>The line under the header.</returns>
+    internal static string TerminalStopAnswer(SessionStopAnswer answer) =>
+        answer.Stopped ? answer.Gone ? "It had ended already." : "Stopped. Its conversation is kept."
+        : answer.Why.Length > 0 ? $"Couldn't stop it: {answer.Why.TrimEnd('.')}." : TerminalStopFailed;
 
     internal const string TerminalInterruptFailed = "Couldn't send Ctrl-C.";
 

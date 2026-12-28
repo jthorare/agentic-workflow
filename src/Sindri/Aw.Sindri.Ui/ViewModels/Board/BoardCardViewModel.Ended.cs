@@ -19,7 +19,7 @@ internal sealed partial class BoardCardViewModel
             Set(ref field, value);
             if (!value)
             {
-                ResumeRefusal = null;
+                (ResumeRefusal, AgentStopped) = (null, false);
             }
 
             _endedWith = [.. _sessions, LatestRunLaunchSession, RailSession ?? string.Empty];
@@ -29,6 +29,24 @@ internal sealed partial class BoardCardViewModel
             RefreshQuickAction();
         }
     }
+
+    /// <summary>True when a person stopped the ended agent: the card says so, since "Ended" could be a crash (issue 7150).</summary>
+    public bool AgentStopped
+    {
+        get;
+        private set
+        {
+            if (field != value)
+            {
+                Set(ref field, value);
+                OnChanged(nameof(StatusWord));
+                OnChanged(nameof(CardLine));
+                OnChanged(nameof(DetailAgentStatus));
+            }
+        }
+    }
+
+    private string EndedWord => AgentStopped ? Labels.BoardSessionStopped : Labels.BoardSessionEnded;
 
     /// <summary>Why Resume would be refused for the ended agent; null when nothing refuses it.</summary>
     internal CardSeatRefusalView? ResumeRefusal
@@ -91,11 +109,11 @@ internal sealed partial class BoardCardViewModel
     }
 
     // why: absent means unknown, so a read never takes Ended away; a start in flight is newer than a read that says ended
-    private void ReadEnd(bool ended, CardSeatRefusalView? refusal)
+    private void ReadEnd(bool ended, CardSeatRefusalView? refusal, bool stopped)
     {
         if (ended && !IsStarting && !IsAtWork && !IsRunWaiting)
         {
-            (AgentEnded, ResumeRefusal) = (true, refusal);
+            (AgentEnded, ResumeRefusal, AgentStopped) = (true, refusal, stopped);
         }
     }
 
@@ -126,7 +144,7 @@ internal sealed partial class BoardCardViewModel
     public bool ShowsNoteOnBoard => HasNote && !IsSelected;
 
     /// <summary>Detail panel agent status pill word.</summary>
-    public string DetailAgentStatus => SaysEnded ? Labels.BoardSessionEnded : LiveAgentStatus;
+    public string DetailAgentStatus => SaysEnded ? EndedWord : LiveAgentStatus;
 
     // a question or a failure says more than the end does
     private bool SaysEnded => AgentEnded && !IsWaiting && !IsFailed && !IsStarting;

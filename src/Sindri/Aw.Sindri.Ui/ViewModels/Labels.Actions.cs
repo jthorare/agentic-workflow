@@ -196,6 +196,7 @@ internal static partial class Labels
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
+        ["StopSession"] = "Stop agent",
         ["ReviveSession"] = "Bring back a lost agent",
         ["CreateWorktree"] = "Create worktree",
         ["RemoveWorktree"] = "Remove worktree",

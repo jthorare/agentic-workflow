@@ -15,6 +15,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(StopAcceptedView))]
 [JsonSerializable(typeof(CommandAcceptedView))]
 [JsonSerializable(typeof(ProblemView))]
+[JsonSerializable(typeof(SessionStoppedView))]
+[JsonSerializable(typeof(SessionCommandsView))]
 [JsonSerializable(typeof(QueueView))]
 [JsonSerializable(typeof(ItemListView))]
 [JsonSerializable(typeof(ItemView))]

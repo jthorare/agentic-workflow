@@ -49,6 +49,20 @@ public sealed class BoardCardEndedReadTests
         Assert.Equal((true, Labels.RailResume), Says(card));
     }
 
+    [Fact]
+    public async Task An_agent_a_person_stopped_reads_as_stopped_by_you_and_offers_resume()
+    {
+        var (hub, card) = await Shown(Ended);
+        using var owned = hub;
+        List<string?> changed = [];
+        card.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await Read(hub, Ended with { AgentStopped = true });
+
+        Assert.Equal(("Stopped by you", "Stopped by you", Labels.RailResume), (card.StatusWord, card.DetailAgentStatus, card.PrimaryQuickActionLabel));
+        Assert.Contains(nameof(card.StatusWord), changed, StringComparer.Ordinal);
+    }
+
     private static readonly CardSeatRefusalView _held = new("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Look at the agent's terminal, then release it: sindri board card reply crd_1 --release 1111");
 
     private const string HeldLine = "An earlier message to this card may not have arrived. Open the card to see what to do.";

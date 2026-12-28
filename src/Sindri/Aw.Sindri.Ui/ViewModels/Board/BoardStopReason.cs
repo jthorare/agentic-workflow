@@ -62,6 +62,11 @@ internal sealed record BoardStopReason(string Reason, string NextStep)
             return CutOff("Sindri stopped while the step was working.", error);
         }
 
+        if (text.StartsWith("stopped:", StringComparison.Ordinal))
+        {
+            return CutOff("You stopped the agent before the step was done.", error);
+        }
+
         if (text.StartsWith("idle:", StringComparison.Ordinal))
         {
             return new("The agent sat at its prompt without a finished result.", Retry);

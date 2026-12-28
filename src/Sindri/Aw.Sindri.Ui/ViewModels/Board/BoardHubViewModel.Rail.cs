@@ -117,7 +117,7 @@ internal sealed partial class BoardHubViewModel
 
             if (SeatFree)
             {
-                return RailResumes || ConversationLost ? Labels.RailEndedTitle : Labels.RailNoAgentTitle;
+                return SelectedCard is { AgentStopped: true } ? Labels.RailStoppedTitle : RailResumes || ConversationLost ? Labels.RailEndedTitle : Labels.RailNoAgentTitle;
             }
 
             return Seat is null ? Labels.RailLooking : Labels.RailAgentElsewhere;
