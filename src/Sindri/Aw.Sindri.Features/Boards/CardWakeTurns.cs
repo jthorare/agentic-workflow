@@ -13,6 +13,9 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     private readonly Dictionary<LaunchId, DateTimeOffset> _refused = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _delivered = [];
 
+    // the launches whose input box holds a text that Sindri typed without Enter
+    private readonly HashSet<LaunchId> _unentered = [];
+
     private readonly Dictionary<string, DateTimeOffset> _askAgain = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
@@ -86,6 +89,23 @@ internal sealed class CardWakeTurns(TimeProvider clock)
         lock (_gate)
         {
             return _delivered.TryGetValue(launch, out var at) ? at : null;
+        }
+    }
+
+    // why: two texts must not run together, so nothing is typed until the box is seen empty (issue 7127)
+    internal void Unentered(LaunchId launch, bool holds)
+    {
+        lock (_gate)
+        {
+            _ = holds ? _unentered.Add(launch) : _unentered.Remove(launch);
+        }
+    }
+
+    internal bool HoldsText(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _unentered.Contains(launch);
         }
     }
 

@@ -127,6 +127,7 @@ The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cance
 |---|---|
 | `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
 | `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it |
+| `SND-WAKE-020` | the line was typed and got no Enter, because nothing tells the agent's box from a question. It is never typed again; a person presses Enter |
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 

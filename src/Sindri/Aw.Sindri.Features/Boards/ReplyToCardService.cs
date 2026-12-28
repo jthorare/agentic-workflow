@@ -75,6 +75,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
             CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
             CardWakeState.Released => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
+            CardWakeState.Cancelled when wake.NotEntered => SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
             CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
@@ -169,6 +170,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         return saved.Outcome switch
         {
             EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, saved.Unconfirmed ? "sent" : "delivered"),
+            EventTypes.BoardCardReplyRejected when string.Equals(saved.Code, SindriErrors.WakeNotEntered.Code, StringComparison.Ordinal) => SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered),
             EventTypes.BoardCardReplyRejected => SindriErrors.ReplyNeedsNewId.With($"{saved.Code}: this reply was refused; send it again with a new id"),
             EventTypes.BoardCardReplyReconciled => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
@@ -219,7 +221,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
         }
 
-        return sent == CardReplySend.Refused || CardReplyRefusals.Reason(sent) is not null
+        // why: a text without Enter arrived nowhere, so it holds nothing back; the next one is refused while it stands in the box
+        return sent is CardReplySend.Refused or CardReplySend.NotEntered || CardReplyRefusals.Reason(sent) is not null
             ? await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false)
             : uncertain;
     }

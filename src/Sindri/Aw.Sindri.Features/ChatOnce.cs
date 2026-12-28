@@ -10,6 +10,9 @@ namespace Aw.Sindri.Features;
 /// </summary>
 internal static class ChatOnce
 {
+    /// <summary>The word for a message that stands in the box without Enter. No caller reads it: the Mate's chat answers with a sentence.</summary>
+    internal const string NotEntered = "not-entered";
+
     /// <summary>What is known of an id before anything is typed.</summary>
     /// <param name="Before">The receipts as they are.</param>
     /// <param name="Fresh">The receipt this message would get.</param>
@@ -74,10 +77,16 @@ internal static class ChatOnce
 
     /// <summary>The word of an outcome.</summary>
     /// <param name="outcome">The outcome; null while it is typed.</param>
-    /// <returns>'delivered', 'sent' or 'uncertain'.</returns>
+    /// <returns>'delivered', 'sent', 'uncertain' or <see cref="NotEntered"/>.</returns>
     internal static string Word(MateSend? outcome)
     {
-        var typed = outcome == MateSend.Sent ? "sent" : "uncertain";
-        return outcome == MateSend.Delivered ? "delivered" : typed;
+        return outcome switch
+        {
+            MateSend.Delivered => "delivered",
+            MateSend.Sent => "sent",
+            MateSend.NotEntered => NotEntered,
+            null or MateSend.Uncertain or MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Draft or MateSend.NoLetters or MateSend.Unreadable => "uncertain",
+            _ => "uncertain",
+        };
     }
 }

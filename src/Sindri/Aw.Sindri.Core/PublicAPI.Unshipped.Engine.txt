@@ -878,3 +878,10 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Boards.CardReplySend.NotEntered = 8 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Mate.MateSend.NotEntered = 10 -> Aw.Sindri.Core.Mate.MateSend
+const Aw.Sindri.Core.Boards.CardReplyRefusals.NotEntered = "Your text stands in the agent's input box. Sindri did not press Enter, because it can't tell the box from a question. Open the agent's terminal and press Enter yourself." -> string!
+static readonly Aw.Sindri.Core.SindriErrors.WakeNotEntered -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.CardWake.NotEntered.get -> bool
+Aw.Sindri.Core.Boards.CardWake.NotEntered.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.LeaveUnentered(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

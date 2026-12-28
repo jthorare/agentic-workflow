@@ -29,6 +29,12 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken);
 
+    /// <summary>Ends the send of a message that was typed and got no Enter. It counts as cancelled, with <see cref="CardWake.NotEntered"/>: never typed again, and the next message may go.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> LeaveUnentered(string request, CancellationToken cancellationToken);
+
     /// <summary>Puts a message back to waiting: the host refused it before anything was typed.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

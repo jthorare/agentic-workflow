@@ -53,6 +53,7 @@ public sealed class PromptScreenTests
     [Theory]
     [InlineData(CardReplySend.Sent)]
     [InlineData(CardReplySend.Unknown)]
+    [InlineData(CardReplySend.NotEntered)]
     [InlineData(CardReplySend.Unchecked)]
     [InlineData(CardReplySend.Refused)]
     public void Other_outcomes_have_no_reason_in_the_prompt(CardReplySend sent) => Assert.Null(CardReplyRefusals.Reason(sent));

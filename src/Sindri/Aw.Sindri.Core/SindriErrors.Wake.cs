@@ -62,12 +62,15 @@ public static partial class SindriErrors
     /// <summary>SND-WAKE-019: the card has no such value for the column's skill, or its form is wrong.</summary>
     public static readonly ErrorDefinition WakeSkillValue = new("SND-WAKE-019", ErrorKind.Conflict, "The card has no usable value for the skill");
 
+    /// <summary>SND-WAKE-020: the text stands in the agent's input box and Enter was not pressed, because nothing tells the box from a question (issue 7127; fix: press Enter in its terminal).</summary>
+    public static readonly ErrorDefinition WakeNotEntered = new("SND-WAKE-020", ErrorKind.Conflict, "The text stands in the agent's input box and was not sent");
+
     /// <summary>SND-WAKE-099: the contract is on main and the engine is not; the last part of issue 6030 removes this code.</summary>
     public static readonly ErrorDefinition WakeNotBuilt = new("SND-WAKE-099", ErrorKind.Unavailable, "Waking a card's agent is not built yet; nothing was sent or started");
 
     private static ErrorDefinition[] EveryWake() =>
     [
         WakeAgentUnreachable, WakeNoCardForPull, WakeManyCardsForPull, WakeSeatChanged, WakeRequestIdReused, WakeQueueFull, WakeNotYourCard, WakeUncertainEarlier,
-        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNoRepo, WakeSkillMissing, WakeSkillValue, WakeNotBuilt,
+        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNoRepo, WakeSkillMissing, WakeSkillValue, WakeNotEntered, WakeNotBuilt,
     ];
 }

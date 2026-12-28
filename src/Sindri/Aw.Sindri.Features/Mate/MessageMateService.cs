@@ -60,7 +60,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
 
         if (known.Answer is { } answer)
         {
-            return new MessageMateResponse(message, answer);
+            return Answer(message, answer);
         }
 
         if (known.TooOld)
@@ -92,8 +92,14 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return typed.Error;
         }
 
-        return ChatOnce.TypedNothing(typed.Value) ? NothingTyped(typed.Value) : new MessageMateResponse(known.Fresh.Message, ChatOnce.Word(typed.Value));
+        return ChatOnce.TypedNothing(typed.Value) ? NothingTyped(typed.Value) : Answer(known.Fresh.Message, ChatOnce.Word(typed.Value));
     }
+
+    // why: the receipt stays, so a repeat of the id reads the same sentence and types nothing
+    private static Result<MessageMateResponse> Answer(MateMessageId message, string word) =>
+        string.Equals(word, ChatOnce.NotEntered, StringComparison.Ordinal)
+            ? SindriErrors.WakeNotEntered.With("Your text stands in the Mate's input box. Sindri did not press Enter, because it can't tell the box from a question. Open the Mate's terminal and press Enter yourself.")
+            : new MessageMateResponse(message, word);
 
     private static Error NothingTyped(MateSend send)
     {

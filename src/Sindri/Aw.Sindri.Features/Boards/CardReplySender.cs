@@ -29,10 +29,11 @@ internal sealed class CardReplySender(QuestionDelivery questions, CardTerminal t
         return _refusals.Contains(delivered.Error.Code) ? (CardReplySend.Refused, delivered.Error) : (CardReplySend.Unknown, delivered.Error);
     }
 
-    // the errors that prove the workflow took nothing
+    // the errors that prove the workflow took nothing, or that the answer stands unsent in the agent's box
     private static readonly HashSet<string> _refusals = new(StringComparer.Ordinal)
     {
         SindriErrors.InvalidInput.Code, SindriErrors.GraphNotWaiting.Code, SindriErrors.GraphRunEnded.Code,
         SindriErrors.HomeDecisionClosed.Code, SindriErrors.HomeAskSuperseded.Code, SindriErrors.NotRunning.Code,
+        SindriErrors.WakeNotEntered.Code,
     };
 }

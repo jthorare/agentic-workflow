@@ -61,12 +61,13 @@ internal sealed partial class TmuxSessionHost
         public void Dispose() => pane.Release();
     }
 
-    /// <summary>Whether Claude Code's input box shows, is empty and has the lowest mark on the screen.</summary>
+    /// <summary>Whether the input box of Claude Code or Codex shows, is empty and has the lowest mark on the screen.</summary>
     /// <param name="host">The session.</param>
     /// <param name="cancellationToken">Cancels the look.</param>
     /// <returns>False also when the screen can't be read.</returns>
     internal async ValueTask<bool> ShowsEmptyBox(HostRef host, CancellationToken cancellationToken) =>
-        await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && PromptScreen.Read(styled) is { Typed.Length: 0 } now && AgentInputBox.MarksBox(now.Text);
+        await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && PromptScreen.Read(styled) is var now
+        && ((now is { Typed.Length: 0 } && AgentInputBox.MarksBox(now.Text)) || AgentInputBox.ShowsEmptyCodex(now.Text, PromptScreen.Undimmed(styled)));
 
     // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then.
     // idle says whether the agent's turn is known to be over; without it no Escape is pressed.
@@ -129,7 +130,7 @@ internal sealed partial class TmuxSessionHost
     // Shown: the input box showed the line before Enter.
     private readonly record struct Typed(CardReplySend Sent, bool Shown);
 
-    // Refused, Asking, Draft and NoLetters: the line was not typed. Unknown: it may be in the input box and was maybe not submitted.
+    // Refused, Asking, Draft and NoLetters: the line was not typed. NotEntered: it stands in the input box. Unknown: it may be in the input box and was maybe not submitted.
     private static async ValueTask<Typed> TypeThenEnter(string line, PromptTerminal prompt, CancellationToken cancellationToken)
     {
         // why: tmux reads a trailing ';' as its own command separator
@@ -150,8 +151,13 @@ internal sealed partial class TmuxSessionHost
 
             textTyped = true;
             // why: letters that the prompt took as commands are not in the box, and an Enter would only hide that (issue 7089)
-            var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed).ConfigureAwait(false);
-            var entered = shows != false && await prompt.Press("Enter").ConfigureAwait(false);
+            var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed, ready.Before).ConfigureAwait(false);
+            if (shows == false)
+            {
+                return new(await AgentPrompt.Unentered(prompt, line, ready.Boxed).ConfigureAwait(false), Shown: false);
+            }
+
+            var entered = await prompt.Press("Enter").ConfigureAwait(false);
             return new(entered ? CardReplySend.Sent : CardReplySend.Unknown, Shown: shows == true);
         }
         catch (Win32Exception)

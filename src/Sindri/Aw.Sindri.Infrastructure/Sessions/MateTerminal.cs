@@ -58,6 +58,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
         CardReplySend.Sent => MateSend.Delivered,
         CardReplySend.Unchecked => MateSend.Sent,
         CardReplySend.Unknown => MateSend.Uncertain,
+        CardReplySend.NotEntered => MateSend.NotEntered,
         _ => MateSend.Uncertain,
     };
 
@@ -86,8 +87,19 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             return MateSend.Uncertain;
         }
 
-        var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed).ConfigureAwait(false);
-        if (shows == false || !await prompt.Press("Enter").ConfigureAwait(false))
+        return await Enter(prompt, line, ready).ConfigureAwait(false);
+    }
+
+    // Enter goes only into a box that can hold the line
+    private static async ValueTask<MateSend> Enter(PromptTerminal prompt, string line, PromptState ready)
+    {
+        var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed, ready.Before).ConfigureAwait(false);
+        if (shows == false)
+        {
+            return Of(await AgentPrompt.Unentered(prompt, line, ready.Boxed).ConfigureAwait(false));
+        }
+
+        if (!await prompt.Press("Enter").ConfigureAwait(false))
         {
             return MateSend.Uncertain;
         }

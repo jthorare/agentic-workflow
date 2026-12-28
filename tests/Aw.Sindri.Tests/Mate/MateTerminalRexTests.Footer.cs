@@ -12,7 +12,7 @@ public sealed partial class MateTerminalRexTests
     {
         const string asked = "  Do you want to proceed?\n\u203a 1. Yes\n";
 
-        Assert.Equal(MateSend.Uncertain, await Type("1. Yes", UnframedEmpty, asked, asked, asked, asked));
+        Assert.Equal(MateSend.NotEntered, await Type("1. Yes", UnframedEmpty, asked, asked, asked, asked, asked));
         Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
     }
 

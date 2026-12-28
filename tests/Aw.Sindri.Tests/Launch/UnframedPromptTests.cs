@@ -26,6 +26,8 @@ public sealed class UnframedPromptTests : IDisposable
     private const string Queue = "  tab to queue message                                      " + Warnings;
     private const string NarrowQueue = "  tab to queue                             " + Warnings;
 
+    private static readonly HostRef _card = new(HostKind.Tmux, "snd-card");
+
     private readonly PrivateTmux _tmux = new();
 
     private string Log => Path.Combine(_tmux.Scratch, "calls");
@@ -34,12 +36,12 @@ public sealed class UnframedPromptTests : IDisposable
 
     // why: the list's first option reads like the text that was typed, and its other options are off the screen
     [Theory]
-    [InlineData("")]
-    [InlineData("\n")]
-    [InlineData("\n  and keep going\n")]
-    public async Task A_question_over_a_numbered_answer_gets_no_enter(string rest)
+    [InlineData("", CardReplySend.NotEntered)]
+    [InlineData("\n", CardReplySend.NotEntered)]
+    [InlineData("\n  and keep going\n", CardReplySend.Unknown)]   // that is not the typed text
+    public async Task A_question_over_a_numbered_answer_gets_no_enter(string rest, CardReplySend became)
     {
-        Assert.Equal(CardReplySend.Unknown, await Reply("1. Yes", "\u203a \n\n  model \u00b7 dir\n", Ask + rest));
+        Assert.Equal(became, await Reply("1. Yes", "\u203a \n\n  model \u00b7 dir\n", Ask + rest));
         _ = Assert.Single(Keys());
     }
 
@@ -47,7 +49,7 @@ public sealed class UnframedPromptTests : IDisposable
     [Fact]
     public async Task An_empty_footer_does_not_make_a_numbered_line_ours()
     {
-        Assert.Equal(CardReplySend.Unknown, await Reply("1. Yes", "\u203a \n", Ask));
+        Assert.Equal(CardReplySend.NotEntered, await Reply("1. Yes", "\u203a \n", Ask));
         _ = Assert.Single(Keys());
     }
 
@@ -70,19 +72,39 @@ public sealed class UnframedPromptTests : IDisposable
 
     // why: a Codex with its status line switched off shows nothing below a text, and then nothing tells its box from a list
     [Fact]
-    public async Task A_codex_without_a_footer_gets_no_enter()
+    public async Task A_codex_without_a_footer_gets_no_enter_and_the_next_text_does_not_join_the_first()
     {
-        Assert.Equal(CardReplySend.Unknown, await Reply("hello", Codex(Placeholder, Shortcuts), Codex("hello", string.Empty)));
+        var holds = Codex("hello", string.Empty);
+
+        Assert.Equal(CardReplySend.NotEntered, await Reply("hello", Codex(Placeholder, Shortcuts), holds));
+        _ = Assert.Single(Keys());
+        Assert.Equal(CardReplySend.Draft, await Reply("and this", holds, holds));
         _ = Assert.Single(Keys());
     }
 
-    // why: a list without numbers holds the typed text too, and an Enter would confirm it
+    // why: the card's next message goes in once the box is seen empty
+    [Theory]
+    [InlineData(Placeholder, Shortcuts, true)]
+    [InlineData(Placeholder, Wide + Shortcuts, true)]
+    [InlineData("hello", "", false)]
+    [InlineData("hello", Wide + Silent, false)]
+    public async Task A_codex_box_is_empty_without_typed_words(string box, string below, bool empty) =>
+        Assert.Equal(empty, await Shown(Codex(box, below)).ShowsEmptyBox(_card, TestContext.Current.CancellationToken));
+
     [Theory]
     [InlineData("  Continue?\n\u203a Yes\n  No\n")]
-    [InlineData("  Continue?\n\u203a Yes\n\n  enter confirm \u00b7 esc skip\n")]
-    public async Task A_list_without_numbers_that_holds_the_text_gets_no_enter(string asked)
+    [InlineData("  Continue?\n\u203a 1. Yes\n  2. No\n")]
+    [InlineData("\u203a an old message\n\n\u2022 Done.\n")]
+    public async Task A_list_and_an_old_message_are_no_empty_box(string screen) =>
+        Assert.False(await Shown(screen).ShowsEmptyBox(_card, TestContext.Current.CancellationToken));
+
+    // why: a list without numbers holds the typed text too, and an Enter would confirm it
+    [Theory]
+    [InlineData("  Continue?\n\u203a Yes\n  No\n", CardReplySend.Unknown)]
+    [InlineData("  Continue?\n\u203a Yes\n\n  enter confirm \u00b7 esc skip\n", CardReplySend.NotEntered)]
+    public async Task A_list_without_numbers_that_holds_the_text_gets_no_enter(string asked, CardReplySend became)
     {
-        Assert.Equal(CardReplySend.Unknown, await Reply("Yes", Codex(Placeholder, Narrow + Shortcuts), asked));
+        Assert.Equal(became, await Reply("Yes", Codex(Placeholder, Narrow + Shortcuts), asked));
         _ = Assert.Single(Keys());
     }
 
@@ -118,6 +140,16 @@ public sealed class UnframedPromptTests : IDisposable
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
+    // a made-up tmux that shows one screen
+    private TmuxSessionHost Shown(string screen)
+    {
+        var shown = Path.Combine(_tmux.Scratch, "one");
+        var script = Path.Combine(_tmux.Scratch, "show-tmux");
+        File.WriteAllText(shown, screen);
+        _ = ExecutableScript.Write(script, $"cat '{shown}'\n");
+        return new TmuxSessionHost(new TmuxHostOptions(script, "none"));
+    }
+
     // a made-up tmux: it shows one screen before the text is typed and another one after it
     private async Task<CardReplySend> Reply(string line, string before, string after)
     {
@@ -137,6 +169,6 @@ public sealed class UnframedPromptTests : IDisposable
             "",
         ];
         _ = ExecutableScript.Write(script, string.Join('\n', lines));
-        return await new TmuxSessionHost(new TmuxHostOptions(script, "none")).SendReply(new HostRef(HostKind.Tmux, "snd-card"), line, TestContext.Current.CancellationToken);
+        return await new TmuxSessionHost(new TmuxHostOptions(script, "none")).SendReply(_card, line, TestContext.Current.CancellationToken);
     }
 }

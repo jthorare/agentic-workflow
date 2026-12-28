@@ -1493,7 +1493,7 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **An older Sindri** ignores `before` and answers with the newest messages. A client stops when a message's `seq` is not lower than the `before` it sent.
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
-- **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
+- **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it. When the text surely stands there without Enter, the answer is `SND-WAKE-020` and says so, also for a repeat of the id.
 - **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
 
 ### The chat with any other session (issue 7040)
@@ -1653,9 +1653,9 @@ destination until someone checks the conversation and runs `sindri board card re
 
 Before Sindri types a line to Claude Code, it reads the screen (issue 7089). The same steps hold for a card's reply, a wake, a reminder, a workflow's line and the Mate:
 
-1. A draft in the input box stops the send. Sindri types nothing, says so and leaves the draft alone. A prompt that Claude only suggests, in dim text, is no draft.
+1. A draft in the input box stops the send. Sindri types nothing, says so and leaves the draft alone. A prompt that Claude or Codex only suggests, in dim text, is no draft.
 2. The prompt can use vim keys. In visual mode Sindri presses Escape, but only when the agent has reported the end of its turn, because Escape stops a running turn. Without that report, and for the Mate, it types nothing and says so. Then it types `i` where no `-- INSERT --` shows, and takes the letter out again when it was text.
-3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown.
+3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown. A prompt without a frame, such as Codex's, looks like a list to pick from. There the line gets Enter only when it stands over the same model as before, or over the hint how to queue it. A Codex with its status line switched off shows neither. Then the line stays in the box without Enter, and Sindri tells you to press Enter there yourself (`SND-WAKE-020`). The card is not held. Its next message waits until Sindri sees the box empty.
 4. After Enter the line must be gone from the box. Only then the message is `delivered`.
 
 When a delivered message begins no turn, the card's next message goes in after 30 seconds, once the input box shows and is empty.

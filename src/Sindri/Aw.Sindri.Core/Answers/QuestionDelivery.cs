@@ -119,6 +119,11 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
 
         // why: as a card reply, a send Sindri can't confirm is kept as sent, so a second click never types the answer twice
         var recorded = await Record(send.Answer, send.Given, send.Grant, round).ConfigureAwait(false);
+        if (recorded.IsSuccess && typed == CardReplySend.NotEntered)
+        {
+            return SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered);
+        }
+
         return recorded.IsError || typed is CardReplySend.Sent or CardReplySend.Unchecked
             ? recorded
             : SindriErrors.ServiceFailed.With($"Sindri doesn't know whether the session of '{node}' got your answer and will not send it again; look at its terminal");

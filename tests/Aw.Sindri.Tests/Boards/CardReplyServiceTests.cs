@@ -347,9 +347,11 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var files = new FakeLaunchFiles();
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
-            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets)), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var turns = new CardWakeTurns(slice.Clock);
+            var typing = new CardTerminal(terminal, targets, turns);
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, typing), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, typing), targets, turns, slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader };
         }
 

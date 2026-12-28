@@ -174,6 +174,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch
     private async ValueTask<Result<CardAgentTold>> Answer(CardWake wake, (LaunchId? Seat, string Waits) at, CancellationToken cancellationToken)
     {
+        if (wake.NotEntered)
+        {
+            return SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered);
+        }
+
         var launch = wake.Launch ?? at.Seat?.Value;
         var row = launch is null ? Results.Success<LaunchRow?>(value: null) : await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
         if (row.IsError)

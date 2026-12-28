@@ -49,7 +49,7 @@ internal sealed class FinishColumnSkillService(BoardBindings store, IBoardCards 
                 return line.Error;
             }
 
-            if (line.Value is { State: not (CardWakeState.Waiting or CardWakeState.Cancelled) } wake && wake.Launch is { } sent && caller.SpeaksFor(sent))
+            if (line.Value is { } wake && (wake.NotEntered || wake.State is not (CardWakeState.Waiting or CardWakeState.Cancelled)) && wake.Launch is { } sent && caller.SpeaksFor(sent))
             {
                 return row.Id;
             }

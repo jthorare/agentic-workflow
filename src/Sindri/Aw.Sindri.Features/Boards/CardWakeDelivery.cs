@@ -252,7 +252,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             }
 
             var now = clock.GetUtcNow();
-            return turns.Due(launch, now, now) ? now : null;
+            return turns.Due(launch, now, now) && await Free(launch, took: false, cancellationToken).ConfigureAwait(false) ? now : null;
         }
 
         if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
@@ -261,8 +261,11 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         }
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
-        return !turns.Took(launch, turn) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false) ? turn : null;
+        return await Free(launch, turns.Took(launch, turn), cancellationToken).ConfigureAwait(false) ? turn : null;
     }
+
+    private async ValueTask<bool> Free(LaunchId launch, bool took, CancellationToken cancellationToken) =>
+        (!took && !turns.HoldsText(launch)) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
     private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at)
@@ -284,14 +287,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
         }
 
-        if (typed is CardReplySend.Refused or CardReplySend.Asking)
-        {
-            turns.Refused(at.Launch, clock.GetUtcNow());
-            return await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
-        }
-
-        turns.Sent(at.Launch, at.Turn, clock.GetUtcNow());
-        var settled = await ports.Wakes.Settle(wake.Request, proven: typed == CardReplySend.Sent, CancellationToken.None).ConfigureAwait(false);
-        return settled.IsError || typed != CardReplySend.Sent ? settled : await RecordDelivered(CancellationToken.None).ConfigureAwait(false);
+        return await Ended(wake, at, typed).ConfigureAwait(false);
     }
 }

@@ -17,6 +17,7 @@ public sealed class CardRefusalWordsTests
     [InlineData("TriesUsed", "SND-WAKE-011")]
     [InlineData("ChooseRepository", "SND-WAKE-017")]
     [InlineData("SkillValueMissing", "SND-WAKE-019")]
+    [InlineData("NotEntered", "SND-WAKE-020")]
     public void Sindri_says_what_the_app_says(string name, string code)
     {
         var words = Type("Aw.Sindri.Features", "Aw.Sindri.Features.Boards.CardRefusalWords")

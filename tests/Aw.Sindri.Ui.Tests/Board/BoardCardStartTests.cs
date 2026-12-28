@@ -153,6 +153,7 @@ public sealed class BoardCardStartTests
     [InlineData("SND-WAKE-015", false)]
     [InlineData("SND-WAKE-018", false)]
     [InlineData("SND-WAKE-019", true)]
+    [InlineData("SND-WAKE-020", true)]
     [InlineData("SND-WAKE-099", true)]
     [InlineData("SND-WAKE-777", false)]
     public async Task A_refused_press_says_why_in_plain_words(string code, bool resumes)

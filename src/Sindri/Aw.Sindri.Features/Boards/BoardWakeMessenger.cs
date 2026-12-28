@@ -182,6 +182,12 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return Results.Success<BoardWoken?>(value: null);
         }
 
+        // why: the text stands in the agent's box and a person presses Enter there; asking again would type it twice
+        if (Is(why, SindriErrors.WakeNotEntered))
+        {
+            return new BoardWoken(BoardWakeBranch.Skip, card, why.Message);
+        }
+
         // why: an agent that takes nothing keeps the message, and nothing may start beside it. A queue that is full or holds an uncertain message kept nothing,
         // and a commit fires one event. A later ask of the same key, for 12 hours, finds the agent or the queue free
         return Is(why, SindriErrors.WakeAgentUnreachable) || Is(why, SindriErrors.WakeUncertainEarlier) || Is(why, SindriErrors.WakeQueueFull)

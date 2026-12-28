@@ -78,6 +78,7 @@ internal static partial class Labels
         "SND-WAKE-015" => "The chosen model doesn't offer that effort. Pick another, then try again.",
         "SND-WAKE-018" => "A skill this needs isn't installed for the card's agent. Install it, then try again.",
         "SND-WAKE-019" => "The card has no usable value for a skill, such as a ticket or a pull request. Add or correct it, then try again.",
+        "SND-WAKE-020" => "The text stands in the agent's input box and was not sent. Open the agent's terminal and press Enter yourself.",
         "SND-WAKE-099" => "Sindri can't bring this agent back yet.",
         _ => code.StartsWith("SND-WAKE-", StringComparison.Ordinal) ? "Sindri refused that. Look at the card's agent, then try again." : null,
     };

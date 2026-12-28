@@ -26,7 +26,6 @@ public sealed class EmptyBoxTests
     [Theory(Timeout = 60_000)]
     [InlineData("Which model?\n\u276F Large\n  Small\n")]
     [InlineData("\u2500\u2500\u2500\n\u276F \n\u2500\u2500\u2500\nWhich model?\n  \u276F Large\n    Small\n")]
-    [InlineData("\u2500\u2500\u2500\n\u203A \n\u2500\u2500\u2500\n")]
     [InlineData("Loading\n")]
     public async Task Another_screen_is_no_empty_box(string screen)
     {
