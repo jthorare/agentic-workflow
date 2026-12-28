@@ -24,7 +24,7 @@ namespace Aw.Sindri.Ui.Controls.Tests.Views;
 /// palette-filtered.png and shortcuts.png go under the test output's frames/.
 /// </summary>
 [Lane(TestLane.Integration)]
-public sealed class CommandPaletteTests : IDisposable
+public sealed partial class CommandPaletteTests : IDisposable
 {
     private static readonly RawInputModifiers _command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
     private readonly List<Window> _windows = [];
