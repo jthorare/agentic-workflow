@@ -23,6 +23,11 @@
   <!-- What keeps a button at a row's end off the edge. -->
   <Thickness x:Key="Phone.Row.End">0,0,8,0</Thickness>
   <x:Double x:Key="Phone.Form.Gap">8</x:Double>
+  <!-- A page of cards: where the cards start and end, and the gap between them. A card that holds words keeps them this far in;
+       a card of rows leaves that to its rows. A row in a card has Phone.Form.Inset. -->
+  <Thickness x:Key="Phone.Page.Inset">16,0,16,16</Thickness>
+  <x:Double x:Key="Phone.Page.Gap">12</x:Double>
+  <Thickness x:Key="Phone.Card.Inset">12</Thickness>
   <Thickness x:Key="Phone.Form.Notice">0,8</Thickness>
   <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>
   <!-- A switch with no words still keeps their gap at its end; this takes it back, so that it ends where a row's arrow ends. -->

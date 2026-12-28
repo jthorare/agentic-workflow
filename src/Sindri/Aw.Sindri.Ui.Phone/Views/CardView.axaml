@@ -14,7 +14,7 @@
     <x:Double x:Key="ExpanderMinHeight">44</x:Double>
   </UserControl.Resources>
   <StackPanel Spacing="12">
-    <Border Classes="phone-card" Padding="12">
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}">
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-strong" Text="{Binding Title}" />
         <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
@@ -42,7 +42,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="The agent asks" />
         <TextBlock Classes="phone-text" Text="{Binding Question}" />
@@ -50,7 +50,7 @@
     </Border>
     <Button Classes="phone small primary" Content="Answer in Needs You" Command="{Binding AnswerThere}" IsVisible="{Binding IsInNeedsYou}" />
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}">
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasTalk}">
       <StackPanel Spacing="8">
         <StackPanel Spacing="4" IsVisible="{Binding Talk.LastMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock Classes="phone-caption" Text="The agent said" />
@@ -94,7 +94,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasActions}">
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasActions}">
       <StackPanel Spacing="8">
         <Button Classes="phone small" Content="{Binding OpenLabel}" Command="{Binding OpenTerminal}" IsVisible="{Binding HasTerminal}" />
         <ItemsControl ItemsSource="{Binding Links}">
@@ -109,7 +109,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Talk.HasHistory, FallbackValue=False}">
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding Talk.HasHistory, FallbackValue=False}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="Earlier replies" />
         <ItemsControl ItemsSource="{Binding Talk.History}">

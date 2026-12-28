@@ -32,7 +32,7 @@
                    IsVisible="{Binding Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <ProgressBar IsIndeterminate="True" Width="160" MinWidth="0" Foreground="{DynamicResource Brush.Link}" HorizontalAlignment="Center" IsVisible="{Binding Mate.IsWaiting}" AutomationProperties.Name="{Binding Mate.WaitingName}" />
         <v:MateButtonsView IsVisible="{Binding IsEmpty}" />
-        <Border Classes="phone-card" Padding="12" MaxWidth="480" IsVisible="{Binding Mate.IsAsking}">
+        <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" MaxWidth="480" IsVisible="{Binding Mate.IsAsking}">
           <StackPanel Spacing="6">
             <TextBlock Classes="phone-strong" Text="{Binding Mate.Question}" TextWrapping="Wrap" />
             <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Mate.Consequence}" />

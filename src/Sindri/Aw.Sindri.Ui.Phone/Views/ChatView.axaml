@@ -76,7 +76,7 @@
               </MultiBinding>
             </TextBlock.IsVisible>
           </TextBlock>
-          <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
+          <Border Classes="phone-card asking" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding IsAsking}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-strong" Text="{Binding Subject.Asks}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
               <Button Classes="phone small" Classes.primary="{Binding $parent[v:ChatView].Host.AskingIsMain, FallbackValue=False}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:ChatView].Host.OpenTerminal}" IsVisible="{Binding $parent[v:ChatView].Host.OffersTerminal, FallbackValue=False}" />

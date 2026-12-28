@@ -10,8 +10,8 @@
     </Style>
   </UserControl.Styles>
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,16" Spacing="12">
-      <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
+      <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
@@ -21,7 +21,7 @@
       <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:UsageProvider">
-            <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="12" Margin="0,0,0,12">
+            <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="{DynamicResource Phone.Card.Inset}" Margin="0,0,0,12">
               <StackPanel Spacing="8">
                 <TextBlock Classes="phone-strong" Text="{Binding Name}" />
                 <TextBlock Classes="phone-text" Text="{Binding Unknown}" TextWrapping="Wrap" IsVisible="{Binding Unknown, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -50,7 +50,7 @@
       <ItemsControl ItemsSource="{Binding StopCards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:UsageStopCard">
-            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+            <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" Margin="0,0,0,12">
               <StackPanel Spacing="4">
                 <TextBlock Classes="phone-strong" Text="{Binding Stop.Title}" TextWrapping="Wrap" />
                 <TextBlock Classes="phone-caption" Text="{Binding Stop.Detail}" TextWrapping="Wrap" IsVisible="{Binding Stop.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
