@@ -20,6 +20,9 @@ internal static class CardMateWords
 
     internal const string Answered = "Your text answered the agent's question.";
 
+    // why: Sindri's own fix is a field of the call, and only the computer offers the choice
+    private const string NoRepository = "because no repository on this computer is named for this card. On the computer, press Start on the card and choose one.";
+
     private const string Reconnecting = "Reconnecting to the agent.";
 
     private const string Continuing = "Continuing where it stopped.";
@@ -86,6 +89,7 @@ internal static class CardMateWords
         NotBuilt => ", because the Sindri on this computer can't wake a card's agent yet.",
         NoRoom => ", because the computer is short of memory or disk space.",
         "SND-BOARD-003" => ", because the card is hands-off or was removed.",
+        "SND-WAKE-017" => ", " + NoRepository,
         "SND-API-010" or "SND-API-011" => ", because Sindri is catching up. Try again in a moment.",
         _ => ": " + detail,
     };
@@ -98,6 +102,7 @@ internal static class CardMateWords
         null or { Code: "" } => "The card's agent takes no text now.",
         { Code: "SND-WAKE-001" } => Unreachable,
         { Code: "SND-WAKE-008" } => Unsettled,
+        { Code: "SND-WAKE-017" } => "This card can't have an agent, " + NoRepository,
         { Code: "SND-BOARD-003" } => "This card is hands-off or was removed, so its agent takes no text.",
         _ => BoardText.Clean($"{refusal.Detail} {refusal.Fix}".Trim()),
     };

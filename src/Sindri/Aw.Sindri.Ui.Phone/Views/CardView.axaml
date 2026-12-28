@@ -68,6 +68,7 @@
               <StackPanel Margin="0,0,0,6" Spacing="2">
                 <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="{Binding From}" TextWrapping="Wrap" IsVisible="{Binding From, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-caption" Text="{Binding Since}" TextWrapping="Wrap" IsVisible="{Binding Since, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" Click="OnTakeBack" IsVisible="{Binding CanTakeBack}" AutomationProperties.Name="{Binding Spoken}" />
               </StackPanel>
@@ -94,7 +95,7 @@
 
     <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasActions}">
       <StackPanel Spacing="8">
-        <Button Classes="phone small" Content="Open terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding HasTerminal}" />
+        <Button Classes="phone small" Content="{Binding OpenLabel}" Command="{Binding OpenTerminal}" IsVisible="{Binding HasTerminal}" />
         <ItemsControl ItemsSource="{Binding Links}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:AnswerRow /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

@@ -270,6 +270,7 @@ internal static class PhoneFixtures
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
+            (_, "/sindri/sessions") when replies.Contains("snd-L7", StringComparison.Ordinal) => PhoneSeatFixtures.Listed,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
             // a wide emoji, two letters, a board without an icon, and two boards of one long name that their repos tell apart
             (_, "/sindri/boards") when icons => """{"boards":[{"id":"brd_1","name":"Sprint","icon":"\ud83d\ude80"},{"id":"brd_2","name":"Payments and billing follow-ups","repo":"acme-platform-engineering/payments-and-billing-service","icon":"QA"},{"id":"brd_3","name":"Payments and billing follow-ups","repo":"acme/shop"}]}""",

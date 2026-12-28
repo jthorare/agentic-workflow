@@ -91,7 +91,7 @@ public sealed partial class LargestTextScrollTests
 
     [Fact]
     public Task Take_back_of_a_reply_without_text_is_called_plainly() => OnUi(1, static () =>
-        Assert.Equal("Take back", new CardWaitingLine("w1", "Waiting.", Text: null, From: null, CanTakeBack: true, new PhoneCommand(static () => { })).Spoken));
+        Assert.Equal("Take back", new CardWaitingLine("w1", "Waiting.", Text: null, From: null, CanTakeBack: true, new PhoneCommand(static () => { }), Since: null).Spoken));
 
     [Fact]
     public Task The_answer_is_in_view_after_the_card_was_drawn_again_before_it_came() => OnUi(Largest, () =>
