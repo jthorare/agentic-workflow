@@ -69,9 +69,6 @@ internal static partial class Labels
     /// <summary>The popover's link button.</summary>
     internal const string BoardOpenOnGithub = "Open on GitHub";
 
-    /// <summary>The popover's line when the PR has no https link.</summary>
-    internal const string BoardNoLink = "This PR has no https link, so there is nothing to open.";
-
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
 

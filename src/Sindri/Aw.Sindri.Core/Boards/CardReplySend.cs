@@ -17,4 +17,10 @@ public enum CardReplySend
 
     /// <summary>Nothing was typed: the agent shows a list of options, and Enter would pick one.</summary>
     Asking,
+
+    /// <summary>Nothing was typed: a draft that somebody left stands in the input box, and Enter would send it too.</summary>
+    Draft,
+
+    /// <summary>Nothing was typed: the prompt reads letters as commands (vim keys), and it did not go back to text.</summary>
+    NoLetters,
 }
