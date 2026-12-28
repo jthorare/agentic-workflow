@@ -28,6 +28,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     private (string Key, double Share)? _place;
     private int _size;
     private bool _wanting;
+    private bool _changed;
 
     public NearItems()
     {
@@ -75,6 +76,11 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
             {
                 needed = count;
             }
+        }
+
+        if (count == 0)
+        {
+            (_size, _place) = (Step, null);   // why: what comes next is another list, as another column's cards
         }
 
         _size = Math.Max(Math.Max(_size, Step), needed);
@@ -127,7 +133,26 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
         Sync();
     }
 
-    private void OnItems(object? sender, NotifyCollectionChangedEventArgs e) => Sync();
+    // why: items of one height that come or go above change nothing about the list's height, so no scroll is raised that would keep the place
+    private void OnItems(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_changed)
+        {
+            // why: taken before the first of a read's changes, while the items are still laid out as the person sees them
+            (_changed, _place) = (true, Top());
+            Dispatcher.UIThread.Post(Changed);
+        }
+
+        Sync();
+    }
+
+    private void Changed()
+    {
+        _changed = false;
+        UpdateLayout();
+        Stay();
+        Want();
+    }
 
     private double Y(Control row) => _scroll is null ? 0 : row.TranslatePoint(default, _scroll)?.Y ?? 0;
 
