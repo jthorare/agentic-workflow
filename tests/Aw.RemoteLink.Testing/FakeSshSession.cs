@@ -52,7 +52,7 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
         Disposed = true;
         transport.CountSessionDisposed();
         OnDispose?.Invoke();
-        return transport.HangOnDispose ? new ValueTask(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task) : ValueTask.CompletedTask;
+        return transport.HangOnDispose ? new ValueTask(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task) : new ValueTask(transport.HoldDispose ?? Task.CompletedTask);
     }
 
     // Only the fixed command strings are understood. Anything else is a test failure the link would never cause.

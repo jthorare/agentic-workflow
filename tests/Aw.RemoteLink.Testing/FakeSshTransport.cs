@@ -24,6 +24,9 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
     /// <summary>Gets or sets a value indicating whether a dispose of a session or forward never ends, as the real library's does after a drop.</summary>
     public bool HangOnDispose { get; set; }
 
+    /// <summary>Gets or sets what a session's close waits for, so that a test can end it later.</summary>
+    public Task? HoldDispose { get; set; }
+
     /// <summary>Gets or sets an exception every open throws, to prove that a failure in background work reaches the observer.</summary>
     public Exception? ThrowOnOpen { get; set; }
 
