@@ -1,0 +1,232 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.SessionPage;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.SessionPage.FakeSession;
+
+namespace Aw.Sindri.Ui.Phone.Tests.SessionPage;
+
+/// <summary>The page of one agent's session (issue 7040): what shows in each state, and that text that was not sent stays and never leaves by itself.</summary>
+[Lane(TestLane.Unit)]
+public sealed class SessionTabTests
+{
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private readonly FakeSession _computer = new();
+
+    [Fact]
+    public void Closed_it_is_the_chat_and_the_terminal_is_one_tap_away() => UiPump.Run(async () =>
+    {
+        var page = Page();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false, OffersTerminal: true });
+        Assert.Equal(0, _computer.Streams);
+        page.OpenTerminal.Execute(parameter: null);
+        Assert.True(page is { ShowsChat: false, ShowsTerminal: true, OffersChat: true });
+        Assert.Equal(1, _computer.Streams);
+        page.Back.Execute(parameter: null);
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public void Open_both_stand_side_by_side_without_a_switch() => UiPump.Run(async () =>
+    {
+        var page = Page();
+
+        page.IsWide = true;
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: true, ShowsSwitch: false });
+        Assert.Equal(1, _computer.Streams);
+        page.Dispose();
+        Assert.Equal(0, _computer.Streams);
+        await Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("antigravity")]
+    [InlineData("cursor")]
+    public void An_agent_without_a_transcript_is_its_terminal_alone(string provider) => UiPump.Run(async () =>
+    {
+        var page = Page(provider);
+
+        Assert.True(page is { ShowsChat: false, ShowsTerminal: true, ShowsSwitch: false, Line: null });
+        Assert.Equal(0, _computer.Reads);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public void Before_the_agent_has_started_the_terminal_shows_and_the_chat_comes_by_itself() => UiPump.Run(async () =>
+    {
+        _computer.Now = NoChat();
+        var page = Page();
+
+        Assert.True(page is { ShowsChat: false, ShowsTerminal: true });
+        Assert.Equal("The chat comes when the agent has started", page.Line);
+
+        _computer.Now = View("working", Said(1, "mate", "Started."));
+        await Pass(5);
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false, Line: null });
+        Assert.Equal("Working…", page.BoxLine);
+    });
+
+    [Fact]
+    public void A_question_of_the_agent_turns_send_off() => UiPump.Run(async () =>
+    {
+        _computer.Now = View("asking", Said(1, "mate", "Push?"));
+        var page = Page();
+        page.Chat.Draft = "yes";
+
+        Assert.False(page.Chat.CanSend);
+        Assert.True(page is { OffersTerminal: true, ChatLeads: "asks" });
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public void A_session_that_takes_no_messages_is_read_only() => UiPump.Run(async () =>
+    {
+        _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(1, "mate", "Ready.")]), CanSend: false);
+        var page = Page();
+
+        Assert.True(page is { ShowsChat: true, ShowsBox: false, ShowsFoot: false, OffersTerminal: true });
+        Assert.False(page.Chat.IsOff);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public void An_ended_session_keeps_its_messages_and_loses_the_box() => UiPump.Run(async () =>
+    {
+        var page = Page();
+        _computer.Now = View("ended");
+        await Pass(5);
+
+        Assert.True(page is { ShowsChat: true, ShowsBox: false });
+        Assert.Single(page.Chat.Lines);
+    });
+
+    [Fact]
+    public void Away_says_from_when_and_dims_the_messages() => UiPump.Run(async () =>
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.Utc);
+        var page = Page();
+
+        page.Shown(on: false);
+
+        Assert.True(page.Chat.IsOff);
+        Assert.Equal("Away. Last read " + _clock.GetUtcNow().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), page.BoxLine);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public void A_message_that_waits_for_the_agent_is_counted() => UiPump.Run(async () =>
+    {
+        _computer.Now = View("working", Said(1, "mate", "On it."));
+        var page = Page();
+        await Say(page, "then run the tests");
+
+        Assert.Equal("Working… 1 message waits", page.BoxLine);
+    });
+
+    [Fact]
+    public void A_refused_text_goes_back_into_the_box_with_the_reason() => UiPump.Run(async () =>
+    {
+        _computer.Answer = static _ => new Error("SND-MATE-013", ErrorKind.Refused, "the box holds another text");
+        var page = Page();
+
+        await Say(page, "go on");
+
+        Assert.Equal("go on", page.Chat.Draft);
+        Assert.Contains("the box holds another text", page.Chat.Note!, StringComparison.Ordinal);
+        Assert.Equal("1 message wasn't sent", page.BoxLine);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_unclear_one_says_so_and_a_tap_sends_the_same_id(bool lost) => UiPump.Run(async () =>
+    {
+        _computer.Answer = lost ? static _ => SindriUiErrors.Unreachable.With("the link dropped") : static b => new MateMessageResult(b.Id, "uncertain");
+        var page = Page();
+        await Say(page, "go on");
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+
+        Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
+        Assert.Equal("1 message may have arrived", page.BoxLine);
+        await Pass(60);
+        Assert.Single(_computer.Sent);
+
+        await bubble.Retry.Run();
+
+        Assert.Equal(2, _computer.Sent.Count);
+        Assert.Equal(_computer.Sent[0].Id, _computer.Sent[1].Id);
+    });
+
+    [Fact]
+    public void Typed_text_is_there_again_after_the_app_ended() => UiPump.Run(async () =>
+    {
+        Page().Chat.Draft = "half a sentence";
+
+        var again = Page();
+        await Pass(60);
+
+        Assert.Equal("half a sentence", again.Chat.Draft);
+        Assert.Empty(_computer.Sent);
+    });
+
+    [Fact]
+    public void A_message_on_its_way_when_the_app_ended_waits_for_a_tap() => UiPump.Run(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        // why: history holds the same words from long before, which must not count as this message
+        _computer.Now = View("idle", Said(1, "you", "go on") with { At = KnownInstants.Epoch.AddHours(-1) });
+        await Say(Page(), "go on");
+
+        var again = Page();
+        await Pass(60);
+
+        var bubble = again.Chat.Lines.OfType<ChatBubble>().Last();
+        Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
+        Assert.Single(_computer.Sent);
+        await bubble.Retry.Run();
+        Assert.Equal(_computer.Sent[0].Id, _computer.Sent[1].Id);
+    });
+
+    [Fact]
+    public void A_kept_message_that_the_transcript_holds_is_done() => UiPump.Run(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        await Say(Page(), "go on");
+        _computer.Now = View("idle", Said(2, "you", "go on") with { At = _clock.GetUtcNow() });
+
+        var again = Page();
+
+        Assert.Single(again.Chat.Lines);
+        Assert.Empty(_computer.Kept!.Messages);
+    });
+
+    private static async Task Say(SessionTab page, string text)
+    {
+        page.Chat.Draft = text;
+        await page.Chat.Send.Run();
+    }
+
+    private SessionTab Page(string provider = "claude-code")
+    {
+        var page = new SessionTab(new WallTarget(provider, "s1"), _computer, _computer.Open, _computer, _clock);
+        page.Shown(on: true);
+        return page;
+    }
+
+    private async Task Pass(int seconds)
+    {
+        _clock.Advance(TimeSpan.FromSeconds(seconds));
+        await Task.Yield();
+        await Task.Yield();
+    }
+}
