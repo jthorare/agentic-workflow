@@ -41,7 +41,6 @@ internal sealed partial class BoardCardViewModel
                 field = value;
                 OnChanged(nameof(ResumeRefusedText));
                 OnChanged(nameof(ShowsResumeRefusal));
-                OnChanged(nameof(ColumnMenuText));
                 RefreshQuickAction();
             }
         }
@@ -54,7 +53,7 @@ internal sealed partial class BoardCardViewModel
     public bool ShowsResumeRefusal => ResumeRefusal is not null && !IsSelected;
 
     /// <summary>What the column's menu button shows: an arrow beside the primary action, the word where the action is refused, so no lone arrow stands for it.</summary>
-    public string ColumnMenuText => ResumeRefusal is null ? "▾" : Labels.BoardQuickActionMore;
+    public string ColumnMenuText => ResumeRefusal is null || HasPrimaryQuickAction ? "▾" : Labels.BoardQuickActionMore;
 
     /// <summary>The session the card's rail showed last, which the card may not list yet.</summary>
     internal string? RailSession { get; set; }
