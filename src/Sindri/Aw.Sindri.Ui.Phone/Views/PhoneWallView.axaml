@@ -14,7 +14,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="w:WallPill">
-            <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}">
+            <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Spoken}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                          Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />

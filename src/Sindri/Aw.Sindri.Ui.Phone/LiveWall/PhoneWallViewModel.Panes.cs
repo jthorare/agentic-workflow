@@ -17,7 +17,7 @@ internal sealed partial class PhoneWallViewModel
         _pills.Follow([.. _sessions.Select(s => new WallPill(s.Ref, new PhoneCommand(() => Select(s.Ref))))], static p => p.Session);
         foreach (var (pill, session) in _pills.Zip(_sessions))
         {
-            pill.Say(NameOf(session), ToneOf(session.State), Lit(session));
+            pill.Say(NameOf(session), Said(session.State), ToneOf(session.State), Lit(session));
         }
     }
 
@@ -49,8 +49,7 @@ internal sealed partial class PhoneWallViewModel
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            // why: no word claims anything about a session nobody is hearing from
-            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
+            Panes[i].Say(NameOf(wanted[i]), Said(wanted[i].State), ToneOf(wanted[i].State));
         }
 
         Mark();
@@ -103,6 +102,9 @@ internal sealed partial class PhoneWallViewModel
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,
     };
+
+    // why: no word claims anything about a session nobody is hearing from
+    private string Said(string state) => _shown ? WordOf(state) : string.Empty;
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 
