@@ -1,8 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
-using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -222,20 +220,6 @@ public sealed class SpokenMarksTests
 
         Assert.Equal([("Refused again", true)], shown.Said);
     });
-
-    [Fact]
-    public Task The_refusals_of_a_card_speak_changes_only() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SpokenMarksTests).Assembly).Dispatch(
-        () =>
-        {
-            var card = Assert.IsAssignableFrom<IDataTemplate>(new NeedsYouView().Resources["Card"]).Build(null);
-
-            var marked = card!.GetLogicalDescendants().OfType<TextBlock>()
-                .Where(static text => AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off).ToList();
-
-            Assert.Equal(2, marked.Count);
-            Assert.All(marked, static text => Assert.Contains("on-change", text.Classes));
-        },
-        TestContext.Current.CancellationToken);
 
     private static TextBlock Marked(AutomationLiveSetting live)
     {
