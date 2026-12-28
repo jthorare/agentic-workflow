@@ -36,6 +36,7 @@ public sealed class TellWaitingServiceTests
     private readonly List<(string Session, DateTimeOffset Since, LaunchId? Launch)> _asking = [];
     private IAskingCards? _unreadable;
     private readonly Dictionary<string, string> _titles = new(StringComparer.Ordinal);
+    private readonly Heard _heard = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -280,6 +281,22 @@ public sealed class TellWaitingServiceTests
     }
 
     [Fact]
+    public async Task A_batch_counts_what_is_new_and_all_that_waits()
+    {
+        await Ask(1);
+        await Ask(2);
+        Advance(20);
+        _ = await Look();
+        await Ask(3);
+        Advance(20);
+
+        _ = await Look();
+
+        Assert.Equal([(2, 2), (1, 3)], _heard.Batches);
+        Assert.Equal([2, 3], _heard.Waiting);
+    }
+
+    [Fact]
     public async Task A_failed_read_of_the_asking_agents_still_tells_the_questions()
     {
         _unreadable = new FailingAskingCards();
@@ -290,6 +307,8 @@ public sealed class TellWaitingServiceTests
 
         Assert.Contains("SND-TEST", failed.Message, StringComparison.Ordinal);   // the read's error is still reported
         _ = Assert.Single(_banners.Sent);
+        Assert.True(_heard.Partial);
+        Assert.Empty(_heard.Waiting);
     }
 
     [Theory]
@@ -309,6 +328,28 @@ public sealed class TellWaitingServiceTests
         var banner = Assert.Single(_banners.Sent);
         Assert.Equal("Something waits for you.", banner.Text);
         Assert.DoesNotContain("card/", banner.DeepLink, StringComparison.Ordinal);
+    }
+
+    private sealed class Heard : IWaitingTeller
+    {
+        public List<(int New, int Total)> Batches { get; } = [];
+
+        public bool Partial { get; private set; }
+
+        public List<int> Waiting { get; } = [];
+
+        public ValueTask Still(int waiting, CancellationToken cancellationToken)
+        {
+            Waiting.Add(waiting);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask Tell(WaitingBatch batch, CancellationToken cancellationToken)
+        {
+            Batches.Add((batch.Count, batch.Total));
+            Partial = batch.Partial;
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class FailingAskingCards : IAskingCards
@@ -353,7 +394,7 @@ public sealed class TellWaitingServiceTests
         _sessions.Publish(new SessionSnapshot(
             [.. _asking.Select(a => new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From(a.Session)), 1, 1, SessionState.Asking, StateSource.Hook, a.Since) { LaunchId = a.Launch, Title = _titles.GetValueOrDefault(a.Session) })], [], [], now));
         var banner = new WaitingBanner(_banners, slice.Profiles, new PassThroughScrubber());
-        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), _unreadable ?? new BoardAskingCards(_views.Views, _sessions), marks ?? _marks, [banner], slice.Clock);
+        var service = new TellWaitingService(_views.Views, _views.Progress, new WaitingBoards(_views.Views, runs), _unreadable ?? new BoardAskingCards(_views.Views, _sessions), marks ?? _marks, [banner, _heard], slice.Clock);
         var told = await service.Handle(new TellWaitingRequest(), Token);
         Assert.True(told.IsSuccess, told.IsError ? told.Error.ToString() : null);
         return told.Value.Told;

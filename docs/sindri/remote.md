@@ -149,7 +149,7 @@ A revoke stops new starts of an agent only. A start that is already under way st
 
 ## Notification address
 
-A phone that wants notifications gives the computer its Apple address. Nothing sends a notification yet.
+A phone that wants notifications gives the computer its Apple address. See "Notifications to the phone".
 
 The iPhone app has a Notifications switch for each computer, off at first. It asks iOS for permission only when the person turns one on, and sends nothing while iOS refuses. A computer hears of its switch while the phone is connected to it: at each connect it gets the address again, and one that may hold an address while its switch is off is told to forget it. Removing a computer in the app tells it first; one that is away may still hold the address until a revoke. A Sindri without these routes is reported on the phone as too old.
 
@@ -230,7 +230,12 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 
 ## Notifications to the phone
 
-Sindri does not send notifications yet. The part that talks to Apple is in place, and nothing calls it.
+When a question has waited 20 seconds, Sindri sends one notification to each paired phone that gave an address. Questions that become due together make one notification. It holds the count of all that waits, not only of the new ones.
+
+- A phone unused for 30 days, or revoked, gets none. Nothing is sent after `sindri remote off`, and sends that are still on their way end.
+- A newer count ends the older send to the same phone first.
+- When Apple says an address is gone, Sindri forgets it, unless the phone gave it after Apple's time.
+- A tap does not open anything in particular yet. The notification already carries the computer's install id, which `GET /app/ready` answers, so the app can learn to use it.
 
 A computer that should send them needs two files in the `apns` folder of the Sindri home:
 
@@ -239,7 +244,7 @@ A computer that should send them needs two files in the `apns` folder of the Sin
 
 The mode keeps other users of the computer out. It does not keep out an agent session that runs outside the sandbox: that session runs as you and can read the key.
 
-A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
+Without the two files nothing is sent and nothing is said. A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
 
 ## Starting serve over ssh
 

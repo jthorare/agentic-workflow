@@ -50,5 +50,25 @@ internal sealed class ApplePushRefusal(string folder)
 
     internal void Clear(PushAddress address) => _ = OwnerOnly.TryDelete(FileOf(address));
 
+    internal void Keep(IReadOnlyCollection<PushAddress> addresses)
+    {
+        var kept = addresses.Select(FileOf).ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            // why: a name with a dot is a write that isn't finished
+            foreach (var path in Directory.Exists(Refused) ? Directory.EnumerateFiles(Refused) : [])
+            {
+                if (!Path.GetFileName(path).Contains('.', StringComparison.Ordinal) && !kept.Contains(path))
+                {
+                    _ = OwnerOnly.TryDelete(path);
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // doctor keeps showing the word until a later call can delete it
+        }
+    }
+
     private string FileOf(PushAddress address) => Path.Combine(Refused, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(address.DeviceToken))));
 }

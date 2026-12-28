@@ -125,6 +125,19 @@ public sealed class ApplePushTests : IAsyncLifetime
         Assert.Single(_apple.Requests);
     }
 
+    [Fact]
+    public async Task A_410_deletes_the_refusal_that_was_kept_for_the_phone()
+    {
+        var sender = Sender();
+        _apple.Next.Enqueue((403, """{"reason":"InvalidProviderToken"}"""));
+        _ = await Send(sender);
+        _apple.Next.Enqueue((410, """{"reason":"Unregistered"}"""));
+
+        _ = await Send(sender);
+
+        Assert.Empty(_folder.Refusal.Read());
+    }
+
     [Theory]
     [InlineData(429)]
     [InlineData(500)]

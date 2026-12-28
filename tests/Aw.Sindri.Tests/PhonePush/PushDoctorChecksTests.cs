@@ -59,6 +59,37 @@ public sealed class PushDoctorChecksTests
         Assert.Equal(CheckState.Warn, (await Row(folder)).State);
     }
 
+    [Theory]
+    [InlineData("Unreachable", "api.push.apple.com")]
+    [InlineData("BadDeviceToken", "gives its address again")]
+    [InlineData("BadTopic", "bundle id")]
+    [InlineData("InvalidProviderToken", "keyId and teamId")]
+    [InlineData("ServiceUnavailable", "nothing to change")]
+    [InlineData("status-418", "look up")]
+    public async Task The_fix_names_the_cause_of_the_reason(string reason, string cause)
+    {
+        using var folder = new PushFolder();
+        folder.Refusal.Write(new PushAddress(new string('a', 64), PushEnvironment.Production), reason);
+
+        var row = await Row(folder);
+
+        Assert.Contains(cause, row.Fix, StringComparison.Ordinal);
+        Assert.Equal(string.Equals(reason, "InvalidProviderToken", StringComparison.Ordinal), row.Fix?.Contains("keyId", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void Only_the_refusals_of_addresses_that_are_kept_stay()
+    {
+        using var folder = new PushFolder();
+        var kept = new PushAddress(new string('a', 64), PushEnvironment.Production);
+        folder.Refusal.Write(kept, "BadTopic");
+        folder.Refusal.Write(new PushAddress(new string('b', 64), PushEnvironment.Production), "Unreachable");
+
+        folder.Refusal.Keep([kept]);
+
+        Assert.Equal(["BadTopic"], folder.Refusal.Read());
+    }
+
     [Fact]
     public async Task Apples_last_reason_is_shown()
     {

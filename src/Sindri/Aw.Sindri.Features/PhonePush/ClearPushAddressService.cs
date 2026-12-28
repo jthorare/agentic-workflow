@@ -8,7 +8,8 @@ namespace Aw.Sindri.Features.PhonePush;
 /// <summary>Forgets the calling device's Apple address. Forgetting one that was never stored is fine.</summary>
 /// <param name="store">The paired devices.</param>
 /// <param name="callers">Names the calling device.</param>
-internal sealed class ClearPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers) : IService<ClearPushAddressRequest, PushAddressResponse>
+/// <param name="sends">Drops what is kept about the address that is no longer the device's.</param>
+internal sealed class ClearPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers, PhoneSends sends) : IService<ClearPushAddressRequest, PushAddressResponse>
 {
     public async ValueTask<Result<PushAddressResponse>> Handle(ClearPushAddressRequest request, CancellationToken cancellationToken)
     {
@@ -20,6 +21,7 @@ internal sealed class ClearPushAddressService(IPairedDeviceStore store, ICallerC
         }
 
         var written = await store.ForgetPushAddress(device.Value, cancellationToken).ConfigureAwait(false);
+        await sends.Refresh(CancellationToken.None).ConfigureAwait(false);
         return PushCaller.Stored(written, notifications: false);
     }
 }

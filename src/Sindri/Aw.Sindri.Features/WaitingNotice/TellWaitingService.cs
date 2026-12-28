@@ -29,12 +29,18 @@ internal sealed class TellWaitingService(
         }
 
         // why: the questions are told when the asking agents can't be read; the read's error is still the answer
-        var told = await Tell(waits.Value.Waits, now, cancellationToken).ConfigureAwait(false);
+        var told = await Tell(waits.Value.Waits, waits.Value.Unread is not null, now, cancellationToken).ConfigureAwait(false);
         return waits.Value.Unread is { } unread ? unread : told;
     }
 
-    private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, DateTimeOffset now, CancellationToken cancellationToken)
+    private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, bool partial, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var total = waits.DistinctBy(static w => w.Key, StringComparer.Ordinal).Count();
+        foreach (var teller in partial ? [] : tellers)
+        {
+            await teller.Still(total, cancellationToken).ConfigureAwait(false);
+        }
+
         var claimed = await Claim(waits, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
         {
@@ -47,7 +53,7 @@ internal sealed class TellWaitingService(
             return new TellWaitingResponse(0);
         }
 
-        var batch = Batch(untold, now);
+        var batch = Batch(untold, now) with { Total = total, Partial = partial };
         foreach (var teller in tellers)
         {
             await teller.Tell(batch, cancellationToken).ConfigureAwait(false);

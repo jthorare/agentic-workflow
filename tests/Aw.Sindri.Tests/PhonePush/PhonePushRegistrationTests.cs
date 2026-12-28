@@ -18,7 +18,7 @@ public sealed class PhonePushRegistrationTests
     public async Task The_registered_sender_reads_the_key_in_Sindris_home()
     {
         using var folder = new PushFolder();
-        folder.Mode(ApplePushKeys.KeyFile, UnixFileMode.UserRead | UnixFileMode.OtherRead);   // refused, so nothing leaves this computer
+        folder.Write(ApplePushKeys.KeyFile, "not a key");   // why: the registered sender has Apple's real servers, so no test may give it a key that can sign
         var home = Path.GetDirectoryName(folder.Folder)!;
         var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(new FakeTimeProvider())
