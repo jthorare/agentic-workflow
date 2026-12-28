@@ -131,6 +131,7 @@ public sealed class CliBoardCardVerbsTests : IDisposable
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("--notes", "notes", "Ask for the log first")]
+    [InlineData("--title", "title", "Login times out on the web")]
     [InlineData("--priority", "priority", "High")]
     [InlineData("--due", "due", "2027-01-15")]
     [InlineData("--labels", "labels", "login, web")]
