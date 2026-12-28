@@ -6,7 +6,8 @@ namespace Aw.Sindri.Ui.ViewModels.Instructions;
 
 /// <summary>
 /// One standing instructions text in Settings: the one for all agents, or one board's. What is typed stays until it is saved or discarded.
-/// A save reads the text first, so one that was changed elsewhere since it was shown is offered to the person and never written over unseen.
+/// A save names the version of the text it was made from, so one that was changed elsewhere is offered to the person and never written over unseen.
+/// An older Sindri gives no version; there a save reads the text first.
 /// </summary>
 /// <param name="url">The running Sindri's address, or null while there is none.</param>
 /// <param name="api">The API.</param>
@@ -16,6 +17,7 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
 {
     private string _text = string.Empty;
     private string? _saved;
+    private string? _version;   // of the newest text Sindri served or stored; null from an older Sindri
     private string _note = string.Empty;
     private bool _busy;
 
@@ -105,13 +107,15 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
     /// <summary>Takes what a read answered. A box nobody typed in shows it; typed text stays, and the difference is offered.</summary>
     /// <param name="served">The stored text.</param>
     /// <param name="turn"><see cref="Turn"/> as it was when the read was asked.</param>
-    internal void Take(string served, int turn)
+    /// <param name="version">The stored text's version, when Sindri gives one.</param>
+    internal void Take(string served, int turn, string? version)
     {
         if (_busy || turn != Turn)
         {
             return;
         }
 
+        _version = version;
         var now = served.Trim();
         if (_saved is null || string.Equals(now, _text.Trim(), StringComparison.Ordinal))
         {
@@ -155,24 +159,49 @@ internal sealed class StandingTextViewModel(Func<Uri?> url, ISindriApi api, stri
         Turn++;
         (_busy, Error) = (true, string.Empty);
         Notify();
-        if (!await StillAsShown(address, sent, cancellationToken).ConfigureAwait(true))
+        if (_version is null && !await StillAsShown(address, sent, cancellationToken).ConfigureAwait(true))
         {
             return;
         }
 
-        var written = await api.SetStandingInstructions(address, new StandingTextBody(sent, board), cancellationToken).ConfigureAwait(true);
+        var written = await api.SetStandingInstructions(address, new StandingTextBody(sent, board, _version), cancellationToken).ConfigureAwait(true);
         if (written.IsError)
         {
-            Fail(Why(written.Error));
+            Refused(written.Error, sent);
             return;
         }
 
+        Saved(sent, written.Value.Version);
+    }
+
+    private void Saved(string sent, string? version)
+    {
         if (string.Equals(_text.Trim(), sent, StringComparison.Ordinal))
         {
             _text = sent;   // what was typed during the write stays
         }
 
-        (_saved, _note) = (sent, sent.Length == 0 ? Labels.InstructionsRemoved : Labels.InstructionsSaved);
+        (_saved, _version, Theirs, _note) = (sent, version, null, sent.Length == 0 ? Labels.InstructionsRemoved : Labels.InstructionsSaved);
+        End();
+    }
+
+    // A write made from an older text: the person decides, unless what stands there now is what they wanted to store.
+    private void Refused(Error error, string sent)
+    {
+        if (StandingRefusal.Of(error) is not { } current)
+        {
+            Fail(Why(error));
+            return;
+        }
+
+        var now = current.Text.Trim();
+        if (string.Equals(now, sent, StringComparison.Ordinal))
+        {
+            Saved(sent, current.Version);
+            return;
+        }
+
+        (Theirs, _version) = (now, current.Version);
         End();
     }
 
