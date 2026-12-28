@@ -166,6 +166,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         {
             // why: a read that ran when the link went fails too, and its line would push the pictures down
             Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
+            _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+            Sync();
             return;
         }
 
