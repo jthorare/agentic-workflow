@@ -5,6 +5,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -23,13 +24,23 @@ public sealed class CommandPaletteSearchTests
     private readonly InMemoryPreferencesStore _store = new();
     private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
 
+    private readonly FakeTimeProvider _clock = new(A.Noon);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    // types, then lets the palette's short wait pass
+    private async Task Type(ShellViewModel shell, string text)
+    {
+        shell.Palette.Query = text;
+        _clock.Advance(CommandPaletteViewModel.SearchDelay);
+        await Task.Delay(5, Token);
+    }
 
     private async Task<ShellViewModel> Shell()
     {
         _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_9", "In Progress", "Rate limit the export", issue: "GH-4469")], [], leftBehind: 0, BoardSamples.Github));
         _records.Write(A.Record());
-        var shell = new ShellViewModel(_records, _server, new FakeTimeProvider(A.Noon), new Preferences(_store), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_store), new FakeClipboard());
         await shell.Restore(Token);
         _ = shell.Run(Token);
         for (var i = 0; i < 400 && shell.State != ShellState.Normal; i++)
@@ -52,7 +63,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
 
-        shell.Palette.Query = "zebra";
+        await Type(shell, "zebra");
 
         Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
         Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Shown(shell), StringComparer.Ordinal);
@@ -64,7 +75,7 @@ public sealed class CommandPaletteSearchTests
     {
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        shell.Palette.Query = "zebra";
+        await Type(shell, "zebra");
 
         await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "#12 Retry the upload", StringComparison.Ordinal)), Token);
 
@@ -76,7 +87,7 @@ public sealed class CommandPaletteSearchTests
     {
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        shell.Palette.Query = "zebra";
+        await Type(shell, "zebra");
 
         await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "ENG-12 Retry budget", StringComparison.Ordinal)), Token);
 
@@ -87,18 +98,82 @@ public sealed class CommandPaletteSearchTests
     public Task Slow_answer_for_old_text_is_thrown_away() => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = _retry;
+        _server.Found["export"] = new SearchAnswer([new SearchPull("acme/app", 7, "Export to CSV", Url: null)], [], []);
+        _server.IgnoreCancellation = true;   // an answer that comes back although it was called off
         var shell = await Shell();
-        _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        shell.Palette.Query = "zebra";
-        var gate = _server.SearchGate;
+        var gate = _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Type(shell, "zebra");
         _server.SearchGate = null;
 
-        shell.Palette.Query = "export";
+        await Type(shell, "export");
         gate.SetResult();
         await Until(() => _server.SearchesAnswered == 2);
         await Task.Delay(5, Token);   // the palette takes the late answer on the next turn
 
+        Assert.Contains("#7 Export to CSV", Shown(shell), StringComparer.Ordinal);
         Assert.DoesNotContain("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task Keys_typed_quickly_send_one_request() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+
+        shell.Palette.Query = "zeb";
+        shell.Palette.Query = "zebr";
+        await Type(shell, "zebra");
+
+        Assert.Equal(["zebra"], _server.SearchQueries, StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task The_next_key_calls_off_the_request_on_its_way() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Type(shell, "zebra");
+
+        shell.Palette.Query = "zebras";
+
+        Assert.True(Assert.Single(_server.SearchTokens).IsCancellationRequested);
+    }, Token);
+
+    [Fact]
+    public Task Found_rows_stay_until_the_new_ones_arrive() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = _retry;
+        var shell = await Shell();
+        await Type(shell, "zebra");
+
+        shell.Palette.Query = "zebras";
+
+        Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task A_draft_in_the_first_columns_form_is_kept() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        var column = shell.Board.Columns[0];
+        column.BeginAddCard();
+        column.NewCardTitle = "half typed";
+
+        await Type(shell, "zebra crossing");
+        await shell.Palette.Run(Assert.Single(shell.Palette.Entries), Token);
+        await Until(() => shell.Board.Columns.SelectMany(c => c.All).Any(c => string.Equals(c.DisplayTitle, "zebra crossing", StringComparison.Ordinal)));
+
+        Assert.Equal((true, "half typed"), (shell.Board.Columns[0].IsAddingCard, shell.Board.Columns[0].NewCardTitle));
+    }, Token);
+
+    [Fact]
+    public Task No_card_is_offered_when_a_source_failed() => UiThread.Run(async () =>
+    {
+        _server.SearchFails = true;
+        var shell = await Shell();
+
+        await Type(shell, "zebra crossing");
+
+        Assert.Empty(shell.Palette.Entries);
     }, Token);
 
     [Fact]
@@ -107,7 +182,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["export"] = _retry;
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        shell.Palette.Query = "export";
+        await Type(shell, "export");
         var chosen = shell.Palette.Selected?.Id;
 
         _server.SearchGate.SetResult();
@@ -122,7 +197,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["zebra"] = _retry with { Issues = [], Failed = ["issues"] };
         var shell = await Shell();
 
-        shell.Palette.Query = "zebra";
+        await Type(shell, "zebra");
 
         Assert.Equal(("Couldn't read: issues", true), (shell.Palette.Unread, shell.Palette.HasUnread));
         Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
@@ -134,7 +209,7 @@ public sealed class CommandPaletteSearchTests
         _server.SearchFails = true;
         var shell = await Shell();
 
-        shell.Palette.Query = "export";
+        await Type(shell, "export");
 
         Assert.Equal("Couldn't read: pull requests, issues", shell.Palette.Unread);
         Assert.Contains("#4469 Rate limit the export", Shown(shell), StringComparer.Ordinal);
@@ -156,11 +231,11 @@ public sealed class CommandPaletteSearchTests
     {
         var shell = await Shell();
 
-        shell.Palette.Query = "  Zebra crossing on the map ";
+        await Type(shell, "  Zebra crossing on the map ");
         var offered = Assert.Single(shell.Palette.Entries);
         await shell.Palette.Run(offered, Token);
 
-        Assert.Equal(("Add a card: Zebra crossing on the map", PageId.Work, false), (offered.Label, shell.CurrentPage, shell.Palette.IsOpen));
+        Assert.Equal(("Add a card to " + shell.Board.BoardName + ": Zebra crossing on the map", PageId.Work, false), (offered.Label, shell.CurrentPage, shell.Palette.IsOpen));
         await Until(() => shell.Board.Columns.SelectMany(c => c.All).Any(c => string.Equals(c.DisplayTitle, "Zebra crossing on the map", StringComparison.Ordinal)));
     }, Token);
 
@@ -170,9 +245,9 @@ public sealed class CommandPaletteSearchTests
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        shell.Palette.Query = "zebra crossing";
+        await Type(shell, "zebra crossing");
 
-        Assert.Empty(shell.Palette.Entries);
+        Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));   // and no "Nothing matches" yet
         _server.SearchGate.SetResult();
     }, Token);
 
@@ -183,7 +258,7 @@ public sealed class CommandPaletteSearchTests
     {
         var shell = await Shell();
 
-        shell.Palette.Query = query;
+        await Type(shell, query);
 
         Assert.DoesNotContain(shell.Palette.Entries, e => e.Label.StartsWith("Add a card", StringComparison.Ordinal));
     }, Token);

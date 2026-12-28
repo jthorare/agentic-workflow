@@ -20,8 +20,16 @@ internal sealed partial class FakeSindriApi
     /// <summary>How many searches have answered.</summary>
     public int SearchesAnswered => Volatile.Read(ref _searches);
 
+    /// <summary>Every text asked for, in order.</summary>
+    public List<string> SearchQueries { get; } = [];
+
+    /// <summary>The token of each search, in the order of <see cref="SearchQueries"/>.</summary>
+    public List<CancellationToken> SearchTokens { get; } = [];
+
     public async Task<Result<SearchAnswer>> Search(Uri api, string query, CancellationToken cancellationToken)
     {
+        SearchQueries.Add(query);
+        SearchTokens.Add(cancellationToken);
         await WaitFor(SearchGate, cancellationToken).ConfigureAwait(false);
         _ = Interlocked.Increment(ref _searches);
         if (SearchFails)
