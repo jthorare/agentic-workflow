@@ -32,7 +32,7 @@ internal sealed partial class SessionPageView : UserControl
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (double.IsFinite(availableSize.Width) && DataContext is SessionTab tab)
+        if (double.IsFinite(availableSize.Width) && DataContext is SessionTab tab && tab.IsWide != (availableSize.Width >= Wide))
         {
             tab.IsWide = availableSize.Width >= Wide;
         }
