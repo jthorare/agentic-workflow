@@ -121,7 +121,8 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     public bool ShowsChat => HasTalk && (IsWide || !_wantsTerminal);
 
     /// <summary>Gets a value indicating whether the terminal shows.</summary>
-    public bool ShowsTerminal => !_keepsTalk || _wantsTerminal || (HasTalk ? IsWide && !Ended : _answered);
+    // why: side by side an ended session's terminal has no button that takes it away, so it goes, also one a fold left wanted
+    public bool ShowsTerminal => !_keepsTalk || (HasTalk && IsWide ? !Ended : _wantsTerminal || (!HasTalk && _answered));
 
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
     public bool OffersTerminal => !IsWide && !ShowsTerminal && !Ended;
