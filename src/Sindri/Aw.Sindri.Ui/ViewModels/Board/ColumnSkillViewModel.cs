@@ -12,6 +12,9 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
     // what the preview shows after the skill's name, by the value's place
     private static readonly string[] _typed = [string.Empty, " <pull request number>", " <ticket key>", " <branch>"];
 
+    // what this computer can run, or null while that isn't known: not read, or read without the board's repository
+    private IReadOnlyList<InstalledSkillView>? _known;
+
     /// <summary>The column.</summary>
     public BoardColumnViewModel Column { get; } = column;
 
@@ -95,7 +98,8 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
 
     /// <summary>'/name' for the column's header; empty with no skill.</summary>
     public string Badge => Rule?.Skills is [var first, ..] rest
-        ? "/" + BoardText.Clean(first.Skill) + (rest.Count > 1 ? $" +{(rest.Count - 1).ToString(CultureInfo.InvariantCulture)}" : string.Empty) + (Rule.Paused ? " (paused)" : string.Empty)
+        ? "/" + BoardText.Clean(first.Skill) + (rest.Count > 1 ? $" +{(rest.Count - 1).ToString(CultureInfo.InvariantCulture)}" : string.Empty)
+            + (Missing(first.Skill) ? " (not installed)" : string.Empty) + (Rule.Paused ? " (paused)" : string.Empty)
         : string.Empty;
 
     /// <summary>True when the column has a skill.</summary>
@@ -124,8 +128,8 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
     /// <summary>The save button's word.</summary>
     public string SaveText => HasHeld ? "Replace" : "Save";
 
-    /// <summary>True when a skill is chosen and no write runs.</summary>
-    public bool CanSave => Chosen is not null && !Busy;
+    /// <summary>True when a skill that can run is chosen and no write runs.</summary>
+    public bool CanSave => Chosen is { } chosen && !Missing(chosen) && !Busy;
 
     /// <summary>True when the column has a rule to remove.</summary>
     public bool CanRemove => Rule is not null && !Busy;
@@ -165,9 +169,19 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
         Note = "Loading the skills...";
     }
 
+    /// <summary>Takes in what can run here, so that a skill that is gone shows as gone. A list without the repository's skills says nothing about that.</summary>
+    internal void Know(IReadOnlyList<InstalledSkillView> listed, bool noCopy)
+    {
+        _known = noCopy ? null : listed;
+        OnChanged(nameof(Badge));
+        OnChanged(nameof(CanSave));
+        PreviewChanged();
+    }
+
     /// <summary>Fills the list, and picks what the column has now.</summary>
     internal void Offer(IReadOnlyList<InstalledSkillView> offered, string? repo, bool noCopy)
     {
+        Know(offered, noCopy);
         var held = Editable();
 
         // why: a saved skill that is gone stays in the list and says so, instead of an empty choice
@@ -196,9 +210,11 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
             : list.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal))
                 ?? list.FirstOrDefault(c => c.Aliases?.Contains(name, StringComparer.Ordinal) == true);
 
-    private string? Runs() => Chosen is { } chosen
-        ? $"When a card enters {Column.Name}, its agent runs /{BoardText.Clean(chosen)}{_typed[Math.Clamp(ValueIndex, 0, _typed.Length - 1)]}."
-        : null;
+    private bool Missing(string skill) => _known is not null && Find(_known, skill) is null;
+
+    private string? Runs() => Chosen is not { } chosen ? null
+        : Missing(chosen) ? $"/{BoardText.Clean(chosen)} is not installed here, so a card that enters {Column.Name} gets nothing."
+        : $"When a card enters {Column.Name}, its agent runs /{BoardText.Clean(chosen)}{_typed[Math.Clamp(ValueIndex, 0, _typed.Length - 1)]}.";
 
     // why: a rule with more than this screen holds has its own line, in Held
     private string? Replaces() => Chosen is { } chosen && !HasHeld && Rule?.Skills is [var now] && !string.Equals(now.Skill, chosen, StringComparison.Ordinal)
@@ -209,7 +225,7 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
         ? $"The workflow {BoardText.Clean(w)} runs when a card enters."
         : $"The workflow {BoardText.Clean(w)} stays, so both run.");
 
-    private string? Unpauses() => Chosen is not null && Rule is { Paused: true } ? "This stage is paused: Save turns it on." : null;
+    private string? Unpauses() => Chosen is { } chosen && !Missing(chosen) && Rule is { Paused: true } ? "This stage is paused: Save turns it on." : null;
 
     private void PreviewChanged()
     {

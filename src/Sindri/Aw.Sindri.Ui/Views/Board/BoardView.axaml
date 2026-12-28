@@ -280,18 +280,18 @@
                             <Flyout Placement="BottomEdgeAlignedLeft">
                               <StackPanel Spacing="8" Width="280" DataContext="{Binding Skill}" x:DataType="board:ColumnSkillViewModel">
                                 <TextBlock Classes="eyebrow subtle" Text="{Binding Column.SkillTip}" />
-                                <ComboBox x:Name="ColumnSkillPicker" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked, Mode=TwoWay}"
+                                <ComboBox x:Name="ColumnSkillPicker" DropDownClosed="OnColumnSkillListClosed" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked, Mode=TwoWay}"
                                           PlaceholderText="Choose a skill" AutomationProperties.Name="Skill">
                                   <ComboBox.ItemTemplate>
                                     <DataTemplate x:DataType="boardApi:InstalledSkillView">
                                       <StackPanel MaxWidth="240">
-                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                                         <TextBlock Classes="caption subtle" Text="{Binding Description}" TextWrapping="Wrap" />
                                       </StackPanel>
                                     </DataTemplate>
                                   </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <ComboBox x:Name="ColumnSkillValue" HorizontalAlignment="Stretch" ItemsSource="{Binding Values}" SelectedIndex="{Binding ValueIndex, Mode=TwoWay}"
+                                <ComboBox x:Name="ColumnSkillValue" DropDownClosed="OnColumnSkillListClosed" HorizontalAlignment="Stretch" ItemsSource="{Binding Values}" SelectedIndex="{Binding ValueIndex, Mode=TwoWay}"
                                           AutomationProperties.Name="Value typed after the skill" />
                                 <TextBlock x:Name="ColumnSkillHeld" Classes="caption" Text="{Binding Held}" IsVisible="{Binding HasHeld}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ColumnSkillPreview" Classes="caption" Text="{Binding Preview}" IsVisible="{Binding HasPreview}" TextWrapping="Wrap" />
@@ -309,7 +309,7 @@
                                 ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                       </Grid>
                       <Border Classes="board-wf-badge" HorizontalAlignment="Left" IsVisible="{Binding Skill.HasBadge}">
-                        <TextBlock x:Name="ColumnSkillBadge" Classes="eyebrow mono" Text="{Binding Skill.Badge}" />
+                        <TextBlock x:Name="ColumnSkillBadge" Classes="eyebrow mono" Text="{Binding Skill.Badge}" MaxWidth="220" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Skill.Badge}" />
                       </Border>
                       <ItemsControl ItemsSource="{Binding WorkflowBadges}" IsVisible="{Binding HasWorkflowBadges}">
                         <ItemsControl.ItemsPanel>

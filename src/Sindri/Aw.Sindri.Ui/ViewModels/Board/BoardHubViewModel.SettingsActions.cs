@@ -194,6 +194,7 @@ internal sealed partial class BoardHubViewModel
     {
         var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
         ApplyLoadedBindings(boardId, asked, listed);
+        await CheckSkillsAsync(url, boardId, cancellationToken).ConfigureAwait(true);
     }
 
     private void ApplyLoadedBindings(string boardId, int asked, Result<BoardBindingsListView> listed)

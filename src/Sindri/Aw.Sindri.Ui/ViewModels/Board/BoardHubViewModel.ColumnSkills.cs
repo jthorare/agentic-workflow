@@ -93,6 +93,26 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: a skill deleted after it was chosen must show on the column, not only when its menu is opened
+    private async Task CheckSkillsAsync(Uri url, string board, CancellationToken cancellationToken)
+    {
+        if (_skillRules.Count == 0)
+        {
+            return;
+        }
+
+        var listed = await _api.ColumnSkills(url, board, cancellationToken).ConfigureAwait(true);
+        if (listed.IsError || !string.Equals(_board, board, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        foreach (var column in Columns)
+        {
+            column.Skill.Know(listed.Value.Skills ?? [], listed.Value.NoCopy);
+        }
+    }
+
     // the workflows a card that enters the column runs, beside its skill
     private IReadOnlyList<string> RunsOnEnter(string column) =>
         [.. _rawBindings

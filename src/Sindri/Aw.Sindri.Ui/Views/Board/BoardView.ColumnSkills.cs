@@ -32,4 +32,13 @@ internal sealed partial class BoardView
         }
     }
 #pragma warning restore MA0155
+
+    // why: a list's popup that closes can hand the focus to the button that opened the menu, where Tab leaves the menu and Escape no longer closes it
+    private void OnColumnSkillListClosed(object? sender, EventArgs e)
+    {
+        if (sender is ComboBox { IsEffectivelyVisible: true } list)
+        {
+            _ = list.Focus();
+        }
+    }
 }
