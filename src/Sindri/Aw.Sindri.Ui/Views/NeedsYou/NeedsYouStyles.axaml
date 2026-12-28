@@ -34,6 +34,11 @@
       </Animation>
     </Style.Animations>
   </Style>
+  <!-- The first row under a group heading on Home (#6592): the heading has the line, so the row's own is clear. It keeps its width, so the content stays put
+       when the row is selected or focused, and those two draw their own border. -->
+  <Style Selector="Border.needs-you-row.headed:not(.selected):not(:focus-visible)">
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
   <!-- The outline's shape (border and padding) holds under the pointer and a press, so the row never changes height; only its colours step aside. -->
   <Style Selector="Border.needs-you-row.outlined">
     <Setter Property="BorderThickness" Value="2" />
@@ -194,6 +199,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+  </Style>
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.bar-button.asking:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.bar-button.asking:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
   </Style>
   <Style Selector="Button.bar-button.asking:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.bar-button.primary.asking:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
