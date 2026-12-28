@@ -1,9 +1,14 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Board;
+using Aw.Sindri.Ui.Views.Terminal;
+using Aw.Sindri.Ui.Views.Workshop;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
@@ -13,9 +18,7 @@ internal sealed partial class ShellView
     // never marked handled: the paste is only looked at
     private bool PasteKey(KeyEventArgs e)
     {
-        if (e is { Key: Key.V, KeyModifiers: KeyModifiers.Control or KeyModifiers.Meta }
-            && Shell is { IsChromeVisible: true, IsNavigationEnabled: true } shell && !AnyLayerOpen(shell)
-            && !IsTyping(e) && (e.Source as Visual)?.FindAncestorOfType<TerminalView>(includeSelf: true) is null)
+        if (e.Key == Key.V && e.KeyModifiers == _command && Shell is { } shell && TakesPaste(shell, e.Source as Visual))
         {
             _ = OpenPasted(shell);
         }
@@ -23,11 +26,39 @@ internal sealed partial class ShellView
         return false;
     }
 
-    private async Task OpenPasted(ViewModels.Shell.ShellViewModel shell)
+    // Not while a layer, a menu or a question is up, and not where the paste belongs to what has the keys.
+    private bool TakesPaste(ShellViewModel shell, Visual? target) =>
+        shell is { IsChromeVisible: true, IsNavigationEnabled: true } && !AnyLayerOpen(shell) && !Asking()
+        && target?.GetSelfAndVisualAncestors().Any(TakesKeys) != true;
+
+    private static bool TakesKeys(Visual visual) =>
+        visual is TextBox or WebSurface or TerminalView or EmbeddedTerminalPane or MenuBase or MenuItem or FlyoutPresenter;
+
+    private bool Asking() =>
+        BuiltOrNull<Border>("WorkflowDeleteConfirm") is { IsEffectivelyVisible: true }
+        || this.GetVisualDescendants().OfType<BoardAdvanceQuestion>().Any(static question => question.IsEffectivelyVisible);
+
+    // why: the read takes a while, so what may take the paste is asked again after it
+    private async Task OpenPasted(ShellViewModel shell)
     {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (TopLevel.GetTopLevel(this) is not { Clipboard: { } clipboard } top)
         {
-            shell.Palette.PasteLink(await clipboard.TryGetTextAsync().ConfigureAwait(true));
+            return;
+        }
+
+        string? text;
+        try
+        {
+            text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            return;   // nothing was asked for by name, so there is nothing to say
+        }
+
+        if (TakesPaste(shell, top.FocusManager?.GetFocusedElement() as Visual))
+        {
+            shell.Palette.PasteLink(text);
         }
     }
 }

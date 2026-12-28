@@ -2,6 +2,7 @@ using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels.Palette;
+using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Palette;
 
@@ -45,12 +46,73 @@ public sealed partial class CommandPaletteSearchTests
     public Task A_pull_request_on_the_board_says_how_its_tests_went(string ci, string words, bool running, bool failed) => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = Pulls(12);
-        var shell = await Shell(BoardSamples.Card("crd_12", "In Review", "Retry", BoardSamples.Pr(12, ci: ci)));
+        var shell = await OnTheBoard(await Shell(BoardSamples.Card("crd_12", "In Review", "Retry", BoardSamples.Pr(12, ci: ci))));
 
         await Typed(shell, "zebra");
 
         var row = Row([.. shell.Palette.Entries], "pull:acme/app#12");
         Assert.Equal(("acme/app \u00b7 " + words, running, failed), (row.Detail, row.IsDotRunning, row.IsDotFailed));
+    }, Token);
+
+    // the words come from the last board read, and the board is read only while it is on screen
+    [Fact]
+    public Task Away_from_the_board_a_pull_request_says_no_tests() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = Pulls(12);
+        var shell = await Shell(BoardSamples.Card("crd_12", "In Review", "Retry", BoardSamples.Pr(12, ci: "pass")));
+
+        await Typed(shell, "zebra");
+
+        Assert.Equal("acme/app \u00b7 open", Row([.. shell.Palette.Entries], "pull:acme/app#12").Detail);
+    }, Token);
+
+    [Theory]
+    [InlineData("pass", "fail", "tests failed")]
+    [InlineData("running", "pass", "tests running")]
+    [InlineData("none", "pass", "tests passed")]
+    public Task Every_card_of_a_pull_request_counts(string first, string second, string words) => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = Pulls(12);
+        var shell = await OnTheBoard(await Shell(
+            BoardSamples.Card("crd_12", "In Review", "Retry", BoardSamples.Pr(12, ci: first)),
+            BoardSamples.Card("crd_13", "In Review", "Retry again", BoardSamples.Pr(12, ci: second))));
+
+        await Typed(shell, "zebra");
+
+        Assert.Equal("acme/app \u00b7 " + words, Row([.. shell.Palette.Entries], "pull:acme/app#12").Detail);
+    }, Token);
+
+    private static async Task<ShellViewModel> OnTheBoard(ShellViewModel shell)
+    {
+        shell.Palette.Close();
+        _ = shell.OpenBoard();
+        await shell.Board.CatchUp;
+        shell.Palette.Open();
+        return shell;
+    }
+
+    [Theory]
+    [InlineData("https://example.com/acme/issue/eng-12/retry")]
+    [InlineData("https://linear.app.example.com/acme/issue/eng-12/retry")]
+    public Task An_issue_link_of_another_site_opens_nothing(string text) => UiThread.Run(async () =>
+    {
+        var shell = await Shell(BoardSamples.Card("crd_12", "In Review", "Retry", issue: "ENG-12"));
+        shell.Palette.Close();
+
+        shell.Palette.PasteLink(text);
+
+        Assert.Null(shell.Board.SelectedCard);
+    }, Token);
+
+    [Fact]
+    public Task A_pasted_text_over_2048_characters_opens_nothing() => UiThread.Run(async () =>
+    {
+        var shell = await Shell(BoardSamples.Card("crd_12", "In Review", "Retry", BoardSamples.Pr(12)));
+        shell.Palette.Close();
+
+        shell.Palette.PasteLink("https://github.com/acme/app/pull/12/" + new string('a', 2048));
+
+        Assert.Null(shell.Board.SelectedCard);
     }, Token);
 
     [Fact]

@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels.Palette;
 /// <summary>The command palette (<see cref="CommandPaletteViewModel"/>, continued; issue 6088): a link pasted outside it opens its card.</summary>
 internal sealed partial class CommandPaletteViewModel
 {
+    // why: no card's link is longer
+    private const int LongestLink = 2048;
+
     /// <summary>
     /// A lone web address that a card of the board in view holds opens that card; several that none stands out from are listed in the palette.
     /// Any other text does nothing.
@@ -11,7 +14,7 @@ internal sealed partial class CommandPaletteViewModel
     internal void PasteLink(string? text)
     {
         var link = text?.Trim() ?? string.Empty;
-        if (!IsLink(link) || link.Any(char.IsWhiteSpace))
+        if (link.Length > LongestLink || !IsLink(link) || link.Any(char.IsWhiteSpace))
         {
             return;
         }
