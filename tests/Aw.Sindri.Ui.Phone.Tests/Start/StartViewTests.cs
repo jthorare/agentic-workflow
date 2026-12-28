@@ -10,6 +10,7 @@ using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Start;
 
@@ -169,18 +170,8 @@ public sealed class StartViewTests
 
     private static double Right(Control control, Window window) => control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
 
-    // only a run that draws (AW_UI_FRAMES=1) has pixels to save
-    private static void Save(Window window, string name, double width)
-    {
-        if (!string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var folder = Directory.CreateDirectory(System.IO.Path.Combine(AppContext.BaseDirectory, "frames")).FullName;
-        using var frame = window.CaptureRenderedFrame()!;
-        frame.Save(System.IO.Path.Combine(folder, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"phone-largest-{name}-9-start-{width}.png")));
-    }
+    private static void Save(Window window, string name, double width) =>
+        FrameFile.Save(window, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"phone-largest-{name}-9-start-{width}"));
 
     private static Button StartButton(PhoneView view) => view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
 
