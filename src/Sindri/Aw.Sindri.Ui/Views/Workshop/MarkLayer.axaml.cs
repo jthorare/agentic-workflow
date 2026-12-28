@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Views.Workshop;
 
 #pragma warning disable MA0182 // why: WorkshopPage.axaml lays it over the web view, which the analyzer cannot see
 /// <summary>
-/// The layer over the running page while a person marks a fault: it takes the pointer and Esc, asks for the part under a point, and draws the outline or the large picture.
+/// The layer over the running page while a person marks a fault: it takes the pointer, Tab, Enter and Esc, asks for the part under a point, and draws the outline or the large picture.
 /// Put it in the same cell as the page's view, after it. The page needs no change and gets no event.
 /// </summary>
 internal sealed partial class MarkLayer : UserControl
@@ -86,6 +86,16 @@ internal sealed partial class MarkLayer : UserControl
         {
             e.Handled = true;
             marking.Leave();
+        }
+        else if (_marking is { IsMarking: true, HasPart: false, ShowsLarge: false } at && e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None)
+        {
+            e.Handled = true;
+            _ = at.Step(back: e.KeyModifiers == KeyModifiers.Shift, CancellationToken.None);
+        }
+        else if (_marking is { IsMarking: true, HasNear: true } near && e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None })
+        {
+            e.Handled = true;
+            _ = near.Take(CancellationToken.None);
         }
     }
 

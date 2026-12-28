@@ -76,6 +76,6 @@ internal sealed partial class FaultMarkViewModel
     /// <summary>Takes the picture away for good: the form can't show it, and nobody sends what they didn't see.</summary>
     internal void DropPicture() => Picture = null;
 
-    private async Task<PagePicture?> TakePicture(CancellationToken cancellationToken) =>
-        await Within(ct => page() is { } open ? open.Picture(ct) : Task.FromResult<PagePicture?>(null), static () => { }, cancellationToken).ConfigureAwait(true) is { IsBlank: false } picture ? picture : null;
+    private async Task<PagePicture?> TakePicture(PartBox marked, CancellationToken cancellationToken) =>
+        await Within(ct => page() is { } open ? open.Picture(marked, ct) : Task.FromResult<PagePicture?>(null), static () => { }, cancellationToken).ConfigureAwait(true) is { IsBlank: false } picture ? picture : null;
 }
