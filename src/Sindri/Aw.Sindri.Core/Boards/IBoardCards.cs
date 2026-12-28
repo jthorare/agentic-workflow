@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -48,18 +47,6 @@ public interface IBoardCards
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The card. A flag the card already has writes nothing. SND-CARD-404 for an unknown card, SND-CARD-409 for a stale version.</returns>
     public ValueTask<Result<BoardCardWritten>> SetHandsOff(BoardCardFlagging flag, CancellationToken cancellationToken);
-
-    /// <summary>Records that a card's pull request merged through Sindri. It changes nothing on the card; the history gets one line.</summary>
-    /// <param name="merged">The card, the pull request, the head and who allowed it.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>Success, also when this head was already recorded.</returns>
-    public ValueTask<Result<Unit>> RecordMerge(BoardCardMerged merged, CancellationToken cancellationToken);
-
-    /// <summary>Records that a merge was asked for and the forge gave no answer. The history gets one line.</summary>
-    /// <param name="asked">The card, the pull request, the head and who asked.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>Success, also when this head was already recorded.</returns>
-    public ValueTask<Result<Unit>> RecordUnansweredMerge(BoardCardMergeUnanswered asked, CancellationToken cancellationToken);
 
     /// <summary>Moves a card to another column of its board: the same card at the next version. Call it with the card's lock held (<see cref="ICardAutomationGate"/>).</summary>
     /// <param name="move">The card, the column and who moves it.</param>

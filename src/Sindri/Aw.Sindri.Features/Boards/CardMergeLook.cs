@@ -180,9 +180,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return receipt.Error;
         }
 
-        var earlier = seen.Reviews.Any(r => r.CanWrite && !r.Author.IsBot && string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && !string.Equals(r.Commit, target.Head, StringComparison.OrdinalIgnoreCase))
-            || (receipt.Value is { } old && !string.Equals(old.Head, target.Head, StringComparison.OrdinalIgnoreCase));
-        var unfinished = new CardMergeReview(earlier ? "older" : "none", Reviewer: null);
+        var unfinished = new CardMergeReview(EarlierHeadReviewed(seen, receipt.Value) ? "older" : "none", Reviewer: null);
         if (receipt.Value is null)
         {
             return unfinished;
@@ -197,6 +195,11 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
         // why: a receipt whose authors nothing proves may be the author's own, so it is no finished review
         return ReviewReadiness.Reviewed(receipt, target, PullDiff.Digest(files.Value)) ? new CardMergeReview("reviewed", Reviewer: null) : unfinished;
     }
+
+    // an approval or a recorded review of a head before this one
+    private static bool EarlierHeadReviewed(ObservedPull seen, ReviewReceipt? receipt) =>
+        (receipt is not null && !string.Equals(receipt.Head, seen.Target.Head, StringComparison.OrdinalIgnoreCase))
+        || seen.Reviews.Any(r => r.CanWrite && !r.Author.IsBot && string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && !string.Equals(r.Commit, seen.Target.Head, StringComparison.OrdinalIgnoreCase));
 
     // why: a repository without branch protection reports no decision, so each reviewer's latest one is read too; a comment takes nothing back
     private static Error? ChangesAsked(ObservedPull seen)
@@ -221,7 +224,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
 
     // why: anybody may approve on a public repository
     private static string? Approver(IReadOnlyList<ObservedPullReview> reviews, string head) =>
-        Latest(reviews.Where(static r => r.CanWrite && !r.Author.IsBot).ToList())
+        Latest([.. reviews.Where(static r => r.CanWrite && !r.Author.IsBot)])
             .FirstOrDefault(r => string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && string.Equals(r.Commit, head, StringComparison.OrdinalIgnoreCase))?.Author.Login;
 
     // why: a thread that was not read may be open, and a rate limit ends the reading before the threads with no gap of their own

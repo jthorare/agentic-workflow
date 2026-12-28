@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Merges a card's pull request at the head the owner saw (issue 6029). Only the owner's own call merges; an agent's never does.</summary>
-internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock, CardMergeLook look)
+internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMergeCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock, CardMergeLook look)
     : IService<MergeCardRequest, MergeCardResponse>
 {
     private const int MaxReason = 200;
@@ -64,19 +64,22 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return Moved();
         }
 
+        var unreviewed = await Unreviewed(request, detail, pull, cancellationToken).ConfigureAwait(false);
+        return unreviewed.IsError ? unreviewed.Error : await MergeAndRecord(new Press(card, pull, done, unreviewed.Value)).ConfigureAwait(false);
+    }
+
+    // whether this merge is one without a finished review; why: that is the owner's own choice, so the press says they saw that there is none
+    private async ValueTask<Result<bool>> Unreviewed(MergeCardRequest request, BoardCardDetail detail, CardMergeTarget pull, CancellationToken cancellationToken)
+    {
         var clear = await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
         if (clear.IsError)
         {
             return clear.Error;
         }
 
-        // why: merging without a review is the owner's own choice, so the press says they saw that there is none
-        if (clear.Value.Unfinished && !request.Unreviewed)
-        {
-            return SindriErrors.MergeReviewHeld.With("The review is not done; nothing was merged (fix: look again, then press Merge)");
-        }
-
-        return await MergeAndRecord(new Press(card, pull, done, clear.Value.Unfinished)).ConfigureAwait(false);
+        return clear.Value.Unfinished && !request.Unreviewed
+            ? SindriErrors.MergeReviewHeld.With("The review is not done; nothing was merged (fix: look again, then press Merge)")
+            : clear.Value.Unfinished;
     }
 
     // why: no cancellation from here: a caller that hangs up must not turn a merge into an unknown one

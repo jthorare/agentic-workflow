@@ -33857,7 +33857,6 @@ static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Gener
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
 const Aw.Sindri.Core.Events.EventTypes.BoardCardMerged = "board.card.merged" -> string!
-Aw.Sindri.Core.Boards.IBoardCards.RecordMerge(Aw.Sindri.Core.Events.BoardCardMerged! merged, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Events.BoardCardMerged
 Aw.Sindri.Core.Events.BoardCardMerged.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardMerged!
 Aw.Sindri.Core.Events.BoardCardMerged.BoardCardMerged(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Boards.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
@@ -33907,7 +33906,6 @@ override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator !=(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator ==(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.BoardCardMergeUnanswered = "board.card.merge.unanswered" -> string!
-Aw.Sindri.Core.Boards.IBoardCards.RecordUnansweredMerge(Aw.Sindri.Core.Events.BoardCardMergeUnanswered! asked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Mate.IMateStartReport
 Aw.Sindri.Core.Mate.IMateStartReport.Started() -> bool
 Aw.Sindri.Core.Mate.MateSend.Starting = 6 -> Aw.Sindri.Core.Mate.MateSend
