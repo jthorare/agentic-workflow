@@ -40,19 +40,19 @@ internal sealed partial class PhoneScreens
     /// <summary>Whether the person already looks at what a notification is about, so that it needs no banner.</summary>
     /// <param name="install">The install id the notification carries.</param>
     /// <returns>True when that computer's Needs You is on the screen and its link is up: a page that can't load it covers nothing.</returns>
-    internal async Task<bool> Shows(InstallId install)
-    {
-        return Screen is HomeViewModel { ShowsNeedsYou: true, IsLive: true } home && await PairedWith(home.Computer.Id).ConfigureAwait(true) == install;
-    }
+    internal async Task<bool> Shows(InstallId install) =>
+        Screen is HomeViewModel { ShowsNeedsYou: true, IsLive: true } home && await PairedWith(home.Computer.Id).ConfigureAwait(true) == install;
 
     private async Task Reach(SavedComputer saved, int tap)
     {
         var computer = saved.Computer;
-        if (_session.Current?.Id == computer.Id && _session.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed))
+
+        // A dial after a return or an unlock reads the keychain before the state says so: another one would be refused as busy, and it is followed instead.
+        var pending = _session.IsDialPending(computer.Id);
+        if (_session.Current?.Id == computer.Id && (pending || _session.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed)))
         {
             // The link is up or on its way: nothing new is dialled.
-            (_toNeedsYou, _opened) = (computer.Id, null);
-            Follow();
+            FollowDial(computer);
         }
         else if (_link.Tabs is { HoldsText: true } other && other.Computer.Id != computer.Id)
         {
@@ -62,15 +62,32 @@ internal sealed partial class PhoneScreens
         {
             Say(PhoneLabels.TapNoKey(computer));
         }
+        else if (pending)
+        {
+            _session.Pick(computer);
+            _link.Restart();
+            FollowDial(computer);
+        }
         else
         {
-            _toNeedsYou = computer.Id;
-            await Start(computer, _session.Connect).ConfigureAwait(true);
-            if (tap == _taps && IsOutOfReach(computer))
-            {
-                await Stop().ConfigureAwait(true);
-                Say(PhoneLabels.TapNotReached(computer));
-            }
+            await Dial(computer, tap).ConfigureAwait(true);
+        }
+    }
+
+    private void FollowDial(Computer computer)
+    {
+        (_toNeedsYou, _opened) = (computer.Id, null);
+        Follow();
+    }
+
+    private async Task Dial(Computer computer, int tap)
+    {
+        _toNeedsYou = computer.Id;
+        await Start(computer, _session.Connect).ConfigureAwait(true);
+        if (tap == _taps && IsOutOfReach(computer))
+        {
+            await Stop().ConfigureAwait(true);
+            Say(PhoneLabels.TapNotReached(computer));
         }
     }
 
