@@ -46,6 +46,7 @@ public sealed class RemoteScopeTests
     [InlineData("AddTodo")]
     [InlineData("StartSession")]
     [InlineData("PushSandbox")]
+    [InlineData("MergeCard")]
     public void A_paired_device_is_refused_remote_admin_the_profile_and_the_process(string action)
     {
         if (_catalog.Rows.All(r => r.Action.Value != action))

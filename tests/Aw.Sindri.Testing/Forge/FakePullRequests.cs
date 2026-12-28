@@ -305,12 +305,16 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets an error that <see cref="Get"/> answers from the moment <see cref="Merge"/> is called.</summary>
     public Error? GetFailureAfterMerge { get; set; }
 
+    /// <summary>Gets or sets what runs during <see cref="Merge"/> after the call is recorded.</summary>
+    public Action? OnMerge { get; set; }
+
     /// <inheritdoc />
     public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Merge");
         Merges.Add(request);
+        OnMerge?.Invoke();
         GetFailure = GetFailureAfterMerge ?? GetFailure;
         if (MergeFailure is { } failure)
         {

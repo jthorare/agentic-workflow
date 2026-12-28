@@ -156,7 +156,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return SindriErrors.MergeHeadMoved.With("The pull request changed while Sindri read it; nothing was merged (fix: look again, then press Merge)");
         }
 
-        if ((OpenThreads(seen.Value) ?? ChangesAsked(seen.Value) ?? NotAPass(seen.Value.Checks)) is { } stopped)
+        if ((OpenThreads(seen.Value) ?? ChangesAsked(seen.Value) ?? UnreadChecks(seen.Value) ?? NotAPass(seen.Value.Checks)) is { } stopped)
         {
             return stopped;
         }
@@ -200,6 +200,12 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
     private static bool EarlierHeadReviewed(ObservedPull seen, ReviewReceipt? receipt) =>
         (receipt is not null && !string.Equals(receipt.Head, seen.Target.Head, StringComparison.OrdinalIgnoreCase))
         || seen.Reviews.Any(r => r.CanWrite && !r.Author.IsBot && string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && !string.Equals(r.Commit, seen.Target.Head, StringComparison.OrdinalIgnoreCase));
+
+    // why: a run or status that was not read may be a failed one
+    private static Error? UnreadChecks(ObservedPull seen) =>
+        seen.Gaps.Any(static g => string.Equals(g.Source, "check-runs", StringComparison.Ordinal) || string.Equals(g.Source, "statuses", StringComparison.Ordinal))
+            ? SindriErrors.MergeNotReady.With("Sindri could not read every check; nothing was merged (fix: try again, or merge it on GitHub)")
+            : null;
 
     // why: a repository without branch protection reports no decision, so each reviewer's latest one is read too; a comment takes nothing back
     private static Error? ChangesAsked(ObservedPull seen)
