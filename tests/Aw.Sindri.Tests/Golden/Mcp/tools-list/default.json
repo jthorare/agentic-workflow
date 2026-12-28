@@ -1526,7 +1526,7 @@
   },
   {
     "name": "board_set_icon",
-    "description": "Set or clear a Sindri board's icon (an emoji or short symbol, up to 16 characters; omit or pass empty string to clear).",
+    "description": "Set or clear a Sindri board's icon (an emoji or short symbol, up to 4 characters or emoji; omit or pass empty string to clear).",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1537,7 +1537,7 @@
         },
         "icon": {
           "type": "string",
-          "description": "Emoji or short symbol up to 16 characters; omit or pass empty string to clear"
+          "description": "Emoji or short symbol up to 4 characters or emoji; omit or pass empty string to clear"
         }
       },
       "required": [
@@ -1568,7 +1568,8 @@
         }
       },
       "required": [
-        "board"
+        "board",
+        "name"
       ]
     },
     "annotations": {

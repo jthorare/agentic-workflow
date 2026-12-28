@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -63,18 +64,44 @@ public sealed class BoardRenameTests
         Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Triage")]
+    [InlineData("TRIAGE")]
+    public async Task No_other_board_takes_the_name_Triage(string name)
+    {
+        var h = await BoardCardsHarness.Start();
+
+        var renamed = await Rename(h, BoardCardsHarness.Work, name);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
+        Assert.Equal("Work", (await Read(h, BoardCardsHarness.Work)).Name);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_triage_board_keeps_its_name_because_triage_finds_it_by_it()
     {
         var h = await BoardCardsHarness.Start();
-        Assert.True((await Rename(h, BoardCardsHarness.Work, "Triage")).IsSuccess);
+        var triage = BoardId.From("brd-triage");
+        await h.Record(EventTypes.BoardCreated, new BoardCreated(triage, "Triage", DefaultBoard.Columns, Repo: null), "board.created:" + triage.Value);
 
-        var renamed = await Rename(h, BoardCardsHarness.Work, "Inbox");
-        var cased = await Rename(h, BoardCardsHarness.Work, "TRIAGE");
+        var renamed = await Rename(h, triage, "Inbox");
+        var cased = await Rename(h, triage, "TRIAGE");
 
         Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
-        Assert.Contains("Triage", renamed.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("stays Triage", renamed.Error.Message, StringComparison.Ordinal);
         Assert.Equal("TRIAGE", cased.Value.Board.Name);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_assigned_to_me_board_is_told_why_it_cannot_be_Triage()
+    {
+        var h = await BoardCardsHarness.Start();
+        await h.Record(EventTypes.BoardAssigneeSet, new BoardAssigneeSet(BoardCardsHarness.Work, new BoardAssignee("acme", "viewer-1", "ACM")), "board.assignee.set:" + BoardCardsHarness.Work.Value);
+
+        var renamed = await Rename(h, BoardCardsHarness.Work, "Triage");
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
+        Assert.Contains("Assigned to me", renamed.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]

@@ -65,6 +65,7 @@ public sealed class CliBoardLayoutVerbTests : IDisposable
         var code = await Run(api, args);
 
         Assert.Equal(2, code);
+        Assert.Contains("usage: sindri board layout <board>", _error.ToString(), StringComparison.Ordinal);
         Assert.Empty(api.Calls);
     }
 

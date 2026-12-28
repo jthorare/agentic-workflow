@@ -1,15 +1,12 @@
 using System.Net;
 using System.Text.Json;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -90,6 +87,27 @@ public sealed class BoardIconTests
 
         var mcpTooLong = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"12345678901234567"}""", ct);
         Assert.Equal(true, mcpTooLong.IsError);
+    }
+
+    [Theory(Timeout = 60_000), Trait("Lane", "integration")]
+    [InlineData("\U0001F468\U0001F3FD\u200D\U0001F469\U0001F3FD\u200D\U0001F467\U0001F3FD\u200D\U0001F466\U0001F3FD", false)]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", false)]
+    [InlineData("ABCDE", true)]
+    [InlineData("A\u202E", true)]
+    [InlineData("\u200B", true)]
+    [InlineData("A\U000E0067", true)]
+    public async Task An_icon_is_short_and_holds_nothing_hidden(string icon, bool refused)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        await BuiltViews.Wait(host.App.Services, ct);
+        await using var mcp = await McpSession.Open(host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Icon rules"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var answer = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"{{JsonEncodedText.Encode(icon)}}"}""", ct);
+
+        Assert.Equal(refused, answer.IsError == true);
     }
 
     private static async Task<string> PostOk(GoldenHost host, string route, string body, CancellationToken ct)
