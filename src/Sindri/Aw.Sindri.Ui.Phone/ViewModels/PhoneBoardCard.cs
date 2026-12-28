@@ -119,7 +119,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         {
             // why: a look under way asked for the old launch
             _ = NewLook();
-            ForgetNamed();
+            ShowSession(session: null);
         }
 
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
