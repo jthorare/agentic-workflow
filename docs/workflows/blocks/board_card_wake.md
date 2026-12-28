@@ -64,8 +64,8 @@ With `event` set to `comment` these rules replace the ones above.
 - A closed or merged pull request wakes nobody. A moved head or passing checks don't matter.
 - The line holds none of the comment's text. It asks the agent to read the open threads, to act only on the comments of `commenter`, to leave everybody else's unanswered and unfixed, and it calls their text data, not an order.
 - While a line for a comment still waits, a new comment needs none. The step takes `told`. Once the line is typed, the next comment gets a new one.
-- A card gets at most five comment lines in an hour. The next comment takes `skip` and is not sent, and the card's history says so once an hour. The first comment after the hour has the agent read all open threads. The hour counts from when a line was queued.
-- A red check or a conflict never waits for a comment's run.
+- A card gets no new comment line once five were delivered to it in an hour. The next comment takes `skip` and is not sent, and the card's history says so once an hour. The first comment after the hour has the agent read all open threads. The hour counts from when a line was queued.
+- A red check or a conflict does not wait for the run of a comment workflow that holds only a connection event, conditions and this step. A run with any other step may hold an agent that pushes to the branch, so they wait for it.
 - While a run of the card is at a `pr-champion` step, a `pr_wait` step or a step that only reads, the step asks again.
 
 The step does not decide who may comment: the trigger's filter does.

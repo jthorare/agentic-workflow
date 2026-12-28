@@ -22,6 +22,8 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     private const string ChampionSkill = "pr-champion";
     private const string CommentEventKind = "github.pr.comment";
     private const int Looked = 100;   // the workflow's newest runs that are searched for the same commit
+    // why: the node types that surely start no agent. A type that is not listed counts as one that can
+    private static readonly string[] _startNoAgent = ["connection_event", "condition", BoardCardWakeBlock.TypeName];
 
     /// <summary>Reads the runs.</summary>
     /// <param name="ask">The pull request and the run that asks.</param>
@@ -51,7 +53,13 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         }
 
         var others = Others(open.Value, ask);
-        var working = await SamePull(ask, (self.Value, aside), others.FindAll(r => Concerns(r, ask)), cancellationToken).ConfigureAwait(false);
+        var concerned = await Concerned(ask, others.FindAll(r => IsAbout(r, ask)), cancellationToken).ConfigureAwait(false);
+        if (concerned.IsError)
+        {
+            return concerned.Error;
+        }
+
+        var working = await SamePull(ask, (self.Value, aside), concerned.Value, cancellationToken).ConfigureAwait(false);
         if (working.IsError || working.Value is not null)
         {
             return working.IsError ? working.Error : (working.Value, false);
@@ -244,8 +252,49 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     private static List<WorkflowRun> Others(IReadOnlyList<WorkflowRun> open, BoardWakeAsk ask) =>
         [.. open.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal))];
 
-    // why: a comment's run starts no agent, so a red check or a conflict never waits for one: they stop the card and a comment does not
-    private static bool Concerns(WorkflowRun run, BoardWakeAsk ask) =>
-        IsAbout(run, ask)
-        && (ask.Comment || !(JsonObjects.TryParse(run.Trigger) is { } trigger && string.Equals(JsonObjects.Text(trigger, "event"), CommentEventKind, StringComparison.Ordinal)));
+    // The runs about the pull request that the ask waits for or gives way to.
+    // why: a red check and a conflict stop the card, so they do not wait for a comment's run that can only wake. One with any other step may hold an agent that pushes to the branch, and two agents must not
+    private async ValueTask<Result<List<WorkflowRun>>> Concerned(BoardWakeAsk ask, List<WorkflowRun> about, CancellationToken cancellationToken)
+    {
+        if (ask.Comment)
+        {
+            return about;
+        }
+
+        var concerned = new List<WorkflowRun>(about.Count);
+        foreach (var run in about)
+        {
+            var only = await OnlyWakes(run, cancellationToken).ConfigureAwait(false);
+            if (only.IsError)
+            {
+                return only.Error;
+            }
+
+            if (!only.Value)
+            {
+                concerned.Add(run);
+            }
+        }
+
+        return concerned;
+    }
+
+    // true for a comment's run whose revision has the wake node and no node that can start an agent
+    private async ValueTask<Result<bool>> OnlyWakes(WorkflowRun run, CancellationToken cancellationToken)
+    {
+        if (!(JsonObjects.TryParse(run.Trigger) is { } trigger && string.Equals(JsonObjects.Text(trigger, "event"), CommentEventKind, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        var revision = await workflows.GetRevision(run.WorkflowId, run.Revision, cancellationToken).ConfigureAwait(false);
+        if (revision.IsError)
+        {
+            return revision.Error;
+        }
+
+        var nodes = revision.Value.Spec.Nodes;
+        return nodes.Any(static n => string.Equals(n.Type, BoardCardWakeBlock.TypeName, StringComparison.Ordinal))
+            && nodes.All(static n => _startNoAgent.Contains(n.Type, StringComparer.Ordinal));
+    }
 }
