@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -108,6 +110,80 @@ public sealed partial class MateChatOlderViewTests
         Assert.True(AtEnd(Scroll(window)));
         window.Close();
     });
+
+    // why: RunJobs would also run a posted job, so only the layout runs here, as before a frame. When it cancels, a row under the rows gives up what they take.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task The_first_frame_after_a_jump_shows_true_heights_at_the_same_row(bool fromOpen, bool cancels) => OnUi(() =>
+    {
+        var truth = Heights(!fromOpen, 150);
+        var (window, _) = Built(fromOpen, 150);
+        ScrollTo(window, Scroll(window).Extent.Height / 2);
+        Fold(window, !fromOpen);
+        if (cancels)
+        {
+            KeepExtent(window);
+        }
+
+        var (talk, target) = (Talk(window), Scroll(window).Extent.Height / 6);
+        Scroll(window).Offset = new Vector(0, target);
+        var edge = target - talk.Bounds.Y;
+        var row = talk.GetRealizedContainers().First(c => c.Bounds.Bottom > edge);
+        var (line, share) = (row.DataContext, (edge - row.Bounds.Y) / row.Bounds.Height);
+        window.UpdateLayout();
+
+        AssertTrue(window, truth);
+        var (after, shareAfter) = Edge(window);
+        Assert.Same(line, after);
+        Assert.InRange(shareAfter, share - 0.02, share + 0.02);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_first_frame_after_a_tap_on_new_messages_shows_true_heights(bool fromOpen) => OnUi(() =>
+    {
+        var truth = Heights(!fromOpen, 150);
+        var (window, chat) = Built(fromOpen, 150);
+        ScrollTo(window, Scroll(window).Extent.Height / 6);
+        Fold(window, !fromOpen);
+        chat.Lines.Add(new MateBubble(new Aw.Sindri.Ui.Api.Boards.MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        Dispatcher.UIThread.RunJobs();
+
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Content is "New messages");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+
+        Assert.True(AtEnd(Scroll(window)));
+        AssertTrue(window, truth);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_room_of_no_width_after_a_measure_is_measured() => OnUi(() =>
+    {
+        var rows = new ChatRows { Children = { new Border { Height = 10 }, new Border { Height = 10 } } };
+        rows.Measure(new Size(300, double.PositiveInfinity));
+
+        rows.Measure(new Size(0, double.PositiveInfinity));
+
+        Assert.Equal(20, rows.DesiredSize.Height);
+    });
+
+    // Keeps the page as high as it is while the rows change their heights: what they gain, the room under them loses.
+    private static void KeepExtent(Window window)
+    {
+        const double Spare = 5000;
+        var talk = Talk(window);
+        talk.Margin = new Thickness(0, 0, 0, Spare);
+        Dispatcher.UIThread.RunJobs();
+        var height = talk.Bounds.Height;
+        talk.SizeChanged += (_, _) => talk.Margin = new Thickness(0, 0, 0, Spare - (talk.Bounds.Height - height));
+    }
 
     // A view with every row built.
     private static (Window Window, MateChat Chat) Built(bool open, int count)
