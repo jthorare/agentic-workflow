@@ -14,47 +14,62 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "integration")]
 public sealed class ReturnOnOneLineTests
 {
-    // The Duo closed, and open.
-    [Theory]
-    [InlineData(381, 678)]
-    [InlineData(866, 669)]
-    public Task Return_lets_a_one_line_box_go_keeps_its_text_and_a_tap_takes_it_again(double width, double height) => OnUi(() =>
+    // Every screen, on the Duo closed and open. why: one case per screen, because a case holds the one UI thread of this program until it ends, and every
+    // other test waits behind it (#7030)
+    public static TheoryData<string, int, int> Screens()
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var wrong = new List<string>();
+        var screens = new TheoryData<string, int, int>();
         foreach (var fixture in PhoneFixtures.Names)
         {
-            var (window, boxes) = Open(fixture, width, height);
-            foreach (var box in boxes.Where(static b => !b.AcceptsReturn && !IsTerminal(b)))
-            {
-                var name = AutomationProperties.GetName(box) ?? string.Empty;
-                _ = seen.Add(name);
-                Focus(box);
-                window.KeyTextInput("7");
-                var typed = box.Text;
-
-                Press(window, RawInputModifiers.None);
-                var (let, kept) = (!box.IsFocused, box.Text);
-                Tap(window, box);
-
-                if (!let || !box.IsFocused || !string.Equals(typed, kept, StringComparison.Ordinal))
-                {
-                    wrong.Add($"{fixture} / {name}: let go {let}, tapped {box.IsFocused}, text '{typed}' then '{kept}'");
-                }
-            }
-
-            window.Close();
+            screens.Add(fixture, 381, 678);
+            screens.Add(fixture, 866, 669);
         }
 
-        Assert.Empty(wrong);
+        return screens;
+    }
 
-        // why: the loop is only worth something while the sample screens still show these boxes
-        Assert.Superset(new HashSet<string>(["Name", "Host", "User", "Port", "The computer's password", "Reply to the agent"], StringComparer.Ordinal), seen);
-        // why: open, only the chosen card stands beside the list, and it takes no typed answer
-        if (width < 700)
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public Task Return_lets_a_one_line_box_go_keeps_its_text_and_a_tap_takes_it_again(string fixture, int width, int height) => OnUi(() =>
+    {
+        var wrong = new List<string>();
+        var (window, boxes) = Open(fixture, width, height);
+        foreach (var box in boxes.Where(static b => !b.AcceptsReturn && !IsTerminal(b)))
         {
-            Assert.Contains(seen, static name => name.StartsWith("Your answer", StringComparison.Ordinal));
+            Focus(box);
+            window.KeyTextInput("7");
+            var typed = box.Text;
+
+            Press(window, RawInputModifiers.None);
+            var (let, kept) = (!box.IsFocused, box.Text);
+            Tap(window, box);
+
+            if (!let || !box.IsFocused || !string.Equals(typed, kept, StringComparison.Ordinal))
+            {
+                wrong.Add($"{AutomationProperties.GetName(box)}: let go {let}, tapped {box.IsFocused}, text '{typed}' then '{kept}'");
+            }
         }
+
+        window.Close();
+        Assert.Empty(wrong);
+    });
+
+    // why: the screens' cases are only worth something while the sample screens still show these boxes. A card's answer box is there on the closed phone
+    // only: open, the chosen card stands beside the list, and it takes no typed answer
+    [Theory]
+    [InlineData("2-add-computer", "Name")]
+    [InlineData("2-add-computer", "Host")]
+    [InlineData("2-add-computer", "User")]
+    [InlineData("2-add-computer", "Port")]
+    [InlineData("2-add-computer", "The computer's password")]
+    [InlineData("6c-card", "Reply to the agent")]
+    [InlineData("7b-needs-you-choices", "Your answer")]
+    public Task The_sample_screens_still_show_the_box(string fixture, string name) => OnUi(() =>
+    {
+        var (window, boxes) = Open(fixture);
+
+        Assert.Contains(boxes, b => !b.AcceptsReturn && (AutomationProperties.GetName(b) ?? string.Empty).StartsWith(name, StringComparison.Ordinal));
+        window.Close();
     });
 
     // The Mate's box sends and stays, and the terminal's box takes Return for the terminal.
