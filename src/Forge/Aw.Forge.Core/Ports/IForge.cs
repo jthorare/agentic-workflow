@@ -66,6 +66,14 @@ public interface IForge
     /// <returns>Whether this call posted it.</returns>
     public ValueTask<Result<Delivery>> Reply(ReplyRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Resolves or unresolves a review thread. Asking for what the thread already is succeeds.</summary>
+    /// <param name="pull">The pull request.</param>
+    /// <param name="thread">The thread's key, as <see cref="ListThreads"/> gives it.</param>
+    /// <param name="resolved">True to resolve, false to open it again.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Success or the error.</returns>
+    public ValueTask<Result<Unit>> SetThreadResolved(ForgeRef pull, string thread, bool resolved, CancellationToken cancellationToken);
+
     /// <summary>Adds one reaction, once per marker.</summary>
     /// <param name="request">The reaction.</param>
     /// <param name="cancellationToken">Cancellation.</param>

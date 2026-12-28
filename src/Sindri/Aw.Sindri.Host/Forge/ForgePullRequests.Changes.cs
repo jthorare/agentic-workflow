@@ -84,4 +84,16 @@ internal sealed partial class ForgePullRequests
 
         return Results.Success<IReadOnlyList<PullDigest>>(digests);
     }
+
+    public async ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken)
+    {
+        var pull = forge.Parse(link);
+        if (pull.IsError)
+        {
+            return PullErrors.From(pull.Error);
+        }
+
+        var set = await forge.SetThreadResolved(pull.Value, thread, resolved, cancellationToken).ConfigureAwait(false);
+        return set.IsError ? PullErrors.From(set.Error) : set.Value;
+    }
 }

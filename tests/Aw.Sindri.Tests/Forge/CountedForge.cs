@@ -60,6 +60,8 @@ internal sealed class CountedForge(IForge inner) : IForge
 
     public ValueTask<Result<MergeOutcome>> Merge(MergeRequest request, CancellationToken cancellationToken) => inner.Merge(request, cancellationToken);
 
+    public ValueTask<Result<Unit>> SetThreadResolved(ForgeRef pull, string thread, bool resolved, CancellationToken cancellationToken) => inner.SetThreadResolved(pull, thread, resolved, cancellationToken);
+
     public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) => inner.RerunChecks(pull, sha, cancellationToken);
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => inner.Self(cancellationToken);
