@@ -165,6 +165,9 @@ internal static partial class Labels
     /// <summary>The button that adds a card and starts its agent.</summary>
     internal const string BoardAddAndStart = "Add and start";
 
+    /// <summary>The tooltip of "Add and start": which agent it starts, and how to get another one.</summary>
+    internal const string BoardAddAndStartTip = "Starts Claude Code. For another agent, add the card, open it, pick the agent, then press Start.";
+
     /// <summary>Why a long message adds no card.</summary>
     internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
 

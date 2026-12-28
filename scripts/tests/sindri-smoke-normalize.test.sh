@@ -33,6 +33,8 @@ check "a full hash is HASH before its 6-digit form" "hash $(printf 'a%.0s' $(seq
 check "the repo root is ROOT" "## sindri profile validate /tmp/smoke-root/profile/profile.yaml" "## sindri profile validate ROOT/profile/profile.yaml"
 check "status's views line keeps its words and drops the numbers" "  views     cursor 7 of 9 (rebuilding: cursor 3 of 9)" "  views     cursor N of M (rebuilding: cursor N of M)"
 check "doctor's views line keeps 'head'" "ok    views             cursor 12 of head 12" "ok    views             cursor N of head M"
+check "the time at the end of a doctor line is dropped, in ms and in s" "$(printf 'ok    lease             free (never held) [3 ms]\nwarn  ledger            no ledger yet (fix: sindri) [12.3 s]')" "$(printf 'ok    lease             free (never held)\nwarn  ledger            no ledger yet (fix: sindri)')"
+check "a line that is not doctor's keeps its brackets" "code-node: [3 ms]" "code-node: [3 ms]"
 check "a rebuild's sequence is SEQ" "views rebuild requested (sequence 31)" "views rebuild requested (sequence SEQ)"
 check "an item id is ITM-ID, its time and sequence fixed words" "ITM-0000000000000000000000000000000e  Smoke item  new  since 2026-10-15T09:00:01Z" "ITM-ID  Smoke item  new  since TIME"
 check "an item add's sequence is SEQ" "ITM-00000000000000000000000000000014 created (sequence 12)" "ITM-ID created (sequence SEQ)"
