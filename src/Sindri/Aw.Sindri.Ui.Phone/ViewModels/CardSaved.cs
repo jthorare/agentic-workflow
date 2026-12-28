@@ -19,7 +19,7 @@ internal static class CardSaved
     internal static List<PhoneChip> Of(BoardCardRowView card, DateOnly today, bool done)
     {
         List<PhoneChip> chips = [];
-        if (BoardText.Clean(card.Priority) is { Length: > 0 } priority && !string.Equals(priority, "None", StringComparison.OrdinalIgnoreCase))
+        if (BoardText.Clean(card.Priority) is { Length: > 0 } priority && !IsNone(priority))
         {
             chips.Add(PriorityOf(priority, done));
         }
@@ -43,6 +43,9 @@ internal static class CardSaved
         return string.Join(", ", new[] { count, parent }.OfType<string>()) is { Length: > 0 } said ? said : null;
     }
 
+    private static bool IsNone(string priority) =>
+        string.Equals(priority, "None", StringComparison.OrdinalIgnoreCase) || string.Equals(priority, "No priority", StringComparison.OrdinalIgnoreCase);
+
     private static PhoneChip PriorityOf(string priority, bool done)
     {
         var tone = priority.ToUpperInvariant() switch
@@ -52,7 +55,8 @@ internal static class CardSaved
             "HIGH" => PhoneTone.Warning,
             _ => PhoneTone.Neutral,
         };
-        return new(Short(priority.ToLowerInvariant() + " priority"), tone);
+        var words = priority.ToLowerInvariant();
+        return new(Short(words.Contains("priority", StringComparison.Ordinal) ? words : words + " priority"), tone);
     }
 
     // The words say it is overdue, so the colour is not the only sign. A date is what the computer saved: a day, or free words.
@@ -61,8 +65,9 @@ internal static class CardSaved
         var says = due.Contains("overdue", StringComparison.OrdinalIgnoreCase);
         var past = DateOnly.TryParseExact(due, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day < today;
         var late = !done && (says || past || due.Contains("yesterday", StringComparison.OrdinalIgnoreCase));
-        var words = says ? due : late ? "Overdue: " + due : "Due " + due;
-        return new(Short(words), late ? PhoneTone.Error : PhoneTone.Neutral);
+        var saysDue = string.Equals(due.Split(' ', ':')[0], "due", StringComparison.OrdinalIgnoreCase);
+        var words = says || (!late && saysDue) ? due : late ? "Overdue: " + due : "Due " + due;
+        return new(Short(words), late ? PhoneTone.Error : PhoneTone.Neutral) { InRow = says || late };
     }
 
     private static IEnumerable<PhoneChip> LabelsOf(string? saved)
@@ -70,12 +75,12 @@ internal static class CardSaved
         var all = (saved ?? string.Empty).Split(',').Select(BoardText.Clean).Where(static l => l.Length > 0).ToList();
         foreach (var label in all.Take(Labels))
         {
-            yield return new(Short(label), PhoneTone.Neutral);
+            yield return new(Short(label), PhoneTone.Neutral) { InRow = false };
         }
 
         if (all.Count > Labels)
         {
-            yield return new(string.Create(CultureInfo.InvariantCulture, $"+{all.Count - Labels} more"), PhoneTone.Neutral);
+            yield return new(string.Create(CultureInfo.InvariantCulture, $"+{all.Count - Labels} more"), PhoneTone.Neutral) { InRow = false };
         }
     }
 

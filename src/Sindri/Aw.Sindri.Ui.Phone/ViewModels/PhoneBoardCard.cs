@@ -43,7 +43,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets the issue, the pull request, its checks and a run.</summary>
     public IReadOnlyList<PhoneChip> Chips => Facts.Chips;
 
-    string IListed.Summary => string.Join(" · ", Chips.Select(static c => c.Text));
+    string IListed.Summary => string.Join(" · ", Chips.Where(static c => c.InRow).Select(static c => c.Text));
 
     /// <summary>Gets where its run stands, or null.</summary>
     public string? Line => Facts.Line;
