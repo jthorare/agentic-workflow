@@ -21,8 +21,9 @@ public sealed partial class StopRollTests
     public Task A_stopping_touch_leaves_the_keyboard_down_and_the_next_tap_raises_it(double width, double height) => OnUiAsync(async () =>
     {
         var terminals = new FakeTerminals();
+        var link = terminals.Add();
         using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
-        var (window, touched) = await Shown(terminal, terminals, width, height);
+        var (window, touched) = await Shown(terminal, link, width, height);
         using var coast = new Coast(touched, step: 8);
         var spot = new Point(100, 200);
 
@@ -40,8 +41,9 @@ public sealed partial class StopRollTests
     public Task A_stopping_finger_that_drags_on_reads_further_back() => OnUiAsync(async () =>
     {
         var terminals = new FakeTerminals();
+        var link = terminals.Add();
         using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
-        var (window, touched) = await Shown(terminal, terminals, 381, 678);
+        var (window, touched) = await Shown(terminal, link, 381, 678);
         using var coast = new Coast(touched, step: 8);
         var asked = terminals.Sent.Count;
 
@@ -60,9 +62,8 @@ public sealed partial class StopRollTests
     }
 
     // a terminal with a picture of its newest lines and a hundred older ones, and the panel that takes its finger
-    private static async Task<(Window Window, Panel Touched)> Shown(PhoneTerminal terminal, FakeTerminals terminals, double width, double height)
+    private static async Task<(Window Window, Panel Touched)> Shown(PhoneTerminal terminal, FakeTerminals.FakeLink link, double width, double height)
     {
-        var link = terminals.Add();
         var window = new Window { Width = width, Height = height, Content = terminal.View };
         window.Show();
         Dispatcher.UIThread.RunJobs();

@@ -42,7 +42,6 @@ internal static class CoastGuard
         _ = InputElement.ScrollGestureInertiaStartingEvent.AddClassHandler<Interactive>(Lifted);
         _ = InputElement.ScrollGestureEndedEvent.AddClassHandler<Interactive>(Ended);
 
-
         // why: the stopping touch is the list's own, so its tap and long press are raised there; nothing above the list hears them either
         _ = InputElement.TappedEvent.AddClassHandler<ScrollContentPresenter>(static (at, e) => e.Handled |= e.Pointer == _stopper);
         _ = InputElement.HoldingEvent.AddClassHandler<ScrollContentPresenter>(static (_, e) => e.Handled |= ReferenceEquals(e.Source, _held));
@@ -72,7 +71,16 @@ internal static class CoastGuard
         // why: a press right after the stopping one, in its place, is the second of a double tap to Avalonia, which then times no long press
         // and raises no tap. So it is made again as a first press, once this one is over.
         var first = new PointerPressedEventArgs(e.Source, e.Pointer, root, e.GetPosition(root), e.Timestamp, e.Properties, e.KeyModifiers);
-        Dispatcher.UIThread.Post(() => ((Interactive)on).RaiseEvent(first), DispatcherPriority.Send);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                // a press made for a finger that has lifted, or for a control that is gone, would never be let go
+                if (e.Pointer.Captured is not null && TopLevel.GetTopLevel(on) is not null)
+                {
+                    ((Interactive)on).RaiseEvent(first);
+                }
+            },
+            DispatcherPriority.Send);
         return true;
     }
 
