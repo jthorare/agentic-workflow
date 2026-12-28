@@ -40,7 +40,7 @@ internal static class PhoneFixtures
         ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
         ["6c-boards-icons"] = () => Home(LinkState.Connected(7415), sample: new Sample(Icons: true)),
         ["6d-boards-family"] = () => Home(LinkState.Connected(7415), sample: new Sample(Family: true)),
-        ["6e-boards-details"] = () => Home(LinkState.Connected(7415), sample: new Sample(Details: true)),
+        ["6e-boards-details"] = () => Home(LinkState.Connected(7415), sample: new Sample(Details: true, Replies: PhoneCardFixtures.Terminal)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
         ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),

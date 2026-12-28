@@ -52,4 +52,27 @@ public sealed partial class LargestTextScrollTests
         Assert.True(Seen(words, window).Height >= words.Bounds.Height - Edge, $"'{words.Text}' shows {Seen(words, window)}");
         window.Close();
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_reply_box_and_Send_are_reached_under_a_cards_saved_details(bool open) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("6e-boards-details", open);
+        var row = view.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
+        row.Command!.Execute(row.CommandParameter);
+        Settle();
+
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
+        var send = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
+        foreach (var control in new Control[] { box, send })
+        {
+            control.BringIntoView();
+            Settle();
+            var seen = Seen(control, window);
+            Assert.True(seen.Height >= Math.Min(Reach, control.Bounds.Height) && seen.Width >= control.Bounds.Width - Edge, $"{control.GetType().Name} shows {seen} of {Area(control, window)}");
+        }
+
+        window.Close();
+    });
 }

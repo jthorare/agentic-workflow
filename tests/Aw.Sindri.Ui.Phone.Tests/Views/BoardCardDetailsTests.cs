@@ -26,7 +26,9 @@ public sealed class BoardCardDetailsTests : IDisposable
     public BoardCardDetailsTests()
     {
         _http = new HttpClient(_sindri);
-        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        // why: 02:00 UTC is still the day before five hours west of it, so "today" is the phone's day and not UTC's
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 2, 0, 0, TimeSpan.Zero));
+        clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("west", TimeSpan.FromHours(-5), "west", "west"));
         var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
         _tab = new BoardsViewModel(api, static () => RemoteSindri.Address(5000), doors: null, clock);
         _sindri.On("GET /sindri/boards", """{"boards":[{"id":"brd_1","name":"Sprint"}]}""");
@@ -43,6 +45,10 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData("To Do", ""","due":"overdue since May" """, "overdue since May")]
     [InlineData("Done", ""","due":"2000-01-01" """, "Due 2000-01-01")]
     [InlineData("To Do", ""","labels":"api, , ops" """, "api")]
+    [InlineData("To Do", ""","due":"2026-03-09" """, "Due 2026-03-09")]
+    [InlineData("To Do", ""","due":"2026-03-08" """, "Overdue: 2026-03-08")]
+    [InlineData("To Do", ""","due":"due Friday" """, "due Friday")]
+    [InlineData("To Do", ""","priority":"High priority" """, "high priority")]
     public Task The_card_says_what_was_saved_on_it(string column, string fields, string said) => OnUi(async () =>
     {
         Card(column, fields);
@@ -68,14 +74,57 @@ public sealed class BoardCardDetailsTests : IDisposable
         window.Close();
     });
 
-    [Fact]
-    public Task No_priority_and_nothing_saved_add_no_chip() => OnUi(async () =>
+    [Theory]
+    [InlineData(""","priority":"None","due":"","labels":"" """)]
+    [InlineData(""","priority":"No priority" """)]
+    public Task No_priority_and_nothing_saved_add_no_chip(string fields) => OnUi(async () =>
     {
-        Card("To Do", ""","priority":"None","due":"","labels":"" """);
+        Card("To Do", fields);
 
         var window = await Open();
 
         Assert.Empty(Chips(window));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(""","priority":"High","due":"2000-01-01","labels":"api, ops" """, "high priority \u00B7 Overdue: 2000-01-01")]
+    [InlineData(""","priority":"High","due":"2099-01-01","labels":"a, b, c, d" """, "high priority")]
+    public Task The_list_row_keeps_the_priority_and_an_overdue_date_only(string fields, string row) => OnUi(async () =>
+    {
+        Card("To Do", fields);
+
+        await _tab.Load();
+
+        Assert.Equal(row, ((IListed)_tab.Cards[0]).Summary);
+    });
+
+    [Fact]
+    public Task A_label_cut_at_an_emoji_keeps_the_emoji_whole() => OnUi(async () =>
+    {
+        const string Family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
+        var start = new string('a', 28) + Family;
+        Card("To Do", $""","labels":"{start}bbb" """);
+
+        var window = await Open();
+
+        Assert.Equal([start + "\u2026"], Chips(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("To Do", true)]
+    [InlineData("Done", false)]
+    public Task Urgent_and_overdue_are_red_and_not_on_a_done_card(string column, bool red) => OnUi(async () =>
+    {
+        Card(column, ""","priority":"Urgent","due":"2000-01-01" """);
+
+        var window = await Open();
+
+        var chips = window.GetVisualDescendants().OfType<Border>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("chip")).ToList();
+        Assert.Equal(2, chips.Count);
+        Assert.All(chips, chip => Assert.Equal(red, chip.Classes.Contains("error")));
+        Assert.DoesNotContain(chips, static c => c.Classes.Contains("warning"));
         window.Close();
     });
 
