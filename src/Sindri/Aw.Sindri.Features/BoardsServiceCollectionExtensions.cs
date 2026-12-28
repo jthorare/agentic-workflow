@@ -44,7 +44,6 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardWallCollector>().AddScoped<BoardWallAudit>().AddScoped<IValidator<SyncRexWallRequest>, AcceptAllValidator<SyncRexWallRequest>>().AddCommand<SyncRexWallRequest, SyncRexWallResponse, SyncRexWallService>().AddScoped<RexWallMoveLog>().AddScoped<IValidator<RestoreRexWallRequest>, AcceptAllValidator<RestoreRexWallRequest>>().AddCommand<RestoreRexWallRequest, RestoreRexWallResponse, RestoreRexWallService>()
             .AddScoped<BoardRevertWatch>().AddScoped<IBoardCards, BoardCards>().AddScoped<ICardMergeCards, BoardCards>()   // the one card writer (issue 5247), also the in-process port
             .AddScoped<PastedIssue>().AddScoped<PastedIssueCard>().AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddUngatedCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()   // #5952: a pasted issue asks GitHub and waits on the card lock; the writer reads the card fresh and keys each write, as for link and move
-            .AddScoped<IBoardCardBatches, BoardCards>().AddScoped<IValidator<AddBoardCardsRequest>, AcceptAllValidator<AddBoardCardsRequest>>().AddUngatedCommand<AddBoardCardsRequest, AddBoardCardsResponse, AddBoardCardsService>()   // up to 50 writes of the one card writer, keyed as for an add
             .AddScoped<IValidator<LinkBoardCardRequest>, AcceptAllValidator<LinkBoardCardRequest>>().AddUngatedCommand<LinkBoardCardRequest, BoardCardResponse, LinkBoardCardService>()
             .AddScoped<IValidator<ReopenBoardCardRequest>, AcceptAllValidator<ReopenBoardCardRequest>>().AddUngatedCommand<ReopenBoardCardRequest, BoardCardResponse, ReopenBoardCardService>()
             .AddScoped<IValidator<ArchiveBoardCardRequest>, AcceptAllValidator<ArchiveBoardCardRequest>>().AddUngatedCommand<ArchiveBoardCardRequest, BoardCardResponse, ArchiveBoardCardService>()
@@ -70,12 +69,15 @@ internal static class BoardsServiceCollectionExtensions
             .AddBoardReads()
             .AddTrackerPorts()
             .AddMateSlices()
-            .AddCollisionRadarAndSweep();
+            .AddCollisionRadarAndSweep().AddCardBatches();
     }
 
     /// <summary>A board's PR radar, one card in full, and the board's numbers.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
+    private static IServiceCollection AddCardBatches(this IServiceCollection services) =>
+        services.AddScoped<IBoardCardBatches, BoardCards>().AddScoped<IValidator<AddBoardCardsRequest>, AcceptAllValidator<AddBoardCardsRequest>>().AddUngatedCommand<AddBoardCardsRequest, AddBoardCardsResponse, AddBoardCardsService>()   // up to 50 writes of the one card writer, keyed as for an add;
+
     private static IServiceCollection AddBoardReads(this IServiceCollection services) =>
         services
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
