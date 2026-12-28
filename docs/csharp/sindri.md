@@ -957,6 +957,9 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. The card's own agent is refused. |
 | `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
+| `sindri board card proof-check <card> --file <path>` | `POST /sindri/board-cards/proof-check` | Hands in the card's check. See "Proving a repair". |
+| `sindri board card prove <card> [--old <commit>]` | `POST /sindri/board-cards/prove` | Runs the check on the old and the new commit, as a job. |
+| `sindri board card proof <card>` | `GET /sindri/board-cards/{card}/proof` | Prints the newest verdict. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
 | `sindri board card agent <card>` | `GET /sindri/boards/cards/{card}/agent` | Prints who works on the card and where typed text goes. |
@@ -1595,6 +1598,35 @@ destination until someone checks the conversation and runs `sindri board card re
 
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
+
+## Proving a repair
+
+A card can carry a check that shows its fault (issue 7049). Sindri runs the check and writes the verdict. No route, command or
+MCP tool takes a verdict.
+
+1. Write a `ui-evidence` run script (`docs/csharp/evidence.md`). The first step is a `goto`. A later step shows the fault. The
+   script can't sign in.
+2. Hand it in with `sindri board card proof-check <card> --file <path>`. Sindri keeps a copy with its SHA-256. Another script
+   starts over.
+3. Run `sindri board card prove <card>`. The new commit is the head of the card's newest worktree. The old commit is where that
+   branch left `origin/HEAD`, or the one you name with `--old`.
+4. Read the result with `sindri board card proof <card>`, or on the card. The exit code is 0 only for a "fixed" that is up to date.
+
+| Verdict | When |
+|---|---|
+| fixed | The check fails 3 of 3 times on the old commit and passes 3 of 3 times on the new one. |
+| still there | The check fails 3 of 3 times on both commits. |
+| the check doesn't show the fault | The check passes 3 of 3 times on the old commit. |
+| comes and goes | The check fails once or twice out of 3 on either commit. |
+| can't tell | A run says nothing. The reason names the commit and the step. |
+
+A run says nothing when the app doesn't start, when a step can't be made, when the `goto` misses its page, or when a model had to
+guess a step's target. Sindri stops at the first such run.
+
+A proof belongs to one check and one commit. It is out of date after the next commit or a changed check. Sindri works that out at
+each read. The files are in `$AW_SINDRI_HOME/proofs/cards/<card>/`: `check.json`, `proofs.jsonl`, `old.png` and `new.png`.
+
+`IProofApps` starts the app of a commit. Its adapter comes with issue 7047. Until then a proof ends with `SND-PROOF-003`.
 
 ## Waking a card's agent
 

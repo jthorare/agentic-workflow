@@ -1,0 +1,57 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Infrastructure.FixProofs;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.FixProofs;
+
+/// <summary>The checks and proofs on disk: a second process reads what the first one wrote, and a picture is only ever the newest proof's (issue 7049).</summary>
+[Lane(TestLane.Integration)]
+public sealed class FileProofStoreTests : IDisposable
+{
+    private static readonly BoardCardId _card = BoardCardId.From("crd-a");
+    private readonly TempHome _home = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public async Task A_check_and_its_newest_proof_outlive_the_process()
+    {
+        var check = FrozenProofCheck.Of(_card, """{"steps":["ü"]}""", KnownInstants.Epoch, "agent");
+        var first = Proof("first", [ProofSide.Old, ProofSide.New]);
+        var second = Proof("second", [ProofSide.New]);
+        using (var store = new FileProofStore(new FakeSindriHome(_home.Path)))
+        {
+            Assert.Null((await store.Check(_card, Token)).Value);
+            Assert.Null((await store.Newest(_card, Token)).Value);
+            Assert.True((await store.Freeze(check, Token)).IsSuccess);
+            Assert.True((await store.Add(first, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.Old] = new byte[] { 1 }, [ProofSide.New] = new byte[] { 2 } }, Token)).IsSuccess);
+            Assert.True((await store.Add(second, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.New] = new byte[] { 3 } }, Token)).IsSuccess);
+        }
+
+        using var next = new FileProofStore(new FakeSindriHome(_home.Path));
+        Assert.Equal(check, (await next.Check(_card, Token)).Value);
+        Assert.Equivalent(second, (await next.Newest(_card, Token)).Value, strict: true);
+        Assert.Equal([3], (await next.Picture(_card, ProofSide.New, Token)).Value!.Value.ToArray());
+        Assert.Null((await next.Picture(_card, ProofSide.Old, Token)).Value);
+        Assert.Null((await next.Newest(BoardCardId.From("crd-b"), Token)).Value);
+    }
+
+    [Fact]
+    public async Task A_file_that_is_no_proof_is_refused()
+    {
+        var folder = Path.Combine(_home.Path, "proofs", "cards", _card.Value);
+        _ = Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "proofs.jsonl"), "{\n", Token);
+        using var store = new FileProofStore(new FakeSindriHome(_home.Path));
+
+        Assert.Equal("SND-PROOF-005", (await store.Newest(_card, Token)).Error.Code);
+    }
+
+    private static FixProof Proof(string reason, IReadOnlyList<ProofSide> pictures) =>
+        new(_card, new string('d', 64), new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.Fixed, reason, [new ProofRun(ProofSide.Old, 1, ProofAnswer.Failed, "step 2")], pictures);
+}

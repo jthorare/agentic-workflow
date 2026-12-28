@@ -1,0 +1,114 @@
+using System.Text;
+using System.Text.Json;
+using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Infrastructure.FixProofs;
+
+/// <summary>
+/// <see cref="IProofStore"/> as owner-only files: <c language="text">$AW_SINDRI_HOME/proofs/cards/&lt;card&gt;/check.json</c> is the card's check, <c language="text">proofs.jsonl</c> holds a line per
+/// proof with the newest last, and <c language="text">old.png</c> and <c language="text">new.png</c> are the newest proof's pictures. A proof's line is written after its pictures.
+/// </summary>
+/// <param name="home">Sindri's home.</param>
+internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposable
+{
+    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ProofJsonContext.Default);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public void Dispose() => _gate.Dispose();
+
+    public ValueTask<Result<FrozenProofCheck?>> Check(BoardCardId card, CancellationToken cancellationToken) =>
+        Try(async () => Parse<FrozenProofCheck>(await Bytes(Path.Combine(FolderOf(card), "check.json"), cancellationToken).ConfigureAwait(false)), cancellationToken);
+
+    public ValueTask<Result<Unit>> Freeze(FrozenProofCheck check, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return Try(() =>
+        {
+            var folder = FolderOf(check.Card);
+            OwnerOnly.EnsureDirectory(folder);
+            OwnerOnly.WriteAtomically(Path.Combine(folder, "check.json"), AwJson.Serialize(check, _json));
+            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        }, cancellationToken);
+    }
+
+    public ValueTask<Result<FixProof?>> Newest(BoardCardId card, CancellationToken cancellationToken) => Try(() => Last(card, cancellationToken), cancellationToken);
+
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+        ArgumentNullException.ThrowIfNull(pictures);
+        return Try<Unit>(async () =>
+        {
+            var folder = FolderOf(proof.Card);
+            OwnerOnly.EnsureDirectory(folder);
+            foreach (var side in proof.Pictures)
+            {
+                OwnerOnly.WriteAtomically(PictureOf(folder, side), pictures[side].Span);
+            }
+
+            await OwnerOnly.Append(Path.Combine(folder, "proofs.jsonl"), (byte[])[.. AwJson.Serialize(proof, _json), (byte)'\n'], cancellationToken).ConfigureAwait(false);
+            return Unit.Value;
+        }, cancellationToken);
+    }
+
+    public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken) => Try(async () =>
+    {
+        var newest = await Last(card, cancellationToken).ConfigureAwait(false);
+        if (newest.IsError)
+        {
+            return newest.Error;
+        }
+
+        // why: a picture of an earlier proof may still lie there
+        var bytes = newest.Value?.Pictures.Contains(side) == true ? await Bytes(PictureOf(FolderOf(card), side), cancellationToken).ConfigureAwait(false) : null;
+        return Results.Success(bytes is null ? default(ReadOnlyMemory<byte>?) : new ReadOnlyMemory<byte>(bytes));   // why default: a bare null turns into an empty picture
+    }, cancellationToken);
+
+    private static string PictureOf(string folder, ProofSide side) => Path.Combine(folder, side == ProofSide.Old ? "old.png" : "new.png");
+
+    private static async ValueTask<byte[]?> Bytes(string path, CancellationToken cancellationToken) =>
+        File.Exists(path) ? await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false) : null;
+
+    private static Result<T?> Parse<T>(byte[]? bytes)
+        where T : class
+    {
+        if (bytes is null)
+        {
+            return Results.Success<T?>(value: null);
+        }
+
+        var parsed = AwJson.Deserialize<T>(bytes, _json);
+        return parsed.IsError ? SindriErrors.ProofStoreUnusable.With(parsed.Error.Message) : Results.Success<T?>(parsed.Value);
+    }
+
+    private async ValueTask<Result<FixProof?>> Last(BoardCardId card, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(FolderOf(card), "proofs.jsonl");
+        var line = File.Exists(path) ? (await File.ReadAllLinesAsync(path, cancellationToken).ConfigureAwait(false)).LastOrDefault(static l => l.Length > 0) : null;
+        return Parse<FixProof>(line is null ? null : Encoding.UTF8.GetBytes(line));
+    }
+
+    private async ValueTask<Result<T>> Try<T>(Func<ValueTask<Result<T>>> work, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return SindriErrors.ProofStoreUnusable.With(e.Message);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    private string FolderOf(BoardCardId card) => Path.Combine(home.Path, "proofs", "cards", card.Value);
+}

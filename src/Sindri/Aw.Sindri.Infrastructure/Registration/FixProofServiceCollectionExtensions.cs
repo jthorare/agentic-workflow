@@ -1,0 +1,24 @@
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Infrastructure.Evidence;
+using Aw.Sindri.Infrastructure.FixProofs;
+using Aw.Sindri.Infrastructure.Processes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Aw.Sindri.Infrastructure.Registration;
+
+/// <summary>The adapters of the proof of a repair (issue 7049).</summary>
+internal static class FixProofServiceCollectionExtensions
+{
+    // why: TryAdd, so the runner of issue 7047, registered anywhere, wins
+    internal static IServiceCollection AddFixProofAdapters(this IServiceCollection services, Func<string, string?> environment)
+    {
+        services.TryAddSingleton<IProofApps, UnavailableProofApps>();
+        return services
+            .AddSingleton<IProofStore, FileProofStore>()
+            .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
+            .AddSingleton<IProofChecks>(sp => new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath), new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>()));
+    }
+}

@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Features.Mate;
 
@@ -39,6 +40,8 @@ internal static class BoardRows
         Card("ArchiveBoardCard:restore", typeof(ArchiveBoardCardRequest), "/sindri/board-cards/archive", "sindri board card restore <card> [--version <n>]") with { Variant = "restore" },
         Card("SetBoardCardDetails", typeof(SetBoardCardDetailsRequest), "/sindri/board-cards/details", "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]"),
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
+        Card("FreezeProofCheck", typeof(FreezeProofCheckRequest), "/sindri/board-cards/proof-check", "sindri board card proof-check <card> --file <path>"),
+        JobRows.Job("ProveFix", typeof(ProveFixRequest), "/sindri/board-cards/prove", "sindri board card prove <card> [--old <commit>]") with { SessionOk = true },
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),

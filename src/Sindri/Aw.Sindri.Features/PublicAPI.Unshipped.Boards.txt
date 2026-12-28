@@ -272,3 +272,111 @@ Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.ListBoardDefinitionsRespo
 Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.ListBoardDefinitionsRequest() -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ApplyBoardDefinitionResponse(string! Board, Aw.Sindri.Core.Boards.BoardSetup! Setup, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>! Workflows, bool DryRun) -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ApplyBoardDefinitionRequest(string! Board, string! Definition, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, bool DryRun = false, bool Adopt = false) -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest!
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Card.init -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Deconstruct(out string! Card, out string! Script) -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Equals(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.FreezeProofCheckRequest(string! Card, string! Script) -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Script.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Script.init -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse!
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Changed.get -> bool
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Changed.init -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Deconstruct(out string! Hash, out bool Changed) -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Equals(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.FreezeProofCheckResponse(string! Hash, bool Changed) -> void
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Hash.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Hash.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest!
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.Card.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.Deconstruct(out string! Card) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.Equals(Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.GetFixProofRequest(string! Card) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse!
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Age.get -> Aw.Sindri.Core.FixProofs.ProofAge?
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Age.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.CheckHash.get -> string?
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.CheckHash.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Deconstruct(out string? CheckHash, out Aw.Sindri.Core.FixProofs.FixProof? Proof, out Aw.Sindri.Core.FixProofs.ProofAge? Age) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Equals(Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.GetFixProofResponse(string? CheckHash, Aw.Sindri.Core.FixProofs.FixProof? Proof, Aw.Sindri.Core.FixProofs.ProofAge? Age) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Proof.get -> Aw.Sindri.Core.FixProofs.FixProof?
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Proof.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest!
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Card.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Deconstruct(out string! Card, out Aw.Sindri.Core.FixProofs.ProofSide Side) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Equals(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.GetProofPictureRequest(string! Card, Aw.Sindri.Core.FixProofs.ProofSide Side) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Side.get -> Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Side.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse!
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.Deconstruct(out string! Png) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.Equals(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.GetProofPictureResponse(string! Png) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.Png.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.Png.init -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest!
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Card.init -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Deconstruct(out string! Card, out string? Old) -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Equals(Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Old.get -> string?
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Old.init -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.ProveFixRequest(string! Card, string? Old = null) -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.ProveFixResult!
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.Deconstruct(out Aw.Sindri.Core.FixProofs.FixProof! Proof) -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.Equals(Aw.Sindri.Features.Boards.FixProofs.ProveFixResult? other) -> bool
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.Proof.get -> Aw.Sindri.Core.FixProofs.FixProof!
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.Proof.init -> void
+Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.ProveFixResult(Aw.Sindri.Core.FixProofs.FixProof! Proof) -> void
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.ToString() -> string!
+static Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.operator !=(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest? left, Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest.operator ==(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest? left, Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.operator !=(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse? left, Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse.operator ==(Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse? left, Aw.Sindri.Features.Boards.FixProofs.FreezeProofCheckResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.operator !=(Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest? left, Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest.operator ==(Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest? left, Aw.Sindri.Features.Boards.FixProofs.GetFixProofRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.operator !=(Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? left, Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.operator ==(Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? left, Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.operator !=(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? left, Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.operator ==(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? left, Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.operator !=(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse? left, Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.operator ==(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse? left, Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.operator !=(Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest? left, Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest.operator ==(Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest? left, Aw.Sindri.Features.Boards.FixProofs.ProveFixRequest? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.operator !=(Aw.Sindri.Features.Boards.FixProofs.ProveFixResult? left, Aw.Sindri.Features.Boards.FixProofs.ProveFixResult? right) -> bool
+static Aw.Sindri.Features.Boards.FixProofs.ProveFixResult.operator ==(Aw.Sindri.Features.Boards.FixProofs.ProveFixResult? left, Aw.Sindri.Features.Boards.FixProofs.ProveFixResult? right) -> bool

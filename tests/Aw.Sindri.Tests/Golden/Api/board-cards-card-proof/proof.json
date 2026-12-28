@@ -1,0 +1,30 @@
+{
+  "checkHash": "4430e7786edc0f8419f02e909c15422ebf572287a58132d8f6f33250ce053121",
+  "proof": {
+    "card": "crd-golden",
+    "checkHash": "4430e7786edc0f8419f02e909c15422ebf572287a58132d8f6f33250ce053121",
+    "oldCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "newCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "at": "2026-01-01T00:00:00.0000000Z",
+    "verdict": "cant-tell",
+    "reason": "The check needs 3 runs on each commit",
+    "runs": [
+      {
+        "side": "old",
+        "number": 1,
+        "answer": "failed",
+        "reason": "step 2 (click, desktop) did not show what the check expects"
+      },
+      {
+        "side": "new",
+        "number": 1,
+        "answer": "passed",
+        "reason": null
+      }
+    ],
+    "pictures": [
+      "old"
+    ]
+  },
+  "age": "commit-unknown"
+}
