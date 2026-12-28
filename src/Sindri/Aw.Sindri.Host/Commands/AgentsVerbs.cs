@@ -11,8 +11,8 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri agents [--provider P] [--state S] [--repo R] [--json]' and 'sindri agents show &lt;ref&gt; [--json]' (collector spec CI-8): clients of GET /sindri/sessions. They read the
-/// routes and never start the control plane (API spec §7). Exit 0 ok (an empty list included); 1 when Sindri isn't running (SND-API-001) or the list carries a problem row; 2 on
-/// usage or any other error (SND-SESSION-404 and SND-SESSION-002 included).
+/// routes and never start the control plane (API spec §7). Exit 0 ok (an empty list included); 1 when Sindri isn't running (SND-API-001), the list carries a problem row or is not
+/// read yet after a start (SND-SESSION-002 with that reason); 2 on usage or any other error (SND-SESSION-404 and the other SND-SESSION-002 reasons included).
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>

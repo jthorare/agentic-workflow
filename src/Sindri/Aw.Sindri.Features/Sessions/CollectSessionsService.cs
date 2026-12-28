@@ -135,9 +135,11 @@ internal sealed partial class CollectSessionsService(SessionDiscovery discovery,
     private void KeepPrevious(List<SessionProblem> problems, DateTimeOffset now)
     {
         var last = snapshot.Current;
-        Publish(last?.Sessions ?? [], last?.RecentlyEnded ?? [], problems, last?.ObservedAt ?? now);
+        // why: before the first good pass there is no list to keep, and an empty one would read as "nothing runs"
+        var none = memory.ListedAt is null ? UnavailableReasons.ToError(UnavailableReason.NotReadYet) : null;
+        Publish(last?.Sessions ?? [], last?.RecentlyEnded ?? [], problems, last?.ObservedAt ?? now, none);
     }
 
-    private void Publish(IReadOnlyList<ObservedSession> sessions, IReadOnlyList<EndedSession> ended, IReadOnlyList<SessionProblem> problems, DateTimeOffset at) =>
-        snapshot.Publish(new SessionSnapshot(sessions, ended, [.. discovery.StaticProblems(), .. problems], at) { History = memory.History });
+    private void Publish(IReadOnlyList<ObservedSession> sessions, IReadOnlyList<EndedSession> ended, IReadOnlyList<SessionProblem> problems, DateTimeOffset at, Error? none = null) =>
+        snapshot.Publish(new SessionSnapshot(sessions, ended, [.. discovery.StaticProblems(), .. problems], at) { History = memory.History, NoListYet = none });
 }

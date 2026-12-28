@@ -1359,7 +1359,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-CHAT-007` | Sindri can't read the agent's screen right now; nothing was sent (try again) |
 | `SND-CHAT-008` | A draft stands in the agent's input box; nothing was typed (409; send or clear it in its terminal) |
 | `SND-CHAT-009` | The agent's prompt reads letters as commands (vim keys) and did not go back to text; nothing was typed (409) |
-| `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable`, `disabled` or, before the first pass after a start, `the agent list is not read yet`, and only these replace the list (`sindri agents` exits 2, and 1 for the last) (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
+| `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable`, `disabled` or, before the first pass after a start, `the agent list is not read yet`, and only these replace the list (`sindri agents` exits 2, and 1 for the last; when no scan has succeeded after 5 passes the list answers `503` `SND-SESSION-001` with the fault instead) (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
 | `SND-AGENT-012` | A one-off start named a repo that is not in the profile, or whose folder is gone (400) |

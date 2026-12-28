@@ -38,6 +38,11 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
             return unavailable;
         }
 
+        if (current.NoListYet is { } none)   // after the reasons above: a system that can't be seen says why
+        {
+            return none;
+        }
+
         var paths = await checkouts.Paths(cancellationToken).ConfigureAwait(false);
         var visible = current.Sessions;
         var scope = await boardScope.For(request.Board, cancellationToken).ConfigureAwait(false);
