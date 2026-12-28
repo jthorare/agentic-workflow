@@ -9,6 +9,7 @@ internal static partial class PhoneLabels
     /// <summary>Where one computer stands. It reads On only when the computer said that it has the address, and didn't say that it has no Apple key.</summary>
     internal static string NoticeLine(SavedComputer saved, NoticeFault? fault) => fault switch
     {
+        NoticeFault.NotKept => "This phone couldn't save, so it didn't send the address. Free some space.",
         NoticeFault.NoAddress => "Apple gave this phone no address for notifications.",
         NoticeFault.Outdated => "Its Sindri is too old for notifications. Update Sindri on it.",
         NoticeFault.Failed => saved.WantsNotices ? "It didn't get the address. Tried again at the next connect." : "It didn't answer. Turned off at the next connect.",

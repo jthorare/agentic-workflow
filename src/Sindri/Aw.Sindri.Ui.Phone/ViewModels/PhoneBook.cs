@@ -14,7 +14,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
-    private bool _behind;   // the file lacks something that is held here
+    private bool _unsaved;   // a write failed, so the disk is behind what is held here
 
     /// <summary>Gets the writes that wait, or null when every change is written at once.</summary>
     internal LateWrites? Writes => writes;
@@ -62,7 +62,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
     /// <summary>This phone's key is about to be written to the computer, or its line is about to be shown: saved before that happens. Any thread.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteKeyMayBeThere(ComputerId id) => Change(id, static saved => saved with { KeyMayBeThere = true });
+    internal void NoteKeyMayBeThere(ComputerId id) => Change(id, static saved => saved with { KeyMayBeThere = true }, mustHold: true);
 
     /// <summary>A password is about to go to the computer: saved before that happens. Any thread.</summary>
     /// <param name="id">Which computer.</param>
@@ -77,7 +77,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false }, mustHold: true);
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -97,7 +97,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
         next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
         return next with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false };
-    });
+    }, mustHold: true);
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
     /// <param name="id">Which computer.</param>
@@ -119,9 +119,9 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
         lock (_lock)
         {
-            if (Find(id) is { } saved && !string.Equals(saved.StartPrompt, prompt, StringComparison.Ordinal))
+            if (Find(id) is { } saved && (_unsaved || !string.Equals(saved.StartPrompt, prompt, StringComparison.Ordinal)))
             {
-                (_data, _behind) = (Holding(id, saved with { StartPrompt = prompt }), true);
+                (_data, _unsaved) = (Holding(id, saved with { StartPrompt = prompt }), true);
                 writes.Later("computers", CatchUp);
             }
         }
@@ -162,7 +162,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
     /// <summary>This phone's address is about to go to a computer: saved before that happens.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true });
+    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true }, mustHold: true);
 
     /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
     /// <param name="id">Which computer.</param>
@@ -190,7 +190,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     {
         lock (_lock)
         {
-            Save(_data with { LockOn = on, LockAfter = after });
+            Save(_data with { LockOn = on, LockAfter = after }, mustHold: true);
         }
     }
 
@@ -213,7 +213,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     {
         lock (_lock)
         {
-            if (Find(id) is { } saved && change(saved) is var next && next != saved)
+            if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
             {
                 Save(Holding(id, next), mustHold);
             }
@@ -227,7 +227,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     {
         lock (_lock)
         {
-            if (_behind)
+            if (_unsaved)
             {
                 Save(_data);
             }
@@ -235,17 +235,17 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     }
 
     // why: most callers are a tap or the link's own word on the UI thread, where a throw ends the app. On a full disk the change holds in memory, and the next
-    // write that works takes all of it along.
+    // write that works takes all of it along. What must be on the disk before something goes out, or before the person is told it holds, is thrown instead.
     private void Save(PhoneData data, bool mustHold = false)
     {
         try
         {
             store.Save(data);
-            _behind = false;
+            _unsaved = false;
         }
         catch (Exception failed) when (!mustHold && failed is IOException or UnauthorizedAccessException)
         {
-            // why: see above
+            _unsaved = true;   // why: see above
         }
 
         _data = data;

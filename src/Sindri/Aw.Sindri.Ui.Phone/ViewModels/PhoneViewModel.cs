@@ -178,7 +178,15 @@ internal sealed partial class PhoneViewModel : ObservableObject
             }
         }
 
-        _book.SetLock(on, after);
+        try
+        {
+            _book.SetLock(on, after);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return PhoneLabels.LockNotSaved;
+        }
+
         return null;
     }
 

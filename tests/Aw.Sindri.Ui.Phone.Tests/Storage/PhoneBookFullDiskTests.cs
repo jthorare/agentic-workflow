@@ -31,6 +31,36 @@ public sealed class PhoneBookFullDiskTests
     }
 
     [Fact]
+    public void A_change_that_changes_nothing_writes_a_book_that_is_not_on_the_disk()
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        store.Full = true;
+        book.Put(PhoneRig.Studio);
+        store.Full = false;
+
+        book.Put(PhoneRig.Studio);
+
+        _ = Assert.Single(store.Data.Computers);
+    }
+
+    [Fact]
+    public void What_must_be_on_the_disk_before_anything_goes_out_is_told_to_the_caller()
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        book.Put(PhoneRig.Studio);
+        store.Full = true;
+
+        _ = Assert.Throws<IOException>(() => book.NoteKeyMayBeThere(PhoneRig.Studio.Id));
+        _ = Assert.Throws<IOException>(() => book.NoteAddressGoes(PhoneRig.Studio.Id));
+        _ = Assert.Throws<IOException>(() => book.SetLock(on: true, TimeSpan.FromMinutes(1)));
+
+        var saved = book.Find(PhoneRig.Studio.Id);
+        Assert.Equal((false, false), (saved?.KeyMayBeThere, saved?.MayHoldAddress));
+    }
+
+    [Fact]
     public void A_start_that_can_t_be_written_is_told_to_the_caller_and_not_held()
     {
         var store = new InMemoryPhoneStore();

@@ -59,6 +59,19 @@ public sealed class PasswordFlowTests
     });
 
     [Fact]
+    public void No_key_goes_to_the_computer_while_the_phone_can_t_save_that_it_goes() => _rig.Run(async () =>
+    {
+        _ = await ToFingerprint();
+        _rig.Store.Full = true;
+
+        await _rig.On<FingerprintViewModel>().Trust.Run();
+
+        var failure = await _rig.Until<FailureViewModel>();
+        Assert.Equal("This phone couldn't save", failure.Title);
+        Assert.DoesNotContain(_rig.Keys.Of(_rig.Store.Data.Computers[0].Computer.Id).Base64, _rig.Machine.AuthorizedKeys ?? string.Empty, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void Cancel_on_the_form_forgets_it_and_saves_nothing() => _rig.Run(async () =>
     {
         var form = await _rig.Form();
