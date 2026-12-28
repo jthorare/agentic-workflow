@@ -21,6 +21,9 @@ internal sealed record PhoneTabContext(
     /// <summary>Gets what says whether the phone shows the time with 24 hours.</summary>
     public Func<bool> Uses24HourClock { get; init; } = static () => false;
 
+    /// <summary>Gets what has VoiceOver speak a sentence once.</summary>
+    public Action<string> Announce { get; init; } = static _ => { };
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
 

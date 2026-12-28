@@ -26,6 +26,9 @@ internal sealed partial class ChatTalk
     /// <summary>Gets what reads the messages before a place; null leaves older messages to the computer.</summary>
     internal Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? ReadOlder { get; init; }
 
+    /// <summary>Gets or sets what has VoiceOver speak what a read that a person asked for has brought.</summary>
+    internal Action<string>? Announce { get; set; }
+
     /// <summary>Gets the line above the first message when older ones can't be shown, or null.</summary>
     public string? Start { get; private set => Set(ref field, value); }
 
@@ -48,12 +51,12 @@ internal sealed partial class ChatTalk
     private bool CanAsk => HasMore && ReadOlder is not null && _place is not null && !_lines.IsFull;
 
     /// <summary>Reads the page before the oldest message, if there is one to read now. One request is on its way at most.</summary>
-    /// <returns>When the answer is in.</returns>
-    internal async Task LoadOlder()
+    /// <returns>How many messages came, or null when nothing was read to the end.</returns>
+    internal async Task<int?> LoadOlder()
     {
         if (_loading || _waits || _running is null || !CanAsk || _conversation is not { } conversation)
         {
-            return;
+            return null;
         }
 
         (_loading, OlderNote) = (true, null);
@@ -61,13 +64,39 @@ internal sealed partial class ChatTalk
         var slow = SayLoading(done.Token);
         try
         {
-            await Page(conversation).ConfigureAwait(true);
+            return await Page(conversation).ConfigureAwait(true);
         }
         finally
         {
             _loading = false;
             await done.CancelAsync().ConfigureAwait(true);
             await slow.ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>A person asked for older messages by a press, not by scrolling: reads them and says once what came of it, also a failure or a pause.</summary>
+    /// <returns>When the answer is in.</returns>
+    internal async Task LoadAsked()
+    {
+        AllowOlder();
+        var came = await LoadOlder().ConfigureAwait(true);
+        // why: live messages can fill the chat while the button stands; nothing is read then, and a press must not stay silent
+        if (came is null && HasMore && _lines.IsFull)
+        {
+            TellStart();
+            came = 0;
+        }
+
+        // why: without a number the button is back with its words; a chat that left the screen has neither
+        var words = came switch
+        {
+            > 0 => ChatWords.Loaded(came.Value),
+            0 => Start ?? ChatWords.NoOlder,
+            _ => HasOlderFailed ? OlderNote : null,
+        };
+        if (words is not null)
+        {
+            Announce?.Invoke(words);
         }
     }
 
@@ -90,13 +119,13 @@ internal sealed partial class ChatTalk
     }
 
     // Goes on over empty pages until one brings messages.
-    private async Task Page(string conversation)
+    private async Task<int?> Page(string conversation)
     {
         for (var empty = 0; empty < MostEmpty; empty++)
         {
             if (_place is not { } place || ReadOlder is not { } read)
             {
-                return;
+                return null;
             }
 
             var got = await read(place, conversation, CancellationToken.None).ConfigureAwait(true);
@@ -104,55 +133,58 @@ internal sealed partial class ChatTalk
             if (_running is null || !Is(_conversation, conversation) || _place != place)
             {
                 OlderNote = null;
-                return;
+                return null;
             }
 
             if (got.IsError)
             {
-                Fail(got.Error);
-                return;
+                return Fail(got.Error);
             }
 
-            if (Add(got.Value, place) || !CanAsk)
+            if (Add(got.Value, place) is var came && (came > 0 || !CanAsk))
             {
                 OlderNote = null;
-                return;
+                return came;
             }
         }
 
         _waits = true;
         OlderNote = ChatWords.OlderPaused;
+        return null;
     }
 
-    // True when the page brought messages.
-    private bool Add(MateMessagesView page, long place)
+    // How many messages of the page now stand above the others.
+    private int Add(MateMessagesView page, long place)
     {
         var messages = page.Messages ?? [];
         // why: an older Sindri ignores 'before' and answers the newest ones, which must never stand here twice
         var goesBack = messages.All(m => m.Seq < place) && (!page.Earlier || page.Before < place);
         (_place, _earlier) = (goesBack ? page.Before : null, !goesBack || page.Earlier);
+        var came = 0;
         if (goesBack)
         {
-            _lines.Prepend(messages);
+            came = _lines.Prepend(messages);
             // why: an older message can be one that was in doubt
             DropStaleReason();
             Keep();
         }
 
         TellStart();
-        return goesBack && messages.Count > 0;
+        return came;
     }
 
-    private void Fail(Error error)
+    // Nothing when the read can be tried again; no message, and no more to come, when the place is gone.
+    private int? Fail(Error error)
     {
         if (Is(error.Code, Subject.PlaceRefused))
         {
             (_place, OlderNote) = (null, null);
             TellStart();
-            return;
+            return 0;
         }
 
         (_waits, OlderNote) = (true, ChatWords.OlderFailed);
+        return null;
     }
 
     // The first answer of a conversation that has older messages says where they are asked, also when it holds none.

@@ -101,7 +101,8 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 
     /// <summary>Adds older messages above all lines, as many as still fit. One of your open ones can be among them; its bubble moves there.</summary>
     /// <param name="messages">The messages, oldest first.</param>
-    internal void Prepend(IReadOnlyList<MateMessageView> messages)
+    /// <returns>How many fitted.</returns>
+    internal int Prepend(IReadOnlyList<MateMessageView> messages)
     {
         var fit = Math.Min(messages.Count, Most - Held);
         LetGo |= fit < messages.Count;
@@ -110,6 +111,8 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         {
             All.Insert(0, Older(messages[^i]));
         }
+
+        return fit;
     }
 
     private ChatBubble Older(MateMessageView message)

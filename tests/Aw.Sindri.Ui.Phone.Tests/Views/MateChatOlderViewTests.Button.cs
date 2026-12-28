@@ -34,8 +34,12 @@ public sealed partial class MateChatOlderViewTests
         ToTop(window);
         var note = Note(window);
         AssertInReach(window, note);
+        List<string> said = [];
+        chat.Announce = said.Add;
 
         Press(note);
+
+        Assert.Equal(["30 older messages loaded"], said);
 
         Assert.Equal((2, 80), (computer.Asked.Count, chat.Lines.Count));
         Assert.False(note.IsEffectivelyVisible);

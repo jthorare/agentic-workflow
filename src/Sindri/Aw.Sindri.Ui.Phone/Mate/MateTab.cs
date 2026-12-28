@@ -189,6 +189,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
                 MateChatWords.Subject)
             {
                 ReadOlder = (before, conversation, cancellationToken) => context.Api.GetOlderMateMessages(context.Address(), before, conversation, cancellationToken),
+                Announce = context.Announce,
             });
             mate = null; // why: the tab disposes it from here on
             return tab;

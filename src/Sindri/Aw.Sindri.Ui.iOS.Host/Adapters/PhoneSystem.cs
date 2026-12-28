@@ -43,6 +43,14 @@ internal sealed class PhoneSystem : IPhoneSystem
         UIApplication.SharedApplication.OpenUrl(settings, new UIApplicationOpenUrlOptions(), completion: null);
     }
 
+    /// <inheritdoc />
+    public void Announce(string words)
+    {
+        // why: Avalonia 12.1.6 on iOS reads no LiveSetting, so VoiceOver is told here
+        using var said = new NSString(words);
+        UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, said);
+    }
+
     // iOS tells the path at the start and on each change of it, also one that changes nothing for a tunnel.
     private void Changed(NWPath path)
     {

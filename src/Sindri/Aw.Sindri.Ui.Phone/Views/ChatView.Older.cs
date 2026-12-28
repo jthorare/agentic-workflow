@@ -99,11 +99,7 @@ internal sealed partial class ChatView
     // why: not through Older(), which reads only near the top, and the read may have failed after the person scrolled on
     private void OnOlderAgain(object? sender, RoutedEventArgs e)
     {
-        if (_chat is { } chat)
-        {
-            chat.AllowOlder();
-            _ = chat.LoadOlder();
-        }
+        _ = _chat?.LoadAsked();
     }
 
     private void OnOlderDragged(object? sender, ScrollGestureEventArgs e)
