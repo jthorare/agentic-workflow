@@ -12,6 +12,7 @@ internal sealed partial class BoardCardViewModel
         nameof(ShowQuickAction),
         nameof(ShowPanelPrimary),
         nameof(PanelMenuText),
+        nameof(ColumnMenuText),
         nameof(CanRunPrimaryQuickAction),
         nameof(CanOpenQuickActionMenu),
         nameof(PrimaryQuickActionLabel),

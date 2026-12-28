@@ -41,8 +41,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
-        return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
-            ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
+        return listed.Refusal is null && CardWakeSentences.Held(card.Card.Id, open.Value) is { } held
+            ? listed with { Route = None, Refusal = held }
             : await notes.Failure(views, card, listed, cancellationToken).ConfigureAwait(false);
     }
 
@@ -90,6 +90,12 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     // a person's message goes only to the agent that person saw, or to one that continues its conversation (CardWakeDelivery.Ready), so the card says why it stays
     private async ValueTask<Result<string?>> Stays(CardWake wake, string? live, CancellationToken cancellationToken)
     {
+        var silent = live is null ? Results.Success(value: false) : await targets.TerminalOnly(LaunchId.From(live), cancellationToken).ConfigureAwait(false);
+        if (silent.IsError || silent.Value)
+        {
+            return silent.IsError ? silent.Error : Results.Success<string?>(CardWakeSentences.TerminalOnly);
+        }
+
         if (wake.Launch is not { } meant || live is null || !IsPerson(wake.Source))
         {
             return Results.Success<string?>(value: null);

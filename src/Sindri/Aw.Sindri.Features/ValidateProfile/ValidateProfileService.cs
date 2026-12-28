@@ -33,9 +33,13 @@ internal sealed class ValidateProfileService(IProfileSource live, IContextEngine
         return new ValidateProfileResponse(loaded.Value.Hash, loaded.Value.Source) { Matches = matches.Count == 0 ? null : matches, Warnings = Warnings(loaded.Value.Profile) };
     }
 
-    // The agent target's line, when it has one.
-    private List<string>? Warnings(SindriProfile profile) =>
-        agents is not null && AgentTargetWarning.For(profile.Workflow?.Agent?.Target, agents) is { } line ? [line] : null;
+    // The agent target's line and the line for a key that does nothing, when the profile has them.
+    private List<string>? Warnings(SindriProfile profile)
+    {
+        string?[] lines = [agents is null ? null : AgentTargetWarning.For(profile.Workflow?.Agent?.Target, agents), RetiredProfileKeys.For(profile)];
+        List<string> said = [.. lines.OfType<string>()];
+        return said.Count == 0 ? null : said;
+    }
 
     private async ValueTask<Error?> ModelProblem(SindriProfile profile, CancellationToken cancellationToken) =>
         models is null ? null : await models.Models(profile, cancellationToken).ConfigureAwait(false);

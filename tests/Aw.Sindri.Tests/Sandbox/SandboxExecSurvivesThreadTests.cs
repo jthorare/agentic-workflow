@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 
@@ -29,10 +28,10 @@ public sealed class SandboxExecSurvivesThreadTests
         var plan = area.Plan with { Network = area.Plan.Network with { NetDir = sockets.NetDir } };
         var network = new SystemEgressNetwork();
         var exec = new SandboxExec(
-            BubblewrapBox.Create(), new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
+            BubblewrapBox.Create(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
             new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Linux("systemd-run")), () => Path.Combine(area.Root, "launches"));
 
-        // Everything before Process.Start completes synchronously (InlineCap, NoApprovedProfile), so Run forks on this thread and returns the pending wait.
+        // Everything before Process.Start completes synchronously (NoApprovedProfile), so Run forks on this thread and returns the pending wait.
         Task<Result<int>>? running = null;
         var starter = new Thread(() =>
         {
@@ -62,11 +61,6 @@ public sealed class SandboxExecSurvivesThreadTests
                 Directory.Delete(_root, recursive: true);
             }
         }
-    }
-
-    private sealed class InlineCap : ISessionCap
-    {
-        public Task<Result<T>> Start<T>(int cap, Func<CancellationToken, Task<Result<T>>> start, CancellationToken cancellationToken) => start(cancellationToken);
     }
 
     private sealed class NoApprovedProfile : IApprovedProfile

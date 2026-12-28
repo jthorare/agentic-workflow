@@ -20,17 +20,12 @@ internal static partial class BoardCardQuickActionResolver
         : IsFinished(card, columns) ? null
         : FinishedColumn(columns);
 
-    // why: Resume gave its place on the button to the finished column, so it stays here
+    // why: Resume gave its place on the button to the finished column, so it stays here, unless it would be refused
     private static void AddResumeMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card, IReadOnlyList<string> columns)
     {
-        if (card.AgentEnded && FinishColumn(card, columns) is not null)
+        if (card.AgentEnded && FinishColumn(card, columns) is not null && ResolveEnded(card) is { } resume)
         {
-            items.Add(ResolveEnded(card));
+            items.Add(resume);
         }
     }
-
-    private static BoardCardQuickAction ResolveEnded(BoardCardViewModel card) =>
-        card.ConversationLost
-            ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailLostBody)
-            : new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailResume, Labels.RailResumeBody);
 }

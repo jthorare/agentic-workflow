@@ -56,6 +56,7 @@ public sealed partial class CardReplyServiceTests
         var seat = (await Seat(w)).Value;
 
         Assert.Equal(("none", "SND-WAKE-008"), (seat.Route, seat.Refusal!.Code));
+        Assert.Equal(CardWakeSentences.Held(_card, (await w.Wakes.Open(_card, Token)).Value), seat.Refusal);
         Assert.Contains("--release " + First, seat.Refusal.Fix, StringComparison.Ordinal);
     }
 

@@ -65,6 +65,19 @@ internal static partial class BoardCardQuickActionResolver
             : primary;
     }
 
+    // why: a button the opened card would refuse is not offered; the card says what to do instead (issue 6887)
+    private static BoardCardQuickAction? ResolveEnded(BoardCardViewModel card)
+    {
+        if (card.ResumeRefusal is not null)
+        {
+            return null;
+        }
+
+        return card.ConversationLost
+            ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailLostBody)
+            : new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailResume, Labels.RailResumeBody);
+    }
+
     // why: a card with no agent is started before anybody moves it; a button that only moves never says Start (issue 6086)
     private static bool OffersStart(BoardCardViewModel card, BoardCardQuickAction? primary) =>
         primary?.Kind is null or BoardCardQuickActionKind.MoveToColumn && !card.HasAgent && !card.IsPrOnly && !card.IsSessionOnly

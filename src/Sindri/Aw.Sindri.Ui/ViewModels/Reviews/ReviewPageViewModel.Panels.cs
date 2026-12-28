@@ -109,9 +109,14 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>Disposes the active load cancellation source.</summary>
     public void Dispose()
     {
+        StopRead();
+        Findings.Dispose();
+    }
+
+    private void StopRead()
+    {
         _load?.Cancel();
         _load?.Dispose();
         _load = null;
-        Findings.Dispose();
     }
 }

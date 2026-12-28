@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Launch;
 
 /// <summary>What Check again found (sandbox spec §6): every blocker on one card, and the parked instances that may resume now.</summary>
 /// <param name="Blockers">Every blocker found, none when the box can confine a Step.</param>
-/// <param name="ReadyToResume">The instances parked on a sandbox code, oldest first and capped at the free session slots; empty while a blocker stands.</param>
+/// <param name="ReadyToResume">The instances parked on a sandbox code, oldest first; empty while a blocker stands.</param>
 public sealed record SandboxCheckReport(IReadOnlyList<SandboxBlocker> Blockers, IReadOnlyList<WorkflowInstanceId> ReadyToResume)
 {
     /// <summary>The same instances as <see cref="ReadyToResume"/>, with when each parked and which item it runs for (the Check again card's resume list).</summary>
