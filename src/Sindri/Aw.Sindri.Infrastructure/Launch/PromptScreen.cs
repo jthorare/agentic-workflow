@@ -22,7 +22,8 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var (text, styles) = Unstyle(styled);
         var rows = text.Split('\n');
-        if (AgentInputBox.Find(rows) is not { } box || rows[box.Start][0] != '❯')
+        // why: Codex's box has another mark; a scrolled box of Claude Code has none, and what it shows is somebody's text
+        if (AgentInputBox.Find(rows) is not { } box || rows[box.Start].StartsWith('\u203A'))
         {
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }

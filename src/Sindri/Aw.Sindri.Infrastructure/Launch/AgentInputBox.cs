@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Reads the input box off a captured Claude Code or Codex screen: the last prompt-mark row right under a rule, down to the next rule.</summary>
+/// <summary>Reads the input box off a captured Claude Code or Codex screen: the last prompt-mark row right under a rule, down to the next rule. A scrolled box has no mark (issue 7159).</summary>
 internal static partial class AgentInputBox
 {
     private const int ProbeLength = 30;
@@ -30,7 +30,7 @@ internal static partial class AgentInputBox
             || box.EndsWith(probe[^Math.Min(ProbeLength, probe.Length)..], StringComparison.Ordinal);   // why: a box shows the end of a line that is too long for it
     }
 
-    /// <summary>The rows of the input box: the last prompt-mark row right under a rule, down to the next rule.</summary>
+    /// <summary>The rows of the input box: the last prompt-mark row right under a rule, or the first row under a rule that says rows are scrolled away, down to the next rule.</summary>
     /// <param name="rows">The screen's rows.</param>
     /// <param name="command">Whether the mark can be an exclamation mark too: Claude Code draws it for a line that starts with one, in place of its arrow.</param>
     /// <returns>The first row and the row behind the last one, or null when no box shows.</returns>
@@ -38,7 +38,7 @@ internal static partial class AgentInputBox
     {
         for (var start = rows.Length - 1; start > 0; start--)
         {
-            if ((IsPrompt(rows[start]) || (command && rows[start].StartsWith(Command))) && rows[start - 1].StartsWith(Rule))
+            if (((IsPrompt(rows[start]) || (command && rows[start].StartsWith(Command))) && rows[start - 1].StartsWith(Rule)) || IsScrolled(rows[start - 1]))
             {
                 var end = Array.FindIndex(rows, start, static row => row.StartsWith(Rule));
                 return (start, end < 0 ? rows.Length : end);
@@ -56,7 +56,8 @@ internal static partial class AgentInputBox
         var rows = screen.Split('\n');
         for (var i = rows.Length - 1; i >= 0; i--)
         {
-            if (i > 0 && IsPrompt(rows[i]) && rows[i - 1].StartsWith(Rule))
+            // why: the rows above a scrolled box are already said
+            if (IsScrolled(rows[i]) || (i > 0 && IsPrompt(rows[i]) && rows[i - 1].StartsWith(Rule)))
             {
                 return false;
             }
@@ -79,7 +80,8 @@ internal static partial class AgentInputBox
     {
         var rows = screen.Split('\n');
         var at = LowestMark(rows);
-        if (line.StartsWith(Command) && Find(rows, command: true) is { } box && box.Start > at)
+        // why: a box for a command or a scrolled one has no mark that LowestMark knows, so the lowest mark is above it
+        if (Find(rows, line.StartsWith(Command)) is { } box && box.Start > at)
         {
             return false;
         }
@@ -95,6 +97,8 @@ internal static partial class AgentInputBox
         var rows = screen.Split('\n');
         return Find(rows) is { } box && box.Start == LowestMark(rows);
     }
+
+    private static bool IsScrolled(string row) => ScrolledRule.IsMatch(row);
 
     private static int LowestMark(string[] rows) => Array.FindLastIndex(rows, static row => IsPrompt(row.TrimStart(' ', '\u2502')));
 
@@ -112,6 +116,10 @@ internal static partial class AgentInputBox
     }
 
     private static string Unframed(string text) => Squeeze(text).Replace("\u2502", string.Empty, StringComparison.Ordinal);
+
+    // Claude Code writes into the rule how many rows of a long text are scrolled away
+    [GeneratedRegex(@"^\u2500+ \u2191 [0-9]+ more \u2500", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ScrolledRule { get; }
 
     [GeneratedRegex(@"^[ \u2502]*[0-9]+\. ", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NumberedRow { get; }
