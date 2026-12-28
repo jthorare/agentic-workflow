@@ -44,10 +44,17 @@ internal sealed partial class PhoneView
     }
 
     // why: a finger that scrolls never lifts on the box it was held on, so that box never takes the focus and nothing would take its
-    // selection, handles and bubble away
+    // selection, handles and bubble away. A list elsewhere that still coasts raises the same event, so only a scroll of the box counts: one
+    // of what holds it, or of what is in it.
     private void OnScrolled(object? sender, ScrollGestureEventArgs e)
     {
-        if (_held is { IsFocused: false } box)
+        if (_held is not { } box || e.Source is not Visual scrolled
+            || !(box.GetSelfAndVisualAncestors().Contains(scrolled) || scrolled.GetSelfAndVisualAncestors().Contains(box)))
+        {
+            return;
+        }
+
+        if (!box.IsFocused)
         {
             if (box.ContextFlyout is { } bubble && bubble.Target == box)
             {
