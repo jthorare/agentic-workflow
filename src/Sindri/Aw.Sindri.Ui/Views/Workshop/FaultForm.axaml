@@ -18,7 +18,14 @@
       <!-- Enter sends, Shift and Enter makes a line: the form takes the keys before the box does -->
       <TextBox x:Name="FaultSentence" Text="{Binding Sentence, Mode=TwoWay}" MaxLength="{x:Static workshop:FaultMarkViewModel.MaxSentence}" PlaceholderText="{x:Static vm:Labels.FaultSentencePrompt}"
                AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{x:Static vm:Labels.FaultSentenceName}" />
-      <TextBlock Classes="caption subtle" Text="{Binding PictureText}" TextWrapping="Wrap" />
+      <StackPanel Spacing="{StaticResource Space.XXS}">
+        <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultDetailsLabel}" TextWrapping="Wrap" />
+        <TextBox x:Name="FaultDetails" Text="{Binding Details, Mode=TwoWay}" MaxLength="{x:Static workshop:FaultMarkViewModel.MaxDetails}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180"
+                 AutomationProperties.Name="{x:Static vm:Labels.FaultDetailsLabel}" />
+      </StackPanel>
+      <Image x:Name="FaultPicture" MaxHeight="160" HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly" IsVisible="{Binding SendsPicture}" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
+      <TextBlock x:Name="FaultPictureLine" Classes="caption subtle" Text="{Binding PictureText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="FaultPictureButton" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{Binding PictureLabel}" IsVisible="{Binding HasPicture}" Click="OnPicture" AutomationProperties.Name="{Binding PictureLabel}" />
       <StackPanel Spacing="{StaticResource Space.XXS}" IsVisible="{Binding ShowsBoards}">
         <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultBoardLabel}" />
         <ComboBox x:Name="FaultBoards" HorizontalAlignment="Stretch" ItemsSource="{Binding Boards}" SelectedItem="{Binding Board, Mode=TwoWay}" AutomationProperties.Name="{x:Static vm:Labels.FaultBoardLabel}" />

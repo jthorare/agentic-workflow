@@ -76,17 +76,17 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
 
     private static MarkedPart? Of(JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object || Text(root, "tag", MaxWord) is not { Length: > 0 } tag || BoxOf(root) is not { } box)
+        if (root.ValueKind != JsonValueKind.Object || Word(root, "tag") is not { Length: > 0 } tag || BoxOf(root) is not { } box)
         {
             return null;
         }
 
         return new MarkedPart(tag, Text(root, "name", MaxName), Text(root, "path", MaxPath), box)
         {
-            Type = Text(root, "type", MaxWord),
+            Type = Word(root, "type"),
             Id = Text(root, "id", MaxId),
             TestId = Text(root, "testId", MaxId),
-            Role = Text(root, "role", MaxWord),
+            Role = Word(root, "role"),
             Within = Text(root, "within", MaxId),
             Disabled = root.TryGetProperty("disabled", out var off) && off.ValueKind == JsonValueKind.True,
             Item = Whole(root, "item"),
@@ -110,6 +110,9 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
 
     private static string Text(JsonElement root, string name, int most) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? PageText.Clean(value.GetString(), most) : string.Empty;
+
+    // why: a tag, a type and a role are one word, so nothing else of them is kept
+    private static string Word(JsonElement root, string name) => string.Concat(Text(root, name, MaxWord).Where(static c => char.IsAsciiLetterOrDigit(c) || c == '-'));
 
     private static double? Number(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;

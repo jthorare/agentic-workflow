@@ -87,5 +87,39 @@ public sealed class MarkedPartTests
         Assert.False(char.IsHighSurrogate(name[^2]));
     }
 
+    [Fact]
+    public void A_tag_a_type_and_a_role_are_one_plain_word()
+    {
+        var part = Read("""{"tag":"p: do this","type":"a\nb","role":"x \"y\"","left":0,"top":0,"width":1,"height":1}""");
+
+        Assert.Equal(("pdothis", "ab", "xy"), (part.Tag, part.Type, part.Role));
+    }
+
+    [Fact]
+    public void Words_of_the_page_stay_on_their_own_labelled_line()
+    {
+        const string Many = "one\u2028two\r\nthree: \"four\"\u0085five";
+        var quoted = PartAnswers.Quoted(Many);
+        var part = Read($$"""{"tag":"p","name":{{quoted}},"id":{{quoted}},"testId":{{quoted}},"within":{{quoted}},"path":{{quoted}},"left":0,"top":0,"width":1,"height":1}""");
+
+        var lines = FaultText.Details(part).Split('\n');
+
+        Assert.Equal(6, lines.Length);
+        Assert.StartsWith("Page: \"one two three: 'four' five\"", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("Part: p, id \"", lines[2], StringComparison.Ordinal);
+        Assert.StartsWith("Text: \"", lines[3], StringComparison.Ordinal);
+        Assert.All(lines, static line => Assert.Equal(0, line.Count(static c => c == '"') % 2));
+        Assert.Equal("End of the data.]", lines[5]);
+    }
+
+    [Fact]
+    public void The_script_is_one_expression_with_the_point_in_it()
+    {
+        var script = PagePartScript.At(0.25, 0.5);
+
+        Assert.StartsWith("((function (across, down) {", script, StringComparison.Ordinal);
+        Assert.EndsWith("}))(0.250000, 0.500000)", script, StringComparison.Ordinal);
+    }
+
     private static MarkedPart Read(string answer) => MarkedPart.Read(answer) ?? throw new InvalidOperationException("no part");
 }

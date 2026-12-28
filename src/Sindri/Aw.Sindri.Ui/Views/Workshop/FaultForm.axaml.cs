@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 
@@ -25,6 +26,7 @@ internal sealed partial class FaultForm : UserControl
         _marking?.PropertyChanged -= OnMarkingChanged;
         _marking = DataContext as FaultMarkViewModel;
         _marking?.PropertyChanged += OnMarkingChanged;
+        DrawPicture();
     }
 
     private void OnMarkingChanged(object? sender, PropertyChangedEventArgs e)
@@ -33,6 +35,34 @@ internal sealed partial class FaultForm : UserControl
         {
             // why: the box is drawn after this, and nothing hidden takes the focus
             Dispatcher.UIThread.Post(() => FaultSentence.Focus(), DispatcherPriority.Loaded);
+        }
+        else if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.HasPicture), StringComparison.Ordinal))
+        {
+            DrawPicture();
+        }
+    }
+
+    private void DrawPicture()
+    {
+        var before = FaultPicture.Source as Bitmap;
+        FaultPicture.Source = _marking?.Picture is { } picture ? Read(picture.Png) : null;
+        before?.Dispose();
+        if (FaultPicture.Source is null && _marking?.Picture is not null)
+        {
+            _marking.DropPicture();
+        }
+    }
+
+    private static Bitmap? Read(ReadOnlyMemory<byte> png)
+    {
+        using var file = new MemoryStream(png.ToArray());
+        try
+        {
+            return new Bitmap(file);
+        }
+        catch (ArgumentException)
+        {
+            return null;   // why: a file that is no picture is not drawn, and then it is not sent
         }
     }
 
@@ -58,6 +88,8 @@ internal sealed partial class FaultForm : UserControl
     private void OnMark(object? sender, RoutedEventArgs e) => _ = _marking?.Start(CancellationToken.None);
 
     private void OnStop(object? sender, RoutedEventArgs e) => _marking?.Stop();
+
+    private void OnPicture(object? sender, RoutedEventArgs e) => _marking?.TogglePicture();
 
     private void OnSend(object? sender, RoutedEventArgs e) => _ = _marking?.Send(start: true, CancellationToken.None);
 

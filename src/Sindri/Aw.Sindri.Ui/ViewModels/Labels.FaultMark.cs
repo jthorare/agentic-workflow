@@ -17,8 +17,14 @@ internal static partial class Labels
     public const string FaultAddOnly = "Only make the card";
     public const string FaultSendToAgent = "Send to its agent";
     public const string FaultOpenCard = "Open the card";
-    public const string FaultWithPicture = "With a picture of the page.";
+    public const string FaultWithPicture = "Look at the picture before you send it. Sindri doesn't check a picture for secrets. The text gets a line that says where the picture is kept.";
     public const string FaultNoPicture = "Without a picture: none could be taken that shows the page.";
+    public const string FaultPictureLeftOut = "Goes without the picture.";
+    public const string FaultLeavePicture = "Leave the picture out";
+    public const string FaultTakePicture = "Send the picture too";
+    public const string FaultPictureName = "The picture of the page";
+    public const string FaultDetailsLabel = "Goes along with it. You can change it.";
+    public const string FaultNoted = "It is in the notes of the issue's card.";
     public const string FaultPictureLost = "The picture couldn't be kept, so it went without one.";
     public const string FaultCardMade = "The card is made.";
     public const string FaultNotConnected = "Sindri is not running, so there is nowhere to send this.";

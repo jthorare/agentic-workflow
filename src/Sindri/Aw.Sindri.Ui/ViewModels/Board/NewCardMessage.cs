@@ -46,6 +46,12 @@ internal sealed record NewCardMessage(string Title, string? Notes)
         return new(first[..(word > 0 ? word : MaxTitle)], message);
     }
 
+    /// <summary>Whether <paramref name="title"/> is nothing but the link of an issue the server makes a card of.</summary>
+    /// <param name="title">The title.</param>
+    /// <param name="repo">The board's repository ('owner/name'), or null.</param>
+    /// <returns>True for such a link.</returns>
+    internal static bool IsIssueLink(string title, string? repo) => OfIssue(title + " ", repo) is not null;
+
     // an issue's link as the title and what follows it, as it was typed, as the notes; null for any other text
     private static NewCardMessage? OfIssue(string message, string? repo)
     {

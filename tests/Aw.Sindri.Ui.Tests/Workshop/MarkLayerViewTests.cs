@@ -45,6 +45,21 @@ public sealed class MarkLayerViewTests
     });
 
     [Fact]
+    public Task The_form_shows_the_text_and_the_picture_and_leaves_the_picture_out_on_a_press() => OnPage((window, marking) =>
+    {
+        Press(window, "FaultMarkButton");
+        Click(window, new Point(100, 200));
+        Assert.Equal(marking.Details, Find<TextBox>(window, "FaultDetails").Text);
+        Assert.NotNull(Find<Image>(window, "FaultPicture").Source);
+        Assert.True(Find<Image>(window, "FaultPicture").IsEffectivelyVisible);
+
+        Press(window, "FaultPictureButton");
+
+        Assert.False(marking.SendsPicture);
+        Assert.False(Find<Image>(window, "FaultPicture").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task Esc_leaves_marking_and_the_page_takes_presses_again() => OnPage((window, marking) =>
     {
         Press(window, "FaultMarkButton");
@@ -125,8 +140,8 @@ public sealed class MarkLayerViewTests
             var window = new Window
             {
                 Width = 700,
-                Height = 400,
-                Content = new Grid { ColumnDefinitions = new("400,*"), Children = { new Panel { Children = { app, new MarkLayer { DataContext = marking } } }, form } },
+                Height = 720,
+                Content = new Grid { ColumnDefinitions = new("400,*"), Children = { new Panel { Height = 400, VerticalAlignment = VerticalAlignment.Top, Children = { app, new MarkLayer { DataContext = marking } } }, form } },
             };
             try
             {

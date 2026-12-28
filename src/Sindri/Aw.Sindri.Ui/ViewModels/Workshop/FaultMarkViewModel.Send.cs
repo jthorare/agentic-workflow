@@ -26,6 +26,12 @@ internal sealed partial class FaultMarkViewModel
         }
     } = string.Empty;
 
+    /// <summary>The most characters of <see cref="Details"/>: with the longest sentence it still fits what an agent is told.</summary>
+    public const int MaxDetails = 1500;
+
+    /// <summary>Everything that goes along with the sentence, for the person to read and change before the send.</summary>
+    public string Details { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
+
     /// <summary>The boards a new card can go on.</summary>
     public IReadOnlyList<FaultBoard> Boards
     {
@@ -87,6 +93,7 @@ internal sealed partial class FaultMarkViewModel
         {
             Set(ref field, value);
             SendChanged();
+            OnChanged(nameof(CanMark));
         }
     }
 
@@ -139,7 +146,7 @@ internal sealed partial class FaultMarkViewModel
     /// <returns>When the answer is in.</returns>
     internal async Task Send(bool start, CancellationToken cancellationToken)
     {
-        if (!CanSend || Part is not { } part || Board is not { } board)
+        if (!CanSend || Board is not { } board)
         {
             return;
         }
@@ -153,11 +160,11 @@ internal sealed partial class FaultMarkViewModel
         (IsSending, Problem) = (true, string.Empty);
         try
         {
-            var fault = new MarkedFault(Sentence, part, Picture);
+            var fault = new MarkedFault(Sentence, Details, SendsPicture ? Picture : null);
             var sender = _sender ??= new FaultSender(api);
             var sent = Target.Card is { } card
                 ? await sender.ToAgent(address, card, fault, cancellationToken).ConfigureAwait(true)
-                : await sender.NewCard(address, board.Id, fault, start, cancellationToken).ConfigureAwait(true);
+                : await sender.NewCard(address, board, fault, start, cancellationToken).ConfigureAwait(true);
             if (sent.IsError)
             {
                 Problem = Labels.BoardActionFailed("send the fault", sent.Error);
@@ -197,7 +204,7 @@ internal sealed partial class FaultMarkViewModel
         }
 
         var chosen = Board?.Id;
-        Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name)))];
+        Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name), b.Repo))];
         var board = Boards.FirstOrDefault(b => string.Equals(b.Id, chosen, StringComparison.Ordinal)) ?? (Boards.Count > 0 ? Boards[0] : null);
         var same = Equals(board, Board);
         Board = board;

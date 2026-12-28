@@ -34,8 +34,8 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
         }
     }
 
-    /// <summary>True while marking is off.</summary>
-    public bool CanMark => !IsMarking;
+    /// <summary>True while marking is off and nothing is on its way: a send that ends late must not meet a newer fault.</summary>
+    public bool CanMark => !IsMarking && !IsSending;
 
     /// <summary>True until a part is marked.</summary>
     public bool ShowsHint => IsMarking && !HasPart;
@@ -63,19 +63,38 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <summary>Where the outline stands: the marked part, before that the part under the pointer.</summary>
     public PartBox? Outline { get; private set => Set(ref field, value); }
 
-    /// <summary>The picture that goes with the fault, or null.</summary>
+    /// <summary>The picture of the page, or null when none shows it.</summary>
     public PagePicture? Picture
     {
         get;
         private set
         {
             Set(ref field, value);
-            OnChanged(nameof(PictureText));
+            SendsPicture = value is not null;
+            OnChanged(nameof(HasPicture));
         }
     }
 
-    /// <summary>Whether a picture goes along.</summary>
-    public string PictureText => Picture is null ? Labels.FaultNoPicture : Labels.FaultWithPicture;
+    /// <summary>True when there is a picture to send or leave out.</summary>
+    public bool HasPicture => Picture is not null;
+
+    /// <summary>True when the picture goes along.</summary>
+    public bool SendsPicture
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(PictureText));
+            OnChanged(nameof(PictureLabel));
+        }
+    }
+
+    /// <summary>What is said under the picture.</summary>
+    public string PictureText => SendsPicture ? Labels.FaultWithPicture : HasPicture ? Labels.FaultPictureLeftOut : Labels.FaultNoPicture;
+
+    /// <summary>The words of the picture's button.</summary>
+    public string PictureLabel => SendsPicture ? Labels.FaultLeavePicture : Labels.FaultTakePicture;
 
     /// <summary>What went wrong, or empty.</summary>
     public string Problem { get; private set => Set(ref field, value); } = string.Empty;
@@ -85,7 +104,7 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <returns>When the boards are read.</returns>
     internal async Task Start(CancellationToken cancellationToken)
     {
-        if (IsMarking)
+        if (!CanMark)
         {
             return;
         }
@@ -105,7 +124,7 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
 
         _round++;
         _next = null;
-        (Part, Picture, Outline, Problem) = (null, null, null, string.Empty);
+        (Part, Picture, Outline, Problem, Details) = (null, null, null, string.Empty, string.Empty);
         IsMarking = false;
         Stopped?.Invoke(this, EventArgs.Empty);
     }
@@ -169,9 +188,16 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
             return false;
         }
 
-        (Part, Picture, Outline) = (part, picture, part.Box);
+        _sender = null;   // why: another fault never goes on under the key of one that failed before
+        (Part, Picture, Outline, Details) = (part, picture, part.Box, FaultText.Details(part));
         return true;
     }
+
+    /// <summary>Leaves the picture out, or takes it along again.</summary>
+    internal void TogglePicture() => SendsPicture = HasPicture && !SendsPicture;
+
+    /// <summary>Takes the picture away for good: the form can't show it, and nobody sends what they didn't see.</summary>
+    internal void DropPicture() => Picture = null;
 
     private async Task<MarkedPart?> Ask(double across, double down, CancellationToken cancellationToken) =>
         MarkedPart.Read(await Within(ct => page.Run(PagePartScript.At(across, down), ct), cancellationToken).ConfigureAwait(true));

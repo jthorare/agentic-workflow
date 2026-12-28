@@ -11,11 +11,14 @@ internal sealed class FakeMarkablePage : IMarkablePage
 
     internal PagePicture? Shows { get; set; }
 
+    /// <summary>When set, how the picture comes instead of <see cref="Shows"/>.</summary>
+    internal Func<Task<PagePicture?>>? Takes { get; set; }
+
     public Task<string?> Run(string script, CancellationToken cancellationToken)
     {
         Asked.Add(script[script.LastIndexOf('(')..]);
         return Answer();
     }
 
-    public Task<PagePicture?> Picture(CancellationToken cancellationToken) => Task.FromResult(Shows);
+    public Task<PagePicture?> Picture(CancellationToken cancellationToken) => Takes?.Invoke() ?? Task.FromResult(Shows);
 }
