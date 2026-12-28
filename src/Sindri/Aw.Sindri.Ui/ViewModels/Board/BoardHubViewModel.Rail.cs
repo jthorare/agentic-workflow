@@ -71,7 +71,7 @@ internal sealed partial class BoardHubViewModel
         {
             if (Refused is not null)
             {
-                return $"{RefusedText} {BoardText.Clean(Refused.Fix)}".TrimEnd();
+                return BoardText.Refusal(Refused);
             }
 
             if (RailStuck)
@@ -262,6 +262,7 @@ internal sealed partial class BoardHubViewModel
             card.AgentEnded = known == true;
         }
 
+        TellRefusal(card);
         if (endedChanged || !string.Equals(seated, card.SeatSession, StringComparison.Ordinal))
         {
             ListAgentsAgain();
@@ -289,11 +290,5 @@ internal sealed partial class BoardHubViewModel
         }
 
         return string.Equals(SeatState, "ended", StringComparison.Ordinal) ? true : null;
-    }
-
-    private void RailChanged()
-    {
-        TellCard();
-        Changed(nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailResume), nameof(ShowRailBody), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
     }
 }

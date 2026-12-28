@@ -72,7 +72,7 @@ internal static partial class Labels
         ("Enter / Esc", "Open the details panel / close the top layer"),
         ("O", "Open the linked page"),
         ("A", "The row's primary action"),
-        ("Shift+A", "Mark all as seen"),
+        ("Shift+A", MarkAllSeen),
         ("X", "Decline"),
         ("Y", "Copy the row's command"),
         ("C / ⌘N / Ctrl+N", "New item"),

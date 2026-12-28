@@ -31,7 +31,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        // Shift+A marks every Needs-you row seen, from any page.
+        // Shift+A takes the word "new" off the Needs-you rows, from any page.
         if (e is { Key: Key.A, KeyModifiers: KeyModifiers.Shift })
         {
             shell.MarkAllSeen();

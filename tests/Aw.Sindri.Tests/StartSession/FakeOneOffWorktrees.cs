@@ -17,6 +17,9 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
     /// <summary>Runs where git would delete the tree, with the token git would run under.</summary>
     public Func<CancellationToken, Task>? BeforeRemove { get; set; }
 
+    /// <summary>Runs where git would make the tree; the make is cancelled when its token is, as git's is.</summary>
+    public Action? BeforeMake { get; set; }
+
     public List<string> Names { get; } = [];
 
     public List<string> Removed { get; } = [];
@@ -31,6 +34,8 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
             return ValueTask.FromResult<Result<OneOffWorktree>>(failure);
         }
 
+        BeforeMake?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
         Names.Add(name);
         var path = "/wt/demo/" + name;
         _ = _live.Add(path);

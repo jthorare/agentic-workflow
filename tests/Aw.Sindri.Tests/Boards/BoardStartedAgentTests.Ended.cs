@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
@@ -39,6 +40,32 @@ public sealed partial class BoardStartedAgentTests
         await Stopped(reason);
 
         Assert.Equal(ended, await SaysEnded());
+    }
+
+    [Theory]
+    [InlineData(CardWakeState.Uncertain, "SND-WAKE-008")]
+    [InlineData(CardWakeState.Waiting, null)]
+    public async Task The_column_of_an_ended_agent_carries_the_refusal_of_the_opened_card(CardWakeState state, string? code)
+    {
+        const string message = "11111111-1111-4111-8111-111111111111";
+        await Stopped(SessionEndReason.Exit);
+        _wakes.Waiting.Add(new CardWake(_card, message, "hash", "go on", state));
+
+        var card = (await Board()).Cards.Single(c => c.Card.Id == _card);
+
+        Assert.Equal((true, code), (card.AgentEnded, card.ResumeRefusal?.Code));
+        Assert.Equal(code is not null, card.ResumeRefusal?.Fix.Contains($"sindri board card reply {_card.Value} --release {message}", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task A_card_whose_messages_cannot_be_read_is_left_out_of_the_ended_ones_and_the_board_still_reads()
+    {
+        await Stopped(SessionEndReason.Exit);
+        _wakes.Unopenable = SindriErrors.InvalidInput.With("no read");
+
+        var card = (await Board()).Cards.Single(c => c.Card.Id == _card);
+
+        Assert.False(card.AgentEnded);
     }
 
     [Fact]

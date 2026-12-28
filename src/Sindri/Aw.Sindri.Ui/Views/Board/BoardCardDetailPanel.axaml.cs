@@ -12,9 +12,13 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
 internal sealed partial class BoardCardDetailPanel : UserControl
 {
+    private readonly TerminalTyping _typing;
+
     public BoardCardDetailPanel()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(DetailChatTerminal, DispatchChatKey);
+        OpenDetailsAtTheirTop();
         KeepPrFocus();
         DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
@@ -85,8 +89,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
                 e.Handled = true;
                 break;
             case TerminalKeyRoute.Pane:
-                e.Handled = true;
-                DispatchChatKey(hub, name, e.KeySymbol);
+                _typing.Take(e, name);
                 break;
             case TerminalKeyRoute.Page:
             default:
@@ -108,8 +111,13 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         hub.DetailTerminal.State != TerminalState.Attached && e.Key is not (Key.Tab or Key.Escape or Key.F6)
         && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None;
 
-    private void DispatchChatKey(BoardHubViewModel hub, string name, string? symbol)
+    private void DispatchChatKey(string name, string? symbol)
     {
+        if (Hub is not { } hub)
+        {
+            return;
+        }
+
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
             _ = hub.ScrollDetail(1);
@@ -181,6 +189,16 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     private void OnShowDetails(object? sender, RoutedEventArgs e) => Hub?.ShowDetailPropertiesTab();
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
+
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnLoadLastMessage(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: StepMessageViewModel message })
+        {
+            await message.Load(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+#pragma warning restore MA0155
 
     private void OnToggleRunSteps(object? sender, RoutedEventArgs e) => CurrentCard?.ToggleSteps();
 

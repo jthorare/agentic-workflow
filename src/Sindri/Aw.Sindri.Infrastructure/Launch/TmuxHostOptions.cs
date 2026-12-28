@@ -18,5 +18,13 @@ internal sealed record TmuxHostOptions(string Executable = "tmux", string Socket
     /// <param name="home">The Sindri home.</param>
     /// <param name="stateDirectory">The state directory (AW_STATE_DIR, else ~/.agentic-workflow).</param>
     /// <returns>The options.</returns>
-    internal static TmuxHostOptions ForHome(string home, string stateDirectory) => new(Socket: DefaultSocket + HomeScope.Suffix(home, HomeScope.DefaultIn(stateDirectory)));
+    internal static TmuxHostOptions ForHome(string home, string stateDirectory) => ForHome(home, stateDirectory, AccountHome.Read());
+
+    /// <summary>The same for an account whose home folder is <paramref name="accountHome"/>: a Sindri installed there is the only one with <see cref="DefaultSocket"/> (issue 7062).</summary>
+    /// <param name="home">The Sindri home.</param>
+    /// <param name="stateDirectory">The state directory.</param>
+    /// <param name="accountHome">The account's own home folder, whatever HOME says, or null when it can't be read.</param>
+    /// <returns>The options.</returns>
+    internal static TmuxHostOptions ForHome(string home, string stateDirectory, string? accountHome) =>
+        new(Socket: DefaultSocket + HomeScope.Suffix(home, HomeScope.DefaultIn(stateDirectory, accountHome)));
 }

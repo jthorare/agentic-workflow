@@ -45,9 +45,9 @@ public sealed class ContextReviewFactsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task Approve()
+    private async Task Approve(string context = Context)
     {
-        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api"), new RepoEntry("web", "/repos/web")], Context: JsonDocument.Parse(Context).RootElement.Clone())).Value;
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api"), new RepoEntry("web", "/repos/web")], Context: JsonDocument.Parse(context).RootElement.Clone())).Value;
         _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Ct);
     }
 
@@ -87,6 +87,15 @@ public sealed class ContextReviewFactsTests
         Assert.False(web.ReviewersRead);
         Assert.Equal(("github", true, null), (snapshot.Github!.Source, snapshot.Github.Usable, snapshot.Github.LastCode));
         Assert.Equal(["owner:library", "repo:acme/api", "repo:acme/web"], _context.AskedAudience!.Allowed.Select(static k => k.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_human_reads_a_listed_repo_under_another_clone_name()
+    {
+        await Approve("""{"sources":{"github":{"repos":["acme/api","acme/service-api"]}}}""");
+        using var caller = _h.Callers.EnterService("reviews-test");
+        _ = await Facts().Read(Ct);
+        Assert.Contains("repo:acme/service-api", _context.AskedAudience!.Allowed.Select(static k => k.Value), StringComparer.Ordinal);
     }
 
     /// <summary>#4520: a head branch and a merge flag travel GitHub's JSON -> GitHubWire.ReadPull -> the connector -> ConnectorFeed.Pull -> the stored PullFacts -> the review list's ReviewPull; a dropped argument anywhere ends in a null here.</summary>

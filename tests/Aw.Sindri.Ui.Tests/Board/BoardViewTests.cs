@@ -550,4 +550,56 @@ public sealed class BoardViewTests
             Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":0}""", StringComparison.Ordinal));
         }
     }
+
+    [Fact]
+    public Task Details_open_at_their_top()
+    {
+        var notes = string.Join('\n', Enumerable.Repeat("line", 80));
+        var first = BoardSamples.Card("crd_1", "To Do", "First");
+        var second = BoardSamples.Card("crd_2", "To Do", "Second");
+        first = first with { Card = first.Card with { Notes = notes } };
+        second = second with { Card = second.Card with { Notes = notes } };
+
+        return OnBoard(async (window, hub) =>
+        {
+            var cards = hub.Columns.First(static c => c.Cards.Count > 0).Cards;
+            hub.SelectCard(cards[0]);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+
+            var viewer = window.GetVisualDescendants().OfType<ScrollViewer>()
+                .Single(static s => string.Equals(s.Name, "DetailPropertiesSection", StringComparison.Ordinal));
+            viewer.Offset = new Vector(0, 300);
+            Settle(window);
+            Assert.True(viewer.Offset.Y > 0);
+
+            await ARefreshKeepsThePlace(window, hub, viewer, first, second);
+
+            hub.SelectCard(cards[1]);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+            Assert.Equal(0, viewer.Offset.Y);
+
+            viewer.Offset = new Vector(0, 300);
+            Settle(window);
+            Assert.True(viewer.Offset.Y > 0);
+
+            hub.ShowDetailChatTab();
+            Settle(window);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+            Assert.Equal(0, viewer.Offset.Y);
+        }, BoardSamples.Board([first, second], [], leftBehind: 0, BoardSamples.Github));
+    }
+
+    // a refresh that changes the same card keeps the person's place
+    private async Task ARefreshKeepsThePlace(Window window, BoardHubViewModel hub, ScrollViewer viewer, BoardCardView first, BoardCardView second)
+    {
+        var kept = viewer.Offset.Y;
+        _server.SeedBoards(BoardSamples.Board([first with { Card = first.Card with { Title = "Renamed" } }, second], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        Settle(window);
+        Assert.Equal("Renamed", hub.SelectedCard?.Title);
+        Assert.Equal(kept, viewer.Offset.Y);
+    }
 }

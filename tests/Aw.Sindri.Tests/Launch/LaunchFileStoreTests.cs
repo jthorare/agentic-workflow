@@ -249,5 +249,51 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     }
 
     [Fact]
+    public void Forget_deletes_the_wrap_notes_in_both_locations()
+    {
+        var files = Create();
+        var primary = SeedWrap(A.FirstLaunchId, KnownInstants.Epoch);
+        var fallback = Seed(LaunchFiles.WrapLogName(A.FirstLaunchId), KnownInstants.Epoch);
+        var otherPrimary = SeedWrap(Second, KnownInstants.Epoch);
+        var otherFallback = Seed(LaunchFiles.WrapLogName(Second), KnownInstants.Epoch);
+
+        files.Forget(A.FirstLaunchId);
+
+        Expect.Equal((false, false, true, true), (File.Exists(primary), File.Exists(fallback), File.Exists(otherPrimary), File.Exists(otherFallback)));
+    }
+
+    [Fact]
+    public void Startup_sweep_removes_stale_wrap_notes_in_both_locations_but_keeps_fresh_live_and_unrelated_files()
+    {
+        var now = KnownInstants.Epoch.AddHours(1);
+        var third = LaunchId.From("LCH-00000000000000000000000000000003");
+        var files = Create();
+        var stalePrimary = SeedWrap(A.FirstLaunchId, now.AddSeconds(-61));
+        var staleFallback = Seed(LaunchFiles.WrapLogName(A.FirstLaunchId), now.AddSeconds(-61));
+        var livePrimary = SeedWrap(Second, now.AddMinutes(-5));
+        var liveFallback = Seed(LaunchFiles.WrapLogName(Second), now.AddMinutes(-5));
+        var freshPrimary = SeedWrap(third, now.AddSeconds(-59));
+        var stranger = Path.Combine(Options.WrapsDirectory, "notes.txt");
+        File.WriteAllText(stranger, "keep\n");
+        File.SetLastWriteTimeUtc(stranger, now.AddHours(-5).UtcDateTime);
+
+        var launches = files.Launches();
+        Assert.Contains(A.FirstLaunchId, launches);
+        Assert.Contains(Second, launches);
+        var removed = files.SweepStale(now, TimeSpan.FromSeconds(60), static launch => launch.Equals(Second));
+
+        Expect.Equal((2, false, false, true, true, true, true), (removed, File.Exists(stalePrimary), File.Exists(staleFallback), File.Exists(livePrimary), File.Exists(liveFallback), File.Exists(freshPrimary), File.Exists(stranger)));
+    }
+
+    private string SeedWrap(LaunchId launch, DateTimeOffset modified)
+    {
+        _ = Directory.CreateDirectory(Options.WrapsDirectory);
+        var path = Path.Combine(Options.WrapsDirectory, launch.Value + ".log");
+        File.WriteAllText(path, "2026-01-01T00:00:00Z heartbeat refused: away\n");
+        File.SetLastWriteTimeUtc(path, modified.UtcDateTime);
+        return path;
+    }
+
+    [Fact]
     public void The_secret_hash_directory_is_not_under_launches() => Expect.True(!Options.SecretsDirectory.StartsWith(Launches, StringComparison.Ordinal));
 }

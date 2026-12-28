@@ -193,6 +193,7 @@ internal sealed partial class LinearIssueSheetViewModel
         (Fields, Description, Comments, _comments, _pr, CanOpenPr) = ([], [], [], [], null, false);
         Threads.Clear();
         _linearAddress = null;
+        ResetBoardChoices();
         ClearEdit();
     }
 

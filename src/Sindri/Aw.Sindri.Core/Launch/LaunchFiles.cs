@@ -143,4 +143,12 @@ public static class LaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>'&lt;id&gt;.lock-wait'.</returns>
     public static string LockWaitName(LaunchId launch) => launch.Value + LockWaitSuffix;
+
+    /// <summary>The end of the name of the fallback heartbeat note file written by a wrap whose home is read-only (issue 6707).</summary>
+    public const string WrapLogSuffix = ".wrap.log";
+
+    /// <summary>The fallback heartbeat note file for <paramref name="launch"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.wrap.log'.</returns>
+    public static string WrapLogName(LaunchId launch) => launch.Value + WrapLogSuffix;
 }

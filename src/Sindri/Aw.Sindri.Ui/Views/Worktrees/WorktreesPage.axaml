@@ -138,6 +138,7 @@
                       <WrapPanel ItemSpacing="8" LineSpacing="2">
                         <TextBlock x:Name="WorktreeRepo" Classes="caption subtle" Text="{Binding RepoText}" />
                         <TextBlock x:Name="WorktreeKind" Classes="caption subtle" Text="{Binding KindText}" />
+                        <TextBlock x:Name="WorktreeRead" Classes="caption subtle" Text="{Binding ReadText}" IsVisible="{Binding HasReadText}" />
                         <TextBlock x:Name="WorktreePath" Classes="caption subtle" Text="{Binding PathText}" TextWrapping="Wrap" />
                       </WrapPanel>
                     </StackPanel>

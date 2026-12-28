@@ -55,14 +55,15 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
     // the ask with what the forge says now, and why nobody is woken when the pull request moved on
     private async ValueTask<(BoardWakeAsk Ask, BoardWoken? Skip, BaseRed There)> Read(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
-        var read = await pulls.Get(PrWaitBlock.LinkOf(ask.Pr), cancellationToken).ConfigureAwait(false);
+        var link = PrWaitBlock.LinkOf(ask.Pr);
+        var read = await pulls.Get(link, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             // why: a conflict is told once per head and base, and only the forge says the base; a red commit was said by its event
             return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, default);
         }
 
-        var now = ask with { BaseSha = ask.Conflict ? read.Value.BaseSha : ask.BaseSha, HeadSeen = true };
+        var now = ask with { HeadSeen = true };
         var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
         if (MovedOn(ask, read.Value))
         {
@@ -75,8 +76,41 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return (now, new BoardWoken(BoardWakeBranch.Skip, card, why), default);
         }
 
+        if (ask.Conflict)
+        {
+            var head = await ReadBaseHead(link, read.Value.Base, cancellationToken).ConfigureAwait(false);
+            if (head is null)
+            {
+                return (now, new BoardWoken(BoardWakeBranch.Skip, card, "the pull request's base branch can't be read now") { AskAgain = true }, default);
+            }
+
+            now = now with { BaseSha = head };
+        }
+
         // why: read here, before the card's lock
-        return (now, null, ask.Conflict ? default : await mainRed.FailsToo(PrWaitBlock.LinkOf(ask.Pr), read.Value, cancellationToken).ConfigureAwait(false));
+        return (now, null, ask.Conflict ? default : await mainRed.FailsToo(link, read.Value, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<string?> ReadBaseHead(string link, string branch, CancellationToken cancellationToken)
+    {
+        if (RepoOf(link) is not { } repo)
+        {
+            return null;
+        }
+
+        var head = await pulls.BranchHead(repo, branch, cancellationToken).ConfigureAwait(false);
+        return head.IsError ? null : head.Value;
+    }
+
+    private static PullRepo? RepoOf(string link)
+    {
+        if (!Uri.TryCreate(link, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2 ? new PullRepo(uri.Host, segments[0], segments[1]) : null;
     }
 
     // why: a forge that still computes whether the pull request merges leaves it a conflict, because its event said so

@@ -17,9 +17,8 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
         var chosen = message.Agent ?? CardAgents.Of(card.Card);
         var agent = catalog.Resolve(AgentId.From(chosen));
         var ready = agent is null ? null : await checks.Agent(agent, cancellationToken).ConfigureAwait(false);
-        if (ready is not { Installed: true, SignedIn: true })
+        if (CardSeatChoices.Lacks(ready) is { } lacks)
         {
-            var lacks = ready is { Installed: true } ? "not signed in" : "not installed";
             return SindriErrors.WakeAgentUnavailable.With($"{CardAgents.Name(chosen)} is {lacks}, so nothing started (fix: {ready?.SignInCommand ?? "install it, or pick another agent"})");
         }
 
