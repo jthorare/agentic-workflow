@@ -133,6 +133,7 @@
           </StackPanel>
         </ScrollViewer>
         <!-- Over the chat, so that it moves nothing; a finger goes through it. -->
+        <!-- No live region, here or on the button: a scroll reads by itself and that is not spoken; the chat speaks what a press brought. -->
         <Border Classes="phone-card older" HorizontalAlignment="Center" Padding="12,8" IsHitTestVisible="False">
           <Border.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -140,14 +141,14 @@
               <Binding Path="!HasOlderFailed" />
             </MultiBinding>
           </Border.IsVisible>
-          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
         </Border>
         <!-- Low, one above the other, so that neither covers the other at any text size. -->
         <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8" Spacing="8">
           <!-- A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. A button: VoiceOver can't scroll up from the top.
                It takes no focus, so a press leaves the keyboard open and hides nothing that has the focus. It lies over the chat, so a drag on it scrolls the chat. -->
           <Button x:Name="OlderAgain" Classes="phone small" HorizontalAlignment="Center" Focusable="False" Click="OnOlderAgain" IsVisible="{Binding HasOlderFailed}"
-                  AutomationProperties.Name="{Binding OlderNote}" AutomationProperties.LiveSetting="Polite">
+                  AutomationProperties.Name="{Binding OlderNote}">
             <Button.GestureRecognizers>
               <ScrollGestureRecognizer CanVerticallyScroll="True" IsScrollInertiaEnabled="False" />
             </Button.GestureRecognizers>
