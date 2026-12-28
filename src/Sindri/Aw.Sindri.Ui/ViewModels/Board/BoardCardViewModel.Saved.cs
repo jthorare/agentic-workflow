@@ -18,7 +18,7 @@ internal sealed partial class BoardCardViewModel
     public bool IsTitleFromIssue { get; private set => Set(ref field, value); }
 
     /// <summary>True when the box holds a title that was not sent.</summary>
-    public bool HasTypedTitle => !string.Equals(TitleText, _savedTitle, StringComparison.Ordinal);
+    public bool HasTypedTitle => !string.Equals(TitleText, KnownTitle, StringComparison.Ordinal);
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>Why the title can't be changed.</summary>
@@ -51,10 +51,16 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>A new title waiting to be sent, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
     internal SetBoardCardDetailsBody? UnsavedTitle(string card) =>
-        string.IsNullOrWhiteSpace(TitleText) || Unsaved(TitleText, _savedTitle) is not { } title ? null : new(card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+        string.IsNullOrWhiteSpace(TitleText) || Unsaved(TitleText, KnownTitle) is not { } title ? null : new(card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
 
-    /// <summary>Puts the title Sindri has back in the box.</summary>
-    internal void RestoreTitle() => TitleText = _savedTitle;
+    /// <summary>The title on its way to Sindri, or null.</summary>
+    internal string? SendingTitle { get; set; }
+
+    // why: a title on its way is what Sindri will have, so going back to the older one would send it again
+    private string KnownTitle => SendingTitle ?? _savedTitle;
+
+    /// <summary>Puts the title Sindri has, or is being sent, back in the box.</summary>
+    internal void RestoreTitle() => TitleText = KnownTitle;
 
     /// <summary>Marks the sent fields as stored.</summary>
     internal void DetailsSaved(SetBoardCardDetailsBody sent)

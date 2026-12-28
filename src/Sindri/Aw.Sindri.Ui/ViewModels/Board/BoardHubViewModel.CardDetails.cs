@@ -50,7 +50,17 @@ internal sealed partial class BoardHubViewModel
         }
 
         var sent = typed with { Card = resolved.Value.CardId };
+        if (sent.Title is not null)
+        {
+            card.SendingTitle = sent.Title;
+        }
+
         var saved = await _api.SetBoardCardDetails(url, sent, cancellationToken).ConfigureAwait(true);
+        if (sent.Title is not null)
+        {
+            card.SendingTitle = null;
+        }
+
         if (saved.IsError)
         {
             card.ShowProblem(Labels.BoardActionFailed("save this card", saved.Error));

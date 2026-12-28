@@ -195,8 +195,10 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return await Add(step.Upsert, step.Id, step.Board, step.Grant, cancellationToken).ConfigureAwait(false);
         }
 
-        // why: an agent or a workflow resends its card; that must not undo a rename (issue 6102)
-        var renamed = await BoardCardStanding.WasRenamed(views, card, cancellationToken).ConfigureAwait(false);
+        // why: an agent or a workflow resends its card; that must not undo a rename (issue 6102). Linear owns the title of its issue, so its sync writes it
+        var renamed = step.Upsert.Source.Kind == BoardCardSource.Linear
+            ? Results.Success(value: false)
+            : await BoardCardStanding.WasRenamed(views, card, cancellationToken).ConfigureAwait(false);
         if (renamed.IsError)
         {
             return renamed.Error;
