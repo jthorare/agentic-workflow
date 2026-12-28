@@ -101,6 +101,8 @@ public sealed partial class MergeCardServiceTests
         var pressed = await Press(card);
 
         Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        Assert.False(pressed.Value.AlreadyMerged);
+        Assert.Equal($"merged acme/api#1 at {Head[..7]}", Assert.Single(await MergeLines(card)).Reason);
     }
 
     [Fact]
