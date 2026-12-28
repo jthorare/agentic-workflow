@@ -8,7 +8,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 internal sealed partial class GraphWorkflow
 {
     // A retry wait over one second becomes a workflow timer, not a sleep inside the worker: it survives a worker restart, and a lasting store error
-    // does not hold the workflow task for the whole backoff (about 51 s).
+    // does not hold the workflow task for the whole backoff (about 51 s). A pause of the writes is waited out inside the attempt (PauseInterceptor).
     private static readonly TimeSpan _localRetryThreshold = TimeSpan.FromSeconds(1);
 
     private bool _local;

@@ -27,7 +27,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
-        Findings = new ReviewFindingsViewModel(api, Diff, Clock);
+        Findings = new ReviewFindingsViewModel(api, Diff, Clock, preferences);
         Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }

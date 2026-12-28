@@ -222,6 +222,41 @@ internal sealed partial class FakeSindriApi
         return Answer<ReviewPage>(api, ReviewRoutes.Page(repo, number), cached ? ReviewPageCachedAnswer ?? ReviewPageAnswer : ReviewPageAnswer);
     }
 
+    private readonly List<ReviewFindingSend> _findingSends = [];
+
+    /// <summary>Every finding posted, in order.</summary>
+    public IReadOnlyList<ReviewFindingSend> FindingSends
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _findingSends];
+            }
+        }
+    }
+
+    /// <summary>While set, a post waits for it.</summary>
+    public TaskCompletionSource? ReviewFindingGate { get; set; }
+
+    /// <summary>What a post answers.</summary>
+    public RouteAnswer ReviewFindingAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"already":false}""");
+
+    public async Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _findingSends.Add(send);
+        }
+
+        if (ReviewFindingGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer<ReviewFindingPosted>(api, ReviewRoutes.Comment(repo, number), ReviewFindingAnswer);
+    }
+
     public async Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken)
     {
         lock (_gate)

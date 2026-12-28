@@ -37,6 +37,21 @@ public sealed class BoardAddCardTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public Task A_new_card_in_a_long_column_is_scrolled_into_view() => OnBoard(async (window, hub) =>
+    {
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "Fix the gate", column);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => InView(window));
+    }, more: 40);
+
+    private static bool InView(Window window) =>
+        window.GetVisualDescendants().OfType<Border>()
+            .FirstOrDefault(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel vm && string.Equals(vm.Title, "Fix the gate", StringComparison.Ordinal)) is { } face
+        && face.TranslatePoint(new Point(0, face.Bounds.Height), window) is { Y: > 0 } bottom
+        && bottom.Y <= window.Height;
+
+    [Fact]
     public Task The_first_line_is_the_title_and_the_rest_the_notes() => OnBoard(async (window, hub) =>
     {
         _ = Draft(window, hub, Message);
