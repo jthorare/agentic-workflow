@@ -19,24 +19,24 @@
         <ItemsControl ItemsSource="{Binding Runs}" ItemTemplate="{StaticResource FooterRunTemplate}" Classes="footer-runs" Classes.first="{Binding IsFirst}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         </ItemsControl>
-        <Border Width="1" Height="12" Background="{StaticResource Brush.Hairline}" IsVisible="{Binding !IsLast}" />
+        <Border Width="1" Height="12" Background="{DynamicResource Brush.Hairline}" IsVisible="{Binding !IsLast}" />
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.frame">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Border.frame.accent">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
     <Style Selector="Border.frame.list">
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Border.frame.list.accent">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
     <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border. -->
     <Style Selector="Button">
@@ -46,27 +46,27 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="FontSize" Value="{StaticResource Type.Caption.Size}" />
       <Setter Property="FontWeight" Value="{StaticResource Type.Button.Weight}" />
-      <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     </Style>
-    <Style Selector="ItemsControl.footer-runs TextBlock.caption"><Setter Property="Foreground" Value="{StaticResource Brush.InkSubtle}" /></Style>
-    <Style Selector="ItemsControl.footer-runs.first TextBlock.caption"><Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" /></Style>
+    <Style Selector="ItemsControl.footer-runs TextBlock.caption"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="ItemsControl.footer-runs.first TextBlock.caption"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
     <Style Selector="Ellipse.state-dot">
       <Setter Property="Width" Value="6" />
       <Setter Property="Height" Value="6" />
-      <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+      <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
     </Style>
-    <Style Selector="Ellipse.state-dot.attention"><Setter Property="Fill" Value="{StaticResource Brush.Attention}" /></Style>
-    <Style Selector="Ellipse.state-dot.error"><Setter Property="Fill" Value="{StaticResource Brush.Error}" /></Style>
-    <Style Selector="Ellipse.state-dot.ended"><Setter Property="Fill" Value="{StaticResource Brush.InkSubtle}" /></Style>
-    <Style Selector="TextBlock.state-word"><Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" /></Style>
-    <Style Selector="TextBlock.state-word.attention"><Setter Property="Foreground" Value="{StaticResource Brush.Attention}" /></Style>
-    <Style Selector="TextBlock.state-word.error"><Setter Property="Foreground" Value="{StaticResource Brush.Error}" /></Style>
+    <Style Selector="Ellipse.state-dot.attention"><Setter Property="Fill" Value="{DynamicResource Brush.Attention}" /></Style>
+    <Style Selector="Ellipse.state-dot.error"><Setter Property="Fill" Value="{DynamicResource Brush.Error}" /></Style>
+    <Style Selector="Ellipse.state-dot.ended"><Setter Property="Fill" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="TextBlock.state-word"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
+    <Style Selector="TextBlock.state-word.attention"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+    <Style Selector="TextBlock.state-word.error"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
   </UserControl.Styles>
   <Grid RowDefinitions="32,*,28">
-    <Border Grid.Row="0" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="0,0,0,1" Padding="16,0">
+    <Border Grid.Row="0" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1" Padding="16,0">
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" VerticalAlignment="Center">
         <TextBlock Classes="body subtle" Text="Agents ›" Margin="0,0,12,0" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" x:Name="HeaderName" FontSize="16" LineHeight="24" FontWeight="SemiBold" Text="{Binding HeaderName}" Margin="0,0,12,0" VerticalAlignment="Center" />
@@ -97,7 +97,7 @@
       <!-- The live pane, its card states and the ended banner: the chrome-free pane the drawer and the wall embed too (boards spec PR 4). -->
       <term:EmbeddedTerminalPane Grid.Column="1" x:Name="Embedded" Margin="12,8,12,12" />
     </Grid>
-    <Border Grid.Row="2" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,0">
+    <Border Grid.Row="2" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,0">
       <ItemsControl x:Name="Footer" ItemsSource="{Binding FooterParts}" ItemTemplate="{StaticResource FooterPartTemplate}" AutomationProperties.Name="{Binding FooterText}" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       </ItemsControl>

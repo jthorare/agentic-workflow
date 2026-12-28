@@ -77,6 +77,19 @@ public sealed class CliAgentsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Agents_and_show_say_that_an_idle_sessions_work_runs_in_the_background()
+    {
+        const string says = "IDLE · work runs in the background since 2026-12-28T04:00:00Z";
+        var row = Row(SessionsRig.Cursor(), "Cursor") with { BackgroundSince = new DateTimeOffset(2026, 12, 28, 4, 0, 0, TimeSpan.Zero) };
+
+        _ = await Verbs(_up, new Api(HttpStatusCode.OK, Body(ListOf([row])))).Run([], Token);
+        _ = await Verbs(_up, new Api(HttpStatusCode.OK, Body(new SessionView(row, Cwd: null, StateHistory: null, SessionData.T0)))).Run(["show", "cursor/pid-333-100"], Token);
+
+        Assert.Contains($"cursor/pid-333-100  {says}  -  ", _out.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"state:    {says} since ", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Agents_cli_exits_1_when_serve_is_down()
     {
         var api = new Api(HttpStatusCode.OK, "{}");

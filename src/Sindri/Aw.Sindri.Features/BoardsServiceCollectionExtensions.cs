@@ -15,6 +15,7 @@ using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.Instructions;
 using Aw.Sindri.Features.PrCheckout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,6 +34,7 @@ internal static class BoardsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<CommandGateLock>();
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
+        _ = services.AddScoped<IValidator<SetStandingInstructionsRequest>, AcceptAllValidator<SetStandingInstructionsRequest>>().AddCommand<SetStandingInstructionsRequest, SetStandingInstructionsResponse, SetStandingInstructionsService>().AddScoped<IValidator<GetStandingInstructionsRequest>, AcceptAllValidator<GetStandingInstructionsRequest>>().AddQuery<GetStandingInstructionsRequest, GetStandingInstructionsResponse, GetStandingInstructionsService>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
             .AddSingleton<CardRunIndex>().AddSingleton<SilentLaunches>().AddScoped<CardRunProgressReader>().AddScoped<BoardLiveSources>().AddScoped<CardEndedAgents>().AddScoped<BoardPullReads>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()
@@ -91,6 +93,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<Mate.RestartMateRun>()
             .AddSingleton<Mate.MateSeats>().AddScoped<IValidator<Mate.GetMateMessagesRequest>, AcceptAllValidator<Mate.GetMateMessagesRequest>>().AddQuery<Mate.GetMateMessagesRequest, Mate.GetMateMessagesResponse, Mate.GetMateMessagesService>()   // issue 5668: the owner's chat with the Mate
             .AddScoped<IValidator<Mate.MessageMateRequest>, AcceptAllValidator<Mate.MessageMateRequest>>().AddUngatedCommand<Mate.MessageMateRequest, Mate.MessageMateResponse, Mate.MessageMateService>()   // a send waits a second for the input box; the service checks its own input and sends one at a time
+            .AddSingleton<Mate.MateAskGate>().AddScoped<Mate.MateAskRights>().AddScoped<IValidator<Mate.GetMateAskRequest>, AcceptAllValidator<Mate.GetMateAskRequest>>().AddQuery<Mate.GetMateAskRequest, Mate.MateAskView, Mate.GetMateAskService>()   // card agents asking the home Mate (issue 6109)
+            .AddScoped<IValidator<Mate.AskMateRequest>, AcceptAllValidator<Mate.AskMateRequest>>().AddUngatedCommand<Mate.AskMateRequest, Mate.MateAskView, Mate.AskMateService>().AddScoped<IValidator<Mate.AnswerMateAskRequest>, AcceptAllValidator<Mate.AnswerMateAskRequest>>().AddCommand<Mate.AnswerMateAskRequest, Mate.MateAskView, Mate.AnswerMateAskService>()
             .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>();   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
 
     /// <summary>The settle and Linear state ports, then the Linear sync and its service, which registers before the collision radar.</summary>
