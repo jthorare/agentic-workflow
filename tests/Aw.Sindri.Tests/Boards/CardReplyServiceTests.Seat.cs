@@ -35,6 +35,26 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task The_seat_of_an_idle_agent_says_since_when_its_own_background_work_runs()
+    {
+        var w = await World.Start(_home.Path);
+        _ = w.Files.Reporting.Add(_launch);
+        w.EndTurn();
+        var nothing = (await Seat(w)).Value;
+        var since = w.Slice.Clock.GetUtcNow();
+        w.Files.Wait(_launch, since);
+
+        var waits = (await Seat(w)).Value;
+        w.Files.StartTurn(_launch);
+        var goesOn = (await Seat(w)).Value;
+
+        // why: 'idle' stays, for the agent still takes a line; the time says that the card is not free
+        Assert.Equal(("idle", null), (nothing.State, nothing.BackgroundSince));
+        Assert.Equal(("idle", "wake", since), (waits.State, waits.Route, waits.BackgroundSince));
+        Assert.Equal(("working", null), (goesOn.State, goesOn.BackgroundSince));
+    }
+
+    [Fact]
     public async Task A_card_with_no_running_agent_never_routes_to_wake_before_that_is_built()
     {
         var w = await World.Start(_home.Path);
@@ -56,6 +76,7 @@ public sealed partial class CardReplyServiceTests
         var seat = (await Seat(w)).Value;
 
         Assert.Equal(("none", "SND-WAKE-008"), (seat.Route, seat.Refusal!.Code));
+        Assert.Equal(CardWakeSentences.Held(_card, (await w.Wakes.Open(_card, Token)).Value), seat.Refusal);
         Assert.Contains("--release " + First, seat.Refusal.Fix, StringComparison.Ordinal);
     }
 

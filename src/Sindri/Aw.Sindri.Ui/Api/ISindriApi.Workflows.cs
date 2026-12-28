@@ -61,6 +61,13 @@ internal partial interface ISindriApi
     /// <returns>The runs, SND-GRAPH-008 for an unknown workflow, SND-GRAPH-105 for one that is off, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunList>> WorkflowRuns(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows/{slug}/runs?status=running: the runs that aren't over (queued, running or waiting), newest first.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The runs, or what <see cref="WorkflowRuns"/> fails with.</returns>
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows/{slug}/runs?before=ID: the runs older than <paramref name="before"/>, newest first (#3305: Show older runs; #4557: by the oldest run shown, so a run that came or went meanwhile moves nothing).</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
@@ -75,6 +82,22 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The run, SND-GRAPH-101 for an unknown one, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message: what the agent step that ended last said (issue 6762).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The message or why there is none, SND-GRAPH-101 for an unknown run, or SND-UI-002/003.</returns>
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message?node=&amp;item=: what one agent step said last (issue 6762).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="node">The step.</param>
+    /// <param name="item">The item's position, 0 for a step that runs once.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The message or why there is none, SND-GRAPH-101 for an unknown run, or SND-UI-002/003.</returns>
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflows/{slug}/runs: starts a run of the active revision by hand. A human action, sent once, never retried.</summary>
     /// <param name="api">The base URL.</param>

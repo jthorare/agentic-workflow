@@ -24,8 +24,8 @@ if ! command -v tmux >/dev/null 2>&1; then echo "ok - # SKIP tmux is not install
 # The physical path: tmux reports a pane's folder with symlinks resolved (on macOS /var is /private/var), and the config
 # only writes ~ when that starts with $HOME.
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
-SOCK="aw-tmux-test-$$"
-cleanup() { tmux -L "$SOCK" kill-server 2>/dev/null; rm -rf "$WORK"; }
+SOCK="$WORK/t.sock"   # a full path: tmux never falls back to /tmp (#7062)
+cleanup() { tmux -S "$SOCK" kill-server 2>/dev/null; rm -rf "$WORK"; }
 trap cleanup EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 CONF="$HOME/.tmux.conf"
@@ -52,13 +52,13 @@ check "install exits 0" "$rc" "0"
 contains "install says it wrote the file" "$out" "installed $CONF"
 check "~/.tmux.conf is the toolkit config" "$(same_as_toolkit)" "same"
 check "no backup on a clean box" "$(backups)" "0"
-tmux -L "$SOCK" -f "$CONF" new-session -d -s t -c "$HOME"; rc=$?
+tmux -S "$SOCK" -f "$CONF" new-session -d -s t -c "$HOME"; rc=$?
 check "tmux starts with the config" "$rc" "0"
-check "status-style is bg=default,fg=white" "$(tmux -L "$SOCK" show -gv status-style)" "bg=default,fg=white"
-contains "the folder shows ~ for home" "$(tmux -L "$SOCK" display -p -t t "#{T:status-right}")" "#[fg=white]~ "
-contains "the session chip turns yellow on the prefix key" "$(tmux -L "$SOCK" show -gv status-left)" "#{?client_prefix,#[bg=yellow"
-lacks "no clock in status-right" "$(tmux -L "$SOCK" show -gv status-right)" "%H"
-tmux -L "$SOCK" kill-server 2>/dev/null
+check "status-style is bg=default,fg=white" "$(tmux -S "$SOCK" show -gv status-style)" "bg=default,fg=white"
+contains "the folder shows ~ for home" "$(tmux -S "$SOCK" display -p -t t "#{T:status-right}")" "#[fg=white]~ "
+contains "the session chip turns yellow on the prefix key" "$(tmux -S "$SOCK" show -gv status-left)" "#{?client_prefix,#[bg=yellow"
+lacks "no clock in status-right" "$(tmux -S "$SOCK" show -gv status-right)" "%H"
+tmux -S "$SOCK" kill-server 2>/dev/null
 # 256-color numbers would ignore the terminal's theme.
 check "the config has no 256-color numbers" "$(grep -Ec 'colou?r[0-9]' "$ROOT/config/tmux/tmux.conf")" "0"
 

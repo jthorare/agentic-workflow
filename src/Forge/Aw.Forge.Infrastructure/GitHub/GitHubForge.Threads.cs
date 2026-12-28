@@ -15,7 +15,7 @@ internal sealed partial class GitHubForge
             return refused;
         }
 
-        var inline = await InlineComments(pull, cancellationToken).ConfigureAwait(false);
+        var inline = await InlineComments(_api, pull, cancellationToken).ConfigureAwait(false);
         if (inline.IsError)
         {
             return inline.Error;
@@ -27,7 +27,7 @@ internal sealed partial class GitHubForge
             return reviews.Error;
         }
 
-        var comments = await TopLevelComments(pull, cancellationToken).ConfigureAwait(false);
+        var comments = await TopLevelComments(_api, pull, cancellationToken).ConfigureAwait(false);
         if (comments.IsError)
         {
             return comments.Error;
@@ -85,13 +85,13 @@ internal sealed partial class GitHubForge
             return bad.Error;
         }
 
-        var inline = await InlineComments(pull, cancellationToken).ConfigureAwait(false);
+        var inline = await InlineComments(_api.Fresh, pull, cancellationToken).ConfigureAwait(false);
         if (inline.IsError)
         {
             return inline.Error;
         }
 
-        var issue = await TopLevelComments(pull, cancellationToken).ConfigureAwait(false);
+        var issue = await TopLevelComments(_api.Fresh, pull, cancellationToken).ConfigureAwait(false);
         if (issue.IsError)
         {
             return issue.Error;

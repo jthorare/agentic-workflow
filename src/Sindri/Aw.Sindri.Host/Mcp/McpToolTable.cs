@@ -20,7 +20,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class McpToolTable
 {
     private static readonly IReadOnlyList<Tool> _tools = [ContextTools.QueryTool, ContextTools.SourcesTool, ContextTools.LensesTool, ConceptTools.Tool, PageTools.Tool, GraphTools.NodeTool, GraphTools.NeighborsTool,
-        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, WorkflowCallTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
+        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. MateTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, WorkflowCallTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
 
     // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human
     private static readonly FrozenSet<string> _repoScoped = FrozenSet.Create(StringComparer.Ordinal,
@@ -120,6 +120,7 @@ internal static class McpToolTable
     {
         PrWaitTool.Name => PrWaitTool.Call(services, call.Arguments, cancellationToken),
         WorkflowWaitTool.Name => WorkflowWaitTool.Call(services, call.Arguments, cancellationToken),
+        MateTools.Ask or MateTools.AskGet or MateTools.AskAnswer => MateTools.Call(call.Name, services, call.Arguments, cancellationToken),
         WorkflowCallTool.Name => WorkflowCallTool.Call(services, call.Arguments, cancellationToken),
         _ => Dispatch(services, call, cancellationToken),
     };
@@ -151,7 +152,7 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive or BoardTools.AgentWake or BoardTools.AgentGet or BoardTools.CardDetails or BoardTools.RepoList or BoardTools.LinearTeamList
+            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardFinish or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive or BoardTools.AgentWake or BoardTools.AgentGet or BoardTools.CardDetails or BoardTools.RepoList or BoardTools.LinearTeamList
                 => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),

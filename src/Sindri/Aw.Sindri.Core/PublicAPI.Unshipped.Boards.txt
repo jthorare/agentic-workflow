@@ -98,6 +98,7 @@ static Aw.Sindri.Core.Missions.MissionRedMain.operator !=(Aw.Sindri.Core.Mission
 static Aw.Sindri.Core.Missions.MissionRedMain.operator ==(Aw.Sindri.Core.Missions.MissionRedMain? left, Aw.Sindri.Core.Missions.MissionRedMain? right) -> bool
 static Aw.Sindri.Core.Missions.MissionRow.operator !=(Aw.Sindri.Core.Missions.MissionRow? left, Aw.Sindri.Core.Missions.MissionRow? right) -> bool
 static Aw.Sindri.Core.Missions.MissionRow.operator ==(Aw.Sindri.Core.Missions.MissionRow? left, Aw.Sindri.Core.Missions.MissionRow? right) -> bool
+Aw.Sindri.Core.Forge.IPullRequests.BranchHead(Aw.Sindri.Core.Forge.PullRepo! repo, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 static Aw.Sindri.Core.Missions.MissionStageRow.operator !=(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
 static Aw.Sindri.Core.Missions.MissionStageRow.operator ==(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.MissionsNotBuilt -> Aw.Kernel.ErrorDefinition!
@@ -602,7 +603,7 @@ Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definiti
 Aw.Sindri.Core.Boards.BoardCardNames
 static Aw.Sindri.Core.Boards.BoardCardNames.Numbered(string? issueKey, string! title) -> string!
 Aw.Sindri.Core.Launches.LaunchFacts
-Aw.Sindri.Core.Launches.LaunchFacts.LaunchFacts(Aw.Sindri.Core.Launches.ILaunchViews! launches, Aw.Sindri.Core.Launch.ISessionSandboxes! sandboxes, Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
+Aw.Sindri.Core.Launches.LaunchFacts.LaunchFacts(Aw.Sindri.Core.Launches.ILaunchViews! launches, Aw.Sindri.Core.Launch.ISessionSandboxes! sandboxes, Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Text.ITextScrubber! scrubber, Aw.Sindri.Core.Launches.ILaunchFiles! files) -> void
 Aw.Sindri.Core.Launches.LaunchFacts.Names(System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>! steps, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>!>
 Aw.Sindri.Core.Launches.LaunchFacts.Sandboxes(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launch.LaunchId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Sandbox.SessionSandbox!>!>
 Aw.Sindri.Core.Launches.LaunchFacts.Steps(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launch.LaunchId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>!>
@@ -707,6 +708,8 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+static readonly Aw.Sindri.Core.SindriErrors.MateAskNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateAskRefused -> Aw.Kernel.ErrorDefinition!
 const Aw.Sindri.Core.Instructions.StandingTexts.MaxLength = 4000 -> int
 Aw.Sindri.Core.Instructions.IStandingInstructions
 Aw.Sindri.Core.Instructions.IStandingInstructions.Read(Aw.Sindri.Core.Ids.BoardId? board, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Instructions.StandingTexts!>!>
@@ -772,6 +775,8 @@ Aw.Sindri.Core.Boards.ICardLaunchNames
 Aw.Sindri.Core.Boards.ICardLaunchNames.Of(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.get -> bool
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.ResumeRefusal.get -> Aw.Sindri.Core.Boards.CardSeatRefusal?
+Aw.Sindri.Core.Boards.BoardCardView.ResumeRefusal.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingCard
 Aw.Sindri.Core.WaitingNotices.WaitingCard.WaitingCard(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, Aw.Sindri.Core.Ids.BoardId BoardId, string! Board) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingCard.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out Aw.Sindri.Core.Ids.BoardId BoardId, out string! Board) -> void

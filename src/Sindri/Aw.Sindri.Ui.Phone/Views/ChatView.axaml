@@ -28,7 +28,6 @@
     </Style>
     <Style Selector="StackPanel.message">
       <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="MaxWidth" Value="{DynamicResource Chat.BubbleWidth}" />
       <Setter Property="Margin" Value="0,0,0,12" />
       <Setter Property="Spacing" Value="4" />
     </Style>
@@ -100,6 +99,11 @@
             <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
             <TextBlock Classes="phone-caption" Text="{Binding Start}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <ItemsControl x:Name="Talk">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.DataTemplates>
                 <DataTemplate x:DataType="c:ChatDivider">
                   <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />

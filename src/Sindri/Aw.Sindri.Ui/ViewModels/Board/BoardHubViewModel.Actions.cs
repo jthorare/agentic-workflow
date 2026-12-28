@@ -68,6 +68,9 @@ internal sealed partial class BoardHubViewModel
     public string AutoMoveText => Labels.BoardAutoMove;
 #pragma warning restore CA1822, MA0041
 
+    /// <summary>Scrolls the board to a card by its id, when wired by the view.</summary>
+    internal Action<string>? RevealCard { get; set; }
+
     /// <summary>Clears the live filter query.</summary>
     internal void ClearFilter() => FilterQuery = string.Empty;
 
@@ -106,7 +109,7 @@ internal sealed partial class BoardHubViewModel
     private async Task<(BoardCardRowView Card, string Say)?> AddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(column);
-        var message = NewCardMessage.Of(column.NewCardTitle);
+        var message = NewCardMessage.Of(column.NewCardTitle, Repo);
         if (message.Title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
         {
             return null;
@@ -123,7 +126,7 @@ internal sealed partial class BoardHubViewModel
 
             if (_url is not { } url)
             {
-                CommitLocalCard(column, message.Title);
+                CommitLocalCard(column, message);
                 return null;
             }
 
@@ -160,6 +163,8 @@ internal sealed partial class BoardHubViewModel
             return null;
         }
 
+        RevealCard?.Invoke(card.Id);
+
         // why: an agent the card had before knows nothing of new notes; a new card's first message holds them
         return (card, existing && notes is not null ? Labels.BoardNotesAdded : string.Empty);
     }
@@ -177,7 +182,7 @@ internal sealed partial class BoardHubViewModel
         {
             if (added.Error.IsNotFound())
             {
-                CommitLocalCard(column, message.Title);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
+                CommitLocalCard(column, message);   // server predates POST /sindri/board-cards (#5465): keep responsive in-session
                 return null;
             }
 
@@ -213,11 +218,11 @@ internal sealed partial class BoardHubViewModel
         return saved.IsError ? Labels.BoardActionFailed("add the notes", saved.Error) + " " + Labels.BoardNothingStarted : null;
     }
 
-    private void CommitLocalCard(BoardColumnViewModel column, string title)
+    private void CommitLocalCard(BoardColumnViewModel column, NewCardMessage message)
     {
         column.CancelAddCard();
         var id = "crd_local_" + Guid.NewGuid().ToString("N")[..8];
-        var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, title, Version: 1)), _ports);
+        var card = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, column.Key, message.Title, Version: 1, Notes: message.Notes)), _ports);
         card.SetQuickActionContext(QuickActionContext());
         _cards[(0, id)] = card;
         column.Show([.. column.All, card], FiltersLeftBehind, FilterQuery);

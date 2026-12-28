@@ -59,6 +59,24 @@ public sealed partial class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task With_two_agents_on_a_card_the_reply_names_the_one_that_gets_it_before_and_after_the_send()
+    {
+        var w = await World.Start(_home.Path);
+        var detail = (await new OneCard().Get(_card, Token)).Value!;
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var persons = (await w.Targets.Resolve(detail, automatic: false, Token)).Value;
+        var runs = (await w.Targets.Resolve(detail, automatic: true, Token)).Value;
+        var sent = await w.Reply(First);
+        var again = await w.Reply(First);
+
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_launch), persons.Agent);   // why: the words of the card's own session link, so a person can match them
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_runLaunch), runs.Agent);
+        Assert.Equal(persons.Agent, sent.Value.To);
+        Assert.Null(again.Value.To);   // why: the second call typed nothing
+    }
+
+    [Fact]
     public async Task A_reply_is_sent_and_recorded_once_and_the_same_id_sends_nothing_again()
     {
         var w = await World.Start(_home.Path);

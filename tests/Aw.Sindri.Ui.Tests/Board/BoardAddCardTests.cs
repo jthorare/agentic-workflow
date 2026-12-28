@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -36,6 +37,21 @@ public sealed class BoardAddCardTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public Task A_new_card_in_a_long_column_is_scrolled_into_view() => OnBoard(async (window, hub) =>
+    {
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "Fix the gate", column);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => InView(window));
+    }, more: 40);
+
+    private static bool InView(Window window) =>
+        window.GetVisualDescendants().OfType<Border>()
+            .FirstOrDefault(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel vm && string.Equals(vm.Title, "Fix the gate", StringComparison.Ordinal)) is { } face
+        && face.TranslatePoint(new Point(0, face.Bounds.Height), window) is { Y: > 0 } bottom
+        && bottom.Y <= window.Height;
+
+    [Fact]
     public Task The_first_line_is_the_title_and_the_rest_the_notes() => OnBoard(async (window, hub) =>
     {
         _ = Draft(window, hub, Message);
@@ -46,6 +62,92 @@ public sealed class BoardAddCardTests
         Assert.Equal("Fix the gate", Assert.Single(_server.AddedCards).Title);
         Assert.Equal("It says no twice.\n\nSee the log.", _server.DetailSaves[0].Notes);
         Assert.Empty(_server.Woken);
+    });
+
+    // issue 7036: the server makes the issue's card only of a title that is nothing but the link
+    [Theory]
+    [InlineData("https://github.com/acme/app/issues/12 Change only the read.", "https://github.com/acme/app/issues/12", "Change only the read.")]
+    [InlineData("https://github.com/Acme/App/issues/12/  Change only the read.\nNot the rule.", "https://github.com/Acme/App/issues/12/", "Change only the read.\nNot the rule.")]
+    [InlineData("https://github.com/acme/app/issues/12 Change only the read.\r\n\r\nNot  the rule.", "https://github.com/acme/app/issues/12", "Change only the read.\n\nNot  the rule.")]
+    [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login Change only the read.", "https://linear.app/acme/issue/AW-12/fix-the-login", "Change only the read.")]
+    public Task A_text_that_begins_with_an_issue_link_is_that_issue_and_the_rest_its_notes(string text, string title, string notes) => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(title, Assert.Single(_server.AddedCards).Title);
+        Assert.Equal(notes, Assert.Single(_server.DetailSaves).Notes);
+    });
+
+    [Fact]
+    public Task An_issue_link_and_a_sentence_added_without_a_start_is_the_same_card_and_notes() => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.");
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => !hub.Columns[0].IsAddingCard);
+
+        Assert.Equal("https://github.com/acme/app/issues/12", Assert.Single(_server.AddedCards).Title);
+        Assert.Equal("Change only the read.", Assert.Single(_server.DetailSaves).Notes);
+        Assert.Empty(_server.Woken);
+    });
+
+    [Fact]
+    public Task A_sentence_after_the_link_of_a_card_that_is_there_goes_under_its_notes_and_its_agent_is_told() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.", column);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal("mine\n\nChange only the read.", Assert.Single(_server.DetailSaves).Notes);
+        Assert.Equal(Added, _server.Woken[0].Text);
+    });
+
+    [Fact]
+    public Task A_card_that_no_server_stored_still_shows_its_notes() => OnBoard(async (window, hub) =>
+    {
+        _server.BoardWriteError = SindriUiErrors.BadStatus.With("/sindri/board-cards answered 404");
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.");
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => !hub.Columns[0].IsAddingCard);
+
+        var card = hub.Columns[0].All.Single(static c => string.Equals(c.Title, "https://github.com/acme/app/issues/12", StringComparison.Ordinal));
+        Assert.Equal("Change only the read.", card.Notes);
+    });
+
+    [Fact]
+    public Task A_long_sentence_after_an_issue_link_is_whole_in_the_notes_without_the_link() => OnBoard(async (window, hub) =>
+    {
+        const string Link = "https://github.com/acme/app/issues/12";
+        var sentence = string.Join(' ', Enumerable.Repeat("gate", 80));
+        _ = Draft(window, hub, Link + " " + sentence);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal((Link, sentence), (Assert.Single(_server.AddedCards).Title, Assert.Single(_server.DetailSaves).Notes));
+    });
+
+    [Theory]
+    [InlineData("Look at https://github.com/acme/app/issues/12 again")]
+    [InlineData("https://github.com/acme/lib/issues/12 Change only the read.")]
+    [InlineData("https://github.com/acme/app/pull/12 Change only the read.")]
+    [InlineData("https://github.com/acme/app/issues/12")]
+    public Task Any_other_line_with_a_link_stays_the_title(string text) => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(text, Assert.Single(_server.AddedCards).Title);
+        Assert.Empty(_server.DetailSaves);
     });
 
     [Fact]
@@ -349,6 +451,16 @@ public sealed class BoardAddCardTests
         Assert.Contains("8,000", Line(window), StringComparison.Ordinal);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task A_long_column_shows_Add_card_without_scrolling() => OnBoard((window, _) =>
+    {
+        var button = window.GetVisualDescendants().OfType<Button>().First(
+            static b => b.IsEffectivelyVisible && b.Classes.Contains("board-add-card") && b.DataContext is BoardColumnViewModel { Cards.Count: > 0 });
+        var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), window)!.Value.Y;
+        Assert.True(bottom <= window.Height);
+        return Task.CompletedTask;
+    }, more: 40);
 
     private static TextBox Draft(Window window, BoardHubViewModel hub, string text, BoardColumnViewModel? column = null)
     {

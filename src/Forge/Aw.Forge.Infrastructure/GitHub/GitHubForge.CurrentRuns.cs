@@ -18,14 +18,14 @@ internal sealed partial class GitHubForge
     // The runs without each red, cancelled or unfinished one that a newer run of the same check replaced. Only a run that succeeded, failed or is unfinished replaces one.
     // why: GitHub's own 'latest' filter works inside one check suite, and a workflow that starts twice on a head has two. A job of another workflow, or of the same one started by another event, may have the same name, and its green must not hide this one's red,
     // so the workflows are read, and only when there is something to replace. Without them (a token that can't read Actions) every run counts.
-    private async ValueTask<IReadOnlyList<JsonElement>> Current(ForgeRef pull, string sha, IReadOnlyList<JsonElement> runs, CancellationToken cancellationToken)
+    private static async ValueTask<IReadOnlyList<JsonElement>> Current(GitHubApi api, ForgeRef pull, string sha, IReadOnlyList<JsonElement> runs, CancellationToken cancellationToken)
     {
         if (!runs.Any(r => runs.Any(newer => MayReplace(newer, r))))
         {
             return runs;
         }
 
-        var pages = await _api.Pages(pull.Host, $"{RepoPath(pull)}/actions/runs?head_sha={Uri.EscapeDataString(sha)}&per_page=100", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
+        var pages = await api.Pages(pull.Host, $"{RepoPath(pull)}/actions/runs?head_sha={Uri.EscapeDataString(sha)}&per_page=100", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
         if (pages.IsError)
         {
             return runs;

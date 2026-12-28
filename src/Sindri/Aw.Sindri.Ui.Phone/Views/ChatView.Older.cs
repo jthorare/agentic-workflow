@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Chat;
 
@@ -14,6 +15,9 @@ internal sealed partial class ChatView
 
     private ChatTail? _tail;
     private bool _wanting;
+
+    /// <inheritdoc />
+    public Control? ReadingRow => !_follows && _reading is { } place ? Talk.ContainerFromItem(place.Line) : null;
 
     // near the top from further up, or a chat that doesn't fill two screens, as short messages on the open phone
     private bool IsNearTop => (!_follows && Scroll.Offset.Y < Scroll.Viewport.Height) || Scroll.Extent.Height < 2 * Scroll.Viewport.Height;
@@ -44,6 +48,8 @@ internal sealed partial class ChatView
             return;
         }
 
+        CatchUp(Top());
+
         if (!IsNearTop)
         {
             chat.AllowOlder();
@@ -61,6 +67,21 @@ internal sealed partial class ChatView
         else
         {
             _ = chat.LoadOlder();
+        }
+    }
+
+    // why: rows that a fold left in their old layout get the new one before they are seen, and the place stays as when older rows come
+    private void CatchUp(Place? read)
+    {
+        if (Talk.ItemsPanelRoot is ChatRows { HasLate: true } rows)
+        {
+            var (follows, place) = (_follows, read ?? Top());
+            rows.InvalidateMeasure();
+            UpdateLayout();
+
+            // why: that layout raises a scroll too, which looks like a person's when the new heights cancel out
+            (_follows, _reading) = (follows, place);
+            Stay();
         }
     }
 

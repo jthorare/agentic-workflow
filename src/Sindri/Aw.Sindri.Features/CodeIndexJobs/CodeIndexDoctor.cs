@@ -45,6 +45,11 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
             return [new DoctorCheck("code-index", CheckState.Ok, "not configured: no profile", Fix: null)];
         }
 
+        if (CodeSettings.Off(approved.Profile))
+        {
+            return [new DoctorCheck("code-index", CheckState.Ok, "off (index.code.enabled: false): nothing is built or embedded", Fix: null)];
+        }
+
         var file = await liveProfile.Load(cancellationToken).ConfigureAwait(false);
         var scope = CodeIndexJobScopes.For(approved.Profile, file.IsError ? null : file.Value.Profile, caller: null);
         if (scope.IsError)

@@ -44,7 +44,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return starting;
         }
 
-        var older = ask.Conflict ? Unit.Value : await DropOlder(ask, card, cancellationToken).ConfigureAwait(false);
+        var older = await DropOlder(ask, card, cancellationToken).ConfigureAwait(false);
         if (older.IsError)
         {
             return older.Error;
@@ -105,8 +105,9 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return open.Error;
         }
 
+        var prefix = ask.Conflict ? "conflict:" : "checks:";
         foreach (var old in open.Value.Where(w => w.State == CardWakeState.Waiting && w.EventKey is { } key
-            && key.StartsWith("checks:", StringComparison.Ordinal) && !string.Equals(key, ask.EventKey, StringComparison.Ordinal)))
+            && key.StartsWith(prefix, StringComparison.Ordinal) && !string.Equals(key, ask.EventKey, StringComparison.Ordinal)))
         {
             var cancelled = await wakes.Cancel(old.Request, cancellationToken).ConfigureAwait(false);
             if (cancelled.IsError)
@@ -147,6 +148,12 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         if (coming is null)
         {
             return Results.Success<BoardWoken?>(value: null);
+        }
+
+        var older = await DropOlder(ask, card.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (older.IsError)
+        {
+            return older.Error;
         }
 
         var kept = await wakes.Add(Message(ask, card.Card.Id) with { Launch = coming }, cancellationToken).ConfigureAwait(false);

@@ -18,7 +18,7 @@ cd ~/code/agentic-workflow
 $EDITOR ~/.agentic-workflow/sindri-app/profile/profile.yaml   # your repos and the context section
 sindri profile validate
 sindri                                  # start the control plane and open the app (--headless: no app)
-sindri doctor                           # one line per check: ok / warn / fail with a fix
+sindri doctor                           # one line per check: ok / warn / fail with a fix, and how long the check took
 ```
 
 An agent session may run every command. `SND-AUTH-002` now means only "no caller context, or a local-only row". `index purge` and `onyx down --purge` still ask for a typed yes, so they need a terminal.

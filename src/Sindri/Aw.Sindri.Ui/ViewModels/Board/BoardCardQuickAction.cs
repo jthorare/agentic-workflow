@@ -20,7 +20,7 @@ internal sealed record BoardCardQuickAction(
 
     /// <summary>True when this action may run on the given card right now.</summary>
     /// <param name="card">The target card.</param>
-    /// <returns>False while another quick action is in flight or when Hands-off pauses automation.</returns>
+    /// <returns>False while another quick action is in flight, when Hands-off pauses automation, or when a Start is already under way or taken.</returns>
     internal bool IsEnabledFor(BoardCardViewModel card) =>
-        !card.IsRunningQuickAction && !(IsAutomation && card.IsHandsOff);
+        !card.IsRunningQuickAction && !(IsAutomation && card.IsHandsOff) && (Kind != BoardCardQuickActionKind.Wake || card.CanWake);
 }
