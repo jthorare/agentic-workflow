@@ -6,13 +6,14 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
 /// The saved computers and the lock's settings: what is in the store, and the only writer of it. The link notes what it is about to send on its own threads,
-/// so every change is made under one lock.
+/// so writes are made one at a time.
 /// </summary>
 internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 {
     private const int RemovedKept = 8;
 
-    private readonly Lock _lock = new();
+    private readonly Lock _disk = new();   // held for a write of the file, and always taken before _lock
+    private readonly Lock _lock = new();   // held for what is in memory
     private PhoneData _data = store.Load();
     private bool _unsaved;   // a write failed, so the disk is behind what is held here
 
@@ -52,20 +53,19 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <param name="computer">What the person typed.</param>
     internal void Put(Computer computer)
     {
-        lock (_lock)
+        using var disk = _disk.EnterScope();
+        using var held = _lock.EnterScope();
+        if (Find(computer.Id) is null)
         {
-            if (Find(computer.Id) is null)
+            Save(_data with { Computers = [.. _data.Computers, new SavedComputer(computer)] });
+        }
+        else
+        {
+            Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved)))) with
             {
-                Save(_data with { Computers = [.. _data.Computers, new SavedComputer(computer)] });
-            }
-            else
-            {
-                Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved)))) with
-                {
-                    Computer = computer,
-                    PinnedHost = saved.Computer.Host == computer.Host ? saved.PinnedHost : KeyHost(saved),
-                });
-            }
+                Computer = computer,
+                PinnedHost = saved.Computer.Host == computer.Host ? saved.PinnedHost : KeyHost(saved),
+            });
         }
     }
 
@@ -155,13 +155,12 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     {
         // why: a chat written after its folder went would bring the folder back. Before the lock: a waiting write takes it
         writes?.Flush();
-        lock (_lock)
-        {
-            // The last few installs that were removed: a notification of theirs can still arrive, and the phone says whose it is not.
-            IReadOnlyList<string> removed = install is { } gone ? [.. _data.Removed.Where(r => !string.Equals(r, gone.Value, StringComparison.Ordinal)).TakeLast(RemovedKept - 1), gone.Value] : _data.Removed;
-            Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)], Removed = removed });
-            store.ForgetChats(id.Value);
-        }
+        using var disk = _disk.EnterScope();
+        using var held = _lock.EnterScope();
+        // The last few installs that were removed: a notification of theirs can still arrive, and the phone says whose it is not.
+        IReadOnlyList<string> removed = install is { } gone ? [.. _data.Removed.Where(r => !string.Equals(r, gone.Value, StringComparison.Ordinal)).TakeLast(RemovedKept - 1), gone.Value] : _data.Removed;
+        Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)], Removed = removed });
+        store.ForgetChats(id.Value);
     }
 
     /// <summary>Saves a computer's notifications switch.</summary>
@@ -186,10 +185,9 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <summary>The person has seen that saved computers couldn't be read.</summary>
     internal void SeenSetAside()
     {
-        lock (_lock)
-        {
-            Save(_data with { SetAside = null });
-        }
+        using var disk = _disk.EnterScope();
+        using var held = _lock.EnterScope();
+        Save(_data with { SetAside = null });
     }
 
     /// <summary>Saves the lock's settings.</summary>
@@ -197,10 +195,9 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <param name="after">How long the app may be away.</param>
     internal void SetLock(bool on, TimeSpan after)
     {
-        lock (_lock)
-        {
-            Save(_data with { LockOn = on, LockAfter = after }, mustHold: true);
-        }
+        using var disk = _disk.EnterScope();
+        using var held = _lock.EnterScope();
+        Save(_data with { LockOn = on, LockAfter = after }, mustHold: true);
     }
 
     private static string KeyHost(SavedComputer saved) => saved.PinnedHost ?? saved.Computer.Host;
@@ -220,13 +217,12 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     // A computer that isn't saved stays unsaved, and a change that changes nothing writes nothing.
     private void Change(ComputerId id, Func<SavedComputer, SavedComputer> change, bool mustHold = false)
     {
-        lock (_lock)
+        using var disk = _disk.EnterScope();
+        using var held = _lock.EnterScope();
+        if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
         {
-            if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
-            {
-                // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail
-                Save(Holding(id, next), mustHold && next != saved);
-            }
+            // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail
+            Save(Holding(id, next), mustHold && next != saved);
         }
     }
 
@@ -235,12 +231,31 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     // writes the file only when it lacks something; any write since the last change has taken it along
     private void CatchUp()
     {
+        using var disk = _disk.EnterScope();
+        PhoneData data;
         lock (_lock)
         {
-            if (_unsaved)
+            if (!_unsaved)
             {
-                Save(_data);
+                return;
             }
+
+            data = _data;
+        }
+
+        // why: outside _lock, so that a key doesn't wait for the disk. _disk keeps this write in order with every other one
+        try
+        {
+            store.Save(data);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return;   // _unsaved stays, so the next change or Flush tries again
+        }
+
+        lock (_lock)
+        {
+            _unsaved = !ReferenceEquals(_data, data);   // a key may have been pressed meanwhile
         }
     }
 

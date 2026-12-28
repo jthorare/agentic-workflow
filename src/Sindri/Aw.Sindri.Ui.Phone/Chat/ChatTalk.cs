@@ -138,11 +138,6 @@ internal sealed partial class ChatTalk : ObservableObject
     /// <param name="on">True while it is.</param>
     internal void Shown(bool on)
     {
-        if (!on)
-        {
-            _memory?.Flush();
-        }
-
         if (on && _running is null)
         {
             _running = new CancellationTokenSource();
@@ -150,6 +145,8 @@ internal sealed partial class ChatTalk : ObservableObject
         }
         else if (!on && _running is { } stopped)
         {
+            // why: only here, where reading stops: a page whose link is down says "not on the screen" after every key
+            _memory?.Flush();
             _running = null;
             stopped.Cancel();
             stopped.Dispose();
