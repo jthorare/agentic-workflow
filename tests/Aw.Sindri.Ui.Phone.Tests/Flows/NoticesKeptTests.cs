@@ -34,7 +34,7 @@ public sealed class NoticesKeptTests
     public void A_key_that_could_not_be_removed_keeps_the_computer_and_its_switch() => Phone.Run(async () =>
     {
         var remove = await RemovePageWhileOn();
-        Phone.Transport.ThrowOnOpen = new IOException("no route");
+        Phone.Transport.ThrowOnOpen = new OperationCanceledException("no answer in 15 seconds");
 
         await remove.Remove.Run();
 

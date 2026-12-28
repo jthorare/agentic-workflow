@@ -1,10 +1,10 @@
-using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.ViewModels;
-using Aw.Sindri.Ui.Phone.Views;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
