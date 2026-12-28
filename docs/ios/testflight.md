@@ -63,7 +63,12 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 
 Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: today only `aps-environment` = `production`, for notifications. The app names no rights yet, so it ships as before.
 
-Turn the right on at Apple **before** the project names it: developer.apple.com > Account > Identifiers > the app's bundle id > Push Notifications.
+Turn the right on at Apple **before** the project names it:
+
+1. Open developer.apple.com > Account > Certificates, Identifiers & Profiles > Identifiers.
+2. Click the app's bundle id (`BUNDLE_ID` in `release.conf`).
+3. Under Capabilities, tick Push Notifications.
+4. Click Save, then Confirm.
 
 The project names its rights in a `CodesignEntitlements` file for the phone build. Never call it `Entitlements.plist`: every build would sign with that file. For such an app a release does this:
 
