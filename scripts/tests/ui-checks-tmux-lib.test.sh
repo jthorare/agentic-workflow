@@ -8,7 +8,7 @@ LIB="$DIR/tests/ui-checks/tmux-lib.sh"
 fail=0
 check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
 command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
-W="$(cd "$(mktemp -d)" && pwd -P)"
+W="$(cd "$(mktemp -d /tmp/ptmux-test-XXXXXX)" && pwd -P)"   # short on macOS too: sockets are made in it
 other() { tmux -S "$W/other.sock" -f /dev/null "$@"; }
 trap 'other kill-server 2> /dev/null; rm -rf "$W"' EXIT   # tmux-isolation: ok (other gives -S "$W/other.sock")
 other new-session -d -s somebody-elses 'sleep 120'

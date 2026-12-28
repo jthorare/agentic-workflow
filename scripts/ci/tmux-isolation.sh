@@ -17,7 +17,7 @@
 # (`tmux -S "$dir/t.sock" kill-server`). By name (-L), a TMUX_TMPDIR whose folder is missing makes tmux use /tmp without a word, and
 # there the same name is the server that holds every agent's terminal. Each command of a line counts by itself. Allowed: -S with a
 # path that starts with / $ ~ or a quote (Python and C#: the argument "-S" before "kill-server"), never one that ends in
-# /sindri-launch or /default; a file that sources scripts/test-tmux.sh (its shim gives the full path); a waiver with its reason,
+# /sindri-launch or /default, the shared servers (a scratch server never has these names); a file that sources scripts/test-tmux.sh (its shim gives the full path); a waiver with its reason,
 # `tmux-isolation: ok (<reason>)`. Comment lines are skipped. In C# only a call that runs tmux counts, in Markdown only a line that names tmux.
 # Usage: scripts/ci/tmux-isolation.sh [--root DIR]   prints file:line: text for each violation; exit 0 clean, 1 violations, 2 usage.
 set -uo pipefail
@@ -85,10 +85,12 @@ done <<< "$(with_word tmux <<< "$cs_files")"
 
 # kills <segment>: 0 when it sends kill-server without a full socket path.
 SOCKET_ARG='(-S[[:space:]]*["'"'"']?[/$~]|["'"'"']-S["'"'"'][[:space:]]*,).*kill-server'
-SHARED_ARG='-S["'"'"',[:space:]]*[^[:space:]]*/(sindri-launch|default)["'"'"']?[,[:space:]].*kill-server'
+SHARED_ARG='-S.*[/"'"'"'](sindri-launch|default)["'"'"')]*[,[:space:]].*kill-server'
+ADB='(^|[^A-Za-z0-9])([Aa][Dd][Bb])[}"'"'"']*[[:space:]](.*[[:space:]])?kill-server'
 CS_CALL='(Run|Exec|Tmux|Start|Info|Kill)[A-Za-z]*\(.*"kill-server"'
 kills() {
   [[ "$1" =~ (^|[^A-Za-z0-9_-])kill-server($|[^A-Za-z0-9_-]) ]] || return 1
+  [[ "$1" =~ $ADB ]] && ! [[ "$1" =~ (^|[^A-Za-z0-9_])tmux ]] && return 1   # adb has a kill-server of its own
   [[ "$1" =~ $SHARED_ARG ]] && return 0
   ! [[ "$1" =~ $SOCKET_ARG ]]
 }
