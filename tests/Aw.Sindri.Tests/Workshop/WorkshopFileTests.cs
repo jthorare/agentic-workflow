@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Workshop;
@@ -124,7 +125,7 @@ public sealed class WorkshopFileTests
             (await Read($$"""{ "version": 1, "steps": [ {{Api}} ] }""")).Value.Hash,
             (await Read("""{"$schema":"x","steps":[{"ready":"/health","run":["serve","{port}"],"open":true,"kind":"server","name":"api"}],"version":1}""")).Value.Hash);
 
-    private static async Task<Aw.Kernel.Result<WorkshopPlan>> Read(string text)
+    private static async Task<Result<WorkshopPlan>> Read(string text)
     {
         using var home = new TempHome();
         WorkshopRig.Write(home.Path, text);
