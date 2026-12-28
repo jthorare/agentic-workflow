@@ -39,10 +39,11 @@
     <!-- Under the list, not above it: a line that comes or goes there would move the cards under a finger. The note about a refused tap stands
          there too, and leads the page only when it leaves the cards no room. -->
     <Border DockPanel.Dock="Bottom" Classes="phone-card alarm" Padding="12" Margin="16,8,16,0" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBlock Classes="phone-text once" VerticalAlignment="Center" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
-        <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
-      </Grid>
+      <!-- Under the sentence when the two do not fit a line, and both stop growing as the banner's do: the list is over them. -->
+      <l:BesideOrUnder Spacing="8">
+        <TextBlock Classes="phone-text once" FontSize="{DynamicResource Phone.Size.Notice}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
+        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" VerticalAlignment="Center" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
+      </l:BesideOrUnder>
     </Border>
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">

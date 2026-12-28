@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
 /// Speaks the texts of one view that are marked with <c>AutomationProperties.LiveSetting</c>, when what they show changes. Avalonia 12.1.6 on iOS reads no
-/// such mark. Silent are: a page in its first second, a text that is hidden or off the screen, everything behind the cover, and words that a marked text
+/// such mark. Silent are: a page in its first second, a text that is hidden or off the screen (but not one of class <c>once</c> that is only off it), everything behind the cover, and words that a marked text
 /// showed at the last look, as a row that is made anew does. What stands at a page's first look is recorded as seen. An assertive text that changes after that
 /// look, in the page's first second, is spoken after it, if it still stands. A new text on a Needs You card is quiet when its row did not show at the last look,
 /// and one of class <c>on-change</c> is quiet whenever it comes with its words.
@@ -95,7 +95,8 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
             return null;
         }
 
-        var say = page == Age.Open && !old && IsNew(words, mark, row) && IsOnScreen(text);
+        // why: a failed read ("once") stands over its list and can be scrolled out of sight when it comes; no later look would say it
+        var say = page == Age.Open && !old && IsNew(words, mark, row) && (text.Classes.Contains("once") || IsOnScreen(text));
         var first = IsFirst(showing, row, words);
         mark.Words = words ?? Hidden(text, mark);
         return say && first ? (words!, urgent) : null;
