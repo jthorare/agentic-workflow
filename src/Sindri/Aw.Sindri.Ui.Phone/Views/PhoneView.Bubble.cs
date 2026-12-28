@@ -1,11 +1,10 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>A box's Cut/Copy/Paste bubble: where the focus is when it opens, the tap that closes it, and a fold of the phone.</summary>
+/// <summary>A box's Cut/Copy/Paste bubble: what a box keeps as its focus goes, the tap that closes it, and a fold of the phone.</summary>
 internal sealed partial class PhoneView
 {
     // why: Avalonia's layer under an open bubble takes the press that closes it, so the first box kept the focus, and typing replaced its
@@ -21,16 +20,6 @@ internal sealed partial class PhoneView
             {
                 popup.OverlayDismissEventPassThrough = box is not null && box != typed;
             }
-        }
-    }
-
-    // why: all boxes share one bubble. A long press opens it on a box before that box has the focus, and a box that loses its focus keeps its
-    // selection and handles while the bubble is open. So the focus moves first.
-    private static void OnBubbleAsked(object? sender, ContextRequestedEventArgs e)
-    {
-        if (!e.Handled && (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is { IsFocused: false } box)
-        {
-            _ = box.Focus();
         }
     }
 

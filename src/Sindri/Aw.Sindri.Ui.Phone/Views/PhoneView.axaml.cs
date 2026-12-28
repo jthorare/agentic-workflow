@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -14,6 +15,7 @@ internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
     private TopLevel? _top;
+    private IDisposable? _aside;
     private readonly Finger _finger;
     private readonly BoxRoom _room = new();
     private IInputPane? _keyboard;
@@ -30,9 +32,8 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
-        AddHandler(ContextRequestedEvent, OnBubbleAsked, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
-        AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
@@ -121,15 +122,33 @@ internal sealed partial class PhoneView : UserControl
         }
     }
 
-    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
-    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
-    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
+    // why: a box that loses its focus keeps its selection, its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the
+    // bubble's buttons can take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the
+    // text.
+    private void OnLosingFocus(object? sender, FocusChangingEventArgs e)
     {
-        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
-        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
+        if (e is not { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem })
+        {
+            return;
+        }
+
+        if (bubble.Target == box)
         {
             bubble.Hide();
         }
+        else if (bubble.IsOpen && e.NewFocusedElement is TextBox)
+        {
+            // why: all boxes share one bubble, and a long press opens it on the next box while this one still has the focus. This box would
+            // take that for its own bubble and keep its selection, so it has none until it has lost the focus.
+            _aside = box.SetValue(ContextFlyoutProperty, null, BindingPriority.Animation);
+        }
+    }
+
+    private void OnLostFocus(object? sender, RoutedEventArgs e)
+    {
+        _aside?.Dispose();
+        _aside = null;
+        Composing();
     }
 
     // why: an iPhone keyboard has no key that hides it, and the tab bar is away while it is up. As in iPhone apps, a tap beside the controls puts
