@@ -4,10 +4,8 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
-using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -39,7 +37,7 @@ public sealed class RunTokenTotalTests
         _ = await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
 
         var history = await rig.Client.GetWorkflowHandle(started.RunId.Value).FetchHistoryAsync(new Temporalio.Client.WorkflowHistoryEventFetchOptions { Rpc = new Temporalio.Client.RpcOptions { CancellationToken = Token } });
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>());
+        var replayer = GraphReplay.Replayer();
         var replayed = await replayer.ReplayWorkflowAsync(history, throwOnReplayFailure: false, Token);
 
         Assert.Null(replayed.ReplayFailure);   // why: the budget check adds no command, so the recorded history still lines up with the walk
