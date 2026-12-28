@@ -67,7 +67,7 @@ public sealed partial class CommandPaletteSearchTests
 
         await Typed(shell, "zebra");
 
-        Assert.Equal(["Pull requests", "Issues", "Actions"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
+        Assert.Equal(["Pull requests", "Issues", "Add"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
         Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget", "Add a card \"zebra\""], Shown(shell), StringComparer.Ordinal);
         Assert.Equal(["#12", "ENG-12"], shell.Palette.Entries.Take(2).Select(e => e.Tag), StringComparer.Ordinal);
     }, Token);
