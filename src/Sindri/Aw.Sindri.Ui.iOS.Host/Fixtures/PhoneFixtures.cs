@@ -22,6 +22,7 @@ internal static partial class PhoneFixtures
             new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
             new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
         ["1b-computers-empty"] = () => List(),
+        ["1c-computers-tap-note"] = () => TapNoted((ComputersViewModel)Make("1-computers")),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),

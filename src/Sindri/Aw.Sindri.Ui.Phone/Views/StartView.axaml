@@ -16,7 +16,7 @@
             <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Name}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
               <TextBlock Classes="phone-body" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Normal" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding Value}" TextWrapping="Wrap" />
-              <Path Grid.Column="1" Classes="chevron" Classes.open="{Binding IsOpen}" Data="M1,1 L6,6 L1,11" />
+              <Path Grid.Column="1" Classes="chevron" Classes.open="{Binding IsOpen}" Data="{StaticResource Phone.Chevron}" />
             </Grid>
           </l:BesideOrUnder>
         </Button>
@@ -81,7 +81,7 @@
     </ScrollViewer>
   </DockPanel>
   <UserControl.Styles>
-    <Style Selector="Path.chevron, Path.chosen">
+    <Style Selector="Path.chosen">
       <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
       <Setter Property="StrokeThickness" Value="2" />
       <Setter Property="VerticalAlignment" Value="Center" />

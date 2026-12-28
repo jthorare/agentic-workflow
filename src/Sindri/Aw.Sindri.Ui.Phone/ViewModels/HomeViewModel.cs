@@ -153,7 +153,7 @@ internal sealed partial class HomeViewModel : ObservableObject
     public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : "Try again";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : "Try again";
 
     /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
     public bool IsTrying => !Retry.CanExecute(parameter: null)

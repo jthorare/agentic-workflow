@@ -36,4 +36,10 @@ internal static partial class PhoneFixtures
 
     private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
         new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
+    // the line over the list when a tapped notification could not lead anywhere
+    private static ComputersViewModel TapNoted(ComputersViewModel list)
+    {
+        list.TapLine = PhoneLabels.TapNotReached(_studio);
+        return list;
+    }
 }

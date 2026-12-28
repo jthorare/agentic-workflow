@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Theme;
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -21,9 +20,9 @@ public sealed class SameLookTests
     // A card's padding and its border of one point.
     private const double CardText = 12 + 1;
 
-    private static readonly string[] _textCards = ["1-computers", "7-needs-you", "10-usage", "L4b-notifications-refused"];
+    private static readonly string[] _textCards = ["1c-computers-tap-note", "7-needs-you", "10-usage", "L4b-notifications-refused"];
 
-    private static readonly string[] _pages = ["1-computers", "7-needs-you", "10-usage", "L3-lock-settings", "L4-notifications", "11-remove"];
+    private static readonly string[] _pages = ["1c-computers-tap-note", "7-needs-you", "10-usage", "L3-lock-settings", "L4-notifications", "11-remove"];
 
     public static MatrixTheoryData<string, double> TextCards => new(_textCards, [1, Largest]);
 
@@ -59,7 +58,7 @@ public sealed class SameLookTests
     [InlineData(Largest)]
     public Task Two_cards_stand_as_far_apart_on_every_page(double text) => OnUi(() =>
     {
-        foreach (var name in (string[])["1-computers", "7b-needs-you-choices", "10-usage"])
+        foreach (var name in (string[])["1c-computers-tap-note", "7b-needs-you-choices", "10-usage"])
         {
             With(name, text, window =>
             {
@@ -101,18 +100,6 @@ public sealed class SameLookTests
         .Where(static b => b.Classes.Contains("phone-card") && b.IsEffectivelyVisible && b.Bounds.Height > 0)
         .OrderBy(b => b.TranslatePoint(default, window)!.Value.Y)];
 
-    // why: the computers' notes have no fixture, and they are two of the cards this is about
-    private static object Page(string name)
-    {
-        var page = PhoneFixtures.Make(name);
-        if (page is ComputersViewModel computers)
-        {
-            computers.TapLine = "Can't reach studio-mac. Tap it to try again.";
-        }
-
-        return page;
-    }
-
     private static void With(string name, double text, Action<Window> body, double width = 381)
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
@@ -121,7 +108,7 @@ public sealed class SameLookTests
         try
         {
             var view = new PhoneView();
-            view.Slot.Content = Page(name);
+            view.Slot.Content = PhoneFixtures.Make(name);
             var window = new Window { Width = width, Height = 678, Content = view };
             window.Show();
             Dispatcher.UIThread.RunJobs();

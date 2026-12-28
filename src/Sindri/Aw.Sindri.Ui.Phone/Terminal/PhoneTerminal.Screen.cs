@@ -34,10 +34,10 @@ internal sealed partial class PhoneTerminal
     // why: an agent prints for a dark screen, so what is round the picture stays dark in both looks, as the desktop's pane does
     private static void DarkGround(Panel screen) => _ = screen.Bind(Panel.BackgroundProperty, screen.GetResourceObservable("Brush.Terminal.Canvas"));
 
-    // why: what is said, and "Retry", over the terminal's first lines
+    // why: what is said, and "Try again", over the terminal's first lines
     private void LaySaid()
     {
-        // why: a finger on the words goes through to the terminal under them; only "Retry" takes it
+        // why: a finger on the words goes through to the terminal under them; only "Try again" takes it
         _status.IsHitTestVisible = false;
         var ground = new Border { IsHitTestVisible = false };
         _ = ground.Bind(Border.BackgroundProperty, ground.GetResourceObservable("Brush.Canvas"));
