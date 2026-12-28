@@ -133,15 +133,20 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
         Stops = [.. _sessions, .. stops];
+        ShowLanes(lanes, stops.Count > 0);
+        Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && Stops.Count == 0, null);
+    }
+
+    private void ShowLanes(HomeSourceHealthView? lanes, bool any)
+    {
         // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
         var current = Is(lanes, "ok") || Is(lanes, "stale");
-        var kept = !current && stops.Count > 0;
+        var kept = !current && any;
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         // why: with no team there are no lanes to miss, so no headline about them stands over a stopped session
         var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
         (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
-        Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && Stops.Count == 0, null);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
