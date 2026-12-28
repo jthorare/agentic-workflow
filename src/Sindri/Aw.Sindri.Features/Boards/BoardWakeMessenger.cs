@@ -170,8 +170,8 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         return Unit.Value;
     }
 
-    // the keys of the lines a newer one replaces; a conflict and a comment replace none
-    private static string? Replaced(BoardWakeAsk ask) => ask.Conflict || ask.Comment ? null : "checks:";
+    // the keys of the lines a newer one replaces; a comment replaces none
+    private static string? Replaced(BoardWakeAsk ask) => ask.Comment ? null : ask.Conflict ? "conflict:" : "checks:";
 
     // what a message that was not taken means for the run
     private static Result<BoardWoken?> Refused(Error why, BoardCardId card)
@@ -202,6 +202,12 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         if (coming is null)
         {
             return Results.Success<BoardWoken?>(value: null);
+        }
+
+        var older = await DropOlder(ask, card.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (older.IsError)
+        {
+            return older.Error;
         }
 
         var kept = await wakes.Add(Message(ask, card.Card.Id) with { Launch = coming }, cancellationToken).ConfigureAwait(false);

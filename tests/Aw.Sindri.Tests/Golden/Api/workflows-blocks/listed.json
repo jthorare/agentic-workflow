@@ -3623,7 +3623,8 @@
             "exitCode": "number",
             "stdout": "string",
             "stderr": "string",
-            "reason": "string"
+            "reason": "string",
+            "interrupted": "boolean"
           },
           "branches": [
             "succeeded",
