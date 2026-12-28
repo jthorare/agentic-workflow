@@ -147,27 +147,96 @@ public sealed class BoardCardDetailsSaveTests
         Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
     }
 
-    // two titles sent one after the other: the first answer must not forget the second, which is still on its way
     [Fact]
-    public async Task An_older_answer_keeps_the_newer_title_that_is_being_sent()
+    public async Task One_save_goes_at_a_time_and_then_only_the_newest_title()
     {
-        var (hub, card) = await Opened();
-        var first = new TaskCompletionSource();
-        _server.HoldBoardCall($"details {card.Id}", first.Task);
-        card.TitleText = "A better title";
-        var sendingFirst = hub.SaveDetails(card, Token);
-        var second = new TaskCompletionSource();
-        _server.HoldBoardCall($"details {card.Id}", second.Task);
-        card.TitleText = "The best title";
-        var sendingSecond = hub.SaveDetails(card, Token);
+        var (hub, card, answer, saving) = await Renaming("A better title");
 
-        first.SetResult();
-        await sendingFirst;
+        card.TitleText = "A good title";
+        await hub.SaveDetails(card, Token);
+        card.TitleText = "The best title";
+        await hub.SaveDetails(card, Token);
+        Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
+
+        answer.SetResult();
+        await saving;
+
+        Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_second_title_goes_back_to_the_first_and_not_past_it()
+    {
+        var (hub, card, answer, saving) = await Renaming("A better title");
+        _server.DetailsError = new Error("SND-CLI-003", ErrorKind.Invalid, "no");
+        card.TitleText = "The best title";
+        await hub.SaveDetails(card, Token);
+
+        answer.SetResult();
+        await saving;
+
+        Assert.Equal("A better title", card.TitleText);
+        await hub.SaveDetails(card, Token);
+        Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_title_sent_last_is_the_one_the_box_goes_back_to()
+    {
+        var (hub, card, answer, saving) = await Renaming("A better title");
+        card.TitleText = "The best title";
+        await hub.SaveDetails(card, Token);
+        card.RestoreTitle();
+        Assert.Equal("The best title", card.TitleText);
+
+        answer.SetResult();
+        await saving;
         card.RestoreTitle();
 
         Assert.Equal("The best title", card.TitleText);
-        second.SetResult();
-        await sendingSecond;
+    }
+
+    [Fact]
+    public async Task Notes_put_back_while_they_are_being_saved_are_sent_after_the_answer()
+    {
+        var (hub, card) = await Opened();
+        var was = card.Notes;
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.Notes = "already scoped";
+        var saving = hub.SaveDetails(card, Token);
+
+        card.Notes = was;
+        await hub.SaveDetails(card, Token);
+        Assert.Single(_server.DetailSaves);
+        answer.SetResult();
+        await saving;
+
+        Assert.Equal(["already scoped", was], _server.DetailSaves.Select(static s => s.Notes), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Quitting_sends_the_title_that_still_waits()
+    {
+        var (hub, card, answer, saving) = await Renaming("A better title");
+        card.TitleText = "The best title";
+        await hub.SaveDetails(card, Token);
+
+        await hub.SaveOpenCard();
+        answer.SetResult();
+        await saving;
+
+        Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    // A rename whose answer is held until the test gives it.
+    private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card, TaskCompletionSource Answer, Task Saving)> Renaming(string title)
+    {
+        var (hub, card) = await Opened();
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.TitleText = title;
+        return (hub, card, answer, hub.SaveDetails(card, Token));
     }
 
     private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
