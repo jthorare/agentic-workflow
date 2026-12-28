@@ -23,7 +23,9 @@ public sealed partial class StopRollTests
         var terminals = new FakeTerminals();
         var link = terminals.Add();
         using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
-        var (window, touched) = await Shown(terminal, link, width, height);
+        var (phone, touched) = await Shown(terminal, link, width, height);
+        using var shown = phone;
+        var window = phone.Window;
         using var coast = new Coast(touched, step: 8);
         var spot = new Point(100, 200);
 
@@ -34,7 +36,6 @@ public sealed partial class StopRollTests
         Tap(window, spot);
 
         _ = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
-        window.Close();
     });
 
     [Fact]
@@ -43,14 +44,14 @@ public sealed partial class StopRollTests
         var terminals = new FakeTerminals();
         var link = terminals.Add();
         using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
-        var (window, touched) = await Shown(terminal, link, 381, 678);
+        var (phone, touched) = await Shown(terminal, link, 381, 678);
+        using var shown = phone;
         using var coast = new Coast(touched, step: 8);
         var asked = terminals.Sent.Count;
 
-        TerminalHistoryTests.Swipe(window, new Point(100, 200), right: 0, down: 200);
+        TerminalHistoryTests.Swipe(phone.Window, new Point(100, 200), right: 0, down: 200);
 
         Assert.True(terminals.Sent.Count > asked, "the drag asked for no older lines");
-        window.Close();
     });
 
     private static void Tap(Window window, Point spot)
@@ -62,10 +63,10 @@ public sealed partial class StopRollTests
     }
 
     // a terminal with a picture of its newest lines and a hundred older ones, and the panel that takes its finger
-    private static async Task<(Window Window, Panel Touched)> Shown(PhoneTerminal terminal, FakeTerminals.FakeLink link, double width, double height)
+    private static async Task<(Phone Phone, Panel Touched)> Shown(PhoneTerminal terminal, FakeTerminals.FakeLink link, double width, double height)
     {
-        var window = new Window { Width = width, Height = height, Content = terminal.View };
-        window.Show();
+        // why: inside the phone's view, which is what hears the press that stops a roll
+        var phone = new Phone(terminal.View, width, height);
         Dispatcher.UIThread.RunJobs();
         link.Say(TerminalHistoryTests.Screen(20, back: 0, hist: 100));
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
@@ -76,7 +77,7 @@ public sealed partial class StopRollTests
             await Task.Delay(2, TestContext.Current.CancellationToken);
         }
 
-        Fingers.Draw(window);
-        return (window, (Panel)pane.Parent!);
+        Fingers.Draw(phone.Window);
+        return (phone, (Panel)pane.Parent!);
     }
 }
