@@ -9,7 +9,17 @@ internal static partial class Labels
     {
         var head = asked.Head.Length > 7 ? asked.Head[..7] : asked.Head;
         var by = asked.Reviewer is null ? string.Empty : " by " + asked.Reviewer;
-        return $"Merge {asked.Pull} into {asked.Base} at {head}? {BoardMergeReview(asked.Review)}{by}. {BoardMergeChecks(asked.Checks)}.";
+        return $"{BoardMergeVerb(asked.Method)} {asked.Pull} into {asked.Base} at {head}? {BoardMergeReview(asked.Review)}{by}. {BoardMergeChecks(asked.Checks)}.";
+    }
+
+    private static string BoardMergeVerb(string method)
+    {
+        if (string.Equals(method, "merge", StringComparison.Ordinal))
+        {
+            return "Merge";
+        }
+
+        return string.Equals(method, "rebase", StringComparison.Ordinal) ? "Rebase and merge" : "Squash and merge";
     }
 
     internal static string BoardMergeReview(string? review)

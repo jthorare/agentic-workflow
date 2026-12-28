@@ -30,9 +30,20 @@ internal sealed class GetCardMergeService(IBoardCards cards, CardMergeLook look,
             return found.Error;
         }
 
-        _ = profile;
+        var method = await Method(cancellationToken).ConfigureAwait(false);
+        if (method.IsError)
+        {
+            return method.Error;
+        }
+
         var pull = found.Value;
         var clear = await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
-        return new GetCardMergeResponse(pull.Pr, pull.View.HeadSha, clear.IsError ? null : clear.Value.How, clear.IsError ? clear.Error.Message : null, pull.View.Checks.State.ToString()) { Base = pull.View.Base, Reviewer = clear.IsError ? null : clear.Value.Reviewer };
+        return new GetCardMergeResponse(pull.Pr, pull.View.HeadSha, clear.IsError ? null : clear.Value.How, clear.IsError ? clear.Error.Message : null, pull.View.Checks.State.ToString()) { Base = pull.View.Base, Method = method.Value, Reviewer = clear.IsError ? null : clear.Value.Reviewer };
+    }
+
+    private async ValueTask<Result<string>> Method(CancellationToken cancellationToken)
+    {
+        var live = await profile.Latest(cancellationToken).ConfigureAwait(false);
+        return live.IsError ? live.Error : MergeCardService.MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod);
     }
 }

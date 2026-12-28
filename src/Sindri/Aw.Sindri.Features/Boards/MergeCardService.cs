@@ -13,6 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock, CardMergeLook look)
     : IService<MergeCardRequest, MergeCardResponse>
 {
+    private const int MaxReason = 200;
+
     public async ValueTask<Result<MergeCardResponse>> Handle(MergeCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -74,17 +76,17 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return live.Error;
         }
 
-        var merged = await pulls.Merge(new PullMerge(pull.Link, Method(live.Value?.Profile.Workflow?.Pr?.MergeMethod), head), CancellationToken.None).ConfigureAwait(false);
+        var merged = await pulls.Merge(new PullMerge(pull.Link, Method(MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod)), head), CancellationToken.None).ConfigureAwait(false);
         if (merged.IsError)
         {
-            return await After(pull.Link, head, done, merged.Error).ConfigureAwait(false);
+            return await After(pull.Link, head, done, Said(merged.Error)).ConfigureAwait(false);
         }
 
         return merged.Value.Status switch
         {
             PullMergeStatus.Merged => done,
             PullMergeStatus.HeadMoved => Moved(),
-            PullMergeStatus.Blocked or _ => await After(pull.Link, head, done, SindriErrors.MergeNotReady.With("GitHub refused the merge; nothing was merged (fix: look at the pull request)")).ConfigureAwait(false),
+            PullMergeStatus.Blocked or _ => await After(pull.Link, head, done, Refused(merged.Value.Reason)).ConfigureAwait(false),
         };
     }
 
@@ -100,12 +102,41 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
         return CardMergeLook.IsMergedAt(again.Value, head) ? done : why;
     }
 
+    // why: with no answer GitHub may still be merging, so a pull request that reads as open proves nothing yet
+    private static Error Said(Error error)
+    {
+        if (string.Equals(error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal))
+        {
+            return SindriErrors.MergeUnknown.With("GitHub did not answer the merge, so it isn't known yet whether it merged; Sindri asks GitHub again (fix: look at the card again in a moment)");
+        }
+
+        return string.Equals(error.Code, SindriErrors.ForgeRepoRefused.Code, StringComparison.Ordinal)
+            ? SindriErrors.ForgeRepoRefused.With("GitHub does not let Sindri's token merge in this repository; nothing was merged (fix: give the token write access to it, or merge it on GitHub)")
+            : error;
+    }
+
+    // why: the reason is the forge's own text, so it is shown on one line and cut short
+    private static Error Refused(string? reason)
+    {
+        var line = new string([.. (reason ?? string.Empty).Take(MaxReason).Select(static c => char.IsControl(c) ? ' ' : c)]).Trim().TrimEnd('.');
+        var why = line.Length == 0 ? string.Empty : ": " + line;
+        return SindriErrors.MergeNotReady.With($"GitHub refused the merge{why}; nothing was merged (fix: look at the pull request)");
+    }
+
     private static bool Stands(PullView view, MergeCardRequest request) =>
         string.Equals(view.Base, request.Base, StringComparison.Ordinal) && string.Equals(view.HeadSha, request.Head, StringComparison.OrdinalIgnoreCase);
 
     private static Error Moved() => SindriErrors.MergeHeadMoved.With("The pull request changed since you looked; nothing was merged (fix: look again, then press Merge)");
 
-    private static PullMergeMethod Method(string? method) => method switch
+    /// <summary>The method the setting means: 'merge', 'rebase', or 'squash' for anything else.</summary>
+    internal static string MethodName(string? setting) => setting switch
+    {
+        "merge" => "merge",
+        "rebase" => "rebase",
+        _ => "squash",
+    };
+
+    private static PullMergeMethod Method(string method) => method switch
     {
         "merge" => PullMergeMethod.Merge,
         "rebase" => PullMergeMethod.Rebase,

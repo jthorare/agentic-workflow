@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -22,6 +23,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
         var open = new List<CardMergeTarget>();
         CardMergeTarget? merged = null;
         string? done = null;
+        string? closed = null;
         foreach (var pr in MergedCards.Linked(detail.History, detail.Card.PrimaryPr))
         {
             var link = PrWaitBlock.LinkOf(pr);
@@ -43,17 +45,25 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             {
                 done = pr;
             }
+            else
+            {
+                closed = pr;
+            }
         }
 
-        return open switch
-        {
-            [var one] => one,
-            [] when merged is not null => merged,
-            [] when done is not null => SindriErrors.MergeNotReady.With($"{done} is already merged"),
-            [] => SindriErrors.MergeNotReady.With("The card has no open pull request; nothing was merged"),
-            _ => SindriErrors.MergeNotReady.With("The card has more than one open pull request; nothing was merged (fix: merge them on GitHub)"),
-        };
+        return One(open, merged, done, closed);
     }
+
+    // why: the one open pull request; with none open, what became of the others says why
+    private static Result<CardMergeTarget> One(List<CardMergeTarget> open, CardMergeTarget? merged, string? done, string? closed) => open switch
+    {
+        [var one] => one,
+        [] when merged is not null => merged,
+        [] when done is not null => SindriErrors.MergeNotReady.With($"{done} is already merged"),
+        [] when closed is not null => NotReady($"{closed} is closed"),
+        [] => SindriErrors.MergeNotReady.With("The card has no open pull request; nothing was merged"),
+        _ => SindriErrors.MergeNotReady.With("The card has more than one open pull request; nothing was merged (fix: merge them on GitHub)"),
+    };
 
     internal static bool IsMergedAt(PullView view, string? head) =>
         view.State == PullState.Merged && string.Equals(view.HeadSha, head, StringComparison.OrdinalIgnoreCase);
@@ -157,6 +167,11 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return NoReview();
         }
 
+        if (OpenThreads(seen.Value) is { } unresolved)
+        {
+            return unresolved;
+        }
+
         if (NotAPass(seen.Value.Checks) is { } stopped)
         {
             return stopped;
@@ -208,6 +223,22 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             .GroupBy(static r => r.Author.AccountId)
             .Select(static g => g.Last())
             .FirstOrDefault(r => string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && string.Equals(r.Commit, head, StringComparison.OrdinalIgnoreCase))?.Author.Login;
+
+    // why: a thread that was not read may be open, and a rate limit ends the reading before the threads with no gap of their own
+    private static Error? OpenThreads(ObservedPull seen)
+    {
+        if (seen.Gaps.Any(static g => string.Equals(g.Kind, "RateLimited", StringComparison.Ordinal) || string.Equals(g.Source, "threads", StringComparison.Ordinal) || string.Equals(g.Source, "inline-comments", StringComparison.Ordinal)))
+        {
+            return SindriErrors.MergeReviewHeld.With("Sindri could not read every review thread; nothing was merged (fix: try again, or merge it on GitHub)");
+        }
+
+        return seen.UnresolvedThreads.Count switch
+        {
+            0 => null,
+            1 => SindriErrors.MergeReviewHeld.With("1 review thread is not resolved; nothing was merged (fix: resolve it on GitHub)"),
+            var open => SindriErrors.MergeReviewHeld.With(string.Create(CultureInfo.InvariantCulture, $"{open} review threads are not resolved; nothing was merged (fix: resolve them on GitHub)")),
+        };
+    }
 
     private static readonly string[] _harmless = ["success", "neutral", "skipped"];
 
