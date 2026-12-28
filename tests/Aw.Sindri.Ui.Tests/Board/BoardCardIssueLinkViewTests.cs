@@ -33,10 +33,15 @@ public sealed class BoardCardIssueLinkViewTests
     [Fact]
     public Task The_number_on_top_of_the_panel_opens_the_issue() => Press(static hub => new BoardCardDetailPanel { DataContext = hub }, selects: true, "issue-link-panel", "#34 ↗");
 
-    private async Task Press(Func<BoardHubViewModel, Control> view, bool selects, string frame, string shown) =>
+    // the arrow of this card opens its pull request, so the number itself has to be pressable
+    [Fact]
+    public Task The_number_on_a_card_with_a_pull_request_opens_the_issue() => Press(static hub => new BoardView { DataContext = hub }, selects: false, "issue-link-card-with-pr", "#34", pull: true);
+
+    private async Task Press(Func<BoardHubViewModel, Control> view, bool selects, string frame, string shown, bool pull = false) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardIssueLinkViewTests).Assembly).Dispatch(async () =>
         {
-            _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Fix the login", issue: "GH-34")], [], leftBehind: 0, github: null));
+            var card = BoardSamples.Card("crd_1", "In Progress", "Fix the login", pull ? BoardSamples.Pr(42) : null, issue: "GH-34");
+            _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, pull ? BoardSamples.Github : null));
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), _launcher, new FakeTerminalConnector());
             await hub.Refresh(_url, Token);
             var content = view(hub);
