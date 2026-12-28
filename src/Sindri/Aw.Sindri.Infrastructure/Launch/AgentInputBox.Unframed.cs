@@ -5,7 +5,7 @@ internal static partial class AgentInputBox
 {
     private const int MaxFooterRows = 3;
 
-    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line over the status row it had before.</summary>
+    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line under the same model as before.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <param name="before">The screen before the text was typed, when it could be read.</param>
     /// <param name="line">The text that was typed.</param>
@@ -13,7 +13,7 @@ internal static partial class AgentInputBox
     internal static bool? Shows(string screen, string? before, string line) =>
         Holds(screen, line) ?? (BoxWithoutRule(screen) is null ? null : IsOurs(screen, before, line));
 
-    // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the unchanged status row is ours
+    // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the same model is ours
     private static bool IsOurs(string screen, string? before, string typed) =>
         before is not null && BoxWithoutRule(screen) is { } now && BoxWithoutRule(before) is { } then
         && (string.Equals(now.Text, Squeeze(typed), StringComparison.Ordinal) || now.Text.Contains("[Pasted", StringComparison.Ordinal))
@@ -38,7 +38,7 @@ internal static partial class AgentInputBox
         }
 
 
-        // why: Codex changes the rows under its status row while there is text in the box
-        return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), footer.FirstOrDefault() ?? string.Empty);
+        // why: only the model names the agent's own footer; the rest of that row and the rows under it change by themselves
+        return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), footer.FirstOrDefault()?.Split(" \u00b7 ")[0] ?? string.Empty);
     }
 }
