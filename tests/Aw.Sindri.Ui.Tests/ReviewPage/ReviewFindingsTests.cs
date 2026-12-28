@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
@@ -201,5 +202,47 @@ public sealed class ReviewFindingsTests
         Assert.Equal("The review failed: The model is not signed in.", page.Findings.Status);
         Assert.Contains(page.Diff.Rows, static r => r.Kind == ReviewDiffRowKind.Line);
         Assert.True(page.Findings.CanReview);
+    }
+
+    [Fact]
+    public async Task A_reload_while_a_review_runs_keeps_the_button_off()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "running");
+        _f.Server.WorkflowAnswers["pr-review"] = RouteAnswer.Api("workflows-slug", "found");
+        var page = await _f.Opened(Token);
+        var gate = _f.Server.ReviewPageGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var reload = page.Reload(Token);
+
+        Assert.False(page.Findings.CanReview);
+        _ = page.Findings.Review(Token);
+        Assert.Empty(_f.Server.StartedWorkflows);
+        gate.SetResult();
+        await reload;
+        Assert.False(page.Findings.CanReview);
+        await Ends(page);
+    }
+
+    [Fact]
+    public async Task A_review_ends_on_the_old_page_when_the_newer_read_fails()
+    {
+        ReviewFindingsRun.Serve(_f.Server, "running");
+        var page = await _f.Opened(Token);
+        _f.Server.ReviewPageAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
+
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+
+        Assert.Equal(ReviewPageState.Ready, page.State);
+        await Ends(page);
+    }
+
+    // The run under watch succeeds, and the next poll shows it.
+    private async Task Ends(ReviewPageViewModel page)
+    {
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", "Off by one."));
+        _f.Clock.Advance(TimeSpan.FromSeconds(2));
+        await page.Findings.Work;
+        Assert.DoesNotContain("running", page.Findings.Status, StringComparison.Ordinal);
+        Assert.Equal("1 finding", FileOf(page).FindingsNote);
     }
 }

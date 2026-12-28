@@ -36,6 +36,10 @@
     <Compile Include="../Aw.Sindri.Ui.Tests/Theme/UiSource.cs" Link="Shared/UiSource.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Theme/Wcag.cs" Link="Shared/Wcag.cs" />
     <Compile Include="../Aw.Sindri.Ui.Frames.Panels.Tests/Views/InstantMotion.cs" Link="Shared/InstantMotion.cs" />
+    <!-- The check that names a test which touches Avalonia on a plain thread (#6920), with its own tests. -->
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckAttribute.cs" Link="Shared/PlainThreadUiCheckAttribute.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />
+    <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
   </ItemGroup>
 
   <!-- The API goldens the fake serves (Aw.Sindri.Ui.Testing reads them from the output folder): the same files as Aw.Sindri.Ui.Tests. -->

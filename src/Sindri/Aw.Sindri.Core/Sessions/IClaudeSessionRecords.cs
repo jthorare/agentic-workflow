@@ -7,6 +7,6 @@ public interface IClaudeSessionRecords
 {
     /// <summary>Reads every record.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The records; a file that doesn't parse is skipped. An error when the directory can't be listed.</returns>
+    /// <returns>The records; a file that doesn't parse is skipped, one that is there and can't be opened is listed as <see cref="ClaudeRecord.Unopened"/>. An error when the directory can't be listed.</returns>
     public Result<IReadOnlyList<ClaudeRecord>> Read(CancellationToken cancellationToken);
 }

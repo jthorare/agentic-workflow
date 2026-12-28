@@ -18,6 +18,20 @@ public static class CheckConclusions
     /// <returns>True for a failure.</returns>
     public static bool IsFailed(string conclusion) => conclusion is not ("success" or "neutral" or "skipped" or "pending" or "" or CancelledWord);
 
+    /// <summary>Whether the check ran and did not go wrong.</summary>
+    /// <param name="conclusion">The forge's conclusion.</param>
+    /// <returns>True for success, neutral and skipped.</returns>
+    public static bool IsPassed(string conclusion) => !IsFailed(conclusion) && !IsUnfinished(conclusion) && !IsCancelled(conclusion);
+
+    /// <summary>Whether the check has no conclusion yet.</summary>
+    /// <param name="conclusion">The forge's conclusion.</param>
+    /// <returns>True for pending and for none.</returns>
+    public static bool IsUnfinished(string conclusion)
+    {
+        ArgumentNullException.ThrowIfNull(conclusion);
+        return conclusion.Length == 0 || string.Equals(conclusion, "pending", StringComparison.Ordinal);
+    }
+
     /// <summary>Whether the runs hold a cancelled check and no failed one.</summary>
     /// <param name="runs">The runs on one head.</param>
     /// <returns>True when cancelling is the only trouble.</returns>
