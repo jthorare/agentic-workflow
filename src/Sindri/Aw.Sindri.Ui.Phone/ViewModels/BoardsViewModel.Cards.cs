@@ -23,6 +23,7 @@ internal sealed partial class BoardsViewModel
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
             Issue = card.Card.IssueKey,
+            Family = BoardFamily.Of(card, _clock.GetUtcNow()).Line is { Length: > 0 } family ? family : null,
             PullRequest = CardRefs.PullRequest(card.Pr?.Url, card.Pr?.Pr ?? card.Card.PrimaryPr),
             Decisions = card.Decisions ?? [],
             Sessions = card.Sessions ?? [],
