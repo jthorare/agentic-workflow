@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -47,8 +46,8 @@ public sealed class BoardPillIconTests : IDisposable
 
         var pills = await Pills();
 
-        Assert.Equal([drawn, "Later"], pills.Select(static p => p.Content as string), StringComparer.Ordinal);
-        Assert.Equal(["Sprint", "Later"], pills.Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.Equal([drawn, "Later"], pills.Select(static p => p.Content as string ?? string.Empty), StringComparer.Ordinal);
+        Assert.Equal(["Sprint", "Later"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -58,7 +57,7 @@ public sealed class BoardPillIconTests : IDisposable
 
         var pills = await Pills();
 
-        Assert.Equal(["Sprint", "Later"], pills.Select(static p => p.Content as string), StringComparer.Ordinal);
+        Assert.Equal(["Sprint", "Later"], pills.Select(static p => p.Content as string ?? string.Empty), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -68,11 +67,11 @@ public sealed class BoardPillIconTests : IDisposable
 
         var pills = await Pills();
 
-        Assert.Equal(["Sprint, A", "Sprint, B"], pills.Select(AutomationProperties.GetName), StringComparer.Ordinal);
+        Assert.Equal(["Sprint, A", "Sprint, B"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
     });
 
     private static string Row(string id, string name, string? icon) =>
-        string.Create(CultureInfo.InvariantCulture, $$"""{"id":"{{id}}","name":"{{name}}","icon":{{(icon is null ? "null" : $"\"{icon}\"")}}}""");
+        $$"""{"id":"{{id}}","name":"{{name}}","icon":{{(icon is null ? "null" : $"\"{icon}\"")}}}""";
 
     private static Task OnUi(Func<Task> test) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardPillIconTests).Assembly).Dispatch(
         async () =>
