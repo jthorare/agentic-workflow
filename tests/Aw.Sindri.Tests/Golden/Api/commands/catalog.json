@@ -238,6 +238,23 @@
       "confirm": null
     },
     {
+      "action": "ApproveWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/approve",
+      "cli": "sindri workshop approve <hash>",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ArchiveBoard",
       "class": "desk",
       "allowedCallers": [

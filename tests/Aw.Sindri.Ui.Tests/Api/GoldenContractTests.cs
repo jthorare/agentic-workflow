@@ -195,6 +195,7 @@ public sealed class GoldenContractTests
     {
         "stop",
         "remote-pair-codes",   // issue 5561: 'sindri remote pair --json' prints this; Settings' Remote access card makes no code
+        "workshop", "workshop-approve",   // issue 7047: no screen yet; the CLI's `workshop` verbs call these
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)
