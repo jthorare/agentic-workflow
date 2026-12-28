@@ -3151,7 +3151,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/details",
-      "cli": "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
+      "cli": "sindri board card details <card> [--title <text>] [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

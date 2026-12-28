@@ -6,6 +6,13 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardCardViewModel
 {
     private (string Notes, string Priority, string Due, string Labels) _saved = (string.Empty, "None", string.Empty, string.Empty);
+    private string _savedTitle = string.Empty;
+
+    /// <summary>The title as it is being edited.</summary>
+    public string TitleText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
+
+    /// <summary>True for a stored card, the only one that has a title of its own.</summary>
+    public bool CanRename => !IsPrOnly && !IsSessionOnly;
 
     /// <summary>True when the notes differ from what Sindri has.</summary>
     public bool HasUnsavedNotes => !string.Equals(Notes, _saved.Notes, StringComparison.Ordinal);
@@ -31,10 +38,18 @@ internal sealed partial class BoardCardViewModel
         return body is { Notes: null, Priority: null, Due: null, Labels: null } ? null : body;
     }
 
+    /// <summary>A new title waiting to be sent, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
+    internal SetBoardCardDetailsBody? UnsavedTitle(string card) =>
+        string.IsNullOrWhiteSpace(TitleText) || Unsaved(TitleText, _savedTitle) is not { } title ? null : new(card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+
+    /// <summary>Puts the title Sindri has back in the box.</summary>
+    internal void RestoreTitle() => TitleText = _savedTitle;
+
     /// <summary>Marks the sent fields as stored.</summary>
     internal void DetailsSaved(SetBoardCardDetailsBody sent)
     {
         _saved = (sent.Notes ?? _saved.Notes, sent.Priority ?? _saved.Priority, sent.Due ?? _saved.Due, sent.Labels ?? _saved.Labels);
+        _savedTitle = sent.Title ?? _savedTitle;
         NotesStateChanged();
     }
 
@@ -64,6 +79,13 @@ internal sealed partial class BoardCardViewModel
             LabelsText = served.Labels;
         }
 
+        var title = BoardText.Clean(row.Title);
+        if (string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
+        {
+            TitleText = title;
+        }
+
+        _savedTitle = title;
         NotesStateChanged();
     }
 

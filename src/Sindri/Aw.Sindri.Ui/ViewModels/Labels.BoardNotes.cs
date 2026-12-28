@@ -1,8 +1,11 @@
 namespace Aw.Sindri.Ui.ViewModels;
 
-/// <summary>The app's own copy (<see cref="Labels"/>, continued): card notes save button and state.</summary>
+/// <summary>The app's own copy (<see cref="Labels"/>, continued): the card title label, the notes save button and state.</summary>
 internal static partial class Labels
 {
+    /// <summary>Detail panel Title field label.</summary>
+    internal const string BoardDetailTitle = "Title";
+
     /// <summary>Button to save the card's notes.</summary>
     internal const string BoardNotesSave = "Save notes";
 

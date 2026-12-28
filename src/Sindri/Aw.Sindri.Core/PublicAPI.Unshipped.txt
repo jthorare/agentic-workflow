@@ -32799,12 +32799,14 @@ static Aw.Sindri.Core.Missions.StageDeps.operator ==(Aw.Sindri.Core.Missions.Sta
 static Aw.Sindri.Core.Missions.WaveRules.Waves(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.StageDeps!>! stages) -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.StageId, int>!
 Aw.Sindri.Core.Boards.BoardCardDetailing
 Aw.Sindri.Core.Boards.BoardCardDetailing.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardDetailing!
-Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null, string? Title = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.get -> string?
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.init -> void
-Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent, out string? Title) -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Equals(Aw.Sindri.Core.Boards.BoardCardDetailing? other) -> bool

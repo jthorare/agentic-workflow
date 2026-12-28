@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -10,15 +11,33 @@ internal sealed partial class BoardHubViewModel
     /// UI-thread continuation, so the OS shutdown handler can block on it. A PR-only card with no stored card is left.
     /// </summary>
     internal Task SaveOpenCard() =>
-        _url is { } url && SelectedCard is { IsPrOnly: false } card && card.UnsavedDetails(card.Id) is { } typed
-            ? _api.SetBoardCardDetails(url, typed, CancellationToken.None)
+        _url is { } url && SelectedCard is { IsPrOnly: false } card
+            ? Task.WhenAll(new[] { card.UnsavedTitle(card.Id), card.UnsavedDetails(card.Id) }.OfType<SetBoardCardDetailsBody>().Select(body => _api.SetBoardCardDetails(url, body, CancellationToken.None)))
             : Task.CompletedTask;
 
-    /// <summary>Sends the card's unsaved fields; nothing when there are none. A failure stays unsaved and shows on the card.</summary>
+    /// <summary>Sends the card's unsaved fields; nothing when there are none. A failure stays unsaved and shows on the card, but a refused title goes back.</summary>
     internal async Task SaveDetails(BoardCardViewModel card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (_url is not { } url || card.UnsavedDetails(card.Id) is not { } typed)
+        if (string.IsNullOrWhiteSpace(card.TitleText))
+        {
+            card.RestoreTitle();
+        }
+
+        if (card.UnsavedTitle(card.Id) is { } title)
+        {
+            await Send(card, title, cancellationToken).ConfigureAwait(true);
+        }
+
+        if (card.UnsavedDetails(card.Id) is { } typed)
+        {
+            await Send(card, typed, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private async Task Send(BoardCardViewModel card, SetBoardCardDetailsBody typed, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
         {
             return;
         }
@@ -35,6 +54,11 @@ internal sealed partial class BoardHubViewModel
         if (saved.IsError)
         {
             card.ShowProblem(Labels.BoardActionFailed("save this card", saved.Error));
+            if (sent.Title is not null && saved.Error.Kind == ErrorKind.Invalid)
+            {
+                card.RestoreTitle();
+            }
+
             return;
         }
 

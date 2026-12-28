@@ -88,7 +88,7 @@ public sealed class BoardCardDetailsSaveTests
         card.Notes = "already scoped";
         await hub.SaveDetails(card, Token);
 
-        Assert.Equal([("A better title", null), (null, "already scoped")], _server.DetailSaves.Select(static s => (s.Title, s.Notes)));
+        Assert.Equal(new (string?, string?)[] { ("A better title", null), (null, "already scoped") }, _server.DetailSaves.Select(static s => (s.Title, s.Notes)));
     }
 
     [Fact]

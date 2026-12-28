@@ -33,6 +33,13 @@ internal static class BoardCardStanding
         return found.IsError ? found.Error : found.Value ?? derived;
     }
 
+    /// <summary>Whether a Linear sync writes this card's title.</summary>
+    internal static async ValueTask<Result<bool>> FollowsLinear(IViewReader views, BoardCardRow card, CancellationToken cancellationToken)
+    {
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        return lines.IsError ? lines.Error : IsLinear(card, lines.Value);
+    }
+
     /// <summary>Whether the card stands for the issue it shows, as far as its own source tells.</summary>
     internal static bool OfIssue(BoardCardRow card) =>
         card.Source is { } source && IsAboutAnIssue(source, card.IssueKey?.Trim());
