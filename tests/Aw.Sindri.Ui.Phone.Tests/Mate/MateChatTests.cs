@@ -135,7 +135,7 @@ public sealed class MateChatTests
 
     // why: the refusal says that this try typed nothing, and nothing about the first one
     [Theory]
-    [InlineData("SND-CHAT-005")]
+    [InlineData("SND-MATE-013")]
     [InlineData("SND-REMOTE-009")]
     [InlineData("SND-REMOTE-001")]
     [InlineData("SND-AUTH-002")]
