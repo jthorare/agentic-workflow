@@ -37,23 +37,29 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
             CleanEnvironment = true,
             Agent = request.Agent,
             RepoPath = plan.RepoPath,
+            StartMark = Mark(request.Agent, plan.RepoPath),
         };
         var started = await host.Start(session, _startDeadline, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
         {
-            await Undo(made.Value, started: null).ConfigureAwait(false);
+            _ = await Undo(made.Value, started: null).ConfigureAwait(false);
             return started.Error.Kind == ErrorKind.Conflict ? started.Error : SindriErrors.AgentStartFailed.With(started.Error.Message);
         }
 
         var found = await panes.PaneId(started.Value, cancellationToken).ConfigureAwait(false);
         if (found is not { } pane)
         {
-            await Undo(made.Value, started.Value).ConfigureAwait(false);
-            return SindriErrors.AgentStartFailed.With("tmux started the session but did not return its pane");
+            var undone = await Undo(made.Value, started.Value).ConfigureAwait(false);
+            return SindriErrors.AgentStartFailed.With(undone
+                ? "tmux started the session but did not return its pane"
+                : "tmux started the session, did not return its pane and did not end it; the session and its worktree stay");
         }
 
         return new StartedEntry(pane, made.Value?.Path);
     }
+
+    /// <summary>What a session of a one-off start runs: its agent and repo folder.</summary>
+    internal static string Mark(AgentId agent, string repoPath) => $"{agent.Value}|{repoPath}";
 
     private async ValueTask<Result<OneOffWorktree?>> Worktree(StartSessionRequest request, string repoPath, CancellationToken cancellationToken)
     {
@@ -77,17 +83,19 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
         }
     }
 
-    /// <summary>Removes what a failed start made: the session if it came up, then the worktree (git refuses a tree with changes; a fresh one has none).</summary>
-    private async ValueTask Undo(OneOffWorktree? made, HostRef? started)
+    /// <summary>Removes what a failed start made: the session if it came up, then the worktree (git refuses a tree with changes; a fresh one has none). False when the session could not be ended: its worktree stays, for the agent may work in it.</summary>
+    private async ValueTask<bool> Undo(OneOffWorktree? made, HostRef? started)
     {
-        if (started is not null)
+        if (started is not null && (await host.Stop(started, CancellationToken.None).ConfigureAwait(false)).IsError)
         {
-            _ = await host.Stop(started, CancellationToken.None).ConfigureAwait(false);
+            return false;
         }
 
         if (made is not null)
         {
             _ = await worktrees.Remove(made.Path, CancellationToken.None).ConfigureAwait(false);
         }
+
+        return true;
     }
 }

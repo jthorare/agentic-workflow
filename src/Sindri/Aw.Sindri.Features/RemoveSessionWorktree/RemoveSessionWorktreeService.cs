@@ -31,7 +31,13 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
             return SindriErrors.AuthRefused.With("removing a worktree is for a person or an agent session: use the app or 'sindri agents worktree remove'");
         }
 
-        var stored = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);
+        var found = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var stored = found.Value;
         if (stored?.Worktree is not { } path)
         {
             return SindriErrors.AgentWorktreeKept.With(stored is null

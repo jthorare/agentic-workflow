@@ -47,7 +47,14 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         using var hold = await book.Enter(request.ActId, cancellationToken).ConfigureAwait(false);
-        if (await book.Find(request.ActId, cancellationToken).ConfigureAwait(false) is { } first)
+        var found = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            // why: an unread row is not a new key; the ledger's own words may say a folder, which a phone never gets
+            return SindriErrors.LedgerUnavailable.With("the stored starts can't be read, so nothing was started; try again");
+        }
+
+        if (found.Value is { } first)
         {
             return await Replay(actId, first, cancellationToken).ConfigureAwait(false);   // before every check: a repeat makes nothing
         }
@@ -84,16 +91,21 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        if (await Running(actId, cancellationToken).ConfigureAwait(false) is { } left)
-        {
-            // why: Sindri stopped after tmux started and before the event was written; this is the agent of this act id. Its worktree is not known.
-            return await Stored(request, actId, new StartedEntry(left, Worktree: null), grant).ConfigureAwait(false);
-        }
-
         var plan = await preflight.Check(request, cancellationToken).ConfigureAwait(false);
         if (plan.IsError)
         {
             return plan.Error;
+        }
+
+        var left = await Left(actId, StartLaunch.Mark(request.Agent, plan.Value.RepoPath), cancellationToken).ConfigureAwait(false);
+        if (left.IsError)
+        {
+            return left.Error;
+        }
+
+        if (left.Value is { } running)
+        {
+            return await Stored(request, actId, running, grant).ConfigureAwait(false);
         }
 
         // why: from here on things are made, so the start no longer takes the caller's token
@@ -114,21 +126,57 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         return Answer(actId, entry.Pane);
     }
 
-    /// <summary>The pane of this act id's session, or null when there is none or tmux can't say.</summary>
-    private async ValueTask<TmuxPaneId?> Running(string actId, CancellationToken cancellationToken) =>
-        await host.Presence(Session(actId), cancellationToken).ConfigureAwait(false) == true
-            ? await panes.PaneId(Session(actId), cancellationToken).ConfigureAwait(false)
-            : null;
+    /// <summary>
+    /// What an earlier try left under this act id with no stored start (Sindri stopped after tmux started and before the event was written): null when there is nothing, the entry to take over when its agent runs,
+    /// an error when its agent has ended, is another one, or tmux can't say. Its worktree is not known.
+    /// </summary>
+    private async ValueTask<Result<StartedEntry?>> Left(string actId, string mark, CancellationToken cancellationToken)
+    {
+        var session = Session(actId);
+        var running = await panes.Running(session, cancellationToken).ConfigureAwait(false);
+        if (running is null)
+        {
+            return CantTell();
+        }
+
+        if (running == false)
+        {
+            // why: a dead pane stays (remain-on-exit) and holds the name; a host with no tmux has no session
+            return await host.PresenceOrNoHost(session, cancellationToken).ConfigureAwait(false) switch
+            {
+                false => (StartedEntry?)null,
+                true => Ended(),
+                null => CantTell(),
+            };
+        }
+
+        var made = await panes.StartMark(session, cancellationToken).ConfigureAwait(false);
+        if (made is not null && !string.Equals(made, mark, StringComparison.Ordinal))
+        {
+            return SindriErrors.AgentStartEnded.With("this start key is in use by an agent in another repo or of another kind, so nothing was started; start again");
+        }
+
+        if (made is null || await panes.PaneId(session, cancellationToken).ConfigureAwait(false) is not { } pane)
+        {
+            return CantTell();
+        }
+
+        return new StartedEntry(pane, Worktree: null);
+    }
 
     private HostRef Session(string actId) => new(host.Kind, "sindri-" + actId);
 
+    private static Error Ended() => SindriErrors.AgentStartEnded.With("the agent this start made has ended, so nothing new was started; start again for a new agent");
+
+    private static Error CantTell() => SindriErrors.AgentPaneUnknown.With("this start ran before and its session can't be asked about now; try again");
+
     /// <summary>The answer to a repeated act id. A computer restart ends the session and keeps the stored start: its old answer would point at nothing, and a new start would be a second agent nobody asked for.</summary>
     private async ValueTask<Result<StartedSession>> Replay(string actId, StartedEntry first, CancellationToken cancellationToken) =>
-        await host.Presence(Session(actId), cancellationToken).ConfigureAwait(false) switch
+        await panes.Running(Session(actId), cancellationToken).ConfigureAwait(false) switch
         {
             true => Answer(actId, first.Pane),
-            false => SindriErrors.AgentStartEnded.With("the agent this start made has ended, so nothing new was started; start again for a new agent"),
-            null => SindriErrors.AgentPaneUnknown.With("this start ran before and its session can't be asked about now; try again"),
+            false => Ended(),
+            null => CantTell(),
         };
 
     private StartedSession Answer(string actId, TmuxPaneId pane) =>
