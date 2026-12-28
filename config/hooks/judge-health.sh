@@ -16,7 +16,9 @@ if [ "$STATUS" = "degraded" ]; then
     def code: type == "string" and test("\\A[a-z0-9-]{1,32}\\z");
     .lastFailure
     | select((.provider | code) and (.reasonCode | code) and (.at | type == "string" and test("\\A[0-9-]{10}T[0-9]{2}:[0-9]{2}:[0-9.]+Z\\z")))
-    | ", last: \(.provider) \(.reasonCode) at \(.at[11:16]) UTC; the hooks carried on without it"' 2>/dev/null)"
+    | ", last: \(.provider) \(.reasonCode) at \(.at[11:16]) UTC"
+      # decision-write-failed: the provider answered, only saving the row failed.
+      + if .reasonCode == "decision-write-failed" then "" else "; the hooks carried on without it" end' 2>/dev/null)"
   echo "judge: degraded — ${FAILURES} failures in the last 24h${LAST}. Run: judge health"
 fi
 exit 0
