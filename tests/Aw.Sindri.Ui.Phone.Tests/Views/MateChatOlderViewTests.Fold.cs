@@ -195,9 +195,11 @@ public sealed partial class MateChatOlderViewTests
     }
 
     // A view with every row built.
-    private static (Window Window, ChatTalk Chat) Built(bool open, int count)
+    private static (Window Window, ChatTalk Chat) Built(bool open, int count) => Built(open, new Computer(count));
+
+    private static (Window Window, ChatTalk Chat) Built(bool open, Computer computer)
     {
-        var (window, chat) = Show(open ? Open : Closed, new Computer(count));
+        var (window, chat) = Show(open ? Open : Closed, computer);
         Fold(window, open);
         ToTop(window);
         ScrollTo(window, Scroll(window).Extent.Height);
