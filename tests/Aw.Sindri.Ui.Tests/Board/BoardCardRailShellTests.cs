@@ -79,6 +79,19 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.DoesNotContain(_connector.Sent, static m => m.Contains("\"c\"", StringComparison.Ordinal));
     });
 
+    // issue 6105: the menu bar's Add card has no button press, so the field takes the keys by itself
+    [Fact]
+    public Task The_first_keys_after_the_menu_bar_Add_card_go_into_its_field() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.Navigate(DeepLink.BoardAddCard);
+        await Until(window, () => window.FocusManager?.GetFocusedElement() is TextBox { Name: "BoardAddCardBox" });
+        Type(window, PhysicalKey.C, "c");
+        Type(window, PhysicalKey.A, "a");
+        Type(window, PhysicalKey.B, "b");
+
+        Assert.Equal("cab", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
+    });
+
     [Theory]
     [InlineData(PhysicalKey.Escape)]
     [InlineData(PhysicalKey.Enter)]

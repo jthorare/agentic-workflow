@@ -17,6 +17,7 @@ public sealed class DeepLinkTests
     [InlineData("job/JOB-01:2", nameof(DeepLinkKind.Job), "JOB-01:2")]
     [InlineData("connection/linear:work", nameof(DeepLinkKind.Connection), "linear:work")]
     [InlineData("memory/team-notes", nameof(DeepLinkKind.Memory), "team-notes")]
+    [InlineData("board/add-card", nameof(DeepLinkKind.BoardAddCard), null)]
     [InlineData("workflow-run/nightly@3:12", nameof(DeepLinkKind.WorkflowRun), "nightly@3:12")]
     [InlineData("workflow-run/board-plan-build@2:1000000001", nameof(DeepLinkKind.WorkflowRun), "board-plan-build@2:1000000001")]
     public void Each_form_parses_and_prints_back(string text, string kind, string? subject)
