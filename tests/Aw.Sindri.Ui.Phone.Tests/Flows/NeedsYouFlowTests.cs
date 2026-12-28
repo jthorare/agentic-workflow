@@ -75,6 +75,25 @@ public sealed class NeedsYouFlowTests : IDisposable
         Assert.Empty(card.Choices);
     }
 
+    [Theory]
+    [InlineData("agent-asks", "Only the agent's terminal takes this answer. Open this card on Boards and tap Open terminal, or answer on the computer.")]
+    [InlineData("agent-back", "This phone can't bring an agent back. Do it on the computer, in Needs you.")]
+    [InlineData("run-failed", "This phone can't run it again. Open the run on the computer.")]
+    [InlineData("workflow-notify", "This phone can't clear a note. Clear it on the computer, in Needs you.")]
+    [InlineData("connection", "Signing in happens on the computer: open Connections in Sindri.")]
+    [InlineData("setup", "This phone can't set things up. Open setup in Sindri on the computer.")]
+    [InlineData("failure", "This phone can't run services. Open the service in Sindri on the computer.")]
+    [InlineData("park", "Open Sindri on the computer to act on this.")]
+    public async Task A_row_with_no_answer_here_says_why_and_where_to_go(string kind, string words)
+    {
+        _sindri.On("GET /sindri/needs-you", AgentAsks.Replace("\"kind\":\"agent-asks\"", $"\"kind\":\"{kind}\"", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal((true, words), (card.OnComputerOnly, card.Elsewhere));
+    }
+
     [Fact]
     public async Task A_question_with_choices_is_a_button_for_each_in_its_order_and_sends_the_one_tapped()
     {
