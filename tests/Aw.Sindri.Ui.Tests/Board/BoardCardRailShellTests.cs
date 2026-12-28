@@ -297,7 +297,7 @@ public sealed class BoardCardRailShellTests : FrameHost
     {
         shell.GoTo(PageId.Home);
         Settle(window);
-        shell.ShowNeedsYou(NeedsYouMapper.Map(new NeedsYouList([new NeedsYouRowView("agent-asks:crd_1", "agent-asks", "agent · asks", new SubjectRefView("card", "crd_1"), Item: null, "Print the delivery list",
+        shell.ShowNeedsYou(NeedsYouMapper.Map(new NeedsYouList([new NeedsYouRowView("agent-asks:crd_1", "agent-asks", "agent · asked you a question", new SubjectRefView("card", "crd_1"), Item: null, "Print the delivery list",
             "The agent asked you a question.", Repo: null, "colour", Clock.GetUtcNow(), RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: null, [], "x",
             Chip: null, Open: new NeedsYouOpenView("card/brd_1/crd_1", "Answer in its terminal"))], Empty: null, new AsOfView(1, 1, Clock.GetUtcNow(), Rebuilding: false, Stalled: false)), new CommandList([]), new HomeCounts(0, 0, 0)));
 

@@ -36,11 +36,11 @@ internal static class AgentAsksRows
         return new NeedsYouRow(
             NeedsYouRowIds.AgentAsks(card.Card),
             NeedsYouKind.AgentAsks,
-            "agent · asks",
+            SafeText.Clean(scrubber, "agent · " + What(first), TitleMax),   // why: Home shows the label and not the reason, and the issue asks for both there
             new NeedsYouSubject(SubjectKind.Card, SubjectId.From(card.Card.Value)),
             Item: null,
             SafeText.Clean(scrubber, card.Title, TitleMax),
-            SafeText.Clean(scrubber, Words(first) + Others(asks.Count - 1), ReasonMax),
+            SafeText.Clean(scrubber, "The agent " + What(first) + "." + Others(asks.Count - 1), ReasonMax),
             first.Repo,
             Urgency.Colour,
             first.Since,
@@ -72,12 +72,12 @@ internal static class AgentAsksRows
         return asking.Contains(address.Launch()) || asking.Contains(address.PivotLaunch());
     }
 
-    private static string Words(AskingCard asks) => asks switch
+    private static string What(AskingCard asks) => asks switch
     {
-        { Reason: AskingReason.Input } or { Tool: QuestionTool } => "The agent asked you a question.",
-        { Reason: AskingReason.Auth } => "The agent needs a login.",
-        { Tool: { } tool } => $"The agent waits for your approval to use {tool}.",
-        _ => "The agent waits for your approval.",
+        { Reason: AskingReason.Input } or { Tool: QuestionTool } => "asked you a question",
+        { Reason: AskingReason.Auth } => "needs a login",
+        { Tool: { } tool } => $"waits for your approval to use {tool}",
+        _ => "waits for your approval",
     };
 
     private static string Others(int more) => more switch

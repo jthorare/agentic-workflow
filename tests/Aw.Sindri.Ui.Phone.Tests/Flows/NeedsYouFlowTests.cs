@@ -30,7 +30,7 @@ public sealed class NeedsYouFlowTests : IDisposable
         """;
 
     private const string AgentAsks = $$"""
-        {"rows":[{"id":"agent-asks:crd-1","kind":"agent-asks","label":"agent · asks","subject":{"kind":"card","id":"crd-1"},"item":null,"title":"Print the delivery list","reason":"The agent asked you a question.",
+        {"rows":[{"id":"agent-asks:crd-1","kind":"agent-asks","label":"agent · asked you a question","subject":{"kind":"card","id":"crd-1"},"item":null,"title":"Print the delivery list","reason":"The agent asked you a question.",
         "repo":"demo","urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"sindri board card agent crd-1"}],"empty":null,"asOf":{{AsOf}}}
         """;
 

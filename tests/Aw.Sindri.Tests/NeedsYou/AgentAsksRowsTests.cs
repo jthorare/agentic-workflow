@@ -55,7 +55,9 @@ public sealed class AgentAsksRowsTests
         await Card("crd-1", "Print the delivery list");
         await Agent("ses_1", "crd-1", SessionState.Asking, s => s with { Reason = reason, Tool = tool });
 
-        Assert.Equal(words, Assert.Single((await Query()).Rows).Reason);
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal((words, "agent · " + words["The agent ".Length..^1]), (row.Reason, row.Label));
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public sealed class AgentAsksRowTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static NeedsYouRowView Asking(string card) => new("agent-asks:" + card, "agent-asks", "agent · asks", new SubjectRefView("card", card), Item: null, "Print the delivery list",
+    private static NeedsYouRowView Asking(string card) => new("agent-asks:" + card, "agent-asks", "agent · asked you a question", new SubjectRefView("card", card), Item: null, "Print the delivery list",
         "The agent asked you a question.", Repo: null, "colour", A.Noon, RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: null, [], "sindri board card agent " + card,
         Chip: null, Open: new NeedsYouOpenView("card/brd_1/" + card, "Answer in its terminal"));
 
