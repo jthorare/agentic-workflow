@@ -59,6 +59,7 @@ PY
 start_server() { # $1 = mode (ok|err)
   stop_server
   # A new folder each time: in a reused one, the round before's port and inflight pass for this round's (#7042).
+  # bash 3.2 (macOS) seeds $RANDOM with its pid plus the time in seconds, so some starts repeat a number every time.
   # To see it fail: name the folder srv-$1-$RANDOM with `mkdir -p`, and set RANDOM=42 before each start_server slow.
   SRV="$(mktemp -d "$WORK/srv-$1-XXXXXX")"
   python3 "$FAKE" "$SRV" "$WORK/pub.pem" "$1" 2>"$SRV/stderr" &
@@ -291,7 +292,10 @@ signal_mid_request() {
     echo "not ok - $name: the request never reached the fake"; kill "$tpid" 2>/dev/null; exit 1
   fi
   if ! [ -s "$WORK/curl.pid" ]; then
-    echo "not ok - $name: curl pid not recorded"; kill "$tpid" 2>/dev/null; exit 1
+    echo "not ok - $name: curl pid not recorded"; kill "$tpid" 2>/dev/null
+    # Files older than this round mean a reused folder; an error line means that the wrapper could not write its pid (#7042).
+    { date; ls -la "$SRV" "$WORK/curl.pid"; cat "$WORK/sig.err"; } 2>&1 | sed 's/^/# /'
+    exit 1
   fi
   t0="$(ms)"
   for sig in $sigs; do kill "-$sig" "$tpid" 2>/dev/null || true; done
