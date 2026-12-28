@@ -21,8 +21,9 @@ internal sealed partial class PaletteEntry
     internal static PaletteEntry ForIssue(SearchIssue issue) =>
         new("issue:" + issue.Key, issue.Key + " " + issue.Title, issue.State, enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Issue, issue.Key) };
 
-    /// <summary>The offer of a card with the typed title.</summary>
+    /// <summary>The offer of a card with the typed title on a board.</summary>
+    /// <param name="board">The board's name.</param>
     /// <param name="title">The title.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForNewCard(string title) => new("newcard", Labels.PaletteNewCard(title), key: string.Empty, enabled: true, control: null, page: null) { NewCardTitle = title };
+    internal static PaletteEntry ForNewCard(string board, string title) => new("newcard", Labels.PaletteNewCard(board, title), key: string.Empty, enabled: true, control: null, page: null) { NewCardTitle = title };
 }

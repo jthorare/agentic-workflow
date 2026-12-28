@@ -5,24 +5,32 @@ namespace Aw.Sindri.Ui.ViewModels.Palette;
 
 /// <summary>
 /// The command palette (<see cref="CommandPaletteViewModel"/>, continued; issue 6088): the pull requests and issues Sindri keeps, what could not be read, and
-/// the card offered when nothing is found. The answer to a text the user has typed past is thrown away.
+/// the card offered when nothing is found. One search runs at a time: a key calls off the one before it.
 /// </summary>
 internal sealed partial class CommandPaletteViewModel
 {
+    /// <summary>How long the palette waits for the next key before it asks.</summary>
+    internal static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(80);
+
     private SearchAnswer? _found;
     private bool _agentsFailed;
-    private int _searches;
+
+    // calls off the search on its way; null with none
+    private CancellationTokenSource? _asking;
 
     // the squeezed text _found answers; empty before any answer
     private string _answered = string.Empty;
 
     /// <summary>Asks Sindri for the pull requests and issues of a text; null leaves them out.</summary>
-    internal Func<string, Task<Result<SearchAnswer>>>? Search { get; init; }
+    internal Func<string, CancellationToken, Task<Result<SearchAnswer>>>? Search { get; init; }
 
-    /// <summary>True when there is a board a card can be added to; null offers none.</summary>
-    internal Func<bool>? CanAddCard { get; init; }
+    /// <summary>The clock the wait before a search runs on; null asks at once.</summary>
+    internal TimeProvider? Clock { get; init; }
 
-    /// <summary>Adds a card with a title to the board's first column.</summary>
+    /// <summary>The board a card can be added to, by name; null offers none.</summary>
+    internal Func<string?>? CardBoard { get; init; }
+
+    /// <summary>Adds a card with a title to that board's first column.</summary>
     internal Action<string>? AddCard { get; init; }
 
     /// <summary>"Couldn't read: issues", or empty when every source answered.</summary>
@@ -34,30 +42,61 @@ internal sealed partial class CommandPaletteViewModel
     // the same floor as Sindri's: fewer letters and no digit finds nothing
     private static bool Searchable(string query) => query.Length >= FewestLetters || query.Any(char.IsAsciiDigit);
 
+    // true from a key press until Sindri has answered that text
+    private bool Waiting(string query) => Search is not null && Searchable(query) && !string.Equals(query, _answered, StringComparison.Ordinal);
+
     private async Task AskSearch()
     {
-        var read = ++_searches;
+        CallOff();
         var query = Squeezed();
-        if (Search is null || !IsOpen || !Searchable(query) || string.Equals(query, _answered, StringComparison.Ordinal))
+        if (!IsOpen || !Waiting(query))
         {
             return;
         }
 
-        var found = await Search(query).ConfigureAwait(true);
-        if (read != _searches || !IsOpen)
+        // why: disposed by this call alone, after _asking has let go of it, so Cancel never meets a disposed source
+        using var asking = new CancellationTokenSource();
+        _asking = asking;
+        try
         {
-            return;
-        }
+            if (Clock is { } clock)
+            {
+                await Task.Delay(SearchDelay, clock, asking.Token).ConfigureAwait(true);
+            }
 
-        (_found, _answered) = (found.IsError ? new SearchAnswer([], [], ["pull requests", "issues"]) : found.Value, query);
-        Arrived();
+            var found = await Search!(query, asking.Token).ConfigureAwait(true);
+            if (!asking.IsCancellationRequested)
+            {
+                (_found, _answered) = (found.IsError ? new SearchAnswer([], [], ["pull requests", "issues"]) : found.Value, query);
+                Arrived();
+            }
+        }
+        catch (OperationCanceledException) when (asking.IsCancellationRequested)
+        {
+            // the next key asked again
+        }
+        finally
+        {
+            if (ReferenceEquals(_asking, asking))
+            {
+                _asking = null;
+            }
+        }
     }
 
-    private SearchAnswer? Answer(string query) => string.Equals(query, _answered, StringComparison.Ordinal) ? _found : null;
+    private void CallOff()
+    {
+        var before = _asking;
+        _asking = null;
+        before?.Cancel();
+    }
+
+    // the rows of the last answer stay until the next one lands, so the list doesn't empty at every key
+    private SearchAnswer? Kept(string query) => Searchable(query) ? _found : null;
 
     private IEnumerable<PaletteSection> KeptSections(string query)
     {
-        if (Answer(query) is not { } found)
+        if (Kept(query) is not { } found)
         {
             yield break;
         }
@@ -73,21 +112,21 @@ internal sealed partial class CommandPaletteViewModel
         }
     }
 
-    // only once Sindri has answered: offered earlier, the card would hold the selection when the results land
+    // only once Sindri has answered and read everything: offered earlier, the card would hold the selection when the results land
     private IEnumerable<PaletteSection> NewCardSection(string query)
     {
-        if (query.Length < FewestLetters || IsLink(query) || (Search is not null && Answer(query) is null) || CanAddCard?.Invoke() != true)
+        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
         {
             return [];
         }
 
-        return [new PaletteSection(Labels.NoMatches, [PaletteEntry.ForNewCard(Query.Trim())])];
+        return [new PaletteSection(Labels.NoMatches, [PaletteEntry.ForNewCard(board, Query.Trim())])];
     }
 
     private void NameUnread(string query)
     {
         List<string> names = _agentsFailed ? ["agents"] : [];
-        names.AddRange(Answer(query)?.Failed ?? []);
+        names.AddRange(Kept(query)?.Failed ?? []);
         Unread = names.Count == 0 ? string.Empty : Labels.PaletteUnread(string.Join(", ", names));
         HasUnread = names.Count > 0;
     }

@@ -15,8 +15,8 @@ internal sealed partial class ShellViewModel
     public ShortcutsViewModel Shortcuts { get; }
 
     // What Sindri keeps for a typed text; with no control plane there is nothing to name as unread either.
-    private async Task<Result<SearchAnswer>> SearchPalette(string query) => Health.ApiUrl() is { } url
-        ? await _api.Search(url, query, CancellationToken.None).ConfigureAwait(true)
+    private async Task<Result<SearchAnswer>> SearchPalette(string query, CancellationToken cancellationToken) => Health.ApiUrl() is { } url
+        ? await _api.Search(url, query, cancellationToken).ConfigureAwait(true)
         : new SearchAnswer([], [], []);
 
     // The live sessions for the palette; null when the read failed, so the palette says so.

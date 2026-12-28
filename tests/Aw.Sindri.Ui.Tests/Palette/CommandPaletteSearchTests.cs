@@ -29,7 +29,7 @@ public sealed class CommandPaletteSearchTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // types, then lets the palette's short wait pass
-    private async Task Type(ShellViewModel shell, string text)
+    private async Task Typed(ShellViewModel shell, string text)
     {
         shell.Palette.Query = text;
         _clock.Advance(CommandPaletteViewModel.SearchDelay);
@@ -63,7 +63,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
 
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
         Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Shown(shell), StringComparer.Ordinal);
@@ -75,7 +75,7 @@ public sealed class CommandPaletteSearchTests
     {
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "#12 Retry the upload", StringComparison.Ordinal)), Token);
 
@@ -87,7 +87,7 @@ public sealed class CommandPaletteSearchTests
     {
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "ENG-12 Retry budget", StringComparison.Ordinal)), Token);
 
@@ -102,10 +102,10 @@ public sealed class CommandPaletteSearchTests
         _server.IgnoreCancellation = true;   // an answer that comes back although it was called off
         var shell = await Shell();
         var gate = _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
         _server.SearchGate = null;
 
-        await Type(shell, "export");
+        await Typed(shell, "export");
         gate.SetResult();
         await Until(() => _server.SearchesAnswered == 2);
         await Task.Delay(5, Token);   // the palette takes the late answer on the next turn
@@ -121,7 +121,7 @@ public sealed class CommandPaletteSearchTests
 
         shell.Palette.Query = "zeb";
         shell.Palette.Query = "zebr";
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         Assert.Equal(["zebra"], _server.SearchQueries, StringComparer.Ordinal);
     }, Token);
@@ -131,7 +131,7 @@ public sealed class CommandPaletteSearchTests
     {
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         shell.Palette.Query = "zebras";
 
@@ -143,7 +143,7 @@ public sealed class CommandPaletteSearchTests
     {
         _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         shell.Palette.Query = "zebras";
 
@@ -158,7 +158,7 @@ public sealed class CommandPaletteSearchTests
         column.BeginAddCard();
         column.NewCardTitle = "half typed";
 
-        await Type(shell, "zebra crossing");
+        await Typed(shell, "zebra crossing");
         await shell.Palette.Run(Assert.Single(shell.Palette.Entries), Token);
         await Until(() => shell.Board.Columns.SelectMany(c => c.All).Any(c => string.Equals(c.DisplayTitle, "zebra crossing", StringComparison.Ordinal)));
 
@@ -171,7 +171,7 @@ public sealed class CommandPaletteSearchTests
         _server.SearchFails = true;
         var shell = await Shell();
 
-        await Type(shell, "zebra crossing");
+        await Typed(shell, "zebra crossing");
 
         Assert.Empty(shell.Palette.Entries);
     }, Token);
@@ -182,7 +182,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["export"] = _retry;
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await Type(shell, "export");
+        await Typed(shell, "export");
         var chosen = shell.Palette.Selected?.Id;
 
         _server.SearchGate.SetResult();
@@ -197,7 +197,7 @@ public sealed class CommandPaletteSearchTests
         _server.Found["zebra"] = _retry with { Issues = [], Failed = ["issues"] };
         var shell = await Shell();
 
-        await Type(shell, "zebra");
+        await Typed(shell, "zebra");
 
         Assert.Equal(("Couldn't read: issues", true), (shell.Palette.Unread, shell.Palette.HasUnread));
         Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
@@ -209,7 +209,7 @@ public sealed class CommandPaletteSearchTests
         _server.SearchFails = true;
         var shell = await Shell();
 
-        await Type(shell, "export");
+        await Typed(shell, "export");
 
         Assert.Equal("Couldn't read: pull requests, issues", shell.Palette.Unread);
         Assert.Contains("#4469 Rate limit the export", Shown(shell), StringComparer.Ordinal);
@@ -231,7 +231,7 @@ public sealed class CommandPaletteSearchTests
     {
         var shell = await Shell();
 
-        await Type(shell, "  Zebra crossing on the map ");
+        await Typed(shell, "  Zebra crossing on the map ");
         var offered = Assert.Single(shell.Palette.Entries);
         await shell.Palette.Run(offered, Token);
 
@@ -245,7 +245,7 @@ public sealed class CommandPaletteSearchTests
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        await Type(shell, "zebra crossing");
+        await Typed(shell, "zebra crossing");
 
         Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));   // and no "Nothing matches" yet
         _server.SearchGate.SetResult();
@@ -258,7 +258,7 @@ public sealed class CommandPaletteSearchTests
     {
         var shell = await Shell();
 
-        await Type(shell, query);
+        await Typed(shell, query);
 
         Assert.DoesNotContain(shell.Palette.Entries, e => e.Label.StartsWith("Add a card", StringComparison.Ordinal));
     }, Token);
