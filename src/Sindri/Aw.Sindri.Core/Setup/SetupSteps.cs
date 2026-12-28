@@ -164,9 +164,9 @@ public static class SetupSteps
     private static string Words(BuildInfo build) =>
         build.ShortCommit + ", built " + build.Built.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
 
-    /// <summary>The agent step (step 5): it waits for a repo, then done once `workflow.agent.target` is set. It has no action: the setup service sets the target from the first agent it finds.</summary>
+    /// <summary>The agent step (step 5): it waits for a repo, then done once an agent of the agreed order can start here. It has no action: a person installs the agent and signs in.</summary>
     /// <param name="fact">Which agent the workflows use.</param>
-    /// <param name="repos">The repos (the setup service picks an agent once the profile names one).</param>
+    /// <param name="repos">The repos (a workflow needs one).</param>
     /// <returns>The step.</returns>
     public static SetupStep Agent(AgentFact fact, RepoFact repos)
     {
@@ -179,7 +179,7 @@ public static class SetupSteps
 
         return repos.Count == 0
             ? new SetupStep(SetupStepId.Agent, AgentTitle, SetupState.Todo, "Waits for your first repo.", Detail: null, Error: null, Action: null, Progress: null)
-            : new SetupStep(SetupStepId.Agent, AgentTitle, SetupState.Todo, "Sindri picks the first agent it finds.", Detail: null, Error: null, Action: null, Progress: null);
+            : new SetupStep(SetupStepId.Agent, AgentTitle, SetupState.Todo, "Install Antigravity, Claude Code or Codex and sign in to it.", Detail: null, Error: null, Action: null, Progress: null);
     }
 
     /// <summary>The hello-sindri step (step 8): done after one successful run, skipped when the owner dismissed it, otherwise waiting. It has no action until the workflow exists (engine lane).</summary>

@@ -9,19 +9,15 @@ using Aw.Sindri.Core.Setup;
 namespace Aw.Sindri.Features.SetupWatch;
 
 /// <summary>
-/// The first-run steps the setup service does on its own once the profile names a repo (first-run spec decisions 10 and 19, E1 and E2): it sets 'workflow.agent.target' from the first agent the launcher finds,
-/// then makes, activates and runs hello-sindri once per box (the 'setup.first_workflow.created' event). Neither is a question for the owner.
+/// The first-run steps the setup service does on its own once the profile names a repo (first-run spec decisions 10 and 19, E1 and E2): it makes, activates and runs hello-sindri once per box (the 'setup.first_workflow.created' event). It asks the owner nothing, and it writes no agent into the profile (L21).
 /// </summary>
 /// <param name="live">The live profile.</param>
-/// <param name="search">Finds the first installed agent (the launcher's catalog), not asking again on every tick while none is found.</param>
-/// <param name="keys">Edits one key of the profile file in place.</param>
 /// <param name="create">Makes the workflow (the command, run as 'service:setup').</param>
 /// <param name="activate">Turns the workflow on (the command, run as 'service:setup').</param>
 /// <param name="made">The ledger event that says hello-sindri was made once.</param>
 /// <param name="run">The one run of hello-sindri, tried again on later ticks until it starts or can never start.</param>
-internal sealed class FirstRunSetup(IProfileSource live, AgentTargetSearch search, IProfileKeyWriter keys, ISetupWorkflowCreator create, ISetupWorkflowActivator activate, FirstWorkflowEvents made, HelloRun run)
+internal sealed class FirstRunSetup(IProfileSource live, ISetupWorkflowCreator create, ISetupWorkflowActivator activate, FirstWorkflowEvents made, HelloRun run)
 {
-    private const string TargetKey = "workflow.agent.target";
     private static readonly WorkflowSlug _hello = WorkflowSlug.From("hello-sindri");
 
     /// <summary>Does the steps that are due; each one is skipped when it is done already, and a step that can't run now is tried again on the next tick.</summary>
@@ -35,30 +31,9 @@ internal sealed class FirstRunSetup(IProfileSource live, AgentTargetSearch searc
             return;
         }
 
-        await SetAgentTarget(loaded.Value.Profile, cancellationToken).ConfigureAwait(false);
         if (loaded.Value.Profile.Setup?.SkipFirstWorkflow != true && RepoName.TryFrom(repos[0].Name, out var first))
         {
             await MakeHello(first, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    // A line, not a question: the first agent whose binary the login shell finds becomes the target, unless the profile names one.
-    private async ValueTask SetAgentTarget(SindriProfile profile, CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(profile.Workflow?.Agent?.Target?.Value))
-        {
-            return;
-        }
-
-        if (await search.First(cancellationToken).ConfigureAwait(false) is not { } agent)
-        {
-            return;
-        }
-
-        var plan = keys.PlanText(TargetKey, agent);
-        if (plan.IsSuccess)
-        {
-            _ = keys.Save(plan.Value);   // a failed write is tried again on the next tick
         }
     }
 

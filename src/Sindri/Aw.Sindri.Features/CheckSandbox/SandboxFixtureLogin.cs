@@ -14,11 +14,9 @@ namespace Aw.Sindri.Features.CheckSandbox;
 /// <param name="sources">The credential sources.</param>
 internal sealed class SandboxFixtureLogin(ILaunchSetup setup, IAgentCatalog catalog, IApprovedProfile approved, ModelCredentialSources sources, AgentPicker? picker = null) : ISandboxFixtureLogin
 {
-    private readonly AgentPicker? _picker = picker;
-
     public async ValueTask<FixtureLogin?> Prepare(LaunchId launch, CancellationToken cancellationToken)
     {
-        if (await SandboxLoginTarget.Find(setup, catalog, approved, cancellationToken).ConfigureAwait(false) is not var (target, settings))
+        if (await SandboxLoginTarget.Find((setup, catalog), approved, picker, cancellationToken).ConfigureAwait(false) is not var (target, settings))
         {
             return null;
         }

@@ -932,3 +932,4 @@ Aw.Sindri.Core.Launch.LaunchRequest.ByOrder.init -> void
 Aw.Sindri.Core.Launches.AgentPicker.First(System.Func<Aw.Sindri.Core.Launch.AgentId, string?>! unfit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentPick!>!>
 const Aw.Sindri.Core.Events.PickWhy.Family = "family" -> string!
 const Aw.Sindri.Core.Events.PickWhy.FamilyNotListed = "family-not-listed" -> string!
+Aw.Sindri.Core.Launches.AgentPicker.Ready(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>!>!>

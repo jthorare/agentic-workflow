@@ -3,61 +3,46 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.SetupWatch;
 using Aw.Sindri.Testing.Workflow;
-using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.WorkflowWrites;
 
 namespace Aw.Sindri.Tests.Setup;
 
-/// <summary>The setup service's first-run steps (first-run spec E1 and E2): the agent target from the first agent the launcher finds, and hello-sindri made and activated once when the profile first names a repo.</summary>
+/// <summary>The setup service's first-run steps (first-run spec E2): hello-sindri made and activated once when the profile first names a repo.</summary>
 [Lane(TestLane.Unit)]
 public sealed class FirstRunSetupTests : IDisposable
 {
     private static readonly WorkflowSlug _hello = WorkflowSlug.From("hello-sindri");
 
     private readonly WorkflowWriteRig _rig = new(realBlocks: true, flowAndCodeBlocks: true);
-    private readonly RecordingKeys _keys = new();
     private readonly RecordingRunner _runner = new();
-    private Result<LaunchShowReport> _agents = Report(("claude-code", "/usr/bin/claude"));
 
     public void Dispose() => _rig.Dispose();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static Result<LaunchShowReport> Report(params (string Id, string? Bin)[] agents) =>
-        new LaunchShowReport("none", "default", "/home/launcher.json", [.. agents.Select(static a => new LaunchShowEntry(AgentId.From(a.Id), CatalogSource.Builtin, a.Id, a.Bin, ArgvHash: null, StepOk: true, ParkLine: null))], []);
-
-    private void Profile(SetupSettings? setup = null, string? target = null, params string[] repos)
+    private void Profile(SetupSettings? setup = null, params string[] repos)
     {
         var profile = ProfileRules.Check(new SindriProfile(
             1,
             "thor",
             Repos: [.. repos.Select(static r => new RepoEntry(r, "/work/" + r))],
-            Workflow: target is null ? null : new WorkflowSettings(Agent: new WorkflowAgentSettings(AgentId.From(target))),
             Setup: setup)).Value;
         _rig.Harness.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
     }
 
-    private readonly FakePath _environment = new();
-    private ScriptedLaunchSetup _launch = new(SindriErrors.NotRunning.With("not used"), Report());
-
     private FirstRunSetup Setup(InMemoryWorkflowStore? workflows = null)
     {
         var store = workflows ?? _rig.Workflows;
-        _launch = new ScriptedLaunchSetup(SindriErrors.NotRunning.With("not used"), _agents);
         return new FirstRunSetup(
             _rig.Harness.Profiles,
-            new AgentTargetSearch(_launch, _environment, new AgentSearchState()),
-            _keys,
             Create(store),
             Activate(store),
             new FirstWorkflowEvents(_rig.Harness.Held, _rig.Harness.Store, _rig.Harness.Store, _rig.Harness.Events, _rig.Harness.Callers),
@@ -216,7 +201,6 @@ public sealed class FirstRunSetupTests : IDisposable
 
         Assert.Empty(await Made());
         Assert.Empty(_rig.Recorded(EventTypes.SetupFirstWorkflowCreated));
-        Assert.Empty(_keys.Calls);
     }
 
     [Fact]
@@ -245,13 +229,6 @@ public sealed class FirstRunSetupTests : IDisposable
         await setup.Run(Token);
 
         Assert.Equal(["hello-sindri"], _runner.Started);
-    }
-
-    private sealed class FakePath : IEnvironmentReader
-    {
-        public string? Path { get; set; } = "/usr/bin";
-
-        public string? Get(string name) => string.Equals(name, "PATH", StringComparison.Ordinal) ? Path : null;
     }
 
     private sealed class RecordingRunner : ISetupWorkflowRunner
@@ -303,29 +280,6 @@ public sealed class FirstRunSetupTests : IDisposable
             using var caller = callers.EnterService("setup");
             var made = await service.Handle(new ActivateWorkflowRequest(slug, Revision: null, "service:setup"), cancellationToken);
             return made.IsError ? made.Error : Unit.Value;
-        }
-    }
-
-    private sealed class RecordingKeys : IProfileKeyWriter
-    {
-        public List<string> Calls { get; } = [];
-
-        public Result<ProfileKeyEdit> Plan(string keyPath, string value) => throw new NotSupportedException();
-
-        public Result<ProfileKeyEdit> PlanText(string keyPath, string value)
-        {
-            Calls.Add($"plan {keyPath}={value}");
-            return new ProfileKeyEdit("/home/profile.yaml", "text", Changed: true);
-        }
-
-        public Result<ProfileKeyEdit> PlanTexts(IReadOnlyList<(string KeyPath, string Value)> values) => throw new NotSupportedException();
-
-        public Result<ProfileKeyEdit> PlanRemove(string keyPath) => throw new NotSupportedException();
-
-        public Result<string> Save(ProfileKeyEdit edit)
-        {
-            Calls.Add("save");
-            return edit.Path;
         }
     }
 }

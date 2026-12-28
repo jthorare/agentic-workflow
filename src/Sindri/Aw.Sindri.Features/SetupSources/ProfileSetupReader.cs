@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
@@ -21,7 +22,6 @@ namespace Aw.Sindri.Features.SetupSources;
 /// <param name="runs">The workflow runs, to find hello-sindri's succeeded one.</param>
 internal sealed class ProfileSetupReader(IProfileSource live, RepoGitCache git, IProfileFile profileFile, IWorkflowStore workflows, IWorkflowRunStore runs, AgentPicker picker)
 {
-    private readonly AgentPicker _picker = picker;
     private const int RunsLooked = 50;
     private static readonly WorkflowSlug _hello = WorkflowSlug.From("hello-sindri");
 
@@ -71,16 +71,17 @@ internal sealed class ProfileSetupReader(IProfileSource live, RepoGitCache git, 
         return new ProfileFact(ProfilePresence.Present) { Preview = ProfilePreview.Lines(loaded.Value.Profile) };
     }
 
-    // The agent the profile's workflows run on (first-run spec §3.1, step 5): 'workflow.agent.target', or none while it is unset or there is no profile.
+    // The agent a workflow step takes when it names none (L21): the first of the agreed order that can start here, or none.
     internal async ValueTask<Result<AgentFact>> Agent(CancellationToken cancellationToken)
     {
         var loaded = await live.Load(cancellationToken).ConfigureAwait(false);
-        if (loaded.IsError)
+        if (loaded.IsError && loaded.Error.Code != SindriErrors.ProfileMissing.Code)
         {
-            return loaded.Error.Code != SindriErrors.ProfileMissing.Code ? loaded.Error : new AgentFact(Target: null);
+            return loaded.Error;
         }
 
-        return new AgentFact(loaded.Value.Profile.Workflow?.Agent?.Target?.Value);
+        var first = await picker.First(cancellationToken).ConfigureAwait(false);
+        return new AgentFact(first.IsSuccess ? AgentOrder.Name(first.Value.Agent) : null);
     }
 
     // The hello-sindri step (step 8): the dismissal is in the profile ('setup.skipFirstWorkflow'); a succeeded run of hello-sindri comes from the workflow runs.

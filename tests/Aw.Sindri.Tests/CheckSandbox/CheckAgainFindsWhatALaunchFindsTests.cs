@@ -99,8 +99,9 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
         var approved = Approved(target: null);
         var services = Composition(approved, claude).AddSingleton(RealTime.Clock).AddSingleton<ISandbox, PassThroughSandbox>()
             .AddSingleton(new AgentPicker(new Catalog([claude]), new FakeStartChecks(), approved));
+        await using var scope = Build(services).CreateAsyncScope();
 
-        var blockers = await Build(services).CreateScope().ServiceProvider.GetRequiredService<ISandboxFormCheck>().Check(Token);
+        var blockers = await scope.ServiceProvider.GetRequiredService<ISandboxFormCheck>().Check(Token);
 
         Assert.Contains("claude-code", SandboxBlockerLine.From(Assert.Single(blockers)).Text, StringComparison.Ordinal);
     }

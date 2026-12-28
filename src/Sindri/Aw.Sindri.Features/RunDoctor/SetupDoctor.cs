@@ -76,7 +76,7 @@ internal sealed class SetupDoctor(ISetupFacts facts, IRepoHookStates? hooks = nu
         SetupStepId.Map => "sindri context map refresh",
         SetupStepId.Sources => "sindri setup",
         SetupStepId.Serve => "sindri stop && sindri",
-        SetupStepId.Agent => "sindri profile set workflow.agent.target <agent>",
+        SetupStepId.Agent => "install Antigravity, Claude Code or Codex and sign in to it",
         SetupStepId.FirstWorkflow => "sindri wf run hello-sindri",
         _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
