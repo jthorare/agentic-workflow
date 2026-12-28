@@ -128,9 +128,6 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("doc.title"), new("doc.path"), new("doc.errors[].text"),
     ]);
 
-    /// <summary>GET /sindri/search for a session (issue 6088): each title and each state name; keys, numbers and repos are not free text.</summary>
-    internal static FencePlan Search { get; } = new("sindri:search", [new("pullRequests[].title"), new("issues[].title"), new("issues[].state", Mark: false)]);
-
     /// <summary>GET /sindri/linear/issues for a session: the viewer's name and each row's title, then the Linear-typed names nested in the row (state, assignee, project, cycle, labels), which sit inside a row the title already marks.</summary>
     internal static FencePlan LinearIssues { get; } = new("sindri:linear",
     [
