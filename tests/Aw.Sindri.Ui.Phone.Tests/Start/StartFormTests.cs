@@ -332,6 +332,33 @@ public sealed class StartFormTests
     }
 
     [Fact]
+    public void A_check_that_says_the_agent_has_ended_leaves_only_Forget_this_start()
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No("SND-AGENT-021"));
+
+        Assert.Equal("The agent this start made has ended, so nothing new was started. Forget this start to start a new agent.", form.Status);
+        Assert.False(form.HasStart);   // the same key gets the same answer each time
+        Assert.False(form.CanStart);
+        Assert.False(form.CanEdit);
+        Assert.Null(form.SentNote);   // it says that the agent may be running
+        Assert.True(form.CanForget);
+        form.Go.Execute(parameter: null);
+        Assert.Equal(2, _sent.Count);
+
+        form.Forget.Execute(parameter: null);
+
+        Assert.Equal((true, true, "Start", "fix it"), (form.HasStart, form.CanStart, form.ButtonLabel, form.Prompt));
+        Assert.Null(form.Status);
+    }
+
+    [Fact]
     public void A_start_without_an_answer_after_a_while_may_still_be_starting_and_can_be_checked()
     {
         var form = Form();
