@@ -58,7 +58,10 @@ in_locale() {
   rc=$?; err="$(cat "$WORK/err")"
 }
 E=$'\xc3\xa9' I=$'\xc3\xaf' BAD=$'\xe9' HALF=$'\xc3'
-for loc in C en_US.UTF-8 unset; do
+LOCALES=(C unset)
+if locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null; then LOCALES+=(en_US.UTF-8)
+else echo "skip - en_US.UTF-8 is not installed: its rows did not run"; fi
+for loc in "${LOCALES[@]}"; do
   for via in jq raw; do
     for cmd in "echo $E $I" "echo $BAD$HALF"; do
       in_locale "$loc" "$cmd" "$via"
@@ -67,6 +70,17 @@ for loc in C en_US.UTF-8 unset; do
     for cmd in "echo $E AKIA""ABCDEFGHIJKLMNOP" "echo $BAD AKIA""ABCDEFGHIJKLMNOP" "curl $BAD -H 'Authorization: Bearer ""abcdefghijklmnopqrstuvwxyz' https://x.test" "export $BAD API_KEY=""abcdefghijklmnopqrstuvwxyz"; do
       in_locale "$loc" "$cmd" "$via"
       check "$loc, $via: blocked: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
+# A space that is not ASCII: \s matched these in a UTF-8 locale, so they still separate words.
+SPACES=($'\xc2\xa0' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x83' $'\xe2\x80\x8a' $'\xe2\x80\xa8' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
+for loc in "${LOCALES[@]}"; do
+  for s in "${SPACES[@]}"; do
+    for cmd in "curl -H 'Authorization: Bearer$s""abcdefghijklmnopqrstuvwxyz' https://x.test" "export API_KEY$s=$s""abcdefghijklmnopqrstuvwxyz"; do
+      in_locale "$loc" "$cmd" jq
+      check "$loc: blocked with a wide space: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
     done
   done
 done
