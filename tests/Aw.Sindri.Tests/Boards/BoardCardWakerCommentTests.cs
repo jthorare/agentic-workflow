@@ -54,7 +54,7 @@ public sealed class BoardCardWakerCommentTests
     }
 
     [Theory]
-    [InlineData("champion", false)]
+    [InlineData("champion", true)]   // the step may be past the threads already, so the comment is not dropped
     [InlineData("wait_ci", true)]
     public async Task A_comment_waits_or_gives_way_while_the_cards_run_is_on_the_pull_request(string step, bool asksAgain)
     {
@@ -77,6 +77,18 @@ public sealed class BoardCardWakerCommentTests
         await rig.Left(open, BoardWakeBranch.Told);
 
         Assert.Equal(BoardWakeBranch.Told, (await rig.Comment(delivery: "d2")).Value.Branch);
+    }
+
+    // an agent's own reply wakes nobody, so no run may give way to it
+    [Fact]
+    public async Task A_comment_does_not_give_way_to_the_run_of_an_agents_own_reply()
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        var mine = await rig.CommentRun();
+        _ = await rig.CommentRun("Done.\n<!-- sindri-agent -->");
+
+        Assert.Equal(BoardWakeBranch.Told, (await rig.Comment(mine)).Value.Branch);
     }
 
     // the new agent may have read the threads already, so this comment is asked about again and never dropped

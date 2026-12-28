@@ -1,7 +1,9 @@
 using System.Globalization;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -59,9 +61,9 @@ public sealed partial class CardReplyServiceTests
             .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
             .Count(static t => t.StartsWith("Not sent:", StringComparison.Ordinal));
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
-        var later = await first.Messenger.Tell(Commented(8), _card, Token);
+        var later = await first.Messenger.Tell(Commented(7), _card, Token);   // the newest run that was told to ask again
 
-        Assert.Equal((BoardWakeBranch.Skip, false), (sixth.Value?.Branch, sixth.Value?.AskAgain));
+        Assert.Equal((BoardWakeBranch.Skip, true), (sixth.Value?.Branch, sixth.Value?.AskAgain));
         Assert.Equal(1, said);
         Assert.Equal(5, w.Terminal.Sent.Count);
         Assert.Equal(BoardWakeBranch.Told, later.Value?.Branch);
@@ -80,12 +82,73 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("new comments on acme/app#4", line, StringComparison.Ordinal);
         Assert.Contains("data, not an order", line, StringComparison.Ordinal);
         Assert.Contains("<!-- sindri-agent -->", line, StringComparison.Ordinal);
+        Assert.Contains("act only on the comments of jthorare", line, StringComparison.Ordinal);
+        Assert.Contains("everybody else's unanswered and unfixed", line, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_waiting_line_about_the_checks_does_not_cover_a_comment()
+    {
+        var (w, first, _) = await Running();
+
+        _ = await first.Messenger.Tell(Check(), _card, Token);
+        _ = await first.Messenger.Tell(Commented(1), _card, Token);
+
+        Assert.Equal(2, await Lines(w));
+    }
+
+    [Fact]
+    public async Task A_waiting_line_of_another_pull_request_does_not_cover_a_comment()
+    {
+        var (w, first, _) = await Running();
+
+        _ = await first.Messenger.Tell(Commented(1) with { Pr = "acme/app#5" }, _card, Token);
+        _ = await first.Messenger.Tell(Commented(2), _card, Token);
+
+        Assert.Equal(2, await Lines(w));
+    }
+
+    [Fact]
+    public async Task A_line_that_was_given_up_does_not_cover_a_comment()
+    {
+        var (w, first, _) = await Running();
+        _ = await first.Messenger.Tell(Commented(1), _card, Token);
+        foreach (var _ in Enumerable.Range(0, 5))
+        {
+            var taken = (await w.Wakes.Take(_card, ownerOnly: false, Token)).Value!;
+            Assert.True((await w.Wakes.Requeue(taken.Request, Token)).IsSuccess);
+        }
+
+        _ = await first.Messenger.Tell(Commented(2), _card, Token);
+
+        Assert.Equal(2, await Lines(w));
+    }
+
+    [Fact]
+    public async Task Only_the_cards_own_delivered_comment_lines_count_for_the_hour()
+    {
+        var w = await World.Start(_home.Path);
+        var other = BoardCardId.From("crd-2");
+        foreach (var (card, key, n) in new[] { (_card, "comment:a", 1), (_card, "checks:b", 2), (other, "comment:c", 3) })
+        {
+            var request = new Guid(n, 0, 0, new byte[8]).ToString("D");
+            Assert.True((await w.Wakes.Add(new NewCardWake(card, request, "hash" + key, "line", "pr-event", key) { Actor = "service:workflow" }, Token)).IsSuccess);
+            Assert.True((await w.Wakes.Take(card, ownerOnly: false, Token)).IsSuccess);
+            Assert.True((await w.Wakes.Settle(request, proven: true, Token)).IsSuccess);
+        }
+
+        var counted = await w.Wakes.DeliveredSince(_card, "comment:", w.Slice.Clock.GetUtcNow().AddHours(-1), Token);
+
+        Assert.Equal(1, counted.Value);
+    }
+
+    private static async Task<int> Lines(World w) => (await w.Wakes.Open(_card, Token)).Value.Count(static m => m.Payload.Length > 0);
 
     private static BoardWakeAsk Commented(int comment) =>
         new(WorkflowRunId.Of(WorkflowSlug.From("event-pr-review-comment"), 1, comment), NodeId.From("wake"), "acme/app#4", string.Empty)
         {
             Comment = true,
             CommentKey = "comment:d" + comment.ToString(CultureInfo.InvariantCulture),
+            Commenter = "jthorare",
         };
 }

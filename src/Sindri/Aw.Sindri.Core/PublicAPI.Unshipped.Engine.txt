@@ -833,3 +833,5 @@ Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AgentMarker = "<!-- sindri-agent -->" -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.init -> void

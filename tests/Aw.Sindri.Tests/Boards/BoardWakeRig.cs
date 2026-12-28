@@ -104,14 +104,14 @@ internal sealed class BoardWakeRig : IDisposable
     internal ValueTask<Result<BoardWoken>> WakeConflict(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token);
 
     /// <summary>A running run a comment on the pull request started.</summary>
-    internal Task<WorkflowRunId> CommentRun() =>
-        Run(_comments, _commentSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });
+    internal Task<WorkflowRunId> CommentRun(string body = "please rename this") =>
+        Run(_comments, _commentSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["body"] = body, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });
 
     /// <summary>What the wake node of a comment run decides; the comment's own run when none is given.</summary>
     internal async ValueTask<Result<BoardWoken>> Comment(WorkflowRunId? run = null, string delivery = "d1")
     {
         var asking = run ?? await CommentRun();
-        return await Waker().Wake(new BoardWakeAsk(asking, _wake, Pr, string.Empty) { Comment = true, CommentKey = "comment:" + delivery }, Token);
+        return await Waker().Wake(new BoardWakeAsk(asking, _wake, Pr, string.Empty) { Comment = true, CommentKey = "comment:" + delivery, Commenter = "jthorare" }, Token);
     }
 
     /// <summary>The pull request is open, red and does not merge.</summary>
