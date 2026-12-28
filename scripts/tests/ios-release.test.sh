@@ -21,6 +21,8 @@ echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project><ItemGro
 echo '<Project><ItemGroup><ProjectReference Include="..\..\Kernel\Kernel.csproj" /><AvaloniaResource Include="..\..\..\assets\**" /></ItemGroup></Project>' >"$W/$U/Aw.Sindri.Ui.csproj"
 echo '<Project/>' >"$W/src/Kernel/Kernel.csproj"
 PT=tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj; mkdir -p "$W/$(dirname "$PT")"; echo '<Project/>' >"$W/$PT"
+# the app names its right for the phone build, as main does
+python3 -I -c 'import plistlib,sys; plistlib.dump({"aps-environment": "production"}, open(sys.argv[1],"wb"))' "$W/$(dirname "$P")/Release.entitlements"
 echo "url.$G.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"; unset GIT_CONFIG_GLOBAL
 commit() { mkdir -p "$W/$(dirname "$1")"; echo "$RANDOM$RANDOM" >>"$W/$1"; git -C "$W" add -A; git -C "$W" commit -qm "$1"; git -C "$W" push -q "$G" main; git -C "$W" rev-parse HEAD; }
 # phone PASSED SKIPPED [FAILED_NAME...]: what the next run of the phone tests reports
@@ -64,7 +66,7 @@ rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
 uploads() { grep -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null | grep -vc export-check; }   # the local export uploads nothing
 none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
-fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent"; phone 3 1; touch "$MAC/calls/xcodebuild"; echo Release.entitlements >"$F/prop-CodesignEntitlements"; }
 
 A=$(commit "$U/a.cs")
 echo "== dry run"
@@ -198,8 +200,9 @@ rights() {
   git -C "$W" add -A; git -C "$W" commit -qm rights --allow-empty; git -C "$W" push -q "$G" main; D2=$(git -C "$W" rev-parse HEAD)
   echo Release.entitlements >"$F/prop-CodesignEntitlements"
 }
-fresh; rel; expect "App_without_rights_ships_as_before" 0 "uploaded $D2"
-check_not "no local signature" test -e "$MAC/calls/codesign"; check "one export, the upload" test "$(exports)" -eq 1
+fresh; rm "$F/prop-CodesignEntitlements"; rel; expect "Deleted_rights_stop_the_release" 1 "names no entitlements"; none "no rights named"
+check_not "nothing is built (no rights named)" grep -q "^build " "$MAC/calls/dotnet"
+fresh; rel; expect "the project as it is ships" 0 "uploaded"
 check "the project is asked about the phone build" called dotnet "-p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements"
 fresh; rights aps-environment production; touch "$F/app-framework"; rel; expect "an app with the listed right is published" 0 "uploaded $D2"
 check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production"}' "$F/signed-rights.plist"
