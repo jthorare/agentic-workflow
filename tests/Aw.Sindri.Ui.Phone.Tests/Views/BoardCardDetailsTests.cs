@@ -49,6 +49,8 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData("To Do", ""","due":"2026-03-08" """, "Overdue: 2026-03-08")]
     [InlineData("To Do", ""","due":"due Friday" """, "due Friday")]
     [InlineData("To Do", ""","priority":"High priority" """, "high priority")]
+    [InlineData("To Do", ""","due":"due yesterday" """, "Overdue: yesterday")]
+    [InlineData("To Do", ""","due":"Due: yesterday" """, "Overdue: yesterday")]
     public Task The_card_says_what_was_saved_on_it(string column, string fields, string said) => OnUi(async () =>
     {
         Card(column, fields);
@@ -97,6 +99,30 @@ public sealed class BoardCardDetailsTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(row, ((IListed)_tab.Cards[0]).Summary);
+    });
+
+    [Fact]
+    public Task The_list_row_of_a_done_card_leaves_out_a_date_that_says_overdue() => OnUi(async () =>
+    {
+        Card("Done", ""","priority":"High","due":"overdue since May" """);
+
+        await _tab.Load();
+
+        Assert.Equal("high priority", ((IListed)_tab.Cards[0]).Summary);
+    });
+
+    [Theory]
+    [InlineData("High priority", "warning")]
+    [InlineData("Urgent Priority", "error")]
+    public Task A_priority_saved_with_the_word_keeps_its_colour(string saved, string colour) => OnUi(async () =>
+    {
+        Card("To Do", $""","priority":"{saved}" """);
+
+        var window = await Open();
+
+        var chip = Assert.Single(window.GetVisualDescendants().OfType<Border>(), static b => b.IsEffectivelyVisible && b.Classes.Contains("chip"));
+        Assert.Contains(colour, chip.Classes, StringComparer.Ordinal);
+        window.Close();
     });
 
     [Fact]
