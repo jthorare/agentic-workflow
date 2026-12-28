@@ -76,7 +76,10 @@ public sealed class GetStepMessageServiceTests
         _launches.Add(new LaunchRow(LaunchId.From("LCH-" + (_launches.Count + 1).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)), A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From(agent), "engine",
             LaunchState.Started, KnownInstants.Epoch.AddMinutes(minute), OutcomeAt: null, Code: null, Message: null, Stage: null,
             SessionId: session is null || reported ? null : SessionId.From(session), ReportedSessionId: session is null || !reported ? null : SessionId.From(session), TabTitle: null, Viewer: null, Late: false, Attach: null,
-            CatalogSource: null, ArgvHash: null, new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep(State: node, Run: _run.Value, Node: node) { LoopItem = item }, Sequence: _launches.Count + 1) { Folder = folder });
+            CatalogSource: null, ArgvHash: null, new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch), new LaunchStep(State: node, Run: _run.Value, Node: node) { LoopItem = item }, Sequence: _launches.Count + 1)
+        {
+            Folder = folder,
+        });
 
     private async Task<Result<GetStepMessageResponse>> Ask(GetStepMessageRequest request, CallerClass caller = CallerClass.Human, string? repo = null)
     {
@@ -223,7 +226,7 @@ public sealed class GetStepMessageServiceTests
 
         Assert.Equal(("said", _build, "built"), ((await Read()).State, (await Read()).Node, (await Read()).Text));
         Assert.Equal("running", (await Read("review")).State);
-        Assert.DoesNotContain(Other, _said.Asked);
+        Assert.DoesNotContain(Other, _said.Asked, StringComparer.Ordinal);
     }
 
     [Fact]
