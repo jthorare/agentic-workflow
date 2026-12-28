@@ -42,8 +42,9 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.get -> bool
 Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhoneData.PhoneData(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.SavedComputer!>! Computers, bool LockOn, System.TimeSpan LockAfter) -> void
 Aw.Sindri.Ui.Phone.Platform.NetworkShape
-Aw.Sindri.Ui.Phone.Platform.NetworkShape.Changed(bool usable, System.Collections.Generic.IReadOnlyList<string!>! interfaces, System.Collections.Generic.IReadOnlyList<System.Net.IPAddress!>! addresses, System.Collections.Generic.IReadOnlyList<string!>! gateways) -> bool
+Aw.Sindri.Ui.Phone.Platform.NetworkShape.Changed(bool usable, System.Collections.Generic.IReadOnlyList<string!>! interfaces, System.Collections.Generic.IReadOnlyList<System.Net.IPAddress!>? addresses, System.Collections.Generic.IReadOnlyList<string!>! gateways) -> bool
 Aw.Sindri.Ui.Phone.Platform.NetworkShape.HasNetwork.get -> bool
+static Aw.Sindri.Ui.Phone.Platform.NetworkShape.InUse(System.Collections.Generic.IReadOnlyList<string!>! interfaces) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Ui.Phone.Platform.NetworkShape.NetworkShape() -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PhonePorts!

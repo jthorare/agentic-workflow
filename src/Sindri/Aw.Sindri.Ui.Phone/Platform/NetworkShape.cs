@@ -22,18 +22,22 @@ public sealed class NetworkShape
     /// <param name="addresses">The addresses on those interfaces.</param>
     /// <param name="gateways">The addresses of its gateways.</param>
     /// <returns>True when it is another network than the last one.</returns>
-    public bool Changed(bool usable, IReadOnlyList<string> interfaces, IReadOnlyList<IPAddress> addresses, IReadOnlyList<string> gateways)
+    public bool Changed(bool usable, IReadOnlyList<string> interfaces, IReadOnlyList<IPAddress>? addresses, IReadOnlyList<string> gateways)
     {
         ArgumentNullException.ThrowIfNull(interfaces);
-        ArgumentNullException.ThrowIfNull(addresses);
         ArgumentNullException.ThrowIfNull(gateways);
 
         // No network has no interfaces to keep, so whatever comes after it is told.
-        var now = usable ? $"{string.Join(' ', interfaces)}|{Set(addresses.Where(one => !one.IsIPv6LinkLocal).Select(Place))}|{Set(gateways)}" : string.Empty;
+        var now = usable ? $"{string.Join(' ', interfaces)}|{Set((addresses ?? []).Where(one => !one.IsIPv6LinkLocal).Select(Place))}|{Set(gateways)}" : string.Empty;
         var changed = usable && _last is not null && !string.Equals(now, _last, StringComparison.Ordinal);
         (_last, HasNetwork) = (now, usable);
         return changed;
     }
+
+    /// <summary>Says which interfaces carry the traffic, so only their addresses are read.</summary>
+    /// <param name="interfaces">The interfaces of the path, in the phone's order, each as its name and type.</param>
+    /// <returns>The names: the first one, and after a tunnel also what it runs over.</returns>
+    public static IReadOnlyList<string> InUse(IReadOnlyList<string> interfaces) => throw new NotSupportedException();
 
     // The order the phone lists them in says nothing.
     private static string Set(IEnumerable<string> all) => string.Join(' ', all.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
