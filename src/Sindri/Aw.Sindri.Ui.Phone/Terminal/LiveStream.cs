@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -11,29 +12,67 @@ internal static class LiveStream
 {
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
+    private const string KeepsStopping = "The live view keeps stopping.";
 
-    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
+    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke; links that keep breaking
+    /// soon after a picture are dialled after a growing pause. A break is dialled again too when
+    /// the address changed meanwhile. A computer that didn't answer in time is asked again, after a growing pause and also over a break, until it draws, says why not,
+    /// or the view closes.</summary>
     /// <param name="connector">Opens the socket.</param>
-    /// <param name="open">Which session.</param>
+    /// <param name="open">Which session, and where to dial. Asked before each dial: a new connection to the computer may forward another port.</param>
     /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, CancellationToken cancellationToken)
     {
+        var unanswered = 0;   // in a row, since the last picture
+        var breaks = 0;   // links in a row that drew and then broke soon
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, events, cancellationToken).ConfigureAwait(true);
+            var since = events.Clock.GetTimestamp();
+            var dialled = open();
+            var (end, drawn) = await Once(connector, dialled, events, cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();   // a view that closed says nothing more
             events.Stale();
-            if (end != LiveEnd.Dropped || !drawn)
+            unanswered = drawn ? 0 : unanswered;
+
+            // why: a break while the computer is being asked says nothing about the session
+            if (end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && unanswered > 0))
+            {
+                await Pause(events, LiveEnd.NoAnswer.Words(), ++unanswered, cancellationToken).ConfigureAwait(true);
+            }
+            else if (end != LiveEnd.Dropped || (!drawn && open().Api == dialled.Api))
             {
                 return end;
+            }
+            else if (drawn)
+            {
+                breaks = await Broke(events, since, breaks, cancellationToken).ConfigureAwait(true);
             }
         }
     }
 
+    // why: a computer that draws and breaks every time would be dialled without rest, which empties the battery. A link that held for a while starts over
+    private static async Task<int> Broke(LiveEvents events, long since, int breaks, CancellationToken cancellationToken)
+    {
+        breaks = events.Clock.GetElapsedTime(since) < _silence ? breaks + 1 : 1;
+        if (breaks > 1)
+        {
+            await Pause(events, KeepsStopping, breaks - 1, cancellationToken).ConfigureAwait(true);
+        }
+
+        return breaks;
+    }
+
+    private static Task Pause(LiveEvents events, string words, int attempt, CancellationToken cancellationToken)
+    {
+        events.Waiting(words);
+        return Task.Delay(LinkRules.Backoff(attempt), events.Clock, cancellationToken);
+    }
+
     private static async Task<(LiveEnd End, bool Drawn)> Once(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
     {
-        var (drawn, readOnly) = (false, false);
+        var (drawn, readOnly, resizable) = (false, false, true);
         var link = await connector.Connect(open, cancellationToken).ConfigureAwait(true);
         if (link is null)
         {
@@ -49,13 +88,13 @@ internal static class LiveStream
                     cancellationToken.ThrowIfCancellationRequested();
                     if (message.Kind == TerminalServerKind.Ready)
                     {
-                        readOnly = message.ReadOnly;
+                        (readOnly, resizable) = (message.ReadOnly, message.Resizable != false);   // an older Sindri does not say
                     }
                     else if (message.Kind == TerminalServerKind.Frame)
                     {
                         drawn = true;
                         events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status), message.Status.Hist);
-                        events.Live(readOnly ? null : link);
+                        events.Live(readOnly ? null : link, resizable);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)
                     {
@@ -91,6 +130,7 @@ internal static class LiveStream
     {
         4015 => LiveEnd.NoTerminal,
         4016 => LiveEnd.Gone,
+        4017 => LiveEnd.NoAnswer,
         4019 => LiveEnd.TooMany,
         4401 => LiveEnd.AccessEnded,
         4503 => LiveEnd.RemoteOff,

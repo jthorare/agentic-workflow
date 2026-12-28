@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Evolve;
 
 namespace Aw.Sindri.Features.ReleaseProposal;
 
-/// <summary>Releases a held proposal. The owner's call: an agent session is refused (SND-AUTH-002), so no agent un-parks its own proposals.</summary>
+/// <summary>Releases a held proposal. A person or an agent session may call it.</summary>
 /// <param name="store">The proposals.</param>
 /// <param name="callers">The current caller.</param>
 internal sealed class ReleaseProposalService(IProposalStore store, ICallerContextAccessor callers) : IService<ReleaseProposalRequest, ReleaseProposalResponse>
@@ -16,7 +16,7 @@ internal sealed class ReleaseProposalService(IProposalStore store, ICallerContex
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session or CallerClass.Service } caller)
         {
-            return SindriErrors.AuthRefused.With("Releasing a proposal is the owner's to do; a session can't (fix: ask the owner to run 'sindri proposal release')");
+            return SindriErrors.AuthRefused.With("Releasing a proposal is for a person or an agent session");
         }
 
         var released = await store.Release(request.Id, caller.Actor, cancellationToken).ConfigureAwait(false);

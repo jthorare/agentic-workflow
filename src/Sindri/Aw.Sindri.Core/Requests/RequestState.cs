@@ -11,15 +11,15 @@ public enum RequestState
     [JsonStringEnumMemberName("open")]
     Open,
 
-    /// <summary>A human accepted it.</summary>
+    /// <summary>It was accepted.</summary>
     [JsonStringEnumMemberName("accepted")]
     Accepted,
 
-    /// <summary>A human declined it.</summary>
+    /// <summary>It was declined.</summary>
     [JsonStringEnumMemberName("declined")]
     Declined,
 
-    /// <summary>The item was closed before a human decided.</summary>
+    /// <summary>The item was closed before it was decided.</summary>
     [JsonStringEnumMemberName("voided")]
     Voided,
 }

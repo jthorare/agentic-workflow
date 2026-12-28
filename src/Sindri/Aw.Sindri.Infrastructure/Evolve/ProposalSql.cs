@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Evolve;
 using Microsoft.Data.Sqlite;
 
@@ -40,6 +41,12 @@ internal static class ProposalSql
         if (body.IsError)
         {
             return body.Error;
+        }
+
+        // why: half a draft pointer is a broken row; read as "no draft" it would hide a branch that exists
+        if ((row.DraftBranch is null) != (row.DraftCommit is null))
+        {
+            return SindriErrors.LedgerUnavailable.With($"it has a draft {(row.DraftBranch is null ? "commit but no branch" : "branch but no commit")}");
         }
 
         var sessions = row.Sessions is null ? Results.Success(new List<string>()) : Read<List<string>>(row.Sessions);

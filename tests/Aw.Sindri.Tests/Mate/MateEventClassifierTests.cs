@@ -61,6 +61,20 @@ public sealed class MateEventClassifierTests
         Assert.Equal([(MateEventKind.MoveBlocked, BoardAutoMoveReasons.HandsOff), (MateEventKind.CardMoved, null)], found.Select(static e => (e.Kind, e.Code)));
     }
 
+    // why: a red base branch holds every red card at once, and the card's own line says it
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(BoardAutoMoveReasons.MainRed)]
+    [InlineData(BoardAutoMoveReasons.MainRedOver)]
+    [InlineData(BoardAutoMoveReasons.MainRedGaveUp)]
+    [InlineData("main-red-cleared")]
+    public async Task A_card_that_waits_for_its_base_branch_is_no_news_for_the_Mate(string reason)
+    {
+        using var world = new MateScanWorld();
+        _ = await world.Add(EventTypes.BoardBindingSettled, new BoardBindingSettled(Card, Moved: false, reason));
+
+        Assert.Empty(await world.Scan());
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Pending_requests_and_questions_wake_once_with_no_card_and_resolved_ones_never()
     {

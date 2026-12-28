@@ -41,6 +41,7 @@ internal sealed partial class SqliteIndexBuild(BuildTarget target, SqliteConnect
             await connection.DisposeAsync().ConfigureAwait(false);
         }
 
+        await target.Lease.DisposeAsync().ConfigureAwait(false);
         if (!_published)
         {
             if (!_kept)

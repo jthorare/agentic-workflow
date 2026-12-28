@@ -139,6 +139,42 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
         ContractCheck.That(_owner, WritesSent(writes) == 0, "no write went out for a missing project");
     }
 
+    /// <summary>An edit that says what its caller read is not sent over a value somebody else set since.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task An_edit_over_a_value_somebody_changed_since_the_read_sends_nothing()
+    {
+        var writes = Create();
+        var project = ExistingProject(writes);
+        var human = Scope(ContextCallerKind.Human);
+        var seen = ContractCheck.Ok(_owner, await writes.LiveProject(project, human, Ct));
+        _ = ContractCheck.Ok(_owner, await writes.ChangeProject(project, Rename("Theirs"), human, Ct));
+        var sent = WritesSent(writes);
+
+        var outcome = ContractCheck.Ok(_owner, await writes.ChangeProject(project, Rename("Mine") with { Seen = seen }, human, Ct));
+
+        ContractCheck.That(_owner, outcome is LinearProjectWriteConflict conflict && string.Equals(conflict.Now.Name, "Theirs", StringComparison.Ordinal), "the edit answers the project as it is now");
+        ContractCheck.That(_owner, WritesSent(writes) == sent, "nothing was sent");
+    }
+
+    /// <summary>A change somebody made to a field the edit leaves alone, or to the very value it sends, does not stop it.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task An_edit_that_overwrites_nothing_of_somebody_elses_is_sent()
+    {
+        var writes = Create();
+        var project = ExistingProject(writes);
+        var human = Scope(ContextCallerKind.Human);
+        var seen = ContractCheck.Ok(_owner, await writes.LiveProject(project, human, Ct));
+        _ = ContractCheck.Ok(_owner, await writes.ChangeProject(project, Rename("Theirs"), human, Ct));
+
+        var date = new LinearProjectChange(TargetDate: LinearFieldChange.Set<DateOnly?>(new DateOnly(2026, 12, 18))) { Seen = seen };
+        var other = ContractCheck.Ok(_owner, await writes.ChangeProject(project, date, human, Ct));
+        var same = ContractCheck.Ok(_owner, await writes.ChangeProject(project, Rename("Theirs") with { Seen = seen }, human, Ct));
+
+        ContractCheck.That(_owner, other is LinearProjectWriteApplied && same is LinearProjectWriteApplied, "both edits were sent");
+    }
+
     /// <summary>A created project has the client id as its id, and an edit answers the project after the write.</summary>
     /// <returns>A task.</returns>
     [Fact]

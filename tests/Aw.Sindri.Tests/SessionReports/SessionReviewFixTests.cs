@@ -32,7 +32,7 @@ public sealed class SessionReviewFixTests
         await _s.Started(target: "codex");
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(100));
-        var withoutLease = new SessionHeartbeatService(_s.Events(new HeldLease()));
+        var withoutLease = new SessionHeartbeatService(_s.Events(new HeldLease()), _s.Revival());
 
         var refused = await withoutLease.Handle(A.SessionHeartbeatRequest().WithSessionId("0a1b2c3d-0000-4000-8000-000000000001").Build(), Token);
 

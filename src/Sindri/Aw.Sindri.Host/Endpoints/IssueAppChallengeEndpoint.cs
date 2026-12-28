@@ -3,7 +3,7 @@ using Aw.Sindri.Features.IssueChallenge;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/workflow/challenges/app (setup-once spec §4 item 1; desk, the human token only): the body is the action text, one of the three the app confirms. A separate route, so the terminal route keeps its rule.</summary>
+/// <summary>POST /sindri/workflow/challenges/app (setup-once spec §4 item 1; desk): the body is the action text; the app confirms no action now, so every caller is SND-AUTH-002. A separate route, so the terminal route keeps its rule.</summary>
 internal static class IssueAppChallengeEndpoint
 {
     internal static RouteGroupBuilder MapIssueAppChallenge(this RouteGroupBuilder group)

@@ -30,6 +30,20 @@ internal sealed partial class HealthViewModel
     /// <summary>The Overview's cards show: connected, with an answer to put in them.</summary>
     public bool ShowOverviewCards { get; private set => Set(ref field, value); }
 
+    private HealthPill.StartingState? _starting;
+
+    /// <summary>A start runs, or ended: while Sindri is down the pill and the Control plane card say Starting (#3672, #3703).</summary>
+    /// <param name="starting">True while a start runs.</param>
+    /// <param name="seconds">Whole seconds the start has run, or null when the app doesn't count it.</param>
+    internal void ShowStarting(bool starting, int? seconds)
+    {
+        lock (_gate)
+        {
+            _starting = starting ? new HealthPill.StartingState(seconds) : null;
+            Word();
+        }
+    }
+
     // The boxes follow the connection state; the cards give way to a box or to the skeleton rows.
     private void ShowStateBox()
     {
@@ -48,6 +62,7 @@ internal sealed partial class HealthViewModel
 
     private Box BoxFor(ShellState state) => state switch
     {
+        ShellState.NotRunning when _starting is { } start => new Box(Labels.ProcessStarting(start.Seconds), string.Empty, []),
         ShellState.NotRunning => new Box(Labels.SystemNotRunningBox, Labels.SystemServeFix, []),
         ShellState.VersionMismatch => new Box(Labels.VersionMismatch, string.Empty, Detail.Versions),
         ShellState.Unreadable => new Box(Labels.SystemUnreadableBox, string.Empty, Reason.Length > 0 ? [new HealthCell(Labels.Unreadable, Reason)] : []),

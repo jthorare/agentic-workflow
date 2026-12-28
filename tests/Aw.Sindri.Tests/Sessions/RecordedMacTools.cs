@@ -1,4 +1,4 @@
-using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Sessions;
 

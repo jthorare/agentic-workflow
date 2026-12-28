@@ -14,7 +14,7 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 internal sealed class SessionIdFiles(string home) : ISessionIdSource
 {
     internal static readonly TimeSpan HookGrace = TimeSpan.FromSeconds(10);
-    private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly System.Text.Json.JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     public ValueTask<SessionIdScan> Look(LaunchId launch, DateTimeOffset startedAt, TimeSpan elapsed, CancellationToken cancellationToken)
     {

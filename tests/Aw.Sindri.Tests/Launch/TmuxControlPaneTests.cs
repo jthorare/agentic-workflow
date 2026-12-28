@@ -239,7 +239,7 @@ public sealed class TmuxControlPaneTests : IDisposable
         await using var pane = await Open(source);
         Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
-        Assert.NotNull(_tmux.Run("kill-server"));
+        Assert.NotNull(_tmux.KillServer());
 
         await Ends(pane);
         Assert.True((await pane.SendKey("Enter", Token)).IsError);

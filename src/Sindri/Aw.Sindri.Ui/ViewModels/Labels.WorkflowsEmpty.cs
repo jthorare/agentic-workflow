@@ -60,7 +60,10 @@ internal static partial class Labels
     /// <summary>The list level's line while the views are stalled (the Rebuild action is beside it).</summary>
     internal const string WfStalled = "The lists are stalled, so this may be out of date.";
 
-    /// <summary>The starter templates Sindri accepts (there is no list route yet; GraphTemplates names them), with their titles and what each does.</summary>
+    /// <summary>The form's line when it offers only <see cref="WfTemplates"/>.</summary>
+    internal const string WfTemplatesUnread = "Showing three basic templates: Sindri's full list couldn't be read.";
+
+    /// <summary>The templates the form opens with, and keeps when Sindri's list can't be read: every Sindri with workflows accepts them.</summary>
     internal static IReadOnlyList<TemplateChoice> WfTemplates { get; } =
     [
         new("weekday-check", "Weekday check", "Every weekday at 7:00 ask the model a question and send a notification only when its answer is flagged."),

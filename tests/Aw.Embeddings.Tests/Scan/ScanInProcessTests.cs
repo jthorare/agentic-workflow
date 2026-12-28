@@ -35,6 +35,25 @@ public sealed class ScanInProcessTests
         Assert.Equal(expected, rowsHit);
     }
 
+    [Theory]
+    [InlineData(768, 203)]
+    [InlineData(37, 7)]
+    [InlineData(3, 2)]
+    public void Rows_scored_side_by_side_score_as_they_do_one_by_one(int dimension, int rows)
+    {
+        var random = new Random(11);
+        float[] Values(int count) => [.. Enumerable.Range(0, count).Select(_ => (float)(random.NextDouble() - 0.5))];
+        var matrix = Values(rows * dimension);
+        var query = Values(dimension);
+        var everyRow = Enumerable.Repeat(element: true, rows).ToArray();   // a mask takes the rows one by one
+
+        var sideBySide = new ScanInProcess().Top(matrix, query, default, rows);
+        var oneByOne = new ScanInProcess().Top(matrix, query, everyRow, rows);
+
+        Assert.Equal(rows, sideBySide.Value.Count);
+        Assert.Equal(oneByOne.Value, sideBySide.Value);   // the scores to the last bit, not to a tolerance
+    }
+
     [Fact]
     public void A_mask_that_excludes_every_row_has_no_hits()
     {

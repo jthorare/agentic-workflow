@@ -41,9 +41,19 @@ public static class WorktreeTrackingRules
             return row.Reclaimable ? bound : null;
         }
 
-        return open.Where(p => Same(p.Repo, row.Repo) && Same(p.HeadRepo, row.Repo) && string.Equals(p.HeadRef, row.Branch, StringComparison.Ordinal))
+        return open.Where(p => IsBranchHead(p.Repo, p.HeadRepo, p.HeadRef, row.Repo, row.Branch))
             .OrderByDescending(static p => p.Number).Select(static p => BoardPr.Format(p.Repo, p.Number)).FirstOrDefault();
     }
+
+    /// <summary>Whether a PR's head is <paramref name="branch"/> in <paramref name="repo"/> itself: a fork's PR with the same branch name is not, nor is one whose head repo is unknown.</summary>
+    /// <param name="prRepo">The repo the PR is in.</param>
+    /// <param name="headRepo">The repo its head branch is in, or null when unknown.</param>
+    /// <param name="headRef">The head branch, or null when unknown.</param>
+    /// <param name="repo">The repo of the branch.</param>
+    /// <param name="branch">The branch.</param>
+    /// <returns>True when it is.</returns>
+    public static bool IsBranchHead(string prRepo, string? headRepo, string? headRef, string repo, string branch) =>
+        Same(prRepo, repo) && headRepo is not null && Same(headRepo, repo) && string.Equals(headRef, branch, StringComparison.Ordinal);
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

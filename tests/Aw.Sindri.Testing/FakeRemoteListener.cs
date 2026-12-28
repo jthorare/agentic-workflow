@@ -21,9 +21,13 @@ public sealed class FakeRemoteListener : IRemoteListener
 
     public string? ClosedReason { get; private set; }
 
+    /// <summary>Gets or sets a value indicating whether the port is still on its way, as it is until the first open or close ends.</summary>
+    public bool Opening { get; set; } = true;
+
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> Open(CancellationToken cancellationToken)
     {
+        Opening = false;
         if (FailsToOpen is { } why)
         {
             ClosedReason = why;
@@ -39,7 +43,7 @@ public sealed class FakeRemoteListener : IRemoteListener
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> Close(CancellationToken cancellationToken)
     {
-        (Listening, ClosedReason) = (false, null);
+        (Listening, ClosedReason, Opening) = (false, null, false);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 }

@@ -67,7 +67,7 @@ public sealed class MateResumeTests : IDisposable
     };
 
     private MateStarter Starter(string target = "claude-code") =>
-        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude, _codex, _antigravity), new FakeEnvironment(), _host, rexHost: null, ProfileWith(target));
+        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude, _codex, _antigravity), new FakeEnvironment(), _host, rexHost: null, new MateOwnerChoices(ProfileWith(target), standing: null));
 
     private static MateRecord Ran(string agent, string? conversation = Last) =>
         new(Wanted: true, AgentId.From(agent), conversation is null ? null : SessionId.From(conversation));

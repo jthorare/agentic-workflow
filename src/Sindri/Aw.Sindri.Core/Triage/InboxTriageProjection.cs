@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Triage;
 
 /// <summary>
 /// Folds the question events into the 'inbox-triage' view (views.db 0021): a question is Open when it is low-risk and Held when it is high-risk, an answer settles it (whoever gave it), and the owner's
-/// 'triage.reopened' puts a low-risk Held row back to Open and counts one more attempt. A high-risk row never reopens: only the owner answers it. A reopen of a row that is not Held changes nothing, so a replay cannot undo a settle.
+/// 'triage.reopened' puts a low-risk Held row back to Open and counts one more attempt. A high-risk row never reopens: the triage workflow never answers it. A reopen of a row that is not Held changes nothing, so a replay cannot undo a settle.
 /// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed class InboxTriageProjection(EventFactory events) : IProjection

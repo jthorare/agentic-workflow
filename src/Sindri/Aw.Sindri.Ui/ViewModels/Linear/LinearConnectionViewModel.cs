@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>
 /// Settings → Connections → Linear (Linear hub spec §3, §5.1): the read key and the teams to tick, the write key, and the words for each state of them. A key is held in memory
-/// for one call and cleared once it is sent; it is never put in a log, a summary or an error. An agent session is refused the connection (SND-AUTH-002) and gets no card.
+/// for one call and cleared once it is sent; it is never put in a log, a summary or an error. A caller the API refuses (SND-AUTH-002) gets no card.
 /// </summary>
 internal sealed partial class LinearConnectionViewModel : ObservableObject
 {
@@ -50,7 +50,7 @@ internal sealed partial class LinearConnectionViewModel : ObservableObject
     /// <summary>The card's copy.</summary>
     public LinearConnectionText Text { get; } = LinearConnectionText.Instance;
 
-    /// <summary>False once the API refused this caller the connection (an agent session): the card is not drawn.</summary>
+    /// <summary>False once the API refused this caller the connection: the card is not drawn.</summary>
     public bool IsAvailable { get; private set; } = true;
 
     /// <summary>The line after the card's name: "Not connected", "Reading ENG · read-only" or "Reading ENG · writing ENG".</summary>

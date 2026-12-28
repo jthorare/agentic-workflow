@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Queue;
 using Aw.Sindri.Ui.ViewModels.Setup;
 using Aw.Sindri.Ui.ViewModels.Todo;
+using Aw.Sindri.Ui.ViewModels.Tour;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
@@ -31,7 +32,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     private static readonly string[] _pageProperties =
     [
         nameof(CurrentPage), nameof(PageName), nameof(SelectedNav), nameof(IsHome), nameof(IsProjects), nameof(IsWork), nameof(IsContext),
-        nameof(IsAgents), nameof(IsSystem), nameof(IsReviews), nameof(IsConnections), nameof(IsJobs), nameof(IsMemory), nameof(IsResources), nameof(IsWorktrees), nameof(IsWorkflows), nameof(IsSettings), nameof(IsNotRunningPanel), nameof(IsPageVisible), nameof(IsHomeShown), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsReviewPageShown), nameof(IsHomeRowsShown), nameof(IsBoardShown), nameof(IsWallShown), nameof(IsFixedPage),
+        nameof(IsAgents), nameof(IsSystem), nameof(IsReviews), nameof(IsConnections), nameof(IsJobs), nameof(IsMemory), nameof(IsResources), nameof(IsWorktrees), nameof(IsWorkshop), nameof(IsWorkflows), nameof(IsSettings), nameof(IsNotRunningPanel), nameof(IsPageVisible), nameof(IsHomeShown), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsReviewPageShown), nameof(IsHomeRowsShown), nameof(IsBoardShown), nameof(IsWallShown), nameof(IsFixedPage),
     ];
 
     private readonly Preferences _store;
@@ -51,17 +52,20 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <param name="window">The window's adapters (opening links and files, choosing a file); none opens and chooses nothing.</param>
     internal ShellViewModel(IEndpointRecordSource records, ISindriApi api, TimeProvider clock, Preferences preferences, IClipboard clipboard, IMotionPreference? motion = null, WindowPorts? window = null)
     {
-        Start = new SindriStartViewModel((window ?? WindowPorts.None).Starter, clock, (window ?? WindowPorts.None).Log);
+        Start = new SindriStartViewModel((window ?? WindowPorts.None).Starter, clock, (window ?? WindowPorts.None).Log, clipboard);
         _store = preferences;
         _clock = clock;
         Health = new HealthViewModel(records, api, clock, clipboard);
         Health.PropertyChanged += OnHealthChanged;
+        Start.PropertyChanged += OnStartChanged;
+        Start.LookNow = Health.LookNow;
         Health.Pill.PropertyChanged += OnPillChanged;
         CommandOutcome = new CommandOutcomeRegion(control => Health.Banner.HasRebuild && ReferenceEquals(Health.Banner.Rebuild, control));
         Create = new CreateItemViewModel(Health.Catalog, () => Health.ApiUrl(), api);
         QuickAdd = new QuickAddViewModel(api, () => Health.ApiUrl(), clock);
-        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, AddProject = () => Projects?.RequestAdd() };
+        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, StartTour = OpenTour, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate };
         Shortcuts = new ShortcutsViewModel(Health.Catalog);
+        Tour = new FirstTourViewModel(RememberTourDone);
         Queue = new QueueViewModel(api, Health.Catalog, clock);
         Queue.PageShown(RowScopeOf(CurrentPage));
         var decisions = new DecisionSender(api);
@@ -99,7 +103,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitLinear();
         Health.Follow(ReadQueue);
         Health.Follow(ReadHomeRows);
-        Health.Follow(Item.Refresh);
+        Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
     }
 
@@ -186,7 +190,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <summary>The top bar shows in every state but a version mismatch.</summary>
     public bool IsChromeVisible => !IsVersionMismatch;
 
-    /// <summary>The top bar's navigation takes input (dimmed and disabled while not running).</summary>
+    /// <summary>The pill and the page keys take input; false while not running. The tabs themselves stay as they are (#3688).</summary>
     public bool IsNavigationEnabled => !IsNotRunning;
 
     /// <summary>Not running: S1b's panel in place of the page.</summary>
@@ -240,9 +244,11 @@ internal sealed partial class ShellViewModel : ObservableObject
         if (page == PageId.Settings)
         {
             var library = Health.ApiUrl() is { } url ? ReadLibraryRoots(url) : null;
-            Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
+            Setup.RevealChecklist();   // Settings starts at its top, or at the checklist or a step when the way in asked for it
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = Banners.Refresh(CancellationToken.None);
+            _ = Banners.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
             _ = RemoteAccess.Refresh(CancellationToken.None);
             _ = RemoteAccess.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
         }
@@ -262,6 +268,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             return;
         }
 
+        TurnReviewPage(page);
         if (page == PageId.Settings)
         {
             _beforeSettings = CurrentPage;
@@ -270,10 +277,6 @@ internal sealed partial class ShellViewModel : ObservableObject
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
             RemoteAccess.Leave();
-        }
-        else if (CurrentPage == PageId.Reviews)
-        {
-            ReviewPage.Cancel();   // leaving Reviews aborts any slow in-flight PR fetch instead of holding navigation or mutating later
         }
 
         CurrentPage = page;

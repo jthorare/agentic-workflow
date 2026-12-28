@@ -66,6 +66,31 @@ public sealed class BoardHubAnswerOrderTests : IDisposable
     private IEnumerable<string> Titles() => _hub.Columns.SelectMany(static c => c.Cards).Select(static c => c.Title);
 
     [Fact]
+    public async Task A_delivered_reply_leaves_the_open_card_at_the_next_beat_also_with_no_session_on_the_board()
+    {
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(1), [], new CardReplyStateView("ready", "terminal", "tok",
+            Waiting: [new CardReplyWaitingView("id-1", "Waiting.", "book it", "owner")]));
+        await Show();
+        _hub.SelectCard(_hub.Columns.SelectMany(static c => c.Cards).First());
+        await _hub.LoadReplies(Token);
+        _ = Assert.Single(_hub.WaitingReplies);
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(1), [], new CardReplyStateView("ready", "terminal", "tok"));
+
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hub.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.WaitingReplies), StringComparison.Ordinal))
+            {
+                _ = read.TrySetResult();
+            }
+        };
+        _clock.Advance(BoardHubViewModel.SessionReadEvery);
+        await read.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
+
+        Assert.Empty(_hub.WaitingReplies);
+    }
+
+    [Fact]
     public async Task An_event_does_not_throw_away_the_picked_boards_answer()
     {
         await Show();

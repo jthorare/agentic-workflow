@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
@@ -9,6 +10,7 @@ using Aw.Sindri.Features.RecordLimitHit;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Commands.SessionWrap;
+using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
 
@@ -30,6 +32,71 @@ public sealed class ControlPlaneWrapCallsTests
         var client = new ControlPlaneClient(_probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: handler);
         return new ControlPlaneWrapCalls(client);
+    }
+
+    [Fact]
+    public async Task A_restarted_control_plane_answers_and_another_program_on_its_port_does_not()
+    {
+        var record = new InMemoryEndpointFile();
+        var serve = new PingAnswer { Ping = new Ping(42, 3) };
+        using var probe = new HttpControlPlaneProbe(record, SliceHarness.Json, handler: serve);
+        using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: serve);
+        var calls = new ControlPlaneWrapCalls(client);
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), Token);
+        var first = await calls.ServeAnswers(Token);
+
+        serve.Ping = new Ping(43, 4);   // an update: serve starts again and writes its record
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7411"), 43, 4), Token);
+        var restarted = await calls.ServeAnswers(Token);
+
+        serve.Ping = new Ping(99, 9);
+        var stranger = await calls.ServeAnswers(Token);
+
+        _ = await calls.Suspended(A.FirstLaunchId, _proof, Token);
+
+        Expect.Equal((true, true, false), (first, restarted, stranger));
+        Expect.Equal(Route, serve.Last);   // a ping that failed leaves the control plane the client had
+    }
+
+    // why: inside a sandbox the record is a copy from the start, so after a restart of serve no ping confirms anything again
+    [Fact]
+    public async Task A_sandboxed_wrap_still_reports_after_a_restart_and_one_slow_beat()
+    {
+        var record = new InMemoryEndpointFile();
+        var serve = new PingAnswer { Ping = new Ping(42, 3) };
+        using var probe = new HttpControlPlaneProbe(record, SliceHarness.Json, handler: serve);
+        using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: serve) { KeepLast = true };
+        var calls = new ControlPlaneWrapCalls(client);
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), Token);
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+
+        serve.Ping = new Ping(43, 4);   // serve restarted; the copy still says 42
+        serve.FailNext = true;
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+        _ = await calls.Heartbeat(A.FirstLaunchId, _proof, session: null, Token);
+
+        Expect.Equal($"/sindri/sessions/{A.FirstLaunchId.Value}/heartbeat", serve.Last);
+    }
+
+    private sealed class PingAnswer : HttpMessageHandler
+    {
+        public Ping Ping { get; set; } = new(0, 0);
+
+        public string? Last { get; private set; }
+
+        public bool FailNext { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Last = request.RequestUri?.AbsolutePath;
+            if (FailNext)
+            {
+                FailNext = false;
+                return Task.FromException<HttpResponseMessage>(new HttpRequestException("slow"));
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(AwJson.Serialize(Ping, SliceHarness.Json)) });
+        }
     }
 
     [Theory]

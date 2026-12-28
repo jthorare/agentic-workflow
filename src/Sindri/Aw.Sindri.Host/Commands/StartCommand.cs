@@ -15,6 +15,11 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLauncher launcher, ControlPlaneClient client, Output output, TimeProvider clock,
     Func<string>? openUi = null, SshStart? ssh = null)
 {
+    private const string HeldBack = "sindri: serve runs in macOS's background class, so it answers slowly while this Mac is busy. What started it "
+        + "holds its children there and Sindri can't lift that; run 'sindri restart' from a terminal.";
+    private const string SlowStart = "sindri: this command runs in macOS's background class, which makes a start far slower and may be why "
+        + "it failed; run 'sindri' from a terminal.";
+
     /// <summary>How long a start waits for the control plane to answer: a loaded box (CI, a cold disk) can take well over 10 s to bind. A serve that exited ends the wait at once, so a long budget never hides a dead one.</summary>
     internal static readonly TimeSpan Budget = TimeSpan.FromSeconds(120);
 
@@ -85,7 +90,19 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
             return found;
         }
 
-        return launch ? await Launch(ct).ConfigureAwait(false) : found;
+        if (!launch)
+        {
+            return found;
+        }
+
+        var started = await Launch(ct).ConfigureAwait(false);
+        var pid = started.IsSuccess ? started.Value.Ping.Pid : Environment.ProcessId;   // a failed start leaves no serve to ask
+        if (await launcher.InBackground(pid, ct).ConfigureAwait(false))
+        {
+            await output.Notice(started.IsSuccess ? HeldBack : SlowStart).ConfigureAwait(false);
+        }
+
+        return started;
     }
 
     private async Task<Result<(ControlEndpoint Endpoint, Ping Ping)>> Launch(CancellationToken ct)

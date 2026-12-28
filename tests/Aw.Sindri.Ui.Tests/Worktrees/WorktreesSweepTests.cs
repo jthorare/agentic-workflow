@@ -150,7 +150,7 @@ public sealed class WorktreesSweepTests
 
         Assert.Equal(("Removed 1 worktree. Kept 1.", "SND-WT-004"), (page.NoteText, page.ErrorCode));
         Assert.Equal(
-            "Left as they are: these worktrees have uncommitted, untracked or unpushed work. wt_c: /wt/fix/old has changes and was left as it is · SND-WT-004",
+            "Left as they are: these worktrees have uncommitted, untracked, ignored or unpushed work. wt_c: /wt/fix/old has changes and was left as it is · SND-WT-004",
             page.ErrorText);
         Assert.Equal(["boards/ui", "fix/old"], page.Rows.Select(r => r.TitleText), StringComparer.Ordinal);
     }

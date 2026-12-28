@@ -1,4 +1,3 @@
-using Aw.Kernel.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Views;
@@ -15,7 +14,7 @@ internal sealed class SqliteViews : IDisposable
     public SqliteViews(string home)
     {
         var settings = new SindriSettings(home, System.IO.Path.Combine(home, "profile.yaml"));
-        var options = AwJson.CreateOptions(SindriJsonContext.Default);
+        var options = SindriJson.CreateOptions();
         _writer = new ViewsDatabase(settings, new FakeTimeProvider());
         _reader = new ViewsDatabase(settings, new FakeTimeProvider());
         Store = new SqliteViewStore(_writer, options);

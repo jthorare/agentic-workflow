@@ -1,4 +1,4 @@
 # Two branches that each add public symbols append lines at the same spot; union keeps both sides instead of conflicting.
-**/PublicAPI.Unshipped.txt merge=union
+**/PublicAPI.Unshipped*.txt merge=union
 # The remote page is served as these bytes on every OS.
 src/Sindri/Aw.Sindri.Host/Remote/App/* text eol=lf

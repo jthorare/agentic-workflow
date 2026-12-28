@@ -1,5 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -13,7 +15,8 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="profile">The profile, which names each repo's path and each agent's daily budget.</param>
 /// <param name="spend">What each agent has spent today, for the budget re-check (screens spec E-28).</param>
 /// <param name="launches">The 'launches' view, for the session a resume addresses.</param>
-internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches)
+/// <param name="steps">Rebuilds a step's launch; with none, a step's agent is not resumed.</param>
+internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches, IStepResumes? steps = null)
 {
     private static string? RepoPath(RepoName? repo, IReadOnlyList<RepoEntry>? repos) =>
         repo is { } named ? repos?.FirstOrDefault(r => string.Equals(r.Name, named.Value, StringComparison.Ordinal))?.Path : null;
@@ -49,36 +52,101 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             return refused;   // the spend moved since the open (E-28): an attach starts no process, so only a start is held to it
         }
 
-        var path = RepoPath(item.Value?.Repo, approved.Value?.Profile.Repos);
-        if (path is null)
+        var (ended, again) = await Earlier(request, cancellationToken).ConfigureAwait(false);
+        if (again is { } asStep)
         {
-            return SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)");
+            return asStep;
         }
 
-        var resume = await ResumeFor(request, cancellationToken).ConfigureAwait(false);
-        if (resume.IsError)
-        {
-            return resume.Error;
-        }
-
-        return new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, Worktree: null, Step: null, Run: null, resume.Value);
+        var path = PathOf(ended, item.Value, approved.Value?.Profile.Repos);
+        return path is null
+            ? SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)")
+            : AsOpened(request, ended, path);
     }
 
-    /// <summary>The session a resume addresses (null for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by).</summary>
-    private async ValueTask<Result<SessionId?>> ResumeFor(Core.Events.ItemOpenRequested request, CancellationToken cancellationToken)
+    // the ended launch a resume goes on with and, when that conversation is a step's, the launch for it
+    private async ValueTask<(LaunchRow? Ended, Result<LaunchRequest>? AsStep)> Earlier(Core.Events.ItemOpenRequested request, CancellationToken cancellationToken)
     {
         if (request.Mode != LaunchMode.Resume)
         {
-            return (SessionId?)null;
+            return (null, null);
         }
 
         var history = await launches.ForItem(request.Item, cancellationToken).ConfigureAwait(false);
-        var found = history.IsError ? null : LaunchRules.ResumeCandidate(history.Value.Where(row => row.Target == request.Target))?.ResumableId;
-        if (found is null)
+        if (history.IsError)
+        {
+            return (null, (Result<LaunchRequest>)history.Error);   // why: read as 'no session', one failed read would give the conversation up for good
+        }
+
+        if (Ended(request, history.Value) is not { } ended)
+        {
+            return (null, null);
+        }
+
+        var (step, known) = ResumeChain.Origin(ended, history.Value);
+        return step is null && known
+            ? (ended, null)
+            : (ended, await StepAgain(request, ended, step, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static Result<LaunchRequest> AsOpened(Core.Events.ItemOpenRequested request, LaunchRow? ended, string path)
+    {
+        var resume = ResumeFor(request, ended, path);
+        return resume.IsError
+            ? resume.Error
+            : new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+    }
+
+    private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
+
+    // what a new session is told first: a card's agent its instructions, then the card. With the card beside it, what is said goes alone
+    internal static string? Opening(Core.Events.ItemOpenRequested request) =>
+        request.CardFile is null && request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
+
+    private static LaunchRow? Ended(Core.Events.ItemOpenRequested request, IReadOnlyList<LaunchRow> history) =>
+        request.Resumes is { } from ? history.FirstOrDefault(row => row.Id == from)   // a wake names the conversation: never the item's newest one instead
+            : LaunchRules.ResumeCandidate(history.Where(row => row.Target == request.Target));
+
+    // why: a step's agent comes back as the launch its step made
+    private async ValueTask<Result<LaunchRequest>> StepAgain(Core.Events.ItemOpenRequested request, LaunchRow ended, LaunchRow? step, CancellationToken cancellationToken)
+    {
+        if (step is null || steps is null || ended.ResumableId is not { } session)
+        {
+            return SindriErrors.WakeAgentUnreachable.With("Sindri can't tell what settings this agent had, so it can't come back. Run its step again, or open the item again.");
+        }
+
+        var again = await steps.Rebuild(step, request.Launch, session, cancellationToken).ConfigureAwait(false);
+        if (again.IsSuccess && ended.Folder is { } was && again.Value.Worktree is { } now && !string.Equals(was, now, StringComparison.Ordinal))
+        {
+            // why: the step's folder is made from the repo's path in the settings; a moved path is no lost conversation
+            return SindriErrors.LaunchRepoMissing.With($"This step's agent worked in '{was}', and the repo's path in Sindri's settings now leads to another folder. Put the path back.");
+        }
+
+        return again.IsError ? again.Error : again.Value with { Item = request.Item, Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer, KeepsStepTime = request.ForMessage };
+    }
+
+    /// <summary>The session a resume addresses (nulls for any other mode): the newest ended session of the picked agent that has an id, while none of that agent's sessions runs (the same rule the open was admitted by), and the worktree its conversation began in (null for the checkout).</summary>
+    private static Result<(SessionId? Session, string? Folder)> ResumeFor(Core.Events.ItemOpenRequested request, LaunchRow? ended, string repoPath)
+    {
+        if (request.Mode != LaunchMode.Resume)
+        {
+            return (null, null);
+        }
+
+        if (ended?.ResumableId is not { } found)
         {
             return SindriErrors.LaunchNoSession.With("the item has no ended session of this agent to resume, or one still runs (fix: attach to it, or open the item again)");   // the open was admitted on an older view: never start a fresh session in the name of a resume
         }
 
-        return found;
+        var folder = ended.Folder is null && StepOf(ended) is { } step ? RunAgentLaunches.WorktreeFor(step, repoPath) : LaunchFolders.Of(repoPath, ended.Id, ended.Folder, ended.Sandbox is not null);
+        return (found, string.Equals(folder.TrimEnd('/'), repoPath.TrimEnd('/'), StringComparison.Ordinal) ? null : folder);
     }
+
+    // why: a step works in the repo its node names, which need not be the item's, and a run without an item has none at all. A resume of its conversation
+    // belongs to no step any more, so the repo comes from the folder whoever recorded it (issue 6752)
+    private static string? PathOf(LaunchRow? ended, ItemRow? item, IReadOnlyList<RepoEntry>? repos) =>
+        ResumeChain.RepoOfFolder(ended?.Folder, repos) ?? RepoPath(item?.Repo, repos);
+
+    private static NodeRunAddress? StepOf(LaunchRow launch) =>
+        launch.Step is { Run: { } run, Node: { } node } ? NodeRunAddress.Of(WorkflowRunId.From(run), NodeId.From(node), launch.Step.LoopItem) : null;
 }

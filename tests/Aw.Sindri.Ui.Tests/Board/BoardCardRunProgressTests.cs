@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
@@ -87,6 +88,22 @@ public sealed class BoardCardRunProgressTests
     }
 
     [Fact]
+    public void A_step_that_waits_for_the_cards_agent_says_the_reason_and_is_not_quiet()
+    {
+        var t0 = BoardSamples.Noon;
+        const string reason = "Waiting for the card's agent to finish its turn.";
+        var ports = new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(null), static (_, _) => Task.FromResult(false), Clock: new FakeTimeProvider(t0.AddMinutes(19)));
+        var waiting = RunningSample(t0) with { SeatWait = new BoardCardSeatWaitView(reason, t0.AddMinutes(7)), LastActivityAt = t0 };
+
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_seat", "In Progress", "Waits") with { LatestRun = waiting }, ports);
+
+        Assert.Equal((false, true, $"⏳ {reason} · 12m"), (card.IsRunChipStale, card.ShowsRunChip, card.LatestRunText));
+        Assert.Contains($"{reason} 12m", card.LatestRunTooltip, StringComparison.Ordinal);
+        var said = BoardSamples.Card("crd_line", "In Progress", "Waits") with { LatestRun = waiting, Status = new CardStatusView("waiting", "quiet", reason, Since: null, NeedsYou: false) };
+        Assert.False(new BoardCardViewModel(said, ports).ShowsRunChip);   // the line says it: once is enough
+    }
+
+    [Fact]
     public void A_failing_pull_request_does_not_hide_the_question_of_a_waiting_run()
     {
         var t0 = BoardSamples.Noon;
@@ -139,6 +156,9 @@ public sealed class BoardCardRunProgressTests
         var boardA = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = running }], [], leftBehind: 0, BoardSamples.Github);
         var boardB = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = running with { LastActivityAt = t0.AddMinutes(16) } }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(boardA), BoardSignature.Of(boardB), StringComparer.Ordinal);
+        var recovering = running with { Recovery = new StepRecoveryView("reconnecting", 1, 2, t0, "lost") };
+        var boardC = BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Live") with { LatestRun = recovering }], [], leftBehind: 0, BoardSamples.Github);
+        Assert.NotEqual(BoardSignature.Of(boardA), BoardSignature.Of(boardC), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -182,6 +202,9 @@ public sealed class BoardCardRunProgressTests
         Assert.Equal("⚡ Running bugfix · 14m · active 8s ago", AutomationProperties.GetName(chip));
 
         hub.SelectCard(hub.Columns[1].Cards.Single());
+        Settle(window);
+
+        window.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(b.Name, "DetailRunStepsToggle", StringComparison.Ordinal)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
 
         var strip = window.GetVisualDescendants().OfType<Border>().Single(b => string.Equals(b.Name, "DetailRunProgressStrip", StringComparison.Ordinal));

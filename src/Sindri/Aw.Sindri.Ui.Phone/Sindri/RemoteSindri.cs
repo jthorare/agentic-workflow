@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
@@ -32,8 +33,15 @@ internal static class RemoteSindri
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
-    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
-        new(http, new Credential(secrets, computer, unreadIsIo: true), clock);
+    /// <summary>The client of one computer. Every page calls through it, so this is where a call that reached nothing gets the phone's words.</summary>
+    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock, string? name = null) =>
+        new(http, new Credential(secrets, computer, unreadIsIo: true), clock) { Reword = lost => Away(lost, name) };
+
+    // why: only a call that reached nothing or passed its deadline is worded here, told by its code, because its own text names an address and a port.
+    // What Sindri itself refused stays as it said it.
+    private static Error Away(Error error, string? computer) => string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
+        ? SindriUiErrors.Unreachable.With($"{computer ?? "Your computer"} can't be reached right now.")
+        : error;
 
     /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>
     internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer, unreadIsIo: false), onUpgrade: true);

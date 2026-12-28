@@ -545,5 +545,5 @@ Shared files: one table for all three teams. The full copy is in [seams.md](seam
 | `Features/Boards/**`, `Ui/**/Board/**`, `templates/**`, `docs/workflows/**` | ours; linux touches them only for its seams, in a PR we have seen |
 | Ledger migrations, view version, API version | the merger takes the next number at the merge |
 | Golden files | take main's file and generate again; never merge by hand |
-| `SindriJsonContext.cs` | closed after linux L0; ours is `SindriJsonContext.Boards.cs` |
+| `SindriJsonContext.cs` | closed after linux L0; ours is `SindriBoardsJsonContext.cs` |
 | `Ui/**/Terminal/**`, `Workflows/**`, `Infrastructure/Launch/**` | linux; send an issue |

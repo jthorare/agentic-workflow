@@ -89,6 +89,8 @@ internal static class RecordSql
 
     internal const string Get = "SELECT " + Columns + " FROM source_record WHERE key = @key";
 
+    internal const string GetMany = "SELECT " + Columns + " FROM source_record WHERE key IN (SELECT value FROM json_each(@keys))";
+
     internal const string LinksOf = "SELECT to_ref, kind, title, to_key FROM record_link WHERE from_key = @key ORDER BY to_ref, kind";
 
     internal const string ChunksOf = "SELECT seq, text, tokens, text_hash, line_start, line_end FROM chunk WHERE record = @key ORDER BY seq";

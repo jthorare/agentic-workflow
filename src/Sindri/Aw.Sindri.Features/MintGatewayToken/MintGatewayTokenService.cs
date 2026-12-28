@@ -12,7 +12,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.MintGatewayToken;
 
 /// <summary>
-/// Mints a gateway token for the owner (SND-AUTH-002 for a session). The profile must turn the gateway on (SND-GATEWAY-001), and the directory must sit inside a profiled repo (SND-GATEWAY-002);
+/// Mints a gateway token for a person or an agent session (SND-AUTH-002 otherwise). The profile must turn the gateway on (SND-GATEWAY-001), and the directory must sit inside a profiled repo (SND-GATEWAY-002);
 /// the token is scoped to that repo and lives <see cref="Lifetime"/>. Every request that reaches the service appends 'gateway.token.minted' (the actor in the envelope, the repo or directory and the code in the payload, never the token).
 /// </summary>
 /// <param name="callers">The caller.</param>

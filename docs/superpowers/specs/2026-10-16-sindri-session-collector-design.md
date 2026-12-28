@@ -192,7 +192,7 @@ an `AgentId` string) and every fixture in `tests/fixtures/fleet/` follow this ma
 
 | Provider | Event (as the canonical hook sees it) | `state` | Phase |
 |---|---|---|---|
-| Claude Code | `SessionStart` | `idle` | CO-1 |
+| Claude Code | `SessionStart` | `idle`; with `source` `compact` the file stays as it is (`running` when there is no readable one), since Claude summarizes in the middle of a turn (#7003) | CO-1 |
 | | `UserPromptSubmit` | `running` | CO-1 |
 | | `PermissionRequest` | `asking` `approval` (with `tool`) | CO-1 |
 | | `Notification` with `notification_type` `elicitation_dialog` / `idle_prompt` | `asking` `input` / `idle`; **`permission_prompt` and every other type write nothing** (`PermissionRequest` owns `asking` `approval`: the notification arrives seconds after it with no link to a request, so after a quick approval it would turn `running` back into an `asking` nothing clears; rev 2.7) | CO-1 |

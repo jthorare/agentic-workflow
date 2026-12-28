@@ -6,7 +6,6 @@ using Aw.Context.Core;
 using Aw.Context.Core.Models;
 using Aw.Context.Features;
 using Aw.Context.Infrastructure;
-using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
@@ -58,13 +57,13 @@ internal static partial class Composition
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
-            .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap + session cap on Linux, UnavailableSandbox elsewhere)
+            .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
             .AddContextCore()
             .AddContextFeatures()
@@ -82,7 +81,7 @@ internal static partial class Composition
             .AddSingleton<IModelPort>(sp => new RoutedModelPort(sp.GetRequiredService<JudgeCatalog>().Get,
                 sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IJobContextAccessor>(), sp.GetRequiredService<IModelCallLog>(), sp.GetRequiredService<Kernel.Ids.IIdGenerator>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IModelCatalog>()))
             .AddScoped<IWorkflowChecker, ProfileWorkflowChecker>().AddScoped<WorkflowChangeLog>()   // the workflow write slices (#2258, PR 8b): the validator with this Sindri's blocks and repos, and the lifecycle events
-            .AddSingleton<IAgentLastMessage, CorpusAgentLastMessage>().AddSingleton<Core.Mate.IMateTranscript, CorpusMateTranscript>()   // the chat with the Mate (issue 5668)
+            .AddSingleton<CorpusAgentLastMessage>().AddSingleton<IAgentLastMessage>(static sp => sp.GetRequiredService<CorpusAgentLastMessage>()).AddSingleton<IAgentConversations>(static sp => sp.GetRequiredService<CorpusAgentLastMessage>()).AddSingleton<Core.Mate.IMateTranscript, CorpusMateTranscript>()   // the chat with the Mate (issue 5668)
             .AddSingleton<IGraphTranscriptPort, CorpusTranscriptPort>()   // the transcript blocks (issue 3787): the corpus AddTranscriptsInfrastructure registered, read-only
             .AddSingleton<IGraphModelPort, GraphModelPortAdapter>().AddSingleton<INotifyPort, LedgerNotifyPort>()   // the prompt and notify blocks of the graph engine (#2258, PR 6): the routed model port and a 'workflow.notify' event
             .AddSingleton<IQuestionPort, LedgerQuestionPort>()   // the ask_owner block (#2258, PR 9): a 'workflow.question' event
@@ -90,7 +89,7 @@ internal static partial class Composition
             .AddScoped<IDoctorChecks>(sp => new ModelPickDoctorChecks(sp.GetRequiredService<IModelPickSettings>(), environment))   // the 'model:pick' row (model-pick spec 8)
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
-            .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
+            .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
             .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
             .AddHostedService<ExecutorService>()
@@ -116,7 +115,7 @@ internal static partial class Composition
         => services
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddDeferredKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
             .AddSindriClientInfrastructure(environment);
 

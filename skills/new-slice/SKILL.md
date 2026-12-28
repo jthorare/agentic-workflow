@@ -44,7 +44,8 @@ Pass `--slice-only` when other branches scaffold slices into the same package in
 own files and only its lines in `A.cs`, `IdsJsonContext` and `PublicAPI.Unshipped.txt`, then prints the registration,
 table and JSON context lines to add by hand in the branch, and the endpoint or command file to write by hand. A shared
 edit or new shared file it would need is refused (`NS-SLICE-ONLY`), including a missing `A.cs`, or a missing `IdsJsonContext` when the slice adds an id:
-the phase's contract unit adds those.
+the phase's contract unit adds those. For `Aw.Sindri.Core` and `Aw.Sindri.Features`, the public API file is
+`PublicAPI.Unshipped.Engine.txt`, not `PublicAPI.Unshipped.txt`.
 
 The generator's restore, build and test output runs to thousands of lines, so run it through `aw-run --` (`capabilities.md` "Run a command with long output"). The summary keeps the exit code, the last lines and the run folder. Find a refusal or rule id with `aw-run show <run folder> --grep 'NS-|error'` instead of reading the whole log. A host without `aw-run` redirects the output to a file and reads its last 50 lines.
 

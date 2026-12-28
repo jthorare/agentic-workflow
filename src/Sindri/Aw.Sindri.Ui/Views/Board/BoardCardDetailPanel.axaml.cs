@@ -12,15 +12,24 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
 internal sealed partial class BoardCardDetailPanel : UserControl
 {
+    private readonly TerminalTyping _typing;
+
     public BoardCardDetailPanel()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(DetailChatTerminal, DispatchChatKey);
+        OpenDetailsAtTheirTop();
+        KeepPrFocus();
+        DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
         DetailChatTerminal.AddHandler(PointerPressedEvent, (_, _) => _ = DetailChatTerminal.Focus(NavigationMethod.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
         DetailChatTerminal.AddHandler(KeyDownEvent, OnChatKeyDown, RoutingStrategies.Tunnel);
+        KeepTerminalKeys(DetailRunStepsToggle);
     }
+
+    private void OnRail(object? sender, RoutedEventArgs e) => _ = PressRail(sender as Button);
 
     private void OnSendReply(object? sender, RoutedEventArgs e) => _ = Hub?.SendReply(CancellationToken.None);
 
@@ -36,6 +45,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 
+    private void OnTakeBackReply(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: CardReplyWaitingRow row })
+        {
+            _ = Hub?.TakeBackReply(row, CancellationToken.None);
+        }
+    }
+
     private void OnReplyKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
@@ -47,29 +64,60 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnChatKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Hub is not { ShowDetailChat: true } hub)
+        if (Hub is not { ShowDetailChat: true } hub || IsNotForTheTerminal(hub, e))
         {
             return;
         }
 
         var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
+        if (PastesAfterTheEnd(hub, name))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (hub.ShowRailBar && string.Equals(name, "Enter", StringComparison.Ordinal))
+        {
+            e.Handled = true;
+            _ = hub.PressRail(CancellationToken.None);
+            return;
+        }
+
         switch (hub.DetailTerminal.Route(name))
         {
             case TerminalKeyRoute.Handled:
                 e.Handled = true;
                 break;
             case TerminalKeyRoute.Pane:
-                e.Handled = true;
-                DispatchChatKey(hub, name, e.KeySymbol);
+                _typing.Take(e, name);
                 break;
             case TerminalKeyRoute.Page:
             default:
+                e.Handled = IsTypedForTheAgent(hub, e);
                 break;
         }
     }
 
-    private void DispatchChatKey(BoardHubViewModel hub, string name, string? symbol)
+    // why: an ended terminal gives its keys to the page, so no paste would reach it
+    private static bool PastesAfterTheEnd(BoardHubViewModel hub, string name) =>
+        (TerminalKeyNames.IsPaste(name) || TerminalKeyNames.IsPictureKey(name)) && hub.DetailTerminal.SayNoAgent();
+
+    // why: until the agent is attached there is nothing to type to: a button inside the pane keeps its own keys, and Tab and Esc leave
+    private static bool IsNotForTheTerminal(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && (e.Source is Button || (hub.DetailTerminal.IsPaneAccented && e.Key is Key.Tab or Key.Escape));
+
+    // why: a letter typed into a terminal that takes no typing yet goes nowhere, never to the app's shortcuts. Tab, Esc, F6 and chords still leave
+    private static bool IsTypedForTheAgent(BoardHubViewModel hub, KeyEventArgs e) =>
+        hub.DetailTerminal.State != TerminalState.Attached && e.Key is not (Key.Tab or Key.Escape or Key.F6)
+        && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None;
+
+    private void DispatchChatKey(string name, string? symbol)
     {
+        if (Hub is not { } hub)
+        {
+            return;
+        }
+
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
             _ = hub.ScrollDetail(1);
@@ -82,12 +130,28 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             return;
         }
 
-        _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub) : hub.SendDetailKey(name, symbol);
+        _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub)
+            : TerminalKeyNames.IsPictureKey(name) ? AttachOrKeyAsync(hub, name, symbol)
+            : hub.SendDetailKey(name, symbol);
+    }
+
+    private async Task AttachOrKeyAsync(BoardHubViewModel hub, string name, string? symbol)
+    {
+        var version = hub.DetailTerminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && hub.DetailTerminal.TargetVersion == version)
+        {
+            _ = await hub.SendDetailKey(name, symbol).ConfigureAwait(true);
+        }
     }
 
     private async Task PasteIntoChatAsync(BoardHubViewModel hub)
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        if (await TerminalFiles.TryAttach(hub.DetailTerminal, clipboard).ConfigureAwait(true))
         {
             return;
         }
@@ -111,6 +175,9 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
     internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
 
+    /// <summary>The panel's quick action button, which takes the focus back when its question goes.</summary>
+    internal Button AdvanceButton => DetailQuickActionButton;
+
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
 
     private BoardCardViewModel? CurrentCard => Hub?.SelectedCard;
@@ -122,6 +189,8 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     private void OnShowDetails(object? sender, RoutedEventArgs e) => Hub?.ShowDetailPropertiesTab();
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
+
+    private void OnToggleRunSteps(object? sender, RoutedEventArgs e) => CurrentCard?.ToggleSteps();
 
     private void OnOpenWorkflowRun(object? sender, RoutedEventArgs e) => CurrentCard?.OpenWorkflowRun();
 
@@ -187,14 +256,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         if (CurrentCard is { } card)
         {
             _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-
-    private async void OnStart(object? sender, RoutedEventArgs e)
-    {
-        if (CurrentCard is { } card)
-        {
-            await card.Start(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

@@ -10,4 +10,7 @@ internal sealed record AgentNodeEnding(string? Outputs, string? Failure, string?
 {
     /// <summary>The session ended with a timer pending (issue 5555): the node stays open.</summary>
     public bool Park { get; init; }
+
+    /// <summary>The last lines of a failed agent's terminal: untrusted text, shown and never fed to a prompt (issue 6168).</summary>
+    public string? Terminal { get; init; }
 }

@@ -1,8 +1,10 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.ListSessions;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 
@@ -13,7 +15,7 @@ public sealed class ListSessionsTests
 {
     private readonly SessionsRig _r = new();
 
-    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, _r.Base.Clock, new ListSessionsLaunchFacts(_r.LaunchViews, _r.Sandboxes), new ListSessionsBoardScope(new ViewsHarness().Views));
+    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private async Task<SessionList> List(ListSessionsRequest? request = null) => (await Service().Handle(request ?? new ListSessionsRequest(), SessionsRig.Token)).Value;
 
@@ -66,6 +68,38 @@ public sealed class ListSessionsTests
         Assert.Equal(SandboxData.Reading(), list.Sessions[2].Sandbox);
         Assert.Null(list.Sessions[0].Sandbox);   // Claude was not launched by Sindri
         Assert.Equal([launch], _r.Sandboxes.Asked);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_says_that_an_idle_session_waits_for_its_own_background_work()
+    {
+        var launch = LaunchId.From(SessionsRig.Launch);
+        _ = _r.Publish(SessionsRig.Three);
+        using var human = _r.Human();
+
+        var before = (await List()).Sessions[2];
+        _r.Files.Wait(launch, SessionData.T0);
+        var waits = (await List()).Sessions[2];
+        _r.Files.StartTurn(launch);
+        var goesOn = (await List()).Sessions[2];
+
+        Assert.Equal((SessionState.Idle, null), (before.State, before.BackgroundSince));
+        Assert.Equal((SessionState.Idle, SessionData.T0), (waits.State, waits.BackgroundSince));
+        Assert.Null(goesOn.BackgroundSince);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_says_nothing_of_background_work_for_a_session_that_is_not_idle_or_has_ended()
+    {
+        var launch = LaunchId.From(SessionsRig.Launch);
+        _r.Files.Wait(launch, SessionData.T0);
+        _ = _r.Publish([SessionsRig.Cursor() with { State = SessionState.Running }], ended: [new EndedSession(SessionsRig.Cursor(), SessionData.T0.AddMinutes(4))]);
+        using var human = _r.Human();
+
+        var list = await List();
+
+        Assert.Null(Assert.Single(list.Sessions).BackgroundSince);
+        Assert.Null(Assert.Single(list.RecentlyEnded).Session.BackgroundSince);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -169,8 +203,21 @@ public sealed class ListSessionsTests
         var list = await List();
 
         Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], list.RecentlyEnded[0].Resume);
+        Assert.Equal("/work/api/.claude/worktrees/ideas", list.RecentlyEnded[0].Cwd);   // the folder the resume command needs (#6565)
         Assert.Null(list.RecentlyEnded[1].Resume);   // codex has no resume form in the catalog
         Assert.Equal(SessionData.T0.AddMinutes(4), list.RecentlyEnded[0].EndedAt);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_gives_a_paired_device_no_folder_of_a_recently_ended_session()
+    {
+        _ = _r.Publish([], ended: [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))]);
+        using var device = _r.PairedDevice();
+
+        var ended = (await List()).RecentlyEnded[0];
+
+        Assert.Null(ended.Cwd);   // a path of this computer, often below the home folder (#6565)
+        Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], ended.Resume);
     }
 
     [Fact, Trait("Lane", "unit")]

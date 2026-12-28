@@ -54,6 +54,9 @@ internal static partial class Labels
     /// <summary>Badge on an idle live-session card.</summary>
     internal const string BoardSessionIdle = "Idle";
 
+    /// <summary>The word of a card whose agent ended.</summary>
+    internal const string BoardSessionEnded = "Ended";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 
@@ -66,8 +69,8 @@ internal static partial class Labels
     /// <summary>The popover's link button.</summary>
     internal const string BoardOpenOnGithub = "Open on GitHub";
 
-    /// <summary>The popover's line when the PR has no https link.</summary>
-    internal const string BoardNoLink = "This PR has no https link, so there is nothing to open.";
+    /// <summary>The note of a linked PR that Sindri has no state for.</summary>
+    internal const string BoardPrStateUnknown = "PR state unknown";
 
     /// <summary>The line when the system refused the link.</summary>
     internal const string BoardLinkRefused = "Couldn't open the link.";
@@ -101,6 +104,13 @@ internal static partial class Labels
 
     /// <summary>The Open in Rex action.</summary>
     internal static string BoardOpenInRex => Action("FocusRexSession");
+
+    /// <summary>The line of a card while its Start is in flight.</summary>
+    internal const string BoardStartingAgent = "Starting agent…";
+    internal const string BoardTerminalNotConnected = "Not connected yet. Type when the agent's prompt shows.";
+
+    /// <summary>The word of a card while its Start is in flight.</summary>
+    internal const string BoardStarting = "Starting";
 
     /// <summary>The radar pill: "PRs left behind (3)".</summary>
     /// <param name="count">How many PRs are left behind.</param>
@@ -179,16 +189,23 @@ internal static partial class Labels
         _ => review,
     };
 
+    /// <summary>A cancelled check in words: "Bash tests didn't run" (#6883).</summary>
+    /// <param name="notRun">The check, cleaned by the caller; null or empty when the server didn't name it.</param>
+    /// <returns>The words.</returns>
+    internal static string CheckNotRun(string? notRun) => notRun is { Length: > 0 } ? $"{notRun} didn't run" : "A check didn't run";
+
     /// <summary>A PR's CI state in words.</summary>
-    /// <param name="ci">none, pass, fail or running, as served; null when unknown.</param>
+    /// <param name="ci">none, pass, fail, running or cancelled, as served; null when unknown.</param>
+    /// <param name="notRun">The cancelled check, cleaned by the caller.</param>
     /// <returns>The words; a word this build doesn't know shows as itself.</returns>
-    internal static string BoardCi(string? ci) => ci switch
+    internal static string BoardCi(string? ci, string? notRun = null) => ci switch
     {
         null or "" => "CI unknown",
         "none" => "No CI",
         "pass" => "CI passing",
         "fail" => "CI failing",
         "running" => "CI running",
+        "cancelled" => CheckNotRun(notRun),
         _ => ci,
     };
 
@@ -204,4 +221,32 @@ internal static partial class Labels
         "CURSOR" => "Cursor",
         _ => provider.Trim(),
     };
+
+    /// <summary>The chip of a run that succeeded and says the work was not done.</summary>
+    internal static string BoardRunEnded(string kind, string workflow)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return $"■ Stopped {workflow}";
+        }
+
+        return string.Equals(kind, "nothing", StringComparison.Ordinal) ? $"○ Nothing to do · {workflow}" : $"○ Ended {workflow}";
+    }
+
+    /// <summary>The run page's and the list's chip for a run that succeeded and says the work was not done.</summary>
+    internal static (string Glyph, string Word) WfRunEnded(string kind)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return ("■", "Stopped");
+        }
+
+        return ("○", string.Equals(kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended");
+    }
+
+    /// <summary>The runs table's Result cell of a run that did not do the work: the word, in front of any outputs.</summary>
+    /// <param name="word">"Stopped", "Nothing to do" or "Ended".</param>
+    /// <param name="result">The run's one-line outputs, or null.</param>
+    /// <returns>The cell's text.</returns>
+    internal static string WfRunEndedResult(string word, string? result) => string.IsNullOrEmpty(result) ? word : word + " \u00b7 " + result;
 }

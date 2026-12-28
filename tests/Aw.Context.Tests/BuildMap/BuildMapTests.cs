@@ -128,7 +128,7 @@ public sealed class BuildMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_labeling_pass_over_its_cap_is_SND_CONTEXT_042_and_no_draft_appears()
+    public async Task A_labeling_pass_whose_first_pack_is_over_the_cap_is_SND_CONTEXT_042_and_no_draft_appears()
     {
         _world.Clusters.Set = new ClusterSet([Cluster("src/commands/ids.ts", "src/commands/registry.ts")], Available: true);
         _world.Labeler.Failure = ContextErrors.LabelingUnavailable.With("over the cap (fix: raise 'context.labeling.maxTokens')");
@@ -162,6 +162,18 @@ public sealed class BuildMapTests : IDisposable
         Assert.Equal(["labels"], report.Degraded);
         var shown = Assert.Single(_world.Labeler.Shown);
         Assert.Equal("Labeled " + shown.Id.Value, Assert.Single((await _world.Store.Read(report.Draft.Number, MapWorld.None)).Value.Nodes, n => n.Key.Kind == NodeKind.Feature && n.Provenance == Provenance.Deterministic).Label);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_capped_pass_whose_pick_also_stopped_says_both_degraded_labels_and_jev_unavailable()
+    {
+        _world.Clusters.Set = new ClusterSet([Cluster("src/commands/ids.ts", "src/commands/registry.ts")], Available: true);
+        _world.Labeler.Incomplete = true;
+        _world.Labeler.PickUnavailable = "token-cap";
+
+        var report = (await _world.Map.BuildMap(progress: null, Labeling(), MapWorld.None)).Value;
+
+        Assert.Equal(["labels", "labels: jev unavailable (token-cap)"], report.Degraded);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -5,7 +5,7 @@ using Aw.Transcripts.Infrastructure.Reading;
 
 namespace Aw.Transcripts.Tests.Fixtures;
 
-/// <summary>A throwaway directory holding a Claude, a Codex and a Cursor root, and the file corpus over them.</summary>
+/// <summary>A throwaway directory holding a Claude, a Codex, a Cursor and an Antigravity root, and the file corpus over them.</summary>
 internal sealed class TempRoots : IDisposable
 {
     public TempRoots()
@@ -14,6 +14,7 @@ internal sealed class TempRoots : IDisposable
         Claude = Path.Combine(Root, "claude", "projects");
         Codex = Path.Combine(Root, "codex", "sessions");
         Cursor = Path.Combine(Root, "cursor", "projects");
+        Antigravity = Path.Combine(Root, "antigravity", "conversations");
     }
 
     public string Root { get; }
@@ -24,11 +25,14 @@ internal sealed class TempRoots : IDisposable
 
     public string Cursor { get; }
 
+    public string Antigravity { get; }
+
     public IReadOnlyList<TranscriptRoot> Roots =>
     [
         new(TranscriptProvider.ClaudeCode, Claude),
         new(TranscriptProvider.Codex, Codex),
         new(TranscriptProvider.Cursor, Cursor),
+        new(TranscriptProvider.Antigravity, Antigravity),
     ];
 
     public FileTranscriptCorpus Corpus(IReadOnlyList<WorktreeRoot>? worktreeRoots = null) =>

@@ -4,8 +4,8 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.ViewModels.Settings;
 
 /// <summary>
-/// Settings' read-only model-choice line (model-pick spec 8): on, off, or "the profile has a change waiting for your approval", from what Sindri serves in the status (the app derives none of it),
-/// the sentence under it, and a Copy of the three lines that change it (the profile file's path, 'sindri profile validate', 'sindri profile approve'). There is no edit verb.
+/// Settings' read-only model-choice line (model-pick spec 8): on or off, from what Sindri serves in the status (the app derives none of it),
+/// the sentence under it, and a Copy of the three lines that change it (the profile file's path, 'sindri profile validate'). There is no edit verb.
 /// </summary>
 internal sealed class ModelChoiceViewModel : ObservableObject
 {

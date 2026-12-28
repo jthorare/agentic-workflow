@@ -32,16 +32,10 @@ internal sealed class SqliteLedger(LedgerDatabase database, ILedgerSignal signal
 
     private async ValueTask<Result<LedgerAppend>> Record(LedgerEntry entry, LeaseGrant grant, ReplyMutation? mutation, CancellationToken cancellationToken)
     {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        var begun = await database.BeginWrite(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
-            return LedgerDatabase.Translate(begun.Error);
+            return begun.Error;
         }
 
         await using (begun.Value.ConfigureAwait(false))

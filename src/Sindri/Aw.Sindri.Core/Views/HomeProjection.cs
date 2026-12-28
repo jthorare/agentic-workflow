@@ -123,6 +123,7 @@ internal sealed class HomeProjection(EventFactory events) : IProjection
         Facts = p.Facts ?? row.Facts,
         WaitsOn = p.WaitsOn ?? row.WaitsOn,
         Rank = p.Rank ?? row.Rank,
+        Since = p.Since ?? row.Since,
     };
 
     // ... and its links, actions and source; the repo is only ever filled in, since it decides which sessions read the row

@@ -21,6 +21,7 @@ internal static class LinearServiceCollectionExtensions
             .AddScoped<LinearScopes>()
             .AddScoped<ILinearWriteGate, ContextLinearWriteGate>()
             .AddScoped<ILinearIssueFacts, ContextLinearIssueFacts>()
+            .AddScoped<IBoardSubtaskReader, ContextBoardSubtaskReader>()
             .AddScoped<IIssueTitleLookup, LinearIssueTitleLookup>()
             .AddScoped<ILinearItemLinks, ViewLinearItemLinks>();
     }

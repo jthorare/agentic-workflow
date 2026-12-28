@@ -10,11 +10,11 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>The Reload button's words.</summary>
     public string ReloadText => Labels.ReviewReload;
 
-    /// <summary>"← Reviews".</summary>
-    public string BackText => Labels.ReviewBackButton;
+    /// <summary>"← Reviews", or "← Card".</summary>
+    public string BackText => IsFromCard ? Labels.ReviewBackToCard : Labels.ReviewBackButton;
 
-    /// <summary>"Back to Reviews".</summary>
-    public string BackName => Labels.ReviewBackName;
+    /// <summary>"Back to Reviews", or "Back to the card".</summary>
+    public string BackName => IsFromCard ? Labels.ReviewBackToCardName : Labels.ReviewBackName;
 
     /// <summary>"Try again".</summary>
     public string TryAgainText => Labels.ReviewTryAgain;
@@ -29,6 +29,18 @@ internal sealed partial class ReviewPageViewModel
     public string OpenOnGitHubArrowText => Labels.ReviewOpenOnGitHubArrow;
 #pragma warning restore CA1822, MA0041
 
+    /// <summary>True when a board card opened the page: Back leads there.</summary>
+    internal bool IsFromCard
+    {
+        get;
+        set
+        {
+            field = value;
+            OnChanged(nameof(BackText));
+            OnChanged(nameof(BackName));
+        }
+    }
+
     /// <summary>Saves the login in the prompt's field; when it is in effect the page is read again.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>When the answer is shown.</returns>
@@ -37,7 +49,7 @@ internal sealed partial class ReviewPageViewModel
         if (_url is { } url && await Login.Save(url, cancellationToken).ConfigureAwait(true))
         {
             ShowLoading();
-            await Read(cancellationToken).ConfigureAwait(true);
+            await Read(cached: false, cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -51,5 +63,7 @@ internal sealed partial class ReviewPageViewModel
         (OfflineText, MovingText) = (null, null);
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
         FixTarget = null;
+        _behind = false;
+        Hold(held: true);
     }
 }

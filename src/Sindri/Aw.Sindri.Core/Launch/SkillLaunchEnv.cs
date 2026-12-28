@@ -34,9 +34,34 @@ public static class SkillLaunchEnv
             ["AW_RESULT"] = "1",
             ["AW_RESULT_SKILL"] = skill,
             ["AW_RESULT_FILE"] = ResultFileOf(runDirectory, launch),
-            ["AW_DIR"] = $"{stateDirectory.TrimEnd('/')}/{repoSlug}/",
+            ["AW_DIR"] = StateFolderOf(stateDirectory, repoSlug) + "/",
         };
     }
+
+    /// <summary>Where a skill's result may name files: the worktree, the run directory and the state folders the sandbox binds read-write for the skill (<c lang="text">StateFoldersOf</c>).</summary>
+    /// <param name="workFolder">The launch's worktree, or the checkout when it has none.</param>
+    /// <param name="runDirectory">The launch's run directory.</param>
+    /// <param name="stateDirectory">The toolkit state directory (AW_STATE_DIR).</param>
+    /// <param name="repoSlug">The repo's slug.</param>
+    /// <returns>The folders.</returns>
+    public static IReadOnlyList<string> ResultFoldersOf(string workFolder, string runDirectory, string stateDirectory, string repoSlug)
+    {
+        ArgumentNullException.ThrowIfNull(workFolder);
+        ArgumentNullException.ThrowIfNull(runDirectory);
+        ArgumentNullException.ThrowIfNull(stateDirectory);
+        ArgumentNullException.ThrowIfNull(repoSlug);
+        var state = stateDirectory.TrimEnd('/');
+        return [workFolder, runDirectory, .. StateFoldersOf(StateFolderOf(state, repoSlug), state).Select(static f => f.Path)];
+    }
+
+    // why: one list for what the sandbox binds read-write for a skill (PlanMounts) and what its result may name (issue 4967): AW_DIR, and bugfix-state's own folder for the same repo beside it (S-0 item 7)
+    internal static (string Path, string Reason)[] StateFoldersOf(string skillDirectory, string stateDirectory) =>
+    [
+        (skillDirectory, "the skill's results and plans for this repo ($AW_DIR)"),
+        ($"{stateDirectory}/bugfix/{skillDirectory[(skillDirectory.LastIndexOf('/') + 1)..]}", "bugfix-state's own folder for this repo"),
+    ];
+
+    private static string StateFolderOf(string stateDirectory, string repoSlug) => $"{stateDirectory.TrimEnd('/')}/{repoSlug}";
 
     /// <summary>The three variables that need no repo slug (a launch with no sandbox plan carries these; AW_DIR then stays the skill's own default).</summary>
     /// <param name="skill">The skill's folder name.</param>

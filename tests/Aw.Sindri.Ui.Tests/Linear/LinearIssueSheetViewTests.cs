@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
@@ -209,6 +210,28 @@ public sealed class LinearIssueSheetViewTests : FrameHost
             Assert.Empty(box.GetVisualDescendants().OfType<AccessText>());
             Assert.Equal(["needs_review"], Drawn(box), StringComparer.Ordinal);
             return Task.CompletedTask;
+        });
+    });
+
+    [Fact]
+    public Task A_refused_read_shows_its_reason_and_Retry_reads_the_issue_again() => OnUi(() =>
+    {
+        F.Edit.Server.LinearIssueAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-VIEW-001", "views stalled at event 100");
+        return Shown(async (window, sheet) =>
+        {
+            var problem = Named<Border>(window, "IssueProblemText");
+            var retry = Named<Button>(window, "IssueReadRetry");
+            var openInLinear = Named<Button>(window, "IssueOpenInLinear");
+
+            Assert.Equal("Views stalled at event 100 · SND-VIEW-001", AutomationProperties.GetName(problem));
+            Assert.True(retry.IsEffectivelyVisible);
+            Assert.False(openInLinear.IsEffectivelyVisible);
+
+            F.Serve();
+            retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await Until(window, () => sheet.IsShown && Named<Control>(window, "IssueBody").IsEffectivelyVisible, "Retry never drew the issue");
+            Assert.False(Named<Control>(window, "IssueProblem").IsEffectivelyVisible);
         });
     });
 }

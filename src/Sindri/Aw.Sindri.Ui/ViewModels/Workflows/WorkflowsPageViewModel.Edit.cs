@@ -49,7 +49,8 @@ internal sealed partial class WorkflowsPageViewModel
     public string CloseEditorText => Labels.WfEditClose;
 
     /// <summary>The line shown when the form has no fields.</summary>
-    public string NoFieldsText => IsNewStep ? Labels.WfEditorNewStepNoFields : Labels.WfEditorNoFields;
+    public string NoFieldsText => Editor.ReplacesTrigger ? Labels.WfEditorReplaceStepNoFields
+        : IsNewStep ? Labels.WfEditorNewStepNoFields : Labels.WfEditorNoFields;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>The sheet's heading: the selected step and its kind, or the workflow's name when none is selected.</summary>

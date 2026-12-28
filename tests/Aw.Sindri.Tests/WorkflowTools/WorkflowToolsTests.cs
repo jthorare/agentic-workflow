@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -37,6 +36,14 @@ public sealed class WorkflowToolsTests
         pairs.ToDictionary(static p => p.Name, static p => JsonSerializer.SerializeToElement(p.Value), StringComparer.Ordinal);
 
     private static JsonNode Structured(CallToolResult result) => JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
+
+    [Fact]
+    public void The_create_tool_names_every_template()
+    {
+        var create = Assert.Single(Host.Mcp.WorkflowTools.All, t => string.Equals(t.Name, "workflow_create", StringComparison.Ordinal));
+
+        Assert.All(Core.Graph.Templates.GraphTemplates.All, t => Assert.Contains(t.Name, create.Description, StringComparison.Ordinal));
+    }
 
     [Fact]
     public void tools_list_includes_every_workflow_tool_with_an_object_schema()
@@ -79,6 +86,25 @@ public sealed class WorkflowToolsTests
         Assert.Equal("block-schedule", Structured(ranked)["hits"]![0]!["slug"]!.GetValue<string>());
         Assert.True(unknown.IsError);
         Assert.Equal("SND-GRAPH-008", Structured(unknown)["code"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task workflow_run_tells_the_caller_to_wait_with_workflow_wait()
+    {
+        var run = WorkflowRunId.Of(WorkflowSlug.From("drift-check"), 3, 12);
+        var callers = new AsyncLocalCallerContextAccessor(new SequentialIdGenerator());
+        await using var services = Services(s => s.AddSingleton<ICallerContextAccessor>(callers).AddSingleton<IService<RunWorkflowRequest, RunWorkflowResponse>>(new Started(run)));
+
+        var result = await Host.Mcp.WorkflowTools.Call(Host.Mcp.WorkflowTools.Run, services, Arguments(("slug", "drift-check")), Token);
+
+        Assert.Contains("workflow_wait", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text, StringComparison.Ordinal);
+        Assert.Contains("workflow_wait", Host.Mcp.WorkflowTools.All.Single(static t => t.Name == "workflow_run").Description, StringComparison.Ordinal);
+    }
+
+    private sealed class Started(WorkflowRunId run) : IService<RunWorkflowRequest, RunWorkflowResponse>
+    {
+        public ValueTask<Result<RunWorkflowResponse>> Handle(RunWorkflowRequest request, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<RunWorkflowResponse>>(new RunWorkflowResponse(run, "started", Reason: null));
     }
 
     [Fact]
@@ -146,7 +172,7 @@ public sealed class WorkflowToolsTests
 
     private static ServiceProvider Services(Action<IServiceCollection> add)
     {
-        var collection = new ServiceCollection().AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default));
+        var collection = new ServiceCollection().AddSingleton(SindriJson.CreateOptions());
         add(collection);
         return collection.BuildServiceProvider();
     }
@@ -186,6 +212,10 @@ public sealed class WorkflowToolsTests
 
     private sealed class Launches(WorkflowRunId run) : IGraphLaunchRuns
     {
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+
+        public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
+
         public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkflowRunId?>>(run);
     }
 }

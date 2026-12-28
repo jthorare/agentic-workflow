@@ -14,7 +14,8 @@ namespace Aw.Sindri.Ui.Views.Icons;
 /// A state glyph (UI spec §11.3) or one of the shell's marks, drawn as a vector icon from Theme/Icons.axaml (R1): the
 /// geometry sits on a 16 × 16 grid and is scaled to the control's size (Size.Icon, the Body line, scaled with the text)
 /// and stroked at 1.5 px with round caps; the brand mark is filled. It never draws a font glyph, so it renders the same
-/// on every OS. A state icon is decorative: the word beside it carries the state, so it is hidden from assistive tech.
+/// on every OS. With no mark and no glyph it is not visible, so it takes no room and its panel no spacing for it; a caller's own IsVisible still holds.
+/// A state icon is decorative: the word beside it carries the state, so it is hidden from assistive tech.
 /// The :ok, :down, :warn and :stale pseudo-classes follow <see cref="Glyph"/> for the icon's colour styles. With
 /// <see cref="Spins"/> set (the in-flight spinner, §4.1) it turns once per Motion.Spin, and stands still when reduced
 /// motion has set that duration to 0 (§11.4); the turn carries no information of its own.
@@ -53,6 +54,7 @@ internal sealed class StateIcon : Control
     {
         AffectsRender<StateIcon>(ForegroundProperty, GeometryProperty, AngleProperty);
         AutomationProperties.AccessibilityViewProperty.OverrideDefaultValue<StateIcon>(AccessibilityView.Raw);
+        IsVisibleProperty.OverrideMetadata<StateIcon>(new StyledPropertyMetadata<bool>(coerce: static (icon, visible) => visible && ((StateIcon)icon).Key is not null));
     }
 
     /// <summary>
@@ -63,6 +65,7 @@ internal sealed class StateIcon : Control
     public StateIcon()
     {
         ResourcesChanged += (_, _) => Turn();
+        CoerceValue(IsVisibleProperty);   // a new icon has no glyph yet
     }
 
     /// <summary>Gets or sets the state glyph.</summary>
@@ -151,6 +154,7 @@ internal sealed class StateIcon : Control
             PseudoClasses.Set(":stale", Glyph == StateGlyph.Stale);
             PseudoClasses.Set(":warn", Glyph == StateGlyph.Warning);
             Resolve();
+            CoerceValue(IsVisibleProperty);
         }
         else if (change.Property == SpinsProperty)
         {

@@ -18,17 +18,17 @@ internal sealed partial class NodeRunViewModel
     public string QuestionHeading => Labels.WfQuestionHeading(HasTitle ? $"{Node}, {TitleText}" : Node);
 
     /// <summary>The question.</summary>
-    public string QuestionText => BoardText.Clean(Question?.Question ?? string.Empty);
+    public string QuestionText => BoardText.CleanLines(Question?.Question ?? string.Empty);
 
     /// <summary>What was seen that led to it.</summary>
-    public string ObservedText => BoardText.Clean(Question?.Observed ?? string.Empty);
+    public string ObservedText => BoardText.CleanLines(Question?.Observed ?? string.Empty);
 
     /// <summary>True when there is something seen to show.</summary>
     public bool HasObserved => ObservedText.Length > 0;
 
     /// <summary>One per answer the question takes; empty when it takes any text.</summary>
     public IReadOnlyList<CardReplyChoice> Choices => Question is { Choices: { } choices } question
-        ? [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, question.Recommended, StringComparison.Ordinal), !IsAnswering))]
+        ? CardReplyChoice.Of(choices, question.Recommended, !IsAnswering)
         : [];
 
     /// <summary>True when the answer may be typed: the question names no choices, or takes a typed answer beside them.</summary>

@@ -29,8 +29,9 @@ public sealed class WorktreeListOutputTests
     [Fact]
     public void The_line_names_only_what_is_known()
     {
-        Assert.Equal("(untracked)  demo  feat/a  /w/a", WorktreeVerbs.One(_plain));
-        Assert.Equal("(untracked)  demo  feat/a  /w/a  4GiB  PR open  session claude-code/s-1",
+        Assert.Equal("(untracked)  demo  feat/a  /w/a  owner unknown", WorktreeVerbs.One(_plain));
+        Assert.Equal("(untracked)  demo  feat/a  /w/a  4GiB  PR open  session claude-code/s-1  owner unknown",
             WorktreeVerbs.One(_plain with { DiskBytes = 4_294_967_296L, PrState = "open", Session = "claude-code/s-1" }));
+        Assert.Equal("(untracked)  demo  feat/a  /w/a  workflow:fix@1:2/build", WorktreeVerbs.One(_plain with { Owner = "workflow:fix@1:2/build" }));
     }
 }

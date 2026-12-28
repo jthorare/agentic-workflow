@@ -21,8 +21,20 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
 {
     private const string TokenKey = "context.sources.linear.token";
     private const int PageSize = 250;
+    private const int ProjectsPage = 100;   // why: a project with its teams is about 68 points
+    private const int TeamsPage = 8;   // why: Linear refuses a query over 10,000 points and counts the page asked for, not the rows; a team with its four lists is about 891
     private readonly LinearReadKey _key = new(settings.Token, parts.Environment, parts.Credential);
     private readonly LinearCalls _calls = new(settings, parts.Logger, $"Create a read-only personal API key, store it behind {TokenKey} and save the profile again (spec §8.8).");
+
+    /// <summary>The most one page of a list operation asks for.</summary>
+    /// <param name="operation">The list operation's name.</param>
+    /// <returns>Its page size.</returns>
+    internal static int PageOf(string operation) => operation switch
+    {
+        "Lookups" => TeamsPage,
+        "Projects" => ProjectsPage,
+        _ => PageSize,
+    };
 
     /// <summary>The checked settings.</summary>
     public LinearSettings Settings { get; } = settings;
@@ -94,7 +106,7 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
         string? after = null;
         while (true)
         {
-            var variables = LinearFilters.Variables((JsonObject?)list.Filter?.DeepClone(), Math.Clamp(list.Want - nodes.Count, 1, PageSize), after);
+            var variables = LinearFilters.Variables((JsonObject?)list.Filter?.DeepClone(), Math.Clamp(list.Want - nodes.Count, 1, PageOf(list.Operation)), after);
             var data = await Query<TData>(list.Operation, variables, left(), cancellationToken).ConfigureAwait(false);
             if (data.IsError)
             {

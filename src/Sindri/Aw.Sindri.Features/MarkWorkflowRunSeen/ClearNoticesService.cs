@@ -15,7 +15,7 @@ internal sealed class ClearNoticesService(ICallerContextAccessor callers, Workfl
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session or CallerClass.Service } caller)
         {
-            return SindriErrors.AuthRefused.With("Clearing notes is the owner's to do");
+            return SindriErrors.AuthRefused.With("Clearing notes is for a person or an agent session");
         }
 
         if (request.Notices is null)

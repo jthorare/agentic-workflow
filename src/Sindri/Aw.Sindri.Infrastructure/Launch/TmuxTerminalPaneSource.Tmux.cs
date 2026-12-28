@@ -111,18 +111,13 @@ internal sealed partial class TmuxTerminalPaneSource
             return sent;
         }
 
-        private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
-        {
-            if (Volatile.Read(ref _gone))
-            {
-                return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
-            }
-
-            return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
-        }
-
         private static Result<Unit> Sent(TmuxOutput run)
         {
+            if (run.ExitCode == TimedOut)
+            {
+                return SindriErrors.AgentPaneUnknown.With("tmux took too long to answer");
+            }
+
             if (run.ExitCode != 0)
             {
                 return SindriErrors.AgentPaneGone.With("tmux refused the call");
@@ -131,29 +126,56 @@ internal sealed partial class TmuxTerminalPaneSource
             return Unit.Value;
         }
 
+        /// <summary>Whether the last tmux call did not start or ran out of its budget: its failure then says nothing about the pane.</summary>
+        internal bool Unanswered => Volatile.Read(ref _unanswered);
+
+        // why: the socket reads a cancel that is not its own as the source's call budget and closes with 4017, try again (#6261)
+        private void StopIfUnanswered()
+        {
+            if (Unanswered)
+            {
+                throw new OperationCanceledException("tmux did not answer");
+            }
+        }
+
         private async Task<TmuxOutput> Call(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
+            var run = await Run(args, stdin, cancellationToken).ConfigureAwait(false);
+            Volatile.Write(ref _unanswered, run.ExitCode is TimedOut or NotStarted);
+            return run;
+        }
+
+        private async Task<TmuxOutput> Run(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken) =>
+            await ViaClient(args, stdin, cancellationToken).ConfigureAwait(false) ?? await Spawn(args, stdin, cancellationToken).ConfigureAwait(false);
+
+        // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
+        private IReadOnlyList<IReadOnlyList<string>> Calls(IReadOnlyList<string> args) =>
+            string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
+
+        /// <summary>The call's answer without a new process, a refusal included, or null when it has to be spawned.</summary>
+        private async ValueTask<TmuxOutput?> ViaClient(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
+            var calls = Calls(args);
             var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
-            // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
-            IReadOnlyList<IReadOnlyList<string>> calls = string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
             if (calls.Any(call => TmuxAllowlist.Check(list, call).IsError))
             {
                 return new TmuxOutput(2, string.Empty);
             }
 
-            if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
-                && await Piped(calls, cancellationToken).ConfigureAwait(false) is { } piped)
-            {
-                return piped;
-            }
+            return stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
+                ? await Piped(calls, cancellationToken).ConfigureAwait(false)
+                : null;
+        }
 
-            // one tmux command: ';' as its own argument joins the two, so nothing comes between them
-            return await Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken).ConfigureAwait(false);
+        // one tmux command: ';' as its own argument joins the two, so nothing comes between them
+        private Task<TmuxOutput> Spawn(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
+            var calls = Calls(args);
+            return Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken);
         }
 
         private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
-
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
             var extra = options.TmuxTmpDir is { } tmp ? new Dictionary<string, string?>(StringComparer.Ordinal) { ["TMUX_TMPDIR"] = tmp } : null;
             var start = ChildEnvironment.Start(options.Executable, [.. socketArgs, .. args], extra);
@@ -170,7 +192,7 @@ internal sealed partial class TmuxTerminalPaneSource
             }
             catch (Win32Exception)
             {
-                return new TmuxOutput(127, string.Empty);
+                return new TmuxOutput(NotStarted, string.Empty);
             }
 
             using (process)

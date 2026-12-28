@@ -124,6 +124,24 @@ public sealed class AskOwnerBlockTests
         Assert.Equal(string.Empty, outcome.Outputs["answer"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("after the freeze", "after the freeze")]
+    [InlineData(null, "")]
+    public void The_note_beside_an_answer_is_an_output_and_empty_without_one(string? note, string read)
+    {
+        var outcome = AskOwnerBlock.Resolve(Config(), "yes", "owner", note);
+
+        Assert.Equal(read, outcome.Outputs["note"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_timeout_has_an_empty_note()
+    {
+        var outcome = AskOwnerBlock.Resolve(Config(), answer: null, answeredBy: "timeout");
+
+        Assert.Equal(string.Empty, outcome.Outputs["note"]!.GetValue<string>());
+    }
+
     [Fact]
     public void The_timeout_and_choices_are_read_from_the_config()
     {
@@ -201,7 +219,7 @@ public sealed class AskOwnerBlockTests
         Assert.Empty(block.Config.Check(example));
         Assert.Empty(block.CheckConfig(example));
         var outputs = block.OutputsFor(example);
-        Assert.Equal(["answer", "answeredBy"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["answer", "answeredBy", "note"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(["answered", "timeout"], outputs.BranchNames);
     }
 

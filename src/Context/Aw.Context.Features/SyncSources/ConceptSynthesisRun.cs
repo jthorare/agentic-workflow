@@ -16,7 +16,8 @@ namespace Aw.Context.Features.SyncSources;
 /// Groups every stored record by meaning, across GitHub, Linear, Slack and docs, and has a model name each changed group (#1597). Records come from the record store whole (not removed, not
 /// blocked); each one's vector is the mean of its chunk vectors. A group with the membership of a labeled concept is left alone (no model call); a group that continues a stored concept
 /// (it shares the most records with it) relabels it under its existing key; the rest are new concepts, keyed by a slug of the name. One model call per changed group, saved right after
-/// its call, within 'maxTokensPerSync': what the cap or a model outage leaves is queued and the next run picks it up. A stored concept all of whose records are gone is removed.
+/// its call, within 'maxTokensPerSync': what the cap or a model outage leaves is queued and the next run picks it up. A run that sees what the last
+/// finished one saw (<see cref="FinishedRun"/>) loads no vector and groups nothing. A stored concept all of whose records are gone is removed.
 /// </summary>
 /// <param name="records">The record store.</param>
 /// <param name="scan">The vector scan.</param>
@@ -30,8 +31,8 @@ internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan
     internal const int AnswerTokens = 200;
 
     private const int RecordPage = 1_000;
-    private const int VectorPage = 10_000;
     private static readonly TimeSpan _askBudget = TimeSpan.FromSeconds(60);
+    private readonly FinishedRuns _finished = new(records, clock);
 
     /// <summary>Runs once over the whole store.</summary>
     /// <param name="settings">The grouper's knobs and the prompt caps.</param>
@@ -52,24 +53,63 @@ internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan
         }
 
         var live = await Live(libraryModelRoots, cancellationToken).ConfigureAwait(false);
-        var read = live.IsError ? live.Error : await Embeddings(live.Value, cancellationToken).ConfigureAwait(false);
-        var grouped = read.IsError ? read.Error : ConceptGrouper.Group(read.Value.Vectors, settings.Grouping, scan);
+        if (live.IsError)
+        {
+            return ConceptSynthesisReport.Failed(live.Error.Code);
+        }
+
+        var seen = FinishedRun.Digest(live.Value.Values, settings.Grouping);
+        var same = await _finished.Same(seen, cancellationToken).ConfigureAwait(false);
+        if (same.IsError)
+        {
+            return ConceptSynthesisReport.Failed(same.Error.Code);
+        }
+
+        return same.Value is { } last
+            ? await Standing(last, live.Value, built.Value.Egress, cancellationToken).ConfigureAwait(false)
+            : await Group((settings, labeling), (live.Value, seen), built.Value.Egress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The report of a run that sees what the last finished one saw: its counts still hold, no vector is loaded and no cosine is measured.</summary>
+    private async ValueTask<ConceptSynthesisReport> Standing(FinishedRun last, Dictionary<string, StoredRecord> live, IEgressScrubber egress, CancellationToken cancellationToken)
+    {
+        var stored = await concepts.All(cancellationToken).ConfigureAwait(false);
+        return stored.IsError
+            ? ConceptSynthesisReport.Failed(stored.Error.Code)
+            : new ConceptSynthesisPass(live, stored.Value, last.Watermark) { Egress = egress, Unchanged = last.Groups, Covered = last.Covered }.Report(last.Groups, last.Embedded, []);
+    }
+
+    private async ValueTask<ConceptSynthesisReport> Group((ConceptSynthesisSettings Settings, LabelingSettings Labeling) knobs, (Dictionary<string, StoredRecord> Records, string Seen) live, IEgressScrubber egress, CancellationToken cancellationToken)
+    {
+        var read = await new LiveVectors(records).Read(live.Records, cancellationToken).ConfigureAwait(false);
+        var grouped = read.IsError ? read.Error : ConceptGrouper.Group(read.Value.Vectors, knobs.Settings.Grouping, scan);
         var stored = grouped.IsError ? grouped.Error : await concepts.All(cancellationToken).ConfigureAwait(false);
         if (stored.IsError)
         {
             return ConceptSynthesisReport.Failed(stored.Error.Code);
         }
 
-        var pass = new ConceptSynthesisPass(live.Value, stored.Value, read.Value.Watermark) { Egress = built.Value.Egress };
+        if (await _finished.Clear(cancellationToken).ConfigureAwait(false) is { } unclear)
+        {
+            return ConceptSynthesisReport.Failed(unclear.Code);
+        }
+
+        var pass = new ConceptSynthesisPass(live.Records, stored.Value, read.Value.Watermark) { Egress = egress };
         var plans = ConceptMatcher.Plan(grouped.Value.Groups, stored.Value);
         await Remove(plans, pass, cancellationToken).ConfigureAwait(false);
         foreach (var plan in plans)
         {
-            await Handle(plan, (settings, labeling), pass, cancellationToken).ConfigureAwait(false);
+            await Handle(plan, knobs, pass, cancellationToken).ConfigureAwait(false);
         }
 
         var saved = await concepts.SaveWatermark(read.Value.Watermark, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         pass.Code ??= saved.IsError ? saved.Error.Code : null;
+        if (pass is { Code: null, Queued: 0 })
+        {
+            var kept = await _finished.Save(new FinishedRun(live.Seen, read.Value.Watermark, plans.Count, pass.Covered, read.Value.Vectors.Count), cancellationToken).ConfigureAwait(false);
+            pass.Code = kept?.Code;
+        }
+
         return pass.Report(plans.Count, read.Value.Vectors.Count, grouped.Value.EdgeCosines);
     }
 
@@ -98,46 +138,6 @@ internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan
 
             after = page.Value[^1].Key;
         }
-    }
-
-    /// <summary>Every live record's mean chunk vector, and the highest embedding sequence seen; a record without a vector has none.</summary>
-    private async ValueTask<Result<(List<RecordVector> Vectors, long Watermark)>> Embeddings(Dictionary<string, StoredRecord> live, CancellationToken cancellationToken)
-    {
-        var rows = new List<VectorRow>();
-        long after = 0;
-        while (true)
-        {
-            var page = await records.Vectors(VectorSpace.Chunk, after, VectorPage, cancellationToken).ConfigureAwait(false);
-            if (page.IsError)
-            {
-                return page.Error;
-            }
-
-            if (page.Value.Count == 0)
-            {
-                break;
-            }
-
-            rows.AddRange(page.Value);
-            after = page.Value[^1].Seq;
-        }
-
-        var ofLive = rows.Where(r => ChunkKey.TryParse(r.Vector.Key, out var chunk) && live.ContainsKey(chunk.Record.Value)).ToList();
-        if (ofLive.Count == 0)
-        {
-            return (new List<RecordVector>(), after);
-        }
-
-        // why: after a model change the newest vectors set the space; a record that only has vectors of another model or size is pending until it is embedded again
-        var newest = ofLive.MaxBy(r => r.Seq)!.Vector;
-        var vectors = ofLive
-            .Where(r => r.Vector.Model == newest.Model && r.Vector.Vec.Length == newest.Vec.Length)
-            .GroupBy(r => ChunkKey.TryParse(r.Vector.Key, out var chunk) ? chunk.Record.Value : "", StringComparer.Ordinal)
-            .Select(g => RecordVectors.Mean(g.Key, live[g.Key].Version.Value, live[g.Key].Source.Value, g.Select(r => r.Vector.Vec.ToArray())))
-            .OfType<RecordVector>()
-            .OrderBy(v => v.Record, StringComparer.Ordinal)
-            .ToList();
-        return (vectors, after);
     }
 
     /// <summary>Removes the stored concepts no group continues and none of whose records is left.</summary>

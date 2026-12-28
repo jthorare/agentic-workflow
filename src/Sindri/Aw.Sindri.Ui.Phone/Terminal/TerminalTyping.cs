@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -17,7 +18,7 @@ internal sealed class TerminalTyping
     private readonly Action _typed;
     private readonly CancellationToken _whileOpen;
     private readonly TextBlock _question = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 8, 0) };
-    private readonly DockPanel _ask = new() { IsVisible = false, Margin = new(0, 0, 0, 4) };
+    private readonly BesideOrUnder _ask = new() { IsVisible = false, Spacing = 4, Margin = new(0, 0, 0, 4) };
     private (ITerminalLink Link, string Text)? _asked;   // kept only while the question is open
     private Task _sending = Task.CompletedTask;
 
@@ -146,13 +147,8 @@ internal sealed class TerminalTyping
             }
         };
         no.Click += (_, _) => Ask(question: null);
-        foreach (var button in new[] { no, yes })
-        {
-            DockPanel.SetDock(button, Dock.Right);
-            _ask.Children.Add(button);
-        }
-
         _ask.Children.Add(_question);
+        _ask.Children.Add(new WrapPanel { Children = { yes, no } });   // under the question when it would be squeezed beside them
     }
 
     private void Ask(string? question)

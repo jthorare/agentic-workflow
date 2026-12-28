@@ -44,12 +44,7 @@ internal sealed partial class ShellViewModel
         link = Canonical(link);
         if (link.Kind == DeepLinkKind.NeedsYou && !rowSheet)
         {
-            if (OpenTargetOf(link.Subject))
-            {
-                return;   // the tray and a needs-you link take a nested park to its child, as a click on its row does
-            }
-
-            OpenNeedsYouInbox(link.Subject);   // a decision row is the decision's own link, so it never gets here
+            OpenNeedsYou(link.Subject);
             return;
         }
 
@@ -63,10 +58,18 @@ internal sealed partial class ShellViewModel
             GoTo(page);
         }
 
-        OpenSheet(link);
-        if (link.Kind is DeepLinkKind.NeedsYou or DeepLinkKind.Decision)
+        if (OpenSheet(link) && link.Kind is DeepLinkKind.NeedsYou or DeepLinkKind.Decision)
         {
             SelectRowOf(link);
+        }
+    }
+
+    // The tray and a needs-you link take a nested park to its child, as a click on its row does; a decision row is the decision's own link, so it never gets here.
+    private void OpenNeedsYou(string? subject)
+    {
+        if (!OpenTargetOf(subject))
+        {
+            OpenNeedsYouInbox(subject);
         }
     }
 
@@ -76,8 +79,13 @@ internal sealed partial class ShellViewModel
         if (link.Kind == DeepLinkKind.ProjectAdd)
         {
             GoTo(PageId.Projects);
-            OpenSheet(link);
+            _ = OpenSheet(link);
             return true;
+        }
+
+        if (link.Kind == DeepLinkKind.Setup)
+        {
+            return OpenSetup();
         }
 
         if (PageOnly(link.Kind) is not { } only)
@@ -89,9 +97,9 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
-    // The links that name a page and nothing else: the checklist is Settings' first section (ShowPage scrolls to it).
+    // The links that name a page and nothing else.
     private static PageId? PageOnly(DeepLinkKind kind) =>
-        kind == DeepLinkKind.Setup ? PageId.Settings : kind == DeepLinkKind.Projects ? PageId.Projects : kind == DeepLinkKind.Reviews ? PageId.Reviews : null;
+        kind == DeepLinkKind.Projects ? PageId.Projects : kind == DeepLinkKind.Reviews ? PageId.Reviews : null;
 
     // The links that open a whole page of their own, with no sheet: the Context page for an item (its frozen scope is read as it opens).
     private bool OpenWholePage(DeepLink link)
@@ -112,6 +120,12 @@ internal sealed partial class ShellViewModel
         if (link.Kind == DeepLinkKind.WorkflowRun)
         {
             OpenWorkflowRun(link.Subject!);   // why: a link of this kind always has a subject
+            return true;
+        }
+
+        if (link.Kind == DeepLinkKind.Card && link.Subject?.Split('/') is [var board, var card])
+        {
+            OpenLinkedCard(board, card);
             return true;
         }
 
@@ -141,7 +155,7 @@ internal sealed partial class ShellViewModel
         DeepLinkKind.Review or DeepLinkKind.FixTaskSheet => PageId.Reviews,
         DeepLinkKind.Connection => PageId.Connections,   // a connection's sheet opens over its page
         DeepLinkKind.Job => PageId.Jobs,   // System's "View job" and the tray open the page with that job's sheet
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Issue or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun => null,
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Issue or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun or DeepLinkKind.Card => null,
         _ => null,
     };
 }

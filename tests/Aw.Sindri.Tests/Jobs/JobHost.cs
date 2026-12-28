@@ -18,6 +18,7 @@ using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Commands.Authorization;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -46,14 +47,19 @@ internal static class JobHost
     /// <param name="home">An existing home (a restart), or null.</param>
     /// <param name="idScope">The scope of the ids; a restart takes another.</param>
     /// <param name="pump">Whether the views follow the ledger by themselves (the goldens drive the projector step by step instead).</param>
-    /// <returns>The started host.</returns>
     /// <param name="more">More registrations (a test replaces a port with its fake), made after the host's own.</param>
-    public static async Task<GoldenHost> Start(CancellationToken ct, string? home = null, uint idScope = 0, bool pump = true, Action<IServiceCollection>? more = null)
+    /// <param name="whileViewsBuild">Return at once, for a test that looks at the host while the views are still being built. Otherwise a pumped host comes back with its views built.</param>
+    /// <returns>The started host.</returns>
+    public static async Task<GoldenHost> Start(CancellationToken ct, string? home = null, uint idScope = 0, bool pump = true, Action<IServiceCollection>? more = null, bool whileViewsBuild = false)
     {
         var host = await GoldenHost.Start(temporary: true, ct, ProfileYaml, extra: services => { Register(services); more?.Invoke(services); }, map: Map, home: home, idScope: idScope);
         if (pump)
         {
             host.Own(new ViewsPump(host));
+            if (!whileViewsBuild)
+            {
+                await BuiltViews.Wait(host.App.Services, ct);
+            }
         }
 
         return host;
@@ -156,7 +162,7 @@ internal static class JobHost
 
     private static void Register(IServiceCollection services)
     {
-        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJsonContext.Default, EchoJsonContext.Default));
+        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJson.Resolver, EchoJsonContext.Default));
         var echo = Rows.Of(ActionClass.Job, "EchoJob", typeof(EchoJobRequest));
         _ = services
             .AddSingleton<BlockedService>()

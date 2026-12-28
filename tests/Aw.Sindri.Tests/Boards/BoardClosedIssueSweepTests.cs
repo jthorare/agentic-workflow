@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -26,6 +27,8 @@ public sealed class BoardClosedIssueSweepTests
     private static readonly DateTimeOffset _now = KnownInstants.Epoch;
     private static readonly DateTimeOffset _enteredDone = _now.AddDays(-2);
     private static readonly BoardId _board = BoardId.From("brd_roadmap");
+
+    private static readonly BoardId _otherBoard = BoardId.From("brd_other");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -50,6 +53,16 @@ public sealed class BoardClosedIssueSweepTests
         Assert.Equal([("crd_gh_closed", "Done", false), ("crd_lin_closed", "Done", false)], rig.Moved);
         Assert.All(rig.Writer.Moves, static m => Assert.True(m.Automated));
         Assert.Equal(["FRN-8949", "GH-5430", "GH-5512"], rig.Index.Asked.Select(static r => r.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_closed_issue_of_one_repo_does_not_move_the_card_with_the_same_number_in_another()
+    {
+        var rig = new Rig(Card("crd_here", "To Do", "#5"), Card("crd_there", "To Do", "#5") with { Board = _otherBoard }) { Closed = ["jthorare/agentic-workflow #5"] };
+
+        _ = await rig.Run();
+
+        Assert.Equal([("crd_here", "Done", false)], rig.Moved);
     }
 
     [Theory]
@@ -272,6 +285,83 @@ public sealed class BoardClosedIssueSweepTests
         Assert.InRange(GitHubClosedIssueReader.AnswerLimit, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
     }
 
+    [Theory]   // issue 6181
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":{\"body\":\"Steps\",\"lastEditedAt\":null,\"author\":{\"__typename\":\"User\",\"login\":\"writer\"},\"editor\":null}}}}", IssueBodyStatus.Read, "Steps")]
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":{\"body\":\"\",\"lastEditedAt\":null,\"author\":{\"__typename\":\"User\",\"login\":\"writer\"},\"editor\":null}}}}", IssueBodyStatus.Read, "")]
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":null}},\"errors\":[{\"type\":\"NOT_FOUND\"}]}", IssueBodyStatus.Missing, "")]
+    [InlineData(HttpStatusCode.OK, "{\"errors\":[{\"type\":\"RATE_LIMITED\"}]}", IssueBodyStatus.Unreachable, "")]
+    [InlineData(HttpStatusCode.Forbidden, "{}", IssueBodyStatus.Unreachable, "")]
+    [InlineData(HttpStatusCode.BadGateway, "{}", IssueBodyStatus.Unreachable, "")]
+    [InlineData(HttpStatusCode.OK, "not json", IssueBodyStatus.Unreachable, "")]
+    public async Task GitHubClosedIssueReader_reads_an_issues_text_or_says_why_not(HttpStatusCode code, string json, IssueBodyStatus status, string text)
+    {
+        using var handler = new StubHttpHandler(req => req.RequestUri!.AbsolutePath == "/graphql" ? JsonResponse(code, json) : Permission(req));
+        using var http = new HttpClient(handler);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System);
+
+        var read = await reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+
+        Assert.Equal(new IssueBodyRead(status, text), read);
+    }
+
+    [Theory]   // issue 6181: the text reaches a workflow only from a writer of the repo or a login the profile names
+    [InlineData("User:writer", null, false, IssueBodyStatus.Read)]
+    [InlineData("User:stranger", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData(null, null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:unknown", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:Named", null, false, IssueBodyStatus.Read)]
+    [InlineData("Bot:helper", null, false, IssueBodyStatus.Read)]
+    [InlineData("Bot:writer", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:writer", "User:stranger", true, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:writer", "User:maintainer", true, IssueBodyStatus.Read)]
+    [InlineData("User:writer", null, true, IssueBodyStatus.UntrustedAuthor)]
+    public async Task GitHubClosedIssueReader_gives_the_text_only_when_its_author_and_last_editor_are_trusted(string? author, string? editor, bool edited, IssueBodyStatus status)
+    {
+        var issue = "{\"data\":{\"repository\":{\"issue\":{\"body\":\"Steps\",\"lastEditedAt\":" + (edited ? "\"2026-01-02T00:00:00Z\"" : "null")
+            + ",\"author\":" + Actor(author) + ",\"editor\":" + Actor(editor) + "}}}}";
+        using var handler = new StubHttpHandler(req => req.RequestUri!.AbsolutePath == "/graphql" ? JsonResponse(HttpStatusCode.OK, issue) : Permission(req));
+        using var http = new HttpClient(handler);
+        var profile = new SindriProfile(1, "t", Boards: new BoardSettings { TrustedIssueAuthors = [null!, " ", "named", "helper[bot]"] });
+        var profiles = new InMemoryProfiles { Live = new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "/p.yaml") };
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System, profiles);
+
+        var read = await reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+
+        Assert.Equal(new IssueBodyRead(status, status == IssueBodyStatus.Read ? "Steps" : string.Empty), read);
+    }
+
+    private static string Actor(string? actor) =>
+        actor is null ? "null" : "{\"__typename\":\"" + actor[..actor.IndexOf(':', StringComparison.Ordinal)] + "\",\"login\":\"" + actor[(actor.IndexOf(':', StringComparison.Ordinal) + 1)..] + "\"}";
+
+    // what GitHub answers about a login's access to acme/app; a login it doesn't know about is a 404
+    private static HttpResponseMessage Permission(HttpRequestMessage request) => request.RequestUri!.AbsolutePath switch
+    {
+        "/repos/acme/app/collaborators/writer/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"write\"}"),
+        "/repos/acme/app/collaborators/maintainer/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"admin\"}"),
+        "/repos/acme/app/collaborators/stranger/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"read\"}"),
+        _ => JsonResponse(HttpStatusCode.NotFound, "{}"),
+    };
+
+    [Fact]   // issue 6181
+    public async Task GitHubClosedIssueReader_tells_no_account_no_issue_and_no_answer_apart()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        using var handler = new SilentHttpHandler();
+        using var http = new HttpClient(handler);
+        var signedOut = new GitHubClosedIssueReader(new FakeConnectionStore([]), http, new FakeConnectionCredentials("ghp_test_token"), clock);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), clock);
+
+        var noAccount = await signedOut.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+        var noIssue = await reader.Body(new BoardIssueRef("GH-34", Repo: null), Token);
+        var silent = reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token).AsTask();
+        await handler.Asked.Task.WaitAsync(Token);
+        clock.Advance(GitHubClosedIssueReader.AnswerLimit);
+
+        Assert.Equal(
+            (IssueBodyStatus.NoAccount, IssueBodyStatus.NoIssue, IssueBodyStatus.Unreachable),
+            (noAccount.Status, noIssue.Status, (await silent.WaitAsync(Token)).Status));
+    }
+
     private static BoardCardRow Card(string id, string column, string? issueKey) =>
         new(BoardCardId.From(id), _board, column, $"Title {id}", issueKey, PrimaryPr: null, HandsOff: false, Version: 1, _enteredDone, BoardCardIds.Local(id));
 
@@ -337,7 +427,8 @@ public sealed class BoardClosedIssueSweepTests
         {
             var board = new BoardRow(_board, "Roadmap", Columns, "jthorare/agentic-workflow", DateTimeOffset.UnixEpoch);
             BoardCardHistoryRow[] history = [.. cards.Select(static c => new BoardCardHistoryRow(c.Id, _board, 1, c.UpdatedAt, "human:cli", BoardCardChange.Added, Column: c.Column)), .. History];
-            var views = new StubViewReader([board], cards, Runs, Links) { History = history, Replies = Replies };
+            var other = board with { Id = _otherBoard, Repo = "acme/other" };
+            var views = new StubViewReader([board, other], cards, Runs, Links) { History = history, Replies = Replies };
             var resting = new BoardRestingCards(views, Pulls, Store, Sessions, new FakeTimeProvider(_now));
             return (await new BoardClosedIssueSweep(views, Index, Writer, new CardsGate([.. cards.Select(Fresh)]), resting).Run(Token)).Value;
         }
@@ -396,7 +487,7 @@ public sealed class BoardClosedIssueSweepTests
         public ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken)
         {
             Asked.AddRange(issues);
-            IReadOnlySet<string> found = new HashSet<string>(issues.Select(static i => i.Key).Where(_closed.Contains), StringComparer.OrdinalIgnoreCase);
+            IReadOnlySet<string> found = new HashSet<string>(issues.Where(i => _closed.Contains(i.Key) || _closed.Contains(i.Repo + " " + i.Key)).Select(static i => i.Key), StringComparer.OrdinalIgnoreCase);
             return ValueTask.FromResult(Results.Success(found));
         }
     }

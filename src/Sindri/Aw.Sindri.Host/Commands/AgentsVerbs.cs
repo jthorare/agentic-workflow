@@ -1,7 +1,10 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.GetSession;
 using Aw.Sindri.Features.ListSessions;
+using Aw.Sindri.Features.ReviveSession;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -14,7 +17,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
 {
-    internal const string Usage = "agents [--provider <agent>] [--state <s>] [--repo <r>] [--json] | agents show <provider>/<id> [--json] | " + AgentStartVerbs.StartUsage + " | " + AgentStartVerbs.RemoveUsage;
+    internal const string Usage = "agents [--provider <agent>] [--state <s>] [--repo <r>] [--json] | agents show <provider>/<id> [--json] | " + AgentStartVerbs.StartUsage + " | " + AgentStartVerbs.RemoveUsage + " | agents revive <launch> [--json]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -26,6 +29,7 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
         {
             ["start", ..] => await starts.Start(rest[1..], json, ct).ConfigureAwait(false),
             ["worktree", "remove", ..] => await starts.RemoveWorktree(rest[2..], json, ct).ConfigureAwait(false),
+            ["revive", ..] => await Revive(rest[1..], json, ct).ConfigureAwait(false),
             ["show", ..] => await Show(rest[1..], json, ct).ConfigureAwait(false),
             _ => await List(rest, json, ct).ConfigureAwait(false),
         };
@@ -67,6 +71,24 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
         return json
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
             : await output.Text(AgentsText.Render(answer.Value.Value), 0).ConfigureAwait(false);
+    }
+
+    private async Task<int> Revive(string[] args, bool json, CancellationToken ct)
+    {
+        if (args is not [{ } text] || !LaunchId.TryParse(text, provider: null, out var launch))
+        {
+            return await output.Error(SindriErrors.InvalidInput.With("the one argument is the launch: agents revive <launch>")).ConfigureAwait(false);
+        }
+
+        var answer = await client.Post<ReviveSessionRequest, CommandAccepted>($"/sindri/launches/{launch.Value}/revive", body: null, ct).ConfigureAwait(false);
+        if (answer.IsError)
+        {
+            return await output.Error(answer.Error).ConfigureAwait(false);
+        }
+
+        return json
+            ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
+            : await output.Text($"{launch.Value} is live again\n", 0).ConfigureAwait(false);
     }
 
     private static Result<string> Query(string[] args)

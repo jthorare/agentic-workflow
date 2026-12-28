@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// The real <see cref="ILauncher"/> (API P10a, unit U7): catalog, host and viewer composed. It owns its stage bounds (host start
-/// 4 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
+/// 15 s, then the viewer window), refuses what SL8 and the config gate refuse, and is idempotent per launch id: a second Launch
 /// returns the first one's <see cref="StartedLaunch"/>.
 /// </summary>
 internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? stages = null) : ILauncher, ILaunchShutdown, IContinuationGuard
@@ -20,6 +20,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private readonly ConcurrentDictionary<LaunchId, StartedLaunch> _started = new();
     private readonly ConcurrentDictionary<LaunchId, (string Repo, string Worktree)> _trialTrees = new();   // a skill trial's own worktrees, removed with the launch
     private readonly LaunchGates _gates = new();
+    private readonly ConcurrentDictionary<LaunchId, int> _starting = new();   // launches inside Launch right now: a stop of every session waits for them
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> Stop(LaunchId launch, CancellationToken cancellationToken)
@@ -68,8 +69,8 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private async ValueTask<LaunchResult> Start(LaunchRequest request, CancellationToken cancellationToken)
     {
         var sandboxEnabled = await SandboxEnabled(request, cancellationToken).ConfigureAwait(false);
-        request = InWorktree(request, sandboxEnabled);
-        if (Refusal(request) is { } refused)
+        request = InWorktree(request);
+        if ((Refusal(request) ?? ResumeRefusal(request, sandboxEnabled)) is { } refused)
         {
             return Fail(refused);
         }
@@ -81,12 +82,23 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         }
 
         var entry = resolved.Value;
+        // why: not AtTheSession. A step's agent stays on tmux when a person brings it back: only that host is given the arguments and environment that carry its settings (t3 passes neither, none drops the environment)
         var host = parts.HostFor(request.Attended);
-        if (await Running(request, entry, host, cancellationToken).ConfigureAwait(false) is { } running)
+        if (((LaunchResult?)await Running(request, entry, host, cancellationToken).ConfigureAwait(false) ?? await Held(request, cancellationToken).ConfigureAwait(false)) is { } answered)
         {
-            return running;   // before Prepare can rewrite the hash the live wrap's heartbeats are checked against
+            return answered;   // a live session is answered before Prepare can rewrite the hash its heartbeats are checked against, and never waits for memory
         }
 
+        if (await EarlierStillThere(request, cancellationToken).ConfigureAwait(false) is { } busy)
+        {
+            return Fail(SindriErrors.GraphContinueRefused.With(busy));
+        }
+
+        return await PrepareAndDispatch(request, entry, host, sandboxEnabled, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<LaunchResult> PrepareAndDispatch(LaunchRequest request, AgentEntry entry, ISessionHost host, bool sandboxEnabled, CancellationToken cancellationToken)
+    {
         try
         {
             var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
@@ -106,9 +118,32 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         }
     }
 
-    // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
-    private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
-        request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+    // why: a session the owner opens never writes in the main checkout (sandbox spec 3.9), with the sandbox off too (#6343). Only a new open gets a worktree: a resume names the folder its
+    // conversation began in (#6425). A launcher with no sandbox registered is a test host.
+    private LaunchRequest InWorktree(LaunchRequest request) =>
+        request is { Attended: true, Worktree: null, Mode: LaunchMode.Open } && parts.Sandbox is not null
+            ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) }
+            : request;
+
+    // why: a resume never starts in another folder than its conversation's: the agent would not find it, and would start silently somewhere else
+    private static Error? ResumeRefusal(LaunchRequest request, bool sandboxEnabled)
+    {
+        if (request.Mode != LaunchMode.Resume || !(request.Attended || request.ByPerson))
+        {
+            return null;
+        }
+
+        if (request.Worktree is { } folder)
+        {
+            return Directory.Exists(folder) ? null : SindriErrors.LaunchNoSession.With($"the folder where this conversation began is gone: {folder} (fix: open the item again for a new session)");
+        }
+
+        return sandboxEnabled ? SindriErrors.LaunchNoSession.With("this conversation began in the main checkout, where a sandboxed session never works (fix: open the item again for a new session)") : null;
+    }
+
+    // why: only a workflow's start waits (L31): a person at the keyboard is never refused
+    private async ValueTask<FailedLaunch?> Held(LaunchRequest request, CancellationToken cancellationToken) =>
+        !request.Attended && !request.ByPerson && await parts.MemoryWait(request.Launch, cancellationToken).ConfigureAwait(false) is { } waits ? Fail(waits) : null;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)
@@ -133,7 +168,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             return null;   // the host didn't answer in time: the start that follows has its own bound
         }
 
-        return new StartedLaunch(session, ViewerOutcome.Skipped, host.AttachArgv(session), entry.Source, entry.ArgvHash ?? string.Empty) { RunDirectory = RunDirectoryOf(request) };
+        return new StartedLaunch(session, ViewerOutcome.Skipped, host.AttachArgv(session), entry.Source, entry.ArgvHash ?? string.Empty) { RunDirectory = RunDirectoryOf(request), Folder = FolderOf(request) };
     }
 
     private Error? Refusal(LaunchRequest request)
@@ -200,7 +235,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         ViewerOutcome viewer;
         try
         {
-            viewer = request.Attended
+            viewer = AtTheSession(request) && !(request.NoViewer && host.Kind == HostKind.Tmux)   // a card can show a tmux session only
                 ? await OpenViewer(new ViewerRequest(started.Value, host.AttachArgv(started.Value), $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = prepared.WorkDir }, cancellationToken).ConfigureAwait(false)
                 : await Background(cancellationToken).ConfigureAwait(false);
         }
@@ -211,18 +246,18 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             throw;
         }
 
-        return new StartedLaunch(started.Value, viewer, host.AttachArgv(started.Value), source.Source, source.Item2) { ChosenSession = prepared.Session, Sandbox = prepared.Sandbox, RunDirectory = RunDirectoryOf(request), PrHead = prepared.PrHead };
+        return new StartedLaunch(started.Value, viewer, host.AttachArgv(started.Value), source.Source, source.Item2) { ChosenSession = prepared.Session, Sandbox = prepared.Sandbox, RunDirectory = RunDirectoryOf(request), PrHead = prepared.PrHead, Folder = FolderOf(request) };
     }
 
     private async ValueTask<LaunchResult> RunOnViewer(LaunchRequest request, ISessionHost host, (string Name, string WorkDir, List<string> Argv) session, ((CatalogSource Source, string Hash) Entry, string? Chosen, SandboxSummary? Sandbox) started, CancellationToken cancellationToken)
     {
         var none = new HostRef(host.Kind, session.Name);
-        var outcome = request.Attended
+        var outcome = AtTheSession(request)
             ? await OpenViewer(new ViewerRequest(none, session.Argv, $"sindri {request.Item.Value}", parts.Options.ViewerWindow) { Cwd = session.WorkDir }, cancellationToken).ConfigureAwait(false)
             : await Background(cancellationToken).ConfigureAwait(false);
         if (outcome.Kind != ViewerOutcomeKind.Failed)
         {
-            return new StartedLaunch(none, outcome, session.Argv, started.Entry.Source, started.Entry.Hash) { ChosenSession = started.Chosen, Sandbox = started.Sandbox, RunDirectory = RunDirectoryOf(request) };
+            return new StartedLaunch(none, outcome, session.Argv, started.Entry.Source, started.Entry.Hash) { ChosenSession = started.Chosen, Sandbox = started.Sandbox, RunDirectory = RunDirectoryOf(request), Folder = FolderOf(request) };
         }
 
         _ = await host.Stop(none, CancellationToken.None).ConfigureAwait(false);   // a viewer that started a thread before failing
@@ -246,4 +281,10 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
 
     // The run directory the Step got (AW_SINDRI_RUN_DIR): the same pure rule Prepare used, so a relaunch that stays on a live session names it too.
     private string? RunDirectoryOf(LaunchRequest request) => request.Attended ? null : StepEnvironment.RunDirectoryOf(request, parts.Options.SindriHome);
+
+    // why: a person who opens or brings back a session gets a window, a step's agent too. Its host stays the step's: only that one is given the arguments and environment that carry its settings
+    private static bool AtTheSession(LaunchRequest request) => request.Attended || request.ByPerson;
+
+    // The folder a person's session works in: what Prepare uses as its working directory.
+    private static string? FolderOf(LaunchRequest request) => AtTheSession(request) ? request.Worktree ?? request.RepoPath : null;
 }

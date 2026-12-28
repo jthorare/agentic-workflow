@@ -79,7 +79,7 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
 
         var problem = YamlToJson.TryConvert(yaml, out var json);
         Assert.Null(problem);
-        var parsed = AwJson.Deserialize<SindriProfile>(json, AwJson.CreateOptions(Host.SindriJsonContext.Default));
+        var parsed = AwJson.Deserialize<SindriProfile>(json, Host.SindriJson.CreateOptions());
         Assert.True(parsed.IsSuccess, parsed.IsError ? parsed.Error.ToString() : null);
         Assert.Equal(["jthorare", "reviewer-bot"], parsed.Value.Boards?.Babysitter?.AllowedReviewers);
         Assert.Equal(12, parsed.Value.Boards?.PrSync?.StaleHours);
@@ -87,8 +87,8 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
         var bare = new SindriProfile(1, "thor");
         var withNullBoards = new SindriProfile(1, "thor", Boards: null);
         Assert.Equal(
-            ProfileHashing.Of(AwJson.Serialize(bare, AwJson.CreateOptions(Host.SindriJsonContext.Default))),
-            ProfileHashing.Of(AwJson.Serialize(withNullBoards, AwJson.CreateOptions(Host.SindriJsonContext.Default))));
+            ProfileHashing.Of(AwJson.Serialize(bare, Host.SindriJson.CreateOptions())),
+            ProfileHashing.Of(AwJson.Serialize(withNullBoards, Host.SindriJson.CreateOptions())));
     }
 
     [Fact, Trait("Lane", "unit")]

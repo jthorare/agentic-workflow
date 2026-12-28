@@ -12,7 +12,19 @@ internal static class FlowRules
     /// <summary>The deepest 'workflow.callDepth' may be set to.</summary>
     internal const int MaxCallDepth = 10;
 
-    internal static Error? Check(WorkflowSettings? workflow) => CallDepth(workflow?.CallDepth) ?? Hosts(workflow?.Http?.Hosts) ?? Editor(workflow?.Editor) ?? Budget(workflow?.Budget);
+    /// <summary>The longest 'workflow.waitingNoticeMinutes': a week.</summary>
+    internal const int MaxWaitingNoticeMinutes = 10080;
+
+    internal static Error? Check(WorkflowSettings? workflow) => Calls(workflow) ?? Runs(workflow);
+
+    private static Error? Calls(WorkflowSettings? workflow) => CallDepth(workflow?.CallDepth) ?? Hosts(workflow?.Http?.Hosts) ?? Editor(workflow?.Editor);
+
+    private static Error? Runs(WorkflowSettings? workflow) => Budget(workflow?.Budget) ?? WaitingNotice(workflow?.WaitingNoticeMinutes);
+
+    private static Error? WaitingNotice(int? minutes) =>
+        minutes is { } set && set is < 0 or > MaxWaitingNoticeMinutes
+            ? Invalid("workflow.waitingNoticeMinutes", string.Create(CultureInfo.InvariantCulture, $"must be a whole number of minutes from 0 (off) to {MaxWaitingNoticeMinutes}"))
+            : null;
 
     /// <summary>Whether <paramref name="host"/> is a lower-case DNS name with a dot, whose last label has a letter (so no IP address), and is not under 'localhost'.</summary>
     /// <param name="host">The name.</param>

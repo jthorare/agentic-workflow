@@ -92,8 +92,9 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
         _ = Assert.Single(_sindri.Asked, static a => a.StartsWith("POST /app/pair", StringComparison.Ordinal));
 
         _ = link.Suspend();
-        Assert.Equal(LinkPhase.CheckingLink, link.Resume().Phase);
+        _ = link.Resume();   // why: nothing holds a real check, so what was shown is read from the observer and not from the call
         await Until(() => link.State.Phase == LinkPhase.Connected);
+        Assert.Equal([LinkPhase.Connected, LinkPhase.CheckingLink, LinkPhase.Connected], _observer.Phases.TakeLast(3));
 
         // While another line holds the same key the phone would keep its access, so nothing changes and the phone says so.
         var mine = _key.Line("sindri-phone:" + link.Computer.Id);

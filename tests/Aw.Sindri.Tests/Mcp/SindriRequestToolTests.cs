@@ -19,7 +19,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Tests.Mcp;
 
-/// <summary>sindri_request (API spec §8, P8 unit D): the one command a session has over MCP. It files a request as 'session:mcp', which a human settles.</summary>
+/// <summary>sindri_request (API spec §8, P8 unit D): it files a request as 'session:mcp' over MCP.</summary>
 public sealed class SindriRequestToolTests(SharedMcpWorld shared) : IClassFixture<SharedMcpWorld>
 {
     // why: the caller's secrets and the request's own words must not be mistaken for each other in a log scan
@@ -38,7 +38,7 @@ public sealed class SindriRequestToolTests(SharedMcpWorld shared) : IClassFixtur
         var decision = result.StructuredContent!.Value.GetProperty("decisionId").GetString()!;
         var requestId = result.StructuredContent.Value.GetProperty("requestId").GetString()!;
         Assert.StartsWith($"filed {requestId} (", Text(result), StringComparison.Ordinal);
-        Assert.Contains($"(rescope) as {decision}; a human settles it", Text(result), StringComparison.Ordinal);
+        Assert.Contains($"(rescope) as {decision}; a person or an agent session settles it", Text(result), StringComparison.Ordinal);
         var needs = await world.Human("/sindri/needs-you", ct);
         var pending = JsonDocument.Parse(await world.Human("/sindri/decisions?pending=true", ct)).RootElement.GetProperty("decisions");
         Assert.Contains(decision, needs, StringComparison.Ordinal);

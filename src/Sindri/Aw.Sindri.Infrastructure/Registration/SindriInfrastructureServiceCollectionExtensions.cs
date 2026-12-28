@@ -40,6 +40,7 @@ using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Workflow.Blocks;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -80,6 +81,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflow.Code;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -141,16 +143,20 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
+            .AddSingleton<IBranchTips>(static _ => new GitBranchTips(new ProcessToolRunner()))   // 'open_draft_pr' (issue 6266) reads the branch it pushes
+            .AddSingleton<IRepoOrigins>(static sp => new GitRepoOrigins(new ProcessToolRunner(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
     private static IServiceCollection AddRecipeAdapters(this IServiceCollection services, Func<string, string?> environment) => services
             .AddSingleton(CreateSecretPointers(environment))
             .AddSingleton<ITrackedFiles, GitTrackedFiles>().AddSingleton<IWorktreeChanges, GitWorktreeChanges>()   // the latter is the collision radar's diff and status read (#5511 PR 4)
-            .AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
-            .AddSingleton<IWorktreeRegistry>(static sp => new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
+            .AddSingleton<Core.Attachments.IAgentScreen, Attachments.AgentScreen>()
+            .AddSingleton<Core.Attachments.IAttachmentStore>(static sp => new Attachments.FileAttachmentStore(sp.GetRequiredService<ISindriHome>().Path)).AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
+            .AddSingleton<IWorktreeRegistry>(static sp => new ForgettingWorktreeRegistry(new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")), sp.GetRequiredService<IWorktreeStates>()))   // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
             .AddSingleton<ILinearTriageStore>(static sp => new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))   // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))   // issue 5042: folder sizes measured in the background, in memory
+            .AddSingleton<IWorktreeStates, WorktreeStateCache>()   // issue 6005: tree states in memory, git behind the list
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
             .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment)).AddSingleton<Core.Graph.Resume.IWorktreeBranchReader, GitWorktreeBranchReader>()   // #5252: resume switch + live git HEAD reader
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()    // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
@@ -185,7 +191,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton<IIdGenerator, GuidV7Ids>().AddSingleton<IProcessProbe, PosixProcessProbe>()
             .AddSingleton<LedgerDatabase>().AddSingleton<IStoreCheckpoints>(static sp => new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath]))   // #2221: the tick that truncates both logs
-            .AddSingleton<SqliteLedger>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
+            .AddSingleton<SqliteLedger>().AddSingleton<Core.Boards.ICardWakes, Boards.SqliteCardWakes>().AddSingleton<Core.Boards.ICardWakeHistory, Boards.CardWakeHistory>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
             .AddSingleton<IMirroredSequences, SqliteMirroredSequences>()   // API P13: which ledger row mirrors a Temporal event
             .AddSingleton<ILease, SqliteLease>()
             .AddSingleton<ViewsDatabase>()
@@ -207,12 +213,14 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ICommandOrigins, LedgerCommandOrigins>()   // engine P4 unit (d): the bridge's causation route
             .AddRecipeAdapters(environment)
             .AddSingleton<IChallenges, ProcessChallenges>()
+            .AddSingleton<ISlotWaits>(static sp => new SlotWaitFiles(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "locks"), sp.GetRequiredService<IProcessProbe>()))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
-            .AddSingleton<IOsNotifier, OsascriptNotifier>()          // engine P6 unit (c): the only OS notifier (README X5, X50)
+            .AddSingleton<IOsNotifier>(static sp => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier(OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
+            .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
             .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default))
             .AddSingleton<Core.Health.ISelfHealDrafts>(static sp => new Health.FileSelfHealDrafts(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "self-heal", "drafts")));   // Boards PR 9: Tier-2 self-heal drafts
@@ -223,10 +231,11 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         => services
             .AddScoped<IDoctorChecks, TokenFileDoctorChecks>()
             .AddScoped<IDoctorChecks, CloudSyncHomeDoctorChecks>()   // #3951: `home:cloud-sync`
+            .AddScoped<IDoctorChecks, ServePriorityDoctorChecks>()   // #6171: `serve:priority`
             .AddScoped<IDoctorChecks, DeployDoctorChecks>()
             .AddScoped<IDoctorChecks>(_ => new UiEvidenceDoctorChecks(environment, Environment.ProcessPath, new ProcessToolRunner()))   // cutover §3.1: `setup:ui-evidence`
             .AddScoped<IDoctorChecks>(static sp => new ResourceDoctorChecks(sp.GetRequiredService<IResourceFiles>(), sp.GetRequiredService<ResourceProvisioner>()))   // agent-first PR 14: the `resources` row
-            .AddScoped<IDoctorChecks>(static _ => new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () => NotifierCommand.OnPath("terminal-notifier")));   // #1111: `setup:banners`
+            .AddScoped<IDoctorChecks>(static _ => new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () => NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send")));   // #1111: `setup:banners`
 
     /// <summary>The claude CLI and the providers' MCP config files, with their settings.</summary>
     private static IServiceCollection AddSindriMcp(this IServiceCollection services, Func<string, string?> environment)
@@ -247,7 +256,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     // 'profile set' (#1740): the in-place key writer and the reader that checks its result before it is written.
     private static IServiceCollection AddProfileEditing(this IServiceCollection services, Func<string, string?> environment)
         => services
-            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>()
+            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>().AddSingleton<IProfileListWriter, YamlProfileKeyWriter>()
             .AddSingleton<IProfileTextParser>(sp => new YamlProfileTextParser(sp.GetRequiredService<JsonSerializerOptions>(), () => HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)));
 
     // Connections (PR 10a): the store, the keychain secrets, the presets, the loopback sign-in and the token client.
@@ -267,7 +276,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ICommandCredentials>(static _ => new CommandCredentials(new ProcessToolRunner())).AddSingleton<IGitHubCliLogin>(static _ => new GhCliLogin(new ProcessToolRunner()))   // first-run decisions 13, 14: the gh login and its command: credential
             .AddSingleton<IConnectionCredentials>(static sp => new ConnectionCredentials(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<ICommandCredentials>()))   // #2508: the one token order (connection first, profile pointer second) for the github, slack and linear feeds
             .AddSingleton<IKnownRepos>(static sp => new Connections.GitHub.GitHubKnownRepos(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // first-run gap 7: the scan's 'known'
-            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<TimeProvider>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())   // #2499: GitHub account + board closed-issue lookup
+            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<IProfileSource>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueBodyReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())   // #2499: GitHub account + board closed-issue lookup
             .AddSingleton<IPollCursors, SqlitePollCursors>()   // PR 11: poll cursors in ledger.db
             .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(), approved: sp.GetService<IApprovedProfile>()))
             .AddSingleton<IEventPoller>(static sp => new LinearEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))

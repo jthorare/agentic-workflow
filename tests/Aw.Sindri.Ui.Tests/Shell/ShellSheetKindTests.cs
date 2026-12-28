@@ -86,7 +86,7 @@ public sealed class ShellSheetKindTests
 
         foreach (var kind in Enum.GetValues<DeepLinkKind>().Where(k => k is not (DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.PinSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.LibrarySheet or DeepLinkKind.Review or DeepLinkKind.FixTaskSheet or DeepLinkKind.Memory)))   // Memory is a page link, the Memory page's: ShellConnectionsTests; ProjectAdd and PinSheet have no subject: ProjectAddShellTests, ShellPinSheetTests; PageSheet is the Context page's: PageSheetShellFocusTests; AddSeveralPages is the same sheet slot, AddSeveralPagesTests
         {
-            shell.OpenSheet(new DeepLink(kind, kind == DeepLinkKind.HomeNeedsYou ? null : "X"));
+            _ = shell.OpenSheet(new DeepLink(kind, kind == DeepLinkKind.HomeNeedsYou ? null : "X"));
 
             Assert.Equal(kind is not (DeepLinkKind.Item or DeepLinkKind.NeedsYou or DeepLinkKind.Decision or DeepLinkKind.Session or DeepLinkKind.Job or DeepLinkKind.Project or DeepLinkKind.Issue or DeepLinkKind.Connection), shell.IsSheetPlaceholderShown);   // Issue is the Linear issue sheet's, Project is the Projects page's, Job is the Jobs lane's, Connection is the Connections page's, Session is U11a's, Item is U2's, NeedsYou and Decision are U3''s
             var noun = Labels.KindNoun(kind);
@@ -100,7 +100,7 @@ public sealed class ShellSheetKindTests
     {
         var shell = await Shell();
 
-        shell.OpenSheet(Link("item/ITM-01JC8"));
+        _ = shell.OpenSheet(Link("item/ITM-01JC8"));
 
         Assert.Equal((false, true, "ITM-01JC8"), (shell.IsSheetPlaceholderShown, shell.IsItemSheet, shell.SheetName));
     }
@@ -112,7 +112,7 @@ public sealed class ShellSheetKindTests
         var seen = new List<string>();
         shell.PropertyChanged += (_, e) => seen.Add(e.PropertyName ?? string.Empty);
 
-        shell.OpenSheet(Link("item/X"));
+        _ = shell.OpenSheet(Link("item/X"));
 
         Assert.Contains(seen, name => string.Equals(name, nameof(ShellViewModel.IsSheetPlaceholderShown), StringComparison.Ordinal));
         Assert.Contains(seen, name => string.Equals(name, nameof(ShellViewModel.SheetName), StringComparison.Ordinal));

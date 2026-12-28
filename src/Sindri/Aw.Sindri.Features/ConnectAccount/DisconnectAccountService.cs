@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.ConnectAccount;
 
 /// <summary>
 /// Undoes what the accounts step wrote for GitHub: ends a device sign-in in progress, removes the `github:gh` and `github:default` rows (and the device token from the secret store), and removes
-/// `review.credential` when it is the gh command. A GitHub connection the owner added by hand on the Connections page is left alone. Owner only (SND-AUTH-002). Answers `disconnected`.
+/// `review.credential` when it is the gh command. A GitHub connection the owner added by hand on the Connections page is left alone. A person or an agent session. Answers `disconnected`.
 /// </summary>
 /// <param name="callers">The caller.</param>
 /// <param name="device">The device sign-in in progress.</param>

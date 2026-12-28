@@ -45,6 +45,11 @@ internal sealed class CancelWorkflowRunService(IWorkflowRunStore runs, IGraphRun
             // why: the run was promoted between our read and the cancel, so it is running in Temporal now and is cancelled through its workflow
         }
 
+        if (request.QueuedOnly)
+        {
+            return new CancelWorkflowRunResponse(request.Run);
+        }
+
         var cancelled = await canceller.Cancel(request.Run, cancellationToken).ConfigureAwait(false);
         return cancelled.IsError ? cancelled.Error : new CancelWorkflowRunResponse(request.Run);
     }

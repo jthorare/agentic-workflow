@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardCardQuestion"
+             x:DataType="board:BoardCardViewModel"
+             IsVisible="{Binding HasAnswerChoices}">
+  <!-- The choices of the question the card's run asks, with a note that goes with the answer (issue 6351). -->
+  <StackPanel Spacing="{StaticResource Space.XSM}">
+    <TextBlock Classes="board-card-status waiting" Text="{Binding AnswerQuestionText}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption subtle" Text="{Binding AnswerObservedText}" IsVisible="{Binding HasAnswerObserved}" TextWrapping="Wrap" />
+    <ItemsControl ItemsSource="{Binding AnswerChoices}" IsEnabled="{Binding CanAnswer}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel ItemSpacing="{StaticResource Space.XSM}" LineSpacing="{StaticResource Space.XSM}" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="board:CardReplyChoice">
+          <Button Classes="plain" Margin="0" Content="{Binding Label}" Click="OnChoose" AutomationProperties.Name="{Binding Label}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBox Text="{Binding AnswerNote, Mode=TwoWay}" PlaceholderText="Note (optional)" MaxLength="16000" TextWrapping="Wrap"
+             IsEnabled="{Binding CanAnswer}" AutomationProperties.Name="Note with the answer" />
+    <TextBlock Classes="caption error" Text="{Binding AnswerErrorText}" IsVisible="{Binding HasAnswerError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+  </StackPanel>
+</UserControl>

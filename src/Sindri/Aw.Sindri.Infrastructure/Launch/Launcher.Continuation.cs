@@ -26,4 +26,23 @@ internal sealed partial class Launcher
         var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
         return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
     }
+
+    // why: a continuation may wait in the queue; an earlier agent's terminal can be back by the time it starts, so the check is made again here (#6198)
+    private async ValueTask<string?> EarlierStillThere(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Continues is not { } origin)
+        {
+            return null;
+        }
+
+        foreach (var earlier in request.EarlierSessions ?? [])
+        {
+            if (await Refusal(earlier, origin, cancellationToken).ConfigureAwait(false) is { } busy)
+            {
+                return busy;
+            }
+        }
+
+        return null;
+    }
 }

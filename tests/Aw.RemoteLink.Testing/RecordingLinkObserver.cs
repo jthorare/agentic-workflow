@@ -39,6 +39,9 @@ public sealed class RecordingLinkObserver(TimeProvider? clock = null) : ILinkObs
     /// <summary>Gets the state text of everything told, for a search for a secret.</summary>
     public string Text => string.Join('\n', States.Select(static s => s.ToString()));
 
+    /// <summary>Gets or sets what runs after a state is kept, on the thread that tells it: a test's way to act between that state and what the link does next.</summary>
+    public Action<LinkState>? OnChanged { get; set; }
+
     /// <inheritdoc />
     public void Changed(ComputerId computer, LinkState state)
     {
@@ -47,5 +50,7 @@ public sealed class RecordingLinkObserver(TimeProvider? clock = null) : ILinkObs
             _states.Add(state);
             _times.Add(clock?.GetUtcNow() ?? DateTimeOffset.UnixEpoch);
         }
+
+        OnChanged?.Invoke(state);
     }
 }

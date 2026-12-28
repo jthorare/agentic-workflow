@@ -11,6 +11,31 @@ namespace Aw.Sindri.Testing;
 public sealed class FakeRepoLocator : IRepoLocator
 {
     private readonly Dictionary<string, string> _checkouts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _links = new(StringComparer.Ordinal);
+
+    /// <summary>Records that <paramref name="written"/> is another way to write the directory <paramref name="real"/>: a link, or '~'.</summary>
+    /// <param name="written">The path as written.</param>
+    /// <param name="real">The directory it leads to.</param>
+    /// <returns>This locator.</returns>
+    public FakeRepoLocator Link(string written, string real)
+    {
+        _links[written] = real;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public string Real(string path)
+    {
+        foreach (var (written, real) in _links)
+        {
+            if (path == written || path.StartsWith(written + "/", StringComparison.Ordinal))
+            {
+                return real + path[written.Length..];
+            }
+        }
+
+        return path;
+    }
 
     /// <summary>Records that <paramref name="directory"/> belongs to the main checkout <paramref name="checkout"/>.</summary>
     /// <param name="directory">A directory (a worktree, or one inside a checkout).</param>

@@ -49,7 +49,7 @@ internal static partial class CommandTable
     private static IndexVerbs Index(ControlPlaneClient client, Output output, (IServiceProvider Services, StartCommand Start) host) =>
         new(client, output, new JobFollower(client, output, host.Services.GetRequiredService<TimeProvider>()), Interactive(), Console.In, host.Start.EnsureRunning);
 
-    /// <summary>'sindri queue|items|item|project|todo|connection|memory|resources|toolkit|proposal|digest …': the item and project families.</summary>
+    /// <summary>'sindri queue|items|item|project|todo|connection|memory|resources|toolkit|proposal|digest|instructions …': the item and project families.</summary>
     private static Task<int> ItemOrProject(string[] args, (ControlPlaneClient Client, Output Output, IServiceProvider Services) host, StartCommand start, CancellationToken ct, CancellationToken again) => args switch
     {
         ["todo", "note", "set" or "stop", ..] => new TodoNoteVerbs(host.Services, host.Output).Run(args, ct),
@@ -60,6 +60,7 @@ internal static partial class CommandTable
         ["resources", ..] => new ResourceVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["toolkit" or "toolkits", ..] => new ToolkitVerbs(host.Client, host.Output, new JobFollower(host.Client, host.Output, host.Services.GetRequiredService<TimeProvider>()), (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct, again),
         ["mate", .. var mate] => new MateVerbs(host.Client, host.Output, start.EnsureRunning).Run(mate, ct),
+        ["instructions", .. var said] => new InstructionsVerbs(host.Client, host.Output, Console.In, (launch, c) => start.EnsureRunning(launch, c)).Run(said, ct),
         ["digest", ..] => new DigestVerb(host.Client, host.Output, c => start.EnsureRunning(launch: false, c)).Run(args, ct),
         ["remote", ..] => new RemoteVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["proposal" or "proposals", ..] => new ProposalVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
@@ -76,7 +77,7 @@ internal static partial class CommandTable
         ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["gateway", .. var rest] => await new GatewayTokenVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["board", "list" or "show" or "create" or "archive" or "delete" or "sync" or "card" or "wall", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["board", "list" or "show" or "create" or "archive" or "delete" or "sync" or "card" or "wall" or "numbers", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };
 

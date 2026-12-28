@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
-/// Which callers may start a run of a workflow with a sensitive step (#4915, D7: a draft, a pushing 'run_skill' or 'run_agent', a 'command_gate', 'linear_move_state' or merging 'meta_gate_run' node).
+/// Which callers may start a run of a workflow with a sensitive step (#4915, D7: a draft, a pushing 'run_skill' or 'run_agent', an 'open_draft_pr', a 'command_gate', 'linear_move_state' or merging 'meta_gate_run' node).
 /// A person and an agent session may start any of them; only Sindri's own services are limited.
 /// </summary>
 public static class RunSkillStartGuard
@@ -28,10 +28,10 @@ public static class RunSkillStartGuard
             return draftRefused;
         }
 
-        return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
+        return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? DraftPullRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
     }
 
-    /// <summary>Why <paramref name="caller"/> may not activate a revision with this spec, or null when it may: only the human activates a workflow that holds a 'command_gate' node, because the engine then starts it with no caller.</summary>
+    /// <summary>Why <paramref name="caller"/> may not activate a revision with this spec, or null when it may: only a person or an agent session activates a workflow that holds a 'command_gate' node, because the engine then starts it with no caller.</summary>
     /// <param name="spec">The revision's spec.</param>
     /// <param name="caller">The caller's class; null when there is none.</param>
     /// <returns>The reason, or null.</returns>
@@ -41,7 +41,7 @@ public static class RunSkillStartGuard
         return caller is CallerClass.Human or CallerClass.Session || CommandGateRefusal(spec) is null ? null : "a command_gate step runs a program on this machine, so a service may not activate this workflow";
     }
 
-    // why: a command_gate runs any program on this machine, so a session may not start a workflow that has one, active or not; the engine's own triggers (no caller) and the human still may
+    // why: a command_gate runs any program on this machine, so a service may not start a workflow that has one, active or not; the engine's own triggers (no caller), a person and an agent session may
     private static string? CommandGateRefusal(GraphSpec spec) =>
         spec.Nodes.Any(static n => string.Equals(n.Type, CommandGateBlock.TypeName, StringComparison.Ordinal))
             ? "a command_gate step runs a program on this machine, so a service may not start a run of this workflow"
@@ -50,6 +50,12 @@ public static class RunSkillStartGuard
     private static string? PushingAgentRefusal(GraphSpec spec) =>
         spec.Nodes.Any(static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) && RunAgentConfig.AllowsPush(n.Config))
             ? "a run_agent step has allowPush enabled, so a service may not start a run of this workflow"
+            : null;
+
+    // why: the block pushes a branch and opens a pull request with the owner's login, as a pushing agent step does
+    private static string? DraftPullRefusal(GraphSpec spec) =>
+        spec.Nodes.Any(static n => string.Equals(n.Type, OpenDraftPrBlock.TypeName, StringComparison.Ordinal))
+            ? "an open_draft_pr step pushes a branch and opens a pull request, so a service may not start a run of this workflow"
             : null;
 
     private static string? SkillRefusal(GraphSpec spec, bool draft, Func<string, bool> pushes)

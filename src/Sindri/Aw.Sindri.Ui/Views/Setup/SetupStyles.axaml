@@ -33,14 +33,6 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
   </Style>
-  <Style Selector="Border.run-line">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
-    <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="12,0" />
-  </Style>
   <Style Selector="Border.step-number">
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
@@ -83,5 +75,10 @@
   <Style Selector="Border.agent-line">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.scan-repo-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,6" />
   </Style>
 </Styles>

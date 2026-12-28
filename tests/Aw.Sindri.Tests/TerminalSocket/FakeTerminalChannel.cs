@@ -8,6 +8,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 {
     private readonly Channel<string?> _incoming = Channel.CreateUnbounded<string?>();
     private readonly List<string> _sent = [];
+    private int _received;
     private readonly Channel<bool> _sending = Channel.CreateBounded<bool>(1);   // one writer at a time
 
     public FakeTerminalChannel(params string[] messages)
@@ -29,6 +30,14 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
         }
     }
 
+    /// <summary>Set by a test that withdraws the caller's access.</summary>
+    public CancellationToken Cut { get; set; }
+
+    /// <summary>A server that reads late: after that many messages the next receive does not look until the task ends, and then fails on a token cancelled meanwhile, as a socket does.</summary>
+    public (int Read, Task Until)? Late { get; set; }
+
+    public bool PeerEnded { get; private set; }
+
     public (int Code, string Reason)? Closed { get; private set; }
 
     /// <summary>A peer that vanished: no send finishes until it is cancelled, and it holds the channel meanwhile, as the WebSocket channel does.</summary>
@@ -36,6 +45,12 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
 
     /// <summary>A peer that vanished just before the close: the close does not finish until it is cancelled.</summary>
     public bool CloseHangs { get; set; }
+
+    /// <summary>The client answers the close a moment later, as a client does.</summary>
+    public bool AnswersClose { get; set; }
+
+    /// <summary>A receive was cancelled: on a real WebSocket that aborts the connection, and the peer can lose the close.</summary>
+    public bool ReceiveCancelled { get; private set; }
 
     /// <summary>The client sends one more message.</summary>
     /// <param name="message">The message.</param>
@@ -55,8 +70,30 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
         }
     }
 
-    public async ValueTask<string?> Receive(CancellationToken cancellationToken) =>
-        await _incoming.Reader.WaitToReadAsync(cancellationToken) && _incoming.Reader.TryRead(out var message) ? message : null;
+    public async ValueTask<string?> Receive(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (Late is { } late && _received == late.Read)
+            {
+                await late.Until;
+            }
+
+            if (await _incoming.Reader.WaitToReadAsync(cancellationToken) && _incoming.Reader.TryRead(out var message))
+            {
+                _received++;
+                return message;
+            }
+
+            PeerEnded = Closed is null;
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            ReceiveCancelled = true;
+            throw;
+        }
+    }
 
     public async ValueTask Send(string json, CancellationToken cancellationToken)
     {
@@ -90,6 +127,10 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
             }
 
             Closed = (code, reason);
+            if (AnswersClose)
+            {
+                _ = Task.Delay(100, CancellationToken.None).ContinueWith(_ => End(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }
         }
         finally
         {

@@ -1,0 +1,10 @@
+{
+  "providers": [
+    {
+      "provider": "codex",
+      "state": "missing",
+      "observedAt": null,
+      "windows": []
+    }
+  ]
+}

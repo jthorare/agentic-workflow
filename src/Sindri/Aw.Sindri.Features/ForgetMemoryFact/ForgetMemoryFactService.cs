@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.ForgetMemoryFact;
 /// <param name="store">The memories.</param>
 /// <param name="time">The clock, for 'expired'.</param>
 /// <param name="events">Records who forgot the facts (#2460).</param>
-/// <param name="callers">Who is forgetting; the owner-only memories refuse anyone else.</param>
+/// <param name="callers">Who is forgetting; the reserved memories refuse a service.</param>
 internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers) : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;

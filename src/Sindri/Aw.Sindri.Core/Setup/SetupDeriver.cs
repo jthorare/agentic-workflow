@@ -61,7 +61,7 @@ public sealed class SetupDeriver(ISetupFacts facts, Action<string, Exception>? s
         return WithCli(steps);
     }
 
-    // the command an agent runs for the step's action; null for an owner-only one
+    // the command an agent runs for the step's action; null for one with no command
     private static SetupStep[] WithCli(SetupStep[] steps) => [.. steps.Select(static s => s with { Cli = SetupActions.CliFor(s.Action) })];
 
     private static SetupStep Profile(Result<RepoFact> repo, Result<ProfileFact> profile) =>

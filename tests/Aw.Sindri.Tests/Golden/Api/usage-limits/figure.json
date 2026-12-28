@@ -1,0 +1,21 @@
+{
+  "providers": [
+    {
+      "provider": "codex",
+      "state": "ok",
+      "observedAt": "2025-12-31T23:50:00.0000000Z",
+      "windows": [
+        {
+          "name": "5h",
+          "usedPct": null,
+          "resetsAt": "2025-12-31T23:00:00.0000000Z"
+        },
+        {
+          "name": "weekly",
+          "usedPct": 12.5,
+          "resetsAt": "2026-01-04T00:00:00.0000000Z"
+        }
+      ]
+    }
+  ]
+}

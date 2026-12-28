@@ -7,7 +7,8 @@ namespace Aw.Sindri.Core.Reviews;
 /// <param name="At">When it was first decided; a later write for the same head and the same CI roll-up keeps it (#4333).</param>
 /// <param name="FailedAt">When the oldest failing check on this head completed (#4506), for the Projects health "red for 3 d"; null when no failing run carried a time, which reads as <paramref name="At"/>.</param>
 /// <param name="Known">What the writer knew about the required checks (#5067), so a null <paramref name="RequiredOpen"/> tells "names no checks" from "couldn't decide"; null on a summary stored before #5067, which reads as before (a null count is noneNamed).</param>
-public sealed record ReviewSummary(string Sha, ReviewCi Ci, int? RequiredOpen, DateTimeOffset At, DateTimeOffset? FailedAt = null, RequiredChecksKnown? Known = null)
+/// <param name="NotRun">The check that was cancelled ("Bash tests", "Bash tests and 1 more") when <paramref name="Ci"/> is <see cref="ReviewCi.Cancelled"/>; else null (#6883). Forge text.</param>
+public sealed record ReviewSummary(string Sha, ReviewCi Ci, int? RequiredOpen, DateTimeOffset At, DateTimeOffset? FailedAt = null, RequiredChecksKnown? Known = null, string? NotRun = null)
 {
     /// <summary>"none open", "2 open"; null when <see cref="RequiredOpen"/> is.</summary>
     public string? RequiredText => RequiredOpen is { } n ? (n == 0 ? "none open" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{n} open")) : null;

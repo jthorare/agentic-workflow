@@ -124,6 +124,23 @@ public sealed class HomeDecisionsServiceTests
     }
 
     [Fact]
+    public async Task A_reopened_row_on_Home_has_the_age_of_the_new_ask()
+    {
+        _reviews.Sightings = [See("reviews")];
+        _ = await Tick();
+        _reviews.Sightings = [See("reviews", answered: true)];
+        _ = await Tick();
+        var moved = See("reviews", head: "def456");
+        var again = HomeRowSamples.Since.AddDays(4);
+        _reviews.Sightings = [moved with { Row = moved.Row with { Since = again } }];
+
+        _ = await Tick();
+
+        var row = (await Row())!;
+        Assert.Equal((HomeState.Open, again), (row.State, row.Since));
+    }
+
+    [Fact]
     public async Task A_moved_head_reopens_the_answered_row_under_the_same_id()
     {
         _reviews.Sightings = [See("reviews")];

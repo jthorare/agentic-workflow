@@ -1,50 +1,32 @@
+using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The workflow runs of every card (issue 6000). A board read and a card read each need the runs of a few cards, and the workflow-runs view holds every run ever made,
-/// so the rows are read and their triggers parsed once, then kept while the view's mark stays the same. Each read asks the view for its mark, one small query:
-/// a write or a removal moves it, and the next read lists the rows again. Nothing here is older than the views.
+/// so the rows are read and their triggers parsed once, then kept while the view's mark stays the same (<see cref="KeptViewRead{T}"/>).
+/// Which runs started an agent is kept the same way, from the launches. Nothing here is older than the views.
 /// </summary>
 internal sealed class CardRunIndex
 {
-    private Kept? _kept;
+    private readonly KeptViewRead<CardRunLookup> _runs = new(ViewNames.WorkflowRuns, Fresh);
+    private readonly KeptViewRead<FrozenSet<string>> _withAgent = new(ViewNames.Launches, FreshWithAgent);
 
     /// <summary>The runs of every card.</summary>
     /// <param name="views">The workflow-runs view.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The runs by card, or the error of a read.</returns>
-    internal async ValueTask<Result<CardRunLookup>> Read(IViewReader views, CancellationToken cancellationToken)
-    {
-        var mark = await views.Mark(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
-        if (mark.IsError)
-        {
-            return mark.Error;
-        }
+    internal ValueTask<Result<CardRunLookup>> Read(IViewReader views, CancellationToken cancellationToken) => _runs.Read(views, cancellationToken);
 
-        if (Volatile.Read(ref _kept) is { } kept && string.Equals(kept.Mark, mark.Value, StringComparison.Ordinal))
-        {
-            return kept.Runs;
-        }
-
-        var fresh = await Fresh(views, cancellationToken).ConfigureAwait(false);
-        if (fresh.IsError)
-        {
-            return fresh;
-        }
-
-        // why: the rows were read after the mark, so a write in between makes them newer than it; they are kept only when the mark did not move
-        var after = await views.Mark(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
-        if (after.IsSuccess && string.Equals(after.Value, mark.Value, StringComparison.Ordinal))
-        {
-            Volatile.Write(ref _kept, new Kept(mark.Value, fresh.Value));
-        }
-
-        return fresh;
-    }
+    /// <summary>The ids of the runs that started an agent, whether it still works or not.</summary>
+    /// <param name="views">The launches view.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The run ids, or the error of a read.</returns>
+    internal ValueTask<Result<FrozenSet<string>>> WithAgent(IViewReader views, CancellationToken cancellationToken) => _withAgent.Read(views, cancellationToken);
 
     /// <summary>The runs of every card, read from the view now and not kept.</summary>
     /// <param name="views">The workflow-runs view.</param>
@@ -78,5 +60,15 @@ internal sealed class CardRunIndex
         return new CardRunLookup(byCard);
     }
 
-    private sealed record Kept(string Mark, CardRunLookup Runs);
+    /// <summary>The ids of the runs that started an agent, read from the view now and not kept.</summary>
+    /// <param name="views">The launches view.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The run ids, or the read's error.</returns>
+    internal static async ValueTask<Result<FrozenSet<string>>> FreshWithAgent(IViewReader views, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? listed.Error
+            : listed.Value.Where(static l => l.StartedProcess).Select(static l => l.Step.Run).OfType<string>().ToFrozenSet(StringComparer.Ordinal);
+    }
 }

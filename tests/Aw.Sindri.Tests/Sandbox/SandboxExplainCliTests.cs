@@ -46,7 +46,7 @@ public sealed class SandboxExplainCliTests : IDisposable
     private string PlanFile()
     {
         var file = Path.Combine(_work.Path, "plan.json");
-        File.WriteAllBytes(file, AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), AwJson.CreateOptions(SindriJsonContext.Default)));
+        File.WriteAllBytes(file, AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), SindriJson.CreateOptions()));
         return file;
     }
 

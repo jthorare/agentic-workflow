@@ -18,6 +18,7 @@ public sealed class TmuxPaneSizeTests : IDisposable
     private const string Session = "sindri-abcd1234";
     private readonly PrivateTmux _tmux = new();
     private TmuxTerminalPaneSource? _source;
+    private OneTarget? _locator;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -132,6 +133,25 @@ public sealed class TmuxPaneSizeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_view_that_names_the_socket_by_its_path_shares_the_window_with_one_that_names_it()
+    {
+        var card = await Open();
+        var path = _tmux.Run("display-message", "-p", "-t", Session, "#{socket_path}")!.Trim();
+        var server = int.Parse(_tmux.Run("display-message", "-p", "-t", Session, "#{pid}")!.Trim(), CultureInfo.InvariantCulture);
+        _locator!.Answer = new TerminalTarget(path, SocketIsPath: true, Session, Session, Foreign: false) { ServerPid = server };
+        var wall = await View();
+        Assert.True((await card.Resize(new HostSize(60, 30), Token)).IsSuccess);
+        Assert.True((await wall.Resize(new HostSize(100, 30), Token)).IsSuccess);
+
+        await wall.DisposeAsync();
+
+        Assert.Equal("60 30", Size());
+        Assert.Equal("manual", _tmux.Run("show-options", "-w", "-v", "-t", Session, "window-size")?.Trim());
+        await card.DisposeAsync();
+        Assert.Equal("120 36", Size());
+    }
+
+    [Fact]
     public async Task A_foreign_window_is_never_resized()
     {
         await (await Open()).DisposeAsync();
@@ -146,6 +166,20 @@ public sealed class TmuxPaneSizeTests : IDisposable
 
         Assert.Equal("120 36", Size());
         Assert.Equal(string.Empty, _tmux.Run("show-options", "-w", "-v", "-t", Session, "window-size")?.Trim());
+    }
+
+    [Theory]
+    [InlineData(false, true, "45 30")]
+    [InlineData(true, false, "120 36")]
+    public async Task What_the_pane_says_about_resizing_is_what_a_size_does(bool foreign, bool resizable, string after)
+    {
+        await (await Open()).DisposeAsync();
+        using var source = Source(foreign);
+        await using var pane = await View(source);
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        Assert.Equal((resizable, after), (pane.Resizable, Size()));
     }
 
     [Fact]
@@ -171,7 +205,7 @@ public sealed class TmuxPaneSizeTests : IDisposable
         {
             Size = new HostSize(120, 36),
         };
-        Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
+        Assert.True((await host.Start(session, TimeSpan.FromSeconds(15), CancellationToken.None)).IsSuccess);
         return await View();
     }
 
@@ -182,10 +216,12 @@ public sealed class TmuxPaneSizeTests : IDisposable
         (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
 
     private TmuxTerminalPaneSource Source(bool foreign) =>
-        new(_tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, foreign)));
+        new(_tmux.Options, _locator = new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, foreign)));
 
-    private sealed class OneTarget(Result<TerminalTarget> answer) : ITerminalPaneLocator
+    private sealed class OneTarget(TerminalTarget answer) : ITerminalPaneLocator
     {
-        public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) => ValueTask.FromResult(answer);
+        public TerminalTarget Answer { get; set; } = answer;
+
+        public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) => ValueTask.FromResult<Result<TerminalTarget>>(Answer);
     }
 }

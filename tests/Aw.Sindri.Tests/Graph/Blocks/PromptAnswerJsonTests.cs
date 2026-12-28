@@ -199,5 +199,12 @@ public sealed class PromptAnswerJsonTests
             Prompts.Add(prompt);
             return ValueTask.FromResult<Result<string>>(script(Prompts.Count, prompt));
         }
+
+        // why: a stock node may ask for a model with no tools (the review); the same script answers it
+        public async ValueTask<Result<ModelAnswer>> AnswerWithoutTools(string prompt, CancellationToken cancellationToken)
+        {
+            var asked = await Ask(prompt, cancellationToken);
+            return asked.IsError ? asked.Error : new ModelAnswer(asked.Value);
+        }
     }
 }

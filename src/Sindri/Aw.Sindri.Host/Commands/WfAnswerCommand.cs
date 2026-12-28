@@ -5,12 +5,12 @@ using Aw.Sindri.Host.Endpoints;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri answer &lt;run&gt;/&lt;node&gt; (--text T | --choice C) [--item N] [--json]': a client of POST /sindri/workflow-runs/{run}/nodes/{node}/answer. Starts the control plane first, like the other workflow writes.
+/// 'sindri answer &lt;run&gt;/&lt;node&gt; (--text T | --choice C) [--note N] [--item N] [--json]': a client of POST /sindri/workflow-runs/{run}/nodes/{node}/answer. Starts the control plane first, like the other workflow writes.
 /// Exit 0 answered, 1 not running, 2 refused or error.
 /// </summary>
 internal static class WfAnswerCommand
 {
-    private const string Usage = "usage: sindri answer <run>/<node> (--text T | --choice C) [--item N] [--json]";
+    private const string Usage = "usage: sindri answer <run>/<node> (--text T | --choice C) [--note N] [--item N] [--json]";
 
     internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
     {
@@ -71,10 +71,10 @@ internal static class WfAnswerCommand
             }
         }
 
-        var body = new AnswerQuestionBody(fields.Text, fields.Choice, fields.Item);
+        var body = fields.Body();
         return Check(targets, body) is { } bad ? Refused(bad) : (targets[0], body, json, null);
 
-        (string?, AnswerQuestionBody, bool, string?) Refused(string reason) => (targets.Count > 0 ? targets[0] : null, new AnswerQuestionBody(fields.Text, fields.Choice, fields.Item), json, reason);
+        (string?, AnswerQuestionBody, bool, string?) Refused(string reason) => (targets.Count > 0 ? targets[0] : null, fields.Body(), json, reason);
     }
 
     private sealed class Fields
@@ -84,6 +84,10 @@ internal static class WfAnswerCommand
         public string? Choice { get; set; }
 
         public int? Item { get; set; }
+
+        public string? Note { get; set; }
+
+        public AnswerQuestionBody Body() => new(Text, Choice, Item, Note: Note);
     }
 
     // why: items of a loop count from 1; 0 is a node outside a loop and is never typed
@@ -102,6 +106,10 @@ internal static class WfAnswerCommand
         {
             fields.Text = value;
         }
+        else if (string.Equals(flag, "--note", StringComparison.Ordinal))
+        {
+            fields.Note = value;
+        }
         else
         {
             fields.Choice = value;
@@ -110,7 +118,7 @@ internal static class WfAnswerCommand
         return null;
     }
 
-    private static bool IsValueFlag(string arg) => string.Equals(arg, "--text", StringComparison.Ordinal) || string.Equals(arg, "--choice", StringComparison.Ordinal) || string.Equals(arg, "--item", StringComparison.Ordinal);
+    private static bool IsValueFlag(string arg) => string.Equals(arg, "--text", StringComparison.Ordinal) || string.Equals(arg, "--choice", StringComparison.Ordinal) || string.Equals(arg, "--item", StringComparison.Ordinal) || string.Equals(arg, "--note", StringComparison.Ordinal);
 
     private static string? Check(List<string> targets, AnswerQuestionBody body) => targets switch
     {

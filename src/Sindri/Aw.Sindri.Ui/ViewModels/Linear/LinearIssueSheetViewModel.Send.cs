@@ -108,7 +108,7 @@ internal sealed partial class LinearIssueSheetViewModel
         }
 
         ConflictRows = rows;
-        ConflictHeadline = Labels.LinearConflictHeadline(Key, StatusText.Clock(conflict.ChangedAt));
+        ConflictHeadline = conflict.LeftOut is { } left ? Labels.LinearLeftOutHeadline(Key, left) : Labels.LinearConflictHeadline(Key, StatusText.Clock(conflict.ChangedAt));
         HasConflict = rows.Count > 0;
         SettleQuestion();
         Lock(locked: false);
@@ -142,7 +142,7 @@ internal sealed partial class LinearIssueSheetViewModel
         Lock(locked: false);
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
-            CanEdit = false;   // a session may not write: the form reads as text, with no banner
+            CanEdit = false;   // the write was refused (SND-AUTH-002): the form reads as text, with no banner
             return;
         }
 

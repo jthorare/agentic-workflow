@@ -29,7 +29,6 @@ internal sealed partial class ShellViewModel
         Connections = new ConnectionsPageViewModel(_api, launcher, _clock);
         ConnectionSheet = new ConnectionSheetViewModel(_api, launcher, _clock);
         Health.Follow(Connections.Refresh);
-        Health.Follow((url, token) => IsConnectionSheet && IsSheetOpen ? ConnectionSheet.Refresh(url, token) : Task.CompletedTask);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsConnections), StringComparison.Ordinal))
@@ -65,15 +64,6 @@ internal sealed partial class ShellViewModel
         if (Health.ApiUrl() is { } url)
         {
             _ = ConnectionSheet.Open(url, subject, CancellationToken.None);
-        }
-    }
-
-    // The connection part of reopening the sheet (ReopenSheet): the connection may have changed while the sheet was closed, so it is read again before it is trusted.
-    private void OnConnectionSheetReopened()
-    {
-        if (IsConnectionSheet && Health.ApiUrl() is { } url)
-        {
-            _ = ConnectionSheet.Refresh(url, CancellationToken.None);
         }
     }
 }

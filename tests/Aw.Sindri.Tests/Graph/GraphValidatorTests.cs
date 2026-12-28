@@ -54,6 +54,19 @@ public sealed class GraphValidatorTests
         Assert.DoesNotContain(result.Findings, f => f.Code.StartsWith("GRAPH-REF-", StringComparison.Ordinal));
     }
 
+    // #6370: a re-run's input is in the trigger; a run without one reads it as empty
+    [Theory]
+    [InlineData("trigger.input")]
+    [InlineData("trigger.input.reason")]
+    public void A_reference_to_a_reruns_input_passes(string reference)
+    {
+        var spec = Spec([Trigger("daily"), Search("a", "for {{" + reference + "}}")], [Edge("daily", "a")]);
+
+        var result = Validator().Validate(spec, GraphMode.Activate);
+
+        Assert.DoesNotContain(result.Findings, f => f.Code.StartsWith("GRAPH-REF-", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_reference_to_a_node_that_is_not_upstream_is_refused()
     {

@@ -14,6 +14,7 @@
         xmlns:mmv="using:Aw.Sindri.Ui.Views.Memory"
         xmlns:rsv="using:Aw.Sindri.Ui.Views.Resources"
         xmlns:wtv="using:Aw.Sindri.Ui.Views.Worktrees"
+        xmlns:wsv="using:Aw.Sindri.Ui.Views.Workshop"
         xmlns:wfv="using:Aw.Sindri.Ui.Views.Workflows"
         xmlns:pv="using:Aw.Sindri.Ui.Views.Projects"
         xmlns:lnv="using:Aw.Sindri.Ui.Views.Linear"
@@ -26,6 +27,7 @@
         xmlns:ny="using:Aw.Sindri.Ui.Views.NeedsYou"
         xmlns:hv="using:Aw.Sindri.Ui.Views.Home"
         xmlns:tdv="using:Aw.Sindri.Ui.Views.Todo"
+        xmlns:tour="using:Aw.Sindri.Ui.Views.Tour"
              x:Class="Aw.Sindri.Ui.Views.Shell.ShellView"
              x:DataType="shell:ShellViewModel">
   <!-- The shell (UI spec §3.2, §4.1): a top bar, the page, and the detail sheet over it; a version mismatch takes the whole
@@ -34,6 +36,10 @@
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Shell/ShellStyles.axaml" />
     <!-- The state live regions below are live only while their state holds, so their resting text, set once the gate is
          off, is never spoken (docs/csharp/sindri-ui.md "LiveSetting on macOS"). -->
+    <!-- why: the header holds the item sheet's only title, so a long one wraps instead of being cut -->
+    <Style Selector="TextBlock#SheetSubjectText.wraps">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="TextBlock.live-region.live">
       <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
     </Style>
@@ -76,28 +82,26 @@
     <DockPanel IsVisible="{Binding IsChromeVisible}">
       <views:TopBar x:Name="TopBar" DockPanel.Dock="Top" ZIndex="1" />
 
-      <!-- Stale after three failed refreshes (§4.1): "Sindri not responding: run sindri doctor" in full under the top bar,
+      <!-- Stale after three failed refreshes (§4.1): "Sindri not responding" with Refresh under the top bar,
            since the pill keeps ⌛ stale and its Refresh at the 1,000 px minimum. -->
       <Border x:Name="NotRespondingBanner" DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding IsNotRespondingBanner}"
               AutomationProperties.Name="{Binding Text.NotResponding}">
-        <!-- A WrapPanel, like Unreadable's below: at the 1,000 px minimum or a large text scale the command moves to its
+        <!-- A WrapPanel, like Unreadable's below: at the 1,000 px minimum or a large text scale the button moves to its
              own line instead of running past the window's edge. -->
         <WrapPanel ItemSpacing="10" LineSpacing="8">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-            <TextBlock x:Name="NotRespondingText" Classes="body" Text="{Binding Text.NotRespondingLead}" VerticalAlignment="Center"
-                       AutomationProperties.Name="{Binding Text.NotRespondingLead}" />
+            <TextBlock x:Name="NotRespondingText" Classes="body" Text="{Binding Text.NotResponding}" VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding Text.NotResponding}" />
           </StackPanel>
-          <Border Classes="command" VerticalAlignment="Center">
-            <TextBlock x:Name="NotRespondingFixText" Classes="mono" Text="{Binding Text.DoctorFix}"
-                       AutomationProperties.Name="{Binding Text.DoctorFix}" />
-          </Border>
+          <Button x:Name="NotRespondingRefresh" Click="OnBannerRefresh" VerticalAlignment="Center" IsEnabled="{Binding Health.CanRefresh}"
+                  Content="{Binding Text.Refresh}" AutomationProperties.Name="{Binding Text.Refresh}" />
         </WrapPanel>
       </Border>
 
-      <!-- Unreadable (§4.1): a banner with the code and sindri doctor; the page below keeps its last data. Three units
-           in a WrapPanel: the icon with the heading, the reason, and "Check it:" with the command. They share a line
-           while they fit; a longer reason takes the full width and wraps, and the command moves to the next line whole,
+      <!-- Unreadable (§4.1): a banner with the code and Restart Sindri; the page below keeps its last data. Units
+           in a WrapPanel: the icon with the heading, the reason, and the button. They share a line
+           while they fit; a longer reason takes the full width and wraps, and the button moves to the next line whole,
            so nothing runs past the window's edge at the 1,000 px minimum. -->
       <Border x:Name="UnreadableBanner" DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding IsUnreadable}">
         <WrapPanel ItemSpacing="12" LineSpacing="8">
@@ -108,14 +112,11 @@
           </StackPanel>
           <TextBlock x:Name="UnreadableText" Classes="body" Text="{Binding Reason}" TextWrapping="Wrap" VerticalAlignment="Center"
                      AutomationProperties.Name="{Binding Reason}" />
-          <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <TextBlock x:Name="UnreadableCheckIt" Classes="body subtle" Text="{Binding Text.CheckIt}" VerticalAlignment="Center"
-                       AutomationProperties.Name="{Binding Text.CheckIt}" />
-            <Border Classes="command">
-              <TextBlock x:Name="DoctorFixText" Classes="mono" Text="{Binding Text.DoctorFix}"
-                         AutomationProperties.Name="{Binding Text.DoctorFix}" />
-            </Border>
-          </StackPanel>
+          <Button x:Name="UnreadableRestart" Click="OnRestartSindri" VerticalAlignment="Center" IsVisible="{Binding Start.CanStart}"
+                  IsEnabled="{Binding !Start.IsRestarting}" Content="{Binding Text.RestartSindri}" AutomationProperties.Name="{Binding Text.RestartSindri}" />
+          <TextBlock x:Name="RestartProblemText" Classes="body" Text="{Binding Start.RestartProblem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     IsVisible="{Binding Start.RestartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.Name="{Binding Start.RestartProblem}" />
         </WrapPanel>
       </Border>
 
@@ -180,9 +181,11 @@
               <StackPanel Spacing="{StaticResource Space.SM}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
                   <Path x:Name="NotRunningMark" Classes="struck-mark" Data="M8,2 L14,8 L8,14 L2,8 Z M2,2 L14,14"
-                        VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock x:Name="NotRunningText" Classes="detail-title" Text="{Binding Text.NotRunning}"
-                             AutomationProperties.Name="{Binding Text.NotRunning}" />
+                        VerticalAlignment="Center" IsVisible="{Binding !Start.IsStarting}" AutomationProperties.AccessibilityView="Raw" />
+                  <icons:StateIcon x:Name="StartingSpinner" Icon="Spinner" IsVisible="{Binding Start.IsStarting}" Spins="{Binding Start.IsStarting}"
+                                   VerticalAlignment="Center" />
+                  <TextBlock x:Name="NotRunningText" Classes="detail-title" Text="{Binding Start.Heading}"
+                             AutomationProperties.Name="{Binding Start.Heading}" />
                 </StackPanel>
                 <StackPanel Spacing="{StaticResource Space.SM}" IsVisible="{Binding !Start.HidesNotRunningReason}">
                 <TextBlock x:Name="ReasonText" Classes="body muted" Text="{Binding Reason}" TextWrapping="Wrap"
@@ -197,6 +200,15 @@
                            IsVisible="{Binding Start.HasMessage}" AutomationProperties.Name="{Binding Start.Message}" />
                 <TextBlock x:Name="StartDetailsText" Classes="mono subtle" Text="{Binding Start.Details}" TextWrapping="Wrap"
                            IsVisible="{Binding Start.HasDetails}" AutomationProperties.Name="{Binding Start.Details}" />
+                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.IsStuck}">
+                  <Border Classes="command">
+                    <TextBlock x:Name="StuckCommandText" Classes="mono" Text="{Binding Start.StuckCommand}"
+                               AutomationProperties.Name="{Binding Start.StuckCommand}" />
+                  </Border>
+                  <Button x:Name="CopyStuckButton" Click="OnCopyStuck" VerticalAlignment="Center" Content="{Binding Start.StuckCopy.Label}"
+                          IsVisible="{Binding Start.StuckCopy, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          AutomationProperties.Name="{Binding Start.StuckCopy.Label}" />
+                </StackPanel>
                 <Button x:Name="StartSindriButton" Classes="accent" Click="OnStartSindri" HorizontalAlignment="Left" Content="{Binding Start.Primary}"
                         IsVisible="{Binding Start.HasPrimary}" AutomationProperties.Name="{Binding Start.Primary}" />
                 <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.ShowsTerminalCommand}">
@@ -263,6 +275,10 @@
                     <Button x:Name="WorktreesLink" Classes="row-title" Click="OnWorktreesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorktreesLinkName}">
                       <TextBlock Classes="body" Text="{Binding Text.WorktreesLink}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
+                    <!-- The Workshop is not a tab either: System leads to it (the palette too). -->
+                    <Button x:Name="WorkshopLink" Classes="row-title" Click="OnWorkshopLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorkshopLinkName}">
+                      <TextBlock Classes="body" Text="{Binding Text.WorkshopLink}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </Panel>
                 <Panel IsVisible="{Binding IsConnections}">
@@ -293,6 +309,14 @@
                   <controls:Deferred DataContext="{Binding WorktreesPage}">
                     <controls:Deferred.Template>
                       <DataTemplate><wtv:WorktreesPage x:Name="WorktreesPage" /></DataTemplate>
+                    </controls:Deferred.Template>
+                  </controls:Deferred>
+                </Panel>
+                <!-- The Workshop (issue 7046): not a tab; the palette and System's Workshop link open it. -->
+                <Panel IsVisible="{Binding IsWorkshop}">
+                  <controls:Deferred DataContext="{Binding Workshop}">
+                    <controls:Deferred.Template>
+                      <DataTemplate><wsv:WorkshopPage x:Name="WorkshopPage" /></DataTemplate>
                     </controls:Deferred.Template>
                   </controls:Deferred>
                 </Panel>
@@ -388,7 +412,7 @@
                 <Border x:Name="SheetTitle" Classes="sheet-title" Grid.Column="1" Focusable="True" VerticalAlignment="Center"
                         AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"
                         AutomationProperties.Name="{Binding SheetName}">
-                  <TextBlock x:Name="SheetSubjectText" Classes="detail-title" Classes.mono="{Binding SheetTitleIsMono}" Text="{Binding SheetTitle}" TextTrimming="CharacterEllipsis"
+                  <TextBlock x:Name="SheetSubjectText" Classes="detail-title" Classes.mono="{Binding SheetTitleIsMono}" Classes.wraps="{Binding IsItemSheet}" Text="{Binding SheetTitle}" TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding SheetSubject}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
                 <Button x:Name="SheetClose" Grid.Column="2" Click="OnCloseSheet" Margin="12,0,0,0"
@@ -538,7 +562,7 @@
     <!-- Needs you (§5): "N now need you", once for each rise; the flag changes before the text. -->
     <TextBlock x:Name="NeedsYouLive" Classes="live-region" Classes.live="{Binding IsNeedsYouAnnouncing}" Text="{Binding NeedsYouAnnouncement}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
-    <!-- Mark all seen (B2): "N marked seen" once when its Undo is offered; the flag changes before the text. -->
+    <!-- Mark all read (B2): "N marked read" once when its Undo is offered; the flag changes before the text. -->
     <TextBlock x:Name="NeedsYouSeenLive" Classes="live-region" Classes.live="{Binding NeedsYou.Seen.UndoOffered}" Text="{Binding NeedsYou.Seen.UndoAnnouncement}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <!-- The decision sheet's polite region: what Decide answered or refused; the flag changes before the text. -->
@@ -595,6 +619,13 @@
       <controls:Deferred DataContext="{Binding Shortcuts}">
         <controls:Deferred.Template>
           <DataTemplate><root:ShortcutsSheet x:Name="ShortcutsSheet" /></DataTemplate>
+        </controls:Deferred.Template>
+      </controls:Deferred>
+    </Panel>
+    <Panel x:Name="TourLayer" IsVisible="{Binding Tour.IsOpen}">
+      <controls:Deferred DataContext="{Binding Tour}">
+        <controls:Deferred.Template>
+          <DataTemplate><tour:FirstTourOverlay x:Name="FirstTourOverlay" /></DataTemplate>
         </controls:Deferred.Template>
       </controls:Deferred>
     </Panel>

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
@@ -42,16 +43,25 @@
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
+    <!-- While a reply is typed at large text, its Send button needs the room that the open phone's pills take. -->
+    <Style Selector="v|PhoneView.cramped Panel#SplitPills">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
-  <DockPanel>
-  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
-  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
-  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <!-- The note stands under the list. When it leaves the list no room, it leads the page, which then scrolls. -->
+  <l:PageScroll HorizontalScrollBarVisibility="Disabled">
+  <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
+  <v:TapNoteView DataContext="{Binding Refused}" />
+  <!-- The gap keeps the list's scroll bar off the card beside it. -->
+  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
+    <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  </Panel>
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
-      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
@@ -60,7 +70,7 @@
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Border Classes="glyph" Opacity="0" />
-        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
+        <v:TitleText Classes="phone-heading" Text="{Binding Empty}" />
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <v:PickList x:Name="Rows" DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
@@ -76,5 +86,6 @@
     </ScrollViewer>
   </DockPanel>
   </Grid>
-  </DockPanel>
+  </l:FirstThenRest>
+  </l:PageScroll>
 </UserControl>

@@ -23,6 +23,14 @@ public interface IGraphBlockType
     /// <summary>The fields the config takes.</summary>
     public BlockSchema Config { get; }
 
+    /// <summary>What a second run of this block would change outside, a <see cref="GraphEffect"/> word. 'once' unless the block says otherwise.</summary>
+    public string Effect => GraphEffect.Once;
+
+    /// <summary>Whether a step of this block may write <paramref name="effect"/>: only a word at least as strict as <see cref="Effect"/>.</summary>
+    /// <param name="effect">The step's word.</param>
+    /// <returns>True when the step may say it.</returns>
+    public bool AllowsEffect(string effect) => GraphEffect.IsAtLeast(effect, Effect);
+
     /// <summary>One valid node config, as JSON text, that documentation shows.</summary>
     public string Example { get; }
 

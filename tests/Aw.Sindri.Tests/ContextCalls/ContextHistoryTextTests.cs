@@ -4,7 +4,6 @@ using Aw.Context.Core.History;
 using Aw.Context.Core.Lenses;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
-using Aw.Kernel.Json;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
@@ -62,7 +61,7 @@ public sealed class ContextHistoryTextTests
     public async Task The_history_verb_refuses_a_draft_beside_a_version_and_a_call_with_no_anchor_before_any_request()
     {
         using var error = new StringWriter();
-        var output = new Output(TextWriter.Null, error, AwJson.CreateOptions(SindriJsonContext.Default));
+        var output = new Output(TextWriter.Null, error, SindriJson.CreateOptions());
         var verbs = new ContextLensVerbs(null!, output);   // why: both refusals return before the client is touched
 
         var both = await verbs.Run(["history", "feature:a", "--draft", "--map-version", "v1"], TestContext.Current.CancellationToken);

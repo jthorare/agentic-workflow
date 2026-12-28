@@ -69,6 +69,46 @@ public sealed class ReviewsPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task No_repo_read_draws_the_reason_and_a_button_that_reads_the_repo() => OnUi(async () =>
+    {
+        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
+        list["freshness"] = new System.Text.Json.Nodes.JsonArray();
+        list["unread"] = new System.Text.Json.Nodes.JsonArray("acme/app");
+        Server.ReviewsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+        var (window, _) = await OnReviews();
+
+        Assert.True(Visible(window, "ReviewsEmpty"));
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Read pull requests of acme/app");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.Equal(["acme/app"], Server.ReadPullsRepos, StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task At_900_px_a_refused_repo_is_said_in_full_inside_the_empty_page() => OnUi(async () =>
+    {
+        const string Fix = "Context is written in flow style or holds a single value, not a block map (fix: write context.sources.github as a block, or add the repo to it by hand)";
+        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
+        list["freshness"] = new System.Text.Json.Nodes.JsonArray();
+        list["unread"] = new System.Text.Json.Nodes.JsonArray("acme/app");
+        Server.ReviewsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+        Server.ReadPullsAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.BadRequest, "SND-PROFILE-001", Fix);
+        var (window, _) = await OnReviews();
+        window.Width = 900;
+
+        window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Read pull requests of acme/app")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        TextBlock? Said() => window.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(static t => t.IsEffectivelyVisible && t.Text?.Contains("by hand)", StringComparison.Ordinal) == true);
+        await Until(window, () => Said() is not null, "the refusal never showed");
+
+        var line = Said()!;
+        var panel = Named<Border>(window, "ReviewsEmpty");
+        Assert.InRange(line.TextLayout.WidthIncludingTrailingWhitespace, 1, line.Bounds.Width + 0.5);
+        Assert.InRange(line.TextLayout.Height, 1, line.Bounds.Height + 0.5);
+        Assert.InRange(line.TranslatePoint(new Point(line.Bounds.Width, 0), panel)!.Value.X, 0, panel.Bounds.Width);
+    });
+
+    [Fact]
     public Task The_header_button_opens_the_library_sheet_with_its_sections() => OnUi(async () =>
     {
         Server.LibraryAnswer = RouteAnswer.Api("library", "with-errors");

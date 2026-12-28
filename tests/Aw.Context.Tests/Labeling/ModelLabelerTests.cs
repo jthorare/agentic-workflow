@@ -77,7 +77,7 @@ public sealed class ModelLabelerTests
     }
 
     [Fact]
-    public async Task A_pass_that_would_go_over_its_cap_is_042_and_asks_nothing()
+    public async Task A_pass_whose_first_pack_would_go_over_the_cap_is_042_naming_the_setting_and_asks_nothing()
     {
         var model = new FakeModelPort();
         var many = Enumerable.Range(0, 200).Select(i => Cluster(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"c{i}"), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"src/feature{i}/index.ts"), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"src/feature{i}/view.ts"))).ToList();
@@ -85,6 +85,7 @@ public sealed class ModelLabelerTests
         var labels = await Labeler(model).Label(many, [], 50, options: null, Ct);
 
         Assert.Equal("SND-CONTEXT-042", labels.Error.Code);
+        Assert.Contains("'context.labeling.maxTokens'", labels.Error.Message, StringComparison.Ordinal);
         Assert.Empty(model.Requests);
     }
 

@@ -10,9 +10,15 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="PostToolUse">Runs when a tool call returns.</param>
 /// <param name="PostToolUseFailure">Runs when a tool call fails.</param>
 internal sealed record ClaudeHooks(
-    [property: JsonPropertyName("Stop")] IReadOnlyList<ClaudeHookGroup> Stop,
-    [property: JsonPropertyName("StopFailure")] IReadOnlyList<ClaudeHookGroup> StopFailure,
-    [property: JsonPropertyName("UserPromptSubmit")] IReadOnlyList<ClaudeHookGroup> UserPromptSubmit,
-    [property: JsonPropertyName("PreToolUse")] IReadOnlyList<ClaudeHookGroup> PreToolUse,
-    [property: JsonPropertyName("PostToolUse")] IReadOnlyList<ClaudeHookGroup> PostToolUse,
-    [property: JsonPropertyName("PostToolUseFailure")] IReadOnlyList<ClaudeHookGroup> PostToolUseFailure);
+    [property: JsonPropertyName("Stop"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? Stop = null,
+    [property: JsonPropertyName("StopFailure"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? StopFailure = null,
+    [property: JsonPropertyName("UserPromptSubmit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? UserPromptSubmit = null,
+    [property: JsonPropertyName("PreToolUse"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? PreToolUse = null,
+    [property: JsonPropertyName("PostToolUse"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? PostToolUse = null,
+    [property: JsonPropertyName("PostToolUseFailure"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ClaudeHookGroup>? PostToolUseFailure = null)
+{
+    /// <summary>Runs when a session starts; it marks the agent as started, and a resumed one as ready for its prompt.</summary>
+    [JsonPropertyName("SessionStart")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ClaudeHookGroup>? SessionStart { get; init; }
+}

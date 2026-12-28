@@ -44,7 +44,7 @@ internal static class SandboxShowVerb
             return await Fail(stderr, $"the sandbox plan file {file} can't be read: {e.Message} (fix: check AW_SANDBOX_PLAN, or pass --plan <file>)").ConfigureAwait(false);
         }
 
-        var parsed = AwJson.Deserialize<SandboxPlan>(bytes, AwJson.CreateOptions(SindriJsonContext.Default));
+        var parsed = AwJson.Deserialize<SandboxPlan>(bytes, SindriJson.CreateOptions());
         if (parsed.IsError)
         {
             return await Fail(stderr, $"the sandbox plan file {file} isn't a plan this build reads: {parsed.Error.Message}").ConfigureAwait(false);

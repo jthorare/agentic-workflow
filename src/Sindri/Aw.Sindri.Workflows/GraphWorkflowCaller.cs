@@ -45,6 +45,17 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
         }
 
         var (record, revision, trigger) = asked.Value;
+        var earlier = await Earlier(call, record.Slug, revision.Revision, cancellationToken).ConfigureAwait(false);
+        if (earlier.IsError || earlier.Value is not null)
+        {
+            return earlier.IsError ? earlier.Error : earlier.Value!;   // why: without an error this branch is taken only with a run
+        }
+
+        return await StartRun(call, record, revision, trigger, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<GraphCalled>> StartRun(GraphCall call, WorkflowRecord record, WorkflowRevision revision, string trigger, CancellationToken cancellationToken)
+    {
         for (var attempt = 0; attempt < MaxIdTries; attempt++)
         {
             var occurrence = CallOccurrence.Of(call.Caller.Value, call.Node.Value, call.Index, attempt);
@@ -77,6 +88,27 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
         return SindriErrors.GraphBlockFailed.With(string.Create(CultureInfo.InvariantCulture, $"could not find a free run id for the call to '{call.Target.Value}' after {MaxIdTries} tries; every id was held by another workflow's call (fix: start the call again)"));
     }
 
+    // why: the node's block runs again after a pass of a long wait, and the callee may have a new active revision by then: the run of an earlier one is still this call's
+    private async ValueTask<Result<GraphCalled?>> Earlier(GraphCall call, WorkflowSlug slug, int active, CancellationToken cancellationToken)
+    {
+        for (var revision = active - 1; revision >= 1; revision--)
+        {
+            var id = WorkflowRunId.Of(slug, revision, CallOccurrence.Of(call.Caller.Value, call.Node.Value, call.Index, 0));
+            var held = await runs.Get(id, cancellationToken).ConfigureAwait(false);
+            if (held.IsError && !string.Equals(held.Error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal))
+            {
+                return held.Error;
+            }
+
+            if (held.IsSuccess && IsSameCall(held.Value.Trigger, call))
+            {
+                return new GraphCalled(id, held.Value.Status == WorkflowRunStatus.Queued ? "queued" : "started");
+            }
+        }
+
+        return (GraphCalled?)null;
+    }
+
     public async ValueTask<Result<GraphCallEnd>> Wait(WorkflowRunId run, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + timeout;
@@ -95,7 +127,7 @@ internal sealed class GraphWorkflowCaller(IWorkflowStore workflows, IWorkflowRun
 
             if (clock.GetUtcNow() >= deadline)
             {
-                return SindriErrors.GraphBlockFailed.With(string.Create(CultureInfo.InvariantCulture, $"the called run {run.Value} did not end within {(int)timeout.TotalSeconds} seconds (it keeps running; fix: raise 'waitSeconds', or leave 'wait' off)"));
+                return new GraphCallEnd(GraphCallEnd.StillRunning, Outputs: null, Error: null);
             }
 
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(false);

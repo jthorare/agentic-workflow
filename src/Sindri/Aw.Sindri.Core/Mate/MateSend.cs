@@ -17,4 +17,13 @@ public enum MateSend
 
     /// <summary>Some of it may have arrived.</summary>
     Uncertain,
+
+    /// <summary>Nothing was typed: the Mate has not reported its start yet.</summary>
+    Starting,
+
+    /// <summary>Nothing was typed: a draft that somebody left stands in the input box, and Enter would send it too.</summary>
+    Draft,
+
+    /// <summary>Nothing was typed: the prompt reads letters as commands (vim keys), and it did not go back to text.</summary>
+    NoLetters,
 }

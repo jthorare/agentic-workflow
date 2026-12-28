@@ -24,6 +24,84 @@ public sealed class ReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_reconnect_says_why_its_last_try_failed_and_keeps_that_when_it_gives_up()
+    {
+        var f = new LinkFixture(reconnectTries: 3);
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        var tries = f.Rig.Observer.States.Where(static s => s.Phase == LinkPhase.Reconnecting).Select(static s => s.LastTry).ToList();
+        Assert.Equal(new LinkFailure?[] { null, LinkFailure.Unreachable, LinkFailure.Unreachable }, tries);
+        Assert.Equal((LinkFailure.ConnectionLost, LinkFailure.Unreachable), (f.Link.State.Failure, f.Link.State.LastTry));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_try_that_is_asked_for_is_made_without_the_pause()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 4);
+        // why: the dial waits out the gap after the last one; the pause in front of it is 8 s, so 2 s end neither
+        await f.Clock.Step(LinkRules.DialGap);
+        var (opens, at) = (f.Transport.Opens, f.Clock.GetUtcNow());
+        var told = f.Rig.Observer.States.Count;
+
+        await f.Link.DialNow().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+
+        Assert.Equal((opens + 1, at), (f.Transport.Opens, f.Clock.GetUtcNow()));
+        // why: a person's ask changes nothing about the computer, so what the last try met still holds
+        Assert.All(f.Rig.Observer.States.Skip(told), static s => Assert.Equal(LinkFailure.Unreachable, s.LastTry));
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_try_that_is_asked_for_while_one_runs_starts_no_second_dial()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+        var dialling = f.Rig.Gate.Reached(FakeStep.Open);
+        f.Transport.Drop();
+        await f.Until(() => dialling.IsCompleted);
+        await dialling;
+        var opens = f.Transport.Opens;
+
+        var first = f.Link.DialNow();
+        var second = f.Link.DialNow();
+        await Task.Delay(50, LinkFixture.Ct);
+
+        Assert.Equal((opens, false, false), (f.Transport.Opens, first.IsCompleted, second.IsCompleted));
+        f.Rig.Gate.Release(FakeStep.Open);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_return_forgets_what_the_tries_before_it_met()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 4);
+        await f.Clock.Armed();
+        Assert.Equal(LinkFailure.Unreachable, f.Link.State.LastTry);
+
+        _ = f.Link.Suspend();
+        _ = f.Link.Resume();
+
+        await LinkFixture.Eventually(() => f.Link.State.LastTry is null);
+        Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_reconnect_never_pairs_and_sends_the_stored_credential()
     {
         var f = new LinkFixture();
@@ -104,7 +182,10 @@ public sealed class ReconnectTests
         f.Http.Up = false;
 
         f.Link.CheckNow();
-        await f.Until(() => f.Http.Calls.Count > calls);
+        // why: no step of the clock here. 15 of them fire the probe's timer beside the check that was asked for, and two probes in a row miss
+        await LinkFixture.Eventually(() => f.Http.Calls.Count > calls);
+        await f.Clock.Armed();   // that probe is over, so it can't read the line below
+        Assert.Equal(calls + 1, f.Http.Calls.Count);
         f.Http.Up = true;
         await f.Clock.Step(LinkRules.ProbeEvery);
         await f.Until(() => f.Http.Calls.Count > calls + 1);
@@ -225,21 +306,98 @@ public sealed class ReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Resume_while_reconnecting_does_nothing()
+    public async Task Resume_while_reconnecting_dials_once_at_once_and_starts_no_second_reconnect()
     {
         var f = new LinkFixture();
         _ = await f.Connected();
         f.Machine.Reachable = false;
         f.Transport.Drop();
-        await f.UntilPhase(LinkPhase.Reconnecting);
+        // why: no step of the clock here. One too many runs a first try, and the dial after the return then waits out the gap between two dials
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
+        await f.Clock.Armed();   // the reconnect waits for its first try
         var opens = f.Transport.Opens;
-        var states = f.Rig.Observer.States.Count;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
 
         var state = f.Link.Resume();
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the wait ended with no step of the clock
 
-        Assert.Equal(LinkPhase.Reconnecting, state.Phase);
+        Assert.Equal((LinkPhase.Reconnecting, opens), (state.Phase, f.Transport.Opens));
+        f.Rig.Gate.Release(FakeStep.Open);
+        await LinkFixture.Eventually(() => f.Transport.Opens > opens);   // no step: one too many runs a second try
+        await f.Clock.Armed();   // that dial failed and the one reconnect waits again
+        Assert.Equal((LinkPhase.Reconnecting, opens + 1), (f.Link.State.Phase, f.Transport.Opens));
+        _ = await f.Link.Disconnect();
+    }
+
+    // The person comes back just as the link is found gone: after the keeper has seen it and before the reconnect has begun.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_as_the_drop_is_found_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var opens = f.Transport.Opens;
+        f.Transport.Current.OnDispose = () => _ = f.Link.Resume();
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        f.Transport.Drop();
+
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped, so nothing was waited out
+        f.Rig.Gate.Release(FakeStep.Open);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        _ = await f.Link.Disconnect();
+    }
+
+    // The same while the probe that finds the link gone is still out.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_during_the_probe_that_ends_the_link_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.Up = false;
+        await f.Clock.Step(LinkRules.ProbeEvery);   // the first miss
+        await f.Clock.Armed();   // that probe is over: the gate below holds the second one, not this
+        f.Rig.Gate.PauseAt(FakeStep.HttpReached);
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Rig.Gate.Reached(FakeStep.HttpReached);   // the second probe is out
+        var opens = f.Transport.Opens;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        _ = f.Link.Resume();
+        f.Rig.Gate.Release(FakeStep.HttpReached);
+
+        await f.Rig.Gate.Reached(FakeStep.Open);
         Assert.Equal(opens, f.Transport.Opens);
-        Assert.Equal(states, f.Rig.Observer.States.Count);
+        f.Http.Up = true;
+        f.Rig.Gate.Release(FakeStep.Open);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        _ = await f.Link.Disconnect();
+    }
+
+    // And as Reconnecting is shown, before the wait for the first try has begun.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_as_reconnecting_is_shown_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var opens = f.Transport.Opens;
+        f.Rig.Observer.OnChanged = state =>
+        {
+            if (state.Phase == LinkPhase.Reconnecting)
+            {
+                f.Rig.Observer.OnChanged = null;
+                _ = f.Link.Resume();
+            }
+        };
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        f.Transport.Drop();
+
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped
+        f.Rig.Gate.Release(FakeStep.Open);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
+        Assert.Equal(opens + 1, f.Transport.Opens);
         _ = await f.Link.Disconnect();
     }
 

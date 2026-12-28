@@ -12,6 +12,8 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
 
     string IListed.Summary => Line;
 
+    bool IListed.IsAnswerOld => Draft.Changed;
+
     /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
     internal required string Key { get; init; }
 

@@ -4,6 +4,7 @@ using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -37,6 +38,20 @@ public sealed class AgentNodeLaunchFenceTests
         Assert.Equal(1, brief.Split("<untrusted source=", StringSplitOptions.None).Length - 1);
     }
 
+    [Fact]
+    public async Task A_started_session_is_handed_to_the_card_with_its_checkout_and_branch()
+    {
+        var links = new FakeCardLinks();
+
+        var (launcher, _) = await Launch(WorkflowRunMode.Live, options: null, links);
+
+        var linked = Assert.Single(links.Starts);
+        Assert.Equal(Assert.Single(launcher.Requests).Launch, linked.Launch);
+        Assert.Equal(AgentId.From("claude-code"), linked.Agent);
+        Assert.Equal("/work/web", linked.Checkout);
+        Assert.Equal(NodeRunAddress.Of(WorkflowRunId.Of(WorkflowSlug.From("fence-test"), revision: 1, occurrence: 1), NodeId.From("agent"), 0).WorkBranch, linked.Branch);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("""{"withAgents":false}""")]
@@ -58,7 +73,7 @@ public sealed class AgentNodeLaunchFenceTests
         Assert.Equal("would have: run agent in web", output["would"]![0]!.GetValue<string>());
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(string mode, string? options)
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(string mode, string? options, ICardAgentLinks? cards = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -76,13 +91,25 @@ public sealed class AgentNodeLaunchFenceTests
         var recorder = new AgentLaunchRecorder(slice.Store, slice.Held, slice.Events, new LaunchLiveness(), slice.Clock);
         var launching = new AgentNodeLaunching(
             new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
-            workflows,
+            new GraphResourceEnsurer(provisioner: null, workflows),
             new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")),
             new AgentLaunchStart(
                 new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
-                recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)));
+                recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
+            cards: cards);
 
         return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0), Token));
+    }
+
+    private sealed class FakeCardLinks : ICardAgentLinks
+    {
+        public List<CardAgentStart> Starts { get; } = [];
+
+        public ValueTask Link(WorkflowRun run, CardAgentStart start, CancellationToken cancellationToken)
+        {
+            Starts.Add(start);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class Approved(LoadedProfile profile) : IApprovedProfile

@@ -16,7 +16,7 @@ public sealed class DiskSessionSandboxesTests : IDisposable
 {
     private const string Slice = "sindri.slice/sindri-steps.slice";
     private const string Launch = "LCH-00000000000000000000000000000001";
-    private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly System.Text.Json.JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     private readonly TempHome _home = new();
     private readonly string _cgroups = Directory.CreateTempSubdirectory("aw-cgroup-").FullName;

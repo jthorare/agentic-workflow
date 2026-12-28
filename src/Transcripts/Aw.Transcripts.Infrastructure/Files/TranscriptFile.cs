@@ -10,6 +10,18 @@ namespace Aw.Transcripts.Infrastructure.Files;
 /// <param name="ParentPath">For a subagent file known by its place (Claude Code, Cursor): the parent session's file; null otherwise.</param>
 internal sealed record TranscriptFile(TranscriptProvider Provider, string Path, DateTimeOffset ModifiedAt, string? ParentPath)
 {
+    private const string CodexPrefix = "rollout-yyyy-MM-ddTHH-mm-ss-";
+
+    /// <summary>Whether this is the main file of an agent's session. The name is the session's id; a Codex name has the start time in front of it.</summary>
+    /// <param name="agentSession">The agent's own session id, whole.</param>
+    /// <returns>True when the file is that session's.</returns>
+    public bool IsOf(string agentSession)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(Path);
+        var id = Provider != TranscriptProvider.Codex ? name : name.Length > CodexPrefix.Length ? name[CodexPrefix.Length..] : null;
+        return !IsSubagentByPlace && string.Equals(id, agentSession, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The file's opaque ref. A method, not a property: a typed-id property must be required on read (ARCH-ID-002), and this one is derived.</summary>
     /// <returns>The ref.</returns>
     public SessionRef SessionOf() => TranscriptRefs.ForFile(Provider, Path);

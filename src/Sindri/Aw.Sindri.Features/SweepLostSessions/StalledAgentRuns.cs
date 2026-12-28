@@ -22,7 +22,7 @@ internal sealed class StalledAgentRuns(LaunchLiveness liveness, TimeProvider clo
         var found = new List<StalledAgentRun>();
         foreach (var launch in liveness.Active())
         {
-            if (files.ToolRunning(launch) || (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not { } turn || !LaunchRules.IdleTurn(turn, now))   // an API-error stop (turn-failed) is idle too
+            if (files.ToolRunning(launch) || files.BackgroundRunning(launch) || (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not { } turn || !LaunchRules.IdleTurn(turn, now))   // an API-error stop (turn-failed) is idle too
             {
                 continue;
             }

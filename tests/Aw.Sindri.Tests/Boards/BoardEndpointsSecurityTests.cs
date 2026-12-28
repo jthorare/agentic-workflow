@@ -178,7 +178,7 @@ public sealed class BoardEndpointsSecurityTests
         var callers = new AsyncLocalCallerContextAccessor(new SequentialIdGenerator());
         var ready = new FixedStatus(new ViewsStatus(Cursor: 99, LedgerHead: 99, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null));
         using var gate = new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, ready);
-        var link = new LinkBoardCardService(cards, gate, callers);
+        var link = new LinkBoardCardService(cards, gate, h.Boards.Views.Views, callers);
         var reopen = new ReopenBoardCardService(cards, gate, callers);
         using var entered = new ManualResetEventSlim();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

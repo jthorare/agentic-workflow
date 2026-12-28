@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
@@ -39,15 +38,9 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
 
     private static string Served(string slug, string scenario) => File.ReadAllText(Golden.SourcePath(typeof(CliLinearProjectVerbsTests).Assembly, ApiGolden.PathOf(slug, scenario)));
 
-    // the page's card of the project: what Sindri stores ('led' is the owner's own, 'attached' is led by Sam Lee and has no description)
-    private static RoutedApi Stored(string typed, string scenario = "led", string? leadId = LeadId) => new RoutedApi().OnRaw("/sindri/projects/" + Uri.EscapeDataString(typed), HttpStatusCode.OK, Card(scenario, leadId));
-
-    private static string Card(string scenario, string? leadId)
-    {
-        var answer = JsonNode.Parse(Served("projects-id", scenario))!;
-        answer["project"]!["lead"]!["id"] = leadId;
-        return answer.ToJsonString();
-    }
+    // Linear's project as GET /sindri/linear/projects/{project} reads it live: led by LeadId, from 2026-01-05 to 2026-02-27
+    private static RoutedApi Live(string route = Id, string description = "Rebuild [checkout](https://docs.example/checkout).") => new RoutedApi().OnRaw($"{Projects}/{route}", HttpStatusCode.OK,
+        $$"""{"project":"linear:project/{{Id}}","name":"Checkout rewrite","description":"{{description}}","url":null,"state":"started","leadId":"{{LeadId}}","startDate":"2026-01-05","targetDate":"2026-02-27","teams":["ENG"],"updatedAt":"2026-01-01T00:00:00Z"}""");
 
     private static string Created(string clientId) => $$"""{"outcome":"applied","clientId":"{{clientId}}","project":{{View}},"slow":false}""";
 
@@ -91,7 +84,7 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     [InlineData("https://linear.app/acme/project/billing-0a1b2c3d4e5f", "0a1b2c3d4e5f")]
     public async Task Edit_takes_an_id_a_key_or_a_url_and_sends_only_the_fields_given(string typed, string route)
     {
-        var api = Stored(typed == Id ? Key : typed).OnPostRaw($"{Projects}/{route}/change", HttpStatusCode.OK, Edited("false"));
+        var api = Live(route).OnPostRaw($"{Projects}/{route}/change", HttpStatusCode.OK, Edited("false"));
 
         var code = await Run(api, "edit", typed, "--name", "Billing", "--clear-lead", "--target", "2026-03-31");
 
@@ -103,40 +96,38 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task An_edit_with_nothing_to_change_says_so()
     {
-        var api = Stored(Key).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("true"));
+        var api = Live().OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("true"));
 
         Assert.Equal((0, $"nothing to change on linear:project/{Id}\n"), (await Run(api, "edit", Id, "--name", "Billing"), Out));
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData("led", """{"name":"Checkout rewrite","description":"Rebuild checkout on the new payments API.","lead":"00000000-0000-4000-8000-0000000000a9","targetDate":"2026-01-31"}""")]
-    [InlineData("attached", """{"name":"Mobile app","description":"","lead":"00000000-0000-4000-8000-0000000000a9","targetDate":null}""")]
-    public async Task Edit_sends_the_stored_value_of_every_field_it_changes_so_Linears_newer_one_is_a_conflict(string stored, string opened)
+    // why: Sindri's stored copy is one projects feed tick old, has no start date and nothing of a project that isn't on the Projects page; Linear's live values cover all three (#5489)
+    [Fact, Trait("Lane", "unit")]
+    public async Task Edit_reads_the_project_live_and_sends_Linears_value_of_every_field_it_changes_as_the_opened_one()
     {
-        var api = Stored(Key, stored).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
+        var api = Live().OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
 
-        var code = await Run(api, "edit", Key, "--name", "a", "--description", "b", "--clear-lead", "--target", "2026-03-31");
+        var code = await Run(api, "edit", Key, "--name", "a", "--description", "b", "--clear-lead", "--start", "2026-01-12", "--target", "2026-03-31");
 
-        Assert.Equal((0, string.Empty), (code, _error.ToString()));
-        Assert.Equal(opened, Opened(api));
+        Assert.Equal((0, string.Empty), (code, Err));
+        Assert.Equal($$"""{"name":"Checkout rewrite","description":"Rebuild [checkout](https://docs.example/checkout).","lead":"{{LeadId}}","startDate":"2026-01-05","targetDate":"2026-02-27"}""", Opened(api));
+        Assert.Equal([("GET", $"{Projects}/{Id}"), ("POST", $"{Projects}/{Id}/change")], api.Calls.Select(static c => (c.Method, c.Path)));
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData("led")]
-    [InlineData("attached")]
-    public async Task Edit_says_it_could_not_compare_a_lead_whose_id_Sindri_does_not_have(string stored)
+    [Fact, Trait("Lane", "unit")]
+    public async Task Edit_sends_null_as_the_opened_value_of_a_field_Linear_has_none_for()
     {
-        var api = Stored(Key, stored, leadId: null).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
+        var api = new RoutedApi().OnRaw($"{Projects}/{Id}", HttpStatusCode.OK, View).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
 
-        var code = await Run(api, "edit", Key, "--clear-lead");
+        _ = await Run(api, "edit", Key, "--lead", "Sam Lee", "--start", "2026-01-12", "--description", "b");
 
-        Assert.Equal((0, "{}", "not compared with Linear, Sindri has no stored value: lead\n"), (code, Opened(api), Err));
+        Assert.Equal("""{"description":"","lead":null,"startDate":null}""", Opened(api));
     }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Edit_sends_no_opened_value_for_a_field_it_does_not_change()
     {
-        var api = Stored(Key).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
+        var api = Live().OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
 
         _ = await Run(api, "edit", Key, "--name", "a");
 
@@ -146,47 +137,29 @@ public sealed class CliLinearProjectVerbsTests : IDisposable
     [Theory, Trait("Lane", "unit")]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_field_that_changed_in_Linear_is_exit_1_with_the_conflict_on_stderr(bool json)
+    public async Task A_field_that_changed_in_Linear_since_the_live_read_is_exit_1_with_the_conflict_on_stderr(bool json)
     {
-        var api = Stored(Key).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.Conflict, Served("linear-project-change", "conflict"));
+        var api = Live().OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.Conflict, Served("linear-project-change", "conflict"));
         string[] args = json ? ["edit", Key, "--name", "a", "--json"] : ["edit", Key, "--name", "a"];
 
         var code = await Run(api, args);
 
-        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\nif you made the last edit yourself, wait for the next projects sync and try again\n"), (code, Out, Err));
+        Assert.Equal((1, string.Empty, "SND-LINEAR-409 the project changed in Linear at 10:01; nothing was sent\n"), (code, Out, Err));
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task Edit_says_which_fields_it_could_not_compare_because_Sindri_stores_no_start_date()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SND-LINEAR-005", HttpStatusCode.NotFound)]
+    [InlineData("SND-AUTH-002", HttpStatusCode.Forbidden)]
+    [InlineData("SND-LINEAR-010", HttpStatusCode.ServiceUnavailable)]
+    public async Task An_edit_whose_live_read_fails_prints_that_error_and_sends_nothing(string code, HttpStatusCode status)
     {
-        var api = Stored(Key).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
+        var api = new RoutedApi().OnRaw($"{Projects}/{Id}", status, $$"""{"type":"about:blank","title":"{{code}}","status":{{((int)status).ToString(CultureInfo.InvariantCulture)}},"detail":"no (fix: read this)"}""");
 
-        var code = await Run(api, "edit", Key, "--name", "a", "--start", "2026-01-12");
+        var exit = await Run(api, "edit", Key, "--name", "a");
 
-        Assert.Equal((0, "not compared with Linear, Sindri has no stored value: startDate\n"), (code, Err));
-        Assert.Equal("""{"name":"Checkout rewrite"}""", Opened(api));
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task Edit_does_not_compare_an_attached_projects_target_because_it_may_be_the_owners_own()
-    {
-        var card = Served("projects-id", "attached").Replace("\"target\": null", "\"target\": \"2026-02-01\"", StringComparison.Ordinal);
-        var api = new RoutedApi().OnRaw("/sindri/projects/" + Uri.EscapeDataString(Key), HttpStatusCode.OK, card).OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
-
-        _ = await Run(api, "edit", Key, "--target", "2026-03-31");
-
-        Assert.Equal(("{}", "not compared with Linear, Sindri has no stored value: targetDate\n"), (Opened(api), Err));
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task Edit_of_a_project_that_is_not_on_the_page_is_sent_and_says_nothing_was_compared()
-    {
-        var api = new RoutedApi().OnRaw("/sindri/projects/" + Uri.EscapeDataString(Key), HttpStatusCode.NotFound, """{"type":"about:blank","title":"SND-PROJECT-404","status":404,"detail":"No project"}""")
-            .OnPostRaw($"{Projects}/{Id}/change", HttpStatusCode.OK, Edited("false"));
-
-        var code = await Run(api, "edit", Key, "--name", "a", "--clear-lead");
-
-        Assert.Equal((0, $"edited {Key}\n", "not compared with Linear, Sindri has no stored value: name, lead\n"), (code, Out, Err));
+        Assert.Equal((2, string.Empty), (exit, Out));
+        Assert.StartsWith(code + " ", Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(api.Calls, static c => c.Method == "POST");
     }
 
     [Theory, Trait("Lane", "unit")]

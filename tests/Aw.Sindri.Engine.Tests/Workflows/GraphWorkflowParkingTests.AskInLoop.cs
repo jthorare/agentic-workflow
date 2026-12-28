@@ -36,7 +36,7 @@ public sealed partial class GraphWorkflowParkingTests
         using var limit = Limit();
         _ = await Answer(rig.Client.GetWorkflowHandle(first.BatchWorkflow!), new GraphAnswerInput("ask", Text: null, "yes", "human:test") { Item = 1 }, limit.Token);
         var second = await NthQuestion(rig, 2);
-        _ = await Answer(rig.Client.GetWorkflowHandle(second.BatchWorkflow!), new GraphAnswerInput("ask", Text: null, "no", "human:test") { Item = 2 }, limit.Token);
+        _ = await Answer(rig.Client.GetWorkflowHandle(second.BatchWorkflow!), new GraphAnswerInput("ask", Text: null, "no", "human:test") { Item = 2, Note = "not this one" }, limit.Token);
         var run = await rig.Final(started.RunId);
         var asks = await rig.ItemRuns(started.RunId, "ask");
 
@@ -46,6 +46,7 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal([NodeRunStatus.Succeeded, NodeRunStatus.Succeeded], new[] { asks[1].Status, asks[2].Status });
         Assert.Equal("yes", JsonNode.Parse(asks[1].Output!)!["answer"]!.GetValue<string>());
         Assert.Equal("no", JsonNode.Parse(asks[2].Output!)!["answer"]!.GetValue<string>());
+        Assert.Equal("not this one", JsonNode.Parse(asks[2].Output!)!["note"]!.GetValue<string>());
     }
 
     [Fact]

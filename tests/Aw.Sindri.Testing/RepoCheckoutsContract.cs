@@ -31,6 +31,21 @@ public abstract class RepoCheckoutsContract
     /// <returns>The path.</returns>
     protected abstract string MissingFolder();
 
+    /// <summary>A folder that is there and may not be read.</summary>
+    /// <returns>Its path.</returns>
+    protected abstract string UnreadableFolder();
+
+    /// <summary>A folder that is there, one that is gone and one that may not be read are told apart (#6964).</summary>
+    [Fact]
+    public void A_folder_is_there_gone_or_unreadable()
+    {
+        var checkouts = Create();
+
+        Expect.Equal(FolderReach.Present, checkouts.Reach(Clone()));
+        Expect.Equal(FolderReach.Gone, checkouts.Reach(MissingFolder()));
+        Expect.Equal(FolderReach.Unreadable, checkouts.Reach(UnreadableFolder()));
+    }
+
     /// <summary>A clone and a linked worktree are both checkouts.</summary>
     [Fact]
     public void A_clone_and_a_linked_worktree_are_checkouts()

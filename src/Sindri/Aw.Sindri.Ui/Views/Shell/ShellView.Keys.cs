@@ -31,7 +31,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        // Shift+A marks every Needs-you row seen, from any page.
+        // Shift+A takes the word "new" off the Needs-you rows, from any page.
         if (e is { Key: Key.A, KeyModifiers: KeyModifiers.Shift })
         {
             shell.MarkAllSeen();
@@ -58,7 +58,7 @@ internal sealed partial class ShellView
     }
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
-        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || e.Source is TextBox
+        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || IsTyping(e)
         || AnyLayerOpen(shell)
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
 
@@ -110,7 +110,7 @@ internal sealed partial class ShellView
     private static bool IsLastStopOf(Border frame, Visual focused) =>
         frame.GetVisualDescendants().OfType<InputElement>().LastOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled) is not { } last || ReferenceEquals(last, focused);
 
-    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen;
+    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Tour.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen;
 
     // The frame of the row that the focused control is in, when that row is the one the sheet shows.
     private Border? OpenRowFrame(Visual focused) =>

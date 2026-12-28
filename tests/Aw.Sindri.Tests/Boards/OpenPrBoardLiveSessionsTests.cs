@@ -51,7 +51,7 @@ public sealed class OpenPrBoardLiveSessionsTests
     }
 
     private async Task<ComposedBoard> Compose(BoardId? board = null) =>
-        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot).Compose(board ?? _board, Token)).Value!;
+        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)).Compose(board ?? _board, Token)).Value!;
 
     private void Publish(params ObservedSession[] sessions) =>
         _snapshot.Publish(new SessionSnapshot(sessions, [], [], KnownInstants.Epoch));

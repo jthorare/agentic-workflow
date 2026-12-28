@@ -7,8 +7,8 @@ using Aw.Sindri.Core.Home;
 namespace Aw.Sindri.Features.HomeDecisions;
 
 /// <summary>
-/// The owner's answer to a lane's question, written back to aw-meta (issue 4918, Boards D12; 'aw-meta owner-answer'). The one aw-meta write Sindri makes, and the owner's alone: a launched session is refused
-/// with SND-AUTH-002 (<see cref="OwnerCaller.Refusal"/>) before the program runs, whatever the caller above this checked. The team comes from the decision's key and is checked again; the text is 1 to
+/// The owner's answer to a lane's question, written back to aw-meta (issue 4918, Boards D12; 'aw-meta owner-answer'). The one aw-meta write Sindri makes, for a person or an agent session: any other
+/// caller is refused with SND-AUTH-002 (<see cref="OwnerCaller.Refusal"/>) before the program runs, whatever the caller above this checked. The team comes from the decision's key and is checked again; the text is 1 to
 /// <see cref="QuestionDelivery.AnswerMax"/> characters.
 /// </summary>
 /// <param name="program">Runs 'aw-meta owner-answer'.</param>

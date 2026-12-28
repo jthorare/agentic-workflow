@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
@@ -29,6 +30,35 @@ public sealed class ProjectsPolishLinearTests
         var page = await ShownNotConnected();
 
         Assert.Equal((false, true, "Linear not connected", true), (page.IsBanner, page.ShowsLinearNote, page.LinearNote, page.ShowsConnect));
+    }
+
+    [Fact]
+    public async Task A_never_connected_home_with_a_by_hand_project_and_no_sentence_shows_only_the_quiet_Linear_line()
+    {
+        var list = Golden("mixed");
+        list["empty"] = null;
+        list["emptyTone"] = null;
+        list["emptyCode"] = "linear-missing";
+        _f.Projects.Serve(list);
+
+        var page = await _f.Projects.Shown(Token);
+
+        Assert.Equal((false, false, true, true, true), (page.IsBanner, page.IsEmptyBlock, page.IsLinearMissing, page.ShowsLinearNote, page.ShowsConnect));
+    }
+
+    [Fact]
+    public async Task A_never_connected_home_with_only_a_finished_by_hand_project_still_shows_the_quiet_Linear_line()
+    {
+        var list = Golden("mixed");
+        list["projects"] = new JsonArray();
+        list["empty"] = null;
+        list["emptyTone"] = null;
+        list["emptyCode"] = "linear-missing";
+        _f.Projects.Serve(list);
+
+        var page = await _f.Projects.Shown(Token);
+
+        Assert.Equal((false, false, true, true, true), (page.IsBanner, page.IsEmptyBlock, page.IsLinearMissing, page.ShowsLinearNote, page.ShowsConnect));
     }
 
     [Fact]

@@ -41,7 +41,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
             {
                 try
                 {
-                    await Task.Delay(HealthViewModel.RetryEvery, clock, cancellationToken).ConfigureAwait(true);
+                    await health.NextLook(cancellationToken).ConfigureAwait(true);
                 }
                 catch (OperationCanceledException)
                 {
@@ -246,6 +246,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
     private async Task PingWhileFollowing(Uri url, CancellationTokenSource stop)
     {
         using var beat = new PeriodicTimer(HealthViewModel.PingEvery, clock);
+        var read = Task.CompletedTask;
         try
         {
             while (await beat.WaitForNextTickAsync(stop.Token).ConfigureAwait(true))
@@ -254,6 +255,10 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
                 if (ping.IsSuccess && ping.Value.Pid == _pid && ping.Value.Epoch == _epoch)
                 {
                     health.Answered();
+                    if (read.IsCompleted)
+                    {
+                        read = health.Beat(url, stop.Token);   // why: beside the pings, so a slow read can't make Sindri look stale
+                    }
                 }
                 else if (ping.IsError && ping.Error.Kind == ErrorKind.Forbidden)
                 {

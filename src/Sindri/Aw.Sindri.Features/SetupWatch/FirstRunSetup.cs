@@ -94,7 +94,7 @@ internal sealed class FirstRunSetup(IProfileSource live, AgentTargetSearch searc
         }
 
         item.Config["repo"] = repo.Value;
-        var created = await create.Create(_hello, GraphJson.Write(template.Spec), cancellationToken).ConfigureAwait(false);
+        var created = await create.Create(_hello, GraphJson.Write(template.Spec with { Name = _hello.Value }), cancellationToken).ConfigureAwait(false);
         if (created.IsError && !string.Equals(created.Error.Code, SindriErrors.GraphSlugTaken.Code, StringComparison.Ordinal))
         {
             return false;

@@ -225,7 +225,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     internal Uri? Failed(Error error, Uri api) =>
         string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
             ? NotRunning(Labels.NothingAnswered, api.Authority)
-            : Unreadable(error);
+            : Unreadable(error, api);
 
     /// <summary>Not running, and why.</summary>
     /// <param name="reason">The reason in words.</param>
@@ -267,6 +267,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     // The ticker: "updated Ns ago", and after StaleAfter without an event, a status or an answered ping the word stale.
     internal void Age()
     {
+        RunTicks();
         lock (_gate)
         {
             if (State is not (ShellState.Normal or ShellState.Stale))
@@ -286,7 +287,7 @@ internal sealed partial class HealthViewModel(IEndpointRecordSource records, ISi
     // The pill for the state now (under the gate): its age counts from the last event, status or answered ping.
     private void Word()
     {
-        Pill.Show(State, clock.GetUtcNow() - (_projectedAt ?? _heard), _failedRefreshes >= NotRespondingAfter, _health, new HealthPill.PillProfile(IsProfileMissing, IsProfileUnreadable));
+        Pill.Show(State, clock.GetUtcNow() - (_projectedAt ?? _heard), _failedRefreshes >= NotRespondingAfter, _health, new HealthPill.PillProfile(IsProfileMissing, IsProfileUnreadable, _starting));
         StripName = Pill.IsDataStale ? HealthLine + " · " + Labels.Stale : HealthLine;
         ShowSystemState();
     }

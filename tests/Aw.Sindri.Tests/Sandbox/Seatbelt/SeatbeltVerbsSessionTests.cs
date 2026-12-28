@@ -60,7 +60,7 @@ public sealed class SeatbeltVerbsSessionTests : IDisposable
     {
         var directory = Path.Combine(_home.Path, "area");
         _ = Directory.CreateDirectory(directory);
-        await File.WriteAllBytesAsync(Path.Combine(directory, "sandbox-plan.json"), AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), AwJson.CreateOptions(SindriJsonContext.Default)), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(Path.Combine(directory, "sandbox-plan.json"), AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), SindriJson.CreateOptions()), TestContext.Current.CancellationToken);
 
         var exit = await RunOnMac("sandbox", "exec", directory);
 

@@ -21,7 +21,7 @@ public sealed class RunsFilterTests
 
     [Theory]
     [InlineData("running", new[] { WorkflowRunStatus.Queued, WorkflowRunStatus.Running, WorkflowRunStatus.Waiting })]
-    [InlineData("ended", new[] { WorkflowRunStatus.Succeeded })]
+    [InlineData("ended", new[] { WorkflowRunStatus.Succeeded, WorkflowRunStatus.Failed, WorkflowRunStatus.Cancelled })]
     [InlineData("succeeded", new[] { WorkflowRunStatus.Succeeded })]
     [InlineData("failed", new[] { WorkflowRunStatus.Failed })]
     [InlineData("cancelled", new[] { WorkflowRunStatus.Cancelled })]

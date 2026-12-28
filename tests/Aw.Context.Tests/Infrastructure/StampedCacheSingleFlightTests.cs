@@ -67,6 +67,25 @@ public sealed class StampedCacheSingleFlightTests
         Assert.Equal("map", again.Value);
     }
 
+    // #5852: a map snapshot is large, so the one a write made stale must not stay held while its successor loads.
+    [Fact, Trait("Lane", "unit")]
+    public async Task What_an_older_stamp_held_is_let_go_before_the_next_load()
+    {
+        var cache = new StampedCache<string>();
+        cache.Put("current", 1, "old map");
+        cache.Put("draft", 1, "old draft");
+        (string? Current, string? Draft) duringLoad = ("unset", "unset");
+        Task<Result<string?>> Load()
+        {
+            duringLoad = (cache.Get("current", 1), cache.Get("draft", 1));
+            return Task.FromResult(Results.Success<string?>("map"));
+        }
+
+        _ = await cache.GetOrLoad("current", 2, Load, TestContext.Current.CancellationToken);
+
+        Assert.Equal((null, null), duringLoad);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Without_a_stamp_every_caller_loads()
     {

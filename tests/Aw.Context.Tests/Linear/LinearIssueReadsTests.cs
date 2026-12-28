@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
@@ -73,6 +74,14 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
     private static IEnumerable<string> Identifiers(LinearIssuePage page) => page.Issues.Select(static i => i.Fields.Identifier);
 
     private ContextScope Session(string repo) => _world.Scope with { Caller = new ContextCaller(ContextCallerKind.Session, ContextRepoName.From(repo), ContextClient.Mcp) };
+
+    private ContextScope SessionWithSessionsOff()
+    {
+        var section = Assert.IsType<JsonObject>(JsonNode.Parse(Assert.NotNull(_world.Scope.Settings).GetRawText()));
+        section["sessions"] = new JsonObject { ["enabled"] = false };
+        using var document = JsonDocument.Parse(section.ToJsonString());
+        return Session("split-panes") with { Settings = document.RootElement.Clone() };
+    }
 
     [Fact]
     public async Task A_list_is_every_issue_newest_first()
@@ -161,17 +170,43 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_session_of_a_repo_the_profile_does_not_name_sees_nothing_and_one_of_its_repos_sees_the_issues()
+    public async Task A_session_of_a_repo_the_profile_does_not_name_is_refused_and_one_of_its_repos_sees_the_issues()
     {
-        var stranger = await List(scope: Session("unlisted"));
+        await EveryReadIsRefused(Session("unlisted"), ContextErrors.UnknownAnchor.Code);
         var own = await List(scope: Session("split-panes"));
-        var one = await Facade(i => i.IssueGet(Key(Id("ENG-1")), Session("unlisted"), Ct));
-        var comments = await Facade(i => i.IssueComments(Key(Id("ENG-1")), Session("unlisted"), Ct));
 
-        Assert.Empty(stranger.Issues);
         Assert.Equal(3, own.Issues.Count);
-        Assert.Null(one);
-        Assert.Empty(comments);
+    }
+
+    [Fact]
+    public async Task A_session_of_a_repo_left_out_of_context_repos_is_refused()
+    {
+        var section = Assert.IsType<JsonObject>(JsonNode.Parse(Assert.NotNull(_world.Scope.Settings).GetRawText()));
+        section["repos"] = new JsonArray("other");
+        using var document = JsonDocument.Parse(section.ToJsonString());
+        var scope = Session("split-panes") with { Settings = document.RootElement.Clone(), Repos = [.. _world.Scope.Repos, new ContextRepo(ContextRepoName.From("other"), "/work/other")] };
+
+        await EveryReadIsRefused(scope, ContextErrors.UnknownAnchor.Code);
+    }
+
+    [Fact]
+    public async Task A_session_that_names_no_repo_is_refused()
+    {
+        var scope = _world.Scope with { Caller = new ContextCaller(ContextCallerKind.Session, Repo: null, ContextClient.Mcp) };
+
+        await EveryReadIsRefused(scope, ContextErrors.McpRepoMissing.Code);
+    }
+
+    private async Task EveryReadIsRefused(ContextScope scope, string code)
+    {
+        var key = Key(Id("ENG-1"));
+
+        Assert.Equal(code, (await Refused(i => i.IssueList(new LinearIssueFilter(), after: null, scope, Ct))).Code);
+        Assert.Equal(code, (await Refused(i => i.IssueGet(key, scope, Ct))).Code);
+        Assert.Equal(code, (await Refused(i => i.IssueCounts(new LinearIssueFilter(), scope, Ct))).Code);
+        Assert.Equal(code, (await Refused(i => i.IssueComments(key, scope, Ct))).Code);
+        Assert.Equal(code, (await Refused(i => i.IssueLookups("ENG", scope, Ct))).Code);
+        Assert.Equal(code, (await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), scope, Ct))).Code);
     }
 
     [Fact]
@@ -194,25 +229,61 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_pickers_of_a_team_read_for_the_owner_and_not_for_a_session()
+    public async Task The_pickers_of_a_team_read_for_the_owner_and_for_a_session_of_a_mapped_repo()
     {
         var lookups = await Facade(i => i.IssueLookups("ENG", _world.Scope, Ct));
         var unknown = await Facade(i => i.IssueLookups("OPS", _world.Scope, Ct));
-        var refused = await Refused(i => i.IssueLookups("ENG", Session("split-panes"), Ct));
+        var session = await Facade(i => i.IssueLookups("ENG", Session("split-panes"), Ct));
 
         Assert.Equal("ENG", lookups?.TeamKey);
         Assert.Equal(["Backlog", "Todo", "In Progress", "Done", "Canceled"], lookups?.States.Select(static s => s.Name), StringComparer.Ordinal);
         Assert.Contains(lookups?.Members ?? [], static m => string.Equals(m.Name, "Ada Fixture", StringComparison.Ordinal));
         Assert.Null(unknown);
+        Assert.Equal("ENG", session?.TeamKey);
+    }
+
+    [Fact]
+    public async Task A_session_reads_what_changed_like_the_owner()
+    {
+        var marker = _world.Clock.GetUtcNow();
+        _world.Clock.Advance(TimeSpan.FromHours(1));
+        await _world.Update(Id("ENG-1"), new JsonObject { ["stateId"] = _world.Linear.StateId("ENG", "In Progress") });   // a teammate moves Ada's issue
+        _ = await _world.Tick();
+
+        var owner = await Facade(i => i.IssueSince(marker, ExternalId.From(_ada), _world.Scope, Ct));
+        var session = await Facade(i => i.IssueSince(marker, ExternalId.From(_ada), Session("split-panes"), Ct));
+
+        Assert.Equal("ENG-1", Assert.Single(session.Changes).Identifier);
+        Assert.Equal(owner.Changes.Count, session.Changes.Count);
+        Assert.Equal(owner.Mentions.Count, session.Mentions.Count);
+    }
+
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_no_issue_list()
+    {
+        var refused = await Refused(i => i.IssueList(new LinearIssueFilter(), after: null, SessionWithSessionsOff(), Ct));
+
         Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
     }
 
     [Fact]
-    public async Task The_strip_is_closed_to_a_session()
+    public async Task With_sessions_off_a_session_reads_no_issue()
     {
-        var refused = await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), Session("split-panes"), Ct));
+        var refused = await Refused(i => i.IssueGet(Key(Id("ENG-1")), SessionWithSessionsOff(), Ct));
 
         Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
+    }
+
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_neither_the_pickers_nor_what_changed()
+    {
+        var off = SessionWithSessionsOff();
+
+        var pickers = await Refused(i => i.IssueLookups("ENG", off, Ct));
+        var changes = await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), off, Ct));
+
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, pickers.Code);
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, changes.Code);
     }
 
     [Fact]

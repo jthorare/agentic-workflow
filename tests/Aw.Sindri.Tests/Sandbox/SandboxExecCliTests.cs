@@ -50,7 +50,7 @@ public sealed class SandboxExecCliTests : IDisposable
     {
         var directory = Path.Combine(_home.Path, "area");
         _ = Directory.CreateDirectory(directory);
-        File.WriteAllBytes(Path.Combine(directory, "sandbox-plan.json"), AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), AwJson.CreateOptions(SindriJsonContext.Default)));
+        File.WriteAllBytes(Path.Combine(directory, "sandbox-plan.json"), AwJson.Serialize(SandboxPlannerTests.Build(Req.WriteScope), SindriJson.CreateOptions()));
         return directory;
     }
 

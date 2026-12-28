@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Buffers;
+using System.Globalization;
 
 namespace Aw.Context.Core.Graph;
 
@@ -12,8 +12,18 @@ public static class LinkIds
     public static LinkId For(GraphEdge edge)
     {
         ArgumentNullException.ThrowIfNull(edge);
-        var type = edge.Type.ToString().ToLowerInvariant();
-        var text = $"{edge.From.Value}\n{edge.To.Value}\n{type}";
-        return LinkId.From("edge:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16]);
+        var type = edge.Type.ToString();
+        var (from, to) = (edge.From.Value, edge.To.Value);
+        var text = ArrayPool<char>.Shared.Rent(from.Length + to.Length + type.Length + 2);
+        try
+        {
+            _ = text.AsSpan().TryWrite(CultureInfo.InvariantCulture, $"{from}\n{to}\n", out var written);
+            var named = type.AsSpan().ToLowerInvariant(text.AsSpan(written));
+            return LinkId.From(ContentId.Of("edge:", text.AsSpan(0, written + named)));
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(text);
+        }
     }
 }

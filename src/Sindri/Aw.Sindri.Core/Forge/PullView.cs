@@ -16,4 +16,8 @@ namespace Aw.Sindri.Core.Forge;
 /// <param name="HeadRef">The head branch's name; empty where the port does not read it. Untrusted text.</param>
 /// <param name="Body">The body, or null where the port does not read it. Untrusted text.</param>
 /// <param name="HeadRepo">The repository the head branch lives in as "owner/name"; null when the forge does not say (a fork it can't name).</param>
-public sealed record PullView(string Link, PullState State, string HeadSha, bool? Mergeable, string? ReviewDecision, PullChecks Checks, IReadOnlyList<string> Labels, string Base, string? BaseSha = null, string Title = "", string Author = "", bool Draft = false, string HeadRef = "", string? Body = null, string? HeadRepo = null);
+public sealed record PullView(string Link, PullState State, string HeadSha, bool? Mergeable, string? ReviewDecision, PullChecks Checks, IReadOnlyList<string> Labels, string Base, string? BaseSha = null, string Title = "", string Author = "", bool Draft = false, string HeadRef = "", string? Body = null, string? HeadRepo = null)
+{
+    /// <summary>When the pull request was opened, or null where the port does not read it.</summary>
+    public DateTimeOffset? OpenedAt { get; init; }
+}

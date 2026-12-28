@@ -32,10 +32,13 @@ public sealed partial class PromptBlock(IGraphModelPort model) : IGraphBlock
     public BlockGroup Group => BlockGroup.AI;
 
     /// <inheritdoc />
+    public string Effect => GraphEffect.Read;
+
+    /// <inheritdoc />
     public bool IsTrigger => false;
 
     /// <inheritdoc />
-    public BlockSchema Config { get; } = new([new("prompt", BlockFieldType.Text, Caption: "Question for the model"), new("output", BlockFieldType.Map, Caption: "Answer shape")]);
+    public BlockSchema Config { get; } = new([new("prompt", BlockFieldType.Text, Caption: "Question for the model"), new("output", BlockFieldType.Map, Caption: "Answer shape"), new("noTools", BlockFieldType.Boolean, Required: false, Caption: "Ask a model with no tools")]);
 
     /// <inheritdoc />
     public string Example => """{"prompt":"Summarize {{search.facts}}","output":{"type":"object","required":["summary"],"properties":{"summary":{"type":"string"}}}}""";
@@ -62,6 +65,11 @@ public sealed partial class PromptBlock(IGraphModelPort model) : IGraphBlock
     public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
+        if (config["noTools"] is { } flag && !(flag is JsonValue set && set.TryGetValue<bool>(out _)))
+        {
+            return [("noTools", "Write true or false, not a reference")];
+        }
+
         return config["output"] is JsonObject schema && SchemaProblem(schema) is { } problem ? [("output", problem)] : [];
     }
 

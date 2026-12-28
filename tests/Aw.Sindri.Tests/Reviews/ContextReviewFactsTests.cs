@@ -26,6 +26,8 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ReviewListFacts;
 using Aw.Sindri.Host.IndexSources;
+using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Views;
 using Aw.Sindri.Tests.Workflow.Blocks.Input;
 using Microsoft.Extensions.DependencyInjection;
 using RecordKey = Aw.Context.Core.Sources.RecordKey;
@@ -43,13 +45,13 @@ public sealed class ContextReviewFactsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task Approve()
+    private async Task Approve(string context = Context)
     {
-        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api"), new RepoEntry("web", "/repos/web")], Context: JsonDocument.Parse(Context).RootElement.Clone())).Value;
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", "/repos/api"), new RepoEntry("web", "/repos/web")], Context: JsonDocument.Parse(context).RootElement.Clone())).Value;
         _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Ct);
     }
 
-    private ContextReviewFacts Facts() => new(_h.Profiles, _h.Callers, EngineProxy.Of(_context), new ContextLibraryState(EngineProxy.Of(_context), new LibraryHost { Home = "/home/joi", StateDefault = "/home/joi/.agentic-workflow" }));
+    private ContextReviewFacts Facts() => new(_h.Profiles, _h.Callers, EngineProxy.Of(_context), new ContextLibraryState(EngineProxy.Of(_context), new LibraryHost { Home = "/home/joi", StateDefault = "/home/joi/.agentic-workflow" }), new InMemoryConnectionStore(), new ViewsHarness().Views);
 
     private static StoredRecord Pull(string key, RecordState state, PullFacts? facts = null) =>
         new(RecordKey.From(key), SourceId.From("github"), RecordKind.Pr, Repo: null, AudienceKey.From("repo:acme/api"), $"Title of {key}", Url: "https://github.com/" + key, Author: "sam-dev", state, StateRaw: "open",
@@ -87,6 +89,15 @@ public sealed class ContextReviewFactsTests
         Assert.Equal(["owner:library", "repo:acme/api", "repo:acme/web"], _context.AskedAudience!.Allowed.Select(static k => k.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_human_reads_a_listed_repo_under_another_clone_name()
+    {
+        await Approve("""{"sources":{"github":{"repos":["acme/api","acme/service-api"]}}}""");
+        using var caller = _h.Callers.EnterService("reviews-test");
+        _ = await Facts().Read(Ct);
+        Assert.Contains("repo:acme/service-api", _context.AskedAudience!.Allowed.Select(static k => k.Value), StringComparer.Ordinal);
+    }
+
     /// <summary>#4520: a head branch and a merge flag travel GitHub's JSON -> GitHubWire.ReadPull -> the connector -> ConnectorFeed.Pull -> the stored PullFacts -> the review list's ReviewPull; a dropped argument anywhere ends in a null here.</summary>
     [Fact]
     public async Task A_head_branch_and_merge_flag_in_GitHubs_reply_reach_the_review_list_through_the_whole_chain()
@@ -109,6 +120,7 @@ public sealed class ContextReviewFactsTests
 
         var pull = Assert.Single(snapshot.Pulls);
         Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
+        Assert.Equal("someone/api", pull.HeadRepo);
         Assert.Equal(("bug", 2), (string.Join(',', pull.Labels ?? []), pull.CommentCount));   // the queue row's labels and comment count travel the same chain
     }
 

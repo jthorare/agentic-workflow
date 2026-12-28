@@ -37,7 +37,7 @@ public sealed class SessionIdFilesTests : IDisposable
     private void Rule(string? newestFile = null)
     {
         var rule = new CaptureRule(Pattern, newestFile ?? Path.Combine(Sessions, "*", "rollout-*.jsonl"), "rollout-.*-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.jsonl$");
-        Write(LaunchFiles.CaptureName(A.FirstLaunchId), System.Text.Encoding.UTF8.GetString(AwJson.Serialize(rule, AwJson.CreateOptions(SindriJsonContext.Default))));
+        Write(LaunchFiles.CaptureName(A.FirstLaunchId), System.Text.Encoding.UTF8.GetString(AwJson.Serialize(rule, SindriJson.CreateOptions())));
     }
 
     private string Rollout(string id, string day = "d1", DateTimeOffset? created = null)

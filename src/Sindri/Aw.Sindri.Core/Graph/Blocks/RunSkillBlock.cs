@@ -48,7 +48,7 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
     ]);
 
     /// <inheritdoc />
-    public string Example => """{"skill":"review","repo":"web","inputs":{"pr":"{{trigger.number}}"},"timeout":"2h"}""";
+    public string Example => """{"skill":"review","repo":"web","inputs":{"pr":"{{trigger.url}}"},"timeout":"2h"}""";
 
     /// <summary>The loaded skill block a node names, or null.</summary>
     /// <param name="config">The node's config.</param>
@@ -200,7 +200,7 @@ public sealed class RunSkillBlock(ISkillBlocks skills) : IGraphBlock
 
         if (Text(value) is not { } text)
         {
-            return $"'{key}' must be text (a reference such as '{{{{trigger.number}}}}' is text too)";
+            return $"'{key}' must be text (a reference such as '{{{{trigger.url}}}}' is text too)";
         }
 
         return input.Values is { } allowed && !text.Contains("{{", StringComparison.Ordinal) && !allowed.Contains(text, StringComparer.Ordinal)
