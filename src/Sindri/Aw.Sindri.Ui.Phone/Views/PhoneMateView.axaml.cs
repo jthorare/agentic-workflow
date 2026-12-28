@@ -19,7 +19,9 @@ internal sealed partial class PhoneMateView : UserControl
     {
         InitializeComponent();
         _finger = new Finger(Typing);
-        Chat.Content = new MateChatView();
+        var chat = new ChatView();
+        Chat.Content = chat;
+        DataContextChanged += (_, _) => chat.Host = DataContext as MateTab;
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
         SizeChanged += (_, _) => Measured();

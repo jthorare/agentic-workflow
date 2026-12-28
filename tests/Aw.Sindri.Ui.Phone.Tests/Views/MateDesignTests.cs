@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -41,28 +42,28 @@ public sealed class MateDesignTests
     [InlineData("See https://example.com:8443/a", "Open example.com:8443")]
     [InlineData("See https://example.com/acme/shop/pull/88", "Open example.com")]
     [InlineData("See https://github.com.example.com/acme/shop/pull/88", "Open github.com.example.com")]
-    public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(MateChatWords.LinksIn(text)).Label);
+    public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(ChatWords.LinksIn(text)).Label);
 
     // why: two buttons with the same words would leave nothing to choose by
     [Fact]
     public void Links_that_would_read_the_same_show_their_addresses() =>
         Assert.Equal(
             ["https://example.com/a", "https://example.com/b", "Open example.org"],
-            MateChatWords.LinksIn("https://example.com/a https://example.com/b https://example.org/c").Select(static l => l.Label),
+            ChatWords.LinksIn("https://example.com/a https://example.com/b https://example.org/c").Select(static l => l.Label),
             StringComparer.Ordinal);
 
     // why: the two letters look almost alike, and only the ASCII form of the host shows which one it is
     [Fact]
     public void An_address_that_shows_is_built_from_the_ascii_host() =>
         Assert.All(
-            MateChatWords.LinksIn("https://g\u00efthub.com/a https://g\u00efthub.com/b"),
+            ChatWords.LinksIn("https://g\u00efthub.com/a https://g\u00efthub.com/b"),
             static l => Assert.StartsWith("https://xn--", l.Label, StringComparison.Ordinal));
 
     [Fact]
     public Task A_message_that_may_not_have_arrived_says_so_in_the_colour_that_asks_you() => OnUi(() =>
     {
         var window = Open("9f-mate-not-arrived");
-        var captions = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.FindAncestorOfType<MateChatView>() is not null && t.Classes.Contains("phone-caption") && t.DataContext is MateBubble && t.IsEffectivelyVisible).ToList();
+        var captions = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.FindAncestorOfType<ChatView>() is not null && t.Classes.Contains("phone-caption") && t.DataContext is ChatBubble && t.IsEffectivelyVisible).ToList();
 
         var lost = Assert.Single(captions, static t => t.Text?.Contains("May not have arrived", StringComparison.Ordinal) == true);
 
@@ -75,9 +76,9 @@ public sealed class MateDesignTests
     public Task The_time_of_your_own_message_stands_under_its_right_edge() => OnUi(() =>
     {
         var window = Open("9-mate");
-        var times = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.DataContext is MateBubble && t.Classes.Contains("phone-caption") && t.IsEffectivelyVisible).ToList();
+        var times = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.DataContext is ChatBubble && t.Classes.Contains("phone-caption") && t.IsEffectivelyVisible).ToList();
 
-        Assert.All(times, static t => Assert.Equal(((MateBubble)t.DataContext!).IsYours ? TextAlignment.Right : TextAlignment.Start, t.TextAlignment));
+        Assert.All(times, static t => Assert.Equal(((ChatBubble)t.DataContext!).IsYours ? TextAlignment.Right : TextAlignment.Start, t.TextAlignment));
         window.Close();
     });
 

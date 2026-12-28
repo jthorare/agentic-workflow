@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -12,21 +13,21 @@ namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 public sealed class MateChatSettleTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private MateMessagesView _view = new("a", "idle", []);
     private string? _outcome = "delivered";
     private int _reads;
 
     public MateChatSettleTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             (_, _, _) =>
             {
                 _reads++;
                 return Task.FromResult<Result<MateMessagesView>>(_view);
             },
             (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, _outcome)),   // why: an older or newer Sindri may leave it out
-            _clock);
+            _clock, MateChatWords.Subject);
     }
 
     [Theory]
@@ -106,7 +107,7 @@ public sealed class MateChatSettleTests
         _chat.Shown(on: false);
     });
 
-    private List<MateBubble> Bubbles() => [.. _chat.Lines.OfType<MateBubble>()];
+    private List<ChatBubble> Bubbles() => [.. _chat.Lines.OfType<ChatBubble>()];
 
     private async Task Say(string text)
     {

@@ -10,6 +10,8 @@ Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ChatFolder.get -> string?
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ForgetChats(string! computer) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
