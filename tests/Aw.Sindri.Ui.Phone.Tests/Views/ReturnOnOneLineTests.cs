@@ -54,19 +54,25 @@ public sealed class ReturnOnOneLineTests
         Assert.Empty(wrong);
     });
 
-    // why: the screens' cases are only worth something while the sample screens still show these boxes. A card's answer box is there on the closed phone
-    // only: open, the chosen card stands beside the list, and it takes no typed answer
+    // why: the screens' cases are only worth something while the sample screens still show these boxes. The answer to a question is typed on
+    // the closed phone only: open, the chosen card stands beside the list, and it takes no typed answer
     [Theory]
-    [InlineData("2-add-computer", "Name")]
-    [InlineData("2-add-computer", "Host")]
-    [InlineData("2-add-computer", "User")]
-    [InlineData("2-add-computer", "Port")]
-    [InlineData("2-add-computer", "The computer's password")]
-    [InlineData("6c-card", "Reply to the agent")]
-    [InlineData("7b-needs-you-choices", "Your answer")]
-    public Task The_sample_screens_still_show_the_box(string fixture, string name) => OnUi(() =>
+    [InlineData("2-add-computer", "Name", 381, 678)]
+    [InlineData("2-add-computer", "Host", 381, 678)]
+    [InlineData("2-add-computer", "User", 381, 678)]
+    [InlineData("2-add-computer", "Port", 381, 678)]
+    [InlineData("2-add-computer", "The computer's password", 381, 678)]
+    [InlineData("6c-card", "Reply to the agent", 381, 678)]
+    [InlineData("2-add-computer", "Name", 866, 669)]
+    [InlineData("2-add-computer", "Host", 866, 669)]
+    [InlineData("2-add-computer", "User", 866, 669)]
+    [InlineData("2-add-computer", "Port", 866, 669)]
+    [InlineData("2-add-computer", "The computer's password", 866, 669)]
+    [InlineData("6c-card", "Reply to the agent", 866, 669)]
+    [InlineData("7b-needs-you-choices", "Your answer", 381, 678)]
+    public Task The_sample_screens_still_show_the_box(string fixture, string name, int width, int height) => OnUi(() =>
     {
-        var (window, boxes) = Open(fixture);
+        var (window, boxes) = Open(fixture, width, height);
 
         Assert.Contains(boxes, b => !b.AcceptsReturn && (AutomationProperties.GetName(b) ?? string.Empty).StartsWith(name, StringComparison.Ordinal));
         window.Close();
