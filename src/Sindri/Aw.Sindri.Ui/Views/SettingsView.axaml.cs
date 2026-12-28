@@ -33,6 +33,7 @@ internal sealed partial class SettingsView : UserControl
         _setup = _settings?.Setup;
         _setup?.RevealRequested += OnRevealRequested;
         WatchLinearReveal();
+        WatchCards();
         ReplaceChecklist(SettingsBody);
         PlaceThisApp(SettingsBody);
     }

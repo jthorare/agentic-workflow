@@ -48,8 +48,8 @@
     </Border>
 
     <!-- The sections on the left, the chosen one on the right; a filter shows every section it keeps. -->
-    <Grid ColumnDefinitions="200,*" ColumnSpacing="{StaticResource Space.LG}">
-      <ListBox x:Name="SettingsSections" VerticalAlignment="Top" Background="Transparent" ItemsSource="{Binding SectionList}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.LG}">
+      <ListBox x:Name="SettingsSections" MinWidth="140" MaxWidth="200" VerticalAlignment="Top" Background="Transparent" ItemsSource="{Binding SectionList}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
                Tapped="OnSectionTapped" AutomationProperties.Name="{Binding SectionListName}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsSectionEntry">
