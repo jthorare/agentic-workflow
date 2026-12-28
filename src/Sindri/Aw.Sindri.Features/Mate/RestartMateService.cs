@@ -22,26 +22,50 @@ internal sealed class RestartMateService(MateRunner runner, MateSeat seat, IMate
             return SindriErrors.AuthRefused.With("starting the Mate needs a caller");
         }
 
-        await MateStartGate.One.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (!await run.Turn(cancellationToken).ConfigureAwait(false))
+        {
+            return run.For(caller, SindriErrors.MateStartFailed.With("an earlier start has not ended yet"));
+        }
+
+        var isMine = true;   // the turn; the restart takes it over and gives it back when its work ends, which may be after the answer
         try
         {
             // why: read inside the turn, so a start that waited behind another one sees the Mate that one made
-            if (request.OnlyIfStopped)
+            if (request.OnlyIfStopped && await Standing(caller, cancellationToken).ConfigureAwait(false) is { } standing)
             {
-                if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } there)
-                {
-                    return SindriErrors.MateStandingUnknown.With("Sindri can't tell right now whether the Mate is running. Nothing was started or stopped. Try again.");
-                }
-
-                if (there.Alive)
-                {
-                    return seat.Status(there, forwarder.Port).SeenBy(caller);
-                }
+                return standing;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             var resume = request.Fresh ? null : runner.Last();
-            return run.For(caller, await run.ToTheEnd(ending => runner.Replace(resume, ending)).ConfigureAwait(false));
+            isMine = false;
+            return run.For(caller, await run.ToTheEnd(ending => Replace(resume, ending)).ConfigureAwait(false));
+        }
+        finally
+        {
+            if (isMine)
+            {
+                _ = MateStartGate.One.Release();
+            }
+        }
+    }
+
+    // The answer of a start that may not replace: the Mate that is there, or that nobody can tell. Null when none runs.
+    private async ValueTask<Result<MateStatus>?> Standing(CallerContext caller, CancellationToken cancellationToken)
+    {
+        if (await seat.Confirm(cancellationToken).ConfigureAwait(false) is not { } there)
+        {
+            return SindriErrors.MateStandingUnknown.With("Sindri can't tell right now whether the Mate is running. Nothing was started or stopped. Try again.");
+        }
+
+        return there.Alive ? seat.Status(there, forwarder.Port).SeenBy(caller) : null;
+    }
+
+    private async ValueTask<Result<MateStatus>> Replace(MateRecord? resume, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await runner.Replace(resume, cancellationToken).ConfigureAwait(false);
         }
         finally
         {

@@ -60,6 +60,7 @@ internal static class LoopbackBinding
         }
     }
 
+    /// <summary>The one way production code makes a web host's builder: every listener of serve starts here (issue 7149; BannedSymbols.All.txt refuses the others).</summary>
     internal static WebApplicationBuilder CreateBuilder()
     {
         // The environment is pinned too: an inherited ASPNETCORE_ENVIRONMENT/DOTNET_ENVIRONMENT=Development would make
@@ -68,12 +69,14 @@ internal static class LoopbackBinding
         // under its root, so serve started in ~ never got to control.json (#2930). The host reads no file from it.
         // The one argument turns that watcher off: each one is an inotify instance, a user gets 128, and a test run
         // starts hundreds of hosts (#3459). Sources.Clear() below drops the argument again with every other source.
+#pragma warning disable RS0030 // this is the shared helper the ban points to: it sets the content root and turns the reload watcher off
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             Args = [NoConfigReload],
             EnvironmentName = Environments.Production,
             ContentRootPath = AppContext.BaseDirectory,
         });
+#pragma warning restore RS0030
         builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
         _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
         _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);

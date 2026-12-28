@@ -127,7 +127,7 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
     private async Task Listen(X509Certificate2 server, ExecutorSessions sessions, ExecutorMcp mcp)
     {
-        var builder = WebApplication.CreateSlimBuilder();
+        var builder = LoopbackBinding.CreateBuilder();
         _ = builder.WebHost.ConfigureKestrel(k =>
         {
             k.Limits.MaxRequestBodySize = MaxBody;
