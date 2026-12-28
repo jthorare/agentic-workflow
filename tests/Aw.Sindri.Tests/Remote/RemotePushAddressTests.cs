@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
