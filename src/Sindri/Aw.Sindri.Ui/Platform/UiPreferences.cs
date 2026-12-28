@@ -60,8 +60,7 @@ internal sealed partial record UiPreferences(
     ReviewChatPrefs? ReviewsChat = null,
     bool TourDone = false,
     string Theme = UiPreferences.ThemeDark,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null,
-    bool HomeMovingExpanded = false)
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null, bool HomeMovingExpanded = false)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -186,7 +185,7 @@ internal sealed partial record UiPreferences(
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
         TourDone,
         ClampTheme(Theme),
-        ClampViewed(ReviewsFindings));
+        ClampViewed(ReviewsFindings), HomeMovingExpanded);
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -271,7 +270,7 @@ internal sealed partial record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && HomeMovingExpanded == other.HomeMovingExpanded && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

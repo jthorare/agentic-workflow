@@ -1,17 +1,29 @@
+using System.ComponentModel;
+
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
 /// <summary>
 /// When Home unfolds a group (<see cref="HomeRowsViewModel"/>, continued; home spec §7.4): Needs you and Minion open unfolded, and a new row or a tab
-/// change unfolds its group. Only Moving remembers its fold: a read never unfolds it, and a tab change does only when it holds the tab's first row.
+/// change unfolds its group. Only Moving remembers its fold, which starts folded: a read never unfolds it, and a tab change does only when it holds the tab's first row.
 /// </summary>
 internal sealed partial class HomeRowsViewModel
 {
+    private bool _movingExpanded;
+    private bool _showingMoving;
+
     /// <summary>True when the person left Moving unfolded. Setting it shows Moving that way and raises no change.</summary>
     internal bool MovingExpanded
     {
-        get => throw new NotSupportedException();
-        set => throw new NotSupportedException();
+        get => _movingExpanded;
+        set
+        {
+            _movingExpanded = value;
+            ShowMoving(value);
+        }
     }
+
+    /// <summary>Raised when the person folds or unfolds Moving.</summary>
+    internal event EventHandler? MovingExpandedChanged;
 
     /// <summary>Home came into view, or the person picked another tab.</summary>
     internal void Open()
@@ -33,11 +45,28 @@ internal sealed partial class HomeRowsViewModel
         }
     }
 
+    // Unfolding Moving for the person's sake is not their choice, so it is not remembered.
     private void UnfoldFirstMoving()
     {
         if (_needsYou.Rows.Count == 0 && _minion.Rows.Count == 0)
         {
-            _moving.IsCollapsed = false;
+            ShowMoving(expanded: true);
+        }
+    }
+
+    private void ShowMoving(bool expanded)
+    {
+        _showingMoving = true;
+        _moving.IsCollapsed = !expanded;
+        _showingMoving = false;
+    }
+
+    private void OnMovingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_showingMoving && string.Equals(e.PropertyName, nameof(HomeRowGroup.IsCollapsed), StringComparison.Ordinal))
+        {
+            _movingExpanded = !_moving.IsCollapsed;
+            MovingExpandedChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 }
