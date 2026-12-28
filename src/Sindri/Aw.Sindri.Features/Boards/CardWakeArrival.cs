@@ -39,7 +39,7 @@ internal sealed class CardWakeArrival(CardWakePorts ports, CardReplyTargets targ
         }
 
         var first = Results.Success(Unit.Value);
-        foreach (var wake in uncertain.Value.Where(w => turns.MayLook(w.Request)).Take(0))
+        foreach (var wake in uncertain.Value.Where(w => turns.MayLook(w.Request)))
         {
             var decided = await Decide(transcript, wake, cancellationToken).ConfigureAwait(false);
             first = first.IsError ? first : decided;

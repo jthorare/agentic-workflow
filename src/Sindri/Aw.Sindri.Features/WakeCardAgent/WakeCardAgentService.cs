@@ -129,7 +129,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note)
         {
             Session = session,
-            Text = null,
+            Text = (told.Started || told.Resumed) && told.Wake.Payload.Length > 0 ? Outcome(told.Wake.State) : null,
         };
     }
 

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <content>Which agent a person's message is meant for, and whether it can take one yet.</content>
 internal sealed partial class CardWakeDelivery
 {
-    private static readonly TimeSpan _drawsWithin = TimeSpan.Zero;
+    private static readonly TimeSpan _drawsWithin = TimeSpan.FromMinutes(2);
 
     // the turn that takes a message now, or null: a session a person holds is left alone
     private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
