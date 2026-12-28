@@ -22,7 +22,7 @@ public sealed class PhoneStorageTests
 
         Assert.True(read.Whole);
         var saved = Assert.Single(read.Data!.Computers);
-        Assert.Equal((false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed));
+        Assert.Equal((false, false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed, saved.LacksAppleKey));
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class PhoneStorageTests
     [InlineData(false)]
     public void Another_machine_or_install_under_the_same_entry_holds_no_address(bool machine)
     {
-        var store = new InMemoryPhoneStore { Data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true }] } };
+        var store = new InMemoryPhoneStore { Data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true, LacksAppleKey = true }] } };
         var book = new PhoneBook(store);
 
         if (machine)
@@ -43,13 +43,13 @@ public sealed class PhoneStorageTests
         }
 
         var saved = store.Data.Computers[0];
-        Assert.Equal((true, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed));
+        Assert.Equal((true, false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed, saved.LacksAppleKey));
     }
 
     [Fact]
     public void Each_computers_switch_and_what_it_holds_are_kept()
     {
-        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true }] };
+        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true, LacksAppleKey = true }] };
 
         var read = PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Data!;
 

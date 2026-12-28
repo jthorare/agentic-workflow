@@ -13,6 +13,16 @@ public abstract class PhonePushContract
     /// <returns>The sender.</returns>
     protected abstract ValueTask<IPhonePush> Create(PushAddress gone);
 
+    /// <summary>A sender that was set up says that it can send.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task A_sender_that_is_set_up_can_send()
+    {
+        var push = await Create(new PushAddress("bbbb", PushEnvironment.Production));
+
+        Expect.True(push.CanSend());
+    }
+
     /// <summary>A note to a known address is sent; one to a forgotten address answers that it is gone.</summary>
     /// <returns>The test.</returns>
     [Fact]
