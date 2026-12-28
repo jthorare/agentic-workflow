@@ -8,4 +8,7 @@ public sealed record MateTranscript(IReadOnlyList<MateLine> Lines, bool Earlier,
 {
     /// <summary>The place to ask older lines before; only when there is more before it, on an answer of older lines or one without lines.</summary>
     public long? Before { get; init; }
+
+    /// <summary>The agent whose transcript the lines come from, or null when nobody says.</summary>
+    public string? Provider { get; init; }
 }

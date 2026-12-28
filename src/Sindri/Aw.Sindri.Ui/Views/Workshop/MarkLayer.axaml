@@ -8,12 +8,12 @@
   <!-- Lies over the running page while a person marks a fault (issue 7048). It takes every press, so the page gets none. -->
   <Panel>
   <Canvas Background="Transparent">
-    <Border x:Name="MarkOutline" IsVisible="False" IsHitTestVisible="False" BorderThickness="2" CornerRadius="{StaticResource Radius.XS}"
+    <Border x:Name="MarkOutline" AutomationProperties.AutomationId="MarkOutline" IsVisible="False" IsHitTestVisible="False" BorderThickness="2" CornerRadius="{StaticResource Radius.XS}"
             BorderBrush="{DynamicResource Brush.Error}" Background="{DynamicResource Brush.Status.Error.Bg}" />
   </Canvas>
   <!-- The picture as large as the page. A press or Esc closes it. -->
   <Border x:Name="MarkLarge" IsVisible="{Binding ShowsLarge, FallbackValue=False}" Background="{DynamicResource Brush.Canvas}" Padding="{StaticResource Space.SM.Thickness}">
-    <Image x:Name="MarkPicture" Stretch="Uniform" StretchDirection="DownOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
+    <Image x:Name="MarkPicture" RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Uniform" StretchDirection="DownOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
   </Border>
   </Panel>
 </UserControl>

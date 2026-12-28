@@ -241,8 +241,9 @@ every 20 s.
 
   A stop ends these waits at once (`StoppedBeforeStart`, issue 7119), so the worker stops as fast as without a pause. The
   record counts one of its ten attempts and runs again after the next start. When it was the last attempt, the run asks
-  for the record again with ten new ones (`AskAgainInterceptor`). A step that still waited did nothing yet, so the run
-  asks for it again too.
+  for the record again with ten new ones (`AskAgainInterceptor`). A step whose block had not started did nothing yet, so
+  the run asks for it again too, also without a pause. A step whose block had started never runs twice: it fails with
+  "Worker is shutting down and this activity did not complete in time", and only a `run_workflow` wait goes on.
 
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
@@ -1349,6 +1350,15 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MSG-030` | A pasted token is not a User OAuth Token: a bot (`xoxb-`), app-level (`xapp-`) or cookie (`xoxc-`) token, or anything not `xoxp-`, refused by prefix before any call; also Slack's `not_allowed_token_type` (400, CLI exit 2) |
 | `SND-MSG-033` | Slack could not be reached (no network, DNS, a timeout); nothing was read (503, CLI exit 1). A redirect, an HTTP 5xx or a reply that is not Slack's JSON is `SND-CONN-012` |
 | `SND-SESSION-001` | One of the session collector's sources failed, a source's read ran past its share of the pass ("The tmux source was too slow in the last pass"), or a pass overran its 500 ms budget: a problem row beside a normal list, never an exception message (collector CO-2a). In a pass where a source fails or is late, a session keeps what the same process (pid and start time) had from that source: its id, directory, environment and tmux pane (#6542). A pane is kept only under the same tmux server process. A tmux server's socket path is read once for each server process, on its own part of the pass budget. An empty environment, directory or list of open files does not replace a kept one, since macOS answers a failed `lsof` or `sysctl` with nothing. A terminal opens, types and resizes only on the tmux server the scan saw the session under; another server on the same socket answers "gone". A state from `claude-records` or `fleet-states` counts only in the pass that read it: the idle sweep never acts on a kept one. A session that is missing after a late `tmux`, `unix-sockets`, `open-files` or process read is "can't tell yet", not gone. A tmux that answers is believed at once, and nothing is kept for a process that left the process table. A failed source is a health problem; a slow read is listed and leaves the health as it was (#4603) until the source is late on three passes in a row (6 s at the 2 s pass): then its row reads "The tmux source has been too slow since 2026-11-30 14:03:07 UTC" and is a health problem. One on-time read starts the count again (#4649) |
+| `SND-CHAT-001` | Nothing can be typed into the session: it ended, has no chat, runs outside Sindri's own tmux server, or its terminal takes no input (503) |
+| `SND-CHAT-002` | The message or the place belongs to another conversation than the session has now (409) |
+| `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed (409; answer in its terminal) |
+| `SND-CHAT-004` | The message id was used for another message, or is too old (409; send with a new id) |
+| `SND-CHAT-005` | `sessions/messages.json` can't be read or saved, so nothing was typed (503) |
+| `SND-CHAT-006` | The place in `before` is not one in the transcript, or the transcript can't be read (409; ask again without `before`) |
+| `SND-CHAT-007` | Sindri can't read the agent's screen right now; nothing was sent (try again) |
+| `SND-CHAT-008` | A draft stands in the agent's input box; nothing was typed (409; send or clear it in its terminal) |
+| `SND-CHAT-009` | The agent's prompt reads letters as commands (vim keys) and did not go back to text; nothing was typed (409) |
 | `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable` or `disabled`, and only these replace the list (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
@@ -1491,7 +1501,18 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
 - **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
-- **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
+- **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. `exit` or `quit` alone (any case) is refused too, because it ends the agent. For Claude Code, `?` as the first character is refused too, because it opens the help.
+
+### The chat with any other session (issue 7040)
+
+The owner reads and writes a session with `GET` and `POST /sindri/sessions/{provider}/{id}/messages`. The shapes are the Mate's chat's. The rules for the text, the receipt and older messages are the same too.
+
+- **Who:** only the owner. Both services refuse every agent session. A paired device reaches both routes until the owner revokes it. The ledger names the device for each send.
+- **Read:** `?after=&before=&conversation=` gives `{conversation, state, messages: [{seq, from, at, text, cut}], earlier, more, continues, canSend, before?}`. `from` is `you` or `agent`. `state` is `idle`, `working`, `asking`, `unknown` or `ended`.
+- **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
+- **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
+- **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
+- **Never a blind Enter:** Sindri types nothing when the screen shows a question or the session is reported as `asking` (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame is read for Codex only; any other agent gets `SND-CHAT-007` there. It must show exactly that text, over the model (the first part of the footer) it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box.
 
 ### Watching for events (issue 5730)
 

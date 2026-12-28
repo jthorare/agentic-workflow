@@ -5,6 +5,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Features.Instructions;
 using Aw.Sindri.Features.Mate;
+using Aw.Sindri.Features.SessionChat;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -75,6 +76,9 @@ internal static class BoardRows
         new(ActionId.From("MessageMate"), typeof(MessageMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/messages", ShellRows.Form("sindri mate say <text> [--json]"), "ready"),
+        new(ActionId.From("MessageSession"), typeof(MessageSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/sessions/{provider}/{id}/messages", ShellRows.Form("sindri agents say <ref> <text> [--json]"), "pending:SessionChat") { OwnerOnly = true },
         new(ActionId.From("AskMate"), typeof(AskMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/mate/asks", ShellRows.Form("sindri mate ask <card> <question> [--json]"), "ready", SessionOk: true),
