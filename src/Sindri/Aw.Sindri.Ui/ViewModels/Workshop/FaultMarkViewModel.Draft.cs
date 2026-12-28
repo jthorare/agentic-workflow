@@ -27,6 +27,8 @@ internal sealed partial class FaultMarkViewModel
         return IsTextChanged;
     }
 
+    private bool TakesMark() => IsMarking && !IsSending && !KeepsText();
+
     private void KeepDraft() => _draft = IsTextChanged && Part is { } part ? (part, Picture, SendsPicture, Details, _made) : null;
 
     // Without an outline: the page may be another one by now.
