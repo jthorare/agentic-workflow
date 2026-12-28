@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -172,7 +173,10 @@ internal sealed partial class CardTalk
         var now = _clock.GetUtcNow();
         _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}");
+        var listed = Listed.ToList();
+        _waiting.Follow(
+            [.. listed.Select((w, i) => Line(w) with { Number = listed.Count > 1 ? i + 1 : 0 })],
+            static l => string.Create(CultureInfo.InvariantCulture, $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Number}"));
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));

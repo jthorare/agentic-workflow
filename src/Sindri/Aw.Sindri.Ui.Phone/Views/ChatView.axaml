@@ -110,7 +110,7 @@
                       <StackPanel Spacing="6">
                         <TextBlock Classes="phone-caption" Text="The start of this message is left out." TextWrapping="Wrap" IsVisible="{Binding IsCut}" />
                         <SelectableTextBlock Text="{Binding Shown}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
-                        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" />
+                        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" AutomationProperties.Name="{Binding ShowAllName}" />
                         <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:CardLink">
@@ -122,10 +122,10 @@
                         </ItemsControl>
                       </StackPanel>
                     </Border>
-                    <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
-                    <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
+                    <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" AutomationProperties.Name="{Binding CaptionSpoken}" />
+                    <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" AutomationProperties.Name="{Binding RetryName}"
                             IsEnabled="{Binding $parent[v:ChatView].((c:ChatTalk)DataContext).CanRetry}" />
-                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="Dismiss this message" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
+                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="{Binding DismissName}" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.DataTemplates>

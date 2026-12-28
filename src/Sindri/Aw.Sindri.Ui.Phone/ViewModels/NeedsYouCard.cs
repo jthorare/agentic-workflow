@@ -10,6 +10,15 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets which row of Sindri's it is. It stays the same when the card's words change.</summary>
     public required string Id { get; init; }
 
+    // why: several cards offer the same words, so each button also says which one it answers
+    public IReadOnlyList<NeedsYouChoice> Choices { get; } = [.. Choices.Select(c => c with { Said = $"{c.Label}, {Title}" })];
+
+    /// <summary>Gets what VoiceOver calls the button that sends the typed answer.</summary>
+    public string SendName => $"Send answer, {Title}";
+
+    /// <summary>Gets what VoiceOver calls the button that closes this card's note.</summary>
+    public string CloseName => $"Close, {Title}";
+
     string IListed.Summary => Line;
 
     bool IListed.IsAnswerOld => Draft.Changed;
