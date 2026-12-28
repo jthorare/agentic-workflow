@@ -91,6 +91,44 @@ public sealed class ShellHomeRowsTests
         Assert.Equal((true, false, true), (shell.IsHomeShown, shell.IsHomeRowsShown, shell.IsPagesShown));
     }, Token);
 
+    [Fact]
+    public Task Coming_back_to_Home_unfolds_Needs_you() => UiThread.Run(async () =>
+    {
+        var shell = await Read(await Connected(UiPreferences.HomeRows));
+        shell.HomeRows.Groups[0].IsCollapsed = true;
+
+        shell.GoTo(PageId.System);
+        shell.GoTo(PageId.Home);
+
+        Assert.False(shell.HomeRows.Groups[0].IsCollapsed);
+    }, Token);
+
+    [Fact]
+    public Task Sindri_stopping_and_coming_back_keeps_a_fold() => UiThread.Run(async () =>
+    {
+        var shell = await Read(await Connected(UiPreferences.HomeRows));
+        shell.HomeRows.Groups[0].IsCollapsed = true;
+
+        _records.Remove();
+        await AdvanceUntil(() => shell.State == ShellState.NotRunning);
+        _records.Write(A.Record());
+        await AdvanceUntil(() => shell.State == ShellState.Normal);
+
+        Assert.Equal((true, true), (shell.IsHomeRowsShown, shell.HomeRows.Groups[0].IsCollapsed));
+    }, Token);
+
+    // the follower reads the endpoint record again on the fake clock, so a record that changes is seen once the clock moves
+    private async Task AdvanceUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 400 && !condition(); i++)
+        {
+            _clock.Advance(HealthViewModel.RetryEvery);
+            await Task.Delay(10, Token);
+        }
+
+        Assert.True(condition(), "the shell never reached the state");
+    }
+
     private static async Task<ShellViewModel> Read(ShellViewModel shell)
     {
         await ShellWait.Until(shell, () => shell.HomeRows.Groups.Count > 0, Token);
