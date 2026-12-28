@@ -36,11 +36,31 @@ public sealed class LoginCopySweepTests
         var unknown = await Copy(source, Launch('9'));
         home.Clock.Advance(TimeSpan.FromMinutes(3));
 
-        var removed = await new LoginCopySweep([source], new LaunchViews(_s.Views.Views), _s.Views.Progress).Sweep(Token);
+        var removed = await new LoginCopySweep([source], new LaunchViews(_s.Views.Views), _s.Views.Progress, _s.Views.Slice.Clock).Sweep(Token);
 
         Assert.Equal(1, removed);
         Assert.False(File.Exists(gone + "/.credentials.json"));
         Assert.All((string[])[live, starting, unknown], kept => Assert.True(File.Exists(kept + "/.credentials.json"), kept));
+    }
+
+    [Fact]
+    public async Task A_lost_agent_keeps_its_copy_while_it_can_be_brought_back()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        await _s.Started();
+        await _s.Views.End(SessionEndReason.Lost, A.FirstLaunchId);
+        var copy = await Copy(source, A.FirstLaunchId);
+        home.Clock.Advance(TimeSpan.FromMinutes(3));
+        var sweep = new LoginCopySweep([source], new LaunchViews(_s.Views.Views), _s.Views.Progress, _s.Views.Slice.Clock);
+
+        Assert.Equal(0, await sweep.Sweep(Token));
+        Assert.True(File.Exists(copy + "/.credentials.json"));
+
+        _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
+
+        Assert.Equal(1, await sweep.Sweep(Token));
+        Assert.False(File.Exists(copy + "/.credentials.json"));
     }
 
     private static LaunchId Launch(char last) => LaunchId.From("LCH-" + new string('0', 31) + last);
@@ -59,7 +79,7 @@ public sealed class LoginCopySweepTests
         home.Clock.Advance(TimeSpan.FromMinutes(3));
         _s.Views.Publish(stalledAt: 1);
 
-        var removed = await new LoginCopySweep([source], new LaunchViews(_s.Views.Views), _s.Views.Progress).Sweep(Token);
+        var removed = await new LoginCopySweep([source], new LaunchViews(_s.Views.Views), _s.Views.Progress, _s.Views.Slice.Clock).Sweep(Token);
 
         Assert.Equal(0, removed);
         Assert.True(File.Exists(dead + "/.credentials.json"));

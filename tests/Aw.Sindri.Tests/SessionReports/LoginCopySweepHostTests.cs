@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,8 +17,12 @@ public sealed class LoginCopySweepHostTests
     {
         var sweep = new CountingSweep();
         var clock = new FakeTimeProvider();
+        var harness = new SessionHarness();
         await using var services = new ServiceCollection()
             .AddSingleton<ILoginCopySweep>(sweep)
+            .AddSingleton(harness.Revival())
+            .AddSingleton<IViewReader>(harness.Views.Views)
+            .AddSingleton<IWaitingSteps, NoWaitingSteps>()
             .AddSingleton<ILostSessions, NoLostSessions>()
             .AddSingleton<IIdleSessions, NoIdleSessions>()
             .BuildServiceProvider();
@@ -52,6 +57,11 @@ public sealed class LoginCopySweepHostTests
         public ValueTask<int> Sweep(CancellationToken cancellationToken) => ValueTask.FromResult(0);
 
         public ValueTask<int?> SweepFiles(TimeSpan olderThan, CancellationToken cancellationToken) => ValueTask.FromResult<int?>(0);
+    }
+
+    private sealed class NoWaitingSteps : IWaitingSteps
+    {
+        public ValueTask<int> Sweep(CancellationToken cancellationToken) => ValueTask.FromResult(0);
     }
 
     private sealed class NoIdleSessions : IIdleSessions
