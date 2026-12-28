@@ -2,7 +2,7 @@
 
 A repo says in `.agentic-workflow/workshop.json` how its app starts. Sindri shows the steps. A person approves them once.
 
-This page covers the file and the approval. Starting and stopping the app comes in the next part of issue 7047.
+Then a person starts the app from any worktree of the repo, and stops it again.
 
 ## The file
 
@@ -41,18 +41,43 @@ Sindri refuses a field it doesn't know and a character that a reader can't see. 
 4. Type `yes`.
 
 - The hash covers every field of every step. A changed step needs a new approval. A change of the file's layout doesn't.
-- An approval counts for one repo in one folder, in all its worktrees.
+- An approval counts for one repo in one folder, in all its worktrees that hold the repo's own commits.
+- Sindri asks again when the commits of a worktree may come from a fork. That yes counts for this worktree and its current commit only.
+- A commit is the repo's own when a branch of the repo's own remote has it, or when it was made on this computer. The author's name counts for nothing. In doubt Sindri asks.
+- The repo's own remote is the only one, or the one with the name `origin`.
 - When the file changed after `show`, `approve` is refused with `SND-WORKSHOP-003`.
 - A person approves at the keyboard. An agent session can read the steps.
 - The approval covers the steps, not the files they run. A script that a step names can change without a new approval.
 
 Sindri keeps the approvals in `$AW_SINDRI_HOME/workshop/approvals.json`, readable by the owner alone. It never writes them into the repo.
 
+## The run
+
+`sindri workshop start` starts the approved steps in order and prints the address of the page. Sindri refuses steps that no person approved with `SND-WORKSHOP-005`.
+
+- A person starts and stops the app. An agent session can read the state.
+- Each server gets a free port of its own. `PORT` holds it too. Two worktrees can run at the same time, and a worktree has one open run.
+- A step starts with a clean environment. It gets `PATH`, `HOME`, the user, the shell, the language, the time zone, the values of its settings file and `HOST=127.0.0.1`. No sign-in, token or setting of Sindri reaches it.
+- A settings file has a `NAME=value` on each line. It can't set `PATH` or a variable of the loader.
+- A server must listen on this computer only. When its port is open to the network, Sindri ends the run.
+- A server is ready when its own process answers on its port.
+- A server that ends by itself ends the whole run: `stopped by a crash`. `sindri workshop status <run>` shows its last lines. Sindri takes the settings' values and known secrets out of the lines.
+
+`sindri workshop stop <run>` ends each process that the run started, and its children. A process gets 5 seconds to end by itself. Sindri does the same when it stops. After a crash of Sindri, the next start ends what the open runs left.
+
+These limits hold:
+
+- A server that runs only in a container doesn't become ready. Its port belongs to another user's program, so Sindri can't tell that it is the step's own server. The failure says so.
+- Sindri checks the port that it gave to a server. It doesn't look at other ports that the server opens.
+
 ## Commands and routes
 
 | Command | Route |
 |---|---|
 | `sindri workshop show [--repo <r>] [--worktree <path>] [--json]` | `GET /sindri/workshop?repo=&worktree=` |
-| `sindri workshop approve <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/approve` with `{hash, repo, worktree}` |
+| `sindri workshop approve <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/approve` with `{hash, repo, worktree, commit}` |
+| `sindri workshop start [--repo <r>] [--worktree <path>] [--no-wait] [--json]` | `POST /sindri/workshop/start` with `{repo, worktree}` |
+| `sindri workshop status [<run>] [--json]` | `GET /sindri/workshop/runs`, `GET /sindri/workshop/runs/{run}` |
+| `sindri workshop stop <run> [--json]` | `POST /sindri/workshop/runs/{run}/stop` |
 
 Without `--repo` and `--worktree` the command takes the checkout of the current folder. With only `--repo` it takes that repo's main checkout. The folder must be in a repo of the profile or in one of its worktrees.

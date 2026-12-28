@@ -1,12 +1,13 @@
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>One parsed 'sindri workshop …' line.</summary>
-/// <param name="Verb">show or approve.</param>
-/// <param name="Operand">The hash of 'approve'; null for show.</param>
+/// <param name="Verb">show, approve, start, status or stop.</param>
+/// <param name="Operand">The hash of 'approve', the run of 'stop' and 'status'; null for the others.</param>
 /// <param name="Repo">--repo.</param>
 /// <param name="Worktree">--worktree.</param>
 /// <param name="Json">--json.</param>
-internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Repo, string? Worktree, bool Json)
+/// <param name="NoWait">--no-wait of 'start'.</param>
+internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Repo, string? Worktree, bool Json, bool NoWait = false)
 {
     /// <summary>Reads the words after 'workshop'.</summary>
     /// <param name="words">The words.</param>
@@ -26,6 +27,7 @@ internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Re
             var next = words[i] switch
             {
                 "--json" => line with { Json = true },
+                "--no-wait" => line with { NoWait = true },
                 "--repo" when value is not null => line with { Repo = words[++i] },
                 "--worktree" when value is not null => line with { Worktree = words[++i] },
                 var word when line.Operand is null && word is not ['-', ..] => line with { Operand = word },
@@ -42,10 +44,20 @@ internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Re
         return line.Fits ? line : null;
     }
 
+    /// <summary>Gets whether it is about the app itself, not about its steps.</summary>
+    internal bool IsRun => Verb switch
+    {
+        "start" or "status" or "stop" => true,
+        _ => false,
+    };
+
     private bool Fits => Verb switch
     {
-        "show" => Operand is null,
-        "approve" => Operand is not null,
+        "start" => Operand is null,
+        "show" => Operand is null && !NoWait,
+        "status" => !NoWait && Repo is null && Worktree is null,
+        "stop" => Operand is not null && !NoWait && Repo is null && Worktree is null,
+        "approve" => Operand is not null && !NoWait,
         _ => false,
     };
 }

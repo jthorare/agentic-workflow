@@ -53,7 +53,7 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal ApprovedWorkshop Approved(params WorkshopStep[] steps)
     {
         var plan = WorkshopPlan.Create(steps).Value;
-        return ApprovedWorkshop.Of(new WorkshopTarget("demo", Worktree, Worktree), plan, new WorkshopApproval("demo", Worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
+        return ApprovedWorkshop.Of(new WorkshopTarget("demo", Worktree, Worktree), plan, new WorkshopOrigin(Commit: null, Doubt: null), new WorkshopApproval("demo", Worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
     }
 
     /// <summary>Waits until the run is in one of the states.</summary>

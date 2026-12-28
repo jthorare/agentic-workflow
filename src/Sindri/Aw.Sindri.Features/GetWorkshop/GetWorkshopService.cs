@@ -7,8 +7,9 @@ namespace Aw.Sindri.Features.GetWorkshop;
 /// <summary>Reads a checkout's steps and their approval; a person or an agent session may.</summary>
 /// <param name="worktrees">Finds the checkout.</param>
 /// <param name="files">Reads the repo's file.</param>
+/// <param name="origins">Says where the checkout's commits come from.</param>
 /// <param name="approvals">What a person approved.</param>
-internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopApprovals approvals) : IService<GetWorkshopRequest, GetWorkshopResponse>
+internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals) : IService<GetWorkshopRequest, GetWorkshopResponse>
 {
     public async ValueTask<Result<GetWorkshopResponse>> Handle(GetWorkshopRequest request, CancellationToken cancellationToken)
     {
@@ -19,14 +20,15 @@ internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopF
             return found.Error;
         }
 
-        var (repo, root, worktree) = found.Value;
-        var plan = await files.Read(worktree, cancellationToken).ConfigureAwait(false);
+        var target = found.Value;
+        var plan = await files.Read(target.Worktree, cancellationToken).ConfigureAwait(false);
         if (plan.IsError)
         {
             return plan.Error;
         }
 
-        var approval = await approvals.Find(repo, root, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
-        return approval.IsError ? approval.Error : new GetWorkshopResponse(repo, worktree, plan.Value.Hash, approval.Value is not null, approval.Value, plan.Value.Steps);
+        var origin = await origins.Of(target.Worktree, cancellationToken).ConfigureAwait(false);
+        var approval = await approvals.Find(target, plan.Value.Hash, origin, cancellationToken).ConfigureAwait(false);
+        return approval.IsError ? approval.Error : new GetWorkshopResponse(target.Repo, target.Worktree, plan.Value.Hash, approval.Value is not null, approval.Value, origin.Commit, origin.Doubt, plan.Value.Steps);
     }
 }

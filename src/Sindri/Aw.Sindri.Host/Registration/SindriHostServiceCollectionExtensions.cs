@@ -32,6 +32,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Endpoints.ISessionFencing, Mcp.SessionFencing>()   // a session's titles are fenced like on the board
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
         .AddSingleton<Endpoints.IProposalFencing, Mcp.ProposalFencing>()   // a proposal's text is model output (#4219)
+        .AddSingleton<Endpoints.IWorkshopFencing, Mcp.WorkshopFencing>()   // what a started app printed (issue 7047)
         .AddSingleton<Endpoints.IWorkflowWaitFencing, Mcp.WorkflowWaitFencing>()
         .AddSingleton<Endpoints.ILibraryDocFencing, Mcp.LibraryDocFencing>()   // and a design doc's title, path and error text
         .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
@@ -92,6 +93,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<SchedulerHost>()
         .AddHostedService<ProjectorHost>()
         .AddHostedService<JobRecoveryHost>()
+        .AddHostedService<WorkshopHost>()   // ends the apps a crashed Sindri left, and the open ones when it stops (issue 7047)
         .AddHostedService<ToolkitRecoveryHost>()
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()

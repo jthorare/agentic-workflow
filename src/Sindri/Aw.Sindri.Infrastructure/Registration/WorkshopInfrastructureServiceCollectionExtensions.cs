@@ -10,12 +10,12 @@ namespace Aw.Sindri.Infrastructure.Registration;
 /// <summary>Registers the workshop adapters (issue 7047).</summary>
 internal static class WorkshopInfrastructureServiceCollectionExtensions
 {
-    /// <summary>Adds the reader of the repo's file, the store of the approvals and the runner.</summary>
+    /// <summary>Adds the reader of the repo's file and of its commits, the store of the approvals and the runner.</summary>
     /// <param name="services">The service collection.</param>
     /// <param name="environment">Reads an environment variable of Sindri.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorkshopInfrastructure(this IServiceCollection services, Func<string, string?> environment) => services
-        .AddSingleton<IWorkshopFiles, FileWorkshopFiles>()
+        .AddSingleton<IWorkshopFiles, FileWorkshopFiles>().AddSingleton<IWorkshopOrigins, GitWorkshopOrigins>()
         .AddSingleton<IWorkshopApprovals>(static sp => new FileWorkshopApprovals(sp.GetRequiredService<ISindriHome>().Path))
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,

@@ -61,7 +61,7 @@ public sealed class WorkshopPortTests
 
         Assert.True(other.Answered > 0);
         Assert.Equal((WorkshopRunState.Failed, WorkshopStepState.Failed), (over.State, over.Steps[0].State));
-        Assert.Contains("didn't answer", over.Detail, StringComparison.Ordinal);
+        Assert.Contains("the port belongs to another user's program, such as a container's", over.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

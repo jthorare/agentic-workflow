@@ -204,7 +204,7 @@ internal sealed class WorkshopLiveRun : IDisposable
 
             if (_parts.Clock.GetElapsedTime(began) >= _parts.Limits.Ready)
             {
-                Fail(step, string.Create(CultureInfo.InvariantCulture, $"{path} didn't answer on port {port} in {_parts.Limits.Ready.TotalMinutes:0.#} minutes"));
+                Fail(step, string.Create(CultureInfo.InvariantCulture, $"{path} didn't answer on port {port} in {_parts.Limits.Ready.TotalMinutes:0.#} minutes{(answers ? WorkshopPortView.NotOwn : string.Empty)}"));
                 return;
             }
 
