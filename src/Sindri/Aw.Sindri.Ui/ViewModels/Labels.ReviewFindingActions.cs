@@ -17,5 +17,7 @@ internal static partial class Labels
     public const string ReviewCommentPosted = "Comment posted";
     public const string ReviewCommentName = "Comment to post";
 
+    private static KeyValuePair<string, string>[] ReviewFindingActions() => [new("PostReviewFinding", "Post review finding")];
+
     internal static string ReviewNotPosted(string why) => why.StartsWith("Not posted", StringComparison.Ordinal) ? why : "Not posted: " + why;
 }
