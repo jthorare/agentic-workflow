@@ -39,7 +39,7 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
         }
 
         return open.All(IPAddress.IsLoopback)
-            ? new WorkshopPortView(IPAddress.Loopback, Problem: null)
+            ? new WorkshopPortView(listeners.Select(static l => l.Address).OfType<IPAddress>().OrderBy(static a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault(), Problem: null)
             : new WorkshopPortView(Address: null, "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)");
     }
 

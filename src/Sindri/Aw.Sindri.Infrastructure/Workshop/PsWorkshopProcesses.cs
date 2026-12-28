@@ -35,7 +35,7 @@ internal sealed class PsWorkshopProcesses(IMacTools tools, int uid, Func<int, IR
         // why: lsof says nothing about the sockets of other users, and nothing at all when it fails; the system's own list has every address that is open, only without the program
         var all = open(port);
         var named = tools.Run(Lsof, ["-nP", string.Create(CultureInfo.InvariantCulture, $"-iTCP:{port}"), "-sTCP:LISTEN", "-Fpcn"], CancellationToken.None) is { } output ? Listening(output) : [];
-        return all is null ? named : [.. named];
+        return all is null ? [.. named, new WorkshopListener([], Name: null)] : [.. named, .. all.Where(a => !named.Any(n => a.Equals(n.Address))).Select(static a => new WorkshopListener([], Name: null, a))];
     }
 
     public bool Signal(WorkshopProcess process, int signal)

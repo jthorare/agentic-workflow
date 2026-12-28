@@ -16,7 +16,7 @@ internal static class WorkshopReadiness
         foreach (var (at, step) in live.Index().Where(static s => s.Item.Port is not null))
         {
             var view = views.GetValueOrDefault(step);
-            if (view is null)
+            if (view?.Address is null)
             {
                 steps[at] = steps[at] with { State = WorkshopStepState.Running };
                 return (WorkshopRunState.Starting, view is null ? null : $"step '{step.Step.Name}': {view.Problem ?? "Sindri can't tell now that the server itself has its port"}", null);
