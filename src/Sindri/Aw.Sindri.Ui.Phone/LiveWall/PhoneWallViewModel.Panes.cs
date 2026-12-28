@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
@@ -42,9 +43,10 @@ internal sealed partial class PhoneWallViewModel
                 continue;
             }
 
-            var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
+            var target = new WallTarget(wanted[i].Provider, wanted[i].Id);
+            var terminal = _open(target);
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, new WallPane(terminal.View, terminal.TakeTools(), terminal.TakeKeys()));
+            Panes.Insert(i, PaneOf(terminal, target));
         }
 
         for (var i = 0; i < wanted.Count; i++)
@@ -54,6 +56,17 @@ internal sealed partial class PhoneWallViewModel
         }
 
         Mark();
+    }
+
+    private WallPane PaneOf(IWallTerminal terminal, WallTarget target)
+    {
+        var pane = new WallPane(terminal.View, terminal.TakeTools(), terminal.TakeKeys());
+        if (_chat is { } chat && target.KeepsTalk)
+        {
+            pane.Chat = new PhoneCommand(() => chat(pane.Name, target));
+        }
+
+        return pane;
     }
 
     // takes the panes off that no longer show, and closes their terminals; a picture's was closed already

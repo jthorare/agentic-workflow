@@ -4,17 +4,17 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <summary>
-/// The chat with the Mate (issue 5668): what its transcript says, and what you send into it. A text keeps one id, so a send whose answer got lost can be tapped again
-/// and the Mate never gets it twice; nothing is sent again by itself. It reads every second while something is on its way, else every five, and only while it is seen.
+/// A chat with an agent (issue 5668): what its transcript says, and what you send into it. A text keeps one id, so a send whose answer got lost can be tapped again
+/// and it never arrives twice; nothing is sent again by itself. It reads every second while something is on its way, else every five, and only while it is seen.
 /// </summary>
 #pragma warning disable CA1001 // why: Shown(false) disposes the source, and the tab says it whenever the chat, the app or the link goes
-internal sealed partial class MateChat : ObservableObject
+internal sealed partial class ChatTalk : ObservableObject
 #pragma warning restore CA1001
 {
-    // why: the server may see a new Mate's session only some seconds after its start
+    // why: the server may see a new agent's session only some seconds after its start
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan _soon = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _calm = TimeSpan.FromSeconds(5);
@@ -23,11 +23,12 @@ internal sealed partial class MateChat : ObservableObject
     private readonly Func<MateMessageBody, CancellationToken, Task<Result<MateMessageResult>>> _send;
     private readonly TimeProvider _clock;
 
-    private readonly MateLines _lines;
+    private readonly ChatLines _lines;
     private CancellationTokenSource? _running;
     private string? _conversation;
     private string? _typedFor;
     private long? _after;
+    private IChatMemory? _memory;
     private DateTimeOffset? _missingSince;
     private bool _sending;
 
@@ -35,13 +36,17 @@ internal sealed partial class MateChat : ObservableObject
     /// <param name="read">Reads what came after a place in a conversation.</param>
     /// <param name="send">Sends one message.</param>
     /// <param name="clock">Times the reads and dates the ids.</param>
-    internal MateChat(Func<long?, string?, CancellationToken, Task<Result<MateMessagesView>>> read, Func<MateMessageBody, CancellationToken, Task<Result<MateMessageResult>>> send, TimeProvider clock)
+    /// <param name="subject">What is special about the other side.</param>
+    internal ChatTalk(Func<long?, string?, CancellationToken, Task<Result<MateMessagesView>>> read, Func<MateMessageBody, CancellationToken, Task<Result<MateMessageResult>>> send, TimeProvider clock, ChatSubject subject)
     {
-        (_read, _send, _clock, _lines) = (read, send, clock, new MateLines(clock));
+        (_read, _send, _clock, _lines, Subject, Status) = (read, send, clock, new ChatLines(clock, subject), subject, subject.Waiting);
         Send = new PhoneCommand(Deliver);
     }
 
-    /// <summary>Gets the messages (<see cref="MateBubble"/>) and dividers (<see cref="MateDivider"/>), oldest first.</summary>
+    /// <summary>Gets what is special about the other side.</summary>
+    public ChatSubject Subject { get; }
+
+    /// <summary>Gets the messages (<see cref="ChatBubble"/>) and dividers (<see cref="ChatDivider"/>), oldest first.</summary>
     public ObservableCollection<object> Lines => _lines.All;
 
     /// <summary>Gets or sets the text being typed.</summary>
@@ -55,6 +60,7 @@ internal sealed partial class MateChat : ObservableObject
             Set(ref field, value ?? string.Empty);
             _typedFor = Draft.Length == 0 ? null : _typedFor ?? _conversation;
             OnChanged(nameof(CanSend));
+            Keep();
         }
     } = string.Empty;
 
@@ -62,7 +68,7 @@ internal sealed partial class MateChat : ObservableObject
     public bool CanSend => CanRetry && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets a value indicating whether a message can be sent now.</summary>
-    public bool CanRetry => HasChat && !IsOff && !IsAsking && !_sending;
+    public bool CanRetry => CanType && HasChat && !IsOff && !IsAsking && !_sending;
 
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
     public string? Note
@@ -77,27 +83,27 @@ internal sealed partial class MateChat : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether the note says that Sindri refused the text.</summary>
-    public bool IsRefused => Note?.StartsWith(MateChatWords.NotSent, StringComparison.Ordinal) == true;
+    public bool IsRefused => Note?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
 
     /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
-    public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere) || Is(Note, MateChatWords.HelpOnlyThere);
+    public bool NeedsTerminal => Subject.HasTerminal && (Is(Note, Subject.NoCommands) || Is(Note, Subject.NoHelp));
 
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
-    public string? Status { get; private set => Set(ref field, value); } = MateChatWords.Waiting;
+    public string? Status { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. A failed read says nothing about that.</summary>
+    /// <summary>Gets a value indicating whether the other side turned out to have no chat. A failed read says nothing about that.</summary>
     public bool HasNoChat { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate has a chat.</summary>
+    /// <summary>Gets a value indicating whether the other side has a chat.</summary>
     public bool HasChat { get; private set => Tell(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate is working.</summary>
+    /// <summary>Gets a value indicating whether the other side is working.</summary>
     public bool IsWorking { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate waits for an answer that only its terminal takes.</summary>
+    /// <summary>Gets a value indicating whether the other side waits for an answer that only its terminal takes.</summary>
     public bool IsAsking { get; private set => Tell(ref field, value); }
 
-    /// <summary>Gets or sets a value indicating whether the Mate doesn't run: the messages stay, and nothing can be sent.</summary>
+    /// <summary>Gets or sets a value indicating whether the other side doesn't run: the messages stay, and nothing can be sent.</summary>
     public bool IsOff
     {
         get;
@@ -124,11 +130,11 @@ internal sealed partial class MateChat : ObservableObject
     internal void WaitAgain()
     {
         (_missingSince, HasNoChat) = (null, false);
-        // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
-        Status = Lines.Count > 0 || IsOff ? null : MateChatWords.Waiting;
+        // why: the page says that the other side doesn't run, so "waiting" would contradict it
+        Status = Lines.Count > 0 || IsOff ? null : Subject.Waiting;
     }
 
-    /// <summary>Whether the chat is on the screen with the link up and the Mate running. Only then it reads.</summary>
+    /// <summary>Whether the chat is on the screen with the link up and the other side running. Only then it reads.</summary>
     /// <param name="on">True while it is.</param>
     internal void Shown(bool on)
     {
@@ -172,46 +178,52 @@ internal sealed partial class MateChat : ObservableObject
             return;
         }
 
-        if (MateChatWords.IsCommand(Draft))
+        if (ChatWords.IsCommand(Draft))
         {
-            Note = MateChatWords.OnlyThere;
+            Note = Subject.NoCommands;
             return;
         }
 
         if (!Is(_typedFor, conversation))
         {
             // why: the text was typed for the conversation before, so one tap only takes the new one
-            (_typedFor, Note) = (conversation, MateChatWords.TapAgain);
+            (_typedFor, Note) = (conversation, Subject.TapAgain);
             return;
         }
 
-        var bubble = MateBubble.Mine(MateBubble.NewId(_clock), MateChatWords.OneLine(Draft).Trim(), _clock, Again);
+        var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again, Forget);
         _lines.Hold(bubble);
+        // why: only what is on its way is kept, and clearing the box saves
+        bubble.Say(ChatWords.Sending);
         Draft = string.Empty;
         await Post(bubble, conversation).ConfigureAwait(true);
     }
 
-    private Task Again(MateBubble bubble) =>
+    private Task Again(ChatBubble bubble) =>
         bubble.CanRetry && CanRetry && _conversation is { } conversation && _lines.IsOpen(bubble) ? Post(bubble, conversation) : Task.CompletedTask;
 
-    private async Task Post(MateBubble bubble, string conversation)
+    private async Task Post(ChatBubble bubble, string conversation)
     {
-        bubble.Id ??= MateBubble.NewId(_clock);
-        bubble.Say(MateChatWords.Sending);
+        bubble.Id ??= ChatBubble.NewId(_clock);
+        // why: read before Say, which takes the doubt away while the text is on its way
+        var doubted = bubble.IsDoubtful;
+        bubble.Say(ChatWords.Sending);
         Note = null;
         Tell(ref _sending, value: true, nameof(CanSend));
+        Keep();
         try
         {
             var sent = await _send(new MateMessageBody(bubble.Id, bubble.Text, conversation), CancellationToken.None).ConfigureAwait(true);
             // why: a read may have found it in the transcript while the answer was on the way
             if (_lines.IsOpen(bubble))
             {
-                Settle(bubble, sent);
+                Settle(bubble, sent, doubted);
             }
         }
         finally
         {
             Tell(ref _sending, value: false, nameof(CanSend));
+            Keep();
         }
 
         if (_running is not null)
@@ -221,24 +233,46 @@ internal sealed partial class MateChat : ObservableObject
         }
     }
 
-    private void Settle(MateBubble bubble, Result<MateMessageResult> sent)
+    private void Settle(ChatBubble bubble, Result<MateMessageResult> sent, bool doubted)
     {
         if (!sent.IsError)
         {
-            bubble.Say(MateChatWords.After(sent.Value.Outcome));
+            var said = ChatWords.After(sent.Value.Outcome, Subject.LookThere);
+            var unsure = Is(said, Subject.LookThere);
+            if (unsure)
+            {
+                // why: the same id only gets the same answer, so a person must be able to take it away
+                bubble.GiveUp(said, Subject.RetriesUncertain);
+            }
+            else
+            {
+                bubble.Say(said);
+            }
         }
         else if (CardTalk.IsLost(sent.Error))
         {
-            bubble.Say(MateChatWords.Lost, canRetry: true);
+            bubble.Say(Subject.Lost, canRetry: true, doubtful: true);
+        }
+        else if (Is(sent.Error.Code, Subject.IdTooOld ?? string.Empty))
+        {
+            // why: the text may have arrived, and a new id would type it a second time
+            bubble.GiveUp(Subject.LookThere);
+        }
+        else if (doubted)
+        {
+            // why: this try typed nothing, the one before may have. Only the same id can't type it twice
+            bubble.Say(Subject.Lost, canRetry: true, doubtful: true);
+            Note = ChatWords.WhyNotThisTry(sent.Error, bubble.Text, Subject);
+            _refusedTry = (bubble, Note);
         }
         else
         {
-            Refuse(bubble, MateChatWords.WhyNot(sent.Error, bubble.Text));
+            Refuse(bubble, ChatWords.WhyNot(sent.Error, bubble.Text, Subject));
         }
     }
 
     // Sindri typed nothing. The text goes back into the box, unless another one stands there by now.
-    private void Refuse(MateBubble bubble, string why)
+    private void Refuse(ChatBubble bubble, string why)
     {
         bubble.Id = null;
         if (Draft.Length > 0)
