@@ -80,6 +80,12 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string PaletteCardNotAdded(string title, string reason) => "Not added: \"" + title + "\". " + reason;
 
+    /// <summary>What it says of a card that was added but whose notes were not.</summary>
+    /// <param name="title">The card's title.</param>
+    /// <param name="reason">Why the notes are missing.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteCardAddedWithoutNotes(string title, string reason) => "Added \"" + title + "\". " + reason;
+
     /// <summary>A cli-only entry's status: "Copy: sindri doctor".</summary>
     /// <param name="cli">The catalog's CLI.</param>
     /// <returns>The words.</returns>

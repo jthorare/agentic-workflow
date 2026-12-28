@@ -100,10 +100,22 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         return !Waiting(query) ? found : new SearchAnswer(
-            [.. found.PullRequests.Where(p => Holds(PaletteEntry.ForPull(p), query))],
-            [.. found.Issues.Where(i => Holds(PaletteEntry.ForIssue(i), query))],
+            [.. Narrowed(found.PullRequests, PaletteEntry.ForPull, query)],
+            [.. Narrowed(found.Issues, PaletteEntry.ForIssue, query)],
             []);
     }
+
+    // in the old answer's order, ENG-120 could stay above the ENG-12 now typed: the number or key typed whole leads, then the rank
+    private static IEnumerable<T> Narrowed<T>(IReadOnlyList<T> rows, Func<T, PaletteEntry> entry, string query) =>
+        rows.Select(row => (Row: row, Entry: entry(row)))
+            .Where(match => Holds(match.Entry, query))
+            .OrderBy(match => !Named(match.Entry, query))
+            .ThenBy(match => match.Entry.Rank(query))
+            .Select(static match => match.Row);
+
+    // a found row's label begins with its number or key
+    private static bool Named(PaletteEntry entry, string query) =>
+        entry.Label.Split(' ')[0].TrimStart('#').Equals(query.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
 
     // the whole text in one piece: the scattered-letters match of the commands would keep a row by chance
     private static bool Holds(PaletteEntry entry, string query) =>

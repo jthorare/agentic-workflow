@@ -51,12 +51,12 @@ internal sealed partial class CommandPaletteViewModel
         Arrived();
     }
 
-    // Enter runs what was highlighted before a read landed.
+    // Enter runs what was highlighted before a read landed. A found pull request or issue is held only when the arrows chose it: the new answer may rank another one first.
     private void Arrived()
     {
-        var (held, follows) = (Selected?.Id, FollowsSelection);
+        var (held, follows) = (Selected, FollowsSelection);
         Filter();
-        if (Entries.FirstOrDefault(e => string.Equals(e.Id, held, StringComparison.Ordinal)) is { } same)
+        if ((follows || held?.IsFound != true) && Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal)) is { } same)
         {
             (FollowsSelection, Selected) = (follows, same);
             Announce();
