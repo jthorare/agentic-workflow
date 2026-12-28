@@ -7,10 +7,13 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>An empty queue of messages, for reads of a card.</summary>
 internal sealed class NoWakes : ICardWakes
 {
-    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>(Waiting));
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Unopenable is { } closed ? closed : Results.Success<IReadOnlyList<CardWake>>(Waiting));
 
     /// <summary>The card's open messages; none by default.</summary>
     public List<CardWake> Waiting { get; } = [];
+
+    /// <summary>What a read by card fails with, or null.</summary>
+    public Error? Unopenable { get; set; }
 
     /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
     public Error? Unreadable { get; init; }
@@ -31,6 +34,9 @@ internal sealed class NoWakes : ICardWakes
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unopenable is { } closed ? closed : Results.Success<IReadOnlyList<CardWake>>([.. Waiting.Where(static w => w.State == CardWakeState.Uncertain)]));
 
     public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) => throw new NotSupportedException();
 

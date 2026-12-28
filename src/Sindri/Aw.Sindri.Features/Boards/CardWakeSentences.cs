@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 
@@ -19,6 +20,13 @@ internal static class CardWakeSentences
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
 
     internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+
+    /// <summary>Why nothing more goes to the card while an earlier message may not have arrived (SND-WAKE-008), or null. The opened card and the column both read it.</summary>
+    internal static CardSeatRefusal? Held(BoardCardId card, IReadOnlyList<CardWake> open) =>
+        open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
+            ? new CardSeatRefusal(SindriErrors.WakeUncertainEarlier.Code, "An earlier message to this card may not have arrived.",
+                $"Look at the agent's terminal, then release it: sindri board card reply {card.Value} --release {lost.Request}")
+            : null;
 
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
     // why: a press of Start sends no words, and a message without words is never kept, so no later pass repeats it
