@@ -984,7 +984,7 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 
 ### A board's name and icon
 
-`sindri board layout <board>`, the MCP tools `board_layout_update` and `board_set_icon` and the app's board settings rename a board and set or clear its icon (an emoji or short symbol, at most 4 characters or emoji). A name another board of the repo has is refused (SND-BOARD-409), the Triage board keeps its name, and no other board can take it. The phone app shows the icon before the name where it lists the boards to pick from, and only reads it.
+`sindri board layout <board>`, the MCP tools `board_layout_update` and `board_set_icon` and the app's board settings rename a board and set or clear its icon (an emoji or short symbol, at most 4 characters or emoji). A name another board of the repo has is refused (SND-BOARD-409), the Triage board keeps its name, and no other board can take it. The phone app shows the icon before the name where it lists the boards to pick from, and only reads it. Where two boards there have the same name, the repo follows the name, as in the desktop app.
 
 ## Board cards (`sindri board card`)
 

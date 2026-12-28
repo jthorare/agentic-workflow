@@ -16,7 +16,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>A board's icon on the pills that pick a board (issue 6105): drawn before the name, and not read by VoiceOver unless it tells two boards apart.</summary>
+/// <summary>A board's icon and name on the pills that pick a board (issue 6105): the icon stands before the name and is read by VoiceOver only when two names meet, and then the repo follows the name too.</summary>
 [Trait("Lane", "integration")]
 public sealed class BoardPillIconTests : IDisposable
 {
@@ -70,8 +70,72 @@ public sealed class BoardPillIconTests : IDisposable
         Assert.Equal(["Sprint, A", "Sprint, B"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
     });
 
-    private static string Row(string id, string name, string? icon) =>
-        $$"""{"id":"{{id}}","name":"{{name}}","icon":{{(icon is null ? "null" : $"\"{icon}\"")}}}""";
+    [Fact]
+    public Task Two_boards_of_one_name_and_no_icon_are_told_apart_by_their_repos() => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Sprint", icon: null, "acme/shop"), Row("brd_2", "Sprint", icon: null, "acme/site"), Row("brd_3", "Later", icon: null, "acme/shop"));
+
+        var pills = await Pills();
+
+        string[] said = ["Sprint \u00B7 acme/shop", "Sprint \u00B7 acme/site", "Later"];
+        Assert.Equal(said, Drawn(pills), StringComparer.Ordinal);
+        Assert.Equal(said, Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task Names_that_differ_only_in_what_is_not_seen_meet() => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Sprint", "A", "acme/shop"), Row("brd_2", "Spr\u200Bint", "B", "acme/\u202Esite"));
+
+        var pills = await Pills();
+
+        Assert.Equal(["A Sprint \u00B7 acme/shop", "B Sprint \u00B7 acme/site"], Drawn(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint \u00B7 acme/shop, A", "Sprint \u00B7 acme/site, B"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task A_name_is_drawn_and_spoken_without_hidden_and_direction_characters() => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Spr\u200Bint", icon: null), Row("brd_2", "\u202ELater\u2066", icon: null));
+
+        var pills = await Pills();
+
+        Assert.Equal(["Sprint", "Later"], Drawn(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint", "Later"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task A_name_with_nothing_to_see_is_shown_as_the_boards_id() => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Sprint", icon: null), Row("brd_2", "\u200B", icon: null));
+
+        var pills = await Pills();
+
+        Assert.Equal(["Sprint", "brd_2"], Drawn(pills), StringComparer.Ordinal);
+    });
+
+    [Theory]
+    [InlineData("\u200B", "Sprint")]
+    [InlineData("\u202EQA", "QA Sprint")]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F Sprint")]
+    public Task An_icon_is_cleaned_and_Englands_flag_stays_whole(string icon, string drawn) => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Sprint", icon), Row("brd_2", "Later", icon: null));
+
+        var pills = await Pills();
+
+        Assert.Equal([drawn, "Later"], Drawn(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint", "Later"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    private static IEnumerable<string> Drawn(List<Button> pills) => pills.Select(static p => p.Content as string ?? string.Empty);
+
+    private static IEnumerable<string> Spoken(List<Button> pills) => pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty);
+
+    private static string Row(string id, string name, string? icon, string? repo = null) =>
+        $$"""{"id":"{{id}}","name":"{{name}}","repo":{{Json(repo)}},"icon":{{Json(icon)}}}""";
+
+    private static string Json(string? text) => text is null ? "null" : $"\"{text}\"";
 
     private static Task OnUi(Func<Task> test) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardPillIconTests).Assembly).Dispatch(
         async () =>
