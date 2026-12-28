@@ -32,7 +32,7 @@ cat > "$STUB" <<'EOF'
 #!/usr/bin/env bash
 echo "args=$*"
 if [ -t 0 ] && [ -t 1 ]; then echo "tty=yes"; else echo "tty=no"; fi
-for v in CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_EXECPATH CLAUDE_CODE_SESSION_ID CLAUDE_PID AW_SINDRI_CHILD CODEX_SANDBOX CURSOR_AGENT AW_SINDRI_PROVER AW_SINDRI_PORT; do
+for v in CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_EXECPATH CLAUDE_CODE_SESSION_ID CLAUDE_PID AW_SINDRI_CHILD CODEX_SANDBOX CURSOR_AGENT AW_SINDRI_PROVER AW_SINDRI_PORT AW_JUDGE_JEV_URL AW_JUDGE_JEV_REGION TYPESAFE_API_KEY; do
   echo "$v=${!v-<unset>}"
 done
 if [ "${STUB_READ:-0}" = 1 ]; then IFS= read -r line; echo "stdin=[$line]"; fi
@@ -197,6 +197,21 @@ prove "$H" curl GET /sindri/status >/dev/null 2>"$WORK/err"; rc=$?
 check "curl_mode_reads_url_and_token_and_adds_headers: exit 2 when not running" "$rc" "2"
 contains "curl_mode_reads_url_and_token_and_adds_headers: says why" "$(cat "$WORK/err")" "control.json"
 printf '{"url":"http://127.0.0.1:5555/","pid":4242,"epoch":3}' > "$H/control.json"
+
+# --- jev_is_blocked_for_every_command (#5669) ---
+# Jev takes only a loopback address; with any other value it warns and asks the real, paid one.
+for mode in "" human; do
+  # shellcheck disable=SC2086  # mode is one word or none
+  jev() { AW_JUDGE_JEV_REGION=us TYPESAFE_API_KEY=box-key prove "$H" $mode status 2>/dev/null; }
+  for url in "" https://api.typesafe.ai/ http://127.0.0.1.example.com/ http://127.0.0.1@example.com/ http://localhostess/ 127.0.0.1:9 http://127.0.0.1:99999/; do
+    contains "${mode:-session}: Jev at '$url' becomes a closed loopback port" "$(AW_JUDGE_JEV_URL="$url" jev)" "AW_JUDGE_JEV_URL=http://127.0.0.1:9/"
+  done
+  for url in http://127.0.0.1:4567/ http://localhost:4567/x "http://[::1]:4567"; do
+    contains "${mode:-session}: a check's own stand-in at '$url' stays" "$(AW_JUDGE_JEV_URL="$url" jev)" "AW_JUDGE_JEV_URL=$url"
+  done
+  contains "${mode:-session}: no Jev region" "$(jev)" "AW_JUDGE_JEV_REGION=<unset>"
+  contains "${mode:-session}: no Jev key" "$(jev)" "TYPESAFE_API_KEY=<unset>"
+done
 
 # --- publish_reads_the_maps_publish_state_as_the_owner_or_as_a_session ---
 out="$(prove "$H" publish 2>"$WORK/err")"; rc=$?
