@@ -1,10 +1,17 @@
 using System.Diagnostics;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -23,15 +30,19 @@ public sealed class MacWorktreeHoldersTests : IDisposable
 
     private static string Process101(string folder) => $"p101\ncnode\nfcwd\nn{folder}\n";
 
-    private static ValueTask<string?> Look(string? lsof, string path) => new GitWorktreeInspector(new MacWorktreeHolders(new Lsof(lsof), ownUid: 501)).HeldBy(path, Token);
+    private static GitWorktreeInspector Inspector(params string?[] looks) => new(new MacWorktreeHolders(new Lsof(looks), ownUid: 501));
+
+    private static ValueTask<string?> Look(string? lsof, string path) => Inspector(lsof).HeldBy(path, Token);
 
     [Fact, Trait("Lane", "integration")]
     public async Task A_process_in_the_tree_or_below_it_holds_it()
     {
         var tree = Folder("feat");
+        var below = Folder("feat/src/app");
 
         Assert.Equal("process 101 (node)", await Look(Process101(Real(tree)), tree));
-        Assert.Equal("process 101 (node)", await Look(Process101(Real(tree) + "/src/app"), tree + "/"));
+        Assert.Equal("process 101 (node)", await Look(Process101(Real(below)), tree + "/"));
+        Assert.Equal("process 101 (node)", await Look(Process101(Real(tree) + "/deleted"), tree));
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -41,10 +52,11 @@ public sealed class MacWorktreeHoldersTests : IDisposable
 
         Assert.Null(await Look(Process101(Real(Folder("feat-2"))), tree));
         Assert.Null(await Look(Process101(Real(_root)), tree));
+        Assert.Null(await Look(Process101(Real(_root)), Path.Combine(_root, "gone")));
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task A_tree_reached_through_a_link_is_compared_by_its_real_folder()
+    public async Task A_tree_reached_through_a_link_is_the_same_folder()
     {
         var tree = Folder("feat");
         var link = Path.Combine(_root, "link");
@@ -54,12 +66,83 @@ public sealed class MacWorktreeHoldersTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task The_escapes_lsof_writes_are_read_back_and_letter_case_does_not_matter()
+    public async Task The_escapes_lsof_writes_are_read_back()
     {
         var tree = Folder("caf\u00e9 a\\b");
-        var written = Real(_root) + "/CAF\\xc3\\xa9 a\\\\b";
 
-        Assert.Equal("process 101 (node)", await Look(Process101(written), tree));
+        Assert.Equal("process 101 (node)", await Look(Process101(Real(_root) + "/caf\\xc3\\xa9 a\\\\b"), tree));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Another_spelling_of_the_folder_is_the_same_folder_on_macOS()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the macOS volume takes either letter case and either form of an accent");
+        _ = Folder("cafe\u0301");   // decomposed on disk
+
+        Assert.Equal("process 101 (node)", await Look(Process101(Real(_root) + "/cafe\\xcc\\x81"), Path.Combine(_root, "caf\u00e9")));
+        Assert.Equal("process 101 (node)", await Look(Process101(Real(_root) + "/cafe\\xcc\\x81"), Path.Combine(_root, "CAF\u00c9")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_long_path_of_a_folder_is_the_same_folder_on_macOS()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "/System/Volumes/Data is macOS's");
+        var real = Real(Folder("feat"));
+
+        Assert.Equal("process 101 (node)", await Look(Process101(real), "/System/Volumes/Data" + real));
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("p102\ncx\nfcwd\n")]                     // no folder line
+    [InlineData("p102\ncx\nfcwd\nn(unknown)\n")]         // a folder that is no path
+    [InlineData("p102\ncx\nfcwd\nn/x/a^Ab\n")]           // a control character, which '^A' alone does not tell from those two letters
+    [InlineData("p102\ncx\nfcwd\nn/x/a^[b\n")]
+    public async Task One_unreadable_process_beside_a_readable_one_cannot_be_ruled_out(string unreadable)
+    {
+        var tree = Folder("feat");
+        var elsewhere = Process101(Real(_root));
+
+        Assert.Equal(WorktreeHolders.Unknown, await Look(elsewhere + unreadable, tree));
+        Assert.Equal(WorktreeHolders.Unknown, await Look(unreadable + elsewhere, tree));
+        Assert.Equal("process 101 (node)", await Look(unreadable + Process101(Real(tree)), tree));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void A_partial_answer_of_the_tool_is_no_answer_when_the_whole_one_is_needed()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a shell script");
+        string[] partial = ["-c", "echo p1; exit 1"];
+
+        Assert.Equal("p1\n", new MacToolRunner(MacToolRunner.CallBudget).Run("/bin/sh", partial, Token));
+        Assert.Null(new MacToolRunner(MacToolRunner.CallBudget, takePartial: false).Run("/bin/sh", partial, Token));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void An_agent_in_the_long_path_of_a_tree_is_found()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "/System/Volumes/Data is macOS's");
+        var tree = Real(Folder("feat"));
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var sessions = new InMemorySessionSnapshot();
+        var session = new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = "/System/Volumes/Data" + tree };
+        sessions.Publish(new SessionSnapshot([session], [], [], KnownInstants.Epoch));
+
+        var reason = new WorktreeAgents(sessions, new FileRepoScanTree(_root), clock).In(tree);
+
+        Assert.Contains("still works in", reason, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_remove_looks_once_more_right_before_git_removes_the_tree()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/late")).Value;
+        rig.RemovalLook = Inspector(Process101(Real(_root)), Process101(Real(tree.Path)));
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.True(Directory.Exists(tree.Path));
     }
 
     [Theory, Trait("Lane", "integration")]
@@ -74,7 +157,7 @@ public sealed class MacWorktreeHoldersTests : IDisposable
     {
         using var rig = await WorktreeRig.Create();
         var tree = (await rig.Create(WorktreeRig.Human(), "feat/held")).Value;
-        rig.RemovalLook = new GitWorktreeInspector(new MacWorktreeHolders(new Lsof(null), ownUid: 501));
+        rig.RemovalLook = Inspector([null]);
 
         var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
 
@@ -108,10 +191,12 @@ public sealed class MacWorktreeHoldersTests : IDisposable
         }
     }
 
-    // lsof answering one recorded look; null is a missing, hung or failed lsof
-    private sealed class Lsof(string? output) : IMacTools
+    // lsof answering the recorded looks in turn, the last one from then on; null is a missing, hung or failed lsof
+    private sealed class Lsof(string?[] looks) : IMacTools
     {
+        private int _next;
+
         public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-            tool == MacProcessTable.Lsof && arguments.Contains("cwd", StringComparer.Ordinal) ? output : null;
+            tool == MacProcessTable.Lsof && arguments.Contains("cwd", StringComparer.Ordinal) ? looks[Math.Min(_next++, looks.Length - 1)] : null;
     }
 }
