@@ -23,6 +23,7 @@ internal static partial class ChatWords
     internal const string OlderPaused = "Scroll up to load more.";
     internal const string NotSent = "Not sent: ";
     internal const string Nothing = "Nothing said yet.";
+    internal const string TryRefused = "This try was refused: ";
 
     internal const string OnlyThere = "Commands that start with / or ! only work in the terminal.";
 
@@ -60,6 +61,17 @@ internal static partial class ChatWords
     /// <returns>The line for the box.</returns>
     internal static string WhyNot(Error refused, string text, ChatSubject subject) =>
         text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? subject.NoHelp : NotSent + UntrustedText.Line(refused.Message);
+
+    /// <summary>Why Sindri typed nothing this time, of a text that an earlier try may have sent: it never says that the text was not sent.</summary>
+    /// <param name="refused">Its answer.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="subject">The other side.</param>
+    /// <returns>The line for the box.</returns>
+    internal static string WhyNotThisTry(Error refused, string text, ChatSubject subject)
+    {
+        var why = WhyNot(refused, text, subject);
+        return why.StartsWith(NotSent, StringComparison.Ordinal) ? TryRefused + why[NotSent.Length..] : why;
+    }
 
     /// <summary>
     /// The web pages a message names, https only. Each says what it opens, a pull request by its number and any other page by its host; where two would read the same,

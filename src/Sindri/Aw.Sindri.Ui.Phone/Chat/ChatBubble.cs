@@ -76,7 +76,7 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
-    /// <summary>Gets a value indicating whether a tap takes it away: it may be there, and it can't or won't be sent again from here.</summary>
+    /// <summary>Gets a value indicating whether a tap takes it away: the computer can't tell whether it is there, or it is unsettled where nothing can be sent.</summary>
     public bool CanDismiss { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what takes it away.</summary>
@@ -139,8 +139,8 @@ internal sealed class ChatBubble : ObservableObject
         bubble._since = kept.Tried - TimeSpan.FromMinutes(2);
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
         bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
-        // why: only an id that is too old leaves a kept message with an id, this mark and no retry
-        bubble._givenUp = subject.IdTooOld is not null && !bubble.CanRetry && string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
+        // why: this mark is only said of one that the computer can't tell about, or whose id is too old
+        bubble._givenUp = string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
         bubble.Offer();
         return bubble;
     }
@@ -193,11 +193,12 @@ internal sealed class ChatBubble : ObservableObject
         }
     }
 
-    /// <summary>Says that it may be there and can't be sent again, so a tap may take it away.</summary>
+    /// <summary>Says that it may be there and that sending it again from here tells no more, so a tap may take it away.</summary>
     /// <param name="mark">The words.</param>
-    internal void GiveUp(string mark)
+    /// <param name="canRetry">Whether it may still be sent again.</param>
+    internal void GiveUp(string mark, bool canRetry = false)
     {
-        Say(mark, doubtful: true);
+        Say(mark, canRetry, doubtful: true);
         _givenUp = true;
         Offer();
     }
@@ -210,7 +211,7 @@ internal sealed class ChatBubble : ObservableObject
         Offer();
     }
 
-    private void Offer() => CanDismiss = IsDoubtful && (_givenUp || _shut);
+    private void Offer() => CanDismiss = (IsDoubtful && _givenUp) || (_shut && (IsDoubtful || CanRetry));
 
     /// <summary>The transcript holds it.</summary>
     /// <param name="at">When it was said.</param>

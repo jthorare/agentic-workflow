@@ -134,6 +134,9 @@ internal sealed partial class ChatTalk
         if (goesBack)
         {
             _lines.Prepend(messages);
+            // why: an older message can be one that was in doubt
+            DropStaleReason();
+            Keep();
         }
 
         TellStart();

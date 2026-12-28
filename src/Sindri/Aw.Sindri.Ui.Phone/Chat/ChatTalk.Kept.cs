@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <content>What of the chat is kept, also after the app ends, and what a page reads off it.</content>
 internal sealed partial class ChatTalk
 {
+    // why: the reason of a doubted message's last try stands under the box only while that message is in doubt
+    private (ChatBubble Bubble, string Words)? _refusedTry;
+
     /// <summary>Gets or sets a value indicating whether the other side takes messages at all. The messages keep their strength when it doesn't.</summary>
     internal bool CanType
     {
@@ -56,12 +59,23 @@ internal sealed partial class ChatTalk
         if (bubble.CanDismiss)
         {
             _lines.Drop(bubble);
+            DropStaleReason();
             Keep();
         }
     }
 
     /// <summary>Stops keeping: the page is gone, and another one of the same chat may write now.</summary>
     internal void LetGo() => _memory = null;
+
+    // Takes the reason of a try away once its message is no longer in doubt: it arrived, was dismissed or stayed in another conversation.
+    private void DropStaleReason()
+    {
+        if (_refusedTry is { } tried && !_lines.IsOpen(tried.Bubble))
+        {
+            _refusedTry = null;
+            Note = Is(Note, tried.Words) ? null : Note;
+        }
+    }
 
     private void Keep()
     {

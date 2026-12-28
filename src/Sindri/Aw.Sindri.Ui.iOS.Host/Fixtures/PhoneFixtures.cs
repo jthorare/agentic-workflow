@@ -144,7 +144,7 @@ internal static class PhoneFixtures
     // What the made-up computer answers.
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
 
-    // A card's terminal, over the tabs.
+    // A page over the tabs.
     private static HomeViewModel Over(PhonePage page)
     {
         Action<PhonePage>? show = null;
@@ -154,6 +154,7 @@ internal static class PhoneFixtures
         return home;
     }
 
+    // A card's terminal, over the tabs.
     private static HomeViewModel CardTerminal(string title, int columns = 40, string? state = null)
     {
         Action<PhonePage>? show = null;

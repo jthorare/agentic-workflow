@@ -193,6 +193,8 @@ internal sealed partial class ChatTalk : ObservableObject
 
         var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again, Forget);
         _lines.Hold(bubble);
+        // why: only what is on its way is kept, and clearing the box saves
+        bubble.Say(ChatWords.Sending);
         Draft = string.Empty;
         await Post(bubble, conversation).ConfigureAwait(true);
     }
@@ -237,7 +239,15 @@ internal sealed partial class ChatTalk : ObservableObject
         {
             var said = ChatWords.After(sent.Value.Outcome, Subject.LookThere);
             var unsure = Is(said, Subject.LookThere);
-            bubble.Say(said, canRetry: unsure && Subject.RetriesUncertain, doubtful: unsure);
+            if (unsure)
+            {
+                // why: the same id only gets the same answer, so a person must be able to take it away
+                bubble.GiveUp(said, Subject.RetriesUncertain);
+            }
+            else
+            {
+                bubble.Say(said);
+            }
         }
         else if (CardTalk.IsLost(sent.Error))
         {
@@ -252,7 +262,8 @@ internal sealed partial class ChatTalk : ObservableObject
         {
             // why: this try typed nothing, the one before may have. Only the same id can't type it twice
             bubble.Say(Subject.Lost, canRetry: true, doubtful: true);
-            Note = ChatWords.WhyNot(sent.Error, bubble.Text, Subject);
+            Note = ChatWords.WhyNotThisTry(sent.Error, bubble.Text, Subject);
+            _refusedTry = (bubble, Note);
         }
         else
         {

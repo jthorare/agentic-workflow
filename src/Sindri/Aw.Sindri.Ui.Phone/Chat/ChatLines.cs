@@ -17,6 +17,9 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     // one that takes longer may never come
     private static readonly TimeSpan _soon = TimeSpan.FromMinutes(1);
 
+    // the computer's clock and the phone's differ a little
+    private static readonly TimeSpan _skew = TimeSpan.FromMinutes(2);
+
     // oldest first; they stand at the end of the lines
     private readonly List<ChatBubble> _open = [];
 
@@ -98,7 +101,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         Insert(new ChatBubble(message, clock));
     }
 
-    /// <summary>Adds older messages above all lines, as many as still fit. None of them is one of your open ones: those are newer.</summary>
+    /// <summary>Adds older messages above all lines, as many as still fit. One of your open ones can be among them; its bubble moves there.</summary>
     /// <param name="messages">The messages, oldest first.</param>
     internal void Prepend(IReadOnlyList<MateMessageView> messages)
     {
@@ -107,8 +110,22 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         // why: each goes in at the top, the newest of them first, so no one takes it for a new message
         for (var i = 1; i <= fit; i++)
         {
-            All.Insert(0, new ChatBubble(messages[^i], clock));
+            All.Insert(0, Older(messages[^i]));
         }
+    }
+
+    private ChatBubble Older(MateMessageView message)
+    {
+        // why: the same words from before the first try are another message
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => message.At >= b.Tried - _skew && b.Is(message)) is not { } mine)
+        {
+            return new ChatBubble(message, clock);
+        }
+
+        _ = _open.Remove(mine);
+        _ = All.Remove(mine);
+        mine.Arrived(message.At);
+        return mine;
     }
 
     /// <summary>Adds a divider after what the transcript holds, unless the same one is the last thing there.</summary>

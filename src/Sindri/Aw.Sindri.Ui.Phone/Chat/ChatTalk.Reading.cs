@@ -20,6 +20,7 @@ internal sealed partial class ChatTalk
 
         var before = _after;
         Take(read.Value);
+        DropStaleReason();
         Keep();
         return read.Value.More && _after != before;
     }
