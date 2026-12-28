@@ -54,6 +54,8 @@ internal sealed partial class ShellViewModel
             }
         };
         Board.LinkedCardGone += (_, _) => ShowToast(new ToastMessage(Labels.BoardCardGone));
+        Board.HeadOf = Reviews.HeadOf;
+        Board.ReviewRequested += (_, e) => OpenCardReview(e);
         Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
         Board.WorkflowRunRequested += (_, e) => Navigate(new DeepLink(DeepLinkKind.WorkflowRun, e.RunId));   // Card detail "Open run" jumps to workflow-run/<runId>
     }

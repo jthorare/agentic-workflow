@@ -54,6 +54,7 @@ public sealed class GoldenContractTests
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
+        ["boards-id-agents"] = As<BoardAgentsView>,   // GET /sindri/boards/{board}/agents: the Add card form's list (#7014)
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,

@@ -152,7 +152,7 @@ public sealed class BoardCardAdvanceViewTests
         hub.SelectCard(draft);
         Settle(window);
         var (face, panel) = (Face(window, "crd_draft"), window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single());
-        Assert.Equal([Labels.BoardOpenPr], Filled(face), StringComparer.Ordinal);
+        Assert.Equal(["Review #41"], Filled(face), StringComparer.Ordinal);
 
         await draft.RunPrimaryQuickActionAsync(Token);
         Settle(window);
@@ -161,7 +161,7 @@ public sealed class BoardCardAdvanceViewTests
 
         draft.KeepColumn();
         Settle(window);
-        Assert.Equal([Labels.BoardOpenPr], Filled(face), StringComparer.Ordinal);
+        Assert.Equal(["Review #41"], Filled(face), StringComparer.Ordinal);
     });
 
     [Fact]
