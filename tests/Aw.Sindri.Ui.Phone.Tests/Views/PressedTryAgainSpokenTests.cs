@@ -129,6 +129,28 @@ public sealed class PressedTryAgainSpokenTests : IDisposable
         window.Close();
     });
 
+    // why: a page that was taken off the app still calls itself visible
+    [Fact]
+    public Task An_answer_for_a_page_that_was_taken_away_is_not_spoken() => OnUi(async () =>
+    {
+        TaskCompletionSource<Result<SessionList>>? held = null;
+        using var wall = Wall(() => held?.Task ?? Task.FromResult(Refused()));
+        var (window, view) = Show(new PhoneWallView { DataContext = wall });
+        wall.Show();
+        await wall.Refresh(TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+        held = new TaskCompletionSource<Result<SessionList>>();
+        var again = Invoke(window);
+
+        view.Slot.Content = new TextBlock();
+        Dispatcher.UIThread.RunJobs();
+        held.SetResult(Refused());
+        await Ended(again);
+
+        Assert.Empty(_rig.System.Announced);
+        window.Close();
+    });
+
     private static Uri Address() => RemoteSindri.Address(5000);
 
     private static Result<SessionList> Refused() => new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
