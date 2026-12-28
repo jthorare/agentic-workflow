@@ -20,7 +20,8 @@ namespace Aw.Judge.Infrastructure.Providers;
 /// input leaves the machine for a third party, so both the request's state and its instructions (the question's prompt,
 /// which embeds input fields word for word) are redacted, then capped at the question's own cap (QuestionRef.InputCapChars), else at
 /// config.json's providers.inputCapChars (the catalog sets it on the question), else at ProvidersConfig.DefaultInputCapChars; over the cap
-/// only the longest strings are cut (InputCap). A non-success status is
+/// only the longest strings are cut (InputCap), and in the
+/// instructions only the text inside the prompt's fenced blocks (UntrustedText.CappedPrompt). A non-success status is
 /// errored ('http-NNN'); past the budget, the key read included, it is unavailable ('timeout'); unreachable is unavailable ('network-error').
 /// </summary>
 /// <param name="http">Sends the request (owned: disposed with the provider).</param>
@@ -162,7 +163,7 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
 
     // The prompt carries the input's text too (ask-check's transcript tail, a rule-check hunk): redacted, then capped.
     private string CappedInstructions(string prompt, int cap) =>
-        InputCap.Truncate(redactor.Redact(JsonValue.Create(prompt))?.GetValue<string>() ?? "", cap);
+        UntrustedText.CappedPrompt(redactor.Redact(JsonValue.Create(prompt))?.GetValue<string>() ?? "", cap);
 
     // State and instructions together fit the cap: the instructions take at most half of it, the state the rest less the
     // criteria and the JSON around them. Choose's instructions leave its facts out (they are in the state once).
