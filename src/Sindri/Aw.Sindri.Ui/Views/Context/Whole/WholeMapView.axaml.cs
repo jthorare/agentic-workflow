@@ -43,6 +43,7 @@ internal sealed partial class WholeMapView : UserControl
         };
         WholeCanvas.SizeChanged += (_, _) => Resized();
         WholeMiniMap.Centred += (_, e) => Centre(e.Value);
+        ActualThemeVariantChanged += (_, _) => Arrange();   // the mini-map's cards hold their brush
         WholeCanvas.Clicked += (_, e) => WholeWorld.Click(e.GetPosition(WholeWorld));
         ViewChanged();
     }
