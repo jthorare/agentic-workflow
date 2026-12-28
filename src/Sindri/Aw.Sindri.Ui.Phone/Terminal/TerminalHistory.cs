@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Layout;
-using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -49,7 +49,8 @@ internal sealed class TerminalHistory
         content.GestureRecognizers.Add(new ScrollGestureRecognizer { CanHorizontallyScroll = true, CanVerticallyScroll = true, IsScrollInertiaEnabled = true });
         content.AddHandler(InputElement.ScrollGestureEvent, (_, e) => Swiped(e));
         // why: the lines it asks for move no offset. A positive speed goes to newer lines
-        CoastGuard.Reads(content, speed => speed < 0 ? _asked < _oldest : _asked > 0);
+        // A swipe that going live ended moves no line any more
+        CoastGuard.Reads(content, speed => _swipe != _over && (speed < 0 ? _asked < _oldest : _asked > 0));
         AutomationProperties.SetName(Latest, "Latest lines");
         Latest.Click += (_, _) =>
         {

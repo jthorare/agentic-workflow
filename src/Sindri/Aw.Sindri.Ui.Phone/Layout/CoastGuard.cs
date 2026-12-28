@@ -8,7 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-namespace Aw.Sindri.Ui.Phone.Views;
+namespace Aw.Sindri.Ui.Phone.Layout;
 
 /// <summary>
 /// Ends a coast that starts against the finger, in every scroller of the phone app (#6900). Avalonia 12.1.4 and 12.1.6 fit a curve to the last
