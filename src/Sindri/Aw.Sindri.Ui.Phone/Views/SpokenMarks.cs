@@ -83,18 +83,19 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         var words = Shows(text);
         var urgent = AutomationProperties.GetLiveSetting(text) == AutomationLiveSetting.Assertive;
         var old = IsOld(text, mark);
-        if (text.DataContext is NeedsYouCard card)
+        var row = (text.DataContext as NeedsYouCard)?.Id;
+        if (row is not null)
         {
-            _ = rows.Add(card.Id);
+            _ = rows.Add(row);
         }
 
-        if (IsKeptBack(mark, words, urgent, opening: page == Age.Opening && !old))
+        if (IsKeptBack(mark, words, row, urgent, opening: page == Age.Opening && !old))
         {
             return null;
         }
 
-        var say = page == Age.Open && !old && IsNew(words, mark) && IsOnScreen(text);
-        var first = words is not null && showing.Add(words);
+        var say = page == Age.Open && !old && IsNew(words, mark, row) && IsOnScreen(text);
+        var first = words is not null && showing.Add(Under(row, words));
         mark.Words = words;
         return say && first ? (words!, urgent) : null;
     }
@@ -102,9 +103,9 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
     private static string? Shows(TextBlock text) => text.IsEffectivelyVisible && text.Text is { Length: > 0 } shown ? shown : null;
 
     // why: an error that comes while its page opens must not be lost; no layout may follow, so it is looked at again
-    private bool IsKeptBack(Mark mark, string? words, bool urgent, bool opening)
+    private bool IsKeptBack(Mark mark, string? words, string? row, bool urgent, bool opening)
     {
-        if (!opening || !urgent || !IsNew(words, mark))
+        if (!opening || !urgent || !IsNew(words, mark, row))
         {
             return false;
         }
@@ -135,7 +136,11 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         Look();
     }
 
-    private bool IsNew(string? words, Mark mark) => words is not null && !string.Equals(words, mark.Words, StringComparison.Ordinal) && !_showing.Contains(words);
+    // why: cards share their words, as the note of a changed question; what one row shows says nothing of another
+    private static string Under(string? row, string words) => row + "\n" + words;
+
+    private bool IsNew(string? words, Mark mark, string? row) =>
+        words is not null && !string.Equals(words, mark.Words, StringComparison.Ordinal) && !_showing.Contains(Under(row, words));
 
     private bool IsOnScreen(TextBlock text) => text.TranslatePoint(default, view) is { } at && new Rect(at, text.Bounds.Size).Intersects(new Rect(view.Bounds.Size));
 

@@ -18,8 +18,13 @@ internal sealed partial class PhoneScreens
             mode == FormMode.Edit ? Keep : SignIn,
             UseKey,
             () => ShowRemove(computer),
-            ShowComputers)));
+            ShowComputers))
+        {
+            Say = SayRefused,
+        });
     }
+
+    private void SayRefused(string why) => Voice.Say(why, urgent: true);
 
     private async Task Keep(Computer computer)
     {
@@ -56,7 +61,7 @@ internal sealed partial class PhoneScreens
         }
 
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
-        Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
+        Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers) { Say = SayRefused });
     }
 
     private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
@@ -68,7 +73,10 @@ internal sealed partial class PhoneScreens
         {
             ShowComputers();
             return _session.StopRemoval();
-        }));
+        })
+    {
+        Say = SayRefused,
+    });
 
     private Task Act(FailureAction action)
     {
