@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Sessions;
 
 namespace Aw.Sindri.Features.ListSessions;
 
@@ -19,6 +20,8 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 {
     internal const string EmptyText = "No agent sessions are running.";
 
+    private const string NotReadText = "The agent list hasn't been read yet.";
+
     public async ValueTask<Result<SessionList>> Handle(ListSessionsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -29,7 +32,8 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 
         if (snapshot.Current is not { } current)
         {
-            return new SessionList([], [], [], new SessionCounts(0, 0, 0), EmptyText, clock.GetUtcNow());
+            // why: right after a restart an empty list with no problem reads as "nothing runs", and a client clears the rows it has
+            return new SessionList([], [], [SessionProblems.NotReadYet], new SessionCounts(0, 0, 0), NotReadText, clock.GetUtcNow());
         }
 
         if (SessionRows.Unavailable(current.Problems) is { } unavailable)
