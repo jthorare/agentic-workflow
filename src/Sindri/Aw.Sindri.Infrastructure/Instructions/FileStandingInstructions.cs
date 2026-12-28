@@ -23,7 +23,7 @@ internal sealed class FileStandingInstructions(ISindriHome home) : IStandingInst
             // why: a file changed by hand is not held to the limit by any write
             return Math.Max(all.Length, own.Length) <= StandingTexts.MaxLength
                 ? new StandingTexts(all, own)
-                : SindriErrors.ProfileUnreadable.With($"A standing instructions file in {_folder} holds more than {StandingTexts.MaxLength.ToString(CultureInfo.InvariantCulture)} characters; shorten it");
+                : TooLong();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -48,11 +48,26 @@ internal sealed class FileStandingInstructions(ISindriHome home) : IStandingInst
         }
     }
 
+    private Error TooLong() =>
+        SindriErrors.ProfileUnreadable.With($"A standing instructions file in {_folder} holds more than {StandingTexts.MaxLength.ToString(CultureInfo.InvariantCulture)} characters; shorten it");
+
+    // why: the refusal of a stale write names the stored text whole, so a text that a read refuses is refused here too
+    private Error? Refusal(string path, string baseVersion)
+    {
+        var current = Stored(path);
+        if (current.Length > StandingTexts.MaxLength)
+        {
+            return TooLong();
+        }
+
+        return string.Equals(StandingTexts.VersionOf(current), baseVersion, StringComparison.Ordinal) ? null : StandingTexts.Stale(current);
+    }
+
     private Result<Unit> Replace(string path, string text, string? baseVersion)
     {
-        if (baseVersion is not null && Stored(path) is var current && !string.Equals(StandingTexts.VersionOf(current), baseVersion, StringComparison.Ordinal))
+        if (baseVersion is not null && Refusal(path, baseVersion) is { } refusal)
         {
-            return StandingTexts.Stale(current);
+            return refusal;
         }
 
         if (text.Length > 0)
