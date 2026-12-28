@@ -151,7 +151,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
         {
             // why: taken before the first of a read's changes, while the items are still laid out as the person sees them
             (_changed, _place) = (true, Top());
-            Dispatcher.UIThread.Post(Changed);
+            Dispatcher.UIThread.Post(Changed, DispatcherPriority.BeforeRender);   // why: ahead of the layout, so no frame is drawn with the old items
         }
 
         // why: a read changes the list one item at a time, and going through it after each one costs the square of its length
@@ -189,6 +189,8 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
             Sync();
         }
 
+        // why: the first layout of new items raises a scroll that moves to the place; only the second arranges that move, else Stay moves as far again
+        UpdateLayout();
         UpdateLayout();
         Stay();
         Want();
