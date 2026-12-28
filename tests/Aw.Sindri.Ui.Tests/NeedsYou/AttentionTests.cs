@@ -63,11 +63,39 @@ public sealed class AttentionTests
         panel.MarkAllSeen();
 
         Assert.All(panel.Rows, r => Assert.False(r.IsPulsing));
-        Assert.Equal((true, "2 marked seen"), (panel.UndoOffered, panel.UndoText));
+        Assert.Equal((true, "2 marked read"), (panel.UndoOffered, panel.UndoText));
 
         panel.Undo();
         Assert.All(panel.Rows, r => Assert.True(r.IsPulsing));
         Assert.False(panel.UndoOffered);
+    }
+
+    // #6591: "seen" is what takes a failed run off Home (POST /sindri/workflow-runs/{run}/seen). This button only drops the "new" mark, so none of its words say "seen".
+    [Fact]
+    public async Task The_button_that_keeps_every_row_says_read_and_not_seen()
+    {
+        var panel = await Panel();
+        panel.Update([NeedsYouRows.FailedRun("nightly@1:1"), Pulse("decision")]);
+
+        panel.MarkAllSeen();
+
+        Assert.Equal(["run-failed:nightly@1:1", "decision"], panel.Rows.Select(r => r.Id), StringComparer.Ordinal);   // no row leaves
+        Assert.Equal(
+            ("Mark all read", "1 marked read", "Undo mark all read"),
+            (Labels.MarkAllSeen, panel.UndoText, Labels.UndoMarkAllSeen));
+        Assert.Contains(("Shift+A", Labels.MarkAllSeen), Labels.FixedKeys);
+    }
+
+    [Fact]
+    public async Task A_second_press_with_nothing_new_keeps_the_Undo_of_the_first()
+    {
+        var panel = await Panel();
+        panel.Update([Pulse("a"), NeedsYouRows.FailedRun("nightly@1:1")]);
+        panel.MarkAllSeen();
+
+        panel.MarkAllSeen();
+
+        Assert.Equal("1 marked read", panel.UndoText);
     }
 
     [Fact]

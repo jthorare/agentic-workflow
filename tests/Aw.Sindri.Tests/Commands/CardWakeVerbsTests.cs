@@ -61,6 +61,18 @@ public sealed class CardWakeVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_wake_sends_the_chosen_agent_as_provider_of_an_empty_seat()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--agent", "codex");
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal(("codex", 0L), (sent.RootElement.GetProperty("provider").GetString(), sent.RootElement.GetProperty("expectSeat").GetInt64()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_wake_sends_the_repo_named_for_a_card_that_has_none()
     {
         var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));

@@ -76,7 +76,9 @@ Optional, additive, in schema 1 (`schemas/launcher.schema.json`, `$defs.sessions
 `sessions.scope: own` is for a scratch Sindri home (UI proofs, owner checks, check scripts). It compares the socket **path**,
 never the socket name or kind: a lane socket (`tmux -L sindri-v4`) and another home's `sindri` or `sindri-launch` socket (a home that is not the default one names its own `sindri-launch-<8 hex>`)
 are foreign, so they give no row. A foreign claude or codex process found through `/proc` gives no row either. Point the
-scratch home's tmux at its folder (`TMUX_TMPDIR=$AW_SINDRI_HOME/tmux`) for its sessions to count as own.
+scratch home's tmux at its folder (`TMUX_TMPDIR=$AW_SINDRI_HOME/tmux`) for its sessions to count as own. Make the folder first:
+tmux uses `/tmp` without a word when it is missing (issue 7062). For a tmux server of the proof itself, use
+`tests/ui-checks/tmux-lib.sh`.
 
 The file is not under `AW_SINDRI_HOME`. Sindri reads `AW_LAUNCHER_CONFIG` when it is set, else `$AW_STATE_DIR/launcher.json`
 (default `~/.agentic-workflow/launcher.json`). A scratch home that sets only `AW_SINDRI_HOME` reads the box's real file and

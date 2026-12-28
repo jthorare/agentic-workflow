@@ -305,7 +305,135 @@ PY
   has -F -e 'pr-10.md' <<<"$out" || fail "error should name pr-10.md: $out"
   ! has -F -e 'Traceback' <<<"$out" || fail "error should not have Traceback: $out"
 
+  local bad_fm
+  for bad_fm in \
+    $'needs:\n- 2' \
+    $'needs:\n\n  - 2' \
+    $'needs:\n# why\n  - 2' \
+    $'needs:\n  2' \
+    $'needs: [\n  2\n]' \
+    $'Needs: 2' \
+    $'needs : 2' \
+    $'needs: 2,\n  2' \
+    $'needs: [2,\n 2]'
+  do
+    rm -rf "$TMP/waves_case" && cp -R "$P" "$TMP/waves_case"
+    printf -- '---\n%s\n---\n# PR 10: Switch readers\n' "$bad_fm" >"$TMP/waves_case/prs/pr-10.md"
+    rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$TMP/waves_case" --slug demo --title "Demo" 2>&1)" || rc=$?
+    [ "$rc" -ne 0 ] || fail "bad needs ($bad_fm) should fail"
+    has -F -e 'pr-10.md' <<<"$out" || fail "error for ($bad_fm) should name pr-10.md: $out"
+    ! has -F -e 'Traceback' <<<"$out" || fail "error for ($bad_fm) should not have Traceback: $out"
+  done
+
+  rm -rf "$TMP/waves_dup" && cp -R "$P" "$TMP/waves_dup"
+  printf -- '---\nneeds: 2, 2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_dup/prs/pr-10.md"
+  python3 -I -B "$SD/write_packet.py" "$TMP/waves_dup" --slug demo --title "Demo" >/dev/null || fail "needs: 2, 2 should succeed"
+  python3 -I -B - "$TMP/waves_dup/packet.json" <<'PY' || fail "needs: 2, 2 should deduplicate to [2]"
+import json, sys
+p = json.load(open(sys.argv[1]))
+c10 = [c for c in p["cards"] if c["number"] == 10][0]
+assert c10["needs"] == [2], c10
+PY
+
   echo "PASS: test_write_packet_waves"
+}
+
+test_packet_cards() {
+  mkdir -p "$TMP/bin" "$TMP/cards-packet"
+  cat >"$TMP/bin/sindri" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$TMP/calls"
+printf '{"card":{"id":"crd_1"},"changed":true}\n'
+EOF
+  chmod +x "$TMP/bin/sindri"
+
+  cat >"$TMP/cards-packet/packet.json" <<'JSON'
+{
+  "slug": "demo",
+  "cards": [
+    {"pr": "prs/pr-02.md", "number": 2, "title": "Switch readers", "change": "Use ledger", "needs": [1], "wave": 2},
+    {"pr": "prs/pr-01.md", "number": 1, "title": "Add ledger", "change": "Create table", "needs": [], "wave": 1}
+  ]
+}
+JSON
+
+  : >"$TMP/calls"
+  PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 >/dev/null || fail "packet_cards failed"
+  local first
+  first="$(head -n 1 "$TMP/calls")"
+  has -F -e 'PR 1: Add ledger' <<<"$first" || fail "first call should add PR 1: $first"
+  has -F -e '--local-key demo-pr-1' <<<"$first" || fail "first call should pass --local-key demo-pr-1: $first"
+  grep -q -- '--labels wave 1' "$TMP/calls" || fail "details call should carry --labels wave 1"
+  has -F -e 'Needs first: PR 1' <<<"$(cat "$TMP/calls")" || fail "calls should hold Needs first: PR 1"
+  has -F -e 'Create table' <<<"$(cat "$TMP/calls")" || fail "calls should hold Create table"
+  has -F -e 'Plan: ' <<<"$(cat "$TMP/calls")" || fail "calls should hold Plan: "
+
+  # c) tab in title is collapsed to space
+  cat >"$TMP/cards-packet/packet.json" <<'JSON'
+{
+  "slug": "demo",
+  "cards": [
+    {"pr": "prs/pr-01.md", "number": 1, "title": "Switch\treaders", "change": "Create table", "needs": [], "wave": 1}
+  ]
+}
+JSON
+  : >"$TMP/calls"
+  PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 >/dev/null || fail "packet_cards tab title failed"
+  ! grep -q $'\t' "$TMP/calls" || fail "title passed to sindri should not contain tab"
+
+  # b) existing card with wrong wave label warns, matching wave label does not
+  cat >"$TMP/bin/sindri" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$TMP/calls"
+printf '{"card":{"id":"crd_1","notes":"mine","labels":"wave 9"},"changed":false}\n'
+EOF
+  chmod +x "$TMP/bin/sindri"
+  : >"$TMP/calls"
+  local err
+  err="$(PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 2>&1 >/dev/null)" || fail "packet_cards with notes failed"
+  if grep -q 'board card details' "$TMP/calls"; then
+    fail "card with notes should not trigger details call"
+  fi
+  has -F -e 'warning: PR 1:' <<<"$err" || fail "should warn on wave mismatch: $err"
+  has -F -e 'wave 9' <<<"$err" || fail "warning should mention wave 9: $err"
+
+  cat >"$TMP/bin/sindri" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$TMP/calls"
+printf '{"card":{"id":"crd_1","notes":"mine","labels":"wave 1, urgent"},"changed":false}\n'
+EOF
+  chmod +x "$TMP/bin/sindri"
+  err="$(PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 2>&1 >/dev/null)" || fail "packet_cards matching wave failed"
+  [ -z "$err" ] || fail "matching wave label should not warn: $err"
+
+  # d) empty cards list
+  mkdir -p "$TMP/empty-packet"
+  printf '{"slug":"empty","cards":[]}\n' >"$TMP/empty-packet/packet.json"
+  local out
+  out="$(PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/empty-packet" --board brd_1)" || fail "empty cards should exit 0"
+  has -F -e 'the packet has no pull requests' <<<"$out" || fail "empty cards should say no pull requests: $out"
+
+  # e) no sindri on PATH
+  mkdir -p "$TMP/empty-bin"
+  local py rc
+  py="$(command -v python3)"
+  rc=0; err="$(PATH="$TMP/empty-bin" "$py" -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "missing sindri should exit 1, got $rc"
+  has -F -e 'not installed' <<<"$err" || fail "missing sindri should say not installed: $err"
+  ! has -F -e 'Traceback' <<<"$err" || fail "missing sindri should not print Traceback: $err"
+
+  # f) sindri timeout
+  cat >"$TMP/bin/sindri" <<'EOF'
+#!/usr/bin/env bash
+exec sleep 5
+EOF
+  chmod +x "$TMP/bin/sindri"
+  rc=0; err="$(PATH="$TMP/bin:$PATH" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); import packet_cards as p; p.SINDRI_TIMEOUT_S = 1; sys.exit(p.main())' "$SD" "$TMP/cards-packet" --board brd_1 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "timeout should exit 1, got $rc"
+  has -F -e 'did not answer' <<<"$err" || fail "timeout should say did not answer: $err"
+  ! has -F -e 'Traceback' <<<"$err" || fail "timeout should not print Traceback: $err"
+
+  echo "PASS: test_packet_cards"
 }
 
 test_build_prs_cards_and_idempotent
@@ -317,3 +445,4 @@ test_write_packet_sweeps_without_cards
 test_write_packet_doc_md_schema
 test_storyboard_layout
 test_write_packet_waves
+test_packet_cards

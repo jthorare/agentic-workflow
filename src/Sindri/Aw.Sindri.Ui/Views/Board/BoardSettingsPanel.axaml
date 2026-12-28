@@ -79,8 +79,8 @@
                             AutomationProperties.Name="{Binding SettingsWorkflowPickerName}" />
                 </Grid>
 
-                <Grid ColumnDefinitions="76,*" ColumnSpacing="8">
-                  <TextBlock Classes="caption subtle" Text="{Binding SettingsWorkflowLabel}" IsVisible="{Binding !HasAvailableWorkflows}" VerticalAlignment="Center" />
+                <Grid ColumnDefinitions="76,*" ColumnSpacing="8" IsVisible="{Binding !HasAvailableWorkflows}">
+                  <TextBlock Classes="caption subtle" Text="{Binding SettingsWorkflowLabel}" VerticalAlignment="Center" />
                   <TextBox x:Name="SettingsWorkflowBox" Grid.Column="1" Text="{Binding DraftWorkflowSlug, Mode=TwoWay}"
                            PlaceholderText="{Binding SettingsWorkflowPrompt}" KeyDown="OnWorkflowKeyDown"
                            AutomationProperties.Name="{Binding SettingsWorkflowPrompt}" />
