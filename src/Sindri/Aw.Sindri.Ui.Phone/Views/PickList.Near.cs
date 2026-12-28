@@ -120,6 +120,9 @@ internal sealed partial class PickList : ChatRows.IReader
     {
         _changed = false;
         UpdateLayout();
+        // why: a change of the list's height raised a scroll in that pass, which moved the list; a second Stay before the rows are
+        // arranged again would move it once more, by one row
+        UpdateLayout();
         Stay();
         Want();
     }
