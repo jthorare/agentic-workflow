@@ -8,4 +8,7 @@ public sealed record SessionMessages(IReadOnlyList<SessionMessage> Messages, boo
 {
     /// <summary>The place to ask older messages before; only when there is more before it, on an answer of older messages or one without messages.</summary>
     public long? Before { get; init; }
+
+    /// <summary>The agent whose transcript they come from. A session is asked by its id alone, so a caller that knows the agent compares.</summary>
+    public TranscriptProvider? Provider { get; init; }
 }

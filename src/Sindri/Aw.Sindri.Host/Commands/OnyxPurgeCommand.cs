@@ -18,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="files">Reads state.json, finds and deletes onyx/.</param>
 /// <param name="output">Where the list and answers go.</param>
 /// <param name="prompt">Where the typed yes is asked and read, and whether that is a terminal.</param>
-internal sealed class OnyxPurgeCommand(string home, IPurgeDocker docker, IPurgeKeychain keychain, ILeftoverFiles files, Output output, PurgePrompt prompt)
+internal sealed class OnyxPurgeCommand(string home, IPurgeDocker docker, IPurgeKeychain keychain, ILeftoverFiles files, Output output, KeyboardPrompt prompt)
 {
     internal async Task<int> Run(CancellationToken ct)
     {
@@ -50,7 +50,7 @@ internal sealed class OnyxPurgeCommand(string home, IPurgeDocker docker, IPurgeK
         return done.IsError ? await Failed(done.Error).ConfigureAwait(false) : await output.Text("Onyx's leftovers are gone.\n", 0).ConfigureAwait(false);
     }
 
-    internal static OnyxPurgeCommand Create(IServiceProvider services, Output output, PurgePrompt prompt)
+    internal static OnyxPurgeCommand Create(IServiceProvider services, Output output, KeyboardPrompt prompt)
         => new(services.GetRequiredService<ISindriHome>().Path, services.GetRequiredService<IPurgeDocker>(), services.GetRequiredService<IPurgeKeychain>(), services.GetRequiredService<ILeftoverFiles>(), output, prompt);
 
     private static string Describe(PurgePlan plan)

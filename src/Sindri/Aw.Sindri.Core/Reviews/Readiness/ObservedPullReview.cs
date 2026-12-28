@@ -9,4 +9,8 @@ namespace Aw.Sindri.Core.Reviews.Readiness;
 /// <param name="Body">Its untrusted text.</param>
 /// <param name="BodyDigest">sha256 of the body.</param>
 /// <param name="Url">Its link, or null.</param>
-public sealed record ObservedPullReview(long ReviewKey, string State, string? Commit, ObservedPullActor Author, DateTimeOffset? SubmittedAt, string Body, string BodyDigest, string? Url);
+public sealed record ObservedPullReview(long ReviewKey, string State, string? Commit, ObservedPullActor Author, DateTimeOffset? SubmittedAt, string Body, string BodyDigest, string? Url)
+{
+    /// <summary>Whether the forge says the author can write to the repository; false when it could not say.</summary>
+    public bool CanWrite { get; init; }
+}

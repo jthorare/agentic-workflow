@@ -17,4 +17,8 @@ public sealed record ObservedReview(
     DateTimeOffset? SubmittedAt,
     string Body,
     string BodyDigest,
-    string? Url);
+    string? Url)
+{
+    /// <summary>Whether the forge says the author can write to the repository; false when it could not say.</summary>
+    public bool CanWrite { get; init; }
+}
