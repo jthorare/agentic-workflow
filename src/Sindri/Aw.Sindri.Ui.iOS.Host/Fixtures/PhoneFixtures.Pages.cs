@@ -1,0 +1,38 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
+
+/// <summary>The sample pages for notifications, for removing a computer and for a link that failed.</summary>
+internal static partial class PhoneFixtures
+{
+    private static NoticesViewModel Notices(bool refused)
+    {
+        var page = new NoticesViewModel(Wait, Skip, Skip);
+        NoticeRow[] rows =
+        [
+            new("studio-mac", "Tells this phone when a question waits", IsOn: true, Nothing()),
+            new("work laptop", "Turned on at the next connect", IsOn: true, Nothing()),
+            new("build-box", "Its Sindri is too old for notifications. Update Sindri on it.", IsOn: false, Nothing()),
+        ];
+        page.Show(refused, rows, canTryAgain: true);
+        return page;
+    }
+
+    private static RemoveComputerViewModel Remove(string? problem, bool elsewhere = false)
+    {
+        var told = problem is null || elsewhere ? problem : PhoneLabels.KeyNotConfirmed(_studio, problem);
+        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), static () => Task.FromResult<string?>(null), Wait);
+        if (told is not null)
+        {
+            view.Remove.Execute(parameter: null);
+        }
+
+        return view;
+    }
+
+    private static FailureViewModel Told(FailureCard card) => new("studio-mac", card, static _ => Task.CompletedTask, Skip);
+
+    private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
+        new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
+}

@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
-internal static class PhoneFixtures
+internal static partial class PhoneFixtures
 {
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
@@ -112,19 +112,6 @@ internal static class PhoneFixtures
         var list = new ComputersViewModel(Skip, Skip, Skip, Skip, Wait);
         list.Show(rows, "After 5 minutes", setAside: null);
         return list;
-    }
-
-    private static NoticesViewModel Notices(bool refused)
-    {
-        var page = new NoticesViewModel(Wait, Skip, Skip);
-        NoticeRow[] rows =
-        [
-            new("studio-mac", "Tells this phone when a question waits", IsOn: true, Nothing()),
-            new("work laptop", "Turned on at the next connect", IsOn: true, Nothing()),
-            new("build-box", "Its Sindri is too old for notifications. Update Sindri on it.", IsOn: false, Nothing()),
-        ];
-        page.Show(refused, rows, canTryAgain: true);
-        return page;
     }
 
     private static ComputerFormViewModel Form(FormMode mode, string host) =>
@@ -293,23 +280,6 @@ internal static class PhoneFixtures
             _ => "{}",
         };
     }
-
-    private static RemoveComputerViewModel Remove(string? problem, bool elsewhere = false)
-    {
-        var told = problem is null || elsewhere ? problem : PhoneLabels.KeyNotConfirmed(_studio, problem);
-        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), static () => Task.FromResult<string?>(null), Wait);
-        if (told is not null)
-        {
-            view.Remove.Execute(parameter: null);
-        }
-
-        return view;
-    }
-
-    private static FailureViewModel Told(FailureCard card) => new("studio-mac", card, static _ => Task.CompletedTask, Skip);
-
-    private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
-        new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
 
     private sealed class NoClipboard : IClipboard
     {
