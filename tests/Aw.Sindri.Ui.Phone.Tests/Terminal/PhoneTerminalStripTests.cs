@@ -121,7 +121,7 @@ public sealed class PhoneTerminalStripTests
         Pane(window).GetVisualAncestors().OfType<ScrollViewer>().First();
 
     private static Button? Retry(Window window) => window.GetVisualDescendants().OfType<Button>()
-        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && (string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) || string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)));
+        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
 
     private static Point Place(Window window, string name) => window.GetVisualDescendants().OfType<Button>()
         .Single(b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal))

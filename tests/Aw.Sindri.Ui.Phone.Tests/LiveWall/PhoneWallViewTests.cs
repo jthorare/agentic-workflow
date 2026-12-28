@@ -132,7 +132,7 @@ public sealed class PhoneWallViewTests
             wall.Show();
             await wall.Refresh(TestContext.Current.CancellationToken);
             await Settle();
-            var retry = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) && b.IsEffectivelyVisible);
+            var retry = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal) && b.IsEffectivelyVisible);
             var pane = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
             var place = pane.TranslatePoint(default, window);
 

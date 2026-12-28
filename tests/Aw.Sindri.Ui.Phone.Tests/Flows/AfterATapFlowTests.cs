@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
-/// <summary>What the lock and the unlock dial after the person tapped: a failed "Retry", a disconnect, another computer (issue 6310).</summary>
+/// <summary>What the lock and the unlock dial after the person tapped: a failed "Try again", a disconnect, another computer (issue 6310).</summary>
 [Trait("Lane", "unit")]
 public sealed class AfterATapFlowTests
 {
@@ -18,7 +18,7 @@ public sealed class AfterATapFlowTests
         var home = await LostForGood();
         _rig.Machine.Reachable = true;
         _rig.Transport.FailNextOpen(Refused);
-        await Soon(home.Retry.Run(), "Retry");
+        await Soon(home.Retry.Run(), "Try again");
         Assert.Equal(LinkFailure.ConnectionRefused, _rig.App.Session.StateOf(PhoneRig.Studio.Id).Failure);
 
         await LeaveUntilLocked();
@@ -33,7 +33,7 @@ public sealed class AfterATapFlowTests
         var home = await LostForGood();
         _rig.Machine.Reachable = true;
         _rig.Transport.FailNextOpen(Refused);
-        await Soon(home.Retry.Run(), "Retry");
+        await Soon(home.Retry.Run(), "Try again");
         await Soon(_rig.App.Session.Stop(), "the disconnect");
 
         await NothingIsDialledAtTheUnlock();
