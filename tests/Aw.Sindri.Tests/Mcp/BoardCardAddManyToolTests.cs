@@ -26,7 +26,7 @@ public sealed class BoardCardAddManyToolTests
         var added = await Add(mcp, board, "plan-1", Two, ct);
 
         Assert.NotEqual(true, added.IsError);
-        Assert.Equal([true, true], Answers(added).Select(static c => c.GetProperty("added").GetBoolean()));
+        Assert.All(Answers(added), static c => Assert.True(c.GetProperty("added").GetBoolean()));
         var cards = await Cards(mcp, board, ct);
         Assert.Equal(2, cards.Count);
         Assert.Contains("Start at the token", Card(cards, "Fix the login").GetProperty("notes").GetString(), StringComparison.Ordinal);
@@ -48,7 +48,7 @@ public sealed class BoardCardAddManyToolTests
 
         Assert.All([first, edited, again], static r => Assert.NotEqual(true, r.IsError));
         Assert.Equal(Answers(first).Select(Id), Answers(again).Select(Id), StringComparer.Ordinal);
-        Assert.Equal([false, false], Answers(again).Select(static c => c.GetProperty("added").GetBoolean()));
+        Assert.All(Answers(again), static c => Assert.False(c.GetProperty("added").GetBoolean()));
         var cards = await Cards(mcp, board, ct);
         Assert.Equal(2, cards.Count);
         Assert.Contains("Changed by a person", Card(cards, "Fix the login").GetProperty("notes").GetString(), StringComparison.Ordinal);
