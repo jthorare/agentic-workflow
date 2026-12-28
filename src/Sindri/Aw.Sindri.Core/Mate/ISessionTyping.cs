@@ -16,8 +16,9 @@ public interface ISessionTyping
     /// <param name="tmuxSession">The tmux session's name.</param>
     /// <param name="pid">The agent's process id.</param>
     /// <param name="startTicks">The agent's start time.</param>
+    /// <param name="codex">Whether the agent is Codex, whose input box may come without a frame.</param>
     /// <param name="line">One line without control characters.</param>
     /// <param name="cancellationToken">Cancels the typing; a line that was started is then <see cref="MateSend.Uncertain"/>.</param>
     /// <returns>What became of it.</returns>
-    public ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, string line, CancellationToken cancellationToken);
+    public ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, bool codex, string line, CancellationToken cancellationToken);
 }

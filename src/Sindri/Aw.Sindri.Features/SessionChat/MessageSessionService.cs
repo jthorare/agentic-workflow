@@ -31,6 +31,11 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             return SindriErrors.InvalidInput.With("commands that start with / or ! only work in the terminal; nothing was typed");
         }
 
+        if (ChatText.EndsAgent(request.Text))
+        {
+            return SindriErrors.InvalidInput.With(ChatText.Ending);
+        }
+
         if (!MateMessageId.TryFrom(request.Message, out var message) || !ChatText.IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
         {
             return SindriErrors.InvalidInput.With($"a message needs a lower-case UUID version 7, the conversation, and one line of 1 to {ChatText.Max} characters without control characters");
@@ -91,16 +96,22 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             return SindriErrors.SessionConversationChanged.With("this message was written for the conversation before; nothing was typed");
         }
 
+        // why: a question the screen check doesn't know would get the Enter
+        if (seat.Session.State == SessionState.Asking)
+        {
+            return NothingTyped(MateSend.Asking);
+        }
+
         return ChatAgents.OpensHelp(request.Ref, request.Text)
             ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
-            : await Type(seat.Session, request.Text, known).ConfigureAwait(false);
+            : await Type(seat.Session, request.Ref.Provider.Value, request.Text, known).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageSessionResponse>> Type(ObservedSession session, string text, ChatKnown known)
+    private async ValueTask<Result<MessageSessionResponse>> Type(ObservedSession session, string provider, string text, ChatKnown known)
     {
         // why: a caller that goes away must not stop the typing between the text and Enter
         var typed = await ChatOnce.Type(receipts, known,
-            () => typing.Send(SessionSeats.OwnSession(session)!, session.Pid, session.StartTicks, text, CancellationToken.None)).ConfigureAwait(false);   // why: CanType has seen the name
+            () => typing.Send(SessionSeats.OwnSession(session)!, session.Pid, session.StartTicks, string.Equals(provider, "codex", StringComparison.Ordinal), text, CancellationToken.None)).ConfigureAwait(false);   // why: CanType has seen the name
         if (typed.IsError)
         {
             return typed.Error;

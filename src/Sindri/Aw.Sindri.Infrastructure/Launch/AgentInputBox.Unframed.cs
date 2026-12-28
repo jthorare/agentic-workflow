@@ -7,13 +7,14 @@ internal static partial class AgentInputBox
 {
     private const int MaxFooterRows = 3;
 
-    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line under the same model as before, or Codex's hint how to queue it.</summary>
+    /// <summary>Like <see cref="Holds"/>, also for Codex's box without a rule, which must show exactly the line under the same model as before, or Codex's hint how to queue it.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <param name="before">The screen before the text was typed, when it could be read.</param>
     /// <param name="line">The text that was typed.</param>
+    /// <param name="codex">Whether the agent is Codex: only its box comes without a rule.</param>
     /// <returns>Null when no box can be read.</returns>
-    internal static bool? Shows(string screen, string? before, string line) =>
-        Holds(screen, line) ?? (BoxWithoutRule(screen) is null ? null : IsOurs(screen, before, line));
+    internal static bool? Shows(string screen, string? before, string line, bool codex) =>
+        Holds(screen, line) ?? (!codex || BoxWithoutRule(screen) is null ? null : IsOurs(screen, before, line));
 
     // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the same model, or the queue hint of a working Codex, is ours
     private static bool IsOurs(string screen, string? before, string typed) =>

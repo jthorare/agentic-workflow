@@ -29,6 +29,11 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.InvalidInput.With("commands that start with / or ! only work in the terminal; nothing was typed");
         }
 
+        if (ChatText.EndsAgent(request.Text))
+        {
+            return SindriErrors.InvalidInput.With(ChatText.Ending);
+        }
+
         if (!MateMessageId.TryFrom(request.Message, out var message) || !ChatText.IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
         {
             return SindriErrors.InvalidInput.With($"a message to the Mate needs a lower-case UUID version 7, the conversation, and one line of 1 to {ChatText.Max} characters without control characters");

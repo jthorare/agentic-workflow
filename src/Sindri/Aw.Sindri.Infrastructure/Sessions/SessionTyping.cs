@@ -18,9 +18,9 @@ internal sealed class SessionTyping(TmuxSessionHost tmux, IProcessTable processe
         await tmux.PanePid(Host(tmuxSession), cancellationToken).ConfigureAwait(false) is { } pane
         && PreviewRules.InPane(pid, startTicks, pane, processes.Read(cancellationToken) is { IsSuccess: true } read ? read.Value : []);
 
-    public async ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, string line, CancellationToken cancellationToken)
+    public async ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, bool codex, string line, CancellationToken cancellationToken)
     {
-        var careful = new CarefulTyping();
+        var careful = new CarefulTyping(codex);
         var sent = await tmux.SendCarefully(Host(tmuxSession), line, careful, () => IsThere(tmuxSession, pid, startTicks, cancellationToken), cancellationToken).ConfigureAwait(false);
         return careful.Unreadable ? MateSend.Unreadable : MateTerminal.Of(sent);
     }

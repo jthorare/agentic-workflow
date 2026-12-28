@@ -2,6 +2,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.SessionChat;
@@ -161,6 +162,36 @@ public sealed class MessageSessionTests
         Assert.Equal(SindriErrors.SessionAsking.Code, asking.Error.Code);
         Assert.Equal("delivered", (await _world.Send(1, "hello")).Value.Outcome);
     }
+
+    [Fact]
+    public async Task Nothing_is_typed_to_an_agent_that_is_reported_as_asking_and_the_id_stays_free()
+    {
+        _world.Observe(SessionChatWorld.InTmux(state: SessionState.Asking));
+        var asking = await _world.Send(1, "hello");
+
+        Assert.Equal(SindriErrors.SessionAsking.Code, asking.Error.Code);
+        Assert.Empty(_world.Typing.Typed);
+        _world.Observe(SessionChatWorld.InTmux());
+        Assert.Equal("delivered", (await _world.Send(1, "hello")).Value.Outcome);
+    }
+
+    [Theory]
+    [InlineData("exit")]
+    [InlineData("  Quit ")]
+    [InlineData("\u200bEXIT")]
+    public async Task A_word_that_would_end_the_agent_is_refused(string text)
+    {
+        var refused = await _world.Send(1, text);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
+        Assert.Contains("would end the agent", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_world.Typing.Typed);
+    }
+
+    [Theory]
+    [InlineData("exit the loop early")]
+    [InlineData("how do I quit?")]
+    public async Task The_same_word_inside_a_sentence_is_a_message(string text) => Assert.Equal("delivered", (await _world.Send(1, text)).Value.Outcome);
 
     [Theory]
     [InlineData("/clear")]

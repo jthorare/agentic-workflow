@@ -65,7 +65,7 @@ public sealed partial class SessionTypingScreenTests : IDisposable
         Assert.Empty(Keys());
     }
 
-    private static ValueTask<MateSend> Send(SessionTyping typing, string line) => typing.Send("sindri-acme", 7, 100, line, TestContext.Current.CancellationToken);
+    private static ValueTask<MateSend> Send(SessionTyping typing, string line) => typing.Send("sindri-acme", 7, 100, codex: true, line, TestContext.Current.CancellationToken);
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 

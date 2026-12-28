@@ -92,7 +92,17 @@ public sealed partial class SessionTypingScreenTests
     {
         var typing = new SessionTyping(Host(shownBefore: screen), _processes);
 
-        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, codex: true, "hello", TestContext.Current.CancellationToken));
+        Assert.Empty(Keys());
+    }
+
+    // why: only Codex draws its box without a frame, so for any other agent such a screen is something else
+    [Fact]
+    public async Task Another_agent_than_codex_gets_no_text_without_a_frame()
+    {
+        var typing = new SessionTyping(Host(shownAfterText: Unframed("hello"), shownBefore: Unframed(string.Empty)), _processes);
+
+        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, codex: false, "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());
     }
 
@@ -103,7 +113,7 @@ public sealed partial class SessionTypingScreenTests
     {
         if (chat)
         {
-            _ = await new SessionTyping(host, _processes).Send("sindri-acme", 7, 100, line, TestContext.Current.CancellationToken);
+            _ = await new SessionTyping(host, _processes).Send("sindri-acme", 7, 100, codex: true, line, TestContext.Current.CancellationToken);
             return;
         }
 
