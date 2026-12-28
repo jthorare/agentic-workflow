@@ -11,6 +11,8 @@ internal static partial class Labels
 
     internal const string ReviewTurnsOn = "This turns on the workflow 'Review of a pull request'. " + ReviewCost;
 
+    internal const string ReviewRunUnread = "The review couldn't be read. Trying again.";
+
     internal const string ReviewRunRunning = "The review is running. Its findings show here when it ends.";
 
     internal static string ReviewSeverity(string severity) => severity switch
