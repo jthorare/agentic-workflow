@@ -418,7 +418,7 @@
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->
                                 <WrapPanel Orientation="Horizontal">
-                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsQuickActionPaused}" Classes.busy="{Binding IsRunningQuickAction}"
                                           IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
                                     <StackPanel Orientation="Horizontal">
                                       <Button Classes="board-qa-primary" Click="OnQuickActionPrimary"
