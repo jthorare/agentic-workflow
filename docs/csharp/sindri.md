@@ -231,9 +231,21 @@ every 20 s.
 
   A job that ends in the pause waits, and records its end when the writes open again.
 
+  A workflow run lives through a pause. What it records waits inside its attempt (`PauseInterceptor`), so a refused write
+  costs none of the ten attempts (about 51 s) that end a run. The next step also waits before it starts. One wait lasts up
+  to 30 minutes. After that a step fails with `SND-LEASE-004` and says that the computer was too busy, and `sindri wf rerun`
+  runs it again. A record that waited 30 minutes counts one of its ten attempts. The `notify` and `ask_owner` steps wait
+  also when the pause begins while they write. Any other step that itself writes to the ledger at the moment the pause
+  begins fails: it may have effects outside Sindri, so it never runs twice.
+
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
   Sindri that was stopped in a pause stays stopped.
+
+  A stop does the same during a pause: it ends what this process started, removes `control.json`, stops the Temporal server,
+  releases the lease and answers with the process and the epoch that ran out. Only `process.stopped` is missing in the
+  ledger, because nothing can be saved. When the ledger is still locked, the lease row stays. It ran out already, so the
+  next start takes it.
 - **Fencing:** every ledger append checks, in its own transaction, that the writer's grant is the current epoch;
   otherwise `SND-LEASE-003` and nothing is written.
 

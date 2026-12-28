@@ -120,10 +120,11 @@ public sealed class LeasePauseLedgerTests : IDisposable
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }, Token);
 
-        Assert.Equal(SindriErrors.LeasePaused.Code, proposal.Error.Code);
-        Assert.Equal(SindriErrors.LeasePaused.Code, device.Error.Code);
-        Assert.Equal(SindriErrors.LeasePaused.Code, run.Error.Code);
-        Assert.False(ran);
+        Assert.Multiple(
+            () => Assert.Equal(SindriErrors.LeasePaused.Code, proposal.Error.Code),
+            () => Assert.Equal(SindriErrors.LeasePaused.Code, device.Error.Code),
+            () => Assert.Equal(SindriErrors.LeasePaused.Code, run.Error.Code),
+            () => Assert.False(ran));
     }
 
     private Task<Result<LedgerAppend>> Waiting(LeaseGrant grant) => Task.Run(async () => await _ledger.Append(Entry("waited"), grant, Token), Token);

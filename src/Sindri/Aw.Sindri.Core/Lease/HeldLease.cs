@@ -9,6 +9,7 @@ public sealed class HeldLease
     private readonly Lock _gate = new();
     private LeaseGrant? _grant;
     private LeasePause? _pause;
+    private bool _letGo;   // the process gave the lease up or lost it: a pause that still stands is not its own any more
     private TaskCompletionSource _resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>The current grant, or null.</summary>
@@ -19,6 +20,21 @@ public sealed class HeldLease
 
     /// <summary>True while the writes are paused.</summary>
     public bool IsPaused => Pause is { Until: null };
+
+    /// <summary>
+    /// The grant this process answers for: the current one, or in a pause the one that ran out, because the process still owns what it started. Null once it let go
+    /// (<see cref="Clear"/>), also when the pause stands. Never write under it: a write needs <see cref="Current"/>.
+    /// </summary>
+    public LeaseGrant? Owned
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _grant ?? (IsPaused && !_letGo ? _pause?.Expired : null);
+            }
+        }
+    }
 
     /// <summary>Waits until the writes are open again; it returns at once when they are not paused.</summary>
     /// <param name="cancellationToken">Ends the wait (a stop): a process that is stopping never opens its writes again.</param>
@@ -37,6 +53,7 @@ public sealed class HeldLease
     {
         lock (_gate)
         {
+            _letGo = false;
             Volatile.Write(ref _grant, grant);
         }
     }
@@ -86,12 +103,12 @@ public sealed class HeldLease
     /// <summary>Holds <paramref name="next"/>, a grant with a new epoch, and ends the pause.</summary>
     /// <param name="next">The new grant.</param>
     /// <param name="at">The current time.</param>
-    /// <returns>True when a pause ended.</returns>
+    /// <returns>True when a pause ended; false when there was none, or a stop let go of the lease first.</returns>
     public bool ResumeWrites(LeaseGrant next, DateTimeOffset at)
     {
         lock (_gate)
         {
-            if (_pause is not { Until: null } pause)
+            if (_letGo || _pause is not { Until: null } pause)
             {
                 return false;
             }
@@ -108,6 +125,7 @@ public sealed class HeldLease
     {
         lock (_gate)
         {
+            _letGo = true;
             Volatile.Write(ref _grant, value: null);
         }
     }

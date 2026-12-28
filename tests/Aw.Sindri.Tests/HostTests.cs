@@ -16,11 +16,13 @@ using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests;
 
@@ -49,6 +51,17 @@ public sealed class HostTests : IDisposable
         var refused = await provider.GetRequiredService<LedgerDatabase>().BeginWrite(TestContext.Current.CancellationToken);
 
         Assert.Equal(SindriErrors.LeasePaused.Code, refused.Error.Code);   // why (issue 7057): the container hands the ledger the one held lease
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_workflow_worker_waits_out_a_pause_of_the_writes()
+    {
+        await using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+
+        var worker = provider.GetRequiredService<TemporalWorkerOptions>();
+
+        Assert.Contains(worker.Interceptors ?? [], static i => i is PauseInterceptor);   // why (issue 7057): without it a pause of more than 51 s fails the runs
     }
 
     [Fact, Trait("Lane", "unit")]
