@@ -18,8 +18,8 @@ internal sealed partial class PhoneScreens
         var tap = ++_taps;
         var saved = await ComputerOf(install).ConfigureAwait(true);
 
-        // A later tap wins. A form that is being filled in, and a sign-in that runs, are left as they are.
-        if (tap != _taps || _opened is ComputerFormViewModel || _session.IsSigningInWithPassword)
+        // A later tap wins. A form that is being filled in, a removal and a sign-in that runs are left as they are.
+        if (tap != _taps || _opened is ComputerFormViewModel or RemoveComputerViewModel || _session.IsSigningInWithPassword)
         {
             return;
         }
@@ -39,17 +39,16 @@ internal sealed partial class PhoneScreens
 
     /// <summary>Whether the person already looks at what a notification is about, so that it needs no banner.</summary>
     /// <param name="install">The install id the notification carries.</param>
-    /// <returns>True when that computer's Needs You is on the screen.</returns>
+    /// <returns>True when that computer's Needs You is on the screen and its link is up: a page that can't load it covers nothing.</returns>
     internal async Task<bool> Shows(InstallId install)
     {
-        var saved = await ComputerOf(install).ConfigureAwait(true);
-        return Screen is HomeViewModel { ShowsNeedsYou: true } home && home.Computer.Id == saved?.Computer.Id;
+        return Screen is HomeViewModel { ShowsNeedsYou: true, IsLive: true } home && await PairedWith(home.Computer.Id).ConfigureAwait(true) == install;
     }
 
     private async Task Reach(SavedComputer saved, int tap)
     {
         var computer = saved.Computer;
-        if (_session.Current?.Id == computer.Id && (_session.WasConnected || _session.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed)))
+        if (_session.Current?.Id == computer.Id && _session.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed))
         {
             // The link is up or on its way: nothing new is dialled.
             (_toNeedsYou, _opened) = (computer.Id, null);
@@ -61,7 +60,7 @@ internal sealed partial class PhoneScreens
         }
         else if (!saved.HasKey)
         {
-            Say(PhoneLabels.TapNotReached(computer));
+            Say(PhoneLabels.TapNoKey(computer));
         }
         else
         {
@@ -78,17 +77,22 @@ internal sealed partial class PhoneScreens
     private bool IsOutOfReach(Computer computer) => _session is { WasConnected: false } && _session.Current?.Id == computer.Id
         && _session.State is { Phase: LinkPhase.Failed, Failure: LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.ConnectionLost };
 
+    // One computer can be saved twice, under its name at home and on a VPN: the entry that is connected wins, then the current one, then the last used.
     private async Task<SavedComputer?> ComputerOf(InstallId install)
     {
+        List<SavedComputer> paired = [];
         foreach (var saved in _book.Data.Computers)
         {
             if (await PairedWith(saved.Computer.Id).ConfigureAwait(true) == install)
             {
-                return saved;
+                paired.Add(saved);
             }
         }
 
-        return null;
+        return paired.OrderByDescending(s => _session.StateOf(s.Computer.Id).Phase is LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting)
+            .ThenByDescending(s => _session.Current?.Id == s.Computer.Id)
+            .ThenByDescending(static s => s.LastConnected)
+            .FirstOrDefault();
     }
 
     // What the phone keeps for each computer holds the install it is paired with. Secrets that can't be read name none.

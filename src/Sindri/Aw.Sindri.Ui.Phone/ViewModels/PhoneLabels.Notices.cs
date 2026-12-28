@@ -42,6 +42,9 @@ internal static partial class PhoneLabels
     /// <summary>A tapped notification's computer didn't answer.</summary>
     internal static string TapNotReached(Computer computer) => $"Can't reach {computer.Name}. Tap it to try again.";
 
+    /// <summary>A tapped notification's computer has no key from this phone that works.</summary>
+    internal static string TapNoKey(Computer computer) => $"{computer.Name} has no key from this phone. Tap it to sign in.";
+
     /// <summary>Opening a tapped notification's computer would drop what is typed for another one.</summary>
     internal static string TapWouldLoseText(Computer computer, Computer typing) =>
         $"A question waits on {computer.Name}. Opening it drops the text you haven't sent on {typing.Name}.";

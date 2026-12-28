@@ -83,7 +83,18 @@ internal sealed partial class PhoneScreens
         }
 
         _book.Remove(computer.Id, install);
-        ShowComputers();
+
+        // A removal that ends late, after the person went on to another computer, leaves them where they are.
+        if ((_opened is RemoveComputerViewModel shown && string.Equals(shown.Name, computer.Name, StringComparison.Ordinal)) || _session.Current?.Id == computer.Id)
+        {
+            ShowComputers();
+        }
+        else
+        {
+            Fill();
+            Listener?.Invoke();
+        }
+
         return null;
     }
 

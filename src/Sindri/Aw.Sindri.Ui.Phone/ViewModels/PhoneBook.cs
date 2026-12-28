@@ -106,6 +106,7 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     /// <summary>Takes a computer off the list.</summary>
     /// <param name="id">Which computer.</param>
+    /// <param name="install">The install it was paired with, kept so that a late notification of it can be named; null when unknown.</param>
     internal void Remove(ComputerId id, InstallId? install = null)
     {
         lock (_lock)
