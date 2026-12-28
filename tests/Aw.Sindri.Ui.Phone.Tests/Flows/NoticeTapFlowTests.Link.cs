@@ -1,0 +1,115 @@
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Flows;
+
+/// <summary>A tap met by a link that is gone, a computer saved twice, an app that is away, typed text, and a computer without a key.</summary>
+public sealed partial class NoticeTapFlowTests
+{
+    [Fact]
+    public void A_banner_is_shown_when_the_connection_is_gone() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        await _rig.App.Tapped(note);
+        var home = await OnNeedsYou();
+        _rig.Machine.Reachable = false;
+        _rig.Transport.Drop();
+        await _rig.Until(() => !home.IsLive);
+
+        Assert.False(await _rig.App.Covers(note));
+    });
+
+    [Fact]
+    public void A_tap_dials_again_after_the_retries_ran_out() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        await _rig.App.Tapped(note);
+        var home = await OnNeedsYou();
+        _rig.Machine.Reachable = false;
+        _rig.Transport.Drop();
+        await _rig.Until(() => home.CanRetry, clock: true);
+        _rig.Machine.Reachable = true;
+
+        await _rig.App.Tapped(note);
+
+        _ = await OnNeedsYou();
+    });
+
+    [Fact]
+    public void A_computer_saved_twice_is_opened_by_the_entry_in_use() => _rig.Run(async () =>
+    {
+        _rig.Store.Data = _rig.Store.Data with { Computers = [new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true)] };
+        var note = await Install();
+        await _rig.Paired(PhoneRig.Work);
+        await _rig.Tap(1);
+        var home = await _rig.Until<HomeViewModel>();
+        await _rig.Until(() => home.IsLive);
+
+        await _rig.App.Tapped(note);
+
+        Assert.Same(home, _rig.App.Screen);
+        Assert.True(home.ShowsNeedsYou);
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+    });
+
+    [Fact]
+    public void A_tap_while_the_app_is_away_is_followed_on_the_return() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        await _rig.App.Leave();
+        await _rig.App.Tapped(note);
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+
+        await _rig.App.Return();
+
+        _ = await OnNeedsYou();
+    });
+
+    [Fact]
+    public void Text_not_sent_to_one_computer_is_not_dropped_for_another() => _rig.Run(async () =>
+    {
+        _rig.Store.Data = _rig.Store.Data with { Computers = [new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true)] };
+        var note = await Install();
+        await _rig.App.Tapped(note);
+        var home = await OnNeedsYou();
+        home.Pages.Select(static p => p.Model).OfType<MateTab>().Single().Chat.Draft = "half a sentence";
+        var stored = await _rig.Secrets.Load(PhoneRig.Studio.Id, CancellationToken.None);
+        await _rig.Secrets.Save(PhoneRig.Work.Id, stored with { Paired = stored.Paired! with { Install = FakeComputer.OtherInstall } }, CancellationToken.None);
+
+        await _rig.App.Tapped(FakeComputer.OtherInstall.Value);
+
+        Assert.Equal(
+            "A question waits on work laptop. Opening it drops the text you haven't sent on studio-mac.",
+            _rig.On<ComputersViewModel>().TapLine);
+        Assert.Equal((LinkPhase.Connected, LinkPhase.Idle), (_rig.LinkPhaseOf(0), _rig.LinkPhaseOf(1)));
+    });
+
+    [Fact]
+    public void A_computer_without_a_working_key_asks_for_a_sign_in() => _rig.Run(async () =>
+    {
+        _rig.Store.Data = _rig.Store.Data with { Computers = [new SavedComputer(PhoneRig.Studio)] };
+        var note = await Install();
+
+        await _rig.App.Tapped(note);
+
+        Assert.Equal("studio-mac has no key from this phone. Tap it to sign in.", _rig.On<ComputersViewModel>().TapLine);
+    });
+
+    [Fact]
+    public void A_tap_leaves_the_remove_screen_up() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+        var remove = _rig.On<RemoveComputerViewModel>();
+
+        await _rig.App.Tapped(note);
+
+        Assert.Same(remove, _rig.App.Screen);
+    });
+}

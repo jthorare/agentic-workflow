@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 [Trait("Lane", "unit")]
-public sealed class NoticeTapFlowTests
+public sealed partial class NoticeTapFlowTests
 {
     private const string Unknown = "ffffffffffffffffffffffffffffffff";
 
