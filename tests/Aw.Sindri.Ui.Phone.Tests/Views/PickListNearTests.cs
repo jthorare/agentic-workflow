@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>A list of 300 rows, as a full column of a board, builds and measures only what is near the screen.</summary>
 [Trait("Lane", "integration")]
-public sealed class PickListNearTests
+public sealed partial class PickListNearTests
 {
     private const int Cards = 300;
 
