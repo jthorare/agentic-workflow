@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -26,7 +27,8 @@ public sealed partial class StopRollTests
         var (phone, touched) = await Shown(terminal, link, width, height);
         using var shown = phone;
         var window = phone.Window;
-        using var coast = new Coast(touched, step: 8);
+        using var clock = new Frozen();
+        Flick(phone.Window, touched);
         var spot = new Point(100, 200);
 
         Tap(window, spot);
@@ -46,13 +48,37 @@ public sealed partial class StopRollTests
         using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
         var (phone, touched) = await Shown(terminal, link, 381, 678);
         using var shown = phone;
-        using var coast = new Coast(touched, step: 8);
+        using var clock = new Frozen();
+        Flick(phone.Window, touched);
         var asked = terminals.Sent.Count;
 
         TerminalHistoryTests.Swipe(phone.Window, new Point(100, 200), right: 0, down: 200);
 
         Assert.True(terminals.Sent.Count > asked, "the drag asked for no older lines");
     });
+
+    // why: a real finger, on the terminal's own recognizer: it lifts while it moves down, towards older lines, and the coast is left running
+    private static void Flick(Window window, Panel touched)
+    {
+        var coasting = false;
+        touched.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
+        var from = new Point(100, 200);
+
+        // why: Avalonia gives no coast when 40 ms of real time pass between the last move and the lift: such a flick is made again
+        for (var attempt = 0; !coasting && attempt < 50; attempt++)
+        {
+            var finger = window.TouchBegin(from);
+            for (var step = 1; step <= 10; step++)
+            {
+                window.TouchMove(finger, from + new Vector(0, 10 * step));
+            }
+
+            window.TouchEnd(finger, from + new Vector(0, 100));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(coasting, "the terminal was not left rolling");
+    }
 
     private static void Tap(Window window, Point spot)
     {
