@@ -65,7 +65,7 @@ internal sealed partial class FakeSindriApi
         if (StandingWriteHold is { } hold)
         {
             StandingWriteHold = null;
-            await hold.WaitAsync(cancellationToken);
+            await hold.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         lock (_gate)

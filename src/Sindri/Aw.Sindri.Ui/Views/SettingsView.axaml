@@ -3,6 +3,7 @@
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Settings"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:sandbox="using:Aw.Sindri.Ui.Views.Sandbox"
+             xmlns:instructions="using:Aw.Sindri.Ui.Views.Instructions"
              xmlns:reviews="using:Aw.Sindri.Ui.Views.Reviews"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
              xmlns:todo="using:Aw.Sindri.Ui.Views.Todo"
@@ -110,6 +111,11 @@
                          AutomationProperties.Name="{Binding SurfaceChoice.Sentence}" />
             </StackPanel>
           </Border>
+        </StackPanel>
+
+        <!-- Standing instructions: the text for all agents and one per board, kept by Sindri. -->
+        <StackPanel x:Name="InstructionsSettingsSlot" IsVisible="{Binding ShowsInstructions}">
+          <instructions:StandingInstructionsSection x:Name="StandingInstructionsCard" DataContext="{Binding StandingInstructions}" />
         </StackPanel>
 
         <!-- The Sandbox section: read-only (the profile changes it), its heading carries the state (sandbox spec 8). -->

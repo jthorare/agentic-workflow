@@ -36,7 +36,7 @@ public sealed class StandingInstructionsViewTests
 
             var boxes = All<TextBox>(window).Where(static b => string.Equals(b.Name, "StandingText", StringComparison.Ordinal)).ToList();
             var save = All<Button>(window).First(static b => string.Equals(b.Name, "StandingSave", StringComparison.Ordinal));
-            Assert.Equal([Labels.InstructionsAllName, Labels.InstructionsBoardName("Payments")], boxes.Select(AutomationProperties.GetName), StringComparer.Ordinal);
+            Assert.Equal([Labels.InstructionsAllName, Labels.InstructionsBoardName("Payments")], boxes.Select(static b => AutomationProperties.GetName(b) ?? string.Empty), StringComparer.Ordinal);
             Assert.False(save.IsEffectivelyEnabled);
 
             boxes[0].Text = "Open draft pull requests.";

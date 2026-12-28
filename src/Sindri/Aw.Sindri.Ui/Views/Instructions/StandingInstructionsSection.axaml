@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Instructions"
+             xmlns:views="using:Aw.Sindri.Ui.Views.Instructions"
+             x:Class="Aw.Sindri.Ui.Views.Instructions.StandingInstructionsSection"
+             x:DataType="vm:StandingInstructionsViewModel">
+  <!-- Settings' standing instructions: one text for all agents and one for a chosen board. -->
+  <StackPanel Spacing="{StaticResource Space.SM}">
+    <Border AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+      <TextBlock Classes="detail-title" Text="{Binding Title}" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <TextBlock Classes="caption subtle" Text="{Binding IntroText}" TextWrapping="Wrap" />
+    <TextBlock x:Name="StandingState" Classes="caption" Text="{Binding StateText}" IsVisible="{Binding HasState}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+    <TextBlock Classes="body-strong" Text="{Binding AllHeading}" AutomationProperties.HeadingLevel="3" />
+    <views:StandingTextEditor x:Name="StandingAll" DataContext="{Binding General}" />
+
+    <TextBlock Classes="body-strong" Text="{Binding BoardHeading}" AutomationProperties.HeadingLevel="3" />
+    <TextBlock Classes="caption subtle" Text="{Binding BoardIntroText}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption subtle" Text="{Binding NoBoardsText}" IsVisible="{Binding HasNoBoards}" TextWrapping="Wrap" />
+    <ComboBox x:Name="StandingBoards" MinWidth="200" MaxWidth="360" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding HasBoards}"
+              AutomationProperties.Name="{Binding PickerName}" />
+    <TextBlock x:Name="StandingBoardNote" Classes="caption" Text="{Binding BoardNote}" IsVisible="{Binding HasBoardNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock x:Name="StandingKept" Classes="caption" Text="{Binding KeptText}" IsVisible="{Binding HasKept}" TextWrapping="Wrap" />
+    <Panel IsVisible="{Binding HasBoards}">
+      <views:StandingTextEditor x:Name="StandingBoard" DataContext="{Binding Board}" />
+    </Panel>
+  </StackPanel>
+</UserControl>

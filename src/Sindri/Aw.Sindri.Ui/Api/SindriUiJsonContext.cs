@@ -205,6 +205,9 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewLoginSaved))]
 [JsonSerializable(typeof(Reviews.ReadPullsSend))]
 [JsonSerializable(typeof(Reviews.ReadPullsSaved))]
+[JsonSerializable(typeof(Instructions.StandingTextsView))]   // GET /sindri/instructions
+[JsonSerializable(typeof(Instructions.StandingTextBody))]
+[JsonSerializable(typeof(Instructions.StandingTextSaved))]
 [JsonSerializable(typeof(Reviews.LibraryView))]
 [JsonSerializable(typeof(Reviews.LibraryRootAdd))]
 [JsonSerializable(typeof(Reviews.LibraryAwSwitch))]

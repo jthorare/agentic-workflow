@@ -9,6 +9,9 @@ internal enum SettingsSection
     /// <summary>The model, label and product-surface choice lines.</summary>
     Choices,
 
+    /// <summary>The standing instructions for all agents and per board.</summary>
+    Instructions,
+
     /// <summary>The Sandbox section.</summary>
     Sandbox,
 
