@@ -86,6 +86,19 @@ public sealed class BackgroundWorkHookTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_turn_that_ends_well_removes_a_limit_mark_and_a_resume_keeps_it()   // issue 5953
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
+
+        _ = await Run(TurnHookCommands.StopFailure, """{"error":"rate_limit"}""");
+        _ = await Run(TurnHookCommands.Resumed, "{}");
+        var resumed = Has(LaunchFiles.TurnFailedName(A.FirstLaunchId));
+        _ = await Run(TurnHookCommands.Stop, "{}");
+
+        Assert.Equal((true, false), (resumed, Has(LaunchFiles.TurnFailedName(A.FirstLaunchId))));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_resumed_session_has_none_of_the_work_the_one_before_it_left()   // issue 6913
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");
