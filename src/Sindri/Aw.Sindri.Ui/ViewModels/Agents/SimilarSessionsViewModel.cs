@@ -1,5 +1,6 @@
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.ViewModels.Components;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -8,6 +9,7 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
 {
     private const int Shown = 3;
 
+    private readonly HashSet<string> _said = new(StringComparer.Ordinal);
     private IReadOnlyList<ComposedBoardView> _boards = [];
     private IReadOnlyList<SessionRowView> _live = [];
     private string _text = string.Empty;
@@ -30,7 +32,18 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
     public string Heading => Labels.NewAgentSimilarHeading;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Takes what is read when the form opens.</summary>
+    /// <summary>The live region that says a session once, when the warning first names it.</summary>
+    public LiveAnnouncer Voice { get; } = new(Labels.NewAgentSimilarHeading);
+
+    /// <summary>Drops the list and what was said, so the next read starts over.</summary>
+    internal void Forget()
+    {
+        _said.Clear();
+        Voice.Quiet();
+        Take([], []);
+    }
+
+    /// <summary>Takes what a read says.</summary>
     /// <param name="boards">The boards with their cards.</param>
     /// <param name="live">The live sessions.</param>
     internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live)
@@ -54,10 +67,33 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
         MoreText = found.Count > Shown ? Labels.NewAgentSimilarMore(found.Count - Shown) : string.Empty;
         OnChanged(nameof(HasMore));
         IReadOnlyList<SimilarSessionRow> rows = [.. found.Take(Shown)];
-        if (!rows.SequenceEqual(Rows))   // the same rows stay, so a focused button is not rebuilt on each key
+        IReadOnlyList<SimilarSessionRow> kept = [.. rows.Select(Keep)];
+        if (!kept.SequenceEqual(Rows))   // the same rows stay, so a focused button is not rebuilt on each key or read
         {
-            Rows = rows;
+            Rows = kept;
             OnChanged(nameof(HasRows));
+            Say();
+        }
+    }
+
+    // a session already shown keeps its row and takes the new words
+    private SimilarSessionRow Keep(SimilarSessionRow fresh)
+    {
+        if (Rows.FirstOrDefault(r => string.Equals(r.Ref, fresh.Ref, StringComparison.Ordinal)) is not { } shown)
+        {
+            return fresh;
+        }
+
+        shown.Take(fresh);
+        return shown;
+    }
+
+    private void Say()
+    {
+        var fresh = Rows.Where(r => _said.Add(r.Ref)).Select(r => r.Spoken).ToList();
+        if (fresh.Count > 0)
+        {
+            Voice.Say(Heading + ": " + string.Join(". ", fresh));
         }
     }
 }
