@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkView">The Work page's last pick on the Sindri / Linear switch: <see cref="SindriView"/> or <see cref="LinearView"/> (Linear hub spec §3).</param>
 /// <param name="LinearSince">The marker the since-you-looked strip last dismissed; null before the first Dismiss (Linear hub spec §3).</param>
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
+/// <param name="HomeMovingExpanded">True when the person left Home's Moving group unfolded; it starts folded (home spec §7.4).</param>
 /// <param name="LinearUpdatesCollapsed">True when the Work page's Linear updates panel is folded to its header (#5256).</param>
 /// <param name="BoardHubEnabled">The Work page's Board | List switcher (boards spec PR 4). False is the rollback: Work shows the list only, and G B does nothing.</param>
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher: <see cref="ListLayout"/>, <see cref="BoardLayout"/>, or <see cref="WallLayout"/>.</param>
@@ -59,7 +60,7 @@ internal sealed partial record UiPreferences(
     ReviewChatPrefs? ReviewsChat = null,
     bool TourDone = false,
     string Theme = UiPreferences.ThemeDark,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null)
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null, bool HomeMovingExpanded = false)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -184,7 +185,7 @@ internal sealed partial record UiPreferences(
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
         TourDone,
         ClampTheme(Theme),
-        ClampViewed(ReviewsFindings));
+        ClampViewed(ReviewsFindings), HomeMovingExpanded);
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -269,7 +270,7 @@ internal sealed partial record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && HomeMovingExpanded == other.HomeMovingExpanded && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

@@ -56,6 +56,7 @@ public sealed class HomeRowsInPlaceTests
     public void A_folded_group_stays_folded_when_it_leaves_and_comes_back()
     {
         var home = Shown(HomePages.Row("a"), Moving("m"));
+        home.MovingExpanded = true;
         home.Groups[1].IsCollapsed = true;
 
         Read(home, HomePages.Row("a"));
@@ -158,6 +159,26 @@ public sealed class HomeRowsInPlaceTests
         home.Open();
 
         Assert.Equal((false, true), (home.Groups[0].IsCollapsed, home.Groups[1].IsCollapsed));
+    }
+
+    [Fact]
+    public void Moving_starts_folded()
+    {
+        var home = Shown(HomePages.Row("a"), Moving("m"));
+
+        Assert.Equal((false, true, false), (home.Groups[0].IsCollapsed, home.Groups[1].IsCollapsed, home.MovingExpanded));
+    }
+
+    [Fact]
+    public void A_tab_change_puts_Moving_back_as_the_person_left_it()
+    {
+        var home = Shown(HomePages.Row("a", "question"), Moving("m"));
+
+        home.Select(HomeSplit.Reviews);
+        Assert.False(Assert.Single(home.Groups).IsCollapsed);
+        home.Select(HomeSplit.All);
+
+        Assert.Equal((true, false), (home.Groups[1].IsCollapsed, home.MovingExpanded));
     }
 
     private static void ReadMinion(HomeRowsViewModel home, string id) =>
