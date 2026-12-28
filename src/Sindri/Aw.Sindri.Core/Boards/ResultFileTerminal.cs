@@ -23,6 +23,10 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
     /// <inheritdoc/>
     public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => inner.HasDrawn(launch, cancellationToken);
 
+    // why: the added words stand behind the line, and the box is searched for the line's start
+    /// <inheritdoc/>
+    public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => inner.Holds(launch, line, cancellationToken);
+
     /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {

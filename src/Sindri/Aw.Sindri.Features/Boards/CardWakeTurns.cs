@@ -10,6 +10,7 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     private static readonly TimeSpan _longest = TimeSpan.FromMinutes(30);
 
     private static readonly TimeSpan _firstLook = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan _tooOld = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _longestLook = TimeSpan.FromMinutes(5);
 
     private readonly Dictionary<LaunchId, DateTimeOffset> _sent = [];
@@ -23,6 +24,8 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     private readonly Dictionary<string, CardWakeTyped> _typed = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, (int Times, DateTimeOffset Next)> _looks = new(StringComparer.Ordinal);
+
+    private readonly HashSet<LaunchId> _unready = [];
 
     private readonly Lock _gate = new();
 
@@ -56,13 +59,43 @@ internal sealed class CardWakeTurns(TimeProvider clock)
         }
     }
 
-    /// <summary>Notes which ended turn takes a message, right before it is typed.</summary>
-    internal void Typing(string request, DateTimeOffset turn)
+    /// <summary>Notes which ended turn takes a message, right before it is typed. The time of the first send stays.</summary>
+    internal void Typing(string request, DateTimeOffset turn, bool again = false)
     {
         lock (_gate)
         {
-            _typed[request] = new CardWakeTyped(turn, clock.GetUtcNow());
+            var first = again ? _typed.GetValueOrDefault(request) : null;
+            _typed[request] = (first ?? new CardWakeTyped(turn, clock.GetUtcNow())) with { Turn = turn, Twice = again };
             _ = _looks.Remove(request);
+        }
+    }
+
+    /// <summary>Changes what is known about a typed message; nothing for one this process did not type.</summary>
+    internal void Note(string request, Func<CardWakeTyped, CardWakeTyped> change)
+    {
+        lock (_gate)
+        {
+            if (_typed.TryGetValue(request, out var typed))
+            {
+                _typed[request] = change(typed);
+            }
+        }
+    }
+
+    /// <summary>Whether a resumed agent has shown no input box for so long that a person must look.</summary>
+    internal bool Unready(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _unready.Contains(launch);
+        }
+    }
+
+    internal void Ready(LaunchId launch, bool ready)
+    {
+        lock (_gate)
+        {
+            _ = ready ? _unready.Remove(launch) : _unready.Add(launch);
         }
     }
 
@@ -103,8 +136,8 @@ internal sealed class CardWakeTurns(TimeProvider clock)
         }
     }
 
-    /// <summary>Whether so long has passed since a time that a typed message would be in the conversation by now.</summary>
-    internal bool Settled(DateTimeOffset since) => clock.GetUtcNow() - since >= _after;
+    /// <summary>Whether a message may go out once more: long enough after it was typed to be in the conversation, and not so late that nobody expects it.</summary>
+    internal bool MayRepeat(CardWakeTyped typed) => clock.GetUtcNow() - typed.At is var age && age >= _after && age < _tooOld;
 
     /// <summary>Since when it remembers. What the process before typed is not known here.</summary>
     internal DateTimeOffset Since { get; } = clock.GetUtcNow();

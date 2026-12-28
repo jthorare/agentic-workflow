@@ -14,6 +14,9 @@ internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets
     /// <summary>Whether the agent has drawn its input box or a question.</summary>
     internal ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => terminal.HasDrawn(launch, cancellationToken);
 
+    /// <summary>Whether a typed line still stands in the agent's input box.</summary>
+    internal ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => terminal.Holds(launch, line, cancellationToken);
+
     /// <summary>Types one line and Enter. An agent that can't report the end of its turn gets nothing typed, and the reason is named.</summary>
     internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {

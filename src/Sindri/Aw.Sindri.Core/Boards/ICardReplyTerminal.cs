@@ -23,6 +23,13 @@ public interface ICardReplyTerminal
     /// <returns>False also when the screen can't be read.</returns>
     public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken);
 
+    /// <summary>Whether a typed line still stands in the agent's input box.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="line">The line as it was given to <see cref="Send"/>.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also when no box can be read.</returns>
+    public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken);
+
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="line">One line without control characters.</param>

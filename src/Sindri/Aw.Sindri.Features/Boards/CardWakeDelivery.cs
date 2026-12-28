@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
-/// between it is uncertain, and only <see cref="CardWakeArrival"/> lets it go again. A card with no agent, or whose run asks a question, keeps its messages waiting.
+/// between it is uncertain, and <see cref="CardWakeArrival"/> says what became of it. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
 internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null, CardWakeArrival? arrival = null) : ICardWakeDelivery
 {
@@ -21,7 +21,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     // why: one card's error must not keep the cards after it waiting, so the pass goes on and answers with the first error
     public async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
     {
-        var arrived = arrival is null ? Unit.Value : await arrival.Pass(cancellationToken).ConfigureAwait(false);
+        var looked = arrival is null ? Unit.Value : await Uncertain(arrival, cancellationToken).ConfigureAwait(false);
         var recorded = await RecordDelivered(cancellationToken).ConfigureAwait(false);
         var waiting = await ports.Wakes.WaitingCards(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
@@ -29,7 +29,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return waiting.Error;
         }
 
-        var first = arrived.IsError ? arrived : recorded;
+        var first = looked.IsError ? looked : recorded;
         foreach (var card in waiting.Value)
         {
             var sent = await Deliver(card, held: false, cancellationToken).ConfigureAwait(false);
@@ -237,9 +237,9 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     }
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
-    private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at)
+    private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at, bool again = false)
     {
-        turns.Typing(wake.Request, at.Turn);
+        turns.Typing(wake.Request, at.Turn, again);
         CardReplySend typed;
         try
         {
@@ -260,16 +260,11 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         if (typed is CardReplySend.Refused or CardReplySend.Asking)
         {
             turns.Refused(at.Launch, clock.GetUtcNow());
-            turns.Known(wake.Request);
-            return await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
+            return await NotTyped(wake.Request, again).ConfigureAwait(false);
         }
 
         turns.Sent(at.Launch, at.Turn, clock.GetUtcNow());
-        if (typed == CardReplySend.Sent)
-        {
-            turns.Known(wake.Request);
-        }
-
+        await Remember(wake, at.Launch, typed).ConfigureAwait(false);
         var settled = await ports.Wakes.Settle(wake.Request, proven: typed == CardReplySend.Sent, CancellationToken.None).ConfigureAwait(false);
         return settled.IsError || typed != CardReplySend.Sent ? settled : await RecordDelivered(CancellationToken.None).ConfigureAwait(false);
     }

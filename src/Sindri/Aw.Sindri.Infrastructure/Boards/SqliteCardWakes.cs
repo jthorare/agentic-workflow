@@ -78,9 +78,16 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             return back.IsError ? back.Error : Unit.Value;
         }, cancellationToken);
 
-    public ValueTask<Result<Unit>> Resolve(string request, bool arrived, CancellationToken cancellationToken) =>
-        Write("UPDATE card_wake SET state=$value, tries=tries+(CASE $value WHEN 'waiting' THEN 1 ELSE 0 END) WHERE request_id=$request AND state='uncertain'",
-            request, arrived ? "delivered" : "waiting", cancellationToken);
+    public ValueTask<Result<Unit>> Arrived(string request, CancellationToken cancellationToken) =>
+        Write("UPDATE card_wake SET state=$value WHERE request_id=$request AND state='uncertain'", request, "delivered", cancellationToken);
+
+    public ValueTask<Result<bool>> Again(string request, CancellationToken cancellationToken) =>
+        RecipeSessions.Write(database, async ValueTask<Result<bool>> (session, ct) =>
+        {
+            var marked = await RecipeSessions.Execute(session, new SqlStatement(
+                "UPDATE card_wake SET state='dispatched' WHERE request_id=$request AND state='uncertain'", c => c.Bind("$request", request)), ct).ConfigureAwait(false);
+            return marked.IsError ? marked.Error : marked.Value == 1;
+        }, cancellationToken);
 
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) =>
         Write("UPDATE card_wake SET launch=$value WHERE request_id=$request AND state IN ('waiting','dispatched')", request, launch, cancellationToken);

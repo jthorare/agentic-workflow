@@ -1,18 +1,17 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Looks for the uncertain messages in their agents' own conversations (issue 7124). One that is there was delivered. One that is certain not to be there waits
-/// again, so it goes out once more. Any other stays uncertain, and a person looks.
+/// Looks for the uncertain messages in their agents' own conversations (issue 7124). One that is there was delivered. One that is certain not to be there may
+/// go out at most once more. Any other stays uncertain, and a person looks.
 /// </summary>
 /// <param name="ports">The queue, the turns the hooks reported and the terminal.</param>
 /// <param name="targets">The launches.</param>
-/// <param name="turns">When each message was typed.</param>
+/// <param name="turns">What this process knows about each message it typed.</param>
 /// <param name="transcript">The conversations; without them nothing is decided.</param>
 internal sealed class CardWakeArrival(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, IMateTranscript? transcript = null)
 {
@@ -24,97 +23,116 @@ internal sealed class CardWakeArrival(CardWakePorts ports, CardReplyTargets targ
 
     /// <summary>Decides what can be decided now.</summary>
     /// <param name="cancellationToken">Cancels the reads and the writes.</param>
-    /// <returns>Success, or the first error.</returns>
-    internal async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
+    /// <returns>The messages that are certain not to have arrived and may go out once more, and the first error.</returns>
+    internal async ValueTask<(IReadOnlyList<CardWake> Missing, Result<Unit> Done)> Pass(CancellationToken cancellationToken)
     {
         if (transcript is null)
         {
-            return Unit.Value;
+            return ([], Unit.Value);
         }
 
         var uncertain = await ports.Wakes.Uncertain(cancellationToken).ConfigureAwait(false);
         if (uncertain.IsError)
         {
-            return uncertain.Error;
+            return ([], uncertain.Error);
         }
 
+        var missing = new List<CardWake>();
         var first = Results.Success(Unit.Value);
         foreach (var wake in uncertain.Value.Where(w => turns.MayLook(w.Request)))
         {
-            var decided = await Decide(transcript, wake, cancellationToken).ConfigureAwait(false);
-            first = first.IsError ? first : decided;
+            var lost = await Missing(transcript, wake, cancellationToken).ConfigureAwait(false);
+            first = first.IsError || lost.IsSuccess ? first : lost.Error;
+            if (lost is { IsSuccess: true, Value: true })
+            {
+                missing.Add(wake);
+            }
         }
 
-        return first;
+        return (missing, first);
     }
 
-    private async ValueTask<Result<Unit>> Decide(IMateTranscript conversations, CardWake wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Missing(IMateTranscript conversations, CardWake wake, CancellationToken cancellationToken)
     {
-        var typed = turns.Typed(wake.Request);
-        if (wake.Launch is not { } launch || (typed?.At ?? wake.At) is not { } since)
-        {
-            return Unit.Value;
-        }
-
-        var row = await targets.Row(LaunchId.From(launch), cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error : row.Value is { } agent ? await Compare(conversations, wake, (agent, typed, since), cancellationToken).ConfigureAwait(false) : Unit.Value;
-    }
-
-    private async ValueTask<Result<Unit>> Compare(IMateTranscript conversations, CardWake wake, (LaunchRow Agent, CardWakeTyped? Typed, DateTimeOffset Since) at, CancellationToken cancellationToken)
-    {
-        var (agent, typed, since) = at;
-        if ((agent.ReportedSessionId ?? agent.SessionId) is not { } session)
-        {
-            return Unit.Value;
-        }
-
-        // why: the agent is looked at before its conversation, so a turn that begins in between shows in the conversation
-        var idle = await Untouched(agent, typed, cancellationToken).ConfigureAwait(false);
-        var read = await conversations.Read(session.Value, after: null, Lines, cancellationToken).ConfigureAwait(false);
-        return read is not null && Fate(read.Lines, wake.Payload, since, idle) is { } arrived
-            ? await Resolve(wake, arrived, cancellationToken).ConfigureAwait(false)
-            : Unit.Value;
-    }
-
-    // True: it is there. False: it is certain not to be. Null: nobody can tell.
-    private static bool? Fate(IReadOnlyList<MateLine> lines, string sent, DateTimeOffset since, bool idle)
-    {
-        var said = lines.Where(l => l.At >= since).ToList();
-        if (said.Exists(l => l.Yours && Is(l.Text, sent)))
-        {
-            return true;
-        }
-
-        // why: anything said since may be the message in another form, so only silence proves that it is missing. A slash command can run without a line of its own
-        return idle && said.Count == 0 && !sent.StartsWith('/') ? false : null;
-    }
-
-    // Whether nothing can still bring the message into the conversation: the session is gone, or the agent stands at an empty box with no turn begun since.
-    private async ValueTask<bool> Untouched(LaunchRow agent, CardWakeTyped? typed, CancellationToken cancellationToken)
-    {
-        if (!turns.Settled(typed?.At ?? turns.Since))
+        if (wake.Launch is not { } name)
         {
             return false;
         }
 
-        if (await targets.Gone(agent, cancellationToken).ConfigureAwait(false))
+        var launch = LaunchId.From(name);
+        var session = await Session(launch, cancellationToken).ConfigureAwait(false);
+        if (session.IsError)
         {
-            return true;
+            return session.Error;
         }
 
-        return typed is not null && (ports.Files.TurnEndedAt(agent.Id) ?? ports.Files.TurnFailedAt(agent.Id)) == typed.Turn
-            && await ports.Terminal.HasEmptyBox(agent.Id, cancellationToken).ConfigureAwait(false);
+        // why: the agent is looked at before its conversation, so a turn that begins in between shows in the conversation
+        var untouched = await Untouched(wake, launch, cancellationToken).ConfigureAwait(false);
+        var read = session.Value is { } conversation ? await conversations.Read(conversation, after: null, Lines, cancellationToken).ConfigureAwait(false) : null;
+        return read is null ? false : await Judged(wake, read.Lines, untouched, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<Unit>> Resolve(CardWake wake, bool arrived, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Judged(CardWake wake, IReadOnlyList<MateLine> lines, bool untouched, CancellationToken cancellationToken)
     {
-        var resolved = await ports.Wakes.Resolve(wake.Request, arrived, cancellationToken).ConfigureAwait(false);
-        if (resolved.IsSuccess)
+        if ((turns.Typed(wake.Request)?.At ?? wake.At) is not { } since)
         {
-            turns.Known(wake.Request);
+            return false;
         }
 
-        return resolved;
+        var said = lines.Where(l => l.At >= since).ToList();
+        return said.Exists(l => l.Yours && Is(l.Text, wake.Payload))
+            ? await Arrived(wake, cancellationToken).ConfigureAwait(false)
+            : Weighed(wake, silent: untouched && said.Count == 0);
+    }
+
+    private async ValueTask<Result<string?>> Session(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success((row.Value?.ReportedSessionId ?? row.Value?.SessionId)?.Value);
+    }
+
+    // why: anything said since may be the message in another form, so only silence proves that it is missing
+    private bool Weighed(CardWake wake, bool silent)
+    {
+        var removed = silent && turns.Typed(wake.Request) is { Stood: true };
+        turns.Note(wake.Request, t => t with { Removed = removed });
+        return silent && !removed && MayRepeat(wake);
+    }
+
+    private bool MayRepeat(CardWake wake) =>
+        turns.Typed(wake.Request) is { Twice: false } typed && turns.MayRepeat(typed) && IsPlain(wake.Payload) && !CardColumnLines.Is(wake);
+
+    // why: only plain text goes out again, and plain text begins with a letter or a digit
+    private static bool IsPlain(string text) => text.TrimStart() is { Length: > 0 } words && char.IsLetterOrDigit(words[0]);
+
+    // Whether the agent stands at an empty box with no turn begun since the message was typed.
+    private async ValueTask<bool> Untouched(CardWake wake, LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (turns.Typed(wake.Request) is not { } typed)
+        {
+            return false;
+        }
+
+        if (await ports.Terminal.Holds(launch, wake.Payload, cancellationToken).ConfigureAwait(false))
+        {
+            turns.Note(wake.Request, static t => t with { Stood = true });
+            return false;
+        }
+
+        return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) == typed.Turn
+            && await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> Arrived(CardWake wake, CancellationToken cancellationToken)
+    {
+        var settled = await ports.Wakes.Arrived(wake.Request, cancellationToken).ConfigureAwait(false);
+        if (settled.IsError)
+        {
+            return settled.Error;
+        }
+
+        turns.Known(wake.Request);
+        return false;
     }
 
     // why: the agent can wrap a pasted text in a tag, and its lines can break elsewhere

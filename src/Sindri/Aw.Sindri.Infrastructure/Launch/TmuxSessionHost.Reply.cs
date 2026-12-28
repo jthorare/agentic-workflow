@@ -76,6 +76,14 @@ internal sealed partial class TmuxSessionHost
         await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && PromptScreen.Read(styled).Text is var text
         && (AgentInputBox.Find(text.Split('\n')) is not null || AgentInputBox.AsksToPick(text));
 
+    /// <summary>Whether a typed line stands in the agent's input box.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="line">The line.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also when no box can be read.</returns>
+    internal async ValueTask<bool> BoxHolds(HostRef host, string line, CancellationToken cancellationToken) =>
+        await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && AgentInputBox.Holds(PromptScreen.Read(styled).Text, line) == true;
+
     // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then.
     // idle says whether the agent's turn is known to be over; without it no Escape is pressed.
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null, Func<bool>? idle = null)

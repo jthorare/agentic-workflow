@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
@@ -9,8 +10,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Why a message on a card waits, for the card's seat.</summary>
 internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null, CardWakeTurns? turns = null)
 {
-    /// <summary>What the delivery remembers of the messages it typed.</summary>
-    internal CardWakeTurns? Turns { get; } = turns;
+    /// <summary>Why the card takes no message while an earlier one is uncertain, or null.</summary>
+    internal CardSeatRefusal? Held(BoardCardDetail card, IReadOnlyList<CardWake> open) => CardWakeSentences.Held(card.Card.Id, open, turns);
+
+    /// <summary>What a message to a resumed agent without an input box says, or null.</summary>
+    internal string? NotReady(string? live) => live is not null && turns?.Unready(LaunchId.From(live)) == true ? CardWakeSentences.NotReady : null;
 
     internal ValueTask<Result<CardAgentSeat>> Failure(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
         CardStartFailure.Tell(views, scrubber, card, seat, cancellationToken);

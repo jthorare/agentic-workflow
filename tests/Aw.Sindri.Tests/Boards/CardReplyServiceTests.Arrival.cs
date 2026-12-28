@@ -45,7 +45,7 @@ public sealed partial class CardReplyServiceTests
         w.EndTurn();
 
         await Pass(w, seconds: 119);
-        Assert.NotEqual(NotReady, await WaitsBecause(w));
+        Assert.Equal("Your message is waiting and goes in when the agent takes it.", await WaitsBecause(w));
         await Pass(w, seconds: 1);
         await Pass(w, seconds: 3600);
 
@@ -303,7 +303,8 @@ public sealed partial class CardReplyServiceTests
         await Lose(w);
         Assert.True((await w.Wakes.Release(_card, First, Token)).Value);
 
-        _ = await w.Wakes.Resolve(First, arrived: false, Token);
+        Assert.False((await w.Wakes.Again(First, Token)).Value);
+        _ = await w.Wakes.Arrived(First, Token);
 
         Assert.Equal((CardWakeState.Released, 0), await Fate(w));
     }

@@ -30,7 +30,13 @@ internal sealed partial class CardWakeDelivery
             return turns.Due(launch, now, now) ? now : null;
         }
 
-        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
+        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn)
+        {
+            turns.Ready(launch, ready: true);   // it works
+            return null;
+        }
+
+        if (!turns.Due(launch, turn, clock.GetUtcNow()))
         {
             return null;
         }
@@ -43,17 +49,14 @@ internal sealed partial class CardWakeDelivery
     }
 
     // why: a resumed Claude Code reports the end of a turn before it has drawn its conversation, and a long one takes seconds. Text typed until then can get
-    // lost, and nothing on the screen proves it (issue 7124). An agent that never draws a box is typed to in the end; its conversation then says what arrived
+    // lost, and nothing on the screen proves it (issue 7124). So nothing is typed without a box, and after a while the card asks a person to look
     private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, CancellationToken cancellationToken)
     {
-        if (clock.GetUtcNow() - turn >= _drawsWithin)
-        {
-            return true;
-        }
-
         var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
-        return row is not { IsSuccess: true, Value: { Mode: LaunchMode.Resume, Target.Value: "claude-code" } }
+        var drawn = row is not { IsSuccess: true, Value: { Mode: LaunchMode.Resume, Target.Value: "claude-code" } }
             || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
+        turns.Ready(launch, drawn || clock.GetUtcNow() - turn < _drawsWithin);
+        return drawn;
     }
 
     // why: a person's message is for the agent they saw, so only its own conversation takes it. Once that agent is over, the card's next one does
