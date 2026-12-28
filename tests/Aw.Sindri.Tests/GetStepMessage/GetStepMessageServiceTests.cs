@@ -38,7 +38,11 @@ public sealed class GetStepMessageServiceTests
     private readonly List<LaunchRow> _launches = [];
     private readonly Conversations _said = new();
 
-    public GetStepMessageServiceTests() => (_runs, _workflows) = (new InMemoryWorkflowRunStore(_clock), new InMemoryWorkflowStore(_clock));
+    public GetStepMessageServiceTests()
+    {
+        _runs = new InMemoryWorkflowRunStore(_clock);
+        _workflows = new InMemoryWorkflowStore(_clock);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -124,7 +128,8 @@ public sealed class GetStepMessageServiceTests
 
         var read = await Read("build");
 
-        Assert.Equal(("unrecorded", (string?)null), (read.State, read.Text));
+        Assert.Equal("unrecorded", read.State);
+        Assert.Null(read.Text);
         Assert.Empty(_said.Asked);
     }
 

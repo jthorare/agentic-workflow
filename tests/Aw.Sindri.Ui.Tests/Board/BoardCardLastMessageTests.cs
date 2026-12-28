@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>Issue 6762: the open card offers what its run's agent step said last, once the step has ended.</summary>
 [Lane(TestLane.Unit)]
-public sealed class BoardCardLastMessageTests
+public sealed class BoardCardLastMessageTests : IDisposable
 {
     private const string Run = "card-plan@1:3";
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
@@ -19,7 +19,12 @@ public sealed class BoardCardLastMessageTests
     private readonly FakeSindriApi _server = new();
     private readonly BoardHubViewModel _hub;
 
-    public BoardCardLastMessageTests() => _hub = new(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
+    public BoardCardLastMessageTests()
+    {
+        _hub = new(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
+    }
+
+    public void Dispose() => _hub.Dispose();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
