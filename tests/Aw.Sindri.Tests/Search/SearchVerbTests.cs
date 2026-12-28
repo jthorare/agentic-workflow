@@ -58,6 +58,20 @@ public sealed class SearchVerbTests : IDisposable
                 ["issues"])));
 
     [Fact]
+    public void A_source_that_failed_is_not_reported_as_nothing_found() =>
+        Assert.Equal("could not read: issues\n", SearchVerb.Text(new SearchResponse([], [], ["issues"])));
+
+    [Fact]
+    public void A_fenced_title_that_grows_when_escaped_keeps_its_closing_tag()
+    {
+        var title = "<untrusted source=\"sindri:search\">" + new string('\u001b', 300) + "</untrusted>";
+
+        var text = SearchVerb.Text(new SearchResponse([new SearchPullView("acme/app", 12, title, Url: null)], [], []));
+
+        Assert.EndsWith("</untrusted>\n", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Nothing_found_says_so() => Assert.Equal("nothing found\n", SearchVerb.Text(new SearchResponse([], [], [])));
 
     [Fact]
