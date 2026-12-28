@@ -89,6 +89,24 @@ public sealed class PauseInterceptorTests
         Assert.Equal(0, body.Runs);
     }
 
+    [Theory]
+    [InlineData("GraphRecordNode", true)]
+    [InlineData("GraphRecordNode", false)]
+    [InlineData("GraphRunBlock", false)]
+    public async Task A_stop_of_the_worker_ends_the_wait(string type, bool local)
+    {
+        Pause();
+        var body = new Body();
+        var stop = new CancellationTokenSource();
+
+        var running = Run(type, body, local: local, stop: stop);
+        await stop.CancelAsync();
+
+        var ended = await Assert.ThrowsAsync<ApplicationFailureException>(() => running.WaitAsync(_patience, TimeProvider.System, Token));
+        Assert.Contains("Sindri stopped", ended.Message, StringComparison.Ordinal);
+        Assert.Equal(0, body.Runs);
+    }
+
     [Fact]
     public void Every_attempt_waits_for_half_an_hour()
     {
@@ -111,10 +129,10 @@ public sealed class PauseInterceptorTests
 
     private void Resume() => Assert.True(_held.ResumeWrites(_old with { Epoch = 4 }, KnownInstants.Epoch.AddMinutes(5)));
 
-    private Task<object?> Run(string type, Body body, bool local = false, TimeSpan? attempt = null)
+    private Task<object?> Run(string type, Body body, bool local = false, TimeSpan? attempt = null, CancellationTokenSource? stop = null)
     {
         var environment = new ActivityEnvironment();
-        environment = new ActivityEnvironment { Info = environment.Info with { ActivityType = type, IsLocal = local, StartToCloseTimeout = attempt ?? TimeSpan.FromHours(1) } };
+        environment = new ActivityEnvironment { Info = environment.Info with { ActivityType = type, IsLocal = local, StartToCloseTimeout = attempt ?? TimeSpan.FromHours(1) }, WorkerShutdownTokenSource = stop ?? new CancellationTokenSource() };
         var interceptor = new PauseInterceptor(_held).InterceptActivity(body);
         var definition = Temporalio.Activities.ActivityDefinition.Create(type, typeof(void), [], 0, static _ => null);
         return environment.RunAsync(() => interceptor.ExecuteActivityAsync(new ExecuteActivityInput(definition, [], Headers: null)));

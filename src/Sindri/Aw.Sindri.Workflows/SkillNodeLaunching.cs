@@ -66,7 +66,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     // The node's parsed config, its loaded skill block and the input values, or why the node can't run.
     private Result<Prepared> Prepare(AgentNodeRead read, AgentNodeRef node)
     {
-        var parsed = RunSkillConfig.Parse(read.Config);
+        var parsed = StepRepo.Missing(read, node.Node) is { } missing ? missing : RunSkillConfig.Parse(read.Config);
         if (parsed.IsError)
         {
             return parsed.Error;

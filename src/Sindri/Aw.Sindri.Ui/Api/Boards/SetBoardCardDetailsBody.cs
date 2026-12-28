@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Priority">The priority word.</param>
 /// <param name="Due">The due date as typed.</param>
 /// <param name="Labels">The labels as typed.</param>
-internal sealed record SetBoardCardDetailsBody(string Card, string? Notes, string? Priority, string? Due, string? Labels);
+/// <param name="Agent">The agent a plain Start of the card takes.</param>
+internal sealed record SetBoardCardDetailsBody(string Card, string? Notes, string? Priority, string? Due, string? Labels, string? Agent = null);

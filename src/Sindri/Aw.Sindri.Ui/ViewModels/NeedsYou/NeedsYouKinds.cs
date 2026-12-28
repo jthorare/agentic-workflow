@@ -16,6 +16,9 @@ internal static class NeedsYouKinds
     /// <summary>A failure: a row's kind.</summary>
     internal const string Failure = "failure";
 
+    /// <summary>A lost agent that reports again: a row's kind (its fallback chip).</summary>
+    internal const string AgentBack = "agent-back";
+
     /// <summary>A workflow's note: a row's kind. Its MarkWorkflowRunSeen action reads "Dismiss" (issue 5368).</summary>
     internal const string Note = "workflow-notify";
 
