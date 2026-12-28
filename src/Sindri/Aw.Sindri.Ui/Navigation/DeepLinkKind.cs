@@ -79,4 +79,7 @@ internal enum DeepLinkKind
 
     /// <summary>'card/&lt;board&gt;/&lt;card&gt;': a card on its board with its terminal, what a waiting banner's click opens; a page link, so it opens no sheet.</summary>
     Card,
+
+    /// <summary>'board/add-card': Work on the board with an add box open, the menu bar's "Add card" (issue 6105); a page link, so it opens no sheet.</summary>
+    BoardAddCard,
 }

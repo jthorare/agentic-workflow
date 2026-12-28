@@ -45,6 +45,10 @@ internal sealed partial class ShellViewModel
             {
                 BoardShownChanged();
             }
+            else if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsEnabled), StringComparison.Ordinal))
+            {
+                Reattend();   // the tray's "Add card" follows the board's switch
+            }
         };
         PropertyChanged += (_, e) =>
         {
@@ -72,6 +76,15 @@ internal sealed partial class ShellViewModel
         Board.Choose(board: true);   // pick Board before navigating so Work never transiently enters List/Linear
         GoTo(PageId.Work);
         return true;
+    }
+
+    // The menu bar's "Add card" (issue 6105). Nothing with the board hub's flag off.
+    private void OpenBoardAddCard()
+    {
+        if (OpenBoard())
+        {
+            Board.BeginAddCardFromMenu();
+        }
     }
 
     // A banner's click. The board may not be read yet (the app was just started); the hub opens the card once it is.

@@ -76,7 +76,8 @@ Windows the profile's ACLs do it):
 
 `Views/AppLifetime` (in the app, so every desktop head shares it) is the window's life around these: closing the
 window hides it (the app stays in the tray; an OS or app shutdown still closes it), the tray's Open brings it
-forward and Quit ends the app (`ShutdownMode.OnExplicitShutdown`) once the window's bounds are recorded and the
+forward, its `Add card` item (there while Sindri
+answers, its Needs-you list has been read and the board is turned on) brings it forward at `board/add-card`, and Quit ends the app (`ShutdownMode.OnExplicitShutdown`) once the window's bounds are recorded and the
 preferences queue is written (at most `AppLifetime.SettleWithin`, 1 s on the injected clock); when the OS ends the app
 (⌘Q, the Dock, logging out) `ShutdownRequested` isn't cancelled, which would hold up a logout, but the bounds are
 recorded and the UI thread waits up to the same second for the write. The tray follows `ShellState` (Normal: Neutral,
