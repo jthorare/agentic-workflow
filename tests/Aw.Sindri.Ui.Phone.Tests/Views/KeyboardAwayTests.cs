@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -65,7 +66,7 @@ public sealed class KeyboardAwayTests
     {
         var (window, view, box) = Typing("9k-mate-long-message", open);
         var scroll = view.GetVisualDescendants().OfType<MateChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
-        window.UpdateLayout();
+        Fingers.Draw(window);
         var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
         var before = scroll.Offset.Y;
         var found = window.InputHitTest(from) as Visual;
@@ -143,15 +144,16 @@ public sealed class KeyboardAwayTests
     {
         var (window, view, box) = Typing("9-mate", open);
         var spot = Spot(window, view, "bubble");
-        var pressed = 0;
+        var (pressed, taps) = (0, 0);
         view.AddHandler(Button.ClickEvent, (_, _) => pressed++);
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => taps = e.ClickCount, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         Touch(window, spot);
         view.Fit(default, 0);
         Dispatcher.UIThread.RunJobs();
         Touch(window, spot);
 
-        Assert.Equal((false, Typed, 0), (box.IsFocused, box.Text, pressed));
+        Assert.Equal((2, false, Typed, 0), (taps, box.IsFocused, box.Text, pressed));
         window.Close();
     });
 
@@ -161,8 +163,9 @@ public sealed class KeyboardAwayTests
     {
         var (window, view, box) = Typing("6c-card", open: false);
         var (send, spot) = SendAfterTheKeyboard(window, view);
-        var pressed = 0;
+        var (pressed, taps) = (0, 0);
         send.Click += (_, _) => pressed++;
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => taps = e.ClickCount, RoutingStrategies.Tunnel, handledEventsToo: true);
         Assert.DoesNotContain(window.GetVisualsAt(spot), static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox));
 
         Touch(window, spot);
@@ -170,7 +173,7 @@ public sealed class KeyboardAwayTests
         ToTheEnd(window, send);
         Touch(window, spot);
 
-        Assert.Equal((0, false, Typed), (pressed, box.IsFocused, box.Text));
+        Assert.Equal((2, 0, false, Typed), (taps, pressed, box.IsFocused, box.Text));
         window.Close();
     });
 
@@ -209,8 +212,8 @@ public sealed class KeyboardAwayTests
     {
         Dispatcher.UIThread.RunJobs();
         send.FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
+        // why: a hit test reads the last frame drawn, which else is one from before the page moved, whenever the render timer last ran (#6621)
+        Fingers.Draw(window);
     }
 
     // The sample app's "Send answer" asks for the owner, as the real one does.
@@ -250,6 +253,7 @@ public sealed class KeyboardAwayTests
 
     private static void Touch(Window window, Point spot)
     {
+        Fingers.Draw(window);
         var finger = window.TouchBegin(spot);
         Dispatcher.UIThread.RunJobs();
         window.TouchEnd(finger, spot);

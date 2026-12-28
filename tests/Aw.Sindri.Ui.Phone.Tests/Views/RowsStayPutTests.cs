@@ -76,7 +76,7 @@ public sealed class RowsStayPutTests : IDisposable
         var window = await Open("DEC-1", "DEC-2");
         Waits.Decisions(_sindri, risky: false, "DEC-2");
         await _tab.Load();
-        Dispatcher.UIThread.RunJobs();
+        Fingers.Draw(window);
         var at = Middle(Approve(window, 0), window);
 
         _clock.Advance(TimeSpan.FromMilliseconds(400));
@@ -164,7 +164,7 @@ public sealed class RowsStayPutTests : IDisposable
         await _tab.Load();
         var window = new Window { Width = 381, Height = 678, Content = new NeedsYouView { DataContext = _tab } };
         window.Show();
-        Dispatcher.UIThread.RunJobs();
+        Fingers.Draw(window);
         return window;
     }
 

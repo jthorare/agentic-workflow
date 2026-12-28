@@ -24,6 +24,8 @@ internal static class Fingers
         var coasted = false;
         void Coasting(object? sender, RoutedEventArgs e) => coasted = true;
         window.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting, handledEventsToo: true);
+        // why: the press lands on the last frame drawn
+        Draw(window);
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 20; step++)
         {

@@ -65,6 +65,7 @@ public sealed class SelectionBubbleTests
         var from = Fingers.Middle(window, end);
         var before = box.SelectedText.Length;
 
+        Fingers.Draw(window);
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 10; step++)
         {
@@ -223,6 +224,7 @@ public sealed class SelectionBubbleTests
 
     private static void Touch(Window window, Point spot)
     {
+        Fingers.Draw(window);
         var finger = window.TouchBegin(spot);
         Dispatcher.UIThread.RunJobs();
         window.TouchEnd(finger, spot);

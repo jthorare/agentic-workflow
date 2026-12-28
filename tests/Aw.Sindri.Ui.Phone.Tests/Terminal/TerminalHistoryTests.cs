@@ -224,6 +224,7 @@ public sealed class TerminalHistoryTests
     private static void Tap(PhoneTerminal terminal, Window window, string name)
     {
         var button = terminal.View.GetVisualDescendants().OfType<Button>().Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+        Fingers.Draw(window);
         var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.TouchEnd(window.TouchBegin(middle), middle);
     }

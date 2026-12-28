@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -75,6 +76,7 @@ public sealed class ConnectingPlaceTests
     {
         var (window, screen) = Open(open);
 
+        Fingers.Draw(window);
         Assert.DoesNotContain(Line, Read(window), StringComparer.Ordinal);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>().Where(static t => string.Equals(t.Text, Line, StringComparison.Ordinal)), t =>
             t.IsEffectivelyVisible && window.InputHitTest(Area(t, window).Center) == t);

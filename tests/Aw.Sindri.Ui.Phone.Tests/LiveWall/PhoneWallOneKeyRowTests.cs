@@ -103,6 +103,7 @@ public sealed class PhoneWallOneKeyRowTests
     // no wait for anything before the tap: a key goes where the row says at once
     private static void Tap(WallScreen wall, Control control)
     {
+        Fingers.Draw(wall.Window);
         var at = wall.Area(control).Center;
         wall.Window.TouchEnd(wall.Window.TouchBegin(at), at);
         Dispatcher.UIThread.RunJobs();

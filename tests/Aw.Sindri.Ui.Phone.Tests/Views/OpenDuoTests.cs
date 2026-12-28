@@ -142,6 +142,7 @@ public sealed class OpenDuoTests : IDisposable
         var row = RowButtons(window)[1];
         var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
 
+        Fingers.Draw(window);
         var finger = window.TouchBegin(at);
         Dispatcher.UIThread.RunJobs();
         await tab.Load();

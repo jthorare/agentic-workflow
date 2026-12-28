@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -139,6 +140,7 @@ public sealed partial class LargestTextScrollTests
 
     private static void Click(Window window, Control control)
     {
+        Fingers.Draw(window);
         var at = Seen(control, window).Center;
         Assert.True(Finds(window, at, control), $"a finger at {at} finds {window.InputHitTest(at)} and not the button at {Area(control, window)}");
         window.MouseDown(at, MouseButton.Left);

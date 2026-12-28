@@ -60,6 +60,7 @@ public sealed class PhoneTerminalTextFillTests
         Assert.True(pane.TerminalFontSize > 11);
         var viewport = pane.FindAncestorOfType<ScrollViewer>()!.Viewport;
 
+        Fingers.Draw(wall.Window);
         var fit = wall.Area(wall.Buttons("Fit to phone")[0]).Center;
         wall.Window.TouchEnd(wall.Window.TouchBegin(fit), fit);
         Dispatcher.UIThread.RunJobs();

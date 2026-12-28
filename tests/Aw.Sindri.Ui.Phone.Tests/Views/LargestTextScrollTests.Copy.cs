@@ -7,6 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -379,6 +380,7 @@ public sealed partial class LargestTextScrollTests
     {
         var root = TopLevel.GetTopLevel(item)!;
         var spot = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), root)!.Value;
+        Fingers.Draw(Assert.IsType<Window>(root, exactMatch: false));
         root.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         root.MouseUp(spot, MouseButton.Left);
@@ -389,6 +391,7 @@ public sealed partial class LargestTextScrollTests
     // A finger that stays down longer than a tap.
     private static async Task<IHeadlessTouchPointer> Hold(Window window, Point at)
     {
+        Fingers.Draw(window);
         var finger = window.TouchBegin(at);
         await Task.Delay(800, TestContext.Current.CancellationToken);
         Settle();

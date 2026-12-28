@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -18,6 +19,7 @@ internal static class PressClicks
         button.Transitions = null;
         var before = Middle(window, button);
 
+        Fingers.Draw(window);
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
