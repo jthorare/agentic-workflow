@@ -65,6 +65,33 @@ public sealed class BoardAddCardTests
     });
 
     [Fact]
+    public Task An_issue_link_and_a_sentence_added_without_a_start_is_the_same_card_and_notes() => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.");
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(window, () => !hub.Columns[0].IsAddingCard);
+
+        Assert.Equal("https://github.com/acme/app/issues/12", Assert.Single(_server.AddedCards).Title);
+        Assert.Equal("Change only the read.", Assert.Single(_server.DetailSaves).Notes);
+        Assert.Empty(_server.Woken);
+    });
+
+    [Fact]
+    public Task A_sentence_after_the_link_of_a_card_that_is_there_goes_under_its_notes_and_its_agent_is_told() => OnBoard(async (window, hub) =>
+    {
+        _server.AddedIs = new BoardCardRowView("crd_1", "To Do", "Plan the route", Version: 2, Notes: "mine");
+        var column = hub.Columns.First(static c => c.Cards.Count > 0);
+        _ = Draft(window, hub, "https://github.com/acme/app/issues/12 Change only the read.", column);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal("mine\n\nChange only the read.", Assert.Single(_server.DetailSaves).Notes);
+        Assert.Equal(Added, _server.Woken[0].Text);
+    });
+
+    [Fact]
     public Task A_long_sentence_after_an_issue_link_is_whole_in_the_notes_without_the_link() => OnBoard(async (window, hub) =>
     {
         const string Link = "https://github.com/acme/app/issues/12";
