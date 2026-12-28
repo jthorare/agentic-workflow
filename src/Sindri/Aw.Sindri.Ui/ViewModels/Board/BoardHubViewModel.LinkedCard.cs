@@ -19,6 +19,7 @@ internal sealed partial class BoardHubViewModel
     /// <param name="card">The card's id.</param>
     internal void OpenLinked(string board, string card)
     {
+        ForgetMenuAddCard();
         _linked = (board, card);
         _ = Retry(CancellationToken.None);
     }

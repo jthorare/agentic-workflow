@@ -243,6 +243,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         {
             DropOlderAnswers();
             (_linked, KeysFor) = (null, null);   // a link that waits for a read is let go with the page
+            ForgetMenuAddCard();
             CancelShown();
             CancelFollowUpRefresh();
             StopWatchingSessions();

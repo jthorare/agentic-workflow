@@ -41,6 +41,7 @@ internal sealed partial class BoardHubViewModel
     {
         ArgumentNullException.ThrowIfNull(board);
         _linked = null;
+        ForgetMenuAddCard();
         if (string.Equals(board, _board, StringComparison.Ordinal))
         {
             return Task.CompletedTask;
