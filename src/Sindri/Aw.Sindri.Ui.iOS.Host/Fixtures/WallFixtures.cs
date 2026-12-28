@@ -67,9 +67,10 @@ internal static class WallFixtures
     /// <summary>The Wall tab.</summary>
     /// <param name="context">What the home screen gives its tabs.</param>
     /// <param name="older">The person swiped back to older lines.</param>
-    internal static PhoneWallViewModel Tab(PhoneTabContext context, bool older) => new(
+    /// <param name="empty">No session is running.</param>
+    internal static PhoneWallViewModel Tab(PhoneTabContext context, bool older, bool empty = false) => new(
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
-            [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+            empty ? [] : [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
         target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
         context.Clock);
 
