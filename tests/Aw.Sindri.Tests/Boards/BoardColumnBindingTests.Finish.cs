@@ -1,11 +1,9 @@
 using Aw.Kernel;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -61,7 +59,7 @@ public sealed partial class BoardColumnBindingTests
     {
         var (rig, card) = await Sent(_two);
         var resumed = LaunchId.From("LCH-00000000000000000000000000000002");
-        var launches = new Conversation(Ran(_agent, sequence: 1), Ran(resumed, sequence: 2));
+        var launches = new ConversationViews(ConversationViews.Ran(_agent, sequence: 1), ConversationViews.Ran(resumed, sequence: 2));
         var wakes = new NoWakes();
         wakes.Lines.Add(Delivered(card, ColumnSkills.Request(card, Assert.Single(rig.Columns.Sent).EventKey), _agent));
 
@@ -189,15 +187,9 @@ public sealed partial class BoardColumnBindingTests
     private static Func<FinishColumnSkillRequest, ValueTask<Result<FinishColumnSkillResponse>>> Reports(Rig rig, NoWakes wakes, LaunchId? caller, IViewReader? launches = null, ITextScrubber? scrubber = null)
     {
         var session = A.Caller().Human().Build() with { Class = CallerClass.Session, Actor = "session:cli", Launch = caller };
-        var service = new FinishColumnSkillService(rig.Bindings, rig.Cards, new CardHistoryEntries(), wakes, rig.Gate, new FixedCallerContextAccessor(session), scrubber ?? new PassThroughScrubber(), launches ?? new Conversation());
+        var service = new FinishColumnSkillService(rig.Bindings, rig.Cards, new CardHistoryEntries(), wakes, rig.Gate, new CardCallerAgent(new FixedCallerContextAccessor(session), launches ?? new ConversationViews()), scrubber ?? new PassThroughScrubber());
         return asked => service.Handle(asked, Token);
     }
-
-    private static LaunchRow Ran(LaunchId launch, long sequence) => new(
-        launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started,
-        KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: SessionId.From("6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b"), ReportedSessionId: null,
-        TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, Ended: null,
-        new LaunchStep(), sequence);
 
     private sealed class Recording : ITextScrubber
     {
@@ -208,31 +200,5 @@ public sealed partial class BoardColumnBindingTests
             Seen.Add(text);
             return text;
         }
-    }
-
-    // the launch rows of one conversation
-    private sealed class Conversation(params LaunchRow[] rows) : IViewReader
-    {
-        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. rows.OfType<TRow>()]));
-
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
-
-        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

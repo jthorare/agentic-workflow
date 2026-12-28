@@ -32,22 +32,22 @@ public sealed record ColumnSequence(long Entry, IReadOnlyList<BoardColumnSkill> 
         return string.Create(CultureInfo.InvariantCulture, $"{Position} of {Skills.Count}: {Current}{said}");
     }
 
-    /// <summary>The agent's report about the current skill.</summary>
+    /// <summary>The agent's report about the current skill. Done is final; any other outcome gives way to a different, later one.</summary>
     /// <param name="skill">The skill the agent names.</param>
     /// <param name="report">What it says.</param>
     /// <param name="launch">The caller's launch.</param>
     /// <param name="entry">The stay the card is in now.</param>
     /// <returns>The sequence with the report, or why it changes nothing.</returns>
     public Result<ColumnSequence> Finish(string skill, ColumnReport report, string launch, long entry) =>
-        Refusal(skill, launch, entry) is { } why ? SindriErrors.InvalidInput.With(why + "; nothing changed") : this with { Reported = report };
+        Refusal(skill, report, launch, entry) is { } why ? SindriErrors.InvalidInput.With(why + "; nothing changed") : this with { Reported = report };
 
-    private string? Refusal(string skill, string launch, long entry) => true switch
+    private string? Refusal(string skill, ColumnReport report, string launch, long entry) => true switch
     {
         _ when entry != Entry => "the card moved on",
         _ when Launch is null => $"{Current} was not sent yet",
         _ when !string.Equals(Launch, launch, StringComparison.Ordinal) => "the skill was sent to another agent",
         _ when !string.Equals(skill, Current, StringComparison.Ordinal) => $"the column's current skill is {Current}",
-        _ when Reported is not null => $"{Current} was already reported",
+        _ when Reported == ColumnReport.Done || Reported == report => $"{Current} was already reported",
         _ => null,
     };
 }
