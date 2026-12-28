@@ -79,9 +79,10 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         return after;
     }
 
+    // why: with the same words twice, the line goes to the delivered one first: the other may be lost and must keep its retry
     private void Add(MateMessageView message)
     {
-        if (string.Equals(message.From, "you", StringComparison.Ordinal) && _open.Find(b => b.Is(message)) is { } mine)
+        if (string.Equals(message.From, "you", StringComparison.Ordinal) && (_open.Find(b => b.IsDelivered && b.Is(message)) ?? _open.Find(b => b.Is(message))) is { } mine)
         {
             var (from, to) = (All.IndexOf(mine), All.IndexOf(_open[0]));
             if (from != to)
@@ -113,7 +114,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 
     private ChatBubble Older(MateMessageView message)
     {
-        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => b.Is(message)) is not { } mine)
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || (_open.FindLast(b => b.IsDelivered && b.Is(message)) ?? _open.FindLast(b => b.Is(message))) is not { } mine)
         {
             return new ChatBubble(message, clock);
         }

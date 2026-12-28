@@ -79,7 +79,7 @@ internal sealed partial class ChatTalk
 
     private void Keep()
     {
-        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Where(static b => b.IsUnsettled).Select(static b => b.ToKeep())]));
+        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Select(static b => b.ToKeep())]));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

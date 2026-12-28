@@ -192,7 +192,8 @@ internal sealed partial class ChatTalk : ObservableObject
         }
 
         var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again, Forget);
-        bubble.After = _after ?? 0;
+        // why: -1 is before the first place, which is 0
+        bubble.After = _after ?? -1;
         _lines.Hold(bubble);
         // why: only what is on its way is kept, and clearing the box saves
         bubble.Say(ChatWords.Sending);
@@ -205,7 +206,8 @@ internal sealed partial class ChatTalk : ObservableObject
 
     private async Task Post(ChatBubble bubble, string conversation)
     {
-        bubble.Id ??= ChatBubble.NewId(_clock);
+        // why: Sindri typed nothing under no id, so only a line from now on can be this try
+        (bubble.Id, bubble.After) = bubble.Id is { } id ? (id, bubble.After) : (ChatBubble.NewId(_clock), _after ?? -1);
         // why: read before Say, which takes the doubt away while the text is on its way
         var doubted = bubble.IsDoubtful;
         bubble.Say(ChatWords.Sending);

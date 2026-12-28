@@ -100,6 +100,9 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets a value indicating whether nobody knows yet that it arrived.</summary>
     internal bool IsUnsettled => CanRetry || IsDoubtful || IsRefused || string.Equals(_mark, ChatWords.Sending, StringComparison.Ordinal);
 
+    /// <summary>Gets a value indicating whether Sindri said that it typed it.</summary>
+    internal bool IsDelivered => string.Equals(_mark, ChatWords.Sent, StringComparison.Ordinal);
+
     /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
     internal string? Id { get; set; }
 
@@ -146,7 +149,9 @@ internal sealed class ChatBubble : ObservableObject
         (bubble.Id, bubble.Tried, bubble.LastTried, bubble._at) = (kept.Id, kept.Tried, kept.Tried, kept.Tried);
         (bubble.After, bubble._since) = (kept.After, kept.Tried - Skew);
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
-        bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
+        // why: a delivered one is only waited for, so it must not come back as one in doubt
+        var doubtful = kept.Id is not null && !string.Equals(mark, ChatWords.Sent, StringComparison.Ordinal);
+        bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), doubtful);
         // why: this mark is only said of one that the computer can't tell about, or whose id is too old
         bubble._givenUp = kept.GivenUp || string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
         bubble.Offer();
@@ -157,11 +162,14 @@ internal sealed class ChatBubble : ObservableObject
     /// <returns>The record.</returns>
     internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry, _givenUp, After);
 
-    /// <summary>Whether this is the bubble of a message in the transcript. A text with a secret comes back without it.</summary>
+    /// <summary>
+    /// Whether a message of the transcript can be this one. A text with a secret comes back without it. A refused one has no id and was never typed, so
+    /// none can.
+    /// </summary>
     /// <param name="message">The message.</param>
     /// <returns>True when it is.</returns>
     internal bool Is(MateMessageView message) =>
-        (After is { } after ? message.Seq > after : message.At >= _since) && message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
+        Id is not null && (After is { } after ? message.Seq > after : message.At >= _since) && message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
 
     // Whether a scrubbed text is this one: what stands around the places that were taken out is in this text, in the same order.
     private bool IsWithout(string scrubbed)
