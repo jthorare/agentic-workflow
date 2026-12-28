@@ -27,7 +27,7 @@ Your build must be in TestFlight first, and you must be on its tester list ([tes
    ./setup.sh
    ```
 
-2. Open the Sindri app on the computer. That starts Sindri and opens remote access.
+2. Open the Sindri app on the computer: run `sindri` in a terminal. That starts Sindri and opens remote access.
 3. Turn on ssh. On a Mac: **System Settings › General › Sharing › Remote Login**. On Linux: start `sshd`.
 4. Check remote access: run `sindri remote status`. It must say that the port is open. If it is off, run `sindri remote on`.
 5. Note your login name: run `whoami`.
@@ -60,8 +60,16 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 1. Fill in **Name**, **Host**, **User** and **Port**.
 2. Tap **This computer refuses passwords: use a key**.
 3. Tap **Copy line**.
-4. Add that line to `~/.ssh/authorized_keys` on the computer.
-5. Tap **Connect**, then check the fingerprint as above.
+4. Send the line to yourself, so that you can paste it on the computer.
+5. On the computer, run `mkdir -p -m 700 ~/.ssh`.
+6. Run this command, with your line between the quotes:
+
+   ```bash
+   printf '\n%s\n' 'PASTE THE LINE HERE' >> ~/.ssh/authorized_keys
+   ```
+
+7. Run `chmod 600 ~/.ssh/authorized_keys`.
+8. Tap **Connect** on the phone, then check the fingerprint as above.
 
 ## Check that it worked
 
@@ -81,7 +89,12 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 | The port is a number from 1 to 65535. | Type `22`, unless your ssh uses another port. |
 | Type the computer's password. | Type it, or use a key. |
 | The line couldn't be copied. Select it and copy it by hand. | Select the key line and copy it yourself. |
-| This phone has no passcode, so Sindri can't lock. Set a passcode in the phone's Settings first. | Set an iPhone passcode. |
+
+## What the Lock screen says
+
+| The phone says | Do this |
+|---|---|
+| This phone has no passcode, so Sindri can't lock. Set a passcode in the phone's Settings first. | Set an iPhone passcode, then turn the lock on again. |
 
 ## What the phone says when it can't connect
 
@@ -91,7 +104,7 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 |---|---|
 | **That password didn't work.** `<computer>` didn't accept the password for `<user>`. Check the user name too. | Tap **Enter it again**. |
 | **`<computer>` only takes keys.** It doesn't accept passwords over ssh. Add this phone's key by hand instead. | Tap **Use a key**. |
-| **`<computer>` no longer knows this phone.** The phone's key was removed from the computer. | Tap **Enter password**. |
+| **`<computer>` no longer knows this phone.** The phone's key was removed from the computer. | Tap **Enter password**. If the computer refuses passwords, tap **This computer refuses passwords: use a key** on that form. |
 | **`<computer>` has this phone's key but refuses it.** | Allow key sign-in in `sshd` for `<user>`. Run `chmod go-w ~ ~/.ssh ~/.ssh/authorized_keys` on the computer. Tap **Try again**. |
 | **`<computer>` refused the connection.** Remote Login is probably off. | Turn on Remote Login (Mac) or start `sshd` (Linux). Tap **Try again**. |
 | **Can't reach `<computer>`.** It is asleep, off, or on another network. | Wake it or open its lid. Away from home, connect your VPN. Tap **Try again**. |
@@ -102,7 +115,7 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 | **`<computer>` is still starting.** | Wait, then tap **Try again**. |
 | **Remote access is off on `<computer>`.** | Turn it on in Sindri's **Settings** on the computer, or run `sindri remote on`. |
 | **`<computer>`'s fingerprint changed.** | Tap **Compare fingerprints**. Trust the new one only if you know why it changed, such as a reinstall. |
-| **This isn't the `<computer>` this phone knows.** Another Sindri install answers under this name. | If you reinstalled Sindri, tap **It's a new install: use it**. Otherwise tap **Don't connect**. If the screen says that the computer got your password, change it. |
+| **This isn't the `<computer>` this phone knows.** Another Sindri install answers under this name. | If you reinstalled Sindri, tap **It's a new install: use it**, then tap **Use this install** on the next screen. Otherwise tap **Don't connect**. If the screen says that the computer got your password, change it. |
 | **This phone's access ended.** | Tap **Pair again**. |
 | **ssh doesn't trust `<computer>`'s key.** | Connect once in a terminal, check the fingerprint there, then tap **Try again**. A phone is not expected to show this. |
 | **Can't read the saved identity of `<computer>`.** | Tap **Check the fingerprint and pair again**. |
@@ -144,16 +157,10 @@ If the phone can't remove its key, the computer stays in the list and the screen
 | It doesn't take this phone's key any more | Delete the line on the computer by hand. |
 | This phone couldn't use its key | Unlock the phone and try again. |
 | It was stopped before the computer answered, It didn't say that the key is gone, or The computer gave no reason | Try again. |
+| `<computer>` didn't say that it forgot this phone's address for notifications ... | Try again. Or tap **Remove from this phone only**, then run `sindri remote revoke <device>` on the computer. |
 | This phone couldn't delete what it saved for `<computer>` ... | Try again. |
 | This phone's key may still be on ... | Delete the key line on each computer that the screen names. |
 
 Removing the computer on the phone does not end the pairing on the computer. To end it, run `sindri remote revoke <device>` there. See [remote.md](../sindri/remote.md#revoke).
-
-## Not in your build yet
-
-These parts come only with pull requests that are still open:
-
-- A **Notifications** row on the **Computers** screen.
-- A note about notifications on the remove screen.
 
 Nobody has checked this page on a real iPhone yet.
