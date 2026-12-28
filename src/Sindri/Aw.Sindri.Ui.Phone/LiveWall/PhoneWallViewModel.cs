@@ -20,6 +20,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    /// <summary>What the wall says until the first read has ended.</summary>
+    internal const string Loading = "Loading…";
+
     private const string Ended = "ended";
 
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
@@ -63,6 +66,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
+    public bool CanRetry { get; private set => Set(ref field, value); }
 
     /// <inheritdoc />
     public void Shown(bool on)
