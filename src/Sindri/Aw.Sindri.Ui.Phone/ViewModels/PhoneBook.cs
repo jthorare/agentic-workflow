@@ -71,10 +71,12 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>The person trusts another fingerprint: the saved computer stands for another machine from now on, and the key may stay on the old one.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
-    internal void ForgetCards(ComputerId id) => store.ForgetCards(id.Value);
-
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
         Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+
+    /// <summary>Removes what the card reply boxes of a computer keep.</summary>
+    /// <param name="id">The computer.</param>
+    internal void ForgetCards(ComputerId id) => store.ForgetCards(id.Value);
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>

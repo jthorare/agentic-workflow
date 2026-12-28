@@ -109,6 +109,7 @@ public sealed class AnotherInstallFlowTests
         await _rig.Tap();
         await (await _rig.Until<FailureViewModel>()).Buttons[0].Tap.Run();
         await (await _rig.Until<FingerprintViewModel>()).Trust.Run();
+        _ = Assert.Single(_rig.Store.ForgottenCards);
         await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
         await StaysAndNames(await ToRemove(), old);
     });
