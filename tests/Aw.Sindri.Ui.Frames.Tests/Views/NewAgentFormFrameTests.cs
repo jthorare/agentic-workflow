@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.Views.Agents;
@@ -81,5 +83,45 @@ public sealed class NewAgentFormFrameTests
         }, Token);
 
         Assert.Equal("ledgerly", result);
+    }
+
+    [Fact]
+    public async Task A_ticket_with_a_running_session_shows_the_warning_above_Start_6113()
+    {
+        var result = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NewAgentFormFrameTests).Assembly).Dispatch(() =>
+        {
+            var form = new NewAgentFormViewModel(
+                () => new Uri("http://127.0.0.1:7480"),
+                new FakeNewAgentRoute(),
+                new FakeClipboard(),
+                [new RepoChoice("sindri", Onboarded: true)],
+                new NewAgentDefaults(Repo: null, Agent: null),
+                () => "act000001");
+            form.Open();
+            var view = new NewAgentFormView { DataContext = form };
+            var window = new Window { Width = 440, Height = 900, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var warning = view.FindControl<StackPanel>("NewAgentSimilar")!;
+                var before = warning.IsVisible;
+                form.Similar.Take(
+                    [new ComposedBoardView(new BoardRowView("repo:o:sindri", "sindri", [], Repo: "o/sindri"), [new BoardCardView(new BoardCardRowView("c1", "In Progress", "one", IssueKey: "GH-12"), Sessions: ["s1"])], [], LeftBehind: 0)],
+                    [new SessionRowView("claude-code/s1", "claude-code", "Claude Code", "s1", IdKnown: true, "running", Asking: null, StateSource: "hook", Estimated: false, Repo: "sindri", Worktree: null,
+                        new SessionHostView("tmux", "tmux", SocketKind: "default", AttachedClients: 0, Terminal: null, Session: "x", Pane: "%1", Socket: "default"),
+                        Lane: null, LaunchId: null, StartedAt: null, Since: default, new SessionFocusView("none", Possible: false, Why: null), Title: "one", Pid: null)]);
+                form.Ticket = "#12";
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                return (before, warning.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, Token);
+
+        Assert.Equal((false, true), result);
     }
 }
