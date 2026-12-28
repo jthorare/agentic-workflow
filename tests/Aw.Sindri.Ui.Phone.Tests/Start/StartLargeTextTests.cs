@@ -27,9 +27,28 @@ public sealed class StartLargeTextTests
 
     public static MatrixTheoryData<bool> Poses => new([false, true]);
 
+    public static MatrixTheoryData<bool, double> Texts => new([false, true], [33d / 17, Largest]);
+
+    public static MatrixTheoryData<bool, double> Docked => new([false, true], [1, 1.5]);
+
+    // why: under a docked Start the page is lower; up to 1.5x it still holds the whole box
     [Theory]
-    [MemberData(nameof(Poses))]
-    public Task A_long_prompt_fits_the_page_above_the_keyboard_with_its_cursor_in_sight(bool open) => OnUi(Largest, () =>
+    [MemberData(nameof(Docked))]
+    public Task Start_stays_under_the_page_up_to_one_and_a_half_times_the_text(bool open, double text) => OnUi(text, () =>
+    {
+        var (window, view) = Open("9-start", open);
+        Assert.True(view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus());
+        view.Fit(Edges(open), Keyboard);
+        Dispatcher.UIThread.RunJobs();
+
+        var start = view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
+        Assert.Null(start.FindAncestorOfType<ScrollViewer>());
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Texts))]
+    public Task A_long_prompt_fits_the_page_above_the_keyboard_with_its_cursor_in_sight(bool open, double text) => OnUi(text, () =>
     {
         var (window, view) = Open("9-start", open);
         var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
@@ -95,12 +114,15 @@ public sealed class StartLargeTextTests
             Dispatcher.UIThread.RunJobs();
             var rows = view.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("row")).ToList();
             Assert.True(rows.Count > form.Rows.Count, "no list is open");
+            var page = view.GetVisualDescendants().OfType<StartView>().Single().FindControl<ScrollViewer>("Page")!;
             foreach (var button in rows)
             {
                 button.BringIntoView();
                 Dispatcher.UIThread.RunJobs();
                 var area = new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
                 Assert.True(area.Height >= 44 && area.Left >= 0 && area.Right <= (open ? 866 : 381) + 0.5 && area.Top < window.Height - Keyboard, $"{AutomationProperties.GetName(button)} stands at {area}");
+                var bottom = page.TranslatePoint(default, window)!.Value.Y + page.Viewport.Height;
+                Assert.True(button.Bounds.Height > page.Viewport.Height || area.Bottom <= bottom + 0.5, $"{AutomationProperties.GetName(button)} stands at {area}, the page ends at {bottom}");
                 Assert.All(button.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible), static t =>
                     Assert.True(t.TextLayout.Width <= t.Bounds.Width + 0.5 && t.TextLayout.TextLines.Sum(static l => l.Length) >= t.Text!.Length, $"'{t.Text}' is cut"));
             }
@@ -140,6 +162,23 @@ public sealed class StartLargeTextTests
             }
         }
 
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Poses))]
+    public Task A_port_takes_five_digits_and_leaves_the_user_its_room(bool open) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("2-add-computer", open);
+        TextBox Named(string name) => view.GetVisualDescendants().OfType<TextBox>().Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+        var port = Named("Port");
+        Assert.True(port.Focus());
+        port.SelectAll();
+        window.KeyTextInput("123456789");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("12345", port.Text);
+        Assert.True(Named("User").Bounds.Width >= 100, string.Create(CultureInfo.InvariantCulture, $"\"User\" is {Named("User").Bounds.Width} wide"));
         window.Close();
     });
 
