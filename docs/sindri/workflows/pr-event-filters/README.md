@@ -19,6 +19,9 @@ Apply the file with `--base 2`, and only with a Sindri build that has the step.
 
 The file for `event-pr-conflict` adds the same step, with `event: conflict`, between the trigger and the fix (#6003). Apply it with `--base 2` too, and only with a build that has the setting.
 
+The file for `event-pr-review-comment` also lets only the owner's own comments start a run (`commenter`), because the repository is public.
+It adds the same step with `event: comment` and removes the step that started an agent to answer: a comment only wakes the card's own agent. Apply it with `--base` set to the current revision, and only with a build that has the setting.
+
 The comment trigger also skips a pull request that was closed or merged when the poll read the comment (`prState`, #5825).
 That clause is in the file but not yet live: once this build is installed, apply it with `--base` set to the current revision.
 

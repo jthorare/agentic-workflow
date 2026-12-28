@@ -100,6 +100,7 @@ internal sealed partial class BoardCardViewModel
     {
         ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
+        DropStaleMerge();
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
         Bucket = RadarBucket;
         Link = pr is null ? BoardText.GitHubLink(PrimaryPr, "pull") : BoardText.HttpsLink(pr.Url);
@@ -194,9 +195,6 @@ internal sealed partial class BoardCardViewModel
 #pragma warning disable CA1822, MA0041 // fixed words and states are properties because the view binds them
     /// <summary>The Open in Rex button.</summary>
     public string OpenInRexText => Labels.BoardOpenInRex;
-
-    /// <summary>The Open PR accessible label.</summary>
-    public string OpenPrText => Labels.BoardOpenPr;
 
     /// <summary>The popover's link button.</summary>
     public string OpenLinkText => Labels.BoardOpenOnGithub;

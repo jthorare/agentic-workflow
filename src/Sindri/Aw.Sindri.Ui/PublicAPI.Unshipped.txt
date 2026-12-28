@@ -198,6 +198,24 @@ static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusyProperty -> Avaloni
 static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalonia.AttachedProperty<string?>!
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.get -> System.Action<string!>?
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.init -> void
+Aw.Sindri.Ui.Platform.IMarkablePage
+Aw.Sindri.Ui.Platform.IMarkablePage.Picture(Aw.Sindri.Ui.Platform.PartBox marked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Platform.PagePicture?>!
+Aw.Sindri.Ui.Platform.IMarkablePage.Run(string! script, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+Aw.Sindri.Ui.Platform.PagePicture
+Aw.Sindri.Ui.Platform.PagePicture.<Clone>$() -> Aw.Sindri.Ui.Platform.PagePicture!
+Aw.Sindri.Ui.Platform.PagePicture.Deconstruct(out System.ReadOnlyMemory<byte> Png, out System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Equals(Aw.Sindri.Ui.Platform.PagePicture? other) -> bool
+Aw.Sindri.Ui.Platform.PagePicture.IsBlank.get -> bool
+Aw.Sindri.Ui.Platform.PagePicture.PagePicture(System.ReadOnlyMemory<byte> Png, System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.init -> void
+Aw.Sindri.Ui.Platform.PagePicture.Png.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Png.init -> void
+override Aw.Sindri.Ui.Platform.PagePicture.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Platform.PagePicture.GetHashCode() -> int
+override Aw.Sindri.Ui.Platform.PagePicture.ToString() -> string!
+static Aw.Sindri.Ui.Platform.PagePicture.operator !=(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
+static Aw.Sindri.Ui.Platform.PagePicture.operator ==(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
 Aw.Sindri.Ui.Platform.IWebEngine
 Aw.Sindri.Ui.Platform.IWebEngine.Missing.get -> string?
 Aw.Sindri.Ui.Platform.IWebEngine.Open(System.Func<System.Uri!, bool>! mayOpen) -> Aw.Sindri.Ui.Platform.IWebPage!
@@ -229,3 +247,22 @@ Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageSte
 Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.PartBox
+Aw.Sindri.Ui.Platform.PartBox.Height.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Left.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Top.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Width.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Height.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Left.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Top.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Width.init -> void
+Aw.Sindri.Ui.Platform.PartBox.PartBox() -> void
+Aw.Sindri.Ui.Platform.PartBox.PartBox(double Left, double Top, double Width, double Height) -> void
+Aw.Sindri.Ui.Platform.PartBox.Deconstruct(out double Left, out double Top, out double Width, out double Height) -> void
+Aw.Sindri.Ui.Platform.PartBox.Equals(Aw.Sindri.Ui.Platform.PartBox other) -> bool
+override Aw.Sindri.Ui.Platform.PartBox.GetHashCode() -> int
+static Aw.Sindri.Ui.Platform.PartBox.operator !=(Aw.Sindri.Ui.Platform.PartBox left, Aw.Sindri.Ui.Platform.PartBox right) -> bool
+static Aw.Sindri.Ui.Platform.PartBox.operator ==(Aw.Sindri.Ui.Platform.PartBox left, Aw.Sindri.Ui.Platform.PartBox right) -> bool
+static Aw.Sindri.Ui.Platform.PagePicture.Of(byte[]! pixels, int width, Aw.Sindri.Ui.Platform.PartBox marked) -> Aw.Sindri.Ui.Platform.PagePicture?
+~override Aw.Sindri.Ui.Platform.PartBox.Equals(object obj) -> bool
+~override Aw.Sindri.Ui.Platform.PartBox.ToString() -> string

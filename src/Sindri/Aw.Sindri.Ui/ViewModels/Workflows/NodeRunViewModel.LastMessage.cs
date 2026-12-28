@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 

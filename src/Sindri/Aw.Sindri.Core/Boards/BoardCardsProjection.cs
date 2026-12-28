@@ -19,7 +19,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     private static readonly HashSet<string> _types =
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
-        EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
+        EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardCardMerged, EventTypes.BoardCardMergeUnanswered, EventTypes.BoardBindingSettled,
         EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved,
     ];
 
@@ -87,12 +87,19 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
                 (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
+            // why: an 'updated' line, so the history's rows and the view version stay as they are
+            EventTypes.BoardCardMerged => Change<BoardCardMerged>(fold, static p => p.Card,
+                (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}", Target = PrTarget(p.Pr) })),
+            EventTypes.BoardCardMergeUnanswered => Change<BoardCardMergeUnanswered>(fold, static p => p.Card,
+                (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"Merge asked for; GitHub gave no answer ({MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? ", without a review" : string.Empty)})", Target = PrTarget(p.Pr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
     }
 
     // null keeps what the card has, an empty text clears it
     private static string? Field(string? sent, string? kept) => sent is null ? kept : sent.Length == 0 ? null : sent;
+
+    private static string MergedAt(string pr, string head) => $"{pr} at {head[..Math.Min(7, head.Length)]}";
 
     private static string? PrTarget(string? pr) => pr is null ? null : BoardCardTarget.OfPr(pr);
 

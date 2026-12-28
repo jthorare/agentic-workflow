@@ -49,7 +49,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
             return Failed(read.CutNode is null ? input : new Fitted("{}", Cut: false), unreadable);   // why: a cut or blocked output the references read, or the list a loop needs
         }
 
-        var parsed = RunAgentConfig.Parse(config);
+        var parsed = Parsed(read, node);
         if (parsed.IsError)
         {
             return Failed(input, parsed.Error);
@@ -64,6 +64,9 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         var run = await ForNode(parsed.Value, node, address, cancellationToken).ConfigureAwait(false);
         return run.IsError ? Failed(input, run.Error) : await Start(read, node, run.Value, input, cancellationToken).ConfigureAwait(false);
     }
+
+    private static Result<RunAgentConfig> Parsed(AgentNodeRead read, AgentNodeRef node) =>
+        StepRepo.Missing(read, node.Node) is { } missing ? missing : RunAgentConfig.Parse(read.Config);
 
     // A continuation first stops the earlier session and takes the other agent.
     private async Task<Result<RunAgentConfig>> ForNode(RunAgentConfig run, AgentNodeRef node, NodeRunAddress address, CancellationToken cancellationToken)

@@ -15,6 +15,8 @@ public sealed class BoardCardMergedTests
     private static readonly string[] _columns = ["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"];
     private static readonly string[] _unfinished = ["Backlog", "To Do", "In Progress", "Drafts", "In Review"];
 
+    private static readonly CardSeatRefusalView _refused = new("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Release it first.");
+
     private readonly List<string> _moves = [];
     private readonly List<string> _starts = [];
 
@@ -40,6 +42,16 @@ public sealed class BoardCardMergedTests
         var card = BoardSamples.Card("crd_1", column, "Rate limit the export", sessions: sessions, working: 0);
         return card with { Card = card.Card with { PrimaryPr = "acme/app#42" }, PrMerged = true };
     }
+
+    // a card with no agent whose pull request merged (true) or closed without a merge (false), or that has none (null)
+    private static BoardCardView Ending(string column, bool? merged)
+    {
+        var card = BoardSamples.Card("crd_1", column, "Rate limit the export", sessions: 0, working: 0);
+        return merged is null ? card : card with { Card = card.Card with { PrimaryPr = "acme/app#42" }, PrMerged = merged };
+    }
+
+    private static BoardCardView OpenPull(string column) =>
+        BoardSamples.Card("crd_1", column, "Rate limit the export", BoardSamples.Pr(42), sessions: 0, working: 0) with { AgentEnded = true };
 
     private static BoardBindingRowView Bound(string column) => new(
         "bnd_1", "brd_1", column, "enter", ActionName: null, Filter: null, "build-it", WorkflowRevision: 1, SpecHash: "sha256:test", Repo: "acme/app",
@@ -118,12 +130,112 @@ public sealed class BoardCardMergedTests
         Assert.Empty(_moves);
     }
 
+    [Theory]
+    [InlineData("Done", "To Do", "In Progress", "Done")]
+    [InlineData("Released", "To Do", "In Progress", "Released")]
+    public async Task A_second_press_after_the_move_starts_no_agent(string finished, params string[] columns)
+    {
+        var card = Card(Merged("To Do") with { AgentEnded = true }, columns);
+
+        await card.RunPrimaryQuickActionAsync(Token);
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        Assert.Equal(finished, card.Column);
+        Assert.Equal([finished], _moves, StringComparer.Ordinal);
+        Assert.Empty(_starts);
+    }
+
+    [Theory]
+    [InlineData("Done", null, false)]
+    [InlineData("Shipped", null, false)]
+    [InlineData("Released", true, false)]
+    [InlineData("Released", true, true)]
+    [InlineData("Released", false, false)]
+    public async Task A_finished_card_brings_its_agent_back_from_the_menu_alone(string finished, bool? merged, bool lost)
+    {
+        var card = Card(Ending(finished, merged) with { AgentEnded = true }, ["To Do", finished]);
+        card.ConversationLost = lost;
+
+        Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
+        var wake = Assert.Single(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+        Assert.Equal((lost ? Labels.RailStart : Labels.RailResume, true), (wake.Label, wake.IsEnabledFor(card)));
+
+        await card.ExecuteQuickActionAsync(wake, Token);
+
+        Assert.Equal(["crd_1"], _starts, StringComparer.Ordinal);
+    }
+
+    // Merge runs a workflow, as it does for a finished card whose agent never ended
+    [Theory]
+    [InlineData("Done", true, "Merge")]
+    [InlineData("Done", false, "Open PR")]
+    [InlineData("Shipped", true, "Merge")]
+    [InlineData("Shipped", false, "Open PR")]
+    public void An_open_pull_request_in_a_done_column_offers_neither_resume_nor_start(string finished, bool workflow, string offered)
+    {
+        var card = Card(OpenPull(finished), ["To Do", finished], bound: workflow);
+
+        Assert.Equal(offered, card.PrimaryQuickActionLabel);
+        Assert.True(card.IsRailSecond);
+        _ = Assert.Single(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+    }
+
+    [Theory]
+    [InlineData("In Review", true)]
+    [InlineData("In Review", false)]
+    [InlineData("Released", true)]
+    [InlineData("Released", false)]
+    public void An_open_pull_request_in_a_last_column_with_another_name_is_not_finished(string last, bool workflow)
+    {
+        var card = Card(OpenPull(last), ["To Do", last], bound: workflow);
+
+        Assert.Equal(Labels.RailResume, card.PrimaryQuickActionLabel);
+        Assert.False(card.IsRailSecond);
+        Assert.DoesNotContain(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+    }
+
+    [Theory]
+    [InlineData("Done")]
+    [InlineData("Released")]
+    public void A_refused_resume_in_a_finished_column_is_nowhere(string finished)
+    {
+        var card = Card(Merged(finished) with { AgentEnded = true, ResumeRefusal = _refused }, ["To Do", finished]);
+
+        Assert.True(card.ShowsResumeRefusal);
+        Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
+        Assert.DoesNotContain(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+    }
+
+    [Theory]
+    [InlineData("Done", null)]
+    [InlineData("Released", true)]
+    [InlineData("Released", false)]
+    public void A_finished_card_that_never_had_an_agent_offers_no_start(string finished, bool? merged)
+    {
+        var card = Card(Ending(finished, merged), ["To Do", finished]);
+
+        Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
+    }
+
+    // a board may end with a column for work, and a column that only a card names is drawn last
+    [Theory]
+    [InlineData("In Progress", false)]
+    [InlineData("In Progress", true)]
+    [InlineData("To Do", false)]
+    [InlineData("Released", false)]
+    [InlineData("Released", true)]
+    public void The_last_column_alone_does_not_finish_a_card(string last, bool ended)
+    {
+        var card = Card(Ending(last, merged: null) with { AgentEnded = ended }, ["Backlog", last]);
+
+        Assert.Equal(ended ? Labels.RailResume : Labels.RailStart, card.PrimaryQuickActionLabel);
+        Assert.False(card.IsRailSecond);
+    }
+
     [Fact]
     public void A_refused_resume_leaves_done_on_the_button_with_the_arrow_and_no_resume_in_the_menu()
     {
-        var refused = new CardSeatRefusalView("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Release it first.");
-
-        var card = Card(Merged("In Progress") with { AgentEnded = true, ResumeRefusal = refused });
+        var card = Card(Merged("In Progress") with { AgentEnded = true, ResumeRefusal = _refused });
 
         Assert.True(card.ShowsResumeRefusal);
         Assert.Equal(("Move to Done", true), (card.PrimaryQuickActionLabel, card.CanRunPrimaryQuickAction));

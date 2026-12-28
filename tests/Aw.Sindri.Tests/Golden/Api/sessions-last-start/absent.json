@@ -1,4 +1,28 @@
 {
   "repo": null,
-  "agent": null
+  "agent": null,
+  "repos": [],
+  "agents": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "installed": false,
+      "signedIn": false,
+      "signInCommand": "claude"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "installed": false,
+      "signedIn": false,
+      "signInCommand": "codex login"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "installed": false,
+      "signedIn": false,
+      "signInCommand": "agy login"
+    }
+  ]
 }

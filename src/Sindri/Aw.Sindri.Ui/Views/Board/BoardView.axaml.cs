@@ -110,14 +110,6 @@ internal sealed partial class BoardView : UserControl
 
     private void OnToggleColumnCollapse(object? sender, RoutedEventArgs e) => Column(sender)?.ToggleCollapsed();
 
-    private void OnBeginAddCard(object? sender, RoutedEventArgs e)
-    {
-        Column(sender)?.BeginAddCard();
-        // why: the button hides with the focus on it, and letters typed on the page are the app's shortcuts
-        var box = (sender as Visual)?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static t => string.Equals(t.Name, "BoardAddCardBox", StringComparison.Ordinal));
-        _ = box?.Focus();
-    }
-
     private void OnPeekCard(object? sender, RoutedEventArgs e) => Card(sender)?.Peek();
 
     private void OnClosePeek(object? sender, RoutedEventArgs e) => Hub?.ClosePeek();
@@ -240,14 +232,6 @@ internal sealed partial class BoardView : UserControl
         {
             e.Handled = true;
             hub.CancelAddBoard();
-        }
-    }
-
-    private async void OnAddAndStart(object? sender, RoutedEventArgs e)
-    {
-        if (Column(sender) is { } col && Hub is { } hub)
-        {
-            await hub.AddAndStartCard(col, CancellationToken.None).ConfigureAwait(true);
         }
     }
 

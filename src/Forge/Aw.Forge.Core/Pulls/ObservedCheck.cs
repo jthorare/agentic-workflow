@@ -8,4 +8,8 @@ namespace Aw.Forge.Core.Pulls;
 /// <param name="Conclusion">success, failure, neutral, skipped, cancelled, timed_out, action_required, or pending while it has none.</param>
 /// <param name="Sha">The commit it ran on.</param>
 /// <param name="CompletedAt">When it finished, or null.</param>
-public sealed record ObservedCheck(string Name, bool IsStatus, long? AppId, string? AppSlug, string Conclusion, string Sha, DateTimeOffset? CompletedAt);
+public sealed record ObservedCheck(string Name, bool IsStatus, long? AppId, string? AppSlug, string Conclusion, string Sha, DateTimeOffset? CompletedAt)
+{
+    /// <summary>Whether a newer run of the same workflow replaced it, so a pull request's page no longer counts it.</summary>
+    public bool Replaced { get; init; }
+}

@@ -9,7 +9,7 @@
   <!-- The Workshop (issue 7046): an address, the page of a local app under it, and one line that says what loads or what was refused.
        The page fills the window and scrolls by itself. -->
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{StaticResource Space.SM}">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
       <TextBlock Classes="page-title" Text="{x:Static vm:Labels.WorkshopPage}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopPage}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="WorkshopBack" Classes="icon" Click="OnBack" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="{x:Static vm:Labels.WorkshopBack}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopBack}">
@@ -29,6 +29,8 @@
                IsEnabled="{Binding CanOpen}" VerticalAlignment="Center" KeyDown="OnAddressKey" AutomationProperties.Name="{x:Static vm:Labels.WorkshopAddress}" />
       <Button x:Name="WorkshopOpen" Grid.Column="3" Classes.main="{Binding IsOpenMain}" Classes.plain="{Binding !IsOpenMain}" Margin="0" Content="{x:Static vm:Labels.WorkshopOpen}" Click="OnOpen"
               IsEnabled="{Binding CanOpen}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopOpen}" />
+      <Button x:Name="WorkshopMark" Grid.Column="4" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultMark}" Click="OnMark" IsVisible="{Binding IsPageShown}" IsEnabled="{Binding CanMark}"
+              VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.FaultMark}" />
     </Grid>
 
     <!-- The one line. Its row keeps its height, so the page below never jumps. -->
@@ -38,9 +40,11 @@
                  AutomationProperties.Name="{Binding Line}" AutomationProperties.LiveSetting="Polite" />
     </Panel>
 
-    <Border Grid.Row="2" Classes="card" Padding="0" ClipToBounds="True">
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <Panel>
         <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
+        <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
 
         <StackPanel x:Name="WorkshopEmpty" IsVisible="{Binding IsEmpty}" Spacing="{StaticResource Space.XS}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopEmptyTitle}" TextWrapping="Wrap" TextAlignment="Center" />
@@ -59,5 +63,11 @@
         </StackPanel>
       </Panel>
     </Border>
+
+    <!-- Beside the page, never over it: what lies under a form can't be marked. -->
+    <ScrollViewer Grid.Column="1" x:Name="WorkshopFault" Width="320" Margin="12,0,0,0" IsVisible="{Binding Marking.IsOpen, FallbackValue=False}" HorizontalScrollBarVisibility="Disabled">
+      <wsv:FaultForm DataContext="{Binding Marking}" />
+    </ScrollViewer>
+    </Grid>
   </Grid>
 </UserControl>

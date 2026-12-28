@@ -4098,7 +4098,7 @@
             {
               "name": "headSha",
               "type": "text",
-              "required": true,
+              "required": false,
               "caption": "Head commit",
               "advanced": false
             },
@@ -4107,6 +4107,27 @@
               "type": "text",
               "required": false,
               "caption": "Event",
+              "advanced": false
+            },
+            {
+              "name": "eventKey",
+              "type": "text",
+              "required": false,
+              "caption": "Comment key",
+              "advanced": false
+            },
+            {
+              "name": "agentReply",
+              "type": "text",
+              "required": false,
+              "caption": "Written by an agent",
+              "advanced": false
+            },
+            {
+              "name": "commenter",
+              "type": "text",
+              "required": false,
+              "caption": "Commenter",
               "advanced": false
             }
           ],

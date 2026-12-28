@@ -35,7 +35,7 @@ Aw.Sindri.Features.Boards.GetBoardNumbersRequest.GetBoardNumbersRequest(string! 
 Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Since.get -> string!
 Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.get -> bool
 Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.init -> void
-Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.At.get -> System.DateTimeOffset
 Aw.Sindri.Features.Boards.MergeAllowedBy.Actor.get -> string!
@@ -49,7 +49,7 @@ override Aw.Sindri.Features.Boards.MergeAllowedBy.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.MergeAllowedBy.Equals(object? obj) -> bool
 Aw.Sindri.Features.Boards.MergeAllowedBy.Equals(Aw.Sindri.Features.Boards.MergeAllowedBy? other) -> bool
 Aw.Sindri.Features.Boards.MergeAllowedBy.<Clone>$() -> Aw.Sindri.Features.Boards.MergeAllowedBy!
-Aw.Sindri.Features.Boards.MergeAllowedBy.Deconstruct(out Aw.Sindri.Core.Boards.MergeAllowance How, out string! Actor, out System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.MergeAllowedBy.Deconstruct(out Aw.Sindri.Core.Events.MergeAllowance How, out string! Actor, out System.DateTimeOffset At) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.Head.get -> string!
 Aw.Sindri.Features.Boards.MergeCardRequest.Head.init -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.Card.get -> string?
@@ -139,7 +139,7 @@ Aw.Sindri.Features.Boards.SetCardMergePermissionRequest.SetCardMergePermissionRe
 Aw.Sindri.Features.Boards.SetBoardMergePermissionResponse.SetBoardMergePermissionResponse(string! Board, Aw.Sindri.Core.Boards.BoardMergeRule Permission) -> void
 Aw.Sindri.Features.Boards.SetBoardMergePermissionRequest.SetBoardMergePermissionRequest(string! Board, Aw.Sindri.Core.Boards.BoardMergeRule Permission) -> void
 Aw.Sindri.Features.Boards.MergeCardResponse.MergeCardResponse(string! Pull, string! Head, Aw.Sindri.Features.Boards.MergeAllowedBy! AllowedBy, string? Card = null) -> void
-Aw.Sindri.Features.Boards.MergeAllowedBy.MergeAllowedBy(Aw.Sindri.Core.Boards.MergeAllowance How, string! Actor, System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.MergeAllowedBy.MergeAllowedBy(Aw.Sindri.Core.Events.MergeAllowance How, string! Actor, System.DateTimeOffset At) -> void
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Merge.get -> Aw.Sindri.Core.Boards.CardMergeRule?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Merge.init -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.RequestId.get -> Aw.Sindri.Core.Ids.MergeRequestId
@@ -272,6 +272,50 @@ Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.ListBoardDefinitionsRespo
 Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.ListBoardDefinitionsRequest() -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ApplyBoardDefinitionResponse(string! Board, Aw.Sindri.Core.Boards.BoardSetup! Setup, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>! Workflows, bool DryRun) -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ApplyBoardDefinitionRequest(string! Board, string! Definition, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, bool DryRun = false, bool Adopt = false) -> void
+Aw.Sindri.Features.Boards.GetCardMergeRequest
+Aw.Sindri.Features.Boards.GetCardMergeRequest.GetCardMergeRequest(string! Card) -> void
+Aw.Sindri.Features.Boards.GetCardMergeRequest.Deconstruct(out string! Card) -> void
+Aw.Sindri.Features.Boards.GetCardMergeRequest.Equals(Aw.Sindri.Features.Boards.GetCardMergeRequest? other) -> bool
+Aw.Sindri.Features.Boards.GetCardMergeRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetCardMergeRequest!
+override Aw.Sindri.Features.Boards.GetCardMergeRequest.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetCardMergeRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetCardMergeRequest.Equals(object? obj) -> bool
+static Aw.Sindri.Features.Boards.GetCardMergeRequest.operator ==(Aw.Sindri.Features.Boards.GetCardMergeRequest? left, Aw.Sindri.Features.Boards.GetCardMergeRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetCardMergeRequest.operator !=(Aw.Sindri.Features.Boards.GetCardMergeRequest? left, Aw.Sindri.Features.Boards.GetCardMergeRequest? right) -> bool
+Aw.Sindri.Features.Boards.GetCardMergeRequest.Card.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeRequest.Card.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse
+Aw.Sindri.Features.Boards.GetCardMergeResponse.GetCardMergeResponse(string! Pull, string! Head, string? Review, string? Blocker, string! Checks) -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Deconstruct(out string! Pull, out string! Head, out string? Review, out string? Blocker, out string! Checks) -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Equals(Aw.Sindri.Features.Boards.GetCardMergeResponse? other) -> bool
+Aw.Sindri.Features.Boards.GetCardMergeResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetCardMergeResponse!
+override Aw.Sindri.Features.Boards.GetCardMergeResponse.ToString() -> string!
+override Aw.Sindri.Features.Boards.GetCardMergeResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetCardMergeResponse.Equals(object? obj) -> bool
+static Aw.Sindri.Features.Boards.GetCardMergeResponse.operator ==(Aw.Sindri.Features.Boards.GetCardMergeResponse? left, Aw.Sindri.Features.Boards.GetCardMergeResponse? right) -> bool
+static Aw.Sindri.Features.Boards.GetCardMergeResponse.operator !=(Aw.Sindri.Features.Boards.GetCardMergeResponse? left, Aw.Sindri.Features.Boards.GetCardMergeResponse? right) -> bool
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Pull.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Pull.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Head.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Head.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Review.get -> string?
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Review.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.get -> string?
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Blocker.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Checks.init -> void
+Aw.Sindri.Features.Boards.MergeCardRequest.Base.get -> string?
+Aw.Sindri.Features.Boards.MergeCardRequest.Base.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.get -> string?
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Method.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Method.init -> void
+Aw.Sindri.Features.Boards.MergeCardRequest.Unreviewed.get -> bool
+Aw.Sindri.Features.Boards.MergeCardRequest.Unreviewed.init -> void
+Aw.Sindri.Features.Boards.MergeCardResponse.AlreadyMerged.get -> bool
+Aw.Sindri.Features.Boards.MergeCardResponse.AlreadyMerged.init -> void
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FinishColumnSkillRequest!
 Aw.Sindri.Features.Boards.FinishColumnSkillRequest.Deconstruct(out string! Skill, out Aw.Sindri.Core.Events.ColumnReport Outcome, out string? Note) -> void

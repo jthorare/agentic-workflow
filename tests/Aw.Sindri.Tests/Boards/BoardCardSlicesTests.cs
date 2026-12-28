@@ -212,6 +212,7 @@ public sealed class BoardCardSlicesTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("#5230 some title", "GH-5230")]
     [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("https://github.com/acme/api/issues/41#issuecomment-345 login times out", "GH-41")]
     [InlineData("Fix the #2 crash", null)]
     public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
     {
@@ -241,10 +242,18 @@ public sealed class BoardCardSlicesTests
     [Fact, Trait("Lane", "unit")]
     public void The_card_writes_are_desk_rows_a_session_may_run()
     {
-        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal)).ToList();
+        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal) && !r.OwnerOnly).ToList();
 
         Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Merging_a_card_is_the_owners_alone()
+    {
+        var merge = BoardRows.All.Single(static r => string.Equals(r.Action.Value, "MergeCard", StringComparison.Ordinal));
+
+        Assert.Equal((true, false, true), (merge.OwnerOnly, merge.SessionOk, merge.Destructive));
     }
 
     /// <summary>The seat of an ended agent with one waiting message, and what holds it.</summary>
