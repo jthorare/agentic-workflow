@@ -18,20 +18,20 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="Border.frame">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Border.frame.accent">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
     <!-- A host that moves the keys itself (the card's side rail): the accent says "typing goes here", so only while the keys are here. -->
     <Style Selector=":is(UserControl).focus-bound:not(:focus-within) Border.frame.accent">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     </Style>
     <!-- Nothing typed reaches the agent before the screen is connected, so no accent either. -->
     <Style Selector=":is(UserControl).focus-bound.unconnected Border.frame.accent">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     </Style>
     <!-- DG2 buttons: 24 high, 12 px medium, Surface2 face, HairlineStrong border (the terminal view's header buttons have the same style). -->
     <Style Selector="Button">
@@ -41,13 +41,13 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="FontSize" Value="{StaticResource Type.Caption.Size}" />
       <Setter Property="FontWeight" Value="{StaticResource Type.Button.Weight}" />
-      <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     </Style>
     <Style Selector="Button.card-button">
-      <Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
     </Style>
     <!-- The card's focus ring: 2 px PrimaryHover outside the button, so focus moves no layout. -->
     <Style Selector="Border.button-ring">
@@ -56,7 +56,7 @@
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Border.button-ring.focused">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
     <Style Selector="Border.terminal-card">
       <Setter Property="MaxWidth" Value="420" />
@@ -77,16 +77,16 @@
     <Grid RowDefinitions="Auto,Auto,*">
       <!-- A Rex block Sindri may not type into (not a live agent block): sits in its own row above the screen so it never covers row 0 (#5452). -->
       <Border x:Name="ReadOnlyStrip" Grid.Row="0" IsVisible="{Binding IsReadOnly}" Padding="12,6"
-              Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
+              Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock x:Name="ReadOnlyText" Classes="caption" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding ReadOnlyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="ReadOnlyText" Classes="caption" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding ReadOnlyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           <Button Grid.Column="1" x:Name="OpenInRexButton" IsVisible="{Binding CanOpenInRex}" Click="OnOpenInRex" Margin="12,0,0,0"
                   AutomationProperties.AutomationId="TerminalOpenInRex" />
         </Grid>
       </Border>
       <!-- A file Sindri did not type (issue 6083): in its own row, so the question the agent asks stays in sight (issue 6817). -->
-      <Border x:Name="HeldStrip" Grid.Row="1" IsVisible="{Binding HasHeldLine}" Padding="12,6" Background="{StaticResource Brush.Surface3}"
-              BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
+      <Border x:Name="HeldStrip" Grid.Row="1" IsVisible="{Binding HasHeldLine}" Padding="12,6" Background="{DynamicResource Brush.Surface3}"
+              BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
         <DockPanel>
           <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Content="Done" Click="OnForgetHeld" />
           <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Content="Copy" Click="OnCopyHeld" />
@@ -96,16 +96,16 @@
       <Grid Grid.Row="2">
         <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
         <!-- A file a person gave the agent (issue 6083): that it is going out, or why it didn't. Over the screen, so the pane keeps its size. -->
-        <Border x:Name="AttachStrip" VerticalAlignment="Top" IsVisible="{Binding HasAttachLine}" Padding="12,6" Background="{StaticResource Brush.Surface3}"
-                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
+        <Border x:Name="AttachStrip" VerticalAlignment="Top" IsVisible="{Binding HasAttachLine}" Padding="12,6" Background="{DynamicResource Brush.Surface3}"
+                BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,0,0,1">
           <SelectableTextBlock x:Name="AttachText" Classes="caption" Text="{Binding AttachLine}" TextWrapping="Wrap" AutomationProperties.AutomationId="TerminalAttachLine" />
         </Border>
         <Border x:Name="Card" Classes="terminal-card" IsVisible="{Binding HasCard}" Padding="16"
-                Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
+                Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
           <StackPanel Spacing="4">
             <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
-            <TextBlock x:Name="CardBody" Classes="body" Foreground="{StaticResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
-            <Border IsVisible="{Binding HasCardTail}" Background="{StaticResource Brush.Canvas}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
+            <TextBlock x:Name="CardBody" Classes="body" Foreground="{DynamicResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
+            <Border IsVisible="{Binding HasCardTail}" Background="{DynamicResource Brush.Canvas}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1"
                     CornerRadius="6" Padding="12,8" Margin="0,4,0,8">
               <TextBlock x:Name="CardTail" Classes="caption mono" TextWrapping="Wrap" Text="{Binding CardTail}" />
             </Border>
@@ -118,9 +118,9 @@
         <!-- a host that says the end in its own line hides this block (class one-line-end) -->
         <Panel x:Name="BannerHost" VerticalAlignment="Bottom">
           <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
-                  Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
+                  Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
             <StackPanel Spacing="8">
-              <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
+              <TextBlock x:Name="BannerText" Classes="body" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding EndedText}" />
               <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>

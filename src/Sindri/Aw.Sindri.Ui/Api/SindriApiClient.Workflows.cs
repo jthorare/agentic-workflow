@@ -40,6 +40,10 @@ internal sealed partial class SindriApiClient
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken) =>
+        Get<WorkflowRunList>(api, WorkflowRoutes.RunsGoing(slug), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken) =>
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, before), cancellationToken);
 

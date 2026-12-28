@@ -8,6 +8,19 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>The review's findings on the diff (issue 6742).</summary>
     public ReviewFindingsViewModel Findings { get; }
 
+    /// <summary>The page is on screen again: a page read that leaving cut short runs again, else the review is asked for.</summary>
+    internal void Return()
+    {
+        if (State == ReviewPageState.Loading)
+        {
+            _ = Read(cached: true, CancellationToken.None);
+        }
+        else
+        {
+            Findings.Resume();
+        }
+    }
+
     private void BindSide(ReviewPrView pr)
     {
         if (_url is not { } api)
