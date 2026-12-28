@@ -1,6 +1,4 @@
 using System.Globalization;
-using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Mate;
 
@@ -19,13 +17,6 @@ public static class ChatText
     }
 
     // why: only as the first key in an empty box, so a space before it makes it text
-    /// <summary>Whether the text would open Claude Code's help.</summary>
-    public static bool OpensHelp(AgentId provider, string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.StartsWith('?') && string.Equals(provider.Value, "claude-code", StringComparison.Ordinal);
-    }
-
     /// <summary>Whether the text is one line a chat may send.</summary>
     public static bool IsOneLine(string? text) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= Max && !text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029');

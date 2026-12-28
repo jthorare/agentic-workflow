@@ -28,6 +28,15 @@ public static class ChatAgents
         _ => "unknown",
     };
 
+    /// <summary>Whether the text would open Claude Code's help.</summary>
+    // why: only as the first key in an empty box, so a space before it makes it text
+    public static bool OpensHelp(SessionRef session, string text)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(text);
+        return text.StartsWith('?') && string.Equals(session.Provider.Value, "claude-code", StringComparison.Ordinal);
+    }
+
     private static bool IsSpoken(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
 
     // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript

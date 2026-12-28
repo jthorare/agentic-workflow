@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Mate;
 
@@ -78,7 +79,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.MateConversationChanged.With("this message was written for the conversation before; nothing was typed");
         }
 
-        return ChatText.OpensHelp(seat.Session.Ref.Provider, request.Text)
+        return ChatAgents.OpensHelp(seat.Session.Ref, request.Text)
             ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
             : await Type(seat, request.Text, known).ConfigureAwait(false);
     }

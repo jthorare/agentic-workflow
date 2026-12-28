@@ -91,7 +91,7 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             return SindriErrors.SessionConversationChanged.With("this message was written for the conversation before; nothing was typed");
         }
 
-        return ChatText.OpensHelp(request.Ref.Provider, request.Text)
+        return ChatAgents.OpensHelp(request.Ref, request.Text)
             ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
             : await Type(seat.Session, request.Text, known).ConfigureAwait(false);
     }
