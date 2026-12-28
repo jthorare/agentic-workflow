@@ -148,6 +148,8 @@ static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator !=(Aw.Sindri.Ui.Phone.Pl
 static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator ==(Aw.Sindri.Ui.Phone.Platform.PushAddress? left, Aw.Sindri.Ui.Phone.Platform.PushAddress? right) -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.LacksAppleKey.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.LacksAppleKey.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.get -> bool

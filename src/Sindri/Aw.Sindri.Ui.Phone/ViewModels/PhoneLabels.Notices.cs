@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The words about notifications.</summary>
 internal static partial class PhoneLabels
 {
-    /// <summary>Where one computer stands. It reads On only when the computer said that it has the address.</summary>
+    /// <summary>Where one computer stands. It reads On only when the computer said that it has the address, and didn't say that it has no Apple key.</summary>
     internal static string NoticeLine(SavedComputer saved, NoticeFault? fault) => fault switch
     {
         NoticeFault.NoAddress => "Apple gave this phone no address for notifications.",
@@ -14,6 +14,7 @@ internal static partial class PhoneLabels
         NoticeFault.Failed => saved.WantsNotices ? "It didn't get the address. Tried again at the next connect." : "It didn't answer. Turned off at the next connect.",
         _ => saved switch
         {
+            { WantsNotices: true, AddressConfirmed: true, LacksAppleKey: true } => "Has no Apple key yet. See its Sindri settings.",
             { WantsNotices: true, AddressConfirmed: true } => "Tells this phone when a question waits",
             { WantsNotices: true } => "Turned on at the next connect",
             { MayHoldAddress: true } => "Turned off at the next connect",

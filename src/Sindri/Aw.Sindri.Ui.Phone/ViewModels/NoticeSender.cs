@@ -229,17 +229,18 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
 
     private void Note(ComputerId id, PushAnswer answer, bool given)
     {
-        if (answer == PushAnswer.NoRoute || (answer == PushAnswer.Done && !given))
+        var done = answer is PushAnswer.Done or PushAnswer.NoKey;
+        if (answer == PushAnswer.NoRoute || (done && !given))
         {
             book.NoteAddressGone(id);
         }
         else
         {
-            book.NoteAddressConfirmed(id, answer == PushAnswer.Done);
+            book.NoteAddressConfirmed(id, done, lacksKey: answer == PushAnswer.NoKey);
         }
 
         // A Sindri without the route holds nothing, so there is nothing to take back from it.
-        if (answer == PushAnswer.Done || (answer == PushAnswer.NoRoute && !given))
+        if (done || (answer == PushAnswer.NoRoute && !given))
         {
             _ = _faults.Remove(id);
         }

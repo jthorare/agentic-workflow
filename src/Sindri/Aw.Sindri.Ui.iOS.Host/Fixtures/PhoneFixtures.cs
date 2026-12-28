@@ -119,6 +119,7 @@ internal static class PhoneFixtures
         [
             new(ComputerId.Create("studio-mac").Value, "studio-mac", "Tells this phone when a question waits", isOn: true, Nothing()),
             new(ComputerId.Create("work-laptop").Value, "work laptop", "Turned on at the next connect", isOn: true, Nothing()),
+            new(ComputerId.Create("devbox").Value, "devbox", "Has no Apple key yet. See its Sindri settings.", isOn: true, Nothing()),
             new(ComputerId.Create("build-box").Value, "build-box", "Its Sindri is too old for notifications. Update Sindri on it.", isOn: false, Nothing()),
         ];
         page.Show(refused, rows, canTryAgain: true);

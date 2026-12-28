@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.PhonePush;
@@ -10,7 +11,8 @@ namespace Aw.Sindri.Features.PhonePush;
 /// <param name="store">The paired devices.</param>
 /// <param name="callers">Names the calling device.</param>
 /// <param name="sends">Drops what is kept about the address that is no longer the device's.</param>
-internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers, PhoneSends sends) : IService<SetPushAddressRequest, PushAddressResponse>
+/// <param name="push">Says whether this computer can send.</param>
+internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers, PhoneSends sends, IPhonePush push) : IService<SetPushAddressRequest, PushAddressResponse>
 {
     // why a range: Apple says a device token's length may change
     private const int Shortest = 32;
@@ -38,6 +40,7 @@ internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerCon
 
         var written = await store.SetPushAddress(device.Value, token, environment, cancellationToken).ConfigureAwait(false);
         await sends.Refresh(CancellationToken.None).ConfigureAwait(false);
-        return PushCaller.Stored(written, notifications: true);
+        var stored = PushCaller.Stored(written, notifications: true);
+        return stored.IsError ? stored : stored.Value with { CanSend = push.CanSend() };
     }
 }

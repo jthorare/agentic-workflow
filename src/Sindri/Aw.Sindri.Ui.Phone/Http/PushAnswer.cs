@@ -6,6 +6,9 @@ internal enum PushAnswer
     /// <summary>The computer did it.</summary>
     Done,
 
+    /// <summary>The computer stored the address, and says that it can't send to it.</summary>
+    NoKey,
+
     /// <summary>Its Sindri has no route for this.</summary>
     NoRoute,
 

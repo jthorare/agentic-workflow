@@ -14,6 +14,10 @@ public interface IPhonePush
     /// <returns>What came of it; no expected failure throws.</returns>
     public ValueTask<PushOutcome> Send(PushAddress address, PushNote note, CancellationToken cancellationToken);
 
+    /// <summary>Says whether a send could work now: this computer has what it takes. Nothing is asked of the service.</summary>
+    /// <returns>False when something is missing on this computer.</returns>
+    public bool CanSend();
+
     /// <summary>Drops what is kept about every address but these: a phone that was revoked or gave a new address leaves nothing behind.</summary>
     /// <param name="addresses">The addresses that are still in use.</param>
     public void Keep(IReadOnlyCollection<PushAddress> addresses);

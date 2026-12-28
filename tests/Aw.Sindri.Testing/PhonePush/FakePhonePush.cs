@@ -28,6 +28,9 @@ public sealed class FakePhonePush : IPhonePush
     public IReadOnlyCollection<PushAddress>? Kept { get; private set; }
 
     /// <inheritdoc/>
+    public bool CanSend() => true;
+
+    /// <inheritdoc/>
     public void Keep(IReadOnlyCollection<PushAddress> addresses) => Kept = [.. addresses];
 
     /// <summary>Says that Apple no longer knows this address.</summary>

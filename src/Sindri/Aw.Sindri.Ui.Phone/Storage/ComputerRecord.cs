@@ -17,4 +17,5 @@ internal sealed record ComputerRecord(
     string? PinnedHost = null,
     bool WantsNotices = false,
     bool MayHoldAddress = false,
-    bool AddressConfirmed = false);
+    bool AddressConfirmed = false,
+    bool LacksAppleKey = false);
