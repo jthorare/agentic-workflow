@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
@@ -169,5 +170,7 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
         }
     }
 
-    private static string? Group(EndedAgentsView view) => view.At?.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+    // why: with the number that did not come back, so a line that was hidden shows again when one more agent does not
+    private static string? Group(EndedAgentsView view) => view.At is not { } at ? null
+        : at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + (view.Failed is { Count: > 0 } failed ? string.Create(CultureInfo.InvariantCulture, $" {failed.Count}") : string.Empty);
 }

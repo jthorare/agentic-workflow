@@ -48,11 +48,11 @@ public sealed class AgentsEndedTogetherTests
     public void Agents_that_were_done_or_stopped_are_no_group(SessionEndReason reason) => Assert.Empty(Of(Row(reason, 0), Row(reason, 1), Row(reason, 2)));
 
     [Fact]
-    public void The_newest_group_comes_first_and_one_older_than_a_day_is_left_out()
+    public void The_newest_group_comes_first_and_one_older_than_a_week_is_left_out()
     {
         LaunchRow[] rows = [Row(SessionEndReason.Lost, 0), Row(SessionEndReason.Lost, 1), Row(SessionEndReason.Lost, 600), Row(SessionEndReason.Lost, 601)];
 
         Assert.Equal([_at.AddSeconds(600), _at], AgentsEndedTogether.Of(rows, _at.AddHours(1)).Select(static g => g.At));
-        Assert.Empty(AgentsEndedTogether.Of(rows, _at.AddHours(25)));
+        Assert.Empty(AgentsEndedTogether.Of(rows, _at.AddDays(8)));
     }
 }

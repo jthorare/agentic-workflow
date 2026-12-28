@@ -25,7 +25,7 @@ internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, 
             return launches.Error;
         }
 
-        var groups = AgentsEndedTogether.Of(launches.Value, clock.GetUtcNow());
+        var groups = AgentsEndedTogether.Of(launches.Value, clock.GetUtcNow());   // why: a week, so an agent that did not come back is still named after a weekend
         if (groups.Count == 0)
         {
             return Array.Empty<EndedAgentGroup>();
@@ -50,53 +50,75 @@ internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, 
                     return state.Error;
                 }
 
-                agents.Add(new EndedAgent(launch, card, state.Value));
+                agents.Add(new EndedAgent(launch, card, state.Value.State, state.Value.Why));
             }
 
             found.Add(new EndedAgentGroup(group, agents));
         }
 
-        return found.Where(static g => g.IsShown).OrderByDescending(static g => g.IsOpen).ToList();   // why: the sort is stable, so the newest stays first
+        return found.Where(g => g.IsShown(clock.GetUtcNow())).OrderByDescending(static g => g.IsOpen).ToList();   // why: the sort is stable, so the newest stays first
     }
 
     /// <summary>The id of the one message that asks this launch's agent back, so a second press sends nothing.</summary>
     internal static string Request(LaunchId launch) => new Guid(SHA256.HashData(Encoding.UTF8.GetBytes("together:" + launch.Value)).AsSpan(0, 16)).ToString("D");
 
-    private async ValueTask<Result<EndedAgentState>> State(LaunchRow launch, BoardCardRow? card, Facts known, CancellationToken cancellationToken)
+    private async ValueTask<Result<(EndedAgentState State, string? Why)>> State(LaunchRow launch, BoardCardRow? card, Facts known, CancellationToken cancellationToken)
     {
         var asked = await wakes.Find(Request(launch.Id), cancellationToken).ConfigureAwait(false);
-        if (asked.IsError || asked.Value is not null)
+        if (asked.IsError)
         {
-            return asked.IsError ? asked.Error : After(asked.Value!, known.Launched.Launches);   // why: not null is checked above
+            return asked.Error;
+        }
+
+        if (asked.Value is { } message)
+        {
+            // why: a person who brought it back on its card has seen it
+            return message.Dropped is not null && card is not null && known.Stays(launch, card, ended) == EndedAgentState.Works ? (EndedAgentState.Works, null) : After(message, known.Launched.Launches);
         }
 
         if (card is null)
         {
-            return EndedAgentState.NoCard;
+            return (EndedAgentState.NoCard, null);
         }
 
         if (known.Stays(launch, card, ended) is { } stays)
         {
-            return stays;
+            return (stays, null);
         }
 
         // why: a card with a message that waits already gets its agent back for that one
         var waiting = await wakes.Open(card.Id, cancellationToken).ConfigureAwait(false);
         return waiting.IsError ? waiting.Error
-            : waiting.Value.Any(static w => w is { State: CardWakeState.Waiting, Payload.Length: > 0 }) ? EndedAgentState.Message
-            : EndedAgentState.Can;
+            : (waiting.Value.Any(static w => w is { State: CardWakeState.Waiting, Payload.Length: > 0 }) ? EndedAgentState.Message : EndedAgentState.Can, null);
     }
 
-    // where an agent stands that was asked back
-    private static EndedAgentState After(CardWake asked, IReadOnlyList<LaunchRow> launches) => asked.State switch
+    // where an agent stands that was asked back, and why it did not come
+    private static (EndedAgentState State, string? Why) After(CardWake asked, IReadOnlyList<LaunchRow> launches)
     {
-        CardWakeState.Delivered => EndedAgentState.Back,
-        CardWakeState.Cancelled or CardWakeState.Released => EndedAgentState.TakenBack,
-        CardWakeState.Uncertain => EndedAgentState.Failed,
-        CardWakeState.Waiting or CardWakeState.Dispatched when asked.Failed || launches.Any(l => l.State == LaunchState.Failed && string.Equals(l.Id.Value, asked.Launch, StringComparison.Ordinal)) => EndedAgentState.Failed,
-        CardWakeState.Waiting or CardWakeState.Dispatched => EndedAgentState.Coming,
-        _ => EndedAgentState.Coming,
-    };
+        var why = asked.Dropped ?? Stuck(asked, launches);
+        var state = why is not null ? EndedAgentState.Failed
+            : asked.State == CardWakeState.Delivered ? EndedAgentState.Back
+            : Moves(asked) ? EndedAgentState.Coming
+            : EndedAgentState.TakenBack;
+        return (state, why);
+    }
+
+    private static string? Stuck(CardWake asked, IReadOnlyList<LaunchRow> launches)
+    {
+        if (asked.State == CardWakeState.Uncertain)
+        {
+            return "Nobody knows if its message arrived, so look at its terminal.";
+        }
+
+        if (asked.Failed)
+        {
+            return "Its terminal did not take the message.";
+        }
+
+        return Moves(asked) && launches.Any(l => l.State == LaunchState.Failed && string.Equals(l.Id.Value, asked.Launch, StringComparison.Ordinal)) ? "Its start failed. Its card says why." : null;
+    }
+
+    private static bool Moves(CardWake asked) => asked.State is CardWakeState.Waiting or CardWakeState.Dispatched;
 
     private async ValueTask<Result<Facts>> Known(IReadOnlyList<AgentsEndedTogether> groups, CancellationToken cancellationToken)
     {

@@ -7,4 +7,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Launch">The launch that ended.</param>
 /// <param name="Card">Its card, or null.</param>
 /// <param name="State">Where it stands.</param>
-internal sealed record EndedAgent(LaunchRow Launch, BoardCardRow? Card, EndedAgentState State);
+/// <param name="Why">Why it did not come back, as sentences; null unless it was asked and did not.</param>
+internal sealed record EndedAgent(LaunchRow Launch, BoardCardRow? Card, EndedAgentState State, string? Why = null);

@@ -1,5 +1,4 @@
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
@@ -27,7 +26,7 @@ internal sealed class TogetherPace(IMemoryRoom room, TimeProvider clock)
     private readonly List<DateTimeOffset> _started = [];
 
     /// <summary>Whether the message is one of those the button sent.</summary>
-    internal static bool Holds(NewCardWake message) => string.Equals(message.Source, Source, StringComparison.Ordinal);
+    internal static bool Holds(string source) => string.Equals(source, Source, StringComparison.Ordinal);
 
     /// <summary>Takes a place for one start; else why it waits.</summary>
     internal async ValueTask<CardResumeHold?> Take(CancellationToken cancellationToken)

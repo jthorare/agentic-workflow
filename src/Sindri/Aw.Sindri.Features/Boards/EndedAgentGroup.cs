@@ -29,8 +29,9 @@ internal sealed record EndedAgentGroup(AgentsEndedTogether Ended, IReadOnlyList<
     /// <summary>The cards of the agents the button brings back.</summary>
     internal IReadOnlyList<BoardCardId> Cards => [.. Can.Select(static a => a.Card).OfType<BoardCardRow>().Select(static c => c.Id)];
 
-    /// <summary>The titles of the cards whose agents were asked and did not come back.</summary>
-    internal IReadOnlyList<string> Failed => [.. Agents.Where(static a => a.State == EndedAgentState.Failed).Select(static a => a.Card?.Title ?? "An agent without a card")];
+    /// <summary>What to say of each agent that was asked and did not come back: its card, and why.</summary>
+    internal IReadOnlyList<string> Failed =>
+        [.. Agents.Where(static a => a.State == EndedAgentState.Failed).Select(static a => (a.Card is { } card ? $"\u201c{card.Title}\u201d" : "An agent without a card") + " did not come back. " + a.Why)];
 
     /// <summary>Why the others are not brought back, each with its number, such as "1 was on a finished card".</summary>
     internal IReadOnlyList<string> Staying =>
@@ -39,8 +40,12 @@ internal sealed record EndedAgentGroup(AgentsEndedTogether Ended, IReadOnlyList<
     /// <summary>True while the button can do something, or what it did is not over.</summary>
     internal bool IsOpen => Has(EndedAgentState.Can) || Has(EndedAgentState.Coming) || Has(EndedAgentState.Failed);
 
-    /// <summary>True while the person has something to read: also an agent that only a person can bring back.</summary>
-    internal bool IsShown => IsOpen || Has(EndedAgentState.OwnButton) || Has(EndedAgentState.Held);
+    /// <summary>
+    /// True while the person has something to read: also an agent that only a person can bring back. After a day only an agent that was asked and did not
+    /// come back is left to say.
+    /// </summary>
+    internal bool IsShown(DateTimeOffset now) =>
+        Has(EndedAgentState.Failed) || (now - Ended.At < AgentsEndedTogether.Day && (IsOpen || Has(EndedAgentState.OwnButton) || Has(EndedAgentState.Held)));
 
     /// <summary>How many of them stand there.</summary>
     internal int Count(EndedAgentState state) => Agents.Count(a => a.State == state);

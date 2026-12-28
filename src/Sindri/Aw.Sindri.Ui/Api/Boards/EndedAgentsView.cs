@@ -13,7 +13,7 @@ internal sealed record EndedAgentsView(int Ended = 0, DateTimeOffset? At = null,
     /// <summary>How many were asked and are back.</summary>
     public int Back { get; init; }
 
-    /// <summary>The titles of the cards whose agents were asked and did not come back.</summary>
+    /// <summary>What to say of each agent that was asked and did not come back, in Sindri's words.</summary>
     public IReadOnlyList<string>? Failed { get; init; }
 
     /// <summary>Why the others are not brought back, each with its number, in Sindri's words.</summary>

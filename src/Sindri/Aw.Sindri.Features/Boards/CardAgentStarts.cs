@@ -257,7 +257,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         }
 
         var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
-        return hold.IsError || hold.Value is not null || pace is null || !TogetherPace.Holds(message) ? hold : Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
+        return hold.IsError || hold.Value is not null || pace is null || !TogetherPace.Holds(message.Source) ? hold : Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

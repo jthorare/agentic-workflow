@@ -45,14 +45,11 @@ internal static partial class Labels
         return string.Create(CultureInfo.InvariantCulture, $"{view.Back} of {asked} are back.{follow}");
     }
 
-    private static string EndedTogetherFailed(IReadOnlyList<string> titles)
+    private static string EndedTogetherFailed(IReadOnlyList<string> said) => said.Count switch
     {
-        if (titles.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        return titles.Count == 1 ? $"\u201c{titles[0]}\u201d did not come back. Its card says why."
-            : string.Create(CultureInfo.InvariantCulture, $"\u201c{titles[0]}\u201d and {titles.Count - 1} more did not come back. Their cards say why.");
-    }
+        0 => string.Empty,
+        1 => said[0],
+        2 => said[0] + " 1 more did not come back. Its card says why.",
+        _ => said[0] + string.Create(CultureInfo.InvariantCulture, $" {said.Count - 1} more did not come back. Their cards say why."),
+    };
 }

@@ -193,11 +193,11 @@ public sealed class CardWakeVerbsTests : IDisposable
     public async Task Together_says_how_far_an_earlier_press_is_and_asks_nobody()
     {
         var api = new RoutedApi().OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK,
-            """{"ended":6,"at":"2026-01-01T04:57:00.0000000Z","terminalsClosed":true,"cards":[],"coming":2,"back":3,"failed":["Pack the boxes"],"staying":[]}""");
+            """{"ended":6,"at":"2026-01-01T04:57:00.0000000Z","terminalsClosed":true,"cards":[],"coming":2,"back":3,"failed":["Card 1 did not come back. Its start failed."],"staying":[]}""");
 
         var code = await Run(api, "card", "wake", "--together");
 
-        Assert.Equal((0, "3 of 6 are back, 2 still to come, 1 did not come back\n", string.Empty), (code, Out, Err));
+        Assert.Equal((0, "3 of 6 are back, 2 still to come, 1 did not come back\nCard 1 did not come back. Its start failed.\n", string.Empty), (code, Out, Err));
         Assert.All(api.Calls, static c => Assert.Equal("GET", c.Method));
     }
 

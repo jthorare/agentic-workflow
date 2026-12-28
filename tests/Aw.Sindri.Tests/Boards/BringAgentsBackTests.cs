@@ -35,13 +35,18 @@ public sealed class BringAgentsBackTests
         await _h.Record(EventTypes.BoardCardAdded, new BoardCardAdded(card, BoardCardsHarness.Work, column, "Card " + number, IssueKey: null, pr), "added:" + number);
         await _h.Boards.CatchUp();
         _ = (await _h.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, agent + "/" + LaunchSessionName.For(launch)), Token)).Value;
-        await _h.Record(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(agent), "click"), "asked:" + number);
+        await Started(launch, item, agent);
+        return (card, launch);
+    }
+
+    private async Task Started(LaunchId launch, ItemId item, string agent = "claude-code")
+    {
+        await _h.Record(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(agent), "click"), "asked:" + launch.Value);
         await _h.Record(
             EventTypes.LaunchStarted,
-            new LaunchStarted(launch, item, LaunchMode.Open, AgentId.From(agent), SessionId.From("conversation-" + number), "tab",
+            new LaunchStarted(launch, item, LaunchMode.Open, AgentId.From(agent), SessionId.From("conversation-" + launch.Value), "tab",
                 new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:" + new string('a', 64)),
-            "started:" + number);
-        return (card, launch);
+            "started:" + launch.Value);
     }
 
     private async Task End(LaunchId launch, SessionEndReason reason = SessionEndReason.Exit, bool closed = true)
@@ -134,7 +139,7 @@ public sealed class BringAgentsBackTests
         var line = await Read();
 
         Assert.Equal((coming, back, failed, staying), (line.Coming, line.Back, line.Failed.Count, line.Staying.Count));
-        Assert.All(line.Failed, static title => Assert.StartsWith("Card ", title, StringComparison.Ordinal));
+        Assert.All(line.Failed, static said => Assert.StartsWith("\u201cCard ", said, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -162,6 +167,21 @@ public sealed class BringAgentsBackTests
 
         line = await Read();
         Assert.Equal((2, 1), (line.Ended, line.Failed.Count));
+    }
+
+    [Fact]
+    public async Task The_line_goes_when_a_person_brought_that_agent_back_on_its_card()
+    {
+        var (dropped, other) = await PressedForTwo();
+        Became(other, CardWakeState.Delivered);
+        Became(dropped, CardWakeState.Cancelled, "This card names no repo.");
+
+        var launch = LaunchId.From("LCH-" + new string('b', 32));
+        await Started(launch, ItemId.From("ITM-" + new string('b', 32)));
+        _ = (await _h.Cards().Link(new BoardCardLinking(dropped, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch)), Token)).Value;
+        await _h.Boards.CatchUp();
+
+        Assert.Equal(0, (await Read()).Ended);
     }
 
     [Fact]

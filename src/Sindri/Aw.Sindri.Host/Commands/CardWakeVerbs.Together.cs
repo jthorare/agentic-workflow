@@ -43,7 +43,7 @@ internal sealed partial class CardWakeVerbs
     {
         var asked = line.Coming + line.Back + line.Failed.Count;
         return asked == 0 ? "no agents to bring back\n"
-            : string.Create(CultureInfo.InvariantCulture, $"{line.Back} of {asked} are back, {line.Coming} still to come, {line.Failed.Count} did not come back\n");
+            : string.Create(CultureInfo.InvariantCulture, $"{line.Back} of {asked} are back, {line.Coming} still to come, {line.Failed.Count} did not come back\n") + string.Concat(line.Failed.Select(static f => f + "\n"));
     }
 
     private static string Others(GetEndedAgentsResponse line) => line.Staying.Count == 0 ? string.Empty : $"the others: {string.Join(", ", line.Staying)}\n";

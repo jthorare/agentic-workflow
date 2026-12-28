@@ -19,7 +19,7 @@ public sealed record GetEndedAgentsResponse(
     /// <summary>How many were asked and got their message.</summary>
     public int Back { get; init; }
 
-    /// <summary>The titles of the cards whose agents were asked and did not come back.</summary>
+    /// <summary>What to say of each agent that was asked and did not come back: its card, and why.</summary>
     public IReadOnlyList<string> Failed { get; init; } = [];
 
     /// <summary>Why the others are not brought back, each with its number, such as "1 was on a finished card".</summary>
