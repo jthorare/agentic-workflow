@@ -19,13 +19,14 @@ public sealed class UsageFlowTests : IDisposable
     private readonly HttpClient _http;
     private readonly UsageViewModel _tab;
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private bool _twentyFour;
 
     public UsageFlowTests()
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock, () => _twentyFour);
         _sindri.On("GET /sindri/sessions", """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
     }
 
@@ -163,6 +164,24 @@ public sealed class UsageFlowTests : IDisposable
 
         Assert.Equal(["api: stopped at its weekly limit, resets Dec 23 17:00 UTC"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
         Assert.False(_tab.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("2026-01-01T18:00:00Z", false, "Resets today at 8:00 PM")]
+    [InlineData("2026-01-01T18:00:00Z", true, "Resets today at 20:00")]
+    [InlineData("2026-01-02T18:00:00Z", true, "Resets tomorrow at 20:00")]
+    [InlineData("2026-01-12T18:00:00Z", true, "Resets Jan 12 at 20:00")]
+    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31 at 20:00. Not read since.")]
+    public async Task A_lanes_reset_is_said_in_the_phones_zone_and_clock(string resetsAt, bool twentyFour, string said)
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero));
+        _twentyFour = twentyFour;
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its weekly limit")[..^1] + ",\"resetsAt\":\"" + resetsAt + "\"}");
+
+        await _tab.Load();
+
+        Assert.Equal([new UsageStop("api: stopped at its weekly limit") { Detail = said }], _tab.Stops);
     }
 
     [Fact]

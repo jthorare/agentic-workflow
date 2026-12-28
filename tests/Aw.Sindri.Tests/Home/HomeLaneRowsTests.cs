@@ -62,9 +62,11 @@ public sealed class HomeLaneRowsTests
     [Fact]
     public void A_limited_row_says_which_limit_and_when_it_resets()
     {
-        var qa = HomeLaneRows.From(Box(), Repo, _read, new PassThroughScrubber())[2].Row;
+        var raise = HomeLaneRows.From(Box(), Repo, _read, new PassThroughScrubber())[2];
+        var qa = raise.Row;
 
-        Assert.Equal("qa: stopped at its weekly limit, resets Nov 14 17:00 UTC", qa.Title);
+        Assert.Equal("qa: stopped at its weekly limit", qa.Title);
+        Assert.Equal(new DateTimeOffset(2026, 11, 14, 17, 0, 0, TimeSpan.Zero), raise.ResetsAt);
         Assert.Equal(["limited", "qa", "claude-code"], [.. qa.Facts.Select(static f => f.Text)]);
         Assert.Equal(["open-session"], [.. qa.Actions]);
     }
