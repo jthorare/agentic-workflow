@@ -1,0 +1,107 @@
+using Aw.Context.Core;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Features.LinearIssues;
+using Aw.Sindri.Features.Search;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.LinearIssues;
+
+namespace Aw.Sindri.Tests.Search;
+
+/// <summary>GET /sindri/search (issue 6088): pull requests and issues from what Sindri already keeps, by words, number, key or pasted link.</summary>
+[Lane(TestLane.Unit)]
+public sealed class SearchServiceTests
+{
+    private readonly FakeReviewFacts _pulls = new FakeReviewFacts().With(Snapshot(
+        Pull(12, "Retry the upload", updatedMinutesAgo: 30),
+        Pull(112, "Add the audit log", updatedMinutesAgo: 5)));
+
+    private readonly FakeLinearIssueFacts _issues = new FakeLinearIssueFacts().WithIssues(
+        LinearIssueRows.Row("ENG-12", assignee: null),
+        LinearIssueRows.Row("ENG-120", assignee: null, updatedMinutesAgo: 1));
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static ReviewPull Pull(int number, string title, int updatedMinutesAgo) => new(
+        "acme/app", number, title, "sam", Draft: false, KnownInstants.Epoch, KnownInstants.Epoch.AddMinutes(-updatedMinutesAgo), HeadSha: null,
+        RequestedReviewers: [], Reviews: [], ReviewersRead: true, Claims: [], "https://github.com/acme/app/pull/" + number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private static ReviewFactsSnapshot Snapshot(params ReviewPull[] pulls) =>
+        new(pulls, Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: []));
+
+    private async Task<SearchResponse> Search(string? query)
+    {
+        var found = await new SearchService(_pulls, _issues).Handle(new SearchRequest(query), Token);
+        Assert.False(found.IsError);
+        return found.Value;
+    }
+
+    [Theory]
+    [InlineData("12")]
+    [InlineData("#12")]
+    public async Task A_number_typed_whole_comes_before_a_newer_longer_one(string query)
+    {
+        var found = await Search(query);
+
+        Assert.Equal([12, 112], found.PullRequests.Select(p => p.Number));
+    }
+
+    [Fact]
+    public async Task An_issue_key_finds_its_issue_first()
+    {
+        var found = await Search("eng-12");
+
+        Assert.Equal(["ENG-12", "ENG-120"], found.Issues.Select(i => i.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_pasted_link_finds_only_what_it_points_at()
+    {
+        var pull = await Search("https://github.com/acme/app/pull/12/files");
+        var issue = await Search("https://linear.app/acme/issue/ENG-12/retry-the-upload");
+
+        Assert.Equal((12, "ENG-12"), (Assert.Single(pull.PullRequests).Number, Assert.Single(issue.Issues).Key));
+    }
+
+    [Theory]
+    [InlineData("audit log")]
+    [InlineData("AuditLog")]
+    public async Task Words_of_a_title_find_it_whatever_the_case_and_the_spaces(string query)
+    {
+        var found = await Search(query);
+
+        Assert.Equal(112, Assert.Single(found.PullRequests).Number);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    [InlineData("au")]
+    public async Task Too_little_to_go_by_reads_nothing(string? query)
+    {
+        var found = await Search(query);
+
+        Assert.Equal((0, 0, 0, 0), (found.PullRequests.Count, found.Issues.Count, _pulls.Reads, _issues.Asked.Count));
+    }
+
+    [Fact]
+    public async Task No_more_than_eight_of_each_kind_answer()
+    {
+        _ = _pulls.With(Snapshot([.. Enumerable.Range(1, 20).Select(n => Pull(n, "Retry " + n.ToString(System.Globalization.CultureInfo.InvariantCulture), n))]));
+
+        var found = await Search("retry");
+
+        Assert.Equal(8, found.PullRequests.Count);
+    }
+
+    [Fact]
+    public async Task A_source_that_fails_is_named_and_the_other_still_answers()
+    {
+        _ = _issues.Failing(ContextErrors.SessionsDisabled.With("the store is closed"));
+
+        var found = await Search("12");
+
+        Assert.Equal(["issues"], found.Failed, StringComparer.Ordinal);
+        Assert.Equal(2, found.PullRequests.Count);
+    }
+}
