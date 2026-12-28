@@ -81,6 +81,7 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
                 return answer.Outcome;
             }
 
+            refusal.Write(address, answer.Outcome.Reason ?? "Unknown");   // why: the tries take 10 minutes, and doctor says the cause at once
             await Task.Delay(wait, clock, cancellationToken).ConfigureAwait(false);
             wait = wait * 2 < _longestWait ? wait * 2 : _longestWait;
         }
