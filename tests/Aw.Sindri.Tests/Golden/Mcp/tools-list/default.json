@@ -1641,6 +1641,29 @@
     }
   },
   {
+    "name": "linear_project_list",
+    "description": "List the projects of one Linear team the Sindri profile picks, read from Linear now: each project's key, name, state, lead and link. Names are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "team": {
+          "type": "string",
+          "description": "The team's key, e.g. ENG; linear_team_list names them"
+        }
+      },
+      "required": [
+        "team"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "mate_ask",
     "description": "Ask the home Mate a question from a card's agent once and wait for its answer, with no right granted. Repeat the same requestId to wait again without asking twice. Question and answer are fenced as untrusted data.",
     "inputSchema": {

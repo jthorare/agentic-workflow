@@ -172,6 +172,8 @@ public sealed class ContextLinearProjectWritesTests
             return ValueTask.FromResult(Projects.Dequeue());
         }
 
+        public ValueTask<Result<LinearTeamProjects?>> TeamProjects(LinearSettings settings, string team, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<LinearProjectUpdateRow?>> ProjectUpdate(LinearSettings settings, ExternalId updateId, CancellationToken cancellationToken)
         {
             Calls.Add(updateId.Value);
