@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Agents;
@@ -13,10 +15,10 @@ namespace Aw.Sindri.Ui.Frames.Tests.Views;
 [Lane(TestLane.Integration)]
 public sealed class TerminalHeaderControlsTests : FrameHost
 {
-    private static TerminalViewViewModel Attached(bool startedBySindri, FakeTimeProvider clock)
+    private static TerminalViewViewModel Attached(bool startedBySindri, FakeTimeProvider clock, ISessionControl? control = null, string name = "ideas")
     {
-        var view = new TerminalViewViewModel(clock, isMac: false, new FakeSessionControl());
-        view.Open(new TerminalTarget { Key = "session:claude-code/ideas", Name = "ideas", Kind = TerminalKind.Listed, SocketKind = "sindri", StartedBySindri = startedBySindri }, TerminalOpenIntent.Look);
+        var view = new TerminalViewViewModel(clock, isMac: false, control ?? new FakeSessionControl());
+        view.Open(new TerminalTarget { Key = "session:claude-code/ideas", Name = name, Kind = TerminalKind.Listed, SocketKind = "sindri", StartedBySindri = startedBySindri }, TerminalOpenIntent.Look);
         view.SocketOpening();
         _ = view.Ready();
         view.FrameReceived(["a screen"], dead: false);
@@ -55,5 +57,27 @@ public sealed class TerminalHeaderControlsTests : FrameHost
         Assert.False(Named<Button>(window, "InterruptButton").IsEffectivelyVisible);
         window.Close();
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_long_answer_to_a_stop_leaves_the_buttons_inside_the_window() => OnUi(async () =>
+    {
+        var control = new PaneControl(new FakeSessionStopper { Refuse = true }, static () => new Uri("http://127.0.0.1:7410/"), static _ => Task.FromResult(true));
+        var vm = Attached(startedBySindri: true, new FakeTimeProvider(A.Noon), control, "Agent session");
+        var window = new Window { Content = new TerminalView { DataContext = vm }, Width = 872, Height = 712 };   // the panel beside the list, in the app at 1280x800
+        window.Show();
+        _ = await vm.PressStop(Token);
+        _ = await vm.PressStop(Token);
+        Settle(window);
+
+        Assert.NotEmpty(vm.ControlLine);
+        foreach (var name in (string[])["CloseButton", "InterruptButton", "StopButton"])
+        {
+            var button = Named<Button>(window, name);
+            var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X;   // why: both are in the shown window
+            Assert.True(right <= 872, $"{name} ends at {right}");
+        }
+
+        window.Close();
     });
 }
