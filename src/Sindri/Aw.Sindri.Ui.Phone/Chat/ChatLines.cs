@@ -136,16 +136,26 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         }
     }
 
-    /// <summary>The other side started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
+    /// <summary>
+    /// The other side started a new conversation. Nobody will see there whether an open message reached the old one. A refused one was never typed, so it stays
+    /// open below the divider, with its retry.
+    /// </summary>
     internal void Leave()
     {
-        foreach (var bubble in _open)
+        foreach (var bubble in _open.ToArray())
         {
+            if (bubble.Id is null)
+            {
+                // why: the open ones stand at the end of the lines
+                All.Move(All.IndexOf(bubble), All.Count - 1);
+                continue;
+            }
+
             bubble.Say(subject.Lost, doubtful: true);
+            _ = _open.Remove(bubble);
         }
 
-        _open.Clear();
-        if (All.Count > 0)
+        if (All.Count > _open.Count)
         {
             Divide(ChatWords.NewConversation);
         }

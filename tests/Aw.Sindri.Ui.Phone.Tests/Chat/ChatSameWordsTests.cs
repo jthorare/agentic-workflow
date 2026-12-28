@@ -183,12 +183,14 @@ public sealed class ChatSameWordsTests : IChatMemory
         ReadAgain(chat);
         _answers.Enqueue(Lost);
         await Yours(chat)[^1].Retry.Run();
+        chat.Shown(on: false);
 
-        ReadAgain(chat);
+        // why: after a restart the newest page brings the older line again
+        var after = Open();
 
         var open = Assert.Single(_kept!.Messages);
         Assert.True(open.CanRetry);
-        chat.Shown(on: false);
+        after.Shown(on: false);
     });
 
     private static Result<MateMessageResult> Delivered(ChatTalk chat) => new MateMessageResult("x", "delivered");

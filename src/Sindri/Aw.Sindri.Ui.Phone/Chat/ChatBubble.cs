@@ -17,6 +17,9 @@ internal sealed class ChatBubble : ObservableObject
     // why: only for what was kept without a place. The computer's clock and the phone's may differ by much more than this
     internal static readonly TimeSpan Skew = TimeSpan.FromSeconds(10);
 
+    // a delivered message whose line takes longer may be taken away
+    private static readonly TimeSpan _late = TimeSpan.FromMinutes(1);
+
     private DateTimeOffset _at;
     private string? _mark;
     private bool _givenUp;
@@ -79,7 +82,10 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
-    /// <summary>Gets a value indicating whether a tap takes it away: the computer can't tell whether it is there, or it is unsettled where nothing can be sent.</summary>
+    /// <summary>
+    /// Gets a value indicating whether a tap takes it away: the computer can't tell whether it is there, it is unsettled where nothing can be sent, or it was
+    /// delivered and its line has not come for a minute.
+    /// </summary>
     public bool CanDismiss { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what takes it away.</summary>
@@ -229,7 +235,8 @@ internal sealed class ChatBubble : ObservableObject
         Offer();
     }
 
-    private void Offer() => CanDismiss = (IsDoubtful && _givenUp) || (_shut && (IsDoubtful || CanRetry));
+    /// <summary>Looks again at whether a tap takes it away; time alone can change that.</summary>
+    internal void Offer() => CanDismiss = (IsDoubtful && _givenUp) || (_shut && (IsDoubtful || CanRetry)) || (IsDelivered && _clock.GetUtcNow() - LastTried >= _late);
 
     /// <summary>The transcript holds it.</summary>
     /// <param name="at">When it was said.</param>
