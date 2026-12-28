@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 
@@ -290,7 +291,7 @@ public sealed class BoardCardWakerTests
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
         await rig.LinkedAgent(card);
-        rig.Wakes.Kept = new CardWake(card, "kept-1", "hash", "conflict", CardWakeState.Waiting) { EventKey = $"conflict:{BoardWakeRig.Sha}:ba5e111" };
+        rig.Wakes.Waiting.Add(new CardWake(card, "kept-1", "hash", "conflict", CardWakeState.Waiting) { EventKey = $"conflict:{BoardWakeRig.Sha}:ba5e111" });
         var pull = rig.OnForge();
         pull.Mergeable = false;
         rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];

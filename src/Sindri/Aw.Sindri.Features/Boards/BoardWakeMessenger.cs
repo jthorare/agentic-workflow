@@ -150,6 +150,12 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
             return Results.Success<BoardWoken?>(value: null);
         }
 
+        var older = await DropOlder(ask, card.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (older.IsError)
+        {
+            return older.Error;
+        }
+
         var kept = await wakes.Add(Message(ask, card.Card.Id) with { Launch = coming }, cancellationToken).ConfigureAwait(false);
         return kept.IsError
             ? new BoardWoken(BoardWakeBranch.Skip, card.Card.Id, "the card's own agent is starting and the message could not be kept for it") { AskAgain = true }
