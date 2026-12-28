@@ -17,6 +17,14 @@ public sealed partial class StopRollTests
 {
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(StopRollTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
 
+    private static Task<bool> OnUiAsync(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(StopRollTests).Assembly).Dispatch(
+        async () =>
+        {
+            await body();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
     // two lists of forty buttons side by side: the open phone's list and detail
     private static Phone Lists(double width)
     {
@@ -84,12 +92,12 @@ public sealed partial class StopRollTests
     private sealed class Coast : IDisposable
     {
         private readonly TimedFinger _finger = new();
-        private readonly ScrollContentPresenter _list;
+        private readonly Control _list;
 
         // why: the age of a coast decides whether it still counts as rolling, and a slow machine must not decide that
         private readonly Frozen _clock = new();
 
-        internal Coast(ScrollContentPresenter list, double step = -8, int moves = 10, bool sideways = false, double drift = 0)
+        internal Coast(Control list, double step = -8, int moves = 10, bool sideways = false, double drift = 0, bool drawn = true)
         {
             _list = list;
             (_finger.CanHorizontallyScroll, _finger.CanVerticallyScroll) = (sideways || drift != 0, !sideways);
@@ -99,7 +107,10 @@ public sealed partial class StopRollTests
             _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(i * drift, i * step)));
             list.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => Ended++, handledEventsToo: true);
             Assert.True(coasting, "the list was not left rolling");
-            Fingers.Draw((Window)TopLevel.GetTopLevel(list)!);
+            if (drawn)
+            {
+                Fingers.Draw((Window)TopLevel.GetTopLevel(list)!);
+            }
         }
 
         internal int Ended { get; private set; }

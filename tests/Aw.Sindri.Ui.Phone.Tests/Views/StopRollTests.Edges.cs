@@ -43,26 +43,20 @@ public sealed partial class StopRollTests
         Assert.Equal(1, phone.Clicks);
     });
 
+    // why: a list with no room ends its coast at the next frame; until then only the room, not the speed, says that nothing moves
     [Fact]
-    public Task A_flick_on_a_list_too_short_to_scroll_leaves_the_next_tap_alone() => OnUi(() =>
+    public Task A_coast_on_a_list_too_short_to_scroll_leaves_the_next_tap_alone() => OnUi(() =>
     {
         var button = new Button { Content = "only", Height = 60 };
         using var phone = new Phone(new ScrollViewer { Content = new StackPanel { Children = { button } } }, 381, 600);
-        var spot = Fingers.Middle(phone.Window, button);
-        var finger = phone.Window.TouchBegin(spot);
-        for (var step = 1; step <= 10; step++)
-        {
-            phone.Window.TouchMove(finger, spot + new Vector(0, -12 * step));
-        }
 
-        phone.Window.TouchEnd(finger, spot + new Vector(0, -120));
-        Tick();
-        Fingers.Draw(phone.Window);
-        var before = phone.Clicks;
+        using var coast = new Coast(button.FindAncestorOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!, drawn: false);
 
+        // the coast still runs when the finger lands
+        Assert.Equal(0, coast.Ended);
         phone.Touch(button);
 
-        Assert.Equal(before + 1, phone.Clicks);
+        Assert.Equal(1, phone.Clicks);
     });
 
     // why: the tabs stay built, so a page that is left is hidden, and a page that is replaced is taken off
