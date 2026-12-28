@@ -12,17 +12,22 @@ function fail(message) {
   process.exit(2);
 }
 
-function limit(file, pattern) {
-  const found = pattern.exec(readFileSync(join(toolkit, file), "utf8"));
+// Exit 1 means "over a limit", so a crash (an unreadable file, a failed git) must not exit 1.
+process.on("uncaughtException", (error) => fail(error.message));
+
+function limit(root, file, pattern) {
+  const found = pattern.exec(readFileSync(join(root, file), "utf8"));
   return found ? Number(found[1]) : fail(`no limit in ${file}`);
 }
 
-const LIMIT = {
-  CA1502: limit("CodeMetricsConfig.txt", /^CA1502:\s*(\d+)/m),
-  MA0051: limit(".editorconfig", /^MA0051\.maximum_lines_per_method\s*=\s*(\d+)/m),
-  AW1005: limit("src/Aw.Analyzers/AwDiagnostics.cs", /MaxFileLines = (\d+)/),
-  AW1006: limit("src/Aw.Analyzers/AwDiagnostics.cs", /MaxParameters = (\d+)/),
-};
+let LIMIT; // set from the checked repo, before any file is read
+
+const readLimits = (root) => ({
+  CA1502: limit(root, "CodeMetricsConfig.txt", /^CA1502:\s*(\d+)/m),
+  MA0051: limit(root, ".editorconfig", /^MA0051\.maximum_lines_per_method\s*=\s*(\d+)/m),
+  AW1005: limit(root, "src/Aw.Analyzers/AwDiagnostics.cs", /MaxFileLines = (\d+)/),
+  AW1006: limit(root, "src/Aw.Analyzers/AwDiagnostics.cs", /MaxParameters = (\d+)/),
+});
 
 // ---- tokens ----
 
@@ -31,7 +36,7 @@ const WORD = /@?[\p{L}_][\p{L}\p{N}_]*|\d[\p{L}\p{N}_]*(?:\.\d[\p{L}\p{N}_]*)?/u
 
 function tokenize(text) {
   const tokens = [];
-  const skipping = []; // one entry per open #if: true once its first branch has ended
+  const branches = []; // one entry per open #if: is this branch read, and may a later one still be
   let at = 0;
   let line = 1;
   const newlines = (to) => {
@@ -42,12 +47,17 @@ function tokenize(text) {
     return end < 0 ? text.length : end + needle.length;
   };
 
+  const lineEnd = () => {
+    const found = text.indexOf("\n", at);
+    return found < 0 ? text.length : found;
+  };
+
   function quoted(open, dollars) {
     const quote = text[at];
     let quotes = 1;
     while (quote === '"' && text[at + quotes] === '"') quotes++;
-    const raw = quotes >= 3;
-    const verbatim = !raw && open.includes("@");
+    const verbatim = open.includes("@");
+    const raw = !verbatim && quotes >= 3;
     at += raw ? quotes : 1;
     while (at < text.length) {
       const c = text[at];
@@ -85,10 +95,10 @@ function tokenize(text) {
         line++;
         at++;
       } else if (/\s/.test(c)) at++;
-      else if (c === "/" && next === "/") newlines(until("\n", at) - 1);
-      else if (c === "/" && next === "*") newlines(until("*/", at + 2));
       else if (c === "#" && /(^|\n)[ \t\uFEFF]*$/.test(text.slice(Math.max(0, at - 80), at))) directive();
-      else if (skipping.includes(true)) newlines(until("\n", at) - 1);
+      else if (branches.some((b) => !b.read)) at = lineEnd();
+      else if (c === "/" && next === "/") at = lineEnd();
+      else if (c === "/" && next === "*") newlines(until("*/", at + 2));
       else if (c === '"' || c === "'" || c === "$" || (c === "@" && (next === '"' || next === "$"))) {
         let open = "";
         while (text[at] === "$" || text[at] === "@") open += text[at++];
@@ -115,17 +125,33 @@ function tokenize(text) {
     }
   }
 
+  // What a Debug build compiles. undefined for a condition this can't judge: then no branch of that #if is read.
+  function holds(condition) {
+    const [, not, symbol] = /^\s*(!?)\s*([A-Za-z_]\w*)\s*(?:\/\/.*)?$/.exec(condition) ?? [];
+    if (symbol === undefined || symbol.startsWith("NET")) return undefined;
+    return ["DEBUG", "TRACE", "true"].includes(symbol) !== (not === "!");
+  }
+
   function directive() {
-    const end = until("\n", at) - 1;
-    const [, name, rest] = /^#\s*(\w+)(.*)/.exec(text.slice(at, end + 1)) ?? [];
-    if (name === "if") skipping.push(false);
-    else if (name === "elif" || name === "else") skipping[skipping.length - 1] = true;
-    else if (name === "endif") skipping.pop();
+    const end = lineEnd();
+    const [, name, rest] = /^#\s*(\w+)(.*)/.exec(text.slice(at, end)) ?? [];
+    const open = branches.at(-1);
+    if (name === "if") {
+      const value = holds(rest);
+      branches.push({ read: value === true, later: value === false });
+    } else if (name === "elif" && open) {
+      const value = open.later ? holds(rest) : false;
+      open.read = value === true;
+      open.later = value === false && open.later;
+    } else if (name === "else" && open) {
+      open.read = open.later;
+      open.later = false;
+    } else if (name === "endif") branches.pop();
     else if (name === "pragma") {
       const pragma = /warning\s+(disable|restore)\s+([^/]*)/.exec(rest);
-      if (pragma) tokens.pragmas.push({ line, off: pragma[1] === "disable", ids: pragma[2].split(/[\s,]+/) });
+      if (pragma && !branches.some((b) => !b.read)) tokens.pragmas.push({ line, off: pragma[1] === "disable", ids: pragma[2].split(/[\s,]+/) });
     }
-    newlines(end);
+    at = end;
   }
 
   tokens.pragmas = [];
@@ -184,8 +210,31 @@ function analyze(tokens) {
     if (count > LIMIT.AW1006) found.push({ line, rule: "AW1006", name, count, limit: LIMIT.AW1006 });
   }
 
+  // Is the `?` at i the end of the type name in `new A.B<C>?[n]`?
+  function afterNew(i) {
+    let j = i - 1;
+    for (let angle = 0; j >= 0; j--) {
+      const t = tok(j);
+      if (t === ">") angle++;
+      else if (t === "<") angle--;
+      else if (angle <= 0 && !(t === "." || t === "::" || (isName(t) && t !== "new"))) break;
+      else if (t === "new") return true;
+    }
+    return tok(j) === "new";
+  }
+
   function isTernary(i) {
     const next = tok(i + 1);
+    // `T? Local<T>()` and `T? Local()` declare a local function.
+    let open = i + 2;
+    if (tok(open) === "<") {
+      for (let angle = 0; open < tokens.length; open++) {
+        if (tok(open) === "<") angle++;
+        else if (tok(open) === ">" && --angle === 0) break;
+      }
+      open++;
+    }
+    if (isName(next) && !NOT_A_TYPE.has(next) && tok(open) === "(" && ["{", "=>", "where"].includes(tok(closing(open) + 1))) return false;
     if ([">", ",", ")", "[", "]", ";", "?"].includes(next)) return false;
     if (isName(next) && [";", "=", ",", ")", "in", "{"].includes(tok(i + 2))) return false;
     let nested = 0;
@@ -208,7 +257,7 @@ function analyze(tokens) {
       if (["if", "for", "foreach", "while", "&&", "||", "??", "?."].includes(t)) n++;
       else if (t === "case" && tok(i - 1) !== "goto") n++;
       else if (t === "default" && tok(i + 1) === ":" && [";", "{", "}", ":"].includes(tok(i - 1))) n++;
-      else if (t === "?" && tok(i + 1) === "[" && tok(i + 2) !== "]") n++;
+      else if (t === "?" && tok(i + 1) === "[" && !["]", ","].includes(tok(i + 2)) && !afterNew(i)) n++;
       else if (t === "?" && isTernary(i)) n++;
     }
     return n;
@@ -225,7 +274,7 @@ function analyze(tokens) {
     return i - 1;
   }
 
-  function localFunctions(from, to) {
+  function localFunctions(from, to, topLevel = false) {
     for (let i = from; i < to; i++) {
       if (tok(i) !== "(") continue;
       const name = nameBefore(i);
@@ -234,16 +283,25 @@ function analyze(tokens) {
       const after = tok(closing(i) + 1);
       if (isName(tok(name)) && !NOT_A_TYPE.has(tok(name)) && !MODIFIERS.has(tok(name)) && typed && ["{", "=>", "where"].includes(after)) {
         arity(i, tok(name), tokens[name].line);
+        let open = closing(i) + 1;
+        while (tok(open) === "where") open = end(open + 1, ["{", "=>", "where"]);
+        // Inside a member, the member's own length covers it. Its complexity is <Main>'s here, which is not counted.
+        if (topLevel) length(open, tok(name), tokens[name].line);
       }
     }
   }
 
-  // A body is `{ ... }` or `=> ...;` starting at i. Returns the index of its last token.
-  function body(i, name, line, extra = []) {
-    const block = tok(i) === "{";
-    const last = block ? closing(i) : end(i + 1) - 1;
+  // A body is `{ ... }` or `=> ...;` starting at i. length() checks its lines and returns the index of its last token.
+  function length(i, name, line) {
+    const last = tok(i) === "{" ? closing(i) : end(i + 1) - 1;
     const lines = tokens[last].line - tokens[i].line;
     if (lines > LIMIT.MA0051) found.push({ line, rule: "MA0051", name, count: lines, limit: LIMIT.MA0051 });
+    return last;
+  }
+
+  function body(i, name, line, extra = []) {
+    const block = tok(i) === "{";
+    const last = length(i, name, line);
     const count = extra.reduce((sum, [a, b]) => sum + complexity(a, b) - 1, complexity(i, last));
     if (count > LIMIT.CA1502) found.push({ line, rule: "CA1502", name, count, limit: LIMIT.CA1502 });
     localFunctions(i + 1, last);
@@ -290,6 +348,10 @@ function analyze(tokens) {
     if (stop === "}" || i >= tokens.length) return i;
     const header = new Set(tokens.slice(start, i).map((x) => x.t));
     if (header.has("namespace")) return i; // its braces hold more declarations, read by the caller's loop
+    if (tok(start) === "extension" && ["(", "<"].includes(tok(start + 1)) && stop === "{") {
+      members(i + 1, closing(i), "extension");
+      return closing(i);
+    }
     if (kind) {
       const primary = params && tokens[params.open].t === "(";
       if (primary && kind === "struct") arity(params.open, tok(params.name), tokens[params.name].line);
@@ -328,7 +390,28 @@ function analyze(tokens) {
     }
   }
 
-  members(0, tokens.length);
+  // Does a namespace, a type or a delegate start at i? Outside a type, everything else is a top-level statement.
+  function declares(i) {
+    while (tok(i) === "[") i = closing(i) + 1;
+    while (MODIFIERS.has(tok(i))) i++;
+    const t = tok(i);
+    if (t === "namespace") return true;
+    if (t === "delegate") return tok(i + 1) !== "*" && tok(i + 1) !== "(" && tok(i + 1) !== "{";
+    return ["class", "struct", "interface", "record", "enum"].includes(t) && isName(tok(i + 1)) && ![":", ","].includes(tok(i - 1));
+  }
+
+  function file() {
+    let statements = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      if (!declares(i)) continue;
+      localFunctions(statements, i, true);
+      i = member(i, undefined);
+      statements = i + 1;
+    }
+    localFunctions(statements, tokens.length, true);
+  }
+
+  file();
   return found;
 }
 
@@ -367,6 +450,7 @@ if (changed) {
     ...list("ls-files", "-z", "--others", "--exclude-standard", "--", "*.cs")];
 } else files = list("ls-files", "-z", "--", "*.cs");
 
+LIMIT = readLimits(root);
 const lines = [];
 for (const file of files) {
   if (/\.(g|generated|designer)\.cs$/i.test(file) || !existsSync(join(root, file))) continue;
