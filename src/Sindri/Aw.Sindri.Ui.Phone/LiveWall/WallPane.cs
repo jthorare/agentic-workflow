@@ -31,7 +31,7 @@ internal sealed class WallPane(Control? view, Control? tools, Control? keys) : O
     /// <summary>Gets the colour of the state's dot.</summary>
     public PhoneTone Tone { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets the line under the name of a session that waits; empty otherwise.</summary>
+    /// <summary>Gets the line over the terminal of a session that waits; empty otherwise.</summary>
     public PaneAsk Ask { get; private set => Set(ref field, value); } = PaneAsk.None;
 
     internal void Say(string name, string state, PhoneTone tone, PaneAsk ask) => (Name, State, Tone, Ask) = (name, state, tone, ask);

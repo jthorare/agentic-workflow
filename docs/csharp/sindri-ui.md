@@ -1038,7 +1038,7 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
 
-On the Wall, the pane of a session that waits has a line under its name: the repo and what it waits for ("shop · Waits for your approval: Bash"), from the same `GET /sindri/sessions` read. There is no line for a session that waits for nothing, when the computer doesn't say what for, or on a picture kept while the computer is away.
+On the Wall, the pane of a session that waits has a line over the top of its terminal: the repo and what it waits for ("shop · Approve Bash?"), from the same `GET /sindri/sessions` read. The line takes no height, so "Fit to phone" asks the computer for the same rows with and without it, and it is away while the terminal is typed in. There is no line for a session that waits for nothing, when the computer doesn't say what for, or on a picture kept while the computer is away.
 
 ### The iPhone head
 

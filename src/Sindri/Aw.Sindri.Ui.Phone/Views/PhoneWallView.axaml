@@ -47,9 +47,16 @@
                   </Grid>
                   <ContentControl Content="{Binding Tools}" />
                 </l:NameAndTools>
-                <TextBlock DockPanel.Dock="Top" Classes="asks" Margin="12,0,8,4" TextWrapping="Wrap" Text="{Binding Ask.Text}" AutomationProperties.Name="{Binding Ask.Spoken}"
-                           IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
+                <!-- The wait lies over the terminal's top and takes no height, so that a question changes no rows of the computer's window. -->
+                <Grid Classes="screen" Margin="12,0,8,0">
+                  <ContentControl Content="{Binding View}" />
+                  <Panel Classes="asks-over" VerticalAlignment="Top" IsHitTestVisible="False">
+                    <Border Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,0,0,1" Padding="8,4"
+                            IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="asks" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}" AutomationProperties.Name="{Binding Ask.Spoken}" />
+                    </Border>
+                  </Panel>
+                </Grid>
               </DockPanel>
             </Border>
           </DataTemplate>
@@ -79,6 +86,8 @@
     <Style Selector="Border.pane.typed">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
+    <!-- While the terminal is typed in, nothing lies over it. -->
+    <Style Selector="Grid.screen:focus-within > Panel.asks-over"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
   </UserControl.Styles>
 </UserControl>
