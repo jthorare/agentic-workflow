@@ -40,4 +40,7 @@ internal sealed record LauncherOptions(string Home)
 
     /// <summary>The T3 host's session map: one file per session it started (launcher host kind t3).</summary>
     public string T3Directory => Path.Combine(Home, "launch", "t3");
+
+    /// <summary>The per-launch heartbeat notes written by 'session wrap' (deleted with the launch and swept when stale, issue 6707).</summary>
+    public string WrapsDirectory => Path.Combine(Home, "launch", "wraps");
 }

@@ -61,6 +61,13 @@ internal partial interface ISindriApi
     /// <returns>The runs, SND-GRAPH-008 for an unknown workflow, SND-GRAPH-105 for one that is off, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowRunList>> WorkflowRuns(Uri api, string slug, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows/{slug}/runs?status=running: the runs that aren't over (queued, running or waiting), newest first.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="slug">The workflow.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The runs, or what <see cref="WorkflowRuns"/> fails with.</returns>
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows/{slug}/runs?before=ID: the runs older than <paramref name="before"/>, newest first (#3305: Show older runs; #4557: by the oldest run shown, so a run that came or went meanwhile moves nothing).</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>

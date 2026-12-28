@@ -10,6 +10,7 @@ internal sealed partial class Launcher
     {
         LaunchSecrets.Delete(parts.Options.SecretsDirectory, launch);
         LaunchFileStore.DeleteFlat(parts.Options, launch);
+        LaunchFileStore.DeleteIn(parts.Options.WrapsDirectory, Path.Combine(parts.Options.WrapsDirectory, launch.Value + ".log"));
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.PathFor(parts.Options.PolicyDirectory, launch));
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.StartPathFor(parts.Options.PolicyDirectory, launch));
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.StartNoteFor(parts.Options.PolicyDirectory, launch));
