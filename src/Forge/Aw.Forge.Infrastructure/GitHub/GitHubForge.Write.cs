@@ -153,9 +153,6 @@ internal sealed partial class GitHubForge
         };
     }
 
-    public ValueTask<Result<Unit>> SetThreadResolved(ForgeRef pull, string thread, bool resolved, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<Unit>>(ForgeErrors.Refused.With("Resolving a thread isn't built yet."));
-
     public async ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
         if (_api.Guard(pull.Host) is { } refused)

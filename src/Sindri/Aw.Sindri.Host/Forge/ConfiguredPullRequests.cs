@@ -51,9 +51,6 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<PullDelivery>> React(PullReaction request, CancellationToken cancellationToken)
         => Call(pulls => pulls.React(request, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken)
-        => Call(pulls => pulls.SetThreadResolved(link, thread, resolved, cancellationToken), cancellationToken);
-
     public ValueTask<Result<PullPushOutcome>> PushBranch(PullBranchPush push, CancellationToken cancellationToken)
         => Call(pulls => pulls.PushBranch(push, cancellationToken), cancellationToken);
 
