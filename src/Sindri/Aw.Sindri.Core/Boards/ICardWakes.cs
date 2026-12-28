@@ -61,6 +61,11 @@ public interface ICardWakes
     /// <returns>The cards.</returns>
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken);
 
+    /// <summary>The messages of all cards that may not have arrived, oldest first. A card has one at most.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken);
+
     /// <summary>The delivered messages whose history line is not noted as written, oldest first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The rows.</returns>

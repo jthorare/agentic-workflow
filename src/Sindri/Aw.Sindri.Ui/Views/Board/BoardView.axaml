@@ -453,7 +453,7 @@
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->
                                 <WrapPanel Orientation="Horizontal">
-                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsQuickActionPaused}" Classes.busy="{Binding IsRunningQuickAction}"
                                           IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
                                     <StackPanel Orientation="Horizontal">
                                       <Button Classes="board-qa-primary" Click="OnQuickActionPrimary"
@@ -468,7 +468,7 @@
                                         </StackPanel>
                                       </Button>
                                       <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
-                                      <Button Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                                      <Button Classes="board-qa-menu" Content="{Binding ColumnMenuText}" Click="OnQuickActionMenu"
                                               IsEnabled="{Binding CanOpenQuickActionMenu}"
                                               ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
                                               AutomationProperties.Name="{Binding QuickActionMenuName}" />
@@ -513,6 +513,7 @@
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption subtle" Text="{Binding ResumeRefusedText}" IsVisible="{Binding ShowsResumeRefusal}" TextWrapping="Wrap" />
                               </StackPanel>
                             </Border>
                           </DataTemplate>

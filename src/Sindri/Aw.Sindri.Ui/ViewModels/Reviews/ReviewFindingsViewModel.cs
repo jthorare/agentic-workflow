@@ -38,15 +38,21 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     /// <summary>The read or the run under way, or the last one.</summary>
     internal Task Work { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The page shows this pull request at this head: its newest review is read and shown. A newer read of the same head shows what is known.</summary>
+    /// <summary>
+    /// The page shows this pull request at this head: its newest review is read and shown. A newer read of the same head draws what is known and asks
+    /// again, as a review may run by now.
+    /// </summary>
     internal void Bind(Uri url, string pull, string head)
     {
         var same = string.Equals(pull, _pull, StringComparison.Ordinal) && string.Equals(head, _head, StringComparison.Ordinal);
         (_url, _pull, _head) = (url, pull, head);
-        if (same && _result is not null)
+        if (!same)
+        {
+            Forget();
+        }
+        else if (_result is not null)
         {
             Draw(_result);
-            return;
         }
 
         if (same && !CanReview)
@@ -54,12 +60,16 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             return;   // a read or a run is under way for this head: a newer page read must not end it
         }
 
-        if (!same)
-        {
-            Forget();
-        }
-
         Work = Run(ReadNewest, CancellationToken.None);
+    }
+
+    /// <summary>The page is on screen again: the server says whether a review of this pull request runs, and that one is watched.</summary>
+    internal void Resume()
+    {
+        if (CanReview)
+        {
+            Work = Run(ReadNewest, CancellationToken.None);
+        }
     }
 
     /// <summary>"Review this change": one press starts one run, and a press while one runs does nothing.</summary>
@@ -88,6 +98,14 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
 
     private void Forget() => (_result, Status, Above) = (null, string.Empty, []);
 
+    // The findings on screen are of a review that isn't the newest any more.
+    private void DropFindings()
+    {
+        Drawing?.Invoke(this, EventArgs.Empty);
+        _ = diff.ShowFindings([]);
+        (_result, Above) = (null, []);
+    }
+
     private void Draw(ReviewRunResult result)
     {
         var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
@@ -99,6 +117,11 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
 
     private void Apply(WorkflowRunView run)
     {
+        if (_result is not null && !string.Equals(run.Status, "succeeded", StringComparison.Ordinal))
+        {
+            DropFindings();
+        }
+
         if (IsGoing(run.Status))
         {
             Status = Labels.ReviewRunRunning;

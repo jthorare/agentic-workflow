@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Web;
 using Aw.Kernel.Testing;
@@ -119,10 +120,13 @@ public sealed class LoopbackSignInTests
         public async Task AssertListenerClosed()
         {
             var redirect = HttpUtility.ParseQueryString(Browser.Opened[0].Query)["redirect_uri"]!;
-            _ = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            var refused = await Record.ExceptionAsync(async () =>
             {
                 using var response = await _http.GetAsync(new Uri(redirect), Token);
             });
+
+            // why: a closed listener shows as either, by chance
+            Assert.True(refused is HttpRequestException or SocketException, refused?.ToString() ?? "the listener still answers");
         }
 
         public void Dispose()

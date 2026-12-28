@@ -92,6 +92,10 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             "SELECT DISTINCT card_id FROM card_wake WHERE state='waiting' AND card_id NOT IN (SELECT card_id FROM card_wake WHERE state IN ('dispatched','uncertain'))",
             static _ => { }), CardMapper.Instance, ct), cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+            Columns + "WHERE state='uncertain' ORDER BY seq", static _ => { }), Mapper.Instance, ct), cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
             Columns + "WHERE state='delivered' AND recorded=0 ORDER BY seq", static _ => { }), Mapper.Instance, ct), cancellationToken);
