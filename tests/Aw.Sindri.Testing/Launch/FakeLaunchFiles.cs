@@ -100,6 +100,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="launch">The launch.</param>
     public void HitLimit(LaunchId launch) => _limited.Add(launch);
 
+    /// <summary>The notes a test put there: a node launch's agent and worktree.</summary>
+    public Dictionary<LaunchId, LaunchSessionNote> Notes { get; } = [];
+
+    /// <inheritdoc/>
+    public LaunchSessionNote? SessionNote(LaunchId launch) => Notes.GetValueOrDefault(launch);
+
     /// <inheritdoc/>
     public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.Contains(launch) ? DateTimeOffset.UnixEpoch : null;
 

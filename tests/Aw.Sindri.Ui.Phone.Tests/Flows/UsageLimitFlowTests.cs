@@ -28,6 +28,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
         _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _sindri.On("GET /sindri/sessions", """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
         _sindri.On("GET /sindri/home", """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}""");
     }
 
