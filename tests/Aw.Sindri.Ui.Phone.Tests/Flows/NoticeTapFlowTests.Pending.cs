@@ -24,6 +24,8 @@ public sealed partial class NoticeTapFlowTests
             var locked = _rig.On<LockViewModel>();
 
             await TapWhileTheDialReadsTheKeychain(note, () => locked.Unlock.Run());
+
+            _ = await OnNeedsYou();
         });
     }
 
@@ -41,6 +43,29 @@ public sealed partial class NoticeTapFlowTests
         _rig.Machine.Reachable = true;
 
         await TapWhileTheDialReadsTheKeychain(note, () => _rig.App.Return());
+
+        _ = await OnNeedsYou();
+    });
+
+    [Fact]
+    public void A_tap_whose_dial_failed_opens_nothing_on_a_later_visit() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        _rig.Machine.Reachable = false;
+        await _rig.Tap();
+        _ = await _rig.Until<FailureViewModel>();
+        await _rig.App.Leave();
+        await TapWhileTheDialReadsTheKeychain(note, () => _rig.App.Return());
+        await _rig.Until(() => !_rig.App.Session.IsDialPending(PhoneRig.Studio.Id), clock: true);
+        _ = _rig.On<FailureViewModel>();
+        await _rig.App.Leave();
+        _rig.Machine.Reachable = true;
+
+        await _rig.App.Return();
+
+        var home = await _rig.Until<HomeViewModel>(clock: true);
+        await _rig.Until(() => home.IsLive);
+        Assert.Equal(home.Pages[0].Label, home.Tab);
     });
 
     [Fact]
@@ -100,7 +125,5 @@ public sealed partial class NoticeTapFlowTests
             _rig.Secrets.Reading = null;
             held.Set();
         }
-
-        _ = await OnNeedsYou();
     }
 }
