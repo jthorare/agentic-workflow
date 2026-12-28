@@ -21,6 +21,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, the next write waits for it before it answers.</summary>
     public Task? StandingWriteHold { get; set; }
 
+    /// <summary>When set, the next read takes its answer when asked and hands it over only when this ends.</summary>
+    public Task? StandingReadHold { get; set; }
+
     /// <summary>What each write asked for, in order.</summary>
     public IReadOnlyList<StandingTextBody> StandingWrites { get { lock (_gate) { return [.. _standingWrites]; } } }
 
@@ -35,22 +38,34 @@ internal sealed partial class FakeSindriApi
         }
     }
 
-    public Task<Result<StandingTextsView>> StandingInstructions(Uri api, string? board, CancellationToken cancellationToken)
+    public async Task<Result<StandingTextsView>> StandingInstructions(Uri api, string? board, CancellationToken cancellationToken)
+    {
+        var answer = StandingAnswer(api, board);
+        if (StandingReadHold is { } hold)
+        {
+            StandingReadHold = null;
+            await hold.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return answer;
+    }
+
+    private Result<StandingTextsView> StandingAnswer(Uri api, string? board)
     {
         if (NotReceived<StandingTextsView>(api) is { } unanswered)
         {
-            return Task.FromResult(unanswered);
+            return unanswered;
         }
 
         lock (_gate)
         {
             if (StandingReadError is { } refused)
             {
-                return Task.FromResult<Result<StandingTextsView>>(refused);
+                return refused;
             }
 
             var own = board is null ? string.Empty : _standing.GetValueOrDefault(board, string.Empty);
-            return Task.FromResult<Result<StandingTextsView>>(new StandingTextsView(StandingAll, own));
+            return new StandingTextsView(StandingAll, own);
         }
     }
 

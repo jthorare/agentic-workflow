@@ -52,6 +52,40 @@ public sealed class StandingInstructionsViewTests
             return true;
         }, Token);
 
+    [Fact]
+    public async Task Undo_after_another_board_is_chosen_brings_nothing_of_the_first() => _ = await HeadlessUnitTestSession
+        .GetOrStartForAssembly(typeof(StandingInstructionsViewTests).Assembly)
+        .Dispatch(async () =>
+        {
+            _server.SeedBoards(StandingInstructionsSamples.Board("brd_1", "Payments"), StandingInstructionsSamples.Board("brd_2", "Billing"));
+            _server.SetStandingBoard("brd_1", "Payments rules.");
+            _server.SetStandingBoard("brd_2", "Billing rules.");
+            var card = StandingInstructionsSamples.Card(_server);
+            await card.Refresh(Token);
+            using var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { StandingInstructions = card };
+            settings.Open(SettingsSection.Instructions);
+            var window = new Window { Width = 900, Height = 900, Content = new SettingsView { DataContext = settings } };
+            window.Show();
+            Settle(window);
+            _ = BoardBox(window).Focus();
+            window.KeyTextInput("Never for Billing. ");
+            Settle(window);
+
+            card.SelectedBoard = card.Boards[1];
+            Settle(window);
+            var box = BoardBox(window);
+            box.Undo();
+            Settle(window);
+
+            Assert.Equal("Billing rules.", box.Text);
+            Assert.False(card.Board!.CanSave);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            return true;
+        }, Token);
+
+    private static TextBox BoardBox(Window window) => All<TextBox>(window).Last(static b => string.Equals(b.Name, "StandingText", StringComparison.Ordinal));
+
     private static void Settle(Window window)
     {
         Dispatcher.UIThread.RunJobs();

@@ -87,6 +87,57 @@ public sealed class StandingTextTests
     }
 
     [Fact]
+    public async Task A_read_asked_during_a_save_and_answered_after_it_is_dropped()
+    {
+        var card = await Read();
+        var write = new TaskCompletionSource();
+        _server.StandingWriteHold = write.Task;
+        card.General.Text = "Mine.";
+        var saving = card.General.Save(Token);
+        var read = new TaskCompletionSource();
+        _server.StandingReadHold = read.Task;
+        var refresh = card.Refresh(Token);
+
+        write.SetResult();
+        await saving;
+        read.SetResult();
+        await refresh;
+
+        Assert.Equal("Mine.", card.General.Text);
+        Assert.Equal(Labels.InstructionsSaved, card.General.Status);
+    }
+
+    [Fact]
+    public async Task Typing_the_old_text_again_ends_the_question_and_the_next_read_shows_the_saved_one()
+    {
+        var card = await Read();
+        card.General.Text = "Mine.";
+        _server.StandingAll = "Other.";
+        await card.Refresh(Token);
+
+        card.General.Text = "Write plain English.";
+        Assert.False(card.General.HasConflict);
+        await card.Refresh(Token);
+
+        Assert.Equal("Other.", card.General.Text);
+        Assert.Null(card.General.Theirs);
+    }
+
+    [Fact]
+    public async Task A_read_that_finds_the_text_saved_takes_the_error_away()
+    {
+        var card = await Read();
+        _server.StandingWriteError = new Error("SND-CLI-003", ErrorKind.Invalid, "Refused.");
+        card.General.Text = "Mine.";
+        await card.General.Save(Token);
+        _server.StandingAll = "Mine.";
+
+        await card.Refresh(Token);
+
+        Assert.False(card.General.HasError);
+    }
+
+    [Fact]
     public async Task A_text_changed_elsewhere_is_not_overwritten()
     {
         var card = await Read();

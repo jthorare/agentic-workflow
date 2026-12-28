@@ -113,6 +113,29 @@ public sealed class StandingInstructionsTests
     }
 
     [Fact]
+    public async Task A_board_that_comes_back_is_no_longer_called_removed()
+    {
+        var card = await Read();
+        _server.SeedBoards(StandingInstructionsSamples.Board("brd_2", "Billing"));
+        await card.Refresh(Token);
+
+        _server.SeedBoards(StandingInstructionsSamples.Board("brd_1", "Payments"), StandingInstructionsSamples.Board("brd_2", "Billing"));
+        await card.Refresh(Token);
+
+        Assert.False(card.HasBoardNote);
+    }
+
+    [Fact]
+    public async Task A_board_list_that_cannot_be_read_is_said()
+    {
+        _server.BoardsError = new Aw.Kernel.Error("SND-API-011", Aw.Kernel.ErrorKind.Unavailable, "The views are behind.");
+
+        var card = await Read();
+
+        Assert.Equal(Labels.InstructionsBoardsFailed(_server.BoardsError), card.StateText);
+    }
+
+    [Fact]
     public async Task Boards_with_one_name_are_told_apart()
     {
         _server.SeedBoards(StandingInstructionsSamples.Board("brd_1", "Work", "acme/app"), StandingInstructionsSamples.Board("brd_2", "Work", "acme/api"));
