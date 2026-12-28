@@ -92,7 +92,8 @@ public sealed class SpokenNamesTests
     {
         var window = Page("9-mate", open: false);
 
-        var said = window.GetVisualDescendants().OfType<TextBlock>().Select(static t => AutomationProperties.GetName(t));
+        var said = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible)
+            .Select(static t => ControlAutomationPeer.CreatePeerForElement(t).GetName());
 
         Assert.Contains(said, static name => name?.StartsWith("You, ", StringComparison.Ordinal) == true);
         window.Close();
