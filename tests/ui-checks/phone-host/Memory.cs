@@ -31,6 +31,8 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public void OpenSettings() => say("open-settings");
 
+    public void Announce(string words) => say($"announce: {words}");
+
     public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
     {
         say($"owner-check {method}: {reason}");

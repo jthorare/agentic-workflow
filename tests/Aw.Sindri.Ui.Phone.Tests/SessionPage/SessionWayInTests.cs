@@ -5,6 +5,7 @@ using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -91,6 +92,21 @@ public sealed class SessionWayInTests : IDisposable
     [InlineData("antigravity", false)]
     public void Only_an_agent_with_a_transcript_offers_a_chat(string provider, bool offers) =>
         Assert.Equal(offers, new WallTarget(provider, "s1").KeepsTalk);
+
+    // why: the chat speaks through the phone, and a page that isn't handed it stays silent
+    [Fact]
+    public Task The_chats_of_the_app_speak_through_the_phone() => OnUi(() =>
+    {
+        Action<string> phone = static _ => { };
+        var context = Context("studio") with { Announce = phone };
+
+        using var session = SessionTab.For(context, new WallTarget("claude-code", "s1"));
+        using var mate = MateTab.For(context);
+
+        Assert.Same(phone, session.Chat.Announce);
+        Assert.Same(phone, mate.Chat.Announce);
+        return Task.CompletedTask;
+    });
 
     private PhoneTabContext Context(string id)
     {

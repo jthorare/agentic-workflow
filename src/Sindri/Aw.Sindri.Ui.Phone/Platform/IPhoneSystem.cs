@@ -14,4 +14,8 @@ public interface IPhoneSystem
 
     /// <summary>Opens this app's page in the phone's Settings.</summary>
     public void OpenSettings();
+
+    /// <summary>Has VoiceOver speak a sentence once. Without VoiceOver nothing happens.</summary>
+    /// <param name="words">The sentence.</param>
+    public void Announce(string words);
 }
