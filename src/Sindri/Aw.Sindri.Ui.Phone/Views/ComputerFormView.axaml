@@ -17,14 +17,14 @@
         <TextBox x:Name="HostBox" Classes="phone" Text="{Binding Host}" AutomationProperties.Name="Host" PlaceholderText="studio-mac.local"
                  TextInputOptions.ContentType="Url" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
         <TextBlock Classes="phone-caption" Text="{Binding HostNote}" IsVisible="{Binding HostNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <Grid ColumnDefinitions="*,96" ColumnSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel Spacing="4">
             <TextBlock Classes="phone-label" Text="User" />
             <TextBox Classes="phone" Text="{Binding User}" AutomationProperties.Name="User" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Classes="phone-label" Text="Port" />
-            <TextBox Classes="phone" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
+            <TextBox Classes="phone" MinWidth="96" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
           </StackPanel>
         </Grid>
         <StackPanel IsVisible="{Binding AsksPassword}" Spacing="4">

@@ -6,8 +6,9 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// <summary>The form that starts an agent.</summary>
 internal sealed partial class StartView : UserControl
 {
-    // why: the room the page must keep is counted in lines of the prompt, so that it follows the person's text size
-    private const double PromptLines = 2;
+    // why: the room the page must keep is counted in lines of the prompt, so that it follows the person's text size. It is never more than
+    // the box grows to, and a page that keeps less than the box hides a part of it, with the cursor
+    private const double PromptLines = 4;
     private const double LineOfText = 1.25;
 
     public StartView()
@@ -30,7 +31,7 @@ internal sealed partial class StartView : UserControl
     private void PlaceStart()
     {
         var foot = StartButton.DesiredSize.Height + WhereLine.DesiredSize.Height + Foot.Margin.Top + Foot.Margin.Bottom + Foot.Spacing;
-        Panel target = Root.Bounds.Height - foot >= PromptLines * LineOfText * PromptBox.FontSize ? Foot : PageStack;
+        Panel target = Root.Bounds.Height - foot >= Math.Min(PromptBox.MaxHeight, PromptLines * LineOfText * PromptBox.FontSize) ? Foot : PageStack;
         if (Root.Bounds.Height <= 0 || ReferenceEquals(StartButton.Parent, target))
         {
             return;
