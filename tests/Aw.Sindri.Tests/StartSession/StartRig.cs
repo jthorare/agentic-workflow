@@ -45,6 +45,8 @@ internal sealed class StartRig : IDisposable
 
     public OpenGate Gate { get; } = new();
 
+    public FakeShutdown Shutdown { get; } = new();
+
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
@@ -57,9 +59,9 @@ internal sealed class StartRig : IDisposable
     private StartSessionService Service(IStartedSessions book) =>
         new(
             new StartPreflight(Base.Profiles, Catalog, Checks, Host),
-            new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock),
+            new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), book, Host, Shutdown, Base.Clock),
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
-            Host, book, Base.Callers, Host, Gate, Base.Clock);
+            Host, book, Base.Callers);
 
     public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
 
