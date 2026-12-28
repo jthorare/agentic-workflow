@@ -50,9 +50,10 @@ internal static class CardWakeSentences
     }
 
     /// <summary>The reply state in which a message that waits with no agent gives the seat's reason, when the seat has one.</summary>
-    // why: the seat knows what keeps the agent away, such as a missing folder, and a person must read it before a press (issue 7026)
+    // why: the seat knows what keeps the agent away, such as a missing folder, and a person must read it before a press (issue 7026);
+    // while a reply is outstanding or the card refuses more, that repair alone brings no agent back, so the row promises nothing
     internal static CardReplyState WithReasons(CardReplyState state, CardAgentSeat? seat) =>
-        state.Waiting is { } waiting && seat is not null ? state with { Waiting = [.. waiting.Select(row => row with { Note = Reason(row, seat) })] } : state;
+        state is { Waiting: { } waiting, PendingReplyId: null } && seat is { Refusal: null } ? state with { Waiting = [.. waiting.Select(row => row with { Note = Reason(row, seat) })] } : state;
 
     private static string Reason(CardReplyWaiting row, CardAgentSeat seat) =>
         string.Equals(row.Note, NoAgent, StringComparison.Ordinal)
