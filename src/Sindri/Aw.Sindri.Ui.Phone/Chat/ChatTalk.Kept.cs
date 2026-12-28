@@ -72,7 +72,7 @@ internal sealed partial class ChatTalk
     }
 
     // why: a delivered one whose line lies before what is read, or never comes, would stay for good. Only after the read: let go sooner, its line could settle a
-    // lost one with the same words
+    // lost one with the same words. So one stays while a doubted one has its words: an older page may still bring its line, and it has Dismiss
     private void Shed()
     {
         if (!_sheds)
@@ -82,7 +82,8 @@ internal sealed partial class ChatTalk
 
         _sheds = false;
         var old = _clock.GetUtcNow() - _letGo;
-        foreach (var bubble in _lines.Open.Where(b => b.IsDelivered && b.Tried < old).ToArray())
+        var doubted = _lines.Open.Where(static b => b.IsDoubtful).Select(static b => b.Text).ToHashSet(StringComparer.Ordinal);
+        foreach (var bubble in _lines.Open.Where(b => b.IsDelivered && b.Tried < old && !doubted.Contains(b.Text)).ToArray())
         {
             _lines.Drop(bubble);
         }
