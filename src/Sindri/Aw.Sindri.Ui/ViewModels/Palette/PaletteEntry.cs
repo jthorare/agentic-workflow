@@ -84,6 +84,8 @@ internal sealed partial class PaletteEntry : ObservableObject
         : Control is { IsAccepted: true } ? Status   // the outcome names the command already: "Rebuild views: done"
         : Status.Length > 0 ? Label + ", " + Status
         : HasDot ? WorkName
+        : Spoken.Length > 0 ? Spoken
+        : HasDetail ? Label + ", " + Detail
         : Label;
 
     /// <summary>True for a catalog row.</summary>
@@ -129,8 +131,8 @@ internal sealed partial class PaletteEntry : ObservableObject
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForCard(BoardCardViewModel card, string? board = null)
     {
-        var tag = card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
-        var label = tag.Length == 0 ? card.DisplayTitle : tag + " " + card.DisplayTitle;
+        var tag = TagOf(card);
+        var label = CardLabel(card);
         var (dot, state) = StateOf(card);
         return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null)
         {
@@ -142,6 +144,13 @@ internal sealed partial class PaletteEntry : ObservableObject
             HeldBy = other => string.Equals(other.Id, card.Id, StringComparison.Ordinal),
         };
     }
+
+    private static string TagOf(BoardCardViewModel card) => card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
+
+    /// <summary>A card row's label: its number or key, then its title.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The label.</returns>
+    internal static string CardLabel(BoardCardViewModel card) => TagOf(card) is { Length: > 0 } tag ? tag + " " + card.DisplayTitle : card.DisplayTitle;
 
     /// <summary>A page entry's page, or null.</summary>
     public PageId? Page { get; }
@@ -203,22 +212,28 @@ internal sealed partial class PaletteEntry : ObservableObject
     /// </summary>
     /// <param name="query">The query, lower case, without spaces; not empty.</param>
     /// <returns>The rank.</returns>
-    internal int Rank(string query)
+    internal int Rank(string query) => (Grade(Label, Card, query) * 2) + (Page is null ? 1 : 0);
+
+    /// <summary>The grade of <see cref="Rank"/>, for a label no row was made for yet.</summary>
+    /// <param name="text">The label.</param>
+    /// <param name="card">Its card, or null.</param>
+    /// <param name="query">The query, lower case, without spaces; not empty.</param>
+    /// <returns>0 to 4.</returns>
+    internal static int Grade(string text, BoardCardViewModel? card, string query)
     {
-        var label = Label.ToLowerInvariant();
+        var label = text.ToLowerInvariant();
         var squeezed = label.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var grade = squeezed == query || IsNumbered(query) ? 0
+        return squeezed == query || IsNumbered(card, query) ? 0
             : squeezed.StartsWith(query, StringComparison.Ordinal) ? 1
             : label.StartsWith(query, StringComparison.Ordinal) || label.Contains(" " + query, StringComparison.Ordinal) ? 2
             : squeezed.Contains(query, StringComparison.Ordinal) ? 3
             : 4;
-        return (grade * 2) + (Page is null ? 1 : 0);
     }
 
     // True when the query is its card's issue or pull request number typed whole, with or without "#": "43" is #43 and not #143.
-    private bool IsNumbered(string query)
+    private static bool IsNumbered(BoardCardViewModel? card, string query)
     {
-        return Card is { } card && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
+        return card is not null && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
 
         bool Is(string tag) => tag.Length > 0 && tag.TrimStart('#').Equals(query.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
     }

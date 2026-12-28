@@ -33,12 +33,6 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>Adds a card with a title to that board's first column.</summary>
     internal Action<string>? AddCard { get; init; }
 
-    /// <summary>"Couldn't read: issues", or empty when every source answered.</summary>
-    public string Unread { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>True when a source could not be read.</summary>
-    public bool HasUnread { get; private set => Set(ref field, value); }
-
     // the same bounds as Sindri's: it refuses fewer letters with no digit, and a longer text
     private const int LongestSearch = 500;
 
@@ -132,7 +126,7 @@ internal sealed partial class CommandPaletteViewModel
 
         PaletteSection pulls = new(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
         // why: the cards' tests are from the last board read, so they are said only while that read is kept current
-        var held = BoardIsCurrent?.Invoke() == true ? Cards?.Invoke() ?? [] : [];
+        var held = BoardIsCurrent?.Invoke() == true ? Held : [];
         foreach (var pull in pulls.Entries)
         {
             pull.ShowChecks(held);
@@ -161,13 +155,5 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim())])];
-    }
-
-    private void NameUnread(string query)
-    {
-        List<string> names = _agentsFailed ? ["agents"] : [];
-        names.AddRange(Kept(query)?.Failed ?? []);
-        Unread = names.Count == 0 ? string.Empty : Labels.PaletteUnread(string.Join(", ", names));
-        HasUnread = names.Count > 0;
     }
 }

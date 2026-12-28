@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>What the command palette asks a card (<see cref="BoardCardViewModel"/>, continued; issue 6088).</summary>
 internal sealed partial class BoardCardViewModel
 {
+    /// <summary>"step 3 of 6" while the card's status counts steps, or null.</summary>
+    internal string? StepWords => _status is { Step: { } step, Steps: { } steps } ? Labels.PaletteStep(step, steps) : null;
+
     /// <summary>Its pull request's tests as served ("pass", "fail", "running"), or null.</summary>
     internal string? Checks => _pr?.Ci;
 

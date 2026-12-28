@@ -144,7 +144,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         var at = Selected is { } selected ? runs.IndexOf(selected) : -1;
         FollowsSelection = true;
         Selected = runs[Math.Clamp(at + by, 0, runs.Count - 1)];
-        Announce();
+        Announce(moved: true);
     }
 
     /// <summary>
@@ -254,13 +254,14 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
 
     // The live region says the selected entry (its name carries the status) and where it is among the entries that run;
     // "Nothing matches" when empty; never "" (Avalonia #22312 crashes VoiceOver on an empty live region).
-    private void Announce() => Announcement = Describe();
+    private void Announce(bool moved = false) => Announcement = Describe(moved);
 
-    private string Describe()
+    // why: the words of a source that failed are said when the rows change, not again at each arrow press
+    private string Describe(bool moved = false)
     {
         var runs = Counted();
-        return IsEmpty ? NoMatches
-            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}")
+        return IsEmpty ? NoMatches + Unheard()
+            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}") + (moved ? string.Empty : Unheard())
             : Labels.Palette;
     }
 
