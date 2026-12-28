@@ -22,6 +22,8 @@
 #                                         (GET /sindri/events) pass --stream: curl -N with the same human headers and
 #                                         token, the body straight to stdout as it arrives (no buffer file, no status
 #                                         line; exit 0 when it ends, 1 on an HTTP error status, 3 when no response came).
+#   Every verb runs with Jev, the paid model over HTTP, blocked (#5669): AW_JUDGE_JEV_URL is a closed loopback port unless the caller set a loopback
+#   address of its own, and AW_JUDGE_JEV_REGION and TYPESAFE_API_KEY are unset.
 #   sindri-prove.sh url                   the base URL, for session requests written by hand (no caller header)
 #   sindri-prove.sh publish [--session [--repo NAME]]
 #                                         GET /sindri/context/map/publish (code index spec 6.4): how the current map was published, or that it
@@ -53,7 +55,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/with-tty.sh"
 
 die() { echo "sindri-prove: $*" >&2; exit 2; }
-usage() { sed -n '5,31p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '5,33p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-}" in
   -h | --help) usage; exit 0 ;;
@@ -122,6 +124,16 @@ guard() {
 
 guard
 export AW_SINDRI_PORT=0
+
+# Jev is a paid model over HTTP, and serve asks it when a pull request is opened (#5669). JevEndpoint.cs takes only a loopback address and asks the real
+# Jev with any other value, so one it would refuse becomes a closed port here. A check's own stand-in on loopback stays.
+jev_stand_in() {
+  [[ "$1" =~ ^https?://(127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})(/[^@[:space:]]*)?$ ]] && [ "${BASH_REMATCH[2]}" -le 65535 ]
+}
+jev_stand_in "${AW_JUDGE_JEV_URL:-}" || AW_JUDGE_JEV_URL=http://127.0.0.1:9/
+export AW_JUDGE_JEV_URL
+unset AW_JUDGE_JEV_REGION TYPESAFE_API_KEY
+
 read -r -a SINDRI_CMD <<< "${SINDRI:-dotnet run --project $ROOT/src/Sindri/Aw.Sindri.Host --}"
 
 base_url() {

@@ -8,12 +8,13 @@
 #                                  starts by itself may ask a model (#5650): labeling is off in the profile, and
 #                                  context-map-refresh (map cleanup) and context-concept-scan are paused. Every verb also
 #                                  puts stub claude, codex, cursor-agent, agy and gh first on PATH: each writes its call to
-#                                  <home>/ui-fixture-agents/calls.txt and fails. After any call but the three model lists
+#                                  <home>/ui-fixture-agents/calls.txt and fails. Jev, the paid model over HTTP, gets a
+#                                  stand-in on loopback that does the same (#5669; needs python3), and no key. After any call but the three model lists
 #                                  every verb exits 2 and names it (down stops the control plane first).
 #                                  FIXTURE_LABELING=<dir under the home with the check's own stub CLIs>, given to up only,
 #                                  keeps labeling and the services on and puts that dir in front of the stubs.
 #   sindri-ui-fixture.sh agent-calls
-#                                  print the agent CLI calls that are not a model list; exit 1 when there are any
+#                                  print the agent CLI and Jev calls that are not a model list; exit 1 when there are any
 #   sindri-ui-fixture.sh stall     insert one row of a registered event type with an unparseable payload into
 #                                  <home>/ledger.db: the projection throws and the views stall (the stalled banner)
 #   sindri-ui-fixture.sh unstall   delete that row again (then Rebuild views recovers)
@@ -309,11 +310,58 @@ cursor-agent --list-models"
 AGENT_SERVICES="context-map-refresh context-concept-scan"
 LABELING_OFF="context:
   labeling: { enabled: false }"
+# The stand-in for Jev: each POST becomes one line in calls.txt and gets a 503. It ends when its port file is gone or names another port ('down', or a
+# deleted home), and after 12 hours. Then its port is closed, so a call still reaches nobody.
+JEV_STAND_IN='
+import http.server, os, re, sys, threading, time
+folder, port = sys.argv[1], int(sys.argv[2])
+class Jev(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8", "replace")
+        asked = re.search(r"\"instructions\":\s*\"((?:[^\"\\\\]|\\\\.){0,200})", body)
+        line = "jev POST %s %s" % (self.path, re.sub(r"\\\\.", " ", asked.group(1)) if asked else "")
+        with open(folder + "/calls.txt", "a") as calls: calls.write(" ".join(line.split()) + "\n")
+        self.send_response(503); self.send_header("Content-Length", "0"); self.end_headers()
+    def log_message(self, *args): pass
+http.server.ThreadingHTTPServer.daemon_threads = True
+try: server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Jev)
+except OSError: server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Jev)
+port = str(server.server_address[1])
+with open(folder + "/jev.port.new", "w") as f: f.write(port + "\n")
+os.replace(folder + "/jev.port.new", folder + "/jev.port")
+threading.Thread(target=server.serve_forever, daemon=True).start()
+end = time.time() + 12 * 3600
+while time.time() < end:
+    time.sleep(0.5)
+    try:
+        if open(folder + "/jev.port").read().strip() != port: break
+    except OSError: break
+'
 agents_dir() { printf '%s\n' "$AW_SINDRI_HOME/ui-fixture-agents"; }
+
+jev_port() { cat "$(agents_dir)/jev.port" 2>/dev/null; }
+jev_listens() { [ -n "$(jev_port)" ] && (exec 3<> "/dev/tcp/127.0.0.1/$(jev_port)") 2>/dev/null; }
+
+# Serve keeps the address it was started with, so a stand-in that ended comes back on its old port.
+jev_block() {
+  local _
+  unset AW_JUDGE_JEV_REGION TYPESAFE_API_KEY
+  case "$verb" in
+    down | agent-calls) ;;
+    *)
+      if ! jev_listens; then
+        need python3
+        python3 -I -c "$JEV_STAND_IN" "$(agents_dir)" "$(jev_port || echo 0)" < /dev/null > /dev/null 2>&1 &
+        for _ in $(seq 50); do ! jev_listens || break; sleep 0.1; done
+        jev_listens || die "the stand-in for Jev did not start, so a check could ask the real one (#5669)"
+      fi ;;
+  esac
+  export AW_JUDGE_JEV_URL="http://127.0.0.1:$(jev_port || echo 9)/"
+}
 
 # Serve finds its CLIs on the PATH it is started with, so this covers every start and restart by any verb.
 agents_stub() {
-  local dir name log given
+  local dir name log given keychain
   dir="$(agents_dir)"
   mkdir -p "$dir/bin" || die "can't make $dir/bin"
   printf -v log '%q' "$dir/calls.txt"
@@ -325,6 +373,13 @@ agents_stub() {
       printf 'printf "%%s\\n" "${line//[$'"'\\r\\n'"']/ }" >> %s\necho "%s: the UI fixture runs no real agent CLI (#5650)" >&2\nexit 1\n' "$log" "$name"
     } > "$dir/bin/$name.$$" && chmod 755 "$dir/bin/$name.$$" && mv -f "$dir/bin/$name.$$" "$dir/bin/$name" || die "can't write the stub $name"
   done
+  # On a Mac serve also looks for the Jev key in the keychain. Exit 44 is the tool's own answer for no such entry; anything else goes to the real tool.
+  keychain="$(type -aP security | grep -vxF "$dir/bin/security" | head -1)"
+  if [ -n "$keychain" ]; then
+    { printf '#!/usr/bin/env bash\ncase " $* " in *" agentic-workflow-typesafe "*) exit 44 ;; esac\n'
+      printf 'exec %q "$@"\n' "$keychain"
+    } > "$dir/bin/security.$$" && chmod 755 "$dir/bin/security.$$" && mv -f "$dir/bin/security.$$" "$dir/bin/security" || die "can't write the stub security"
+  fi
   if [ "$verb" = up ]; then
     rm -f "$dir/labeling"
     if [ -n "${FIXTURE_LABELING:-}" ]; then
@@ -335,13 +390,15 @@ agents_stub() {
   fi
   export PATH="$dir/bin:$PATH"
   if [ -s "$dir/labeling" ]; then PATH="$(cat "$dir/labeling"):$PATH"; fi
-  # A full path to the real claude would pass the stubs by, and a Jev key needs no CLI at all.
-  unset AW_SINDRI_CLAUDE_BIN TYPESAFE_API_KEY
+  # A full path to the real claude would pass the stubs by.
+  unset AW_SINDRI_CLAUDE_BIN
+  jev_block
 }
 
 # Who asked, by the opening of its prompt (the .cs file holds the text; sindri-ui-fixture-agents.test.sh fails when one of them changes).
 agent_caller() {
   case "$1" in
+    "jev POST "*) echo "Jev, the paid model over HTTP" ;;
     *"Name each group of related source files as one feature"*) echo "context-map-refresh (feature names)" ;;
     *"Name each group of related features as one core concept"*) echo "context-map-refresh (concept names)" ;;
     *"A product map was proposed by tools"*) echo "context-map-refresh (cleanup)" ;;
@@ -371,7 +428,7 @@ agent_calls() {
 agents_refuse() {
   local calls
   calls="$(agent_calls_list | cut -c1-200)"
-  [ -z "$calls" ] || die "an agent CLI was called that is not a model list (#5650; a stub answered, nothing was spent):
+  [ -z "$calls" ] || die "an agent CLI or Jev was called, and not for a model list (#5650; a stub answered, nothing was spent):
 $calls"
 }
 
@@ -501,6 +558,7 @@ drift() {
 down() {
   local rc=0
   "$PROVE" human stop || rc=$?
+  rm -f "$(agents_dir)/jev.port"
   agents_refuse
   return "$rc"
 }
@@ -903,7 +961,7 @@ projects_profile() {
   [ -f "$profile" ] || die "no live profile at $profile: run 'up' first"
   if ! grep -q "teams: \[$PROJECTS_TEAM\]" "$profile"; then
     local sources="  sources:\n    linear: { teams: [$PROJECTS_TEAM] }\n    github: { repos: [$PROJECTS_GH_REPOS] }"
-    if [ "$(sed -n '/^context:/,/^[^ ]/{/^ /p}' "$profile")" = "${LABELING_OFF#*$'\n'}" ]; then
+    if [ "$(sed -n '/^context:/,/^[^ ]/{/^ /p;}' "$profile")" = "${LABELING_OFF#*$'\n'}" ]; then
       # the section 'up' wrote holds only the labeling line: the sources go under it
       awk -v e="$sources" '{print} /^context:/ {print e}' "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "projects: can't add the Linear team to $profile"
       approve >&2

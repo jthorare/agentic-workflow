@@ -27,6 +27,8 @@ REAL="$WORK/real-calls"; : > "$REAL"
 for name in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$name" "$REAL" > "$WORK/real/$name"; chmod +x "$WORK/real/$name"
 done
+# The Mac keychain tool: it would print the owner's Jev key.
+printf '#!/bin/sh\necho "security $*" >> "%s"\necho real-answer\n' "$WORK/keychain" > "$WORK/real/security"; chmod +x "$WORK/real/security"; : > "$WORK/keychain"
 export PATH="$WORK/real:$PATH"
 
 # What serve does on its own: three model lists at start, and the calls named in STUB_ASKS ('|' between them).
@@ -37,6 +39,11 @@ echo "$*" >> "$STUB_LOG"
 case "$*" in
   "profile validate --json") echo '{"valid":true,"hash":"abcdef0123456789"}' ;;
   "--headless")
+    printf '%s|%s|%s\n' "${AW_JUDGE_JEV_URL-unset}" "${AW_JUDGE_JEV_REGION-unset}" "${TYPESAFE_API_KEY-unset}" >> "$STUB_LOG.jev"
+    [ -z "${STUB_JEV:-}" ] || python3 -I -c '
+import sys, urllib.request
+try: urllib.request.urlopen(urllib.request.Request(sys.argv[1], data=sys.argv[2].encode()), timeout=5)
+except Exception as e: print(e)' "$AW_JUDGE_JEV_URL" "$STUB_JEV" >> "$STUB_LOG.answer"
     codex debug models; cursor-agent --list-models; agy models
     IFS='|' read -r -a asks <<< "${STUB_ASKS:-}"
     for a in "${asks[@]}"; do read -r -a words <<< "$a"; "${words[@]}"; done ;;
@@ -103,6 +110,33 @@ opening "Order these search results by how useful" "a context query"
 opening "Decide for each numbered product area" "a context query"
 contains "a call with another text is an unknown caller" "$(fixture "$TMPDIR/call-claude-15" agent-calls 2>&1)" "unknown caller: claude -p label"
 
+# --- Jev, the paid model serve asks over HTTP (#5669) ---
+# Opening a pull request asks it with no CLI in between. The box's own setting is not loopback here, and .invalid never resolves: a red test sends nothing.
+export AW_JUDGE_JEV_URL=https://jev.invalid/ AW_JUDGE_JEV_REGION=us TYPESAFE_API_KEY=box-key
+jev_env() { tail -1 "$STUB_LOG.jev" 2>/dev/null; }
+loopback() { case "$1" in http://127.0.0.1:[1-9]*/"|unset|unset") echo yes ;; *) echo "no: $1" ;; esac; }
+J="$TMPDIR/jev"; mkdir -p "$J"
+fixture "$J" up >/dev/null 2>&1; check "up exits 0 with the box's Jev settings in the environment" "$?" "0"
+check "serve gets a loopback Jev, no region and no key" "$(loopback "$(jev_env)")" "yes"
+fixture "$J" agent-calls >/dev/null 2>&1; check "a Jev nobody asked is no call" "$?" "0"
+printf '{"url":"http://127.0.0.1:7999"}\n' > "$J/control.json"
+STUB_JEV='{"model":"jev","questions":{"q":{"type":"choice","instructions":"Rate each changed file\nfor review"}}}' fixture "$J" reviews down >/dev/null 2>&1
+check "a restart by another verb gets the same block" "$(loopback "$(jev_env)")" "yes"
+contains "a Jev call is refused" "$(cat "$STUB_LOG.answer" 2>/dev/null)" "503"
+out="$(fixture "$J" agent-calls 2>&1)"; check "agent-calls exits 1 after a Jev call" "$?" "1"
+contains "it names Jev and what was asked" "$out" "Jev, the paid model over HTTP: jev POST / Rate each changed file"
+out="$(fixture "$J" items 2>&1)"; check "after a Jev call the next verb fails" "$?" "2"
+out="$(fixture "$J" down 2>&1)"; check "down fails after a Jev call" "$?" "2"
+port="$(jev_env | sed 's/.*127.0.0.1:\([0-9]*\).*/\1/')"
+gone=no; for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || { gone=yes; break; }; sleep 0.1; done
+check "down ends the stand-in for Jev" "$gone" "yes"
+unset AW_JUDGE_JEV_URL AW_JUDGE_JEV_REGION TYPESAFE_API_KEY
+: > "$WORK/keychain"
+"$J/ui-fixture-agents/bin/security" find-generic-password -s agentic-workflow-typesafe -a TYPESAFE_API_KEY -w >/dev/null 2>&1
+check "the keychain gives no Jev key (exit 44, as for no entry)" "$?" "44"
+check "the real keychain tool is not asked for it" "$(cat "$WORK/keychain")" ""
+check "any other keychain question still reaches the real tool" "$("$J/ui-fixture-agents/bin/security" list-keychains 2>/dev/null)" "real-answer"
+
 # --- a restart by another verb keeps the stubs ---
 B="$TMPDIR/b"; mkdir -p "$B"
 fixture "$B" up >/dev/null 2>&1
@@ -146,7 +180,7 @@ EOF3
 : > "$STUB_LOG"
 out="$(ends $'codex debug models\nclaude -p late\n' 0)"
 contains "a passing check with a late call exits 1" "$out" "exit 1"
-contains "it names the check, the caller and the call" "$out" "FAIL: some-check: an agent CLI was called (#5650; a stub answered, nothing was spent): unknown caller: claude -p late"
+contains "it names the check, the caller and the call" "$out" "FAIL: some-check: an agent CLI or Jev was called (#5650; a stub answered, nothing was spent): unknown caller: claude -p late"
 contains "the control plane was stopped first" "$(cat "$STUB_LOG")" "stop"
 check "a check with only model lists keeps its exit 0" "$(ends $'codex debug models\n' 0)" "exit 0"
 check "a setup failure keeps its exit 2" "$(ends "" 2)" "exit 2"
