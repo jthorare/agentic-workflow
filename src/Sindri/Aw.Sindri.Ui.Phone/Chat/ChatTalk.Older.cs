@@ -130,7 +130,7 @@ internal sealed partial class ChatTalk
 
             var got = await read(place, conversation, CancellationToken.None).ConfigureAwait(true);
             // why: the chat left the screen, or the other side started again meanwhile
-            if (_running is null || !Is(_conversation, conversation) || _place != place)
+            if (Gone(conversation, place))
             {
                 OlderNote = null;
                 return null;
@@ -152,6 +152,8 @@ internal sealed partial class ChatTalk
         OlderNote = ChatWords.OlderPaused;
         return null;
     }
+
+    private bool Gone(string conversation, long place) => _running is null || !Is(_conversation, conversation) || _place != place;
 
     // How many messages of the page now stand above the others.
     private int Add(MateMessagesView page, long place)
