@@ -39,8 +39,10 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>True when a source could not be read.</summary>
     public bool HasUnread { get; private set => Set(ref field, value); }
 
-    // the same bounds as Sindri's: it refuses fewer letters with no digit, and more than 500 characters
-    private static bool Searchable(string query) => query.Length <= 500 && (query.Length >= FewestLetters || query.Any(char.IsAsciiDigit));
+    // the same bounds as Sindri's: it refuses fewer letters with no digit, and a longer text
+    private const int LongestSearch = 500;
+
+    private static bool Searchable(string query) => query.Length <= LongestSearch && (query.Length >= FewestLetters || query.Any(char.IsAsciiDigit));
 
     // true from a key press until Sindri has answered that text
     private bool Waiting(string query) => Search is not null && Searchable(query) && !string.Equals(query, _answered, StringComparison.Ordinal);
@@ -142,7 +144,7 @@ internal sealed partial class CommandPaletteViewModel
     // only once Sindri has answered and read everything: offered earlier, the card would hold the selection when the results land
     private IEnumerable<PaletteSection> NewCardSection(string query)
     {
-        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
+        if (query.Length < FewestLetters || query.Length > LongestSearch || IsLink(query) || Waiting(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
         {
             return [];
         }

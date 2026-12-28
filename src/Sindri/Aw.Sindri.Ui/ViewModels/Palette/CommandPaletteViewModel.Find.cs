@@ -76,6 +76,7 @@ internal sealed partial class CommandPaletteViewModel
 
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));
+        OnChanged(nameof(NoMatches));
         NameUnread(query);
         FollowsSelection = false;
         Selected = Entries.FirstOrDefault(e => e.IsEnabled);
