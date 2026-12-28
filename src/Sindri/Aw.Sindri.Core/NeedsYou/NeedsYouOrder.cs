@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Core.NeedsYou;
 
 /// <summary>
-/// The order of the human's list: urgency (pulse, colour, calm), then since, then id. Among the colour rows the questions come first, newest first,
+/// The order of the human's list: urgency (pulse, colour, calm), then since, then id. Among the colour rows the questions and the asking agents come first, newest first,
 /// and the failed runs last, grouped by workflow.
 /// </summary>
 public static class NeedsYouOrder
@@ -36,12 +36,14 @@ public static class NeedsYouOrder
         return
         [
             .. sorted.Where(static r => r.Urgency == Urgency.Pulse),
-            .. colour.Where(static r => r.Kind == NeedsYouKind.Question).Reverse(),   // why: a question waits for an answer, so the newest one is on top
-            .. colour.Where(static r => r.Kind is not (NeedsYouKind.Question or NeedsYouKind.RunFailed)),
+            .. colour.Where(static r => Waits(r.Kind)).Reverse(),   // why: a question waits for an answer, so the newest one is on top
+            .. colour.Where(static r => !Waits(r.Kind) && r.Kind != NeedsYouKind.RunFailed),
             .. FailedRuns(colour),
             .. sorted.Where(static r => r.Urgency == Urgency.Calm),
         ];
     }
+
+    private static bool Waits(NeedsYouKind kind) => kind is NeedsYouKind.Question or NeedsYouKind.AgentAsks;
 
     // why: one broken schedule fails many times, so a workflow's failed runs sit together: the workflow that failed last first, newest run first.
     // A run's subject is '<slug>.<revision>:<occurrence>' (NeedsYouRows.RunSubject), and a slug holds no '.'.

@@ -128,9 +128,9 @@ internal sealed partial class ReviewFindingsViewModel
     }
 
     // why: a finding that isn't on a line of this head says why, and what the viewer did before comes back with it
-    private void Place(ReviewRunResult result, bool current, IReadOnlyList<ReviewFindingViewModel> unplaced)
+    private void Place(bool current, IReadOnlyList<ReviewFindingViewModel> unplaced)
     {
-        foreach (var finding in result.Findings)
+        foreach (var finding in _findings)
         {
             var why = !current ? Labels.ReviewNoPostOlder : unplaced.Contains(finding) ? Labels.ReviewNoPostLine : string.Empty;
             finding.Stands(why);

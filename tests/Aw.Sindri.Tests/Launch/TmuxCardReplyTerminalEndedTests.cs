@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -35,7 +36,7 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
             "",
         ];
         _ = ExecutableScript.Write(script, string.Join('\n', lines));
-        return new TmuxCardReplyTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), _home.Path);
+        return new TmuxCardReplyTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), _home.Path, new FakeLaunchFiles());
     }
 
     private void WriteEnd()
