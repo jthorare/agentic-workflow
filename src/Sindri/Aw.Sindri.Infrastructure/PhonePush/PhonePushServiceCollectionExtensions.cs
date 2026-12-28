@@ -11,10 +11,12 @@ internal static class PhonePushServiceCollectionExtensions
         .AddSingleton(static sp => new ApplePushKeys(Folder(sp)))
         .AddSingleton(static sp => new ApplePushRefusal(Folder(sp)))
         .AddSingleton<IPhonePush>(static sp => new ApplePush(sp.GetRequiredService<ApplePushKeys>(), sp.GetRequiredService<ApplePushRefusal>(), Client(), ApplePushHosts.Apple, sp.GetRequiredService<TimeProvider>()))
-        .AddScoped<IDoctorChecks>(static sp => new PushDoctorChecks(sp.GetRequiredService<ApplePushKeys>(), sp.GetRequiredService<ApplePushRefusal>()));
+        .AddScoped<IDoctorChecks, PushDoctorChecks>();
 
     private static string Folder(IServiceProvider services) => Path.Combine(services.GetRequiredService<SindriSettings>().Home, "apns");
 
-    // why: one client for the life of serve, as Apple asks for connections that stay open; the pool is renewed for DNS changes
+    // why: one client for the life of serve, so sends close together share a connection; an idle one closes, and every one is renewed within an hour for DNS changes
+#pragma warning disable CA2000 // the client owns the handler and disposes it
     private static HttpClient Client() => new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromHours(1) }) { Timeout = TimeSpan.FromSeconds(30) };
+#pragma warning restore CA2000
 }

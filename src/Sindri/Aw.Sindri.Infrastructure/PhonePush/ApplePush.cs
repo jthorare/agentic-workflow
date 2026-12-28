@@ -7,17 +7,17 @@ namespace Aw.Sindri.Infrastructure.PhonePush;
 /// It logs nothing and no outcome holds the address, which is in the request's path.
 /// </summary>
 /// <param name="keys">The owner's key.</param>
-/// <param name="refusal">Keeps why the last send didn't get through.</param>
+/// <param name="refusal">Keeps why the last send to each phone didn't get through.</param>
 /// <param name="http">The client; it follows no redirect.</param>
 /// <param name="hosts">Apple's servers.</param>
 /// <param name="clock">Ages the signed note and paces the tries.</param>
 internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, HttpClient http, ApplePushHosts hosts, TimeProvider clock) : IPhonePush
 {
-    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan _giveUpAfter = TimeSpan.FromMinutes(10);
 
-    private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _firstWait = TimeSpan.FromSeconds(5);
 
-    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(4);
+    private static readonly TimeSpan _longestWait = TimeSpan.FromMinutes(4);
 
     private readonly ApplePushSigner _signer = new(clock);
 
@@ -40,11 +40,11 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
         var outcome = await Deliver(key, address, note, cancellationToken).ConfigureAwait(false);
         if (outcome.Result == PushResult.Failed)
         {
-            refusal.Write(outcome.Reason ?? "Unknown");
+            refusal.Write(address, outcome.Reason ?? "Unknown");
         }
         else
         {
-            refusal.Clear();
+            refusal.Clear(address);
         }
 
         return outcome;
@@ -61,8 +61,8 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
 
     private async ValueTask<PushOutcome> Deliver(ApplePushKey key, PushAddress address, PushNote note, CancellationToken cancellationToken)
     {
-        var until = clock.GetUtcNow() + GiveUpAfter;
-        var wait = FirstWait;
+        var started = clock.GetTimestamp();   // why: not the time of day, which can be set back
+        var wait = _firstWait;
         var renewed = false;
         while (true)
         {
@@ -74,20 +74,20 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
                 continue;
             }
 
-            if (!answer.Again || clock.GetUtcNow() + wait > until)
+            if (!answer.Again || clock.GetElapsedTime(started) + wait > _giveUpAfter)
             {
                 return answer.Outcome;
             }
 
             await Task.Delay(wait, clock, cancellationToken).ConfigureAwait(false);
-            wait = wait * 2 < LongestWait ? wait * 2 : LongestWait;
+            wait = wait * 2 < _longestWait ? wait * 2 : _longestWait;
         }
     }
 
     private async ValueTask<ApplePushAnswer> Post(ApplePushKey key, string signed, PushAddress address, PushNote note, CancellationToken cancellationToken)
     {
         var host = address.Environment == PushEnvironment.Sandbox ? hosts.Sandbox : hosts.Production;
-        using var request = ApplePushRequest.Build(host, address, note, key, signed, clock.GetUtcNow());
+        using var request = ApplePushRequest.Build(new Uri(host, "/3/device/" + address.DeviceToken), note, key.Topic, signed, clock.GetUtcNow());
         try
         {
             using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);

@@ -4,7 +4,7 @@ namespace Aw.Sindri.Infrastructure.PhonePush;
 
 /// <summary>Doctor's 'remote:push' line: off (no Apple key), on, or why a notification would not get through. It asks Apple nothing.</summary>
 /// <param name="keys">The owner's key.</param>
-/// <param name="refusal">Why the last send didn't get through.</param>
+/// <param name="refusal">Why the last send to a phone didn't get through.</param>
 internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refusal) : IDoctorChecks
 {
     internal const string Name = "remote:push";
@@ -24,8 +24,9 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
             return new DoctorCheck(Name, CheckState.Ok, "off: no Apple key at " + keys.KeyPath, Fix: null);
         }
 
-        return refusal.Read() is { } reason
-            ? new DoctorCheck(Name, CheckState.Warn, "the last notification didn't get through: " + reason, "check key.json and the key against the Apple developer account; the line clears when a notification gets through")
+        var reasons = refusal.Read();
+        return reasons.Count > 0
+            ? new DoctorCheck(Name, CheckState.Warn, "the last notification to a phone didn't get through: " + string.Join(", ", reasons), "check key.json and the key against the Apple developer account; the line clears when a notification to that phone gets through")
             : new DoctorCheck(Name, CheckState.Ok, "on: the Apple key can sign", Fix: null);
     }
 }

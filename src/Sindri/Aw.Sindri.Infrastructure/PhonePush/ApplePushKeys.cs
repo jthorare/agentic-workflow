@@ -1,14 +1,17 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace Aw.Sindri.Infrastructure.PhonePush;
 
 /// <summary>
 /// The owner's Apple key in Sindri's home: 'apns/key.p8' as downloaded from Apple, mode 600 or narrower, and 'apns/key.json' with
 /// "keyId", "teamId" and "topic" (the app's bundle id). Read again for every send, so a changed or narrowed file counts at once.
+/// The key file is opened once: its mode is read from the open file, and so is its text. A link is refused.
 /// </summary>
 /// <param name="folder">The 'apns' folder.</param>
-internal sealed class ApplePushKeys(string folder)
+/// <param name="open">Opens the key file; a test changes the path while the file is open.</param>
+internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>? open = null)
 {
     internal const string KeyFile = "key.p8";
 
@@ -22,17 +25,23 @@ internal sealed class ApplePushKeys(string folder)
     {
         try
         {
+            if (new FileInfo(KeyPath).LinkTarget is not null)
+            {
+                return new ApplePushKeyRead(Key: null, "the key file is a link, so it isn't used", "put the file itself at " + KeyPath);
+            }
+
             if (!File.Exists(KeyPath))
             {
                 return new ApplePushKeyRead(Key: null);
             }
 
-            if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(KeyPath) & ~OwnerOnlyBits) != 0)
+            using var handle = (open ?? Open)(KeyPath);
+            if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(handle) & ~OwnerOnlyBits) != 0)
             {
                 return new ApplePushKeyRead(Key: null, "others can use the key file, so it isn't used", $"chmod 600 '{KeyPath}'");
             }
 
-            return Load();
+            return Load(Text(handle));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -40,9 +49,17 @@ internal sealed class ApplePushKeys(string folder)
         }
     }
 
-    private ApplePushKeyRead Load()
+    private static SafeFileHandle Open(string path) => File.OpenHandle(path);
+
+    private static string Text(SafeFileHandle handle)
     {
-        var pem = File.ReadAllText(KeyPath);
+        using var stream = new FileStream(handle, FileAccess.Read);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    private ApplePushKeyRead Load(string pem)
+    {
         if (!Signs(pem))
         {
             return new ApplePushKeyRead(Key: null, KeyFile + " is not a P-256 private key", "download the key from Apple again and put it at " + KeyPath);
@@ -76,7 +93,7 @@ internal sealed class ApplePushKeys(string folder)
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            return Text(root, "keyId") is { } id && Text(root, "teamId") is { } team && Text(root, "topic") is { } topic
+            return Member(root, "keyId") is { } id && Member(root, "teamId") is { } team && Member(root, "topic") is { } topic
                 ? new ApplePushKey(id, team, topic, pem)
                 : null;
         }
@@ -87,7 +104,7 @@ internal sealed class ApplePushKeys(string folder)
     }
 
     // why: these go into HTTP headers, so only printable ASCII without spaces is a value
-    private static string? Text(JsonElement root, string name) =>
+    private static string? Member(JsonElement root, string name) =>
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
         && value.GetString() is { Length: > 0 } text && text.All(static c => c is > ' ' and <= '~')
             ? text

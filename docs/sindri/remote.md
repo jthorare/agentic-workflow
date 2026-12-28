@@ -218,8 +218,10 @@ Sindri does not send notifications yet. The part that talks to Apple is in place
 
 A computer that should send them needs two files in the `apns` folder of the Sindri home:
 
-1. `key.p8`: the key you make in your Apple developer account. Run `chmod 600` on it. Sindri refuses a key that others can use.
+1. `key.p8`: the key you make in your Apple developer account. Run `chmod 600` on it. Sindri refuses a key that others can use, and a link.
 2. `key.json`: `{"keyId":"...","teamId":"...","topic":"<the app's bundle id>"}`.
+
+The mode keeps other users of the computer out. It does not keep out an agent session that runs outside the sandbox: that session runs as you and can read the key.
 
 A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
 

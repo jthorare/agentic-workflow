@@ -13,9 +13,9 @@ namespace Aw.Sindri.Infrastructure.PhonePush;
 /// <param name="clock">Says how old the signed note is.</param>
 internal sealed class ApplePushSigner(TimeProvider clock)
 {
-    private static readonly TimeSpan UseFor = TimeSpan.FromMinutes(50);
+    private static readonly TimeSpan _useFor = TimeSpan.FromMinutes(50);
 
-    private static readonly TimeSpan NotBefore = TimeSpan.FromMinutes(20);
+    private static readonly TimeSpan _notBefore = TimeSpan.FromMinutes(20);
 
     private readonly Lock _gate = new();
 
@@ -26,7 +26,7 @@ internal sealed class ApplePushSigner(TimeProvider clock)
         lock (_gate)
         {
             var now = clock.GetUtcNow();
-            if (_last is { } last && last.Key == key && now - last.At < UseFor)
+            if (_last is { } last && last.Key == key && Younger(now - last.At, _useFor))
             {
                 return last.Signed;
             }
@@ -49,7 +49,7 @@ internal sealed class ApplePushSigner(TimeProvider clock)
                 return true;
             }
 
-            if (clock.GetUtcNow() - last.At < NotBefore)
+            if (Younger(clock.GetUtcNow() - last.At, _notBefore))
             {
                 return false;
             }
@@ -58,6 +58,9 @@ internal sealed class ApplePushSigner(TimeProvider clock)
             return true;
         }
     }
+
+    // why: a negative age means the clock was set back, so how old the signed note is isn't known
+    private static bool Younger(TimeSpan age, TimeSpan than) => age >= TimeSpan.Zero && age < than;
 
     private static string Sign(ApplePushKey key, DateTimeOffset now)
     {
