@@ -3410,6 +3410,24 @@
       "confirm": null
     },
     {
+      "action": "StopSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sessions/{provider}/{id}/stop",
+      "cli": "sindri agents stop <provider>/<id>",
+      "ui": "ready",
+      "destructive": true,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "StopTodoNote",
       "class": "request",
       "allowedCallers": [

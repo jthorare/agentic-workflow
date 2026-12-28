@@ -75,7 +75,7 @@ public sealed class TerminalHeaderControlsTests : FrameHost
         {
             var button = Named<Button>(window, name);
             var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X;   // why: both are in the shown window
-            Assert.True(right <= 872, $"{name} ends at {right}");
+            Assert.True(right <= 872, name + " ends outside the window");
         }
 
         window.Close();
