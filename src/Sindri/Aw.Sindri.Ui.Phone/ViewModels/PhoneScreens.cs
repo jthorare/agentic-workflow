@@ -65,6 +65,9 @@ internal sealed partial class PhoneScreens
     /// <summary>Gets what speaks to a person who uses VoiceOver.</summary>
     internal required PhoneVoice Voice { get; init; }
 
+    /// <summary>Gets what says whether the app is on the screen and unlocked.</summary>
+    internal required Func<bool> InFront { get; init; }
+
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }
 
