@@ -23,6 +23,14 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
+
+        // why: counted before the occupant is read, so an agent that starts in between has an old number beside it and a press is refused, never aimed at it unseen
+        var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        if (number.IsError)
+        {
+            return number.Error;
+        }
+
         var open = await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
         var seat = open.IsError ? open.Error : await Occupant(card, cancellationToken).ConfigureAwait(false);
         if (seat.IsError)
@@ -38,7 +46,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
 
         var waiting = read.Value;
         var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
-        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
+        var listed = seat.Value with { Generation = number.Value, Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && CardWakeSentences.Held(card.Card.Id, open.Value) is { } held
@@ -142,6 +150,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             Route = Wake,
             Resumable = row?.Resumable ?? false,
             Provider = row?.Target.Value,
+            Model = row?.Model,
             Launch = launch.Value,
             Run = row?.Step.Run,
             Node = row?.Step.Node,

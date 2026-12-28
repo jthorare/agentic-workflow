@@ -99,6 +99,19 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Contains($"--request-id {Id} --seat 4", Err, StringComparison.Ordinal);
     }
 
+    // the old number is refused each time, so the hint to send the same call again would lead nowhere
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_choice_refused_for_an_old_seat_number_does_not_offer_the_same_call_again()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.Conflict, """{"type":"about:blank","title":"SND-WAKE-004","status":409,"detail":"The card's seat changed"}""");
+
+        var code = await Run(api, "card", "wake", Card, "--text", "x", "--agent", "codex", "--seat", "3", "--request-id", Id);
+
+        Assert.Equal(2, code);
+        Assert.StartsWith("SND-WAKE-004 ", Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("--request-id", Err, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_seat_that_cannot_be_read_sends_nothing()
     {

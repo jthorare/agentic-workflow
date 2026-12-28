@@ -18,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
 internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>] [--json] [--no-start]"
+    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity> [--seat <n>]] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
@@ -59,21 +59,60 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return parsed.Words.Count == 0 && parsed.Only("--cancel", "--json", "--no-start");
         }
 
-        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--json", "--no-start")
+        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--seat", "--json", "--no-start")
+            && Chooses(parsed)
             && parsed.Words.Count == (parsed.Value("--pr") is null ? 1 : 0)
             && ((parsed.Value("--text") is null) == parsed.Has("--stdin"));
     }
 
+    // why: a chosen agent goes with the number of the seat it was chosen for; for a pull request the verb knows no card to read it from
+    private static bool Chooses(BoardCardArgs parsed) => parsed.Value("--seat") is { } seat
+        ? parsed.Value("--agent") is not null && Number(seat) is not null
+        : parsed.Value("--agent") is null || parsed.Value("--pr") is null;
+
+    private static long? Number(string seat) => long.TryParse(seat, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    // the number '--seat' gives, or the one the card's seat has now; null when no agent is chosen
+    private async Task<Kernel.Result<long?>> Seen(BoardCardArgs parsed, CancellationToken ct)
+    {
+        if (parsed.Value("--agent") is null || parsed.Value("--seat") is not null)
+        {
+            return parsed.Value("--seat") is { } given ? Number(given) : (long?)null;
+        }
+
+        var read = await client.GetView<CardAgentSeat>(SeatPath(parsed.Words[0]), ct).ConfigureAwait(false);
+        return read.IsError ? read.Error : read.Value.Value.Generation;
+    }
+
+    // why: a failed request may still have arrived, and only the same id with the same number is never sent twice; an old number is refused each time
+    private static Kernel.Error Again(Kernel.Error error, string id, long? seat)
+    {
+        if (string.Equals(error.Code, SindriErrors.WakeSeatChanged.Code, StringComparison.Ordinal))
+        {
+            return error;
+        }
+
+        var number = seat is { } sent ? string.Create(CultureInfo.InvariantCulture, $" --seat {sent}") : string.Empty;
+        return error with { Message = $"{error.Message} (to try again without sending it twice, add --request-id {id}{number})" };
+    }
+
+    private static string SeatPath(string card) => "/sindri/boards/cards/" + Uri.EscapeDataString(card) + "/agent";
+
     private async Task<int> Wake(BoardCardArgs parsed, CancellationToken ct)
     {
+        var seat = await Seen(parsed, ct).ConfigureAwait(false);
+        if (seat.IsError)
+        {
+            return await output.Error(seat.Error).ConfigureAwait(false);
+        }
+
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var id = parsed.Value("--request-id") ?? Guid.NewGuid().ToString("D");
-        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr")) { Repo = parsed.Value("--repo"), Provider = parsed.Value("--agent"), ExpectSeat = parsed.Value("--agent") is null ? null : 0 };
+        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr")) { Repo = parsed.Value("--repo"), Provider = parsed.Value("--agent"), ExpectSeat = seat.Value };
         var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>("/sindri/agents/wake", request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
-            // why: a failed request may still have arrived, and only the same id is never sent twice
-            return await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --request-id {id})" }).ConfigureAwait(false);
+            return await output.Error(Again(sent.Error, id, seat.Value)).ConfigureAwait(false);
         }
 
         return await Woken(sent.Value, parsed).ConfigureAwait(false);
@@ -107,7 +146,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
     private async Task<int> Seat(BoardCardArgs parsed, CancellationToken ct)
     {
         var fenced = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        var answer = await client.GetView<CardAgentSeat>("/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/agent" + (fenced ? "?fence=1" : string.Empty), ct).ConfigureAwait(false);
+        var answer = await client.GetView<CardAgentSeat>(SeatPath(parsed.Words[0]) + (fenced ? "?fence=1" : string.Empty), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

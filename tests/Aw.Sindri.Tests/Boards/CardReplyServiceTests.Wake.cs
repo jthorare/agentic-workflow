@@ -300,7 +300,7 @@ public sealed partial class CardReplyServiceTests
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: handsOff, Version: 1, KnownInstants.Epoch));
         var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber(), new CardAgentStarts(new CardAgentResume(new OneLaunch(), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), w.Wakes, new PassThroughScrubber()));
-        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
+        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live, new OneLaunch());
     }
 
     /// <summary>The views of <see cref="LiveLaunch"/>, which also find its one launch by id.</summary>
