@@ -36,6 +36,12 @@ internal sealed partial class BoardCards : IBoardCardBatches
             return refused;
         }
 
+        return await AddAll(board, request, key, grant, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<(long Sequence, IReadOnlyList<AddedBoardCard> Cards)>> AddAll(
+        BoardId board, AddBoardCardsRequest request, string key, LeaseGrant grant, CancellationToken cancellationToken)
+    {
         var added = new List<AddedBoardCard>(request.Cards.Count);
         var sequence = 0L;
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
