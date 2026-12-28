@@ -42,12 +42,53 @@ public sealed partial class HomeRowsPageTests
         Settle(_windows[0]);
 
         Press(key, physical);
+        Release(key, physical);
         var folded = home.Groups[0].IsCollapsed;
         Press(key, physical);
 
         Assert.Equal((true, false), (folded, home.Groups[0].IsCollapsed));
         Assert.Same(Head(page, "Needs you"), Focused());
     });
+
+    [Theory]
+    [InlineData(Key.Enter, PhysicalKey.Enter)]
+    [InlineData(Key.Space, PhysicalKey.Space)]
+    public Task A_held_key_on_a_head_folds_its_group_once(Key key, PhysicalKey physical) => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        _ = Head(page, "Needs you").Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+
+        Press(key, physical);
+        Press(key, physical);
+
+        Assert.True(home.Groups[0].IsCollapsed);
+    });
+
+    [Theory]
+    [InlineData(Key.Enter, PhysicalKey.Enter)]
+    [InlineData(Key.Space, PhysicalKey.Space)]
+    public Task A_key_up_that_went_elsewhere_does_not_swallow_the_next_press(Key key, PhysicalKey physical) => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        _ = Head(page, "Needs you").Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        Press(key, physical);
+
+        _ = Tabs(page)[0].Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        _ = Head(page, "Needs you").Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        Press(key, physical);
+
+        Assert.False(home.Groups[0].IsCollapsed);
+    });
+
+    private void Release(Key key, PhysicalKey physical)
+    {
+        _windows[0].KeyRelease(key, RawInputModifiers.None, physical, keySymbol: null);
+        Settle(_windows[0]);
+    }
 
     [Fact]
     public Task Enter_on_a_row_folds_nothing() => OnUi(() =>
