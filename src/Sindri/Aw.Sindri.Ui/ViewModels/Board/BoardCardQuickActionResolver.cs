@@ -36,12 +36,12 @@ internal static partial class BoardCardQuickActionResolver
             return ResolveEnded(card);
         }
 
-        if (LacksFinishedColumn(card, context.Columns))
+        var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
+        if (card.IsPrMerged && IsFinished(card, context.Columns))
         {
-            return null;
+            return ResolveDonePrimary(card, boundSlug, context);
         }
 
-        var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
         var nextColumn = NextOffer(card, context.Columns);
         var primary = card.Column switch
         {

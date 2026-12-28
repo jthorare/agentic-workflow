@@ -5,20 +5,19 @@ internal static partial class BoardCardQuickActionResolver
 {
     // why: finished work goes to the finished column before anything else, except past an open question
     private static string? FinishColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>
-        IsMergedOutsideDone(card) && !card.HasWaitingQuestion ? FinishedColumn(columns) : null;
+        card.IsPrMerged && !card.HasWaitingQuestion && !IsFinished(card, columns) ? FinishedColumn(columns) : null;
 
-    // why: with nowhere to finish, a move or a run would only send merged work back to work
-    private static bool LacksFinishedColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>
-        IsMergedOutsideDone(card) && !card.HasWaitingQuestion && FinishedColumn(columns) is null;
+    // the same two rules as Sindri's own move of a merged card (BoardDoneColumn.Of and Finished), so the button and Auto-move never pick two columns
+    private static string? FinishedColumn(IReadOnlyList<string> columns) =>
+        columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase)) ?? (columns.Count > 0 ? columns[^1] : null);
 
-    private static bool IsMergedOutsideDone(BoardCardViewModel card) => card.IsPrMerged && !card.IsDoneColumn;
-
-    private static string? FinishedColumn(IReadOnlyList<string> columns) => columns.FirstOrDefault(BoardColumnViewModel.IsDoneName);
+    private static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
+        card.IsDoneColumn || (columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
 
     // the column the menu's move goes to; a merged card that stands in a finished column has none
     private static string? MenuColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>
         !card.IsPrMerged ? NextColumn(card.Column, columns)
-        : card.IsDoneColumn ? null
+        : IsFinished(card, columns) ? null
         : FinishedColumn(columns);
 
     // why: Resume gave its place on the button to the finished column, so it stays here
