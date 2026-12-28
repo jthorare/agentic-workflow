@@ -1,9 +1,9 @@
 # Records tests/fixtures/terminal-ws/claude-session.jsonl from a real Claude Code session in a private tmux server. See README.md.
 import subprocess, json, time, os, sys, tempfile
-SOCK="aw-fixture-3381"
+SOCK=os.path.join(tempfile.mkdtemp(prefix="awfix-sock"),"t.sock")
 env={k:v for k,v in os.environ.items() if k!="TMUX"}
 def tm(*a, inp=None):
-    return subprocess.run(["tmux","-L",SOCK,*a],env=env,capture_output=True,text=True,input=inp).stdout
+    return subprocess.run(["tmux","-S",SOCK,*a],env=env,capture_output=True,text=True,input=inp).stdout
 work=tempfile.mkdtemp(prefix="awfix")
 COLS,ROWS=120,36
 tm("new-session","-d","-s","fx","-x",str(COLS),"-y",str(ROWS),"-c",work,"claude","--setting-sources","project","--permission-mode","default")
@@ -54,7 +54,7 @@ run(1.5)
 key("C-u"); run(1)
 key("C-c"); run(0.5); key("C-c"); run(2)
 out.append({"dir":"out","ms":ms(),"msg":{"t":"ping"}}); out.append({"dir":"in","ms":ms()+1,"msg":{"t":"pong"}})
-tm("kill-server")
+tm("kill-server")  # tmux-isolation: ok (tm gives -S and the full path)
 home=os.path.expanduser("~")
 user=os.environ.get("USER","")
 lines=[]

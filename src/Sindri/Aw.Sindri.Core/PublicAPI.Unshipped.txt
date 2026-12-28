@@ -11962,6 +11962,8 @@ Aw.Sindri.Core.Sandbox.Plan.PlanMount.Path.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PlanMount(string! Path, Aw.Sindri.Core.Sandbox.Plan.PlanMountKind Kind, string? Source = null, long? Size = null, string! Reason = "", bool Optional = false, bool PrivateScratch = false) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.get -> bool
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Size.get -> long?
@@ -32621,7 +32623,7 @@ override Aw.Sindri.Core.Launches.LaunchSessionNote.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchSessionNote.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator !=(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator ==(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
-const Aw.Sindri.Core.Views.ViewSchema.Version = 63 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 64 -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Ids.MissionId
 Aw.Sindri.Core.Ids.MissionId.Equals(Aw.Sindri.Core.Ids.MissionId other) -> bool
@@ -33923,6 +33925,39 @@ const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> stri
 static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.AgentAsks = 11 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+Aw.Sindri.Core.NeedsYou.SubjectKind.Card = 10 -> Aw.Sindri.Core.NeedsYou.SubjectKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRoutes.Card(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Ids.BoardCardId card) -> string!
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentAsks(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.get -> Aw.Sindri.Core.Sessions.AskingReason?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.get -> string?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.init -> void
+Aw.Sindri.Core.WaitingNotices.IAskingCards.All(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
+Aw.Sindri.Core.Boards.CardAgentSeat.Choices.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardSeatChoice!>?
+Aw.Sindri.Core.Boards.CardAgentSeat.Choices.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice
+Aw.Sindri.Core.Boards.CardSeatChoice.CardSeatChoice(Aw.Sindri.Core.Launch.AgentId Id, string! Name, bool Picked, string? Missing = null) -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Id.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Boards.CardSeatChoice.Id.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Name.get -> string!
+Aw.Sindri.Core.Boards.CardSeatChoice.Name.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Picked.get -> bool
+Aw.Sindri.Core.Boards.CardSeatChoice.Picked.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Missing.get -> string?
+Aw.Sindri.Core.Boards.CardSeatChoice.Missing.init -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Id, out string! Name, out bool Picked, out string? Missing) -> void
+Aw.Sindri.Core.Boards.CardSeatChoice.Equals(Aw.Sindri.Core.Boards.CardSeatChoice? other) -> bool
+override Aw.Sindri.Core.Boards.CardSeatChoice.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardSeatChoice.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardSeatChoice.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardSeatChoice.operator ==(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
+static Aw.Sindri.Core.Boards.CardSeatChoice.operator !=(Aw.Sindri.Core.Boards.CardSeatChoice? left, Aw.Sindri.Core.Boards.CardSeatChoice? right) -> bool
+Aw.Sindri.Core.Boards.CardSeatChoice.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatChoice!
 const Aw.Sindri.Core.Graph.Blocks.GraphCallEnd.StillRunning = "running" -> string!
 const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.MaxWaitSeconds = 43200 -> int
 const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.PassSeconds = 600 -> int
@@ -33937,3 +33972,11 @@ Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Unreadable = 2 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.FolderReach
 static Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.CutOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+Aw.Sindri.Core.Boards.CardReplySend.Draft = 6 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplySend.NoLetters = 7 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplyRefusals
+static Aw.Sindri.Core.Boards.CardReplyRefusals.Reason(Aw.Sindri.Core.Boards.CardReplySend sent) -> string?
+Aw.Sindri.Core.Mate.MateSend.Draft = 7 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.NoLetters = 8 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Boards.ICardReplyTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ResultFileTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

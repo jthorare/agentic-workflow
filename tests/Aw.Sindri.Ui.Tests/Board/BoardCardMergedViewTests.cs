@@ -43,31 +43,66 @@ public sealed class BoardCardMergedViewTests
     [InlineData(false, false, "merged-card")]
     [InlineData(false, true, "merged-card-ended")]
     [InlineData(true, true, "merged-card-hands-off")]
-    public Task The_opened_card_and_its_column_offer_the_same_and_one_press_finishes_it(bool handsOff, bool ended, string frame) => OnBoard(Merged(handsOff, ended), async (window, hub) =>
+    public Task The_opened_card_and_its_column_offer_the_same_and_a_second_press_starts_no_agent(bool handsOff, bool ended, string frame) => OnBoard(Merged(handsOff, ended), async (window, hub) =>
     {
         var card = hub.Columns.SelectMany(static c => c.All).Single();
         hub.SelectCard(card);
         await hub.LoadReplies(Token);
         Settle(window);
         FrameFile.Save(window, frame);
-        var face = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
         var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
 
-        Assert.Equal((Finish, Finish), (Offered(face), Offered(panel)));
-        if (ended)
-        {
-            var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
-            Assert.Equal((true, Labels.RailResume, false), (rail.IsEffectivelyVisible, (string?)rail.Content, IsFilled(rail)));
-        }
+        Assert.Equal((Finish, Finish), (Offered(Face(window)), Offered(panel)));
+        AssertRailIsSecond(panel, ended);
 
-        var button = Primary(panel).Single();
+        var button = Primary(Face(window)).Single();
         Assert.True(button.IsEffectivelyEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
 
         Assert.Equal((false, "Done"), (card.IsAskingAdvance, card.Column));
         Assert.Contains("move-card crd_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
+        FrameFile.Save(window, frame + "-finished");
+        AssertRailIsSecond(panel, ended);
+
+        Primary(Face(window)).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((false, "Done"), (card.IsStarting, card.Column));
+        Assert.Empty(_server.Woken);
+        _ = Assert.Single(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
     });
+
+    [Fact]
+    public Task A_merged_card_with_the_agent_list_keeps_move_to_done_as_its_one_filled_button() => OnBoard(Merged(handsOff: false, ended: true), seat: new CardAgentSeatView(
+        Occupant: "none", State: "ended", Route: "wake", Choices: [new("claude-code", "Claude Code", Picked: true), new("codex", "Codex")]), body: async (window, hub) =>
+    {
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.All).Single());
+        await hub.LoadReplies(Token);
+        Settle(window);
+        FrameFile.Save(window, "merged-card-agent-list");
+        var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
+
+        Assert.True(panel.GetVisualDescendants().OfType<ComboBox>().Single(static b => string.Equals(b.Name, "DetailRailAgent", StringComparison.Ordinal)).IsEffectivelyVisible);
+        var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
+        Assert.Equal((true, false), (rail.IsEffectivelyVisible, IsFilled(rail)));
+        Assert.Equal(Finish, Offered(panel));
+        Assert.DoesNotContain(panel.GetVisualDescendants().OfType<Button>(), b => b != Primary(panel).Single() && b.IsEffectivelyVisible && IsFilled(b));
+    });
+
+    // the card in its column; a move draws it anew
+    private static Border Face(Window window) =>
+        window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
+
+    // the rail keeps its Resume, never as the filled button
+    private static void AssertRailIsSecond(BoardCardDetailPanel panel, bool ended)
+    {
+        if (ended)
+        {
+            var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
+            Assert.Equal((true, Labels.RailResume, false), (rail.IsEffectivelyVisible, (string?)rail.Content, IsFilled(rail)));
+        }
+    }
 
     private static IEnumerable<Button> Primary(Control within) =>
         within.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("board-qa-primary"));
@@ -84,12 +119,12 @@ public sealed class BoardCardMergedViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body) =>
+    private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body, CardAgentSeatView? seat = null) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardMergedViewTests).Assembly).Dispatch(async () =>
         {
             var board = BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github);
             _server.SeedBoards(board with { Board = board.Board with { Columns = ["To Do", "In Progress", "Done"] } });
-            _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
+            _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = seat ?? new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
             await hub.Refresh(_url, Token);
             var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1500, Height = 800 };

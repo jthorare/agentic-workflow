@@ -50,11 +50,35 @@ internal sealed partial class MateChat
         _typedFor = Draft.Length == 0 ? null : _typedFor ?? conversation;
         if (view.Earlier)
         {
-            _lines.Divide(_after is null ? MateChatWords.Older : MateChatWords.LeftOut);
+            LeftBefore(view);
         }
 
-        _after = _lines.Take(view.Messages ?? [], _after);
-        Status = Lines.Count == 0 ? MateChatWords.Nothing : null;
+        _after = Added(view);
+        TellStart();
+        Status = Lines.Count == 0 && !HasMore ? MateChatWords.Nothing : null;
+    }
+
+    // The place to read on from. A chat that began without a message still has one, so no hole opens when many messages come at once.
+    private long? Added(MateMessagesView view) => _lines.Take(view.Messages ?? [], _after) ?? (_began ? view.Before : null);
+
+    // Older messages are above the first ones, where they can be read; between two reads they are only left out.
+    private void LeftBefore(MateMessagesView view)
+    {
+        if (_after is not null)
+        {
+            _lines.Divide(MateChatWords.LeftOut);
+        }
+        else if (!_began)
+        {
+            if (_lines.IsBare)
+            {
+                Began(view);
+            }
+            else
+            {
+                _lines.Divide(MateChatWords.Older);
+            }
+        }
     }
 
     // The Mate started again. Its old transcript goes on after the last message here (issue 5966), a new one starts over.
@@ -62,8 +86,10 @@ internal sealed partial class MateChat
     {
         if (!sameTranscript)
         {
+            _earlier &= !_lines.IsBare;
             _lines.Leave();
             _after = null;
+            ForgetPlace();
         }
         else if (string.Equals(_typedFor, _conversation, StringComparison.Ordinal))
         {

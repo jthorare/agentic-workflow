@@ -1,6 +1,7 @@
 using Aw.Context.Core.Audience;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
+using Aw.Context.Core.Records;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -64,7 +65,22 @@ internal static class ReviewScopes
     private static async ValueTask<Result<AudienceScope>> AudienceOf(ContextSettings settings, ContextScope scope, CancellationToken cancellationToken)
     {
         var allowed = await RecordMask.Allowed(settings, Asked(scope), scope.Caller.Kind, cancellationToken).ConfigureAwait(false);
-        return allowed.IsError ? allowed.Error : new AudienceScope(allowed.Value);
+        if (allowed.IsError || scope.Caller.Kind == ContextCallerKind.Session)
+        {
+            return allowed.IsError ? allowed.Error : new AudienceScope(allowed.Value);
+        }
+
+        // why: the person reads every repo the profile lists, even when the clone's profile name differs from its GitHub repo
+        HashSet<AudienceKey> set = [.. allowed.Value];
+        foreach (var entry in settings.GitHub?.Repos ?? [])
+        {
+            if (AudienceKey.TryFrom($"repo:{entry}", out var key))
+            {
+                _ = set.Add(key);
+            }
+        }
+
+        return new AudienceScope(set);
     }
 
     // why: a session reads its own repo only (none when it has no repo in scope); anyone else reads every repo in scope

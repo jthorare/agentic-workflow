@@ -108,17 +108,7 @@ internal sealed partial class SqliteProposalStore(LedgerDatabase database, IIdGe
 
     private static SqlStatement ById(ProposalId id) => new(ProposalSql.Select + " WHERE p.id = $id", c => c.Bind("$id", id.Value));
 
-    private async ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken)
-    {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
-        return begun.IsError ? LedgerDatabase.Translate(begun.Error) : begun.Value;
-    }
+    private ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken) => database.BeginWrite(cancellationToken);
 
     private async ValueTask<Result<IReadOnlyList<StoredProposal>>> Read(SqlStatement statement, CancellationToken cancellationToken)
     {

@@ -21,7 +21,7 @@ internal sealed partial class BoardHubViewModel
     // what the card's panel and seat showed when the button was pressed
     private sealed record RailPress(bool Tab, long Generation, string? Session, SeatMark? Seen);
 
-    private async Task<Error?> StartCardAsync(BoardCardViewModel card, string say, CancellationToken cancellationToken)
+    private async Task<Error?> StartCardAsync(BoardCardViewModel card, CardStartAsk ask, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
         {
@@ -35,7 +35,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         ShowTerminalForPress();
-        var body = StartRequest(card.Id, say);
+        var body = StartRequest(card.Id, ask);
         NotePress(card.Id);
         var press = PressOf(card.Id);
         try
@@ -82,12 +82,14 @@ internal sealed partial class BoardHubViewModel
             : refused;
     }
 
-    private CardWakeBody StartRequest(string card, string say)
+    private CardWakeBody StartRequest(string card, CardStartAsk ask)
     {
+        var say = ask.Say;
         var repo = _repoChoices.GetValueOrDefault(card);
-        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal) && (say.Length == 0 || string.Equals(sent.Body.Text, say, StringComparison.Ordinal))
+        var agent = ask.Agent ?? (string.Equals(_replyCard, card, StringComparison.Ordinal) ? OfferTo(card).Named : null);
+        return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal) && string.Equals(sent.Body.Provider, agent, StringComparison.Ordinal) && (say.Length == 0 || string.Equals(sent.Body.Text, say, StringComparison.Ordinal))
             ? sent.Body
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, say, "owner", Repo: repo);
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, say, "owner", ExpectSeat: agent is null ? null : 0, Repo: repo, Provider: agent);
     }
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a

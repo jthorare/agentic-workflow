@@ -68,10 +68,34 @@ internal sealed partial class BoardHubViewModel
     public string AutoMoveText => Labels.BoardAutoMove;
 #pragma warning restore CA1822, MA0041
 
+    /// <summary>Scrolls the board to a card by its id, when wired by the view.</summary>
+    internal Action<string>? RevealCard { get; set; }
+
     /// <summary>Clears the live filter query.</summary>
     internal void ClearFilter() => FilterQuery = string.Empty;
 
     private readonly HashSet<string> _addingCards = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Opens the "+ Add card" form of one column and reads the agents its card can start with.</summary>
+    /// <param name="column">The column receiving the new card.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the agents are listed.</returns>
+    internal async Task BeginAddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        column.BeginAddCard();
+        if (_url is not { } url || _board is not { } board)
+        {
+            return;
+        }
+
+        // why: without an answer the form works as it did before the list, and starts the plain agent
+        var read = await _api.ListBoardAgents(url, board, cancellationToken).ConfigureAwait(true);
+        if (read.IsSuccess)
+        {
+            column.OfferAgents(read.Value.Agents ?? []);
+        }
+    }
 
     /// <summary>Submits the inline "+ Add card" form for one column.</summary>
     /// <param name="column">The column receiving the new card.</param>
@@ -85,6 +109,8 @@ internal sealed partial class BoardHubViewModel
     /// <returns>A task that ends when the start call finishes.</returns>
     internal async Task AddAndStartCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(column);
+        var agent = column.NamedAgent;   // before the add, which empties the form
         if (await AddCard(column, cancellationToken).ConfigureAwait(true) is not { } added)
         {
             return;
@@ -92,7 +118,12 @@ internal sealed partial class BoardHubViewModel
 
         // why: a newer board read may be on its way, or the board doesn't draw this card, so the answer of the add stands in for it
         var card = _cards.TryGetValue((0, added.Card.Id), out var drawn) ? drawn : Undrawn(added.Card);
-        await card.Start(cancellationToken, say: added.Say).ConfigureAwait(true);
+        if (agent is not null)
+        {
+            _agentChoices[added.Card.Id] = agent;   // a refused start is pressed again on the opened card, whose list shows the same agent
+        }
+
+        await card.Start(cancellationToken, say: added.Say, agent: agent).ConfigureAwait(true);
     }
 
     private BoardCardViewModel Undrawn(BoardCardRowView row)
@@ -159,6 +190,8 @@ internal sealed partial class BoardHubViewModel
             column.AddProblem = why;
             return null;
         }
+
+        RevealCard?.Invoke(card.Id);
 
         // why: an agent the card had before knows nothing of new notes; a new card's first message holds them
         return (card, existing && notes is not null ? Labels.BoardNotesAdded : string.Empty);
