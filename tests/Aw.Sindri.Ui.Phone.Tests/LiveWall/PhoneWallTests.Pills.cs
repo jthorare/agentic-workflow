@@ -85,6 +85,55 @@ public sealed partial class PhoneWallTests
         Assert.Equal(2, wall.Pills.Count(static p => p.IsSelected));
     }
 
+    [Fact]
+    public async Task A_pill_says_its_name_its_state_in_words_and_that_it_is_picked()
+    {
+        _sessions.AddRange([Session("a"), Session("b", "asking"), Session("c", "idle")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        Assert.Equal(["t-a, Running, selected", "t-b, Asking", "t-c, Idle"], wall.Pills.Select(static p => p.Spoken), StringComparer.Ordinal);
+
+        wall.Select("claude-code/b");
+        Assert.Equal(["t-a, Running", "t-b, Asking, selected", "t-c, Idle"], wall.Pills.Select(static p => p.Spoken), StringComparer.Ordinal);
+
+        // nobody hears from a session while the wall is off the screen, so no state is claimed
+        wall.Hide();
+        Assert.Equal(["t-a", "t-b, selected", "t-c"], wall.Pills.Select(static p => p.Spoken), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_state_that_changes_is_said_by_the_same_pill()
+    {
+        _sessions.AddRange([Session("a"), Session("b")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        var pill = wall.Pills[1];
+        var changed = new List<string?>();
+        pill.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _sessions[1] = _sessions[1] with { State = "asking" };
+        await wall.Refresh(Cancel);
+
+        Assert.Same(pill, wall.Pills[1]);
+        Assert.Equal("t-b, Asking", pill.Spoken);
+        Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
+
+        changed.Clear();
+        _sessions[1] = _sessions[1] with { Title = "Retry" };
+        await wall.Refresh(Cancel);
+
+        Assert.Equal("Retry, Asking", pill.Spoken);
+        Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
+
+        changed.Clear();
+        wall.Select("claude-code/b");
+
+        Assert.Equal("Retry, Asking, selected", pill.Spoken);
+        Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
+    }
+
     private async Task<PhoneWallViewModel> Forty()
     {
         _sessions.AddRange(Enumerable.Range(0, ManyPills).Select(static i => Session(i.ToString(CultureInfo.InvariantCulture))));
