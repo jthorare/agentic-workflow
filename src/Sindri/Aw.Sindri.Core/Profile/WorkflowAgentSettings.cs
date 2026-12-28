@@ -23,6 +23,10 @@ public sealed record WorkflowAgentSettings(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MinFreeMemory { get; init; }
 
+    /// <summary>The agents this computer may use, names with commas between them (L21): 'claude-code' or 'antigravity, claude-code, codex'. Absent: every agent that is installed and signed in.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Use { get; init; }
+
     /// <summary>The pick is asked for (once consent is recorded).</summary>
     public const string On = "on";
 

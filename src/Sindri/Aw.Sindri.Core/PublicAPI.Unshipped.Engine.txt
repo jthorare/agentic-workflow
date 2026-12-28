@@ -878,3 +878,46 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Launches.AgentPick
+Aw.Sindri.Core.Launches.AgentPick.<Clone>$() -> Aw.Sindri.Core.Launches.AgentPick!
+Aw.Sindri.Core.Launches.AgentPick.AgentPick(Aw.Sindri.Core.Launch.AgentId Agent, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.AgentSkip!>! Skipped) -> void
+Aw.Sindri.Core.Launches.AgentPick.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Agent, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.AgentSkip!>! Skipped) -> void
+Aw.Sindri.Core.Launches.AgentPick.Equals(Aw.Sindri.Core.Launches.AgentPick? other) -> bool
+override Aw.Sindri.Core.Launches.AgentPick.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.AgentPick.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.AgentPick.ToString() -> string!
+static Aw.Sindri.Core.Launches.AgentPick.operator !=(Aw.Sindri.Core.Launches.AgentPick? left, Aw.Sindri.Core.Launches.AgentPick? right) -> bool
+static Aw.Sindri.Core.Launches.AgentPick.operator ==(Aw.Sindri.Core.Launches.AgentPick? left, Aw.Sindri.Core.Launches.AgentPick? right) -> bool
+Aw.Sindri.Core.Launches.AgentPick.Agent.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Launches.AgentPick.Agent.init -> void
+Aw.Sindri.Core.Launches.AgentPick.Skipped.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.AgentSkip!>!
+Aw.Sindri.Core.Launches.AgentPick.Skipped.init -> void
+Aw.Sindri.Core.Launches.AgentPick.Why.get -> string?
+Aw.Sindri.Core.Launches.AgentSkip
+Aw.Sindri.Core.Launches.AgentSkip.<Clone>$() -> Aw.Sindri.Core.Launches.AgentSkip!
+Aw.Sindri.Core.Launches.AgentSkip.AgentSkip(Aw.Sindri.Core.Launch.AgentId Agent, string! Reason) -> void
+Aw.Sindri.Core.Launches.AgentSkip.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Agent, out string! Reason) -> void
+Aw.Sindri.Core.Launches.AgentSkip.Equals(Aw.Sindri.Core.Launches.AgentSkip? other) -> bool
+override Aw.Sindri.Core.Launches.AgentSkip.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.AgentSkip.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.AgentSkip.ToString() -> string!
+static Aw.Sindri.Core.Launches.AgentSkip.operator !=(Aw.Sindri.Core.Launches.AgentSkip? left, Aw.Sindri.Core.Launches.AgentSkip? right) -> bool
+static Aw.Sindri.Core.Launches.AgentSkip.operator ==(Aw.Sindri.Core.Launches.AgentSkip? left, Aw.Sindri.Core.Launches.AgentSkip? right) -> bool
+Aw.Sindri.Core.Launches.AgentSkip.Agent.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Launches.AgentSkip.Agent.init -> void
+Aw.Sindri.Core.Launches.AgentSkip.Reason.get -> string!
+Aw.Sindri.Core.Launches.AgentSkip.Reason.init -> void
+Aw.Sindri.Core.Launch.AgentOrder
+static Aw.Sindri.Core.Launch.AgentOrder.Agents.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>!
+static Aw.Sindri.Core.Launch.AgentOrder.Name(Aw.Sindri.Core.Launch.AgentId agent) -> string!
+Aw.Sindri.Core.Profile.AgentUse
+const Aw.Sindri.Core.Profile.AgentUse.Key = "workflow.agent.use" -> string!
+static Aw.Sindri.Core.Profile.AgentUse.Names(string? use) -> System.Collections.Generic.IReadOnlyList<string!>?
+static Aw.Sindri.Core.Profile.AgentUse.Allows(Aw.Sindri.Core.Profile.SindriProfile? profile, Aw.Sindri.Core.Launch.AgentId agent) -> bool
+static Aw.Sindri.Core.Profile.AgentUse.Refusal(Aw.Sindri.Core.Profile.SindriProfile? profile, Aw.Sindri.Core.Launch.AgentId agent) -> Aw.Kernel.Error?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.Use.get -> string?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.Use.init -> void
+Aw.Sindri.Core.Launches.AgentPicker
+Aw.Sindri.Core.Launches.AgentPicker.AgentPicker(Aw.Sindri.Core.Launch.IAgentCatalog! catalog, Aw.Sindri.Core.Launch.IStartChecks! checks, Aw.Sindri.Core.Profile.IApprovedProfile! profile) -> void
+Aw.Sindri.Core.Launches.AgentPicker.First(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentPick!>>
+Aw.Sindri.Core.Launches.AgentPicker.Usable(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>! agents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>!>>
