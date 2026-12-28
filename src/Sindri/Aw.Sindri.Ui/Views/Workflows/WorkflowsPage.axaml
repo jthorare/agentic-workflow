@@ -44,6 +44,16 @@
                       <TextBlock Classes="caption subtle" Text="{Binding CodeHeading}" />
                       <SelectableTextBlock Classes="mono" Text="{Binding CodeText}" TextWrapping="Wrap" />
                     </StackPanel>
+                    <Panel IsVisible="{Binding HasLastMessage}">
+                    <StackPanel Name="StepLastMessage" Spacing="4" DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel">
+                      <TextBlock Classes="caption subtle" Text="{Binding HeadingText}" />
+                      <TextBlock Classes="caption" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                      <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">
+                        <SelectableTextBlock Name="StepLastMessageText" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                      </ScrollViewer>
+                      <Button HorizontalAlignment="Left" Content="{Binding LoadText}" Click="OnLoadLastMessage" IsVisible="{Binding CanLoad}" AutomationProperties.Name="{Binding LoadText}" />
+                    </StackPanel>
+                    </Panel>
                     <StackPanel Spacing="2" IsVisible="{Binding HasInput}">
                       <TextBlock Classes="caption subtle" Text="{Binding InputHeading}" />
                       <SelectableTextBlock Classes="mono" Text="{Binding InputText}" TextWrapping="Wrap" />

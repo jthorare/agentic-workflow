@@ -24,6 +24,9 @@ internal sealed class ParsedFile
     /// <summary>A Codex 'exec' run: its prompt came on the command line, typed by a script as often as a person.</summary>
     public bool NonInteractive { get; set; }
 
+    /// <summary>True when only the end of the file was read, so <see cref="First"/> and <see cref="Cwd"/> are not the conversation's.</summary>
+    public bool IsTail { get; set; }
+
     public int SkippedLines { get; set; }
 
     public void Saw(DateTimeOffset at)
