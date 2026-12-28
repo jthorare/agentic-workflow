@@ -90,6 +90,63 @@ public sealed class NoticesKeptTests
         Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
     });
 
+    [Fact]
+    public void A_switch_the_person_turned_off_stays_off_when_a_cancelled_removal_ends() => Phone.Run(async () =>
+    {
+        var remove = await RemovePageWhileOn();
+        var held = Phone.Sindri.Hold(NoticesRig.Clear);
+        var run = remove.Remove.Run();
+        await Phone.Until(() => _rig.Calls().Contains(NoticesRig.Clear, StringComparer.Ordinal));
+        await remove.Cancel.Run();
+
+        // The computer still hangs, so a tap is not waited for.
+        var row = Assert.Single((await _rig.Open()).Rows);
+        await row.Toggle.Run();
+        Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+        await row.Toggle.Run();
+        held.SetResult();
+        await run;
+        await Phone.App.Notices.Settled;
+
+        Assert.False(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+    });
+
+    [Fact]
+    public void A_second_removal_takes_over_what_the_first_turned_off() => Phone.Run(async () =>
+    {
+        var first = await RemovePageWhileOn();
+        var held = Phone.Sindri.Hold(NoticesRig.Clear);
+        var run = first.Remove.Run();
+        await Phone.Until(() => _rig.Calls().Contains(NoticesRig.Clear, StringComparer.Ordinal));
+        await first.Cancel.Run();
+
+        await Phone.On<ComputersViewModel>().ToggleEdit.Run();
+        await Phone.Tap();
+        await Phone.On<ComputerFormViewModel>().Remove.Run();
+        var second = Phone.On<RemoveComputerViewModel>();
+        Phone.Transport.ThrowOnOpen = new OperationCanceledException("no answer in 15 seconds");
+        var again = second.Remove.Run();
+        Phone.Clock.Advance(TimeSpan.FromSeconds(5));
+        await again;
+
+        // The second one failed while the first still hangs: it puts the switch back itself.
+        Assert.NotNull(second.Problem);
+        Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+        held.SetResult();
+        await run;
+        Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+    });
+
+    [Fact]
+    public void Cancel_after_a_computer_refused_to_forget_puts_the_switch_back() => Phone.Run(async () =>
+    {
+        var remove = await RemovePageThatWasRefused();
+
+        await remove.Cancel.Run();
+
+        Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+    });
+
     // Switch on while connected, then from the list: Edit, the computer's row, Remove.
     private async Task<RemoveComputerViewModel> RemovePageWhileOn()
     {
