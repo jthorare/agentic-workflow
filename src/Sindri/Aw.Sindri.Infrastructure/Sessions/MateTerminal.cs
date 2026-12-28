@@ -43,7 +43,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 
         return target.Rex is { } block
             ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
-            : await _own.Type(MateSession.Name, target.Pid, target.StartTicks, line, careful: null, cancellationToken).ConfigureAwait(false);
+            : await _own.Type(new TypingTarget(MateSession.Name, target.Pid, target.StartTicks), line, careful: null, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<MateSend> ToRex(MateTarget target, MateRexBlock block, string line, CancellationToken cancellationToken)

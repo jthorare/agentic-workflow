@@ -23,13 +23,13 @@ internal sealed class SessionTyping(TmuxSessionHost tmux, IProcessTable processe
     public async ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, string line, CancellationToken cancellationToken)
     {
         var careful = new CarefulTyping();
-        var sent = await Type(tmuxSession, pid, startTicks, line, careful, cancellationToken).ConfigureAwait(false);
+        var sent = await Type(new TypingTarget(tmuxSession, pid, startTicks), line, careful, cancellationToken).ConfigureAwait(false);
         return careful.Unreadable ? MateSend.Unreadable : sent;
     }
 
     /// <summary>Types like <see cref="Send"/>; without <paramref name="careful"/> an unreadable screen or an emptied box stops nothing (the Mate).</summary>
-    internal async ValueTask<MateSend> Type(string tmuxSession, int pid, long startTicks, string line, CarefulTyping? careful, CancellationToken cancellationToken) =>
-        await tmux.SendReply(Host(tmuxSession), line, cancellationToken, () => IsThere(tmuxSession, pid, startTicks, cancellationToken), careful).ConfigureAwait(false) switch
+    internal async ValueTask<MateSend> Type(TypingTarget target, string line, CarefulTyping? careful, CancellationToken cancellationToken) =>
+        await tmux.SendReply(Host(target.TmuxSession), line, cancellationToken, () => IsThere(target.TmuxSession, target.Pid, target.StartTicks, cancellationToken), careful).ConfigureAwait(false) switch
         {
             CardReplySend.Refused => MateSend.Refused,
             CardReplySend.Asking => MateSend.Asking,
