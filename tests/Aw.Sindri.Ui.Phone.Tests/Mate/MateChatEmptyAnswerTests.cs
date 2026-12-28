@@ -13,13 +13,18 @@ public sealed class MateChatEmptyAnswerTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<long> _asked = [];
+    private readonly List<long?> _polled = [];
     private readonly MateChat _chat;
     private MateMessagesView _view = Empty(before: 500);
 
     public MateChatEmptyAnswerTests()
     {
         _chat = new MateChat(
-            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(_view),
+            (after, _, _) =>
+            {
+                _polled.Add(after);
+                return Task.FromResult<Result<MateMessagesView>>(_view);
+            },
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
             _clock)
         {
@@ -35,9 +40,13 @@ public sealed class MateChatEmptyAnswerTests
     public void Polls_add_nothing_and_the_phone_goes_on_from_the_answers_place() => UiPump.Run(async () =>
     {
         await Open();
+        // what Sindri answers to a read after a place
+        _view = _view with { Earlier = false, Before = null };
         await Poll();
         Assert.Empty(_chat.Lines);
         Assert.Equal((null, null), (_chat.Status, _chat.Start));
+        // why: asked without a place, more new messages than one read holds would leave a hole that nothing shows
+        Assert.Equal([null, 500L], _polled);
 
         await _chat.LoadOlder();
         await Poll();

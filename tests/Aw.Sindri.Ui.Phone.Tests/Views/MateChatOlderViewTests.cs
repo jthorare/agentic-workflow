@@ -25,7 +25,16 @@ public sealed partial class MateChatOlderViewTests
     {
         foreach (var count in (int[])[50, 500])
         {
-            var (window, _) = Show(Closed, new Computer(count));
+            var (first, chat) = Show(Closed, new Computer(count));
+            for (var read = 0; read < 10; read++)
+            {
+                _ = chat.LoadOlder();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal(count, chat.Lines.Count);
+            first.Close();
+            var window = Opened(Closed, chat);
 
             Assert.Equal(30, Talk(window).GetRealizedContainers().Count());
             Assert.True(AtEnd(Scroll(window)));
@@ -212,17 +221,22 @@ public sealed partial class MateChatOlderViewTests
     private static (Window Window, MateChat Chat) Show(double width, Computer computer)
     {
         var chat = new MateChat(
-            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(computer.Newest()),
+            (_, _, _) => computer.Read(),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
             new StillClock())
         {
             ReadOlder = (before, _, _) => computer.Before(before),
         };
         chat.Shown(on: true);
+        return (Opened(width, chat), chat);
+    }
+
+    private static Window Opened(double width, MateChat chat)
+    {
         var window = new Window { Width = width, Height = 600, Content = new MateChatView { DataContext = chat } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return (window, chat);
+        return window;
     }
 
     // Scrolls up until neither the offset nor the rows change.

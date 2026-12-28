@@ -20,6 +20,26 @@ public sealed partial class MateChatOlderViewTests
 
         public bool Silent { get; init; }
 
+        // the first answer comes after the view is up
+        public bool Late { get; init; }
+
+        public int Size { get; init; } = 50;
+
+        private TaskCompletionSource<Result<MateMessagesView>>? _first;
+
+        public Task<Result<MateMessagesView>> Read()
+        {
+            if (!Late || _first is { Task.IsCompleted: true })
+            {
+                return Task.FromResult<Result<MateMessagesView>>(Newest());
+            }
+
+            _first ??= new TaskCompletionSource<Result<MateMessagesView>>();
+            return _first.Task;
+        }
+
+        public void Answer() => _first!.SetResult(Newest());
+
         public MateMessagesView Newest() => Silent ? new("a", "idle", [], Earlier: true, Before: count + 1) : Part(count + 1);
 
         public Task<Result<MateMessagesView>> Before(long before)
@@ -52,7 +72,7 @@ public sealed partial class MateChatOlderViewTests
 
         private MateMessagesView Part(int before)
         {
-            var from = Math.Max(1, before - 50);
+            var from = Math.Max(1, before - Size);
             return new MateMessagesView("a", "idle", [.. Enumerable.Range(from, before - from).Select(i => Said(i, words))], from > 1, Before: (Silent || before <= count) && from > 1 ? from : null);
         }
     }
