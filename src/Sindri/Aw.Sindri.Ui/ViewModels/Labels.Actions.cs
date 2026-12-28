@@ -56,7 +56,6 @@ internal static partial class Labels
         ["StopToolkit"] = "Stop toolkit",
         ["PauseToolkit"] = "Pause toolkit",
         ["ResumeToolkit"] = "Resume toolkit",
-        ["ApproveWorkshop"] = "Approve how the app starts",
         ["ReopenTriage"] = "Reopen question for triage",
         ["ResumeWorkflow"] = "Resume workflow run",
         ["RecordReviewReceipt"] = "Record review receipt",
@@ -228,7 +227,7 @@ internal static partial class Labels
         ["ResumeMission"] = "Resume mission",
         ["CancelMission"] = "Cancel mission",
         ["RetryMissionStage"] = "Retry mission stage",
-    }.Concat(WakeActions()).ToFrozenDictionary(StringComparer.Ordinal);
+    }.Concat(WakeActions()).Concat(WorkshopActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>
     internal const string ActionsCard = "Actions";
