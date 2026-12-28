@@ -18,7 +18,7 @@ public sealed class CardWakeSentenceTests
     {
         var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Waiting)]);
 
-        Assert.Equal([new CardReplyWaiting(BoardReplyId.From(Id), CardWakeSentences.Waiting, "go on", "")], state.Waiting);
+        Assert.Equal([new CardReplyWaiting(BoardReplyId.From(Id), CardWakeSentences.Waiting, "go on", "") { At = DateTimeOffset.UnixEpoch }], state.Waiting);
         Assert.Equal("ready", state.Availability);
     }
 

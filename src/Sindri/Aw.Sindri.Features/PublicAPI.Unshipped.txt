@@ -7145,6 +7145,8 @@ Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.CardReplyWaiting!>?
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.init -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting
+Aw.Sindri.Features.Boards.CardReplyWaiting.At.get -> System.DateTimeOffset
+Aw.Sindri.Features.Boards.CardReplyWaiting.At.init -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note, string! Text, string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.<Clone>$() -> Aw.Sindri.Features.Boards.CardReplyWaiting!
 Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note, out string! Text, out string! From) -> void
