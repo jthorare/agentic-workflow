@@ -45,11 +45,13 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         _watches.Add(center.AddObserver(UIApplication.DidEnterBackgroundNotification, _ => Leave(UIApplication.SharedApplication)));
         _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
         _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
+        _watches.Add(center.AddObserver(UIView.VoiceOverStatusDidChangeNotification, _ => ReadAloud()));
     }
 
     private void Started()
     {
         ScaleText();
+        ReadAloud();
 #if DEBUG
         Fixtures.DebugStart.Show(_app);
 #endif
@@ -94,6 +96,8 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         }
     }
 #pragma warning restore MA0155
+
+    private void ReadAloud() => _app?.ReadAloud(UIAccessibility.IsVoiceOverRunning);
 
     private void ScaleText() => _app?.ScaleText(UIFontMetrics.DefaultMetrics.GetScaledValue((nfloat)BodySize) / BodySize);
 }

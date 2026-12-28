@@ -108,6 +108,7 @@ internal sealed class PhoneBook(IPhoneStore store)
         lock (_lock)
         {
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
+            store.ForgetChats(id.Value);
         }
     }
 

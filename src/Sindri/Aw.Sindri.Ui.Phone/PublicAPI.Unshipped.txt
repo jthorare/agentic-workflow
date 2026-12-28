@@ -10,6 +10,8 @@ Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ChatFolder.get -> string?
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ForgetChats(string! computer) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
@@ -93,6 +95,7 @@ Aw.Sindri.Ui.Phone.Views.PhoneApp.Leave() -> System.Threading.Tasks.Task!
 Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp() -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp(Aw.Sindri.Ui.Phone.Platform.PhonePorts! ports) -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.Return() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Phone.Views.PhoneApp.ReadAloud(bool on) -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.ScaleText(double scale) -> void
 override Aw.Sindri.Ui.Phone.Platform.KeyLeft.Equals(object? obj) -> bool
 override Aw.Sindri.Ui.Phone.Platform.KeyLeft.GetHashCode() -> int
