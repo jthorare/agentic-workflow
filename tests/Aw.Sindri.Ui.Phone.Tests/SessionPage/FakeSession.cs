@@ -48,8 +48,10 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
         return Waiting?.Task ?? Task.FromResult(Now);
     }
 
-    public Task<Result<MateMessagesView>> ReadOlder(long before, string conversation, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<MateMessagesView>>(SindriUiErrors.Unreachable.With("not here"));
+    /// <summary>Gets or sets what a read of older messages answers.</summary>
+    internal Result<MateMessagesView> Older { get; set; } = SindriUiErrors.Unreachable.With("not here");
+
+    public Task<Result<MateMessagesView>> ReadOlder(long before, string conversation, CancellationToken cancellationToken) => Task.FromResult(Older);
 
     public Task<Result<MateMessageResult>> Send(MateMessageBody body, CancellationToken cancellationToken)
     {
