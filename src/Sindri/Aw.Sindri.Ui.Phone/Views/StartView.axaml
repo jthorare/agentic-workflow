@@ -65,7 +65,7 @@
               <ItemsControl x:Name="FormRows" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}" MinHeight="{DynamicResource Phone.Tap}" Margin="{DynamicResource Phone.Form.Inset}">
                 <TextBlock Classes="phone-body" VerticalAlignment="Center" TextWrapping="Wrap" Text="Own worktree" />
-                <ToggleSwitch Grid.Column="1" MinHeight="{DynamicResource Phone.Tap}" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="Own worktree" />
+                <ToggleSwitch Grid.Column="1" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="Own worktree" />
               </Grid>
             </StackPanel>
           </Border>
