@@ -125,4 +125,20 @@ public sealed class WorktreesManyRowsTests : FrameHost
 
         await Until(window, () => _server.WorktreeCallLog.Contains("remove wt_1", StringComparer.Ordinal), "the press on Remove now was lost");
     });
+
+    [Fact]
+    public Task Esc_on_a_question_out_of_view_scrolls_to_that_row_and_focuses_it() => OnPage((window, page) =>
+    {
+        var row = page.Rows[Tracked - 1];
+        row.AskRemove();
+        Assert.DoesNotContain(Frames(window), f => ReferenceEquals(f.DataContext, row));
+
+        Assert.True(page.Escape());
+        Settle(window);
+
+        var focused = Assert.IsType<Border>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(row, focused.DataContext);
+        Assert.InRange(focused.TranslatePoint(default, window)?.Y ?? -1, 0, window.Height);
+        return Task.CompletedTask;
+    });
 }

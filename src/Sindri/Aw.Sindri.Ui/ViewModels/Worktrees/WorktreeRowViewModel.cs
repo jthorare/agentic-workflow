@@ -22,8 +22,32 @@ internal sealed class WorktreeRowViewModel : ObservableObject
         (View, _remove, _open, _ask, _zone) = (view, remove, open, ask, zone);
     }
 
-    /// <summary>The worktree as served.</summary>
-    internal WorktreeView View { get; }
+    /// <summary>The worktree as last served.</summary>
+    internal WorktreeView View { get; private set; }
+
+    /// <summary>Whether a served worktree is this row's: the same record at the same path.</summary>
+    /// <param name="view">The worktree as served.</param>
+    /// <returns>True when the row stays for it.</returns>
+    internal bool IsFor(WorktreeView view) =>
+        string.Equals(View.WorktreeId, view.WorktreeId, StringComparison.Ordinal) && string.Equals(View.Path, view.Path, StringComparison.Ordinal);
+
+    /// <summary>Takes what a later read says. The row stays the same object, so its controls, the focus and a press on one of its buttons stay too.</summary>
+    /// <param name="view">The worktree as served now.</param>
+    internal void Update(WorktreeView view)
+    {
+        if (View == view)
+        {
+            return;
+        }
+
+        View = view;
+        if (IsConfirming && !CanRemove)
+        {
+            IsConfirming = false;   // a tree that is being removed by now is not asked about
+        }
+
+        OnChanged(string.Empty);   // every word of the row comes from the view
+    }
 
     /// <summary>The row's name: the branch, or the folder's name when the branch is unknown.</summary>
     public string TitleText => View.Branch.Length > 0 ? View.Branch : LastFolder(View.Path);

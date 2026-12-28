@@ -73,10 +73,7 @@ internal sealed partial class WorktreesPage : UserControl
             return;
         }
 
-        var frame = page.FocusTarget is { } row
-            ? WorktreeRows.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => string.Equals(b.Name, "WorktreeFrame", StringComparison.Ordinal) && ReferenceEquals(b.DataContext, row))
-            : null;
-        _ = ((Control?)frame ?? WorktreesSweep).Focus(NavigationMethod.Tab);
+        _ = ((Control?)(page.FocusTarget is { } row ? FrameOf(page.Rows.IndexOf(row)) : null) ?? WorktreesSweep).Focus(NavigationMethod.Tab);
     }
 
     // Remove and Keep hide the button that was pressed: the row takes focus first, so it is never dropped to nothing.

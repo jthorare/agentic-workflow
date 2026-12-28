@@ -243,6 +243,37 @@ public sealed class WorktreesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_read_keeps_the_row_of_each_tree_that_is_still_listed_in_the_order_served()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"), Wt.Tracked("wt_b", "two"), Wt.Tracked("wt_c", "three"), Wt.Orphan("scratch"));
+        var page = await Shown();
+        var (one, three, scratch) = (page.Rows[0], page.Rows[2], page.Rows[3]);
+
+        _server.SeedWorktrees(Wt.Tracked("wt_c", "three"), Wt.Tracked("wt_d", "four"), Wt.Tracked("wt_a", "one", dirty: true), Wt.Orphan("scratch"));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(["three", "four", "one", "scratch"], page.Rows.Select(static r => r.TitleText), StringComparer.Ordinal);
+        Assert.Equal([three, one, scratch], [page.Rows[0], page.Rows[2], page.Rows[3]]);
+        Assert.True(one.IsDirty);
+    }
+
+    [Fact]
+    public async Task A_kept_row_tells_its_view_only_when_the_tree_changed()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"));
+        var page = await Shown();
+        var told = 0;
+        page.Rows[0].PropertyChanged += (_, _) => told++;
+
+        await page.Refresh(_url, Token);
+        Assert.Equal(0, told);
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one", dirty: true));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(1, told);
+    }
+
+    [Fact]
     public async Task The_page_reads_only_while_it_is_shown()
     {
         var page = new WorktreesPageViewModel(_server);
