@@ -2,11 +2,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -85,7 +83,7 @@ public sealed class SpokenMarksTests
         shown.Polite.Text = "Waits for the agent";
         shown.Look();
         shown.Clock.Advance(TimeSpan.FromSeconds(10));
-        var again = Marked(AutomationLiveSetting.Polite);
+        var again = SpokenPage.Marked(AutomationLiveSetting.Polite);
         again.Text = shown.Polite.Text;
 
         shown.Rows.Children.Remove(shown.Polite);
@@ -99,7 +97,7 @@ public sealed class SpokenMarksTests
     public Task Hidden_far_off_and_unmarked_texts_are_not_spoken() => OnUi(shown =>
     {
         var plain = new TextBlock();
-        var far = Marked(AutomationLiveSetting.Polite);
+        var far = SpokenPage.Marked(AutomationLiveSetting.Polite);
         far.Margin = new(0, 5000, 0, 0);
         shown.Rows.Children.Add(plain);
         shown.Rows.Children.Add(far);
@@ -147,7 +145,7 @@ public sealed class SpokenMarksTests
             var view = new PhoneView { DataContext = rig.App };
             var window = new Window { Width = 381, Height = 600, Content = view };
             window.Show();
-            var text = Marked(AutomationLiveSetting.Polite);
+            var text = SpokenPage.Marked(AutomationLiveSetting.Polite);
             view.Slot.Content = new UserControl { Content = text };
             Dispatcher.UIThread.RunJobs();
             rig.Clock.Advance(TimeSpan.FromSeconds(2));
@@ -208,7 +206,7 @@ public sealed class SpokenMarksTests
     public Task A_text_that_speaks_changes_only_is_quiet_when_it_comes_with_its_words() => OnUi(shown =>
     {
         shown.Open();
-        var old = Marked(AutomationLiveSetting.Assertive);
+        var old = SpokenPage.Marked(AutomationLiveSetting.Assertive);
         old.Classes.Add("on-change");
         old.Text = "Refused";
         shown.Rows.Children.Add(old);
@@ -221,67 +219,11 @@ public sealed class SpokenMarksTests
         Assert.Equal([("Refused again", true)], shown.Said);
     });
 
-    private static TextBlock Marked(AutomationLiveSetting live)
-    {
-        var text = new TextBlock();
-        AutomationProperties.SetLiveSetting(text, live);
-        return text;
-    }
-
-    private static Task OnUi(Action<Shown> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SpokenMarksTests).Assembly).Dispatch(
+    private static Task OnUi(Action<SpokenPage> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SpokenMarksTests).Assembly).Dispatch(
         () =>
         {
-            using var shown = new Shown();
+            using var shown = new SpokenPage();
             body(shown);
         },
         TestContext.Current.CancellationToken);
-
-    // one page with a polite and an assertive text
-    private sealed class Shown : IDisposable
-    {
-        private readonly Window _window;
-        private readonly SpokenMarks _marks;
-
-        internal Shown()
-        {
-            Rows = new StackPanel { Children = { Polite, Urgent } };
-            Page = new UserControl { Content = Rows };
-            var view = new Panel { Children = { Page } };
-            _window = new Window { Width = 381, Height = 600, Content = view };
-            _window.Show();
-            Voice = new PhoneVoice((words, interrupts) => Said.Add((words, interrupts)), Clock);
-            _marks = new SpokenMarks(view, Voice, () => Covered);
-        }
-
-        internal TextBlock Polite { get; } = Marked(AutomationLiveSetting.Polite);
-
-        internal TextBlock Urgent { get; } = Marked(AutomationLiveSetting.Assertive);
-
-        internal StackPanel Rows { get; }
-
-        internal UserControl Page { get; }
-
-        internal PhoneVoice Voice { get; }
-
-        internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
-
-        internal List<(string Words, bool Interrupts)> Said { get; } = [];
-
-        internal bool Covered { get; set; }
-
-        internal void Look()
-        {
-            Dispatcher.UIThread.RunJobs();
-            _marks.Look();
-        }
-
-        // the page has been up for a while
-        internal void Open()
-        {
-            Look();
-            Clock.Advance(TimeSpan.FromSeconds(2));
-        }
-
-        public void Dispose() => _window.Close();
-    }
 }
