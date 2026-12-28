@@ -56,7 +56,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         var saved = await _api.SetBoardCardDetails(url, sent, cancellationToken).ConfigureAwait(true);
-        if (sent.Title is not null)
+        // why: an older send that answers must not forget a newer title that is still on its way
+        if (string.Equals(card.SendingTitle, sent.Title, StringComparison.Ordinal))
         {
             card.SendingTitle = null;
         }

@@ -147,6 +147,29 @@ public sealed class BoardCardDetailsSaveTests
         Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
     }
 
+    // two titles sent one after the other: the first answer must not forget the second, which is still on its way
+    [Fact]
+    public async Task An_older_answer_keeps_the_newer_title_that_is_being_sent()
+    {
+        var (hub, card) = await Opened();
+        var first = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", first.Task);
+        card.TitleText = "A better title";
+        var sendingFirst = hub.SaveDetails(card, Token);
+        var second = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", second.Task);
+        card.TitleText = "The best title";
+        var sendingSecond = hub.SaveDetails(card, Token);
+
+        first.SetResult();
+        await sendingFirst;
+        card.RestoreTitle();
+
+        Assert.Equal("The best title", card.TitleText);
+        second.SetResult();
+        await sendingSecond;
+    }
+
     private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
     {
         _server.SeedBoards(BoardSamples.Typical);
