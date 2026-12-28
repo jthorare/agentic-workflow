@@ -16,7 +16,7 @@ namespace Aw.Sindri.Features.GetLastStart;
 internal sealed class GetLastStartService(IStartChoices choices, IAgentCatalog catalog, IStartChecks checks, ISetupFacts facts) : IService<GetLastStartRequest, LastStartView>
 {
     // why: the agents the New agent form and a card's Start offer
-    private static readonly string[] _offered = ["claude-code", "codex", "antigravity"];
+    private static readonly AgentId[] _offered = [AgentId.From("claude-code"), AgentId.From("codex"), AgentId.From("antigravity")];
 
     public async ValueTask<Result<LastStartView>> Handle(GetLastStartRequest request, CancellationToken cancellationToken)
     {
@@ -43,11 +43,11 @@ internal sealed class GetLastStartService(IStartChoices choices, IAgentCatalog c
         return agents;
     }
 
-    private async ValueTask<LastStartAgent> Agent(string id, CancellationToken cancellationToken)
+    private async ValueTask<LastStartAgent> Agent(AgentId id, CancellationToken cancellationToken)
     {
-        if (catalog.Resolve(AgentId.From(id)) is not { } entry)
+        if (catalog.Resolve(id) is not { } entry)
         {
-            return new LastStartAgent(id, id, Installed: false, SignedIn: false, id);
+            return new LastStartAgent(id, id.Value, Installed: false, SignedIn: false, id.Value);
         }
 
         var ready = await checks.Agent(entry, cancellationToken).ConfigureAwait(false);

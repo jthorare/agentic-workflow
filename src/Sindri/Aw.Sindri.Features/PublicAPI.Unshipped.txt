@@ -7218,10 +7218,10 @@ static Aw.Sindri.Features.GetLastStart.LastStartRepo.operator !=(Aw.Sindri.Featu
 static Aw.Sindri.Features.GetLastStart.LastStartRepo.operator ==(Aw.Sindri.Features.GetLastStart.LastStartRepo? left, Aw.Sindri.Features.GetLastStart.LastStartRepo? right) -> bool
 Aw.Sindri.Features.GetLastStart.LastStartAgent
 Aw.Sindri.Features.GetLastStart.LastStartAgent.<Clone>$() -> Aw.Sindri.Features.GetLastStart.LastStartAgent!
-Aw.Sindri.Features.GetLastStart.LastStartAgent.LastStartAgent(string! Id, string! Label, bool Installed, bool SignedIn, string! SignInCommand) -> void
-Aw.Sindri.Features.GetLastStart.LastStartAgent.Deconstruct(out string! Id, out string! Label, out bool Installed, out bool SignedIn, out string! SignInCommand) -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.LastStartAgent(Aw.Sindri.Core.Launch.AgentId Id, string! Label, bool Installed, bool SignedIn, string! SignInCommand) -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Id, out string! Label, out bool Installed, out bool SignedIn, out string! SignInCommand) -> void
 Aw.Sindri.Features.GetLastStart.LastStartAgent.Equals(Aw.Sindri.Features.GetLastStart.LastStartAgent? other) -> bool
-Aw.Sindri.Features.GetLastStart.LastStartAgent.Id.get -> string!
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Id.get -> Aw.Sindri.Core.Launch.AgentId
 Aw.Sindri.Features.GetLastStart.LastStartAgent.Id.init -> void
 Aw.Sindri.Features.GetLastStart.LastStartAgent.Label.get -> string!
 Aw.Sindri.Features.GetLastStart.LastStartAgent.Label.init -> void

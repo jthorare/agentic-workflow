@@ -99,12 +99,12 @@ public sealed class GetLastStartTests : IDisposable
 
         var view = await View(File_());
 
-        Assert.Equal(["claude-code", "codex", "antigravity"], view.Agents.Select(static a => a.Id), StringComparer.Ordinal);
+        Assert.Equal(["claude-code", "codex", "antigravity"], view.Agents.Select(static a => a.Id.Value), StringComparer.Ordinal);
         foreach (var agent in view.Agents)
         {
-            var entry = catalog.Resolve(AgentId.From(agent.Id));
+            var entry = catalog.Resolve(agent.Id);
             var expected = entry is null
-                ? new LastStartAgent(agent.Id, agent.Id, Installed: false, SignedIn: false, agent.Id)
+                ? new LastStartAgent(agent.Id, agent.Id.Value, Installed: false, SignedIn: false, agent.Id.Value)
                 : new LastStartAgent(agent.Id, entry.Label, installed, signedIn, entry.Bin + " login");
             Assert.Equal(expected, agent);
         }
