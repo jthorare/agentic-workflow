@@ -56,17 +56,24 @@ internal sealed partial class PhoneTerminal
         Keep(_pane.CellSize.Height / height);
     }
 
-    // The size at which the columns fill the view. It changes only what is drawn: nothing here is told to the computer.
+    // The size at which the columns fill the view, not under the size for the phone's text. It changes only what is drawn: nothing here is told to
+    // the computer. "Fit to phone" wins over the text size: the person asked for the most columns and rows.
     private double TextSize(int columns)
     {
-        var room = _scroll.Viewport.Width;
-        if (_fit.IsChecked == true || room <= 0 || columns <= 0)
+        if (_fit.IsChecked == true)
         {
             return SmallestText;
         }
 
+        var least = _pane.TryFindResource("Phone.Size.Terminal", out var size) && size is double chosen ? Math.Min(chosen, LargestText) : SmallestText;
+        var room = _scroll.Viewport.Width;
+        if (room <= 0 || columns <= 0)
+        {
+            return least;
+        }
+
         var cellPerPoint = _pane.CellSize.Width / _pane.TerminalFontSize;
-        return Math.Clamp(Math.Floor(room / columns / cellPerPoint * 4) / 4, SmallestText, LargestText);
+        return Math.Clamp(Math.Floor(room / columns / cellPerPoint * 4) / 4, least, LargestText);
     }
 
     // why: rows of another height would leave other lines where the person was reading
