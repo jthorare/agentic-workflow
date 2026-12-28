@@ -44,10 +44,12 @@ internal sealed class PhoneSystem : IPhoneSystem
     }
 
     /// <inheritdoc />
-    public void Announce(string words)
+    public void Announce(string words, bool interrupts)
     {
         // why: Avalonia 12.1.6 on iOS reads no LiveSetting, so VoiceOver is told here
-        using var said = new NSString(words);
+        using var queued = NSNumber.FromBoolean(!interrupts);
+        using var how = NSDictionary.FromObjectAndKey(queued, UIView.SpeechAttributeQueueAnnouncement);
+        using var said = new NSAttributedString(words, how);
         UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, said);
     }
 

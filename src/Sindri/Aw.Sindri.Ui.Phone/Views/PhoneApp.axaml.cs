@@ -36,6 +36,7 @@ public sealed class PhoneApp : Application
     {
         AvaloniaXamlLoader.Load(this);
         CoastGuard.Watch();
+        SpokenMarks.Watch();
     }
 
     /// <inheritdoc />
