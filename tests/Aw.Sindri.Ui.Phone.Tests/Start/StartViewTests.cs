@@ -82,6 +82,8 @@ public sealed class StartViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(StartButton(view).IsEffectivelyEnabled);
+        var cross = view.GetVisualDescendants().OfType<BackFace>().Single(static f => f.IsEffectivelyVisible).FindAncestorOfType<Button>()!;
+        Assert.True(cross.IsEffectivelyEnabled);   // the way out needs no computer
         home.Follow(LinkState.Connected(5000));
         Dispatcher.UIThread.RunJobs();
 

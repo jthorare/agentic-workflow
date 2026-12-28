@@ -17,6 +17,7 @@ public sealed class StartFormTests
     private readonly KeptPrompt _kept = KeptPrompt.InMemory();
     private int _ids;
     private Result<AgentLastStartView> _read = Choices();
+    private TaskCompletionSource<Result<AgentLastStartView>>? _reading;   // set to hold the next read open
     private TaskCompletionSource<Result<AgentStartedView>> _answer = new();
     private TaskCompletionSource _slow = new();
     private TimeProvider _clock = new StillClock();
@@ -35,7 +36,7 @@ public sealed class StartFormTests
     {
         var form = new StartViewModel(new StartPorts(
             "studio-mac",
-            _ => Task.FromResult(_read),
+            _ => _reading?.Task ?? Task.FromResult(_read),
             request =>
             {
                 _sent.Add(request);
@@ -216,6 +217,21 @@ public sealed class StartFormTests
     }
 
     [Fact]
+    public void Reading_an_empty_repo_list_again_says_that_it_reads()
+    {
+        _read = Choices() with { Repos = [] };
+        var form = Form();
+        var none = form.NoForm;
+        _reading = new();
+
+        form.Reload.Execute(parameter: null);
+
+        Assert.Equal(("Reading what the computer can start...", false), (form.NoForm, form.Unread));
+        _reading.SetResult(No("SND-UI-002"));
+        Assert.Equal((none, true), (form.NoForm, form.Unread));   // what was read before comes back
+    }
+
+    [Fact]
     public void A_repo_that_is_not_onboarded_has_a_note_and_still_starts()
     {
         var form = Form();
@@ -312,8 +328,8 @@ public sealed class StartFormTests
 
     // why: after Sindri restarted mid-start it answers 014 for the session name that its first try left running; 012 and 013 are checks it makes before it looks
     [Theory]
-    [InlineData("SND-AGENT-012", "Not sure it started. The computer no longer has that repo. Pick another one.")]
-    [InlineData("SND-AGENT-013", "Not sure it started. Codex isn't ready on the computer. Sign in there, then start again.")]
+    [InlineData("SND-AGENT-012", "Not sure it started. The computer no longer has that repo. Look on the computer before you forget this start.")]
+    [InlineData("SND-AGENT-013", "Not sure it started. Codex isn't ready. Look on the computer before you forget this start.")]
     [InlineData("SND-AGENT-014", "Not sure it started. It may be running already: look on the computer before you forget this start.")]
     public void A_check_that_the_computer_refuses_stays_locked_until_the_start_is_forgotten(string code, string words)
     {
