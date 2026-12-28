@@ -17,7 +17,7 @@
               <TextBlock Classes="phone-strong" Text="Also remove this phone's key from the computer" />
               <TextBlock Classes="phone-caption" Text="Deletes one line in ~/.ssh/authorized_keys. Needs the computer to be reachable." />
             </StackPanel>
-            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
+            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
           </Grid>
         </Border>
         <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
