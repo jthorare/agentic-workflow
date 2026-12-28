@@ -120,6 +120,9 @@
   </Style>
   <Style Selector="Button.segment.selected">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+  </Style>
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.segment.selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
   </Style>
   <!-- An open decision on the item sheet: an amber callout. -->

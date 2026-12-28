@@ -7,14 +7,17 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// The review of the pull request on screen (issue 6742): "Review this change" runs the 'pr-review' workflow, which posts nothing; its findings are drawn
 /// under their lines, and those the diff can't place are listed above it.
 /// </summary>
-internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiffViewModel diff, TimeProvider clock) : ObservableObject, IDisposable
+internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiffViewModel diff, TimeProvider clock, Preferences? preferences) : ObservableObject, IDisposable
 {
     private Uri? _url;
     private string _pull = string.Empty;
     private string _head = string.Empty;
     private CancellationTokenSource? _work;
     private ReviewRunResult? _result;
-    private IReadOnlyList<ReviewFindingViewModel> _findings = [];   // of _result, made once: a redraw keeps the same ones
+    private IReadOnlyList<ReviewFindingViewModel> _findings = [];   // of _result, made once: a redraw keeps the same ones, with a comment being edited or posted
+    private string _resultRun = string.Empty;
+    private string _repo = string.Empty;
+    private int _number;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>"Review this change".</summary>
@@ -43,8 +46,10 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     /// The page shows this pull request at this head: its newest review is read and shown. A newer read of the same head draws what is known and asks
     /// again, as a review may run by now.
     /// </summary>
-    internal void Bind(Uri url, string pull, string head)
+    internal void Bind(Uri url, ReviewFindingsTarget target)
     {
+        var (pull, head) = (target.Pull, target.Head);
+        (_repo, _number) = (target.Repo, target.Number);
         var same = string.Equals(pull, _pull, StringComparison.Ordinal) && string.Equals(head, _head, StringComparison.Ordinal);
         (_url, _pull, _head) = (url, pull, head);
         if (!same)
@@ -113,6 +118,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         Drawing?.Invoke(this, EventArgs.Empty);
         var unplaced = diff.ShowFindings(current ? _findings : []);
         Above = current ? unplaced : _findings;
+        Place(current, Above);
         Status = Words(result, current);
     }
 
@@ -129,14 +135,31 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             return;
         }
 
-        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ReviewRunResult.Read(run) is { } result)
+        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ResultOf(run) is { } result)
         {
-            (_result, _findings) = (result, [.. result.Findings.Select(static f => new ReviewFindingViewModel(f.Path, f.Line, f.Severity, f.Reason, f.NamedPath, f.NamedLine))]);
             Draw(result);
             return;
         }
 
         Status = Labels.ReviewRunEnded(run.Status, run.Error);
+    }
+
+    // why: an ended run doesn't change, so a second read of it keeps the findings, with a comment being edited or posted
+    private ReviewRunResult? ResultOf(WorkflowRunView run)
+    {
+        if (_result is not null && string.Equals(run.Id, _resultRun, StringComparison.Ordinal))
+        {
+            return _result;
+        }
+
+        if (ReviewRunResult.Read(run) is not { } read)
+        {
+            return null;
+        }
+
+        (_result, _resultRun) = (read, run.Id);
+        _findings = [.. read.Findings.Select(static f => new ReviewFindingViewModel(f.Path, f.Line, f.Severity, f.Reason, f.NamedPath, f.NamedLine, f.Comment))];
+        return read;
     }
 
     // The verdict, the number of findings, and what was not read.

@@ -257,7 +257,7 @@ def main():
                 serve.wait(30)
             except subprocess.TimeoutExpired:
                 serve.kill()
-        subprocess.run([*tmux, "kill-server"], env=env, check=False, stderr=subprocess.DEVNULL)
+        subprocess.run([real, "-S", os.path.join(root, "t", "tmux-%d" % os.getuid(), socket), "kill-server"], env=env, check=False, stderr=subprocess.DEVNULL)
         if root:
             shutil.rmtree(root, ignore_errors=True)
 

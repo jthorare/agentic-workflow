@@ -7,4 +7,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Reason">What goes wrong and when.</param>
 /// <param name="NamedPath">The file that the reviewer named, when the change doesn't touch it.</param>
 /// <param name="NamedLine">The line that the reviewer named there.</param>
-internal sealed record ReviewRunFinding(string? Path, int? Line, string Severity, string Reason, string? NamedPath, int? NamedLine);
+/// <param name="Comment">The comment the reviewer wrote for the pull request, or null.</param>
+internal sealed record ReviewRunFinding(string? Path, int? Line, string Severity, string Reason, string? NamedPath, int? NamedLine, string? Comment);

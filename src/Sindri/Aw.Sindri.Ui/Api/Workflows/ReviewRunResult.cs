@@ -31,7 +31,7 @@ internal sealed record ReviewRunResult(string Head, bool Moved, string Verdict, 
         [.. Items(result, "unread").Where(static u => u.ValueKind == JsonValueKind.String).Select(static u => u.GetString() ?? string.Empty)]);
 
     private static ReviewRunFinding Finding(JsonElement found) =>
-        new(Text(found, "path"), Number(found, "line"), Text(found, "severity") ?? string.Empty, Text(found, "text") ?? string.Empty, Text(found, "namedPath"), Number(found, "namedLine"));
+        new(Text(found, "path"), Number(found, "line"), Text(found, "severity") ?? string.Empty, Text(found, "text") ?? string.Empty, Text(found, "namedPath"), Number(found, "namedLine"), Text(found, "comment"));
 
     private static string? Text(JsonElement holder, string field) =>
         holder.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
