@@ -20,7 +20,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardCardMerged, EventTypes.BoardCardMergeUnanswered, EventTypes.BoardBindingSettled,
-        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved,
+        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved, EventTypes.BoardLayoutUpdated,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -44,6 +44,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardColumnStarted => ColumnStarted(fold),
             EventTypes.BoardColumnReported => ColumnReported(fold),
             EventTypes.BoardPrObserved => Observed(fold),
+            EventTypes.BoardLayoutUpdated => ColumnRenamed(fold),
             _ => Field(fold),
         };
     }

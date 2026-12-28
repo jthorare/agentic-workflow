@@ -206,7 +206,13 @@ internal sealed partial class BoardBindings(
 
     private async ValueTask<Result<BoardBindingResponse>> WriteSaved(SaveBoardBindingRequest request, ResolvedBinding r, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var id = ParseOrDeriveId(request, r);
+        var chosen = await IdFor(request, r, cancellationToken).ConfigureAwait(false);
+        if (chosen.IsError)
+        {
+            return chosen.Error;
+        }
+
+        var id = chosen.Value;
         var existing = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, id.Value, cancellationToken).ConfigureAwait(false);
         if (existing.IsError)
         {

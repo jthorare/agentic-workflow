@@ -1,11 +1,39 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Boards;
 
 // where a card stands in its column's skills (issue 6774)
 internal sealed partial class BoardCardsProjection
 {
+    // why: no history line, so the card's stay in its column is the same one and no skill starts again
+    private async ValueTask<Result<Unit>> ColumnRenamed(Fold fold)
+    {
+        var payload = events.Payload<BoardLayoutUpdated>(fold.Recorded);
+        if (payload.IsError || payload.Value.Column is not { } rename)
+        {
+            return payload.IsError ? payload.Error : Unit.Value;
+        }
+
+        var held = await fold.Rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, payload.Value.Board.Value, fold.Cancellation).ConfigureAwait(false);
+        if (held.IsError)
+        {
+            return held.Error;
+        }
+
+        foreach (var card in held.Value.Where(c => string.Equals(c.Column, rename.From, StringComparison.OrdinalIgnoreCase)))
+        {
+            var put = await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { Column = rename.To }, fold.Cancellation).ConfigureAwait(false);
+            if (put.IsError)
+            {
+                return put.Error;
+            }
+        }
+
+        return Unit.Value;
+    }
+
     private async ValueTask<Result<Unit>> ColumnStarted(Fold fold)
     {
         var payload = events.Payload<BoardColumnStarted>(fold.Recorded);

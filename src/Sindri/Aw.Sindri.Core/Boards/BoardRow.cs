@@ -24,6 +24,10 @@ public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Col
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Icon { get; init; }
 
+    /// <summary>How many times a column was renamed: a writer that read an older count is refused.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ColumnsRevision { get; init; }
+
     /// <summary>Whether <paramref name="card"/> shows on this board: on an assigned-to-me board, once a sync has completed, only the cards of the last completed one do.</summary>
     /// <param name="card">A card of this board.</param>
     /// <returns>True when it shows.</returns>
