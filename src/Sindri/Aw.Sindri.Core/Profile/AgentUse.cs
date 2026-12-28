@@ -9,6 +9,9 @@ public static class AgentUse
     /// <summary>The key's path in the profile.</summary>
     public const string Key = "workflow.agent.use";
 
+    /// <summary>Why an agent outside the list can't start, after 'is'.</summary>
+    public const string Outside = "not in " + Key;
+
     /// <summary>The names in the key's text, in the order written.</summary>
     /// <param name="use">The key's text, or null without the key.</param>
     /// <returns>The names; null without the key.</returns>

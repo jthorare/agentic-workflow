@@ -90,7 +90,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         }
 
         var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
-        var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
+        var agent = last?.Target.Value ?? CardAgents.OfSkill(card.Card);
         if (!string.Equals(agent, CardAgents.Claude, StringComparison.Ordinal))
         {
             return SindriErrors.WakeSkillMissing.With($"This column runs /{skill}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");

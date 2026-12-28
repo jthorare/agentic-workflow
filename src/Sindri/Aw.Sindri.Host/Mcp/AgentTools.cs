@@ -30,12 +30,12 @@ internal static class AgentTools
             new JsonObject
             {
                 ["repo"] = ContextTools.Property("string", "A repo of the profile"),
-                ["agent"] = ContextTools.Property("string", "claude-code or codex"),
+                ["agent"] = ContextTools.Property("string", "claude-code, codex or antigravity; leave out to take the first of antigravity, claude-code and codex that can start on this computer"),
                 ["prompt"] = ContextTools.Property("string", "The first message, at most 8,000 characters; leave out to start the agent at its own prompt"),
                 ["worktree"] = ContextTools.Property("boolean", "True runs the agent in a new worktree of the repo"),
                 ["actId"] = ContextTools.Property("string", "8 to 32 characters of a-z and 0-9; a replay of a started one answers the first result"),
             },
-            required: ["repo", "agent", "actId"]),
+            required: ["repo", "actId"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
@@ -74,7 +74,7 @@ internal static class AgentTools
     private static Result<StartSessionRequest> StartRequest(IDictionary<string, JsonElement>? arguments)
     {
         var repo = McpArguments.RequiredString(Start, arguments, "repo", "sindri");
-        var agent = McpArguments.RequiredString(Start, arguments, "agent", "claude-code");
+        var agent = McpArguments.OptionalString(Start, arguments, "agent");
         var actId = McpArguments.RequiredString(Start, arguments, "actId", "k3j9x0a1");
         var prompt = McpArguments.OptionalString(Start, arguments, "prompt");
         var worktree = McpArguments.OptionalBool(Start, arguments, "worktree");
@@ -83,14 +83,25 @@ internal static class AgentTools
             return error;
         }
 
-        if (!RepoName.TryFrom(repo.Value, out var repoName) || !AgentId.TryFrom(agent.Value, out var agentId))
+        var named = Named(agent.Value);
+        if (!RepoName.TryFrom(repo.Value, out var repoName) || named.IsError)
         {
             return Core.SindriErrors.InvalidInput.With("repo is a repo name and agent an agent id, for example claude-code");
         }
 
         return ActId.TryFrom(actId.Value, out var act)
-            ? new StartSessionRequest(repoName, prompt.Value, worktree.Value == true, act, agentId)
+            ? new StartSessionRequest(repoName, prompt.Value, worktree.Value == true, act, named.Value)
             : Core.SindriErrors.InvalidInput.With("actId is 8 to 32 characters of a-z and 0-9");
+    }
+
+    private static Result<AgentId?> Named(string? agent)
+    {
+        if (agent is null)
+        {
+            return (AgentId?)null;
+        }
+
+        return AgentId.TryFrom(agent, out var id) ? (AgentId?)id : Core.SindriErrors.InvalidInput.With("agent is an agent id, for example claude-code");
     }
 
     private static Error? Failed<T>(Result<T> result) => result.IsError ? result.Error : null;

@@ -1,4 +1,9 @@
 {
   "repo": "demo",
-  "agent": "codex"
+  "agent": "codex",
+  "agents": [
+    "claude-code",
+    "antigravity",
+    "codex"
+  ]
 }

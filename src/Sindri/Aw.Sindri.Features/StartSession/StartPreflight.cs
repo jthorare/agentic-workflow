@@ -24,24 +24,42 @@ internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog c
             return repo.Error;
         }
 
-        _ = picker;
-        var named = request.Agent ?? AgentId.From("claude-code");
-        var agent = catalog.Resolve(named);
-        if (agent is null)
+        var agent = await Agent(request.Agent, cancellationToken).ConfigureAwait(false);
+        if (agent.IsError)
         {
-            return SindriErrors.AgentNotReady.With($"{named.Value} is not in the agent catalog");
-        }
-
-        var ready = await checks.Agent(agent, cancellationToken).ConfigureAwait(false);
-        if (!ready.Installed || !ready.SignedIn)
-        {
-            return SindriErrors.AgentNotReady.With($"{agent.Label} is {(ready.Installed ? "not signed in" : "not installed")} (fix: {ready.SignInCommand})").WithExtension("command", Text(ready.SignInCommand));   // the form's Copy command button reads it
+            return agent.Error;
         }
 
         var facts = await host.Probe(cancellationToken).ConfigureAwait(false);
         return facts.Present
-            ? new StartPlan(repo.Value, agent)
+            ? new StartPlan(repo.Value, agent.Value)
             : SindriErrors.AgentStartFailed.With(TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS()).Text);
+    }
+
+    // the named agent, or the first of the order that can start here
+    private async ValueTask<Result<AgentEntry>> Agent(AgentId? named, CancellationToken cancellationToken)
+    {
+        var pick = named is { } one ? new AgentPick(one, []) : await picker.First(cancellationToken).ConfigureAwait(false);
+        if (pick.IsError)
+        {
+            return SindriErrors.AgentNotReady.With(pick.Error.Message);
+        }
+
+        var profile = await approvals.Latest(cancellationToken).ConfigureAwait(false);
+        if (profile.IsSuccess && AgentUse.Refusal(profile.Value?.Profile, pick.Value.Agent) is { } outside)
+        {
+            return SindriErrors.AgentNotReady.With(outside.Message);
+        }
+
+        if (catalog.Resolve(pick.Value.Agent) is not { } agent)
+        {
+            return SindriErrors.AgentNotReady.With($"{pick.Value.Agent.Value} is not in the agent catalog");
+        }
+
+        var ready = await checks.Agent(agent, cancellationToken).ConfigureAwait(false);
+        return ready is { Installed: true, SignedIn: true }
+            ? agent
+            : SindriErrors.AgentNotReady.With($"{agent.Label} is {(ready.Installed ? "not signed in" : "not installed")} (fix: {ready.SignInCommand})").WithExtension("command", Text(ready.SignInCommand));   // the form's Copy command button reads it
     }
 
     private async ValueTask<Result<string>> RepoPath(StartSessionRequest request, CancellationToken cancellationToken)

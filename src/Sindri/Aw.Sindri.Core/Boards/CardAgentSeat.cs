@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Core.Boards;
 
@@ -57,4 +58,8 @@ public sealed record CardAgentSeat(
 
     /// <summary>The agents a person can choose for the next Start, where it opens a new conversation; null everywhere else.</summary>
     public IReadOnlyList<CardSeatChoice>? Choices { get; init; }
+
+    /// <summary>The agent of the card's lost conversation, which a new one keeps while nobody chose another; not part of the answer.</summary>
+    [JsonIgnore]
+    public string? Kept { get; init; }
 }

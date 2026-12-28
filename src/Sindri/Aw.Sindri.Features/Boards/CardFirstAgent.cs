@@ -109,7 +109,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     private async ValueTask<Result<CardAgentTold?>> Start(BoardCardDetail card, NewCardWake message, Func<string, string> scrub, FirstStart first, CancellationToken cancellationToken)
     {
         var place = await places.Find(card, first.Tried, message.Repo, cancellationToken).ConfigureAwait(false);
-        var brief = place.IsError ? place.Error : await readiness.Instructions(card, message, cancellationToken).ConfigureAwait(false);
+        var brief = place.IsError ? place.Error : await readiness.Instructions(card, message, first.Kept, cancellationToken).ConfigureAwait(false);
         var open = brief.IsError ? brief.Error : await Ready(card, message, brief.Value.Agent, cancellationToken).ConfigureAwait(false);
         if (open.IsError)
         {
@@ -132,12 +132,16 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
-        var (agent, instructions) = brief.Value;
+        var (agent, instructions, why) = brief.Value;
         var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
-            : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
+            : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, Note(first, why)) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
     }
+
+    // why the conversation is new, then why the agent is not the first of the order
+    private static string? Note(FirstStart first, string? why) =>
+        first.After is null ? why : why is null ? Fresh : $"{Fresh} {why}";
 
     private static bool Chosen(BoardCardDetail card, NewCardWake message, string agent) =>
         message.Agent is not null && !string.Equals(agent, card.Card.Agent, StringComparison.Ordinal);

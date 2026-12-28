@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 internal static class AgentStartScenarios
 {
     private const string Start = "/sindri/sessions";
+    private const string LastStart = "sessions-last-start";
 
     /// <summary>The slug of GET /sindri/sessions/{provider}/{id}/terminal (the WebSocket route): only its refusals before the upgrade are plain HTTP, so only they have goldens.</summary>
     private const string Terminal = "sessions-id-id-terminal";
@@ -22,7 +24,7 @@ internal static class AgentStartScenarios
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
-        ("sessions-start", "bad-act-id"), ("sessions-start", "empty-act-id"), ("sessions-start", "prompt-too-long"), ("sessions-start", "session"), ("sessions-worktree", "unrecorded"), ("sessions-last-start", "present"), ("sessions-last-start", "absent"),
+        ("sessions-start", "bad-act-id"), ("sessions-start", "empty-act-id"), ("sessions-start", "prompt-too-long"), ("sessions-start", "session"), ("sessions-worktree", "unrecorded"), (LastStart, "present"), (LastStart, "absent"),
         (Terminal, "bad-ref"), (Terminal, "no-pane"), (Terminal, "pane-gone"),
     ];
 
@@ -32,18 +34,20 @@ internal static class AgentStartScenarios
     /// <returns>True when it does.</returns>
     public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario));
 
-    /// <summary>Whether the scenario needs the host with a fake pane locator.</summary>
+    /// <summary>Whether the scenario needs a host of its own: a fake pane locator, or agents that don't depend on this computer.</summary>
     /// <param name="slug">The route.</param>
     /// <param name="scenario">The scenario.</param>
-    /// <returns>True for the terminal route's no-pane and pane-gone rows.</returns>
-    public static bool NeedsLocator(string slug, string scenario) => string.Equals(slug, Terminal, StringComparison.Ordinal) && (string.Equals(scenario, "no-pane", StringComparison.Ordinal) || string.Equals(scenario, "pane-gone", StringComparison.Ordinal));
+    /// <returns>True for the last start and for the terminal route's no-pane and pane-gone rows.</returns>
+    public static bool NeedsHost(string slug, string scenario) => string.Equals(slug, LastStart, StringComparison.Ordinal) || (string.Equals(slug, Terminal, StringComparison.Ordinal) && (string.Equals(scenario, "no-pane", StringComparison.Ordinal) || string.Equals(scenario, "pane-gone", StringComparison.Ordinal)));
 
-    /// <summary>Starts the host of a terminal row: the pane locator answers SND-AGENT-015 (a Warp session) or SND-AGENT-016 for any ref.</summary>
+    /// <summary>Starts the host: every agent ready but Antigravity for the last start; for a terminal row the pane locator answers SND-AGENT-015 (a Warp session) or SND-AGENT-016 for any ref.</summary>
+    /// <param name="slug">The route.</param>
     /// <param name="scenario">The scenario.</param>
     /// <param name="ct">Cancels.</param>
     /// <returns>The host.</returns>
-    public static Task<GoldenHost> StartHost(string scenario, CancellationToken ct) =>
-        GoldenHost.Start(temporary: true, ct, extra: services => services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new RefusingLocator(
+    public static Task<GoldenHost> StartHost(string slug, string scenario, CancellationToken ct) => string.Equals(slug, LastStart, StringComparison.Ordinal)
+        ? GoldenHost.Start(temporary: true, ct, extra: static services => services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { NotInstalled = { "antigravity" } })))
+        : GoldenHost.Start(temporary: true, ct, extra: services => services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new RefusingLocator(
             scenario == "no-pane"
                 ? SindriErrors.AgentNoPane.With("the session runs in Warp (warp), not in a tmux pane")
                 : SindriErrors.AgentPaneGone.With("no live session has that ref")))));
@@ -71,10 +75,10 @@ internal static class AgentStartScenarios
                     return await Ask(host, Post(Start, Json("k3j9x0a1", "hi"), Human(host.Token.Value)));
                 }
 
-            case ("sessions-last-start", "present"):
+            case (LastStart, "present"):
                 await File.WriteAllTextAsync(Path.Combine(host.Home, "last-start.json"), """{"repo":"demo","agent":"codex"}""", TestContext.Current.CancellationToken);
                 return await Ask(host, Get("/sindri/sessions/last-start", owner));
-            case ("sessions-last-start", "absent"):
+            case (LastStart, "absent"):
                 return await Ask(host, Get("/sindri/sessions/last-start", owner));
             case ("sessions-worktree", "unrecorded"):
                 return await Ask(host, Delete("/sindri/sessions/never0000/worktree", owner));

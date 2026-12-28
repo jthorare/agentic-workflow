@@ -244,7 +244,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return lost with { Route = None, Refusal = NotBuilt("The agent's conversation is lost, and starting a new one here is not built yet.", "Start the card's workflow.") };
         }
 
-        return agent.Asked ? Coming(agent.Launch) : lost;
+        return agent.Asked ? Coming(agent.Launch) : lost with { Kept = agent.Kept };
     }
 
     private static CardAgentSeat Coming(LaunchId launch) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value };
@@ -258,7 +258,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         return agent.After is { } ended
-            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value }
+            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value, Kept = agent.Kept }
             : Empty(None, refusal: null) with { Route = Wake };
     }
 

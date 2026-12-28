@@ -143,7 +143,7 @@ public sealed partial class CardReplyServiceTests
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var (first, waker, asked) = await Ran(w, "codex");
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
-        first.Cards.Card = first.Cards.Card with { Agent = null };
+        first.Cards.Card = first.Cards.Card with { Agent = "claude-code" };
 
         _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
 

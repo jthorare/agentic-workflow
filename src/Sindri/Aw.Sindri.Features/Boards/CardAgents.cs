@@ -1,14 +1,16 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Which agent a card gets for a new conversation (issue 6916): the one a person chose, else Claude Code.</summary>
+/// <summary>What Sindri does with each kind of agent on a card (issue 6916). Which one a new conversation gets is <see cref="CardFirstReadiness"/>'s.</summary>
 internal static class CardAgents
 {
     internal const string Claude = "claude-code";
 
-    internal static string Of(BoardCardRow card) => card.Agent ?? Claude;
+    /// <summary>The agent of a column's skill line: the one a person chose, else Claude Code, the only one that runs such a line.</summary>
+    internal static string OfSkill(BoardCardRow card) => card.Agent ?? Claude;
 
     /// <summary>
     /// Whether the agent gets messages only in its terminal (issue 6916): another agent than Claude Code that reports no turn end may sit at a question, and the
@@ -31,12 +33,5 @@ internal static class CardAgents
         return new CardResumeHold(SindriErrors.WakeAgentUnreachable.With(note), note);
     }
 
-    internal static string Name(string agent) => agent switch
-    {
-        Claude => "Claude Code",
-        "codex" => "Codex",
-        "cursor" => "Cursor",
-        "antigravity" => "Antigravity",
-        _ => agent,
-    };
+    internal static string Name(string agent) => AgentOrder.Name(AgentId.From(agent));
 }

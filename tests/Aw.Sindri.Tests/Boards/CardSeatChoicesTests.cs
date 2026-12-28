@@ -30,7 +30,7 @@ public sealed class CardSeatChoicesTests
 
         var checks = new FakeStartChecks { Installed = installed };
         var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
-        return (await new CardSeatChoices(new Fixed(seat with { Provider = last }), catalog, checks, new AgentPicker(catalog, checks, profiles)).Read(Card(agent), Token)).Value;
+        return (await new CardSeatChoices(new Fixed(seat with { Kept = last }), catalog, checks, new AgentPicker(catalog, checks, profiles)).Read(Card(agent), Token)).Value;
     }
 
     private static CardAgentSeat Seat(string state, bool resumable = false, string route = "wake") => new(0, "none", state, route, resumable, 0, []);

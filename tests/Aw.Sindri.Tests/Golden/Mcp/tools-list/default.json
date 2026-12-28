@@ -2926,7 +2926,7 @@
         },
         "agent": {
           "type": "string",
-          "description": "claude-code or codex"
+          "description": "claude-code, codex or antigravity; leave out to take the first of antigravity, claude-code and codex that can start on this computer"
         },
         "prompt": {
           "type": "string",
@@ -2943,7 +2943,6 @@
       },
       "required": [
         "repo",
-        "agent",
         "actId"
       ]
     },

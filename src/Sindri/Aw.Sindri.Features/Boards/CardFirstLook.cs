@@ -61,7 +61,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             if (row is null || !UsedUp(row, lost))
             {
                 return Free(card, launches, (row, previous), attempt, why)
-                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
+                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Kept = AgentOf(after), Idle = IdleOf(card, launches) }
                     : Results.Success<FirstStart?>(value: null);
             }
 
@@ -77,9 +77,11 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         }
     }
 
+    private static string? AgentOf(LaunchRow? launch) => launch?.Target.Value;
+
     // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose
     private static bool OfAnother(BoardCardDetail card, LaunchRow? previous, string? chosen) =>
-        chosen is null && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, CardAgents.Of(card.Card), StringComparison.Ordinal);
+        chosen is null && card.Card.Agent is { } named && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, named, StringComparison.Ordinal);
 
     /// <summary>Refuses a chosen agent where an agent or conversation of another kind holds the card.</summary>
     internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken)

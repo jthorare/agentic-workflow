@@ -552,7 +552,7 @@ public sealed partial class CardReplyServiceTests
             seat.Choices);
     }
 
-    // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
+    // why: the mark in the list and a start with nothing chosen read one rule
     [Theory]
     [InlineData(null)]
     [InlineData("codex")]

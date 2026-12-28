@@ -14,6 +14,9 @@ internal sealed record FirstStart(LaunchId Launch, bool Asked, IReadOnlyList<Ite
     /// <summary>The ids of this launch and of the ones before it.</summary>
     public IReadOnlyList<LaunchId> Ids { get; init; } = [];
 
+    /// <summary>The agent of the ended conversation that can't go on, or null: nobody asked for another one, so the new conversation keeps it.</summary>
+    public string? Kept { get; init; }
+
     /// <summary>The card's sessions that ended as idle: an idle end stops nothing, so each is stopped before this agent starts.</summary>
     public IReadOnlyList<LaunchRow> Idle { get; init; } = [];
 }

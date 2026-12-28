@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -40,5 +41,12 @@ internal static partial class LauncherServiceCollectionExtensions
         var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
         var text = (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemory;
         return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;   // 2 GiB, low on purpose: a higher number would be a limit on agents again
+    };
+
+    // the agents this computer may use; a profile that can't be read refuses the start, as it hides the list
+    private static Func<AgentId, CancellationToken, ValueTask<Error?>> NotUsable(IServiceProvider sp) => async (agent, ct) =>
+    {
+        var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
+        return latest.IsError ? latest.Error : AgentUse.Refusal(latest.Value?.Profile, agent);
     };
 }

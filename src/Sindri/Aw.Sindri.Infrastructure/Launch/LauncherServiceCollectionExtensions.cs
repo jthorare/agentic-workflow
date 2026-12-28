@@ -112,6 +112,7 @@ internal static partial class LauncherServiceCollectionExtensions
             OtherHosts = [t3],
             Processes = sp.GetService<IProcessTable>(),
             BuiltinHash = builtinHash,
+            NotUsable = NotUsable(sp),
             Approved = Approved(sp),
             ReviewCredentialVariables = ReviewCredentials(sp),
             McpFor = McpTargetFor(sp),

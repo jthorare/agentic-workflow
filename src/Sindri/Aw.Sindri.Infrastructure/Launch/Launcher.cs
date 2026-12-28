@@ -94,6 +94,12 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             return Fail(SindriErrors.GraphContinueRefused.With(busy));
         }
 
+        // why: here and not earlier, so a session that already runs is answered when the list changes under it
+        if (await parts.NotUsable(request.Agent, cancellationToken).ConfigureAwait(false) is { } outside)
+        {
+            return Fail(outside);
+        }
+
         return await PrepareAndDispatch(request, entry, host, sandboxEnabled, cancellationToken).ConfigureAwait(false);
     }
 
