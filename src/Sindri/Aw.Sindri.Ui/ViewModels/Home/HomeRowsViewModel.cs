@@ -14,6 +14,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
     private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);
     private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Urgency, Labels.HomeUrgency, HomeRowItem.Urgencies);
     private List<HomeRowItem> _open = [];
+    private bool _lanesPending;
 
     /// <summary>Initializes a new instance of the <see cref="HomeRowsViewModel"/> class.</summary>
     public HomeRowsViewModel()
@@ -108,6 +109,15 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <summary>Raised before filters or Clear filters hide, carrying the filters that will stay offered so the page can hand keyboard focus off first.</summary>
     internal event EventHandler<HomeFiltersHidingEventArgs>? FiltersHiding;
 
+    /// <summary>
+    /// Whether the rows are behind with no event to say so: a limited row has no reset time and the lanes were not read yet, or a reset line says other words
+    /// <paramref name="now"/> than the ones shown (the reset passed, or a new day began).
+    /// </summary>
+    internal bool IsResetBehind(DateTimeOffset now, TimeZoneInfo zone) =>
+        _open.Exists(r => r.Row.ResetsAt is null
+            ? _lanesPending && string.Equals(r.Row.Kind, "agent-limited", StringComparison.Ordinal)
+            : !string.Equals(HomeRowItem.Of(r.Row, now, zone).SubLine, r.SubLine, StringComparison.Ordinal));
+
     /// <summary>Shows one read of Home in place of what the page held; the split and the filters stay. A row in two pages is listed once.</summary>
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
@@ -118,6 +128,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(pages);
         _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now, zone))];
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
+        _lanesPending = pages.Count > 0 && (pages[^1].Sources ?? []).Any(static s => string.Equals(s.Name, "home-lanes", StringComparison.Ordinal) && s.State is not ("ok" or "not-set-up"));
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
             FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))], clearing: false));

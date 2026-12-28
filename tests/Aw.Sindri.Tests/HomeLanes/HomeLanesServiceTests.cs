@@ -68,6 +68,22 @@ public sealed class HomeLanesServiceTests
     }
 
     [Fact]
+    public async Task The_reset_times_are_on_the_board_before_the_source_turns_ok()
+    {
+        var at = new DateTimeOffset(2026, 11, 14, 17, 0, 0, TimeSpan.Zero);
+        var clock = new ResetAtTheGoodRead(HomeRowId.From("lane:limited:qa"));
+        var board = new HomeSourceBoard(clock);
+        clock.Board = board;
+        var service = new HomeLanesService(_team, _repos, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock, board);
+        _team.Team = Box(recycle: false, queue: []) with { Usage = [new MetaUsage("qa", "Limited", "Weekly", at, Agent: null)] };
+
+        var pass = await service.Run(new ScheduledRun(await Grant(), _h.Clock.GetUtcNow()), Token);
+
+        Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
+        Assert.Equal(at, Assert.Single(clock.Seen));
+    }
+
+    [Fact]
     public async Task A_lane_under_the_mark_again_and_a_pr_gone_from_the_queue_clear_their_rows()
     {
         _ = await Tick();
@@ -199,4 +215,18 @@ public sealed class HomeLanesServiceTests
 
     private async Task<IReadOnlyList<LedgerEvent>> Events(long after = 0) =>
         [.. (await _h.Store.ReadAfter(after, 1000, Token)).Value.Where(static e => e.Envelope.Type.StartsWith("home.", StringComparison.Ordinal))];
+
+    // why: the board reads its clock when it records a good read, so this sees what a Home read would see at the moment the source turns ok
+    private sealed class ResetAtTheGoodRead(HomeRowId id) : TimeProvider
+    {
+        public HomeSourceBoard? Board { get; set; }
+
+        public List<DateTimeOffset?> Seen { get; } = [];
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            Seen.Add(Board?.ResetsAt(id));
+            return DateTimeOffset.UnixEpoch;
+        }
+    }
 }
