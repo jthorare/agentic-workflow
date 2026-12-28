@@ -78,6 +78,30 @@ public sealed partial class PickListNearTests
         window.Close();
     });
 
+    // why: the rows come with the same change that shows the list, and a frame can be drawn before the list's own job
+    [Fact]
+    public Task Opening_the_phone_has_the_left_list_filled_at_once() => OnUi(() =>
+    {
+        List<IListed> items = [.. Ids(0, 10).Select(static id => new Card(id))];
+        var panes = new ListDetail(items);
+        var scroll = new ScrollViewer { Content = new PickList { DataContext = panes } };
+        var window = new Window { Width = 381, Height = 600, Content = scroll };
+        window.Show();
+        panes.Update();
+        Dispatcher.UIThread.RunJobs();
+        PickList.Follow(scroll, new ItemsControl(), new ScrollViewer(), new ItemsControl(), () => panes);
+        scroll.DataContext = panes;
+        List<int> filled = [];
+
+        // added after the one that opens the two sides, so it runs right after it
+        scroll.SizeChanged += (_, _) => filled.Add(List(window).ItemCount);
+        window.Width = 866;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(10, Assert.Single(filled));
+        window.Close();
+    });
+
     private static NearItems List(Window window) => ((PickList)Scroll(window).Content!).RowList;
 
     private static IEnumerable<string> Ids(int from, int count) => Enumerable.Range(from, count).Select(static i => i.ToString(CultureInfo.InvariantCulture));
