@@ -187,7 +187,7 @@ public sealed class StillAwayTests
 
         await _rig.Until(() => home.CanRetry, clock: true);
 
-        Assert.Equal(("Lost the connection: asleep or off", "Retry", true), (home.Banner, home.RetryLabel, home.OffersRetry));
+        Assert.Equal(("Lost the connection: asleep or off", "Try again", true), (home.Banner, home.RetryLabel, home.OffersRetry));
     });
 
     // why: at the unlock the computer's ssh server may not be up yet (issue 6310)

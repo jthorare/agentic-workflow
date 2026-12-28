@@ -38,9 +38,9 @@ public sealed class BannerRoomTests
             }
 
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(again ? "Try again" : "Retry", home.RetryLabel);
+            Assert.Equal("Try again", home.RetryLabel);
             var (banner, words, button) = Parts(window, home);
-            Assert.True(again || button.IsEffectivelyVisible, "a link that gave up has no Retry");
+            Assert.True(again || button.IsEffectivelyVisible, "a link that gave up has no button to try again");
             AssertRoom(window, banner, words, button, text);
 
             home.Drop();
@@ -116,7 +116,7 @@ public sealed class BannerRoomTests
 
     // why: a phone's screen reader also walks to what only holds room
     [Fact]
-    public Task A_banner_with_Retry_holds_no_other_words_for_a_screen_reader() => OnUi(1, () =>
+    public Task A_banner_with_a_button_holds_no_other_words_for_a_screen_reader() => OnUi(1, () =>
     {
         var (window, home) = Show("Bench", 381);
         home.Follow(LinkState.Failed(LinkFailure.ConnectionRefused));
@@ -124,8 +124,8 @@ public sealed class BannerRoomTests
 
         var said = Peers(ControlAutomationPeer.CreatePeerForElement(window)).Select(static p => p.GetName()).ToList();
 
-        Assert.Contains("Retry", said, StringComparer.Ordinal);
-        Assert.DoesNotContain("Try again", said, StringComparer.Ordinal);
+        Assert.Contains("Try again", said, StringComparer.Ordinal);
+        Assert.DoesNotContain("Retry", said, StringComparer.Ordinal);
         home.Drop();
         window.Close();
     });

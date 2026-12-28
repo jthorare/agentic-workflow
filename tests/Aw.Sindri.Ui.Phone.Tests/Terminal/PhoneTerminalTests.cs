@@ -203,7 +203,7 @@ public sealed class PhoneTerminalTests
         await Until(() => terminal.Streaming.IsCompleted);
 
         Assert.Contains(words, Words(terminal), StringComparer.Ordinal);
-        _ = Button(terminal, "Retry");
+        _ = Button(terminal, "Try again");
         _ = Assert.Single(_terminals.Opened);
         window.Close();
     });
@@ -237,7 +237,7 @@ public sealed class PhoneTerminalTests
         link.Say(FakeTerminals.Frame);
         await Until(() => !Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
         Assert.Equal(7, _terminals.Opened.Count);
-        Assert.DoesNotContain(Buttons(terminal), static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal) || string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
+        Assert.DoesNotContain(Buttons(terminal), static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
         window.Close();
     });
 
@@ -308,7 +308,7 @@ public sealed class PhoneTerminalTests
 
         Assert.Equal(2, _terminals.Opened.Count);
         Assert.Contains(words, Words(terminal), StringComparer.Ordinal);
-        Assert.Equal(retry, Buttons(terminal).Any(static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal)));
+        Assert.Equal(retry, Buttons(terminal).Any(static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)));
         window.Close();
     });
 
