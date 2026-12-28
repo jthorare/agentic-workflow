@@ -229,7 +229,10 @@ L4 then adds to it. A graph written for the first form keeps its meaning:
 | Addition | Meaning |
 |---|---|
 | config `event` | `checks` (default), `conflict` or `comment`. It picks the sentence the agent reads (#6003). |
-| config `eventKey` | Default `checks:<head sha>`, or `conflict:<head sha>:<base sha>` for a conflict. For a comment, use the comment id, so that two comments on one commit are two events (#6003). |
+| config `eventKey` | For a comment only: `comment:<delivery id>`, so that two comments on one commit are two events (#6003). The other keys are made by the block. |
+| config `agentReply` | For a comment only, and then required: `true` when the last unquoted line of the whole comment ends with `<!-- sindri-agent -->`, as the poll says. `true` wakes nobody (#6003). |
+| config `commenter` | For a comment only, and then required: the writer's login. The line tells the agent to act on that login's comments only (#6003). |
+| a comment | It never leaves by `start`: with no card or no agent to go on with, the block leaves by `skip` with the reason. Hands-off and the last column hold for comments too (#6003). |
 | config `whenNone` | `leave` (default): leave by `start`, and the workflow starts the agent, as today. `wake`: the server resumes or starts the card's Mate itself and the block leaves by `told`. |
 | output `launch`, `conversation` | as in the answer above |
 

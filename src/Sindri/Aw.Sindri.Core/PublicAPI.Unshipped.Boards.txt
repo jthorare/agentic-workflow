@@ -813,6 +813,15 @@ Aw.Sindri.Core.WaitingNotices.IAskingCards
 Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.DeliveredSince(Aw.Sindri.Core.Ids.BoardCardId card, string! keyPrefix, System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AgentMarker = "<!-- sindri-agent -->" -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.init -> void
+static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.IsAgentReply(string? body) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.ReviewCommentNotPosted -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Reviews.ReviewPullLinks
 Aw.Sindri.Core.Reviews.ReviewPullLinks.ReviewPullLinks(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Reviews.IReviewRepos! repos, Aw.Sindri.Core.Reviews.IReviewFacts! facts) -> void
