@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.Api.Sessions;
@@ -76,14 +77,18 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         IsLoading = !_read;
-        var limitsProblem = await ReadLimits().ConfigureAwait(true);
-        var sessionsProblem = await ReadSessions().ConfigureAwait(true);
+        // why: none of the three needs another's answer, so over ssh they cost one round trip, not three
+        var asked = _api.UsageLimits(_address(), CancellationToken.None);
+        var listed = _api.Sessions(_address(), new SessionQuery(), CancellationToken.None);
+        var first = _api.Home(_address(), after: null, CancellationToken.None);
+        var limitsProblem = ReadLimits(await asked.ConfigureAwait(true));
+        var sessionsProblem = ReadSessions(await listed.ConfigureAwait(true));
         var stops = new List<UsageStopCard>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
         for (var page = 0; page < MaxPages && (page == 0 || after is not null); page++)
         {
-            var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
+            var home = await (page == 0 ? first : _api.Home(_address(), after, CancellationToken.None)).ConfigureAwait(true);
             if (home.IsError)
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
@@ -106,9 +111,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private PhoneTime Time() => new(Clock.GetUtcNow(), Clock.LocalTimeZone, _twentyFour());
 
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
-    private async Task<string?> ReadLimits()
+    private string? ReadLimits(Result<UsageLimitsView> read)
     {
-        var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
             Draw(_limits is null ? [] : UsageCards.From(_limits, Time()));
@@ -131,9 +135,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     }
 
     // why: as for the figures, what was read stays through a failed read, and a Sindri with no such list is no error
-    private async Task<string?> ReadSessions()
+    private string? ReadSessions(Result<SessionList> read)
     {
-        var read = await _api.Sessions(_address(), new SessionQuery(), CancellationToken.None).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
             return read.Error.Message;
