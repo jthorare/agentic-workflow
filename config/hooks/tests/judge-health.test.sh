@@ -49,6 +49,9 @@ check "a missing field: the short line" "$out" "$BASE. Run: judge health"
 out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev","reasonCode":"two words\nfrom elsewhere",'"$AT"'}}')
 check "a reason that is no code is not printed" "$out" "$BASE. Run: judge health"
 
+out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev","reasonCode":"decision-write-failed",'"$AT"'}}')
+check "a row that was not saved: the answer came, so no 'without it'" "$out" "$BASE, last: jev decision-write-failed at 02:58 UTC. Run: judge health"
+
 BASH_BIN="$(command -v bash)"
 out=$(PATH="/nonexistent" "$BASH_BIN" "$HOOK" </dev/null); code=$?
 check "judge missing: warns down" "$out" "judge: not found on PATH"
