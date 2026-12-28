@@ -18,7 +18,7 @@ public sealed class GetEndedSessionMessageServiceTests
     private readonly SessionsRig _r = new();
     private readonly Conversations _said = new();
 
-    private GetEndedSessionMessageService Service() => new();
+    private GetEndedSessionMessageService Service() => new(_r.Snapshot, _said, _r.Base.Callers);
 
     private async Task<Result<GetEndedSessionMessageResponse>> Ask(SessionRef? session = null) =>
         await Service().Handle(new GetEndedSessionMessageRequest(session ?? SessionsRig.Claude().Ref), SessionsRig.Token);
@@ -98,7 +98,7 @@ public sealed class GetEndedSessionMessageServiceTests
         _said.Text = "private";
 
         List<string> codes = [];
-        foreach (var enter in (Func<IDisposable>[])[() => _r.SessionOf("api"), () => _r.SessionWithoutRepo(), () => _r.Base.Callers.Enter(A.Caller().Mate().Build()), () => _r.PairedDevice()])
+        foreach (var enter in (Func<IDisposable>[])[() => _r.SessionOf("api"), _r.SessionWithoutRepo, () => _r.Base.Callers.Enter(A.Caller().Mate().Build()), _r.PairedDevice])
         {
             using var caller = enter();
             codes.Add((await Ask()).Error.Code);
