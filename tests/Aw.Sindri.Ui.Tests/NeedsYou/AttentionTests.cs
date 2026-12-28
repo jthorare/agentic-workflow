@@ -75,15 +75,27 @@ public sealed class AttentionTests
     public async Task The_button_that_keeps_every_row_says_read_and_not_seen()
     {
         var panel = await Panel();
-        panel.Update([new NeedsYouEntry("run", NeedsYouUrgency.Pulse) { Kind = NeedsYouKinds.RunFailed }, Pulse("question")]);
+        panel.Update([NeedsYouRows.FailedRun("nightly@1:1"), Pulse("decision")]);
 
         panel.MarkAllSeen();
 
-        Assert.Equal(["run", "question"], panel.Rows.Select(r => r.Id), StringComparer.Ordinal);   // no row leaves
+        Assert.Equal(["run-failed:nightly@1:1", "decision"], panel.Rows.Select(r => r.Id), StringComparer.Ordinal);   // no row leaves
         Assert.Equal(
-            ("Mark all read", "2 marked read", "Undo mark all read"),
+            ("Mark all read", "1 marked read", "Undo mark all read"),
             (Labels.MarkAllSeen, panel.UndoText, Labels.UndoMarkAllSeen));
         Assert.Contains(("Shift+A", Labels.MarkAllSeen), Labels.FixedKeys);
+    }
+
+    [Fact]
+    public async Task A_second_press_with_nothing_new_keeps_the_Undo_of_the_first()
+    {
+        var panel = await Panel();
+        panel.Update([Pulse("a"), NeedsYouRows.FailedRun("nightly@1:1")]);
+        panel.MarkAllSeen();
+
+        panel.MarkAllSeen();
+
+        Assert.Equal("1 marked read", panel.UndoText);
     }
 
     [Fact]

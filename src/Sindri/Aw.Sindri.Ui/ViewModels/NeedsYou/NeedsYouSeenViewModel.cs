@@ -54,6 +54,9 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
     /// <summary>How many times the panel header has pulsed (once for each batch of arrivals, never under reduced motion).</summary>
     internal int HeaderPulses { get; private set; }
 
+    /// <summary>How many rows the Undo on offer brings back; 0 when none is offered.</summary>
+    internal int UndoCount => _tracker.UndoCount;
+
     /// <summary>True while Mark all seen offers Undo.</summary>
     internal bool UndoOffered => _tracker.UndoCount > 0;
 
