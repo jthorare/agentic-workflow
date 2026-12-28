@@ -150,10 +150,17 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private async Task Read()
     {
+        var before = NoForm;
+        if (Unread)
+        {
+            (NoForm, Unread) = (StartWords.Reading, false);   // a tap on "Try again" shows that it reads
+            Changed();
+        }
+
         var read = await _ports.Read(CancellationToken.None).ConfigureAwait(true);
         if (read.IsError)
         {
-            NoForm = _read ? NoForm : StartWords.Unread(read.Error);   // what was read before stays
+            NoForm = _read ? before : StartWords.Unread(read.Error);   // what was read before stays
         }
         else
         {

@@ -20,6 +20,7 @@ internal static class StartWords
     internal const string MakingWorktree = "Making the worktree...";
     internal const string Unsure = "Not sure it started.";
     internal const string Checking = "Checking...";
+    private const string LookFirst = "Look on the computer before you forget this start.";   // why: the form is locked, so no other advice can be followed
     internal const string MayBeStarting = "It may still be starting.";
     internal const string Ended = "The agent this start made has ended, so nothing new was started. Forget this start to start a new agent.";
 
@@ -32,9 +33,13 @@ internal static class StartWords
     /// <param name="error">The refusal.</param>
     /// <param name="agent">The agent's name.</param>
     /// <returns>The words.</returns>
-    internal static string StillUnsure(Error error, string agent) => Unsure + " " + (string.Equals(error.Code, "SND-AGENT-014", StringComparison.Ordinal)
-        ? "It may be running already: look on the computer before you forget this start."   // why: also the answer when the first try's session is there
-        : Refused(error, agent));
+    internal static string StillUnsure(Error error, string agent) => Unsure + " " + error.Code switch
+    {
+        "SND-AGENT-012" => "The computer no longer has that repo. " + LookFirst,
+        "SND-AGENT-013" => agent + " isn't ready. " + LookFirst,
+        "SND-AGENT-014" => "It may be running already: look on the computer before you forget this start.",   // why: also the answer when the first try's session is there
+        _ => Refused(error, agent),
+    };
 
     // why: a start from the phone runs the agent without asking before it acts; the person must know that before the tap
     internal static string On(string computer) => "Starts on " + computer + ", without permission prompts";

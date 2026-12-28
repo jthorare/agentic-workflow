@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+
 namespace Aw.Sindri.Ui.Phone.Platform;
 
 /// <summary>One computer in the phone's list. It holds nothing secret: the key, the pin and the credential live behind the link's own ports.</summary>

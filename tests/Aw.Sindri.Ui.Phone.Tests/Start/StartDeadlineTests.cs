@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -17,13 +18,14 @@ public sealed class StartDeadlineTests
     [Fact]
     public async Task A_start_that_passes_the_time_limit_may_still_be_starting()
     {
-        using var http = new HttpClient(new Silent()) { Timeout = Timeout.InfiniteTimeSpan };
+        using var silent = new Silent();
+        using var http = new HttpClient(silent) { Timeout = Timeout.InfiniteTimeSpan };
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
         var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock, "studio-mac");
         var choices = new AgentLastStartView("api", "codex", [new("api", Onboarded: true)], [new("codex", "Codex", Installed: true, SignedIn: true)]);
         var form = new StartViewModel(new StartPorts(
             "studio-mac",
-            _ => Task.FromResult<Aw.Kernel.Result<AgentLastStartView>>(choices),
+            _ => Task.FromResult<Result<AgentLastStartView>>(choices),
             request => api.Start(RemoteSindri.Address(5000), request, CancellationToken.None),
             static () => "actid0001",
             KeptPrompt.InMemory(),

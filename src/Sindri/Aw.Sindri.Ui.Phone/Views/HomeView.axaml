@@ -128,7 +128,7 @@
         </ItemsControl>
       </Panel>
     </DockPanel>
-    <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
+    <DockPanel IsVisible="{Binding HasSheet}" Classes="content">
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
         <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -137,9 +137,10 @@
           </Button>
           <v:TitleText Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.closes="{Binding Sheet.Closes}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>
-        <ContentControl Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
+        <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
       </l:NameAndTools>
-      <ContentControl Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <!-- What needs the computer is off while it is away; "Back" stays, as leaving needs none. -->
+      <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
         <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
       </ContentControl>
     </DockPanel>
