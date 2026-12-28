@@ -6,7 +6,8 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The calls of a review (<see cref="ReviewFindingsViewModel"/>, continued): the newest run of this pull request, or a new one, watched to its end.</summary>
 internal sealed partial class ReviewFindingsViewModel
 {
-    private const string Slug = "pr-review";
+    /// <summary>The workflow that reviews a pull request.</summary>
+    internal const string Slug = "pr-review";
 
     // why: a run's row doesn't name its pull request, so the newest runs are read one by one (the Reviews route of a later piece answers this in one call)
     private const int RunsLookedAt = 10;

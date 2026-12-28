@@ -273,10 +273,6 @@ internal static partial class Labels
             ? string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open · {failing} failing")
             : string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open");
 
-    /// <summary>Card Review button label: "Review" for 1 PR, "Review 2" for multiple.</summary>
-    internal static string BoardReviewCount(int count) =>
-        count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{BoardReviewPr} {count}") : BoardReviewPr;
-
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");
 

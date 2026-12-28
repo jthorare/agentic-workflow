@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
@@ -36,10 +38,43 @@ public sealed class BoardCardReviewViewTests : FrameHost
         Click(window, ReviewOf(window, "crd_2"));
         await Until(window, () => shell.IsReviewPageShown);
 
-        Click(window, window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name is "ReviewBack" or "ReviewBackFromState" && b.IsEffectivelyVisible));
+        Click(window, window.GetVisualDescendants().OfType<Button>().Single(static b => b.Name?.StartsWith("ReviewBack", StringComparison.Ordinal) == true && b.IsEffectivelyVisible));
         await Until(window, () => shell.IsBoardShown);
 
         Assert.Equal((PageId.Work, "crd_2", false), (shell.CurrentPage, shell.Board.SelectedCard?.Id, shell.IsReviewPageShown));
+    });
+
+    [Fact]
+    public Task With_several_pull_requests_a_menu_asks_which_one_first() => OnBoard([_login], async (window, shell) =>
+    {
+        Server.CardReplies = new CardReplyDetailView(Links: [new CardLinkView("pr", "acme/app#42"), new CardLinkView("pr", "acme/app#40")]);
+        var review = ReviewOf(window, "crd_1");
+        Click(window, review);
+        await Until(window, () => FlyoutBase.GetAttachedFlyout(review) is { IsOpen: true });
+        FrameFile.Save(window, "card-review-pick");
+        var openedBeforeThePick = shell.IsReviewPageShown;
+
+        var older = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(review)).Items.OfType<MenuItem>().Last();
+        older.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await Until(window, () => shell.IsReviewPageShown);
+
+        Assert.False(openedBeforeThePick);
+        Assert.Equal([("acme/app", 40)], Server.ReviewPageReads);
+    });
+
+    [Fact]
+    public Task A_page_opened_elsewhere_goes_back_to_the_Reviews_list() => OnBoard([_login], async (window, shell) =>
+    {
+        Click(window, ReviewOf(window, "crd_1"));
+        await Until(window, () => shell.IsReviewPageShown);
+        var fromCard = shell.ReviewPage.BackText;
+        FrameFile.Save(window, "card-review-page");
+
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        var fromLink = shell.ReviewPage.BackText;
+        shell.ReviewPage.GoBack();
+
+        Assert.Equal(("← Card", "← Reviews", PageId.Reviews, false), (fromCard, fromLink, shell.CurrentPage, shell.IsReviewPageShown));
     });
 
     private static Button ReviewOf(Window window, string card) =>

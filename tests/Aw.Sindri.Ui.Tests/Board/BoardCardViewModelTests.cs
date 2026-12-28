@@ -87,7 +87,7 @@ public sealed class BoardCardViewModelTests
 
         var opened = await card.OpenLink(Token);
 
-        Assert.Equal((true, true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, opened, card.LinkText));
+        Assert.Equal((true, true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, opened, card.Link?.AbsoluteUri));
         Assert.Equal(["https://github.com/acme/app/pull/42"], _launcher.Opened);
     }
 
@@ -102,7 +102,7 @@ public sealed class BoardCardViewModelTests
 
         var opened = await card.OpenLink(Token);
 
-        Assert.Equal((false, false, Labels.BoardNoLink), (card.CanOpenLink, opened, card.LinkText));
+        Assert.Equal((false, false, (Uri?)null), (card.CanOpenLink, opened, card.Link));
         Assert.Empty(_launcher.Opened);
     }
 

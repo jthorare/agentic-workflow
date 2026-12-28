@@ -439,30 +439,7 @@
                                               AutomationProperties.Name="{Binding QuickActionMenuName}" />
                                     </StackPanel>
                                   </Border>
-                                  <Button Classes="board-btn-primary" Content="{Binding ReviewText}" IsVisible="{Binding HasPr}" AutomationProperties.Name="{Binding OpenPrText}">
-                                    <Button.Flyout>
-                                      <Flyout Placement="BottomEdgeAlignedLeft">
-                                        <StackPanel Spacing="8" MaxWidth="380" AutomationProperties.Name="{Binding Name}">
-                                          <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                                          <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Classes="caption subtle" Text="{Binding PrText}" />
-                                            <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
-                                          </StackPanel>
-                                          <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Classes="status-chip" Classes.waiting="{Binding IsWaiting}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasPrReview}">
-                                              <TextBlock Text="{Binding PrReviewLabel}" />
-                                            </Border>
-                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding IsPrCiOk}">
-                                              <TextBlock Text="{Binding PrCiLabel}" />
-                                            </Border>
-                                          </StackPanel>
-                                          <SelectableTextBlock Classes="caption" Text="{Binding LinkText}" TextWrapping="Wrap" />
-                                          <Button Classes="board-btn-primary" Content="{Binding OpenLinkText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}"
-                                                  HorizontalAlignment="Left" AutomationProperties.Name="{Binding OpenLinkText}" />
-                                        </StackPanel>
-                                      </Flyout>
-                                    </Button.Flyout>
-                                  </Button>
+                                  <Button Classes="board-btn-primary" Content="{Binding ReviewText}" IsVisible="{Binding ShowsReview}" Click="OnReview" AutomationProperties.Name="{Binding ReviewName}" />
                                   <Button Classes="board-btn-rex" Classes.board-btn-amber="{Binding IsWaiting}" Content="{Binding OpenInRexText}" Click="OnOpenInRex"
                                           IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
                                           AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />

@@ -138,5 +138,6 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         Status = Labels.ReviewRunEnded(run.Status, run.Error);
     }
 
-    private static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
+    /// <summary>True for a run that isn't over.</summary>
+    internal static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
 }
