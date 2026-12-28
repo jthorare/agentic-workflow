@@ -12,7 +12,7 @@ namespace Aw.Sindri.Tests.PhonePush;
 public sealed class ApplePushTests : IAsyncLifetime
 {
     // made up: only its shape (hexadecimal) matters
-    private static readonly string Address = new('a', 64);
+    private static readonly string _address = new('a', 64);
 
     private readonly PushFolder _folder = new();
     private readonly SkippingClock _clock = new();
@@ -21,7 +21,7 @@ public sealed class ApplePushTests : IAsyncLifetime
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private static PushAddress Phone => new(Address, PushEnvironment.Production);
+    private static PushAddress Phone => new(_address, PushEnvironment.Production);
 
     public async ValueTask InitializeAsync() => _apple = await FakeApple.Start();
 
@@ -43,7 +43,7 @@ public sealed class ApplePushTests : IAsyncLifetime
 
         Assert.Equal(PushResult.Sent, outcome.Result);
         var request = Assert.Single(_apple.Requests);
-        Assert.Equal(("HTTP/2", "POST", "/3/device/" + Address), (request.Protocol, request.Method, request.Path));
+        Assert.Equal(("HTTP/2", "POST", "/3/device/" + _address), (request.Protocol, request.Method, request.Path));
         Assert.Equal("com.example.sindri", request.Headers["apns-topic"]);
         Assert.Equal("alert", request.Headers["apns-push-type"]);
         Assert.Equal("10", request.Headers["apns-priority"]);
@@ -163,13 +163,15 @@ public sealed class ApplePushTests : IAsyncLifetime
         var kept = _folder.Refusal.Read();
         _ = await Send(sender);
 
-        Assert.Equal((PushResult.Failed, "InvalidProviderToken", "InvalidProviderToken", null), (refused.Result, refused.Reason, kept, _folder.Refusal.Read()));
+        Assert.Equal((PushResult.Failed, "InvalidProviderToken"), (refused.Result, refused.Reason));
+        Assert.Equal(["InvalidProviderToken"], kept);
+        Assert.Empty(_folder.Refusal.Read());
     }
 
     [Fact]
     public async Task A_reason_that_is_not_a_plain_word_is_not_repeated()
     {
-        _apple.Next.Enqueue((400, $$"""{"reason":"bad {{Address}}"}"""));
+        _apple.Next.Enqueue((400, $$"""{"reason":"bad {{_address}}"}"""));
 
         var outcome = await Send(Sender());
 
@@ -213,13 +215,81 @@ public sealed class ApplePushTests : IAsyncLifetime
         await using var sandbox = await FakeApple.Start();
         var sender = new ApplePush(_folder.Keys, _folder.Refusal, _http, new ApplePushHosts(_apple.Address, sandbox.Address), _clock);
 
-        _ = await sender.Send(new PushAddress(Address, PushEnvironment.Sandbox), new PushNote(1, "tap-1"), Cancel);
+        _ = await sender.Send(new PushAddress(_address, PushEnvironment.Sandbox), new PushNote(1, "tap-1"), Cancel);
 
         Assert.Equal((0, 1), (_apple.Requests.Count, sandbox.Requests.Count));
     }
 
     [Fact]
-    public void An_address_is_never_printed() => Assert.DoesNotContain(Address, Phone.ToString(), StringComparison.Ordinal);
+    public async Task A_refusal_for_one_phone_stays_when_another_gets_through()
+    {
+        var sender = Sender();
+        var other = new PushAddress(new string('b', 64), PushEnvironment.Production);
+        _apple.Next.Enqueue((400, """{"reason":"BadTopic"}"""));
+
+        _ = await Send(sender);
+        _ = await sender.Send(other, new PushNote(1, "tap-1"), Cancel);
+
+        Assert.Equal(["BadTopic"], _folder.Refusal.Read());
+        Assert.DoesNotContain(Directory.EnumerateFileSystemEntries(_folder.Folder, "*", SearchOption.AllDirectories), static p => p.Contains(_address, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_clock_set_back_does_not_keep_an_old_signed_note()
+    {
+        var sender = Sender();
+        _ = await Send(sender);
+        _clock.Skew = TimeSpan.FromHours(-3);
+
+        _ = await Send(sender);
+
+        Assert.Equal(2, _apple.Requests.Select(static r => r.Headers["authorization"]).Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public async Task A_clock_set_back_during_the_tries_does_not_make_them_go_on()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            _apple.Next.Enqueue((503, null));
+        }
+
+        _clock.OnWait = () => _clock.Skew -= TimeSpan.FromHours(1);
+
+        var outcome = await Send(Sender());
+
+        Assert.Equal((PushResult.Failed, 8), (outcome.Result, _apple.Requests.Count));
+    }
+
+    [Fact]
+    public async Task A_cancel_during_a_wait_ends_the_send()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        _clock.Held = true;
+        _apple.Next.Enqueue((503, null));
+        var sending = Sender().Send(Phone, new PushNote(1, "tap-1"), cancel.Token).AsTask();
+        await _clock.Waiting.WaitAsync(Cancel);
+
+        await cancel.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
+        Assert.Single(_apple.Requests);
+    }
+
+    [Fact]
+    public async Task An_unreachable_Apple_is_tried_for_10_minutes()
+    {
+        var closed = await FakeApple.Start();
+        var hosts = closed.Hosts;
+        await closed.DisposeAsync();
+
+        var outcome = await Send(new ApplePush(_folder.Keys, _folder.Refusal, _http, hosts, _clock));
+
+        Assert.Equal((PushResult.Failed, "Unreachable", 7), (outcome.Result, outcome.Reason, _clock.Waits.Count));
+    }
+
+    [Fact]
+    public void An_address_is_never_printed() => Assert.DoesNotContain(_address, Phone.ToString(), StringComparison.Ordinal);
 
     private static byte[] Decode(string part) => System.Buffers.Text.Base64Url.DecodeFromChars(part);
 }

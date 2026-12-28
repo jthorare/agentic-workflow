@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Infrastructure.PhonePush;
 
 namespace Aw.Sindri.Tests.PhonePush;
@@ -62,11 +63,13 @@ public sealed class PushDoctorChecksTests
     public async Task Apples_last_reason_is_shown()
     {
         using var folder = new PushFolder();
-        folder.Refusal.Write("BadTopic");
+        var address = new string('a', 64);
+        folder.Refusal.Write(new PushAddress(address, PushEnvironment.Production), "BadTopic");
 
         var row = await Row(folder);
 
         Assert.Equal(CheckState.Warn, row.State);
         Assert.Contains("BadTopic", row.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(address, row.ToString(), StringComparison.Ordinal);
     }
 }
