@@ -1,10 +1,11 @@
 using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
+using DesktopWords = Aw.Sindri.Ui.ViewModels.Labels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>A card's priority, due date and labels as chips, to read. They are what the desktop saved, so every one is somebody's own text.</summary>
+/// <summary>A card's hands-off mark, priority, due date and labels as chips, to read. All but the mark are what the desktop saved, so they are somebody's own text.</summary>
 internal static class CardSaved
 {
     // why: the desktop shows three; more, or longer ones, would push the reply box off the closed phone
@@ -15,10 +16,15 @@ internal static class CardSaved
     /// <param name="card">The card.</param>
     /// <param name="today">The day on this phone.</param>
     /// <param name="done">True in a done column.</param>
-    /// <returns>The priority, the due date, then the labels; none that was not saved.</returns>
+    /// <returns>Hands-off, the priority, the due date, then the labels; none that was not saved.</returns>
     internal static List<PhoneChip> Of(BoardCardRowView card, DateOnly today, bool done)
     {
         List<PhoneChip> chips = [];
+        if (card.HandsOff)
+        {
+            chips.Add(new(DesktopWords.BoardHandsOffTag, done ? PhoneTone.Neutral : PhoneTone.Warning));
+        }
+
         if (BoardText.Clean(card.Priority) is { Length: > 0 } priority && !IsNone(priority))
         {
             chips.Add(PriorityOf(priority, done));
