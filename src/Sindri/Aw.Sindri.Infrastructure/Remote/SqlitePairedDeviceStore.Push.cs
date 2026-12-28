@@ -27,7 +27,8 @@ internal sealed partial class SqlitePairedDeviceStore
 
         await using (begun.Value.ConfigureAwait(false))
         {
-            var write = new SqlStatement(PairedDeviceSql.SetPush, c => c.Bind("$token", token).Bind("$environment", environment).Bind("$id", id.Value), $"paired device {id.Value}");
+            var write = new SqlStatement(PairedDeviceSql.SetPush, c => c.Bind("$token", token).Bind("$environment", environment)
+                .Bind("$at", token is null ? null : PairedDeviceSql.Stamp(clock.GetUtcNow())).Bind("$id", id.Value), $"paired device {id.Value}");
             var written = await SqliteQueries.Execute(begun.Value, write, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
