@@ -200,6 +200,13 @@ public sealed class StartViewTests
         window.MouseUp(again, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         _ = Assert.Single(sent);
+
+        // and one more, with the answer still out
+        var more = Middle(button, window);
+        window.MouseDown(more, MouseButton.Left);
+        window.MouseUp(more, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        _ = Assert.Single(sent);
         window.Close();
     }));
 
