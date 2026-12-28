@@ -7,6 +7,7 @@ internal sealed partial class BoardCardViewModel
 {
     private (string Notes, string Priority, string Due, string Labels) _saved = (string.Empty, "None", string.Empty, string.Empty);
     private string _savedTitle = string.Empty;
+    private SetBoardCardDetailsBody? _waiting;
 
     /// <summary>The title as it is being edited.</summary>
     public string TitleText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
@@ -42,22 +43,54 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Shows why a save failed on the card.</summary>
     internal void ShowProblem(string text) => NoteText = text;
 
-    /// <summary>What was typed and not yet saved, or null.</summary>
-    internal SetBoardCardDetailsBody? UnsavedDetails(string card)
+    /// <summary>The fields on their way to Sindri, or null. A card sends one save at a time.</summary>
+    internal SetBoardCardDetailsBody? Sending { get; set; }
+
+    // why: the newest value of a field is what Sindri will have, so only what differs from it is news
+    private string KnownTitle => _waiting?.Title ?? Sending?.Title ?? _savedTitle;
+
+    /// <summary>Puts what was typed in line to be sent. A newer value of a field takes the place of the one that waits.</summary>
+    internal void LineUp(string card)
     {
-        var body = new SetBoardCardDetailsBody(card, Unsaved(Notes, _saved.Notes), Unsaved(Priority, _saved.Priority), Unsaved(DueText, _saved.Due), Unsaved(LabelsText, _saved.Labels));
-        return body is { Notes: null, Priority: null, Due: null, Labels: null } ? null : body;
+        var title = string.IsNullOrWhiteSpace(TitleText) ? null : Unsaved(TitleText, KnownTitle);
+        _waiting = new(
+            card,
+            Unsaved(Notes, _waiting?.Notes ?? Sending?.Notes ?? _saved.Notes) ?? _waiting?.Notes,
+            Unsaved(Priority, _waiting?.Priority ?? Sending?.Priority ?? _saved.Priority) ?? _waiting?.Priority,
+            Unsaved(DueText, _waiting?.Due ?? Sending?.Due ?? _saved.Due) ?? _waiting?.Due,
+            Unsaved(LabelsText, _waiting?.Labels ?? Sending?.Labels ?? _saved.Labels) ?? _waiting?.Labels,
+            Title: title ?? _waiting?.Title);
     }
 
-    /// <summary>A new title waiting to be sent, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
-    internal SetBoardCardDetailsBody? UnsavedTitle(string card) =>
-        string.IsNullOrWhiteSpace(TitleText) || Unsaved(TitleText, KnownTitle) is not { } title ? null : new(card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+    /// <summary>Takes the waiting title out of the line, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
+    internal SetBoardCardDetailsBody? TakeTitle()
+    {
+        if (_waiting is not { Title: { } title } waiting)
+        {
+            return null;
+        }
 
-    /// <summary>The title on its way to Sindri, or null.</summary>
-    internal string? SendingTitle { get; set; }
+        _waiting = waiting with { Title = null };
+        return Unsaved(title, Sending?.Title ?? _savedTitle) is null ? null : new(waiting.Card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+    }
 
-    // why: a title on its way is what Sindri will have, so going back to the older one would send it again
-    private string KnownTitle => SendingTitle ?? _savedTitle;
+    /// <summary>Takes the other waiting fields out of the line, or null when Sindri has them all.</summary>
+    internal SetBoardCardDetailsBody? TakeDetails()
+    {
+        if (_waiting is not { } waiting)
+        {
+            return null;
+        }
+
+        _waiting = waiting with { Notes = null, Priority = null, Due = null, Labels = null };
+        var body = new SetBoardCardDetailsBody(
+            waiting.Card,
+            Unsaved(waiting.Notes, Sending?.Notes ?? _saved.Notes),
+            Unsaved(waiting.Priority, Sending?.Priority ?? _saved.Priority),
+            Unsaved(waiting.Due, Sending?.Due ?? _saved.Due),
+            Unsaved(waiting.Labels, Sending?.Labels ?? _saved.Labels));
+        return body is { Notes: null, Priority: null, Due: null, Labels: null } ? null : body;
+    }
 
     /// <summary>Puts the title Sindri has, or is being sent, back in the box.</summary>
     internal void RestoreTitle() => TitleText = KnownTitle;
@@ -76,29 +109,29 @@ internal sealed partial class BoardCardViewModel
         var served = (Notes: row.Notes ?? string.Empty, Priority: row.Priority ?? "None", Due: row.Due ?? string.Empty, Labels: row.Labels ?? string.Empty);
         var was = _saved;
         _saved = served;
-        if (string.Equals(Notes, was.Notes, StringComparison.Ordinal))
+        if ((_waiting?.Notes ?? Sending?.Notes) is null && string.Equals(Notes, was.Notes, StringComparison.Ordinal))
         {
             Notes = served.Notes;
         }
 
-        if (string.Equals(Priority, was.Priority, StringComparison.Ordinal))
+        if ((_waiting?.Priority ?? Sending?.Priority) is null && string.Equals(Priority, was.Priority, StringComparison.Ordinal))
         {
             Priority = served.Priority;
         }
 
-        if (string.Equals(DueText, was.Due, StringComparison.Ordinal))
+        if ((_waiting?.Due ?? Sending?.Due) is null && string.Equals(DueText, was.Due, StringComparison.Ordinal))
         {
             DueText = served.Due;
         }
 
-        if (string.Equals(LabelsText, was.Labels, StringComparison.Ordinal))
+        if ((_waiting?.Labels ?? Sending?.Labels) is null && string.Equals(LabelsText, was.Labels, StringComparison.Ordinal))
         {
             LabelsText = served.Labels;
         }
 
         IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
         var title = BoardText.Clean(row.Title);
-        if (string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
+        if ((_waiting?.Title ?? Sending?.Title) is null && string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
         {
             TitleText = title;
         }
@@ -114,5 +147,5 @@ internal sealed partial class BoardCardViewModel
         OnChanged(nameof(NotesStateText));
     }
 
-    private static string? Unsaved(string typed, string saved) => string.Equals(typed, saved, StringComparison.Ordinal) ? null : typed;
+    private static string? Unsaved(string? typed, string saved) => string.Equals(typed, saved, StringComparison.Ordinal) ? null : typed;
 }
