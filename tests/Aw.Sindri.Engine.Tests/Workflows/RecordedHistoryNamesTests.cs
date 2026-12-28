@@ -46,6 +46,6 @@ public sealed partial class RecordedHistoryNamesTests
     [GeneratedRegex("\"data\":\\s*\"(?<data>[A-Za-z0-9+/]+={0,2})\"", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Payload { get; }
 
-    [GeneratedRegex("[0-9]+@(?!test)[A-Za-z][A-Za-z0-9_.-]*", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex("[0-9]+@(?!test(?![A-Za-z0-9_.-]))[A-Za-z0-9][A-Za-z0-9_.-]*", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
     private static partial Regex ProcessAtComputer { get; }
 }
