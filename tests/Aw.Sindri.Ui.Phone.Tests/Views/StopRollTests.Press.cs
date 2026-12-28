@@ -121,7 +121,8 @@ public sealed partial class StopRollTests
         using var coast = new Coast(Phone.Roller(button), step: -2);
         var spot = Fingers.Middle(phone.Window, button);
         phone.TouchAt(spot);
-        phone.View.AddHandler(
+        // why: on the button, so that the phone's view has heard the press first
+        button.AddHandler(
             InputElement.PointerPressedEvent,
             (_, e) =>
             {
