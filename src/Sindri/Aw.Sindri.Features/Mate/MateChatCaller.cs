@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Features.Chat;
 
 namespace Aw.Sindri.Features.Mate;
 

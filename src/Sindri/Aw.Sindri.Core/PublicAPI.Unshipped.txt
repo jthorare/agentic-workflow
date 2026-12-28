@@ -33994,3 +33994,49 @@ Aw.Sindri.Core.Mate.MateSend.Draft = 7 -> Aw.Sindri.Core.Mate.MateSend
 Aw.Sindri.Core.Mate.MateSend.NoLetters = 8 -> Aw.Sindri.Core.Mate.MateSend
 Aw.Sindri.Core.Boards.ICardReplyTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Boards.ResultFileTerminal.HasEmptyBox(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Mate.ChatMessage
+Aw.Sindri.Core.Mate.ChatMessage.<Clone>$() -> Aw.Sindri.Core.Mate.ChatMessage!
+Aw.Sindri.Core.Mate.ChatMessage.ChatMessage(long Seq, string! From, System.DateTimeOffset At, string! Text, bool Cut) -> void
+Aw.Sindri.Core.Mate.ChatMessage.Seq.get -> long
+Aw.Sindri.Core.Mate.ChatMessage.Seq.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.From.get -> string!
+Aw.Sindri.Core.Mate.ChatMessage.From.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Mate.ChatMessage.At.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.Text.get -> string!
+Aw.Sindri.Core.Mate.ChatMessage.Text.init -> void
+Aw.Sindri.Core.Mate.ChatMessage.Deconstruct(out long Seq, out string! From, out System.DateTimeOffset At, out string! Text, out bool Cut) -> void
+Aw.Sindri.Core.Mate.ChatMessage.Equals(Aw.Sindri.Core.Mate.ChatMessage? other) -> bool
+override Aw.Sindri.Core.Mate.ChatMessage.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.ChatMessage.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.ChatMessage.ToString() -> string!
+static Aw.Sindri.Core.Mate.ChatMessage.operator !=(Aw.Sindri.Core.Mate.ChatMessage? left, Aw.Sindri.Core.Mate.ChatMessage? right) -> bool
+static Aw.Sindri.Core.Mate.ChatMessage.operator ==(Aw.Sindri.Core.Mate.ChatMessage? left, Aw.Sindri.Core.Mate.ChatMessage? right) -> bool
+Aw.Sindri.Core.Mate.ChatMessage.Cut.get -> bool
+Aw.Sindri.Core.Mate.ChatMessage.Cut.init -> void
+Aw.Sindri.Core.Mate.ChatOnce
+Aw.Sindri.Core.Mate.ChatOnce.Known
+Aw.Sindri.Core.Mate.ChatOnce.Known.Answer.get -> string?
+Aw.Sindri.Core.Mate.ChatOnce.Known.Before.get -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.ChatOnce.Known.Fresh.get -> Aw.Sindri.Core.Mate.MateReceipt!
+Aw.Sindri.Core.Mate.ChatOnce.Known.Reused.get -> bool
+Aw.Sindri.Core.Mate.ChatOnce.Known.TooOld.get -> bool
+static Aw.Sindri.Core.Mate.ChatOnce.Look(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Ids.MateMessageId message, string! fingerprinted) -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.ChatOnce.Known!>
+static Aw.Sindri.Core.Mate.ChatOnce.Type(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Mate.ChatOnce.Known! known, System.Func<System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>>! type) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateSend>>
+static Aw.Sindri.Core.Mate.ChatOnce.TypedNothing(Aw.Sindri.Core.Mate.MateSend send) -> bool
+static Aw.Sindri.Core.Mate.ChatOnce.Word(Aw.Sindri.Core.Mate.MateSend? outcome) -> string!
+Aw.Sindri.Core.Mate.ChatText
+const Aw.Sindri.Core.Mate.ChatText.Max = 4000 -> int
+static Aw.Sindri.Core.Mate.ChatText.IsCommand(string? text) -> bool
+static Aw.Sindri.Core.Mate.ChatText.OpensHelp(Aw.Sindri.Core.Ids.AgentId provider, string! text) -> bool
+static Aw.Sindri.Core.Mate.ChatText.IsOneLine(string? text) -> bool
+Aw.Sindri.Core.Mate.ChatPage
+const Aw.Sindri.Core.Mate.ChatPage.Most = 50 -> int
+static Aw.Sindri.Core.Mate.ChatPage.Shape(long? after, string? conversation, long? before) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Mate.ChatPage.Messages(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Mate.MateLine!>! lines, string! other) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Mate.ChatMessage!>!
+static Aw.Sindri.Core.Mate.ChatPage.Before(Aw.Sindri.Core.Mate.MateTranscript! part, int shown) -> long?
+Aw.Sindri.Core.Commands.ChatOwner
+static Aw.Sindri.Core.Commands.ChatOwner.Refusal(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, string! refusal) -> Aw.Kernel.Error?
+Aw.Sindri.Core.Sessions.ChatAgents
+static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
+static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!

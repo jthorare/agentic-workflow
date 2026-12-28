@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Features.Chat;
+using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.SessionChat;
 
