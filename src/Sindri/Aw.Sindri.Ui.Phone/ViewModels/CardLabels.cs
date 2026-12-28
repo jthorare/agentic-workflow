@@ -37,7 +37,7 @@ internal static class CardLabels
 
     internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
 
-    internal const string Copy = "Copy it";
+    internal const string Copy = "Copy";
 
     internal const string Copied = "Copied";
 

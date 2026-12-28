@@ -10,7 +10,7 @@
       <TextBlock Classes="phone-title" Text="Fingerprint" />
     </v:NavPanel>
     <ScrollViewer>
-      <StackPanel Margin="16,0,16,16" Spacing="8">
+      <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="8">
         <TextBlock Classes="phone-text" Text="{Binding Intro}" />
         <StackPanel Spacing="4" IsVisible="{Binding IsChanged}">
           <TextBlock Classes="phone-label" Text="{Binding OldLabel}" />
