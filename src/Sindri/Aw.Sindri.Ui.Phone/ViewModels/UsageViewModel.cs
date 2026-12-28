@@ -1,11 +1,12 @@
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// The Usage tab: how much each provider has left, and the agents out of usage, read from Home. It only reads.
+/// The Usage tab: how much each provider has left, and the agents out of usage: the sessions Sindri launched, from the session list, and the team lanes, from Home. It only reads.
 /// What was read stays on the screen while the link is gone. Nothing is kept on disk.
 /// </summary>
 internal sealed class UsageViewModel : ObservableObject, IPhoneTab
@@ -19,6 +20,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly Func<Uri> _address;
     private bool _read;
     private UsageLimitsView? _limits;
+    private IReadOnlyList<UsageStop> _sessions = [];
 
     internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
     {
@@ -68,6 +70,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     {
         IsLoading = !_read;
         var limitsProblem = await ReadLimits().ConfigureAwait(true);
+        var sessionsProblem = await ReadSessions().ConfigureAwait(true);
         var stops = new List<UsageStop>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
@@ -90,7 +93,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
         _read = true;
         Show(stops, lanes, partial: after is not null);
-        Problem = limitsProblem;
+        Problem = limitsProblem ?? sessionsProblem;
+        IsEmpty = IsEmpty && sessionsProblem is null;
         ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
     }
 
@@ -109,17 +113,32 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         return null;
     }
 
-    // why: the rows come from one source; only a current read of it can say that nobody is out
+    // why: as for the figures, what was read stays through a failed read, and a Sindri with no such list is no error
+    private async Task<string?> ReadSessions()
+    {
+        var read = await _api.Sessions(_address(), new SessionQuery(), CancellationToken.None).ConfigureAwait(true);
+        if (read.IsError && !read.Error.IsNotFound())
+        {
+            return read.Error.Message;
+        }
+
+        _sessions = read.IsError ? [] : UsageSessionStops.From(read.Value, _limits ?? new([]), Clock);
+        return null;
+    }
+
+    // why: the lanes' rows come from one source; only a current read of it can say that nobody is out
     private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
     {
-        Stops = stops;
+        Stops = [.. _sessions, .. stops];
         // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
         var current = Is(lanes, "ok") || Is(lanes, "stale");
         var kept = !current && stops.Count > 0;
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
-        (Unseen, UnseenNext) = kept ? (null, null) : Unseeable(lanes);
+        // why: with no team there are no lanes to miss, so no headline about them stands over a stopped session
+        var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
+        (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && Stops.Count == 0, null);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
@@ -129,8 +148,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     {
         "ok" or "stale" => (null, null),
         "not-set-up" => ("No agent team found", lanes.Reason is null
-            ? "The list of stopped agents comes from an aw\u2011meta team, and Sindri found none on this computer."
-            : "The list of stopped agents comes from an aw\u2011meta team. Sindri says: " + lanes.Reason),
+            ? "Stopped lanes come from an aw\u2011meta team, and Sindri found none on this computer."
+            : "Stopped lanes come from an aw\u2011meta team. Sindri says: " + lanes.Reason),
         "unavailable" => (WithReason(CantSee, lanes.Reason), "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more."),
         null => (CantSee, "The Sindri on it doesn't send this. Updating Sindri there may add it."),
         _ => (WithReason("No word on stopped agents", lanes.Reason), "Sindri sent a state this app doesn't know. A newer app may say more."),

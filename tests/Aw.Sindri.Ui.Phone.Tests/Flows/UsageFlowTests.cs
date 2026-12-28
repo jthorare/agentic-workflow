@@ -45,11 +45,11 @@ public sealed class UsageFlowTests : IDisposable
     [InlineData(
         NoTeam,
         "No agent team found",
-        "The list of stopped agents comes from an aw\u2011meta team. Sindri says: aw-meta is not on the PATH")]
+        "Stopped lanes come from an aw\u2011meta team. Sindri says: aw-meta is not on the PATH")]
     [InlineData(
         """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}""",
         "No agent team found",
-        "The list of stopped agents comes from an aw\u2011meta team, and Sindri found none on this computer.")]
+        "Stopped lanes come from an aw\u2011meta team, and Sindri found none on this computer.")]
     [InlineData(
         """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"aw-meta did not answer"}""",
         "Sindri can't see which agents are stopped on this computer: aw-meta did not answer",

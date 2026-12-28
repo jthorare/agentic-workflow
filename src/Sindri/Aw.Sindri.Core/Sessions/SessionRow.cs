@@ -44,4 +44,8 @@ public sealed record SessionRow(
     /// <summary>Since when an idle session's own background work runs: it goes on by itself. Null, and left out, when none runs or no hook of a Sindri launch says so.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? BackgroundSince { get; init; }
+
+    /// <summary>Since when the session stands on a usage or billing limit (issue 5953). Null, and left out, when it doesn't or nothing of a Sindri launch says so.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LimitedSince { get; init; }
 }

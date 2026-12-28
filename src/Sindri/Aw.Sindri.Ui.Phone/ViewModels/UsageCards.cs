@@ -25,6 +25,20 @@ internal static class UsageCards
         return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + When(seen, now, clock.LocalTimeZone) : "time not known", old, [.. found.Windows.Select(w => Bar(w, now, clock.LocalTimeZone))]);
     }
 
+    /// <summary>The window of <paramref name="provider"/> with the least left, with its age when the figure is old; null when Sindri has no share of it.</summary>
+    internal static string? Fullest(string provider, UsageLimitsView limits, TimeProvider clock)
+    {
+        var card = Card(provider, provider, limits, clock);
+        var bar = card.Bars.Where(static b => b.Used is not null).MaxBy(static b => b.Used);
+        if (bar is null)
+        {
+            return null;
+        }
+
+        var words = bar.Label + ": " + bar.Text;
+        return card.IsOld ? words + " (" + card.AsOf + ")" : words;
+    }
+
     /// <summary>A time that has been, as the page says it: the day only when it isn't today.</summary>
     internal static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
     {
