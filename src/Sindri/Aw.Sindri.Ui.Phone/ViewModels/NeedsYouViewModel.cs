@@ -190,6 +190,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Id = row.Id,
             Key = key,
             Why = Why(row.Id),
+            Elsewhere = NeedsYouElsewhere.Words(row.Kind),
         };
     }
 
