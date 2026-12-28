@@ -18,10 +18,10 @@ namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 /// or non-200 responses, and one that takes longer than <see cref="AnswerLimit"/>, are treated as unknown (fail-open: never archives a card on doubt).
 /// An issue's text (<see cref="IGitHubIssueBodyReader"/>, GraphQL) fails closed: it is given only when its author, and the last editor of an edited text,
 /// can write to the repo or are named in <c lang="text">boards.trustedIssueAuthors</c>. An earlier edit that a later one covered is not looked at.
+/// The read of an issue's state or title names the ETag of the answer it holds, and GitHub doesn't count its "not changed" (#7044). Who may write is always read in full.
 /// </summary>
-internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock, IProfileSource? profiles = null) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
+internal sealed partial class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock, IProfileSource? profiles = null) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
 {
-
     private const string Preset = "github";
     private const int MaxConcurrency = 4;
     private const string IssueQuery = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){body lastEditedAt author{__typename login} editor{__typename login}}}}";
@@ -156,7 +156,7 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
     private async Task<bool> CanWrite(string owner, string repo, string login, string token, CancellationToken cancellationToken)
     {
         var uri = new Uri($"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/collaborators/{Uri.EscapeDataString(login)}/permission");
-        var permission = await Field(uri, token, "permission", cancellationToken).ConfigureAwait(false);
+        var permission = await Field(uri, token, "permission", cancellationToken, fresh: true).ConfigureAwait(false);
         return string.Equals(permission, "admin", StringComparison.Ordinal) || string.Equals(permission, "write", StringComparison.Ordinal);
     }
 
@@ -172,15 +172,21 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
     private static Uri IssueUri(string owner, string repo, int number) =>
         new(string.Create(CultureInfo.InvariantCulture, $"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/issues/{number}"));
 
-    // One text field of a JSON answer, or null on anything but a 200 that holds it.
-    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken)
+    // One text field of a JSON answer, or null on anything but a 200 that holds it. A fresh read uses no kept answer.
+    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken, bool fresh = false)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        return Text(await Answer(request, token, cancellationToken).ConfigureAwait(false), name);
+        var kept = fresh ? null : _kept.Find(token, uri.AbsoluteUri);
+        if (kept is not null)
+        {
+            request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Parse(kept.Tag));
+        }
+
+        return Text(await Answer(request, token, cancellationToken, kept, keepAs: fresh ? null : uri.AbsoluteUri).ConfigureAwait(false), name);
     }
 
-    // The JSON of a 200; null when GitHub answered otherwise, didn't answer in time or sent what can't be read.
-    private async Task<JsonElement?> Answer(HttpRequestMessage request, string token, CancellationToken cancellationToken)
+    // The JSON of a 200, or the kept answer when GitHub says that it still holds; null when GitHub answered otherwise, didn't answer in time or sent what can't be read.
+    private async Task<JsonElement?> Answer(HttpRequestMessage request, string token, CancellationToken cancellationToken, KeptAnswer<JsonElement>? kept = null, string? keepAs = null)
     {
         using var limit = new CancellationTokenSource(AnswerLimit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
@@ -190,17 +196,19 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
             request.Headers.UserAgent.ParseAdd("sindri");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
+            if (kept is not null && response.StatusCode == HttpStatusCode.NotModified)
+            {
+                return kept.Value;
+            }
+
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 return null;
             }
 
-            var stream = await response.Content.ReadAsStreamAsync(either.Token).ConfigureAwait(false);
-            await using (stream.ConfigureAwait(false))
-            {
-                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: either.Token).ConfigureAwait(false);
-                return doc.RootElement.Clone();
-            }
+            var answer = await Parse(response, either.Token).ConfigureAwait(false);
+            Remember(token, keepAs, response, answer);
+            return answer;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
