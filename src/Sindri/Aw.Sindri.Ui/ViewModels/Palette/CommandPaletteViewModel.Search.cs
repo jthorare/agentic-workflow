@@ -68,7 +68,7 @@ internal sealed partial class CommandPaletteViewModel
             if (!asking.IsCancellationRequested)
             {
                 (_found, _answered) = (found.IsError ? new SearchAnswer([], [], ["pull requests", "issues"]) : found.Value, query);
-                Arrived();
+                Arrived(answered: true);
             }
         }
         catch (OperationCanceledException) when (asking.IsCancellationRequested)

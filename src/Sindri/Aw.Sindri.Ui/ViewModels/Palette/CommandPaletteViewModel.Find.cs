@@ -48,15 +48,15 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         (_agents, _agentsFailed) = (rows ?? [], rows is null);
-        Arrived();
+        Arrived(answered: false);
     }
 
-    // Enter runs what was highlighted before a read landed. A found pull request or issue is held only when the arrows chose it: the new answer may rank another one first.
-    private void Arrived()
+    // Enter runs what was highlighted before a read landed. When a search answered, a found pull request or issue is held only if the arrows chose it: the answer may rank another one first.
+    private void Arrived(bool answered)
     {
         var (held, follows) = (Selected, FollowsSelection);
         Filter();
-        if ((follows || held?.IsFound != true) && Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal)) is { } same)
+        if ((!answered || follows || held?.IsFound != true) && Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal)) is { } same)
         {
             (FollowsSelection, Selected) = (follows, same);
             Announce();
