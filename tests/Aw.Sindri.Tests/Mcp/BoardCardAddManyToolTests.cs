@@ -117,7 +117,7 @@ public sealed class BoardCardAddManyToolTests
         await using var world = await McpWorld.Start(ct);
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
         var board = await NewBoard(mcp, ct);
-        var list = string.Join(',', Enumerable.Range(1, count).Select(static n => string.Create(CultureInfo.InvariantCulture, $$"""{"title":"Card {{n}}"}""")));
+        var list = string.Join(',', Enumerable.Range(1, count).Select(static n => string.Create(CultureInfo.InvariantCulture, $$"""{"title":"Card {{n}}","notes":"Notes {{n}}"}""")));
 
         var sent = await Add(mcp, board, "plan-1", $"[{list}]", ct);
 
