@@ -271,7 +271,8 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
     {
         foreach (var (split, tab) in _tabs)
         {
-            tab.Show(_open.Count(r => HomeSplits.Holds(split, r)), split == Split);
+            // why: All is New plus Needs you (spec §7.1), so no owner tab counts a Moving line; the Minion tab counts all it holds, or it could not be offered
+            tab.Show(_open.Count(r => HomeSplits.Holds(split, r) && (split == HomeSplit.Minion || IsWaiting(r))), split == Split);
         }
 
         List<HomeTab> offered = [.. HomeSplits.InOrder.Select(s => _tabs[s]).Where(static t => t.Split != HomeSplit.Minion || t.Count > 0)];

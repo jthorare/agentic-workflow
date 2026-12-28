@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.Views.Controls.Rows;
 
 namespace Aw.Sindri.Ui.Views.Home;
 
-/// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split. A read changes the tabs and rows in place, so what holds the focus keeps it. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters. A click or Enter on the line past Moving's cap opens Agents.</summary>
+/// <summary>Home as rows (home spec §7.1, U1): a click on a tab, or Left and Right on the tabs, selects a split. A read changes the tabs and rows in place, so what holds the focus keeps it. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters. A click or Enter on the line past Moving's cap opens Agents.</summary>
 #pragma warning disable MA0182 // why: ShellView.axaml places it, which the analyzer cannot see
 [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)]
 internal sealed partial class HomeRowsPage : UserControl
@@ -22,6 +22,7 @@ internal sealed partial class HomeRowsPage : UserControl
         InitializeComponent();
         HomeRowList.StopsOnFoldedHeads = true;
         HomeRowList.BackRequested += OnBack;
+        HomeTabs.KeyDown += OnTabKey;
         HomeRowList.OpenRequested += (_, e) => OpenShowAll(e.Item);
         HomeRowList.AddHandler(TappedEvent, (_, e) => OpenShowAll((e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext), handledEventsToo: true);   // why: the list takes a row's tap for the cursor
         HomeRowList.AddHandler(GotFocusEvent, (_, e) => _followed?.Held = (e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as HomeRowItem);
@@ -112,6 +113,17 @@ internal sealed partial class HomeRowsPage : UserControl
         {
             home.Select(tab.Split);
             clicked.SetCurrentValue(ToggleButton.IsCheckedProperty, tab.IsSelected);
+        }
+    }
+
+    // Left and Right on the split strip switch splits (spec §7.4); in the list they fold.
+    private void OnTabKey(object? sender, KeyEventArgs e)
+    {
+        if (_followed is { } home && e is { Key: Key.Left or Key.Right, KeyModifiers: KeyModifiers.None })
+        {
+            home.Step(e.Key == Key.Right ? 1 : -1);
+            _ = TabOf(home.Split)?.Focus(NavigationMethod.Directional);
+            e.Handled = true;
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -145,24 +146,22 @@ internal sealed partial class ShellView
         }
     }
 
-    // 1 to 4 on Projects pick its view (issue 3717); digits reach no other page, so they never start a chord or a row key there.
+    // 1 to 4 pick a view on Projects (issue 3717) and 1 to 5 a split on Home as rows; digits reach no other page, so they never start a chord or a row key there.
     private static string? ViewDigit(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e)
     {
-        if (!shell.IsProjects || e.KeyModifiers != KeyModifiers.None)
+        var first = e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? Key.NumPad1 : Key.D1;
+        var digit = e.Key - first + 1;
+        return e.KeyModifiers == KeyModifiers.None && digit >= 1 && digit <= DigitViews(shell) ? digit.ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    private static int DigitViews(ViewModels.Shell.ShellViewModel shell)
+    {
+        if (shell.IsProjects)
         {
-            return null;
+            return 4;
         }
 
-#pragma warning disable IDE0072 // every other key is not a view's digit
-        return e.Key switch
-        {
-            Key.D1 or Key.NumPad1 => "1",
-            Key.D2 or Key.NumPad2 => "2",
-            Key.D3 or Key.NumPad3 => "3",
-            Key.D4 or Key.NumPad4 => "4",
-            _ => null,
-        };
-#pragma warning restore IDE0072
+        return shell.IsHomeRowsShown ? 5 : 0;
     }
 
     // The key as the view model names it: a letter (no Shift), "Enter" or ".".
