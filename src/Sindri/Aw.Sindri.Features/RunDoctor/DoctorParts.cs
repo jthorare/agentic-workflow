@@ -59,7 +59,7 @@ internal static class DoctorParts
         // why: it can be done all the same; its answer is used, and its own error, a timeout of its own included, is the caller's to see
         if (work.IsCompleted)
         {
-            throw new TimeoutException();
+            return await work.ConfigureAwait(false);
         }
 
         // why: the read can't be stopped from here; it ends with the command, and its late failure must not surface as an unobserved one
