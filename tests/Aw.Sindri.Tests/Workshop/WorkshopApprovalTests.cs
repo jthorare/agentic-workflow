@@ -19,7 +19,7 @@ public sealed class WorkshopApprovalTests
 
         Assert.False(workshop.Approved);
         Assert.Null(workshop.Approval);
-        Assert.Equal(["api", "web"], workshop.Steps.Select(static s => s.Name));
+        Assert.Equal(["api", "web"], workshop.Steps.Select(static s => s.Name), StringComparer.Ordinal);
         Assert.Equal(".env", workshop.Steps[0].Settings);
         Assert.DoesNotContain("hunter2", System.Text.Json.JsonSerializer.Serialize(workshop, SliceHarness.Json), StringComparison.Ordinal);
     }

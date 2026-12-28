@@ -19,11 +19,13 @@ namespace Aw.Sindri.Tests.Workshop;
 /// <summary>The workshop services over the real adapters: two git repos the profile names 'demo' and 'other', and a throwaway home.</summary>
 internal sealed class WorkshopRig : IDisposable
 {
+#pragma warning disable MA0136 // a raw string with line ends is the readable form of this file
     internal const string File = """
         { "version": 1, "steps": [
           { "name": "api", "kind": "server", "run": ["python3", "api.py", "{port}"], "ready": "/health", "settings": ".env" },
           { "name": "web", "kind": "server", "run": ["python3", "web.py", "{port}", "{port:api}"], "ready": "/", "open": true } ] }
         """;
+#pragma warning restore MA0136
 
     private readonly TempHome _home = new();
     private readonly FileWorktreeRegistry _registry;

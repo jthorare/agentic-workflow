@@ -34,6 +34,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
 
         Assert.Equal(0, await Run(api, "show"));
 
+#pragma warning disable MA0136 // a raw string with line ends is the readable form of this output
         Assert.Equal("""
             demo  /work/demo
               1. install  command  npm ci  in web
@@ -41,6 +42,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
             not approved. A person approves exactly these steps with: sindri workshop approve abc
 
             """.ReplaceLineEndings("\n"), _out.ToString().ReplaceLineEndings("\n"));
+#pragma warning restore MA0136
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fsrc", api.Calls[^1].Query, StringComparison.Ordinal);
     }
 

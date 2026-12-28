@@ -248,7 +248,7 @@
       "method": "POST",
       "route": "/sindri/workshop/approve",
       "cli": "sindri workshop approve <hash>",
-      "ui": "pending:workshop",
+      "ui": "pending:Workshop",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

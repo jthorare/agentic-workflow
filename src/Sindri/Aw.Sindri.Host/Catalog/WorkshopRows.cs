@@ -11,6 +11,6 @@ internal static class WorkshopRows
     [
         new(ActionId.From("ApproveWorkshop"), typeof(ApproveWorkshopRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/workshop/approve", ShellRows.Form("sindri workshop approve <hash>"), "pending:workshop", SessionOk: false) { OwnerOnly = true },
+            "POST", "/sindri/workshop/approve", ShellRows.Form("sindri workshop approve <hash>"), "pending:Workshop", SessionOk: false) { OwnerOnly = true },
     ];
 }

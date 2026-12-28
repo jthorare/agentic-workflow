@@ -1,7 +1,5 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
