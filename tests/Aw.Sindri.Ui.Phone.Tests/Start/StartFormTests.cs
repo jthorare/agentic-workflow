@@ -310,8 +310,12 @@ public sealed class StartFormTests
         Assert.Equal(_sent[0], _sent[2]);
     }
 
-    [Fact]
-    public void A_check_that_the_start_itself_refuses_unlocks_the_form()
+    // why: after Sindri restarted mid-start it answers 014 for the session name that its first try left running; 012 and 013 are checks it makes before it looks
+    [Theory]
+    [InlineData("SND-AGENT-012", "Not sure it started. The computer no longer has that repo. Pick another one.")]
+    [InlineData("SND-AGENT-013", "Not sure it started. Codex isn't ready on the computer. Sign in there, then start again.")]
+    [InlineData("SND-AGENT-014", "Not sure it started. It may be running already: look on the computer before you forget this start.")]
+    public void A_check_that_the_computer_refuses_stays_locked_until_the_start_is_forgotten(string code, string words)
     {
         var form = Form();
         form.Go.Execute(parameter: null);
@@ -319,10 +323,12 @@ public sealed class StartFormTests
         _answer = new();
         form.Go.Execute(parameter: null);
 
-        _answer.SetResult(No("SND-AGENT-014"));
+        _answer.SetResult(No(code));
 
-        Assert.True(form.CanEdit);
-        Assert.Null(_kept.Sent());
+        Assert.Equal(words, form.Status);
+        Assert.False(form.CanEdit);
+        Assert.True(form.CanForget);
+        Assert.NotNull(_kept.Sent());
     }
 
     [Fact]
