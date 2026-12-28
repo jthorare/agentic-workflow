@@ -24,8 +24,8 @@ internal sealed class PhoneSystem : IPhoneSystem
     public bool HasNetwork => _shape.HasNetwork;
 
     /// <inheritdoc />
-    /// <remarks>'j' is the hour in the clock the person chose; the pattern has an 'a' only for a 12 hour one.</remarks>
-    public bool Uses24HourClock => !NSDateFormatter.GetDateFormatFromTemplate("j", 0, NSLocale.CurrentLocale).Contains('a', StringComparison.Ordinal);
+    /// <remarks>'j' is the hour in the clock the person chose. A 24 hour one is written H or k; the part of the day is not always written 'a'.</remarks>
+    public bool Uses24HourClock => NSDateFormatter.GetDateFormatFromTemplate("j", 0, NSLocale.CurrentLocale).AsSpan().IndexOfAny('H', 'k') >= 0;
 
     /// <inheritdoc />
     public event EventHandler? NetworkChanged;

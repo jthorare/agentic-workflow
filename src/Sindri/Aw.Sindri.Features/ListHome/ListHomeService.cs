@@ -42,7 +42,7 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
         return new ListHomeResponse(asOf, page.Value.Counts, [.. rows.Where(static r => r.Group == HomeGroup.NeedsYou).Select(Served)], [.. rows.Where(static r => r.Group == HomeGroup.Moving).Select(Served)], page.Value.Cursor, Degraded(asOf.LedgerHead - asOf.Cursor, sources)) { Sources = sources };
     }
 
-    private HomeServedRow Served(HomeRow row) => HomeServedRow.Of(row) with { ResetsAt = board.ResetsAt(row.Id) };
+    private HomeServedRow Served(HomeRow row) => HomeServedRow.Of(row) with { ResetsAt = callers.Current?.Class == CallerClass.Session ? null : board.ResetsAt(row.Id) };
 
     // What makes the page less than whole: the events the views trail by, then each source that is stale or could not be read (one that is not set up takes nothing from the page).
     private static List<HomeDegraded> Degraded(long behind, IReadOnlyList<HomeSourceHealth> sources)

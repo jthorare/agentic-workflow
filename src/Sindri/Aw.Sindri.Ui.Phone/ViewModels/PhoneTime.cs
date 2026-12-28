@@ -34,15 +34,17 @@ internal sealed record PhoneTime(DateTimeOffset Now, TimeZoneInfo Zone, bool Twe
     }
 
     /// <summary>The line for a reset that has passed since the figure was read.</summary>
-    internal string Passed(DateTimeOffset at)
+    internal string Passed(DateTimeOffset at) => Gone(at) + " Not read since.";
+
+    /// <summary>A lane's reset, to come or passed. A lane is read every minute, so one that is listed past its reset has not gone on.</summary>
+    internal string Resets(DateTimeOffset at) => at <= Now ? Gone(at) + " Not resumed yet." : "Resets " + Coming(at);
+
+    private string Gone(DateTimeOffset at)
     {
         var local = Local(at);
         var day = DaysAhead(local) == 0 ? string.Empty : Text(local, "MMM d") + " ";
-        return "Reset " + day + "at " + Clock(local) + ". Not read since.";
+        return "Reset " + day + "at " + Clock(local) + ".";
     }
-
-    /// <summary>A limit's reset, to come or passed.</summary>
-    internal string Resets(DateTimeOffset at) => at <= Now ? Passed(at) : "Resets " + Coming(at);
 
     private DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Zone);
 

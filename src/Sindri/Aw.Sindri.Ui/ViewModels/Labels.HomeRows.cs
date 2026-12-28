@@ -66,6 +66,9 @@ internal static partial class Labels
     /// <summary>The sub-line of a limited row: when its limit resets.</summary>
     internal static string HomeResets(string day, string time) => $"Resets {day} at {time}";
 
+    /// <summary>The sub-line of a limited row whose reset has passed; no day when it was today.</summary>
+    internal static string HomeReset(string? day, string time) => $"Reset {(day is null ? string.Empty : day + " ")}at {time}. Not resumed yet.";
+
     /// <summary>The object cell of a session's row.</summary>
     /// <param name="session">The session's name.</param>
     /// <returns>The cell's text.</returns>

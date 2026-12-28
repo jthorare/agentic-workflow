@@ -124,8 +124,11 @@ internal sealed class HomeRowItem : IRowItem
         }
 
         var local = TimeZoneInfo.ConvertTime(at, zone);
-        var day = local.Date == TimeZoneInfo.ConvertTime(now, zone).Date ? "today" : local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
-        return Labels.HomeResets(day, local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        var isToday = local.Date == TimeZoneInfo.ConvertTime(now, zone).Date;
+        var date = local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        var time = local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        // why: a lane stays listed past its reset while its screen still shows the stop
+        return at <= now ? Labels.HomeReset(isToday ? null : date, time) : Labels.HomeResets(isToday ? "today" : date, time);
     }
 
     private static string? WhyText(HomeRowView row)

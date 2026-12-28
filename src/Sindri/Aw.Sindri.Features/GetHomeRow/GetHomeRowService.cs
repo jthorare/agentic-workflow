@@ -38,6 +38,6 @@ internal sealed class GetHomeRowService(IHomeViewReader view, IProjectorStatus s
         // why: the ask is built from the cut row, so a caller who may not read the decision gets no ask either
         var shown = HomeSessionCut.For(caller, found);
         var ask = await asks.Read(shown, cancellationToken).ConfigureAwait(false);
-        return ask.IsError ? ask.Error : new GetHomeRowResponse(status.Current.AsOf, HomeServedRow.Of(shown) with { ResetsAt = board.ResetsAt(shown.Id) }) { Ask = ask.Value };
+        return ask.IsError ? ask.Error : new GetHomeRowResponse(status.Current.AsOf, HomeServedRow.Of(shown) with { ResetsAt = caller.Class == CallerClass.Session ? null : board.ResetsAt(shown.Id) }) { Ask = ask.Value };
     }
 }
