@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
@@ -10,7 +11,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.PostReviewFinding;
-using Aw.Sindri.Features.SendReviewFix;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 
@@ -125,21 +126,83 @@ public sealed class PostReviewFindingServiceTests
         _ = Assert.Single(_pull.Reviews);
     }
 
+    [Theory]
+    [InlineData("mate")]
+    [InlineData("phone")]
+    [InlineData("terminal")]
+    public async Task The_mate_a_paired_phone_and_a_terminal_may_not_post(string who)
+    {
+        var caller = who switch
+        {
+            "mate" => Caller(CallerClass.Human) with { IsMate = true },
+            "phone" => CallerContext.Remote(_h.Ids.New<DeviceId>(), _h.Ids),
+            _ => Caller(CallerClass.Human) with { Terminal = true },
+        };
+
+        var told = await Post(caller);
+
+        Assert.Equal(SindriErrors.AuthRefused.Code, told.Error.Code);
+        Assert.Empty(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task A_text_that_holds_a_secret_is_refused_without_saying_it()
+    {
+        var secret = "ghp_" + new string('a', 36);
+
+        var told = await Post(text: $"The token {secret} is logged.");
+
+        Assert.Equal("Not posted: The text holds something that looks like a secret. Edit it first.", told.Error.Message);
+        Assert.Empty(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task A_second_press_from_another_view_waits_for_the_first_and_posts_nothing()
+    {
+        var gate = _forge.ReviewGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = Post();
+        var second = Post();
+        var inside = _forge.ReviewsEntered;
+        gate.SetResult();
+        var told = await Task.WhenAll(first, second);
+
+        Assert.Equal(1, inside);
+        Assert.Equal([false, true], told.Select(static t => t.Value.Already).Order());
+        _ = Assert.Single(_pull.Reviews);
+    }
+
+    [Theory]
+    [InlineData(2000, 3000, true)]
+    [InlineData(65536, 10, true)]
+    [InlineData(65537, 10, false)]
+    public void Only_the_posted_text_has_GitHubs_limit(int text, int finding, bool passes)
+    {
+        var request = new PostReviewFindingRequest("acme", "api", 1, _head, "src/Sync.cs", 42, new string('x', text), new string('y', finding));
+
+        Assert.Equal(passes, new PostReviewFindingValidator().Validate(request).IsSuccess);
+    }
+
+    private CallerContext Caller(CallerClass who) => new(who, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null);
+
     private static ReviewPull Pull() =>
         new("acme/api", 1, "Add retry budget", "someone-else", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
 
-    private async Task<Result<PostReviewFindingResponse>> Post(CallerClass who = CallerClass.Human, int line = 42, string text = Text, string finding = Text, string? head = null)
+    private Task<Result<PostReviewFindingResponse>> Post(CallerClass who = CallerClass.Human, int line = 42, string text = Text, string finding = Text, string? head = null) =>
+        Post(Caller(who), line, text, finding, head);
+
+    private async Task<Result<PostReviewFindingResponse>> Post(CallerContext context, int line = 42, string text = Text, string finding = Text, string? head = null)
     {
         var profile = ProfileRules.Check(new SindriProfile(1, "thor", Review: new PrReviewSettings("joi-example"))).Value;
         _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
-        using var caller = _h.Callers.Enter(new CallerContext(who, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null));
+        using var caller = _h.Callers.Enter(context);
         return await Service().Handle(new PostReviewFindingRequest("acme", "api", 1, head ?? _head, "src/Sync.cs", line, text, finding), Token);
     }
 
     private PostReviewFindingService Service()
     {
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([Pull()], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        return new PostReviewFindingService(_h.Callers, new ReviewPullLinks(_h.Profiles, new Repos(), facts), _forge);
+        return new PostReviewFindingService(_h.Callers, new ReviewPullLinks(_h.Profiles, new Repos(), facts), _forge, new RedactingScrubber(Redactor.Default));
     }
 
     private sealed class Repos : IReviewRepos

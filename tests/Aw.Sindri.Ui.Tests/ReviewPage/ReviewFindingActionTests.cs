@@ -166,6 +166,106 @@ public sealed class ReviewFindingActionTests
         Assert.True(Assert.Single(later.Findings.Above).IsPosted);
     }
 
+    [Fact]
+    public async Task The_comment_that_differs_from_the_finding_is_on_screen_before_a_post()
+    {
+        var finding = ReviewFindingsRun.Finding(File, 12, "issue", Why);
+        finding["comment"] = "This loses the second write.";
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+
+        var page = await Opened();
+
+        Assert.True(Placed(page).ShowsDraft);
+        Assert.Equal("This loses the second write.", Placed(page).Draft);
+    }
+
+    [Fact]
+    public async Task A_mention_of_the_prefilled_comment_is_quoted_and_a_typed_one_is_sent_as_typed()
+    {
+        var finding = ReviewFindingsRun.Finding(File, 12, "issue", Why);
+        finding["comment"] = "Ask @octocat and `@kept`, see https://x.test/@path.";
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+        var page = await Opened();
+        var prefilled = Placed(page).Draft;
+
+        Placed(page).Draft = "Ask @octocat.";
+        await page.Findings.Post(Placed(page), Token);
+
+        Assert.Equal("Ask `@octocat` and `@kept`, see https://x.test/@path.", prefilled);
+        Assert.Equal("Ask @octocat.", Assert.Single(_f.Server.FindingSends).Text);
+    }
+
+    [Theory]
+    [InlineData("@a/team", "`@a/team`")]
+    [InlineData("a@b.com", "a@b.com")]
+    [InlineData("a ` then @bob", "a ` then ``@bob``")]
+    [InlineData("```\n@in\n```\n@out", "```\n@in\n```\n`@out`")]
+    public void A_mention_outside_code_is_quoted(string text, string quoted) =>
+        Assert.Equal(quoted, ReviewMentions.Quoted(text));
+
+    [Fact]
+    public async Task A_posted_finding_cannot_be_dismissed()
+    {
+        Serve();
+        var page = await Opened();
+        await page.Findings.Post(Placed(page), Token);
+
+        await page.Findings.Dismiss(Placed(page));
+
+        Assert.False(Placed(page).CanDismiss);
+        Assert.False(Placed(page).IsDismissed);
+        Assert.True(Placed(await Opened()).IsPosted);
+    }
+
+    [Fact]
+    public async Task A_second_pages_press_shows_that_it_was_there_already()
+    {
+        Serve();
+        var (one, two) = (await Opened(), await Opened());
+        var gate = _f.Server.ReviewFindingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = one.Findings.Post(Placed(one), Token);
+        _f.Server.ReviewFindingAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, """{"already":true}""");
+        var second = two.Findings.Post(Placed(two), Token);
+        gate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.True(Placed(two).IsPosted);
+        Assert.Equal(Labels.ReviewAlreadyPosted, Placed(two).PostNote);
+    }
+
+    [Fact]
+    public async Task A_switch_of_pull_request_in_the_middle_of_a_post_keeps_the_mark_with_the_first_one()
+    {
+        Serve();
+        var page = await Opened();
+        var gate = _f.Server.ReviewFindingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var post = page.Findings.Post(Placed(page), Token);
+        page.Findings.Bind(new Uri(ReviewPageFixture.Url.ToString()), new ReviewFindingsTarget(ReviewPageFixture.Repo, 7, "https://github.com/acme/api/pull/7", ReviewFindingsRun.Head));
+        await page.Findings.Work;
+        gate.SetResult();
+        await post;
+        await _preferences.Flush();
+        var stored = await _preferences.Load(Token);
+
+        Assert.Equal([ReviewFindingsRun.Pull], stored.ReviewsFindings!.Keys, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SND-API-005")]
+    [InlineData("SND-API-002")]
+    public async Task A_server_fault_is_not_sure(string code)
+    {
+        Serve();
+        var page = await Opened();
+        _f.Server.ReviewFindingAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.InternalServerError, code, "it failed");
+
+        await page.Findings.Post(Placed(page), Token);
+
+        Assert.Equal(Labels.ReviewUnsure, Placed(page).PostNote);
+    }
+
     private void Serve() => ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));
 
     private static ReviewFindingViewModel Placed(ReviewPageViewModel page) => Assert.Single(page.Diff.Rows.OfType<ReviewDiffFindingRow>()).Finding;
