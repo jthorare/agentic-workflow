@@ -19,6 +19,7 @@ public sealed class StartFormTests
     private Result<AgentLastStartView> _read = Choices();
     private TaskCompletionSource<Result<AgentStartedView>> _answer = new();
     private TaskCompletionSource _slow = new();
+    private TimeProvider _clock = new StillClock();
 
     private static AgentLastStartView Choices(string? repo = "web", string? agent = "codex") => new(
         repo,
@@ -43,7 +44,7 @@ public sealed class StartFormTests
             () => "actid000" + (++_ids).ToString(System.Globalization.CultureInfo.InvariantCulture),
             _kept,
             () => _slow.Task,
-            new StillClock(),
+            _clock,
             (session, onScreen) => _started.Add((session, onScreen))));
         _ = form.Opened();
         form.Reload.Execute(parameter: null);
@@ -414,13 +415,14 @@ public sealed class StartFormTests
     [Fact]
     public void A_kept_start_says_when_it_was_sent_and_can_be_forgotten()
     {
+        _clock = new TwoHoursEast();   // the phone's own time zone, whatever this computer's is
         var old = Form();
         old.Prompt = "fix it";
         old.Go.Execute(parameter: null);
         var first = _answer;
         _answer = new();
         var form = Form();
-        Assert.Equal("Sent 1 Jan, 09:30. The agent may be running already.", form.SentNote);
+        Assert.Equal("Sent 1 Jan, 11:30. The agent may be running already.", form.SentNote);
 
         form.Forget.Execute(parameter: null);
 
@@ -440,5 +442,12 @@ public sealed class StartFormTests
         Form().Prompt = "half typed";
 
         Assert.Equal("half typed", Form().Prompt);
+    }
+
+    private sealed class TwoHoursEast : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("east", TimeSpan.FromHours(2), "east", "east");
+
+        public override DateTimeOffset GetUtcNow() => new(2026, 1, 1, 9, 30, 0, TimeSpan.Zero);
     }
 }

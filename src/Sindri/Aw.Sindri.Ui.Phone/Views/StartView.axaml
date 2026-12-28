@@ -41,7 +41,7 @@
               Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
       <TextBlock Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
     </StackPanel>
-    <ScrollViewer>
+    <ScrollViewer x:Name="Page">
       <StackPanel Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
         <TextBlock x:Name="StatusLine" Classes="phone-body" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
