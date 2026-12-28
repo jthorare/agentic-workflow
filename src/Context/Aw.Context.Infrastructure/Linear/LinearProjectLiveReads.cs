@@ -12,6 +12,8 @@ namespace Aw.Context.Infrastructure.Linear;
 /// <param name="linear">The factory of Linear's parts.</param>
 internal sealed class LinearProjectLiveReads(LinearSources linear) : ILinearProjectLiveReads
 {
+    private const int Pages = 4;   // why: 200 projects in one answer is more than an agent reads; 'More' says there are others
+
     /// <inheritdoc />
     public async ValueTask<Result<LinearProjectView?>> Project(LinearSettings settings, ExternalId projectId, CancellationToken cancellationToken)
     {
@@ -33,6 +35,39 @@ internal sealed class LinearProjectLiveReads(LinearSources linear) : ILinearProj
     }
 
     /// <inheritdoc />
+    public async ValueTask<Result<LinearTeamProjects?>> TeamProjects(LinearSettings settings, string team, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(team);
+        if (settings.Teams.Count > 0 && !settings.Teams.Contains(team, StringComparer.Ordinal))
+        {
+            return Results.Success<LinearTeamProjects?>(value: null);
+        }
+
+        var client = linear.CreateClient(settings);
+        var listed = new List<LinearTeamProject>();
+        string? after = null;
+        for (var page = 0; page < Pages; page++)
+        {
+            var variables = LinearFilters.Variables(LinearFilters.OfTeams([], [team]), LinearProjectFeed.MaxPage, after);
+            var data = await client.Query<LinearProjectsPullData>("ProjectsPull", variables, linear.Deadline(), cancellationToken).ConfigureAwait(false);
+            if (data.IsError)
+            {
+                return data.Error;
+            }
+
+            listed.AddRange(data.Value.Projects.Nodes.Select(Listed).OfType<LinearTeamProject>());
+            after = data.Value.Projects.PageInfo is { HasNextPage: true, EndCursor: { } end } ? end : null;
+            if (after is null)
+            {
+                break;
+            }
+        }
+
+        return new LinearTeamProjects(listed, More: after is not null);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Result<LinearProjectUpdateRow?>> ProjectUpdate(LinearSettings settings, ExternalId updateId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -44,6 +79,10 @@ internal sealed class LinearProjectLiveReads(LinearSources linear) : ILinearProj
 
         return Results.Success(data.Value.ProjectUpdate is { } update ? LinearProjectViews.Row(update) : null);
     }
+
+    // why: a node without a usable id names nothing a caller could use, so it is left out
+    private static LinearTeamProject? Listed(LinearProjectNode project) =>
+        ExternalId.TryFrom(project.Id, out var id) ? new LinearTeamProject(id, project.Name, project.Status?.Type ?? project.State, project.Url, project.Lead?.Name) : null;
 
     private static bool Listed(LinearSettings settings, LinearProjectView project) =>
         settings.Teams.Count == 0 || project.TeamKeys.Any(key => settings.Teams.Contains(key, StringComparer.Ordinal));

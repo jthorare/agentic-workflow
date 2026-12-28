@@ -20,6 +20,13 @@ public interface IContextLinearProjectWrites
     /// <returns>The project as Linear has it now; SND-LINEAR-005 when Linear has none in the profile's teams, 010 when Linear can't be reached; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Lists one team's projects live from Linear (issue 6102). The names and the leads' names are cleaned as the projects feed would store them.</summary>
+    /// <param name="team">The team's key.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The projects; SND-LINEAR-005 when the profile doesn't name the team, 010 when Linear can't be reached; SND-CONTEXT-001 for a bad scrub pattern; SND-CONTEXT-020 for a session.</returns>
+    public ValueTask<Result<LinearTeamProjects>> TeamProjects(string team, ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>The project with its name and description as the projects feed would store them: through the ingest clean (a link keeps only its text; images, HTML comments, invisible characters and secrets go) and cut to the stored length. Lets a caller compare a stored value with Linear's live one. Reads and sends nothing.</summary>
     /// <param name="live">The project as Linear has it.</param>
     /// <param name="scope">The profile's settings (its extra scrub patterns) and repos, and the caller.</param>
