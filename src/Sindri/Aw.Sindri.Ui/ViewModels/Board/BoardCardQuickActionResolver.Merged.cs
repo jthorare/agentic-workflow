@@ -11,15 +11,16 @@ internal static partial class BoardCardQuickActionResolver
     private static string? FinishedColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase)) ?? (columns.Count > 0 ? columns[^1] : null);
 
-    // why: a finished card's button starts no agent, not even on the second press of the move that finished it (issue 7038); the menu does
+    // why: a finished card's button is never Resume, so a second press of the move that finished it brings no agent back (issue 7038); the menu has Resume.
+    // A workflow on that button may still have a step that runs an agent
     private static bool ResumesFirst(BoardCardViewModel card, IReadOnlyList<string> columns) => card.AgentEnded && !IsFinished(card, columns);
 
-    /// <summary>True when the card stands in a finished column: one that is named so, or the board's last.</summary>
+    /// <summary>True when the card's work is finished: it stands in a column that is named so, or in the board's last one with no open pull request.</summary>
     /// <param name="card">The board card.</param>
     /// <param name="columns">The board's columns, in order.</param>
     /// <returns>True for finished work.</returns>
     internal static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
-        card.IsDoneColumn || (columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
+        card.IsDoneColumn || (!card.HasPr && columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
 
     // the column the menu's move goes to; a merged card that stands in a finished column has none
     private static string? MenuColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>
