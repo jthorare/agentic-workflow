@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardCardProofSection"
+             x:DataType="board:BoardCardViewModel">
+  <!-- What Sindri found when it ran the card's check on both commits (issue 7049). Green only for a "fixed" that still belongs to the card's commit. -->
+  <Border Classes="board-detail-section">
+    <StackPanel Spacing="6">
+      <TextBlock x:Name="ProofVerdict" Classes="board-card-status" Classes.ok="{Binding Proof.IsFixed}" FontWeight="SemiBold" Text="{Binding Proof.Title}" TextWrapping="Wrap" />
+      <TextBlock x:Name="ProofStale" Classes="board-card-status waiting" Text="{Binding Proof.Stale}" TextWrapping="Wrap" IsVisible="{Binding Proof.IsStale}" />
+      <TextBlock x:Name="ProofReason" Classes="caption" Text="{Binding Proof.Reason}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasReason}" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+        <StackPanel Spacing="4" IsVisible="{Binding Proof.HasBefore}">
+          <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.ProofBefore}" />
+          <Image x:Name="ProofBefore" Source="{Binding Proof.Before, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{x:Static vm:Labels.ProofBefore}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding Proof.HasAfter}">
+          <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.ProofAfter}" />
+          <Image x:Name="ProofAfter" Source="{Binding Proof.After, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{x:Static vm:Labels.ProofAfter}" />
+        </StackPanel>
+      </Grid>
+      <TextBlock x:Name="ProofCommits" Classes="caption subtle" Text="{Binding Proof.Commits}" IsVisible="{Binding Proof.HasReason}" />
+    </StackPanel>
+  </Border>
+</UserControl>

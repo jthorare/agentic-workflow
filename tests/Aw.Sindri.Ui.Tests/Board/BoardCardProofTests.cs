@@ -1,0 +1,68 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>The open card says what Sindri found when it ran the card's check on both commits (issue 7049).</summary>
+[Lane(TestLane.Unit)]
+public sealed class BoardCardProofTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7480");
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("fixed", "current", "Fixed", "", true)]
+    [InlineData("fixed", "commit-changed", "Fixed", "Out of date: the card has a newer commit", false)]
+    [InlineData("fixed", "check-changed", "Fixed", "Out of date: the check was changed", false)]
+    [InlineData("comes-and-goes", "current", "Comes and goes", "", false)]
+    [InlineData("cant-tell", "current", "Can't tell", "", false)]
+    [InlineData("a-newer-word", "current", "Can't tell", "", false)]
+    public async Task Only_a_current_fixed_is_drawn_as_fixed(string verdict, string age, string title, string stale, bool green)
+    {
+        _server.CardProof = new CardProofView("d", BoardProofSamples.Proof(verdict), age);
+
+        var card = await Opened();
+
+        Assert.Equal((title, "why", stale, green), (card.Proof.Title, card.Proof.Reason, card.Proof.Stale, card.Proof.IsFixed));
+    }
+
+    [Fact]
+    public async Task A_card_without_a_check_shows_nothing_and_one_whose_check_never_ran_says_so()
+    {
+        Assert.False((await Opened()).Proof.IsShown);
+
+        _server.CardProof = new CardProofView("d");
+
+        Assert.Equal("Check not run yet", (await Opened()).Proof.Title);
+    }
+
+    [Fact]
+    public async Task Both_pictures_show_and_are_read_once_per_proof()
+    {
+        _server.CardProof = new CardProofView("d", BoardProofSamples.Proof("fixed"), "current");
+        (_server.ProofPictures["old"], _server.ProofPictures["new"]) = ("AQ==", "Ag==");
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Opened(hub);
+
+        await hub.LoadProof(Token);
+
+        Assert.Equal([1], card.Proof.Before!.Value.ToArray());
+        Assert.Equal([2], card.Proof.After!.Value.ToArray());
+        Assert.Equal(2, _server.ProofPictureCalls);
+    }
+
+    private async Task<BoardCardViewModel> Opened(BoardHubViewModel? given = null)
+    {
+        _server.SeedBoards(BoardSamples.Typical);
+        var hub = given ?? new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        var card = hub.Columns.SelectMany(static c => c.All).First(static c => c.Id.StartsWith("crd_", StringComparison.Ordinal));
+        hub.SelectCard(card);
+        return card;
+    }
+}

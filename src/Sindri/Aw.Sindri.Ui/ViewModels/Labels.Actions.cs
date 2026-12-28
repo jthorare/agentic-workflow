@@ -36,6 +36,8 @@ internal static partial class Labels
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",
         ["ArchiveBoard"] = "Archive board",
+        ["FreezeProofCheck"] = "Hand in a check",
+        ["ProveFix"] = "Prove a repair",
         ["MoveBoardCard"] = "Move board card",
         ["SetBoardCardDetails"] = "Save card details",
         ["ArchiveBoardCard:remove"] = "Remove board card",
@@ -284,16 +286,4 @@ internal static partial class Labels
     /// <param name="named">The control's label and subject.</param>
     /// <returns>The question.</returns>
     internal static string ConfirmQuestion(string named) => named + "?";
-
-    /// <summary>The health pill's word for the status's health.word (E-14); a word this build doesn't know shows as served.</summary>
-    /// <param name="word">'healthy', 'degraded', 'stalled' or 'rebuilding'.</param>
-    /// <returns>The pill's word.</returns>
-    internal static string HealthWord(string word) => word switch
-    {
-        "healthy" => "Healthy",
-        "degraded" => "Degraded",
-        "stalled" => "Stalled",
-        "rebuilding" => "Rebuilding",
-        _ => word,
-    };
 }

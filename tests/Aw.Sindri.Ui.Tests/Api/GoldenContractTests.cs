@@ -50,6 +50,7 @@ public sealed class GoldenContractTests
         ["items"] = As<ItemCreatedView>,   // POST /items' created* goldens only
         ["items-id-close"] = As<CommandAcceptedView>,
         ["board-cards-card"] = As<CardReplyStateView>,
+        ["board-cards-card-proof"] = As<CardProofView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
