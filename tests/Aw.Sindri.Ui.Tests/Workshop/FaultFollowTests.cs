@@ -60,6 +60,34 @@ public sealed class FaultFollowTests
     }
 
     [Fact]
+    public async Task The_line_names_the_part_the_outline_moved_to()
+    {
+        await _marking.Start(Token);
+        await _marking.Step(back: false, Token);
+        Assert.Contains("Pay now", _marking.Near, StringComparison.Ordinal);
+
+        Answers(PartAnswers.Named("Newcomer"), view: 0);
+        await Later();
+
+        Assert.Contains("Newcomer", _marking.Near, StringComparison.Ordinal);
+        Assert.True(await _marking.Take(Token));
+    }
+
+    [Fact]
+    public async Task Enter_takes_only_the_part_the_line_names_and_shows_another_one_first()
+    {
+        await _marking.Start(Token);
+        await _marking.Step(back: false, Token);
+        Answers(PartAnswers.Named("Newcomer"), view: 0);
+
+        Assert.False(await _marking.Take(Token));
+
+        Assert.Equal((false, string.Empty, 0), (_marking.HasPart, _marking.Problem, _page.Framed.Count));
+        Assert.Contains("Newcomer", _marking.Near, StringComparison.Ordinal);
+        Assert.True(await _marking.Take(Token));
+    }
+
+    [Fact]
     public async Task The_pointer_takes_over_from_the_keyboard()
     {
         await _marking.Start(Token);
