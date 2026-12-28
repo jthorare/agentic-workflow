@@ -57,7 +57,7 @@ internal sealed partial class PhoneWallViewModel
         for (var i = 0; i < wanted.Count; i++)
         {
             // why: no word claims anything about a session nobody is hearing from
-            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
+            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State), _shown ? PaneAsk.Of(wanted[i]) : PaneAsk.None);
         }
 
         Mark();

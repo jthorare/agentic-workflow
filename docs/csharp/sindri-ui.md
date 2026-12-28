@@ -1038,6 +1038,8 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
 
+On the Wall, the pane of a session that waits has a line under its name: the repo and what it waits for ("shop · Waits for your approval: Bash"), from the same `GET /sindri/sessions` read. There is no line for a session that waits for nothing, when the computer doesn't say what for, or on a picture kept while the computer is away.
+
 ### The iPhone head
 
 `src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.

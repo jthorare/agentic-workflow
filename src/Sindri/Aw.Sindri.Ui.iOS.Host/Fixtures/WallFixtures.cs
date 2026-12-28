@@ -74,7 +74,9 @@ internal static class WallFixtures
         context.Clock);
 
     private static SessionRowView Session(string name, string state) => new(
-        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state,
+        string.Equals(state, "asking", StringComparison.Ordinal) ? new SessionAskingView("approval", "Bash", DateTimeOffset.UnixEpoch) : null,
+        "hook", Estimated: false, Repo: "acme/shop", Worktree: null,
         new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
         new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
 

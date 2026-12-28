@@ -47,6 +47,8 @@
                   </Grid>
                   <ContentControl Content="{Binding Tools}" />
                 </l:NameAndTools>
+                <TextBlock DockPanel.Dock="Top" Classes="asks" Margin="12,0,8,4" TextWrapping="Wrap" Text="{Binding Ask.Text}" AutomationProperties.Name="{Binding Ask.Spoken}"
+                           IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
               </DockPanel>
             </Border>
