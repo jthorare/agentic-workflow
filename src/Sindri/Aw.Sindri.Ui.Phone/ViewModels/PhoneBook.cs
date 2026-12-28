@@ -190,7 +190,8 @@ internal sealed class PhoneBook(IPhoneStore store)
         {
             if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
             {
-                Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] }, mustHold);
+                // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail
+                Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] }, mustHold && next != saved);
             }
         }
     }

@@ -61,6 +61,21 @@ public sealed class PhoneBookFullDiskTests
     }
 
     [Fact]
+    public void A_mark_that_already_holds_is_no_reason_to_stop_on_a_full_disk()
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        book.Put(PhoneRig.Studio);
+        book.NoteKeyMayBeThere(PhoneRig.Studio.Id);
+        store.Full = true;
+        book.NoteStartPrompt(PhoneRig.Studio.Id, "fix it");
+
+        book.NoteKeyMayBeThere(PhoneRig.Studio.Id);
+
+        Assert.True(book.Find(PhoneRig.Studio.Id)?.KeyMayBeThere);
+    }
+
+    [Fact]
     public void A_start_that_can_t_be_written_is_told_to_the_caller_and_not_held()
     {
         var store = new InMemoryPhoneStore();

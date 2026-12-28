@@ -163,6 +163,28 @@ public sealed class RemoveKeyFlowTests
         Assert.Equal(LinkPhase.Connected, session.StateOf(PhoneRig.Work.Id).Phase);
     });
 
+    [Fact]
+    public void A_full_disk_does_not_stop_the_removal_of_a_key_that_is_marked()
+    {
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true) { KeyMayBeThere = true });
+        rig.Run(async () =>
+        {
+            await rig.Known(PhoneRig.Studio);
+            rig.Store.Full = true;   // the connect's own notes fail, so the book is ahead of the disk
+            await rig.Tap();
+            var home = await rig.Until<HomeViewModel>();
+            await rig.Until(() => home.IsLive);
+            await home.OpenComputers.Run();
+            await rig.On<ComputersViewModel>().ToggleEdit.Run();
+            await rig.Tap();
+            await rig.On<ComputerFormViewModel>().Remove.Run();
+
+            await rig.On<RemoveComputerViewModel>().Remove.Run();
+
+            Assert.DoesNotContain("sindri-phone:studio", rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        });
+    }
+
     private void Stays(RemoveComputerViewModel remove, string why)
     {
         Assert.Same(remove, _rig.App.Screen);
