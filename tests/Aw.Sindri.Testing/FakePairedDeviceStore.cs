@@ -163,7 +163,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             BurnCodes();
             if (device.RevokedAt is null)
             {
-                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor };
+                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor, Notifications = false };
                 _byHash[hash] = device;
             }
 
@@ -182,6 +182,26 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             }
 
             return Done(Unit.Value);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken) => Notifications(id, on: true);
+
+    /// <inheritdoc/>
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Notifications(id, on: false);
+
+    private ValueTask<Result<bool>> Notifications(DeviceId id, bool on)
+    {
+        lock (_gate)
+        {
+            if (_byHash.FirstOrDefault(p => p.Value.Id == id) is not { Key: { } hash, Value: { RevokedAt: null } device })
+            {
+                return Done(false);
+            }
+
+            _byHash[hash] = device with { Notifications = on };
+            return Done(true);
         }
     }
 
