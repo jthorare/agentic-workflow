@@ -2,6 +2,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
+using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -69,11 +70,39 @@ public sealed class GraphPauseTests
 
         var stopped = await StopsInPause(rig, old!);
         Assert.True(stopped, "the worker had not stopped after 5 seconds");
-        var run = await rig.Final(started);
+        await AfterRanOnce(rig, started);
+    }
 
-        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
-        await EachNodeIsRecordedOnce(rig, started);
-        _ = Assert.Single(rig.Blocks.Log, line => line.EndsWith("/after", StringComparison.Ordinal));
+    [Fact]
+    public async Task A_waiting_step_that_the_worker_cancels_before_it_says_that_it_stops_runs_once_after_the_next_start()
+    {
+        var arrivals = new ActivityArrivals();
+        Task? late = null;
+        await using var rig = await RestartableRig(arrivals, options => late = arrivals.TellOfStopLate(options));
+        var started = await Busy(rig);
+        LeaseGrant? old = null;
+        var waits = arrivals.Next("GraphRunBlock", () => old = Pause(rig));
+        rig.Blocks.Release();
+        await waits.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        Assert.True(await StopsInPause(rig, old!), "the worker had not stopped after 5 seconds");
+        Assert.True(late!.IsCompletedSuccessfully, "the stop did not meet the late notice");
+        await AfterRanOnce(rig, started);
+    }
+
+    [Fact]
+    public async Task A_step_that_got_no_thread_before_the_stop_runs_once_after_the_next_start()
+    {
+        var arrivals = new ActivityArrivals();
+        await using var rig = await RestartableRig(arrivals);
+        var started = await Busy(rig);
+        var arrived = arrivals.HoldNext("GraphRunBlock");
+        rig.Blocks.Release();
+        await arrived.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        await rig.RestartWorker();
+
+        await AfterRanOnce(rig, started);
     }
 
     [Fact]
@@ -150,6 +179,14 @@ public sealed class GraphPauseTests
         return started.RunId;
     }
 
+    private static async Task AfterRanOnce(GraphRig rig, WorkflowRunId started)
+    {
+        var run = await rig.Final(started);
+        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        await EachNodeIsRecordedOnce(rig, started);
+        _ = Assert.Single(rig.Blocks.Log, line => line.EndsWith("/after", StringComparison.Ordinal));
+    }
+
     private static async Task EachNodeIsRecordedOnce(GraphRig rig, WorkflowRunId run)
     {
         _ = await rig.RowsWith($"workflow.run.finished workflow.run.finished:{run.Value}");
@@ -159,10 +196,11 @@ public sealed class GraphPauseTests
     }
 
     // why: no cache: the time-skipping server never moves a workflow task off a stopped worker's sticky queue
-    private static Task<GraphRig> RestartableRig(ActivityArrivals arrivals) => GraphRig.StartAsync(agents: null!, options =>
+    private static Task<GraphRig> RestartableRig(ActivityArrivals arrivals, Action<TemporalWorkerOptions>? more = null) => GraphRig.StartAsync(agents: null!, options =>
     {
         options.MaxCachedWorkflows = 0;
         arrivals.Watch(options);
+        more?.Invoke(options);
     });
 
     private static LeaseGrant Pause(GraphRig rig)
