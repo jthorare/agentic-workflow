@@ -96,6 +96,12 @@ internal sealed partial class BoardCardViewModel
             LabelsText = served.Labels;
         }
 
+        DrawTitle(row);
+        NotesStateChanged();
+    }
+
+    private void DrawTitle(BoardCardRowView row)
+    {
         IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
         var title = BoardText.Clean(row.Title);
         if (string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
@@ -104,7 +110,6 @@ internal sealed partial class BoardCardViewModel
         }
 
         _savedTitle = title;
-        NotesStateChanged();
     }
 
     private void NotesStateChanged()
