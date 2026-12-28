@@ -37,8 +37,8 @@ internal sealed partial class StartView : UserControl
         }
 
         var from = (Panel)StartButton.Parent!;   // why: it stands in one of the two panels
-        from.Children.Remove(StartButton);
-        from.Children.Remove(WhereLine);
+        _ = from.Children.Remove(StartButton);
+        _ = from.Children.Remove(WhereLine);
         target.Children.Add(StartButton);
         target.Children.Add(WhereLine);
         Foot.IsVisible = ReferenceEquals(target, Foot);
