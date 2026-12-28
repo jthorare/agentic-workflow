@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
 /// The chat's rows, one under another, that stay quick to fold (issue 6039) and to read at another text size (issue 7117). After a change of width or of text size
-/// only the rows near the reader are measured again. A row further away keeps its old layout, with its height scaled to the new shape, until it comes near.
+/// only the rows near the reader are measured again. A row further away keeps its old layout, with its height guessed for the new shape, until it comes near.
 /// </summary>
 internal sealed class ChatRows : Panel
 {
@@ -109,7 +109,7 @@ internal sealed class ChatRows : Panel
 
     private bool IsLate(Control row) => row.GetValue(_measuredFor) is var was && was != default && was != _now;
 
-    // why: an estimate, good enough for the scroll bar: wider rows are lower and larger words are higher
+    // why: an estimate, good enough for the scroll bar: wider rows are lower, and larger words make more and higher lines
     private double PlaceHeight(Control row)
     {
         if (!IsLate(row) || _now.Message <= 0)
@@ -118,7 +118,7 @@ internal sealed class ChatRows : Panel
         }
 
         var was = row.GetValue(_measuredFor);
-        var grown = was.Sizes.Body > 0 ? _now.Sizes.Body / was.Sizes.Body : 1;
+        var grown = was.Sizes.Body > 0 ? Math.Pow(_now.Sizes.Body / was.Sizes.Body, 2) : 1;
         return Math.Round(row.DesiredSize.Height * grown * was.Message / _now.Message, MidpointRounding.ToEven);
     }
 
