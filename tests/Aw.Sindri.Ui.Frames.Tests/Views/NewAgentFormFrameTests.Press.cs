@@ -31,11 +31,11 @@ public sealed partial class NewAgentFormFrameTests
     {
         var open = await OnForm((form, view, window) =>
         {
-            var clock = Arrived(form, view, window, "s2");
+            var clock = Arrived(form, view, window, "s1");
             clock.Advance(TimeSpan.FromSeconds(5));
             Take(form, "s1", "s2");   // a second row moves the older one up
             Settle(window);
-            Click(view, window, "s2");
+            Click(view, window, "s1");
             return Task.FromResult(form.IsOpen);
         });
 
