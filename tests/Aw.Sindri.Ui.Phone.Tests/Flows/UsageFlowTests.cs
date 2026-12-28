@@ -171,7 +171,8 @@ public sealed class UsageFlowTests : IDisposable
     [InlineData("2026-01-01T18:00:00Z", true, "Resets today at 20:00")]
     [InlineData("2026-01-02T18:00:00Z", true, "Resets tomorrow at 20:00")]
     [InlineData("2026-01-12T18:00:00Z", true, "Resets Jan 12 at 20:00")]
-    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31 at 20:00. Not read since.")]
+    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31 at 20:00. Not resumed yet.")]
+    [InlineData("2026-01-01T09:50:00Z", false, "Reset at 11:50 AM. Not resumed yet.")]
     public async Task A_lanes_reset_is_said_in_the_phones_zone_and_clock(string resetsAt, bool twentyFour, string said)
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
