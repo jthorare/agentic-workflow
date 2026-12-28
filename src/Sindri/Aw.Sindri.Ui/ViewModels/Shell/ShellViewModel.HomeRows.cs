@@ -14,6 +14,7 @@ internal sealed partial class ShellViewModel
     private const int MaxHomePages = 40;
 
     private bool _homeRowsWereShown;
+    private bool _homeRowsWereChosen;
 
     /// <summary>Home's rows.</summary>
     public HomeRowsViewModel HomeRows { get; } = new();
@@ -50,10 +51,15 @@ internal sealed partial class ShellViewModel
     {
         var opened = IsHomeRowsShown && !_homeRowsWereShown;
         _homeRowsWereShown = IsHomeRowsShown;
-        if (opened)
+
+        // why: Sindri stopping and coming back hides and shows the same page, which keeps the person's folds
+        var chosen = IsHome && IsHomeRows && !IsNeedsYouInbox;
+        if (chosen && !_homeRowsWereChosen)
         {
             HomeRows.Open();
         }
+
+        _homeRowsWereChosen = chosen;
 
         if (opened && IsHomeRowsBehind() && Health.ApiUrl() is { } url)
         {
