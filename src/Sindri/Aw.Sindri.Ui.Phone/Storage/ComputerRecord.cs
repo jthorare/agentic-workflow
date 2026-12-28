@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.Storage;
@@ -15,4 +16,5 @@ internal sealed record ComputerRecord(
     bool PasswordWentOut = false,
     IReadOnlyList<KeyLeft>? KeysElsewhere = null,
     string? PinnedHost = null,
-    string? StartPrompt = null);
+    string? StartPrompt = null,
+    StartAgentRequest? StartSent = null);

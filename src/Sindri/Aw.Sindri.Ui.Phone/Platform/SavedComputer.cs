@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api.Sessions;
 
 namespace Aw.Sindri.Ui.Phone.Platform;
 
@@ -28,4 +29,7 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
 
     /// <summary>Gets what is typed in the form that starts an agent there and not yet sent, or null.</summary>
     public string? StartPrompt { get; init; }
+
+    /// <summary>Gets the start of an agent sent there and not settled, or null.</summary>
+    internal StartAgentRequest? StartSent { get; init; }
 }

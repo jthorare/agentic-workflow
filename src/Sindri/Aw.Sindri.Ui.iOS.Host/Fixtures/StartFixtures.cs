@@ -11,6 +11,8 @@ internal static class StartFixtures
 {
     private const string Words = "Add a retry to the order export when the bucket is slow, with a test.";
 
+    private static readonly TaskCompletionSource<Result<AgentStartedView>> _never = new();
+
     private static readonly AgentLastStartView _choices = new(
         "shop-api",
         "claude-code",
@@ -27,14 +29,16 @@ internal static class StartFixtures
     /// <returns>All of them.</returns>
     internal static Dictionary<string, Func<object>> Screens(Func<PhonePage, HomeViewModel> over, Dictionary<string, Func<object>> screens)
     {
-        void Add(string name, Func<StartViewModel> form) => screens.Add(name, () => over(new PhonePage(StartWords.Title, form(), static () => new StartView())));
+        void Add(string name, Func<StartViewModel> form) => screens.Add(name, () => over(new PhonePage(StartWords.Title, form(), static () => new StartView()) { Closes = true }));
 
         Add("9-start", static () => Form(_choices));
+        Add("9k-start-empty", static () => Form(_choices, words: string.Empty));
+        Add("9l-start-still-starting", static () => Tapped(worktree: true, static () => _never.Task, slow: true));
         Add("9b-start-not-signed-in", static () => Picked(Form(_choices), agent: 1));
         Add("9c-start-not-onboarded", static () => Picked(Form(_choices), repo: 2));
         Add("9d-start-no-repo", static () => Form(_choices with { Repos = [] }));
         Add("9e-start-older-sindri", static () => Form(new AgentLastStartView(Repo: null, Agent: null)));
-        Add("9f-start-making-worktree", static () => Tapped(worktree: true, static () => new TaskCompletionSource<Result<AgentStartedView>>().Task));
+        Add("9f-start-making-worktree", static () => Tapped(worktree: true, static () => _never.Task));
         Add("9g-start-not-sure", static () => Tapped(worktree: false, static () => Failed("SND-UI-002")));
         Add("9i-start-agents", static () => Listed(Form(_choices), row: 1));
         Add("9j-start-repos", static () => Listed(Form(_choices), row: 0));
@@ -42,12 +46,14 @@ internal static class StartFixtures
         return screens;
     }
 
-    private static StartViewModel Form(AgentLastStartView choices, Func<Task<Result<AgentStartedView>>>? send = null)
+    private static StartViewModel Form(
+        AgentLastStartView choices, Func<Task<Result<AgentStartedView>>>? send = null, string words = Words, bool slow = false)
     {
         var kept = KeptPrompt.InMemory();
-        kept.Write(Words);
+        kept.Write(words);
         var form = new StartViewModel(new StartPorts(
-            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", kept, static (_, _) => { }));
+            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", kept,
+            () => slow ? Task.CompletedTask : _never.Task, static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;
     }
@@ -65,9 +71,9 @@ internal static class StartFixtures
         return form;
     }
 
-    private static StartViewModel Tapped(bool worktree, Func<Task<Result<AgentStartedView>>> send)
+    private static StartViewModel Tapped(bool worktree, Func<Task<Result<AgentStartedView>>> send, bool slow = false)
     {
-        var form = Form(_choices, send);
+        var form = Form(_choices, send, slow: slow);
         form.Worktree = worktree;
         form.Go.Execute(parameter: null);
         return form;

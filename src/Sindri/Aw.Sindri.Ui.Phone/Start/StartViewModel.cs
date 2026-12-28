@@ -13,6 +13,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 {
     internal const int MaxPrompt = 8000;
 
+    // how long the form waits before it says that the start may still be going
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
+
     private readonly StartPorts _ports;
     private IReadOnlyList<StartRepoView> _repos = [];
     private IReadOnlyList<StartAgentView> _agents = [];
@@ -20,6 +23,8 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     private StartAgentView? _agent;
     private int? _listed;   // the row whose list is open
     private bool _picked;   // by hand, since the last start: the last start's choices no longer lead
+    private string? _wantedRepo;
+    private string? _wantedAgent;
     private bool _read;
     private string _prompt;
     private bool _open;
@@ -29,8 +34,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     internal StartViewModel(StartPorts ports)
     {
         _ports = ports;
-        _actId = ports.NewActId();
         _prompt = ports.Prompt.Read();
+        NoForm = StartWords.Reading;
+        Restore();
         Reload = new PhoneCommand(Read);
         Go = new PhoneCommand(Send);
     }
@@ -47,6 +53,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         request => context.Api.Start(context.Address(), request, CancellationToken.None),
         static () => RandomNumberGenerator.GetHexString(16, lowercase: true),
         context.Prompt,
+        () => Task.Delay(Patience, context.Clock),
         started));
 
     /// <summary>Gets the line that says where the agent starts.</summary>
@@ -91,14 +98,19 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>Gets a value indicating whether there are repos and agents to pick from.</summary>
     public bool HasChoices => _repos.Count > 0 && _agents.Count > 0;
 
-    /// <summary>Gets a value indicating whether there is a button to tap: not on a computer that can't be asked.</summary>
-    public bool HasStart => HasChoices || IsUnsure;
+    /// <summary>Gets a value indicating whether there is a button: not on a computer that can't be asked.</summary>
+    public bool HasStart => HasChoices || IsUnsure || string.Equals(NoForm, StartWords.Reading, StringComparison.Ordinal);
 
     /// <summary>Gets a value indicating whether the read failed, so it can be tried again.</summary>
     public bool Unread { get; private set; }
 
     /// <summary>Gets the note on the picked repo, or null.</summary>
-    public string? RepoNote => _repo is { Onboarded: false } ? StartWords.NotOnboarded : null;
+    public string? RepoNote => _repo switch
+    {
+        null when HasChoices && _wantedRepo is { } name => StartWords.RepoGone(name),
+        { Onboarded: false } => StartWords.NotOnboarded,
+        _ => null,
+    };
 
     /// <summary>Gets why the picked agent can't be started, or null.</summary>
     public string? AgentNote => _agent switch
@@ -152,8 +164,8 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         _read = true;
         (_repos, _agents) = (view.Repos ?? [], view.Agents ?? []);
         NoForm = WhyNoForm(view);
-        PickRepo(_picked ? _repo?.Name : view.Repo);
-        PickAgent(_picked ? _agent?.Id : view.Agent);
+        PickRepo(_picked ? _wantedRepo : view.Repo);
+        PickAgent(_picked ? _wantedAgent : view.Agent);
         Draw();
     }
 
@@ -164,8 +176,14 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         _ => null,
     };
 
-    private void PickRepo(string? name) =>
-        _repo = _repos.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal)) ?? (_repos.Count > 0 ? _repos[0] : null);
+    // why: a repo that was picked and is gone stays unpicked; the agent never starts in another one unasked
+    private void PickRepo(string? name)
+    {
+        _wantedRepo = name;
+        _repo = name is null
+            ? (_repos.Count > 0 ? _repos[0] : null)
+            : _repos.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal));
+    }
 
     // why: an agent that can't be started is picked only when the person or the last start says so
     private void PickAgent(string? id) =>
@@ -198,6 +216,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         if (CanEdit)
         {
             (_repo, _agent, _picked, _listed, Status) = (repo, agent, true, null, null);
+            (_wantedRepo, _wantedAgent) = (repo?.Name ?? _wantedRepo, agent?.Id);
             Draw();
             Changed();
         }

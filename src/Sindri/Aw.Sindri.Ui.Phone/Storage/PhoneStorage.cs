@@ -88,7 +88,8 @@ internal static class PhoneStorage
         saved.PasswordWentOut,
         saved.KeysElsewhere,
         saved.PinnedHost,
-        saved.StartPrompt);
+        saved.StartPrompt,
+        saved.StartSent);
 
     // A computer that the form would refuse is left out: the link would refuse it as well.
     private static SavedComputer? Saved(ComputerRecord record) =>
@@ -101,6 +102,7 @@ internal static class PhoneStorage
                 KeysElsewhere = record.KeysElsewhere is { Count: > 0 } places ? places : [],
                 PinnedHost = record.PinnedHost,
                 StartPrompt = record.StartPrompt,
+                StartSent = record.StartSent,
             }, static _ => null);
 
     // Half of a pin or of a pairing is damage, as a newer format is: dropping the half would read as a computer this phone never trusted.

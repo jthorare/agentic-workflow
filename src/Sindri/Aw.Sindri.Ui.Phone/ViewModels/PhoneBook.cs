@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -99,6 +100,11 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="text">The text; an empty one forgets it.</param>
     internal void NoteStartPrompt(ComputerId id, string text) => Change(id, saved => saved with { StartPrompt = text.Length == 0 ? null : text });
+
+    /// <summary>Saves a start of an agent that was sent to a computer and is not settled.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="sent">The start, or null when it is settled.</param>
+    internal void NoteStartSent(ComputerId id, StartAgentRequest? sent) => Change(id, saved => saved with { StartSent = sent });
 
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>

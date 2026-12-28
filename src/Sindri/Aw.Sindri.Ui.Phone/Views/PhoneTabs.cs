@@ -24,9 +24,10 @@ internal static class PhoneTabs
 #pragma warning disable CA2000 // why: the form lasts as long as the tabs; disposing it only says that it left the screen
         var form = StartViewModel.For(context, (session, onScreen) =>
         {
-            wall.Follow(session);
+            // why: somebody who left the form is doing something else; the wall keeps what they look at
             if (onScreen)
             {
+                wall.Follow(session);
                 context.BringUp(wall);
             }
         });
