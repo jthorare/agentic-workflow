@@ -59,9 +59,9 @@ internal sealed class StartRig : IDisposable
     private StartSessionService Service(IStartedSessions book) =>
         new(
             new StartPreflight(Base.Profiles, Catalog, Checks, Host),
-            new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), book, Host, Shutdown, Base.Clock),
+            new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), Host, Shutdown, Base.Clock),
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
-            Host, book, Base.Callers);
+            Host, Host, book, Base.Callers);
 
     public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
 

@@ -5,22 +5,25 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Features.StartSession;
 
 /// <summary>
 /// Starts a one-off session (agents spec §15.8): checks the act id and the prompt, runs the checks (<see cref="StartPreflight"/>), makes the worktree and the session (<see cref="StartLaunch"/>) and records
 /// an 'agent.op' event keyed by the act id (<see cref="StartRecord"/>). Only a 2xx is stored: a refusal, or a failure after the worktree was made, removes the half-made session and worktree and leaves the act
-/// id free. A replayed act id after a 2xx answers the first result and starts nothing.
+/// id free. A replayed act id after a 2xx starts nothing, also after a restart: it answers the first result while that session is there,
+/// and SND-AGENT-021 once it has ended. A session of this act id that runs with no stored start is taken over.
 /// Once the checks passed, the start no longer follows the caller's connection (<see cref="DetachedStart"/>).
 /// </summary>
 /// <param name="preflight">The checks before the start.</param>
 /// <param name="start">Makes the worktree and the session.</param>
 /// <param name="record">Writes the event and the remembered choice.</param>
 /// <param name="panes">The socket of the started session.</param>
+/// <param name="host">Says whether the session of an earlier try is still there.</param>
 /// <param name="book">The stored starts.</param>
 /// <param name="callers">The caller: a person, at the computer or on a paired device, or an agent session may start an agent.</param>
-internal sealed partial class StartSessionService(StartPreflight preflight, DetachedStart start, StartRecord record, ISessionPanes panes, IStartedSessions book, ICallerContextAccessor callers)
+internal sealed partial class StartSessionService(StartPreflight preflight, DetachedStart start, StartRecord record, ISessionPanes panes, ISessionHost host, IStartedSessions book, ICallerContextAccessor callers)
     : IService<StartSessionRequest, StartedSession>
 {
     internal const int MaxPrompt = 8000;
@@ -44,9 +47,9 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         using var hold = await book.Enter(request.ActId, cancellationToken).ConfigureAwait(false);
-        if (book.InMemory(request.ActId) is { } first)
+        if (await book.Find(request.ActId, cancellationToken).ConfigureAwait(false) is { } first)
         {
-            return Answer(actId, first.Pane);   // a replay after a 2xx: the first result, nothing started
+            return await Replay(actId, first, cancellationToken).ConfigureAwait(false);   // before every check: a repeat makes nothing
         }
 
         var started = await Start(request, actId, cancellationToken).ConfigureAwait(false);
@@ -81,6 +84,12 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
+        if (await Running(actId, cancellationToken).ConfigureAwait(false) is { } left)
+        {
+            // why: Sindri stopped after tmux started and before the event was written; this is the agent of this act id. Its worktree is not known.
+            return await Stored(request, actId, new StartedEntry(left, Worktree: null), grant).ConfigureAwait(false);
+        }
+
         var plan = await preflight.Check(request, cancellationToken).ConfigureAwait(false);
         if (plan.IsError)
         {
@@ -91,19 +100,36 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         var launched = await start.Run(request, plan.Value, actId).ConfigureAwait(false);
         if (launched.IsError)
         {
-            return await Replayed(launched.Error, actId).ConfigureAwait(false);
+            // why: a conflict is a session of this name that lives and whose pane tmux did not say
+            return launched.Error.Kind == ErrorKind.Conflict ? SindriErrors.AgentStartFailed.With(launched.Error.Message) : launched.Error;
         }
 
-        book.Keep(request.ActId, launched.Value);
-        await record.Write(request, actId, launched.Value, grant).ConfigureAwait(false);
-        return Answer(actId, launched.Value.Pane);
+        return await Stored(request, actId, launched.Value, grant).ConfigureAwait(false);
     }
 
-    /// <summary>A host failure: a name that already lives is a start that went through earlier (a replay after a restart), so it answers what was stored; any other failure is returned as it is.</summary>
-    private async ValueTask<Result<StartedSession>> Replayed(Error error, string actId) =>
-        error.Kind == ErrorKind.Conflict && await book.Find(ActId.From(actId), CancellationToken.None).ConfigureAwait(false) is { } stored
-            ? Answer(actId, stored.Pane)
-            : error.Kind == ErrorKind.Conflict ? SindriErrors.AgentStartFailed.With(error.Message) : error;
+    private async ValueTask<Result<StartedSession>> Stored(StartSessionRequest request, string actId, StartedEntry entry, LeaseGrant grant)
+    {
+        book.Keep(request.ActId, entry);
+        await record.Write(request, actId, entry, grant).ConfigureAwait(false);
+        return Answer(actId, entry.Pane);
+    }
+
+    /// <summary>The pane of this act id's session, or null when there is none or tmux can't say.</summary>
+    private async ValueTask<TmuxPaneId?> Running(string actId, CancellationToken cancellationToken) =>
+        await host.Presence(Session(actId), cancellationToken).ConfigureAwait(false) == true
+            ? await panes.PaneId(Session(actId), cancellationToken).ConfigureAwait(false)
+            : null;
+
+    private HostRef Session(string actId) => new(host.Kind, "sindri-" + actId);
+
+    /// <summary>The answer to a repeated act id. A computer restart ends the session and keeps the stored start: its old answer would point at nothing, and a new start would be a second agent nobody asked for.</summary>
+    private async ValueTask<Result<StartedSession>> Replay(string actId, StartedEntry first, CancellationToken cancellationToken) =>
+        await host.Presence(Session(actId), cancellationToken).ConfigureAwait(false) switch
+        {
+            true => Answer(actId, first.Pane),
+            false => SindriErrors.AgentStartEnded.With("the agent this start made has ended, so nothing new was started; start again for a new agent"),
+            null => SindriErrors.AgentPaneUnknown.With("this start ran before and its session can't be asked about now; try again"),
+        };
 
     private StartedSession Answer(string actId, TmuxPaneId pane) =>
         new(SessionId.From("sindri-" + actId), ActId.From(actId), "starting",

@@ -264,6 +264,7 @@ Aw.Sindri.Core.Boards.ICardWakes.Requeue(string! request, System.Threading.Cance
 Aw.Sindri.Core.Boards.NewCardWake.Source.get -> string!
 Aw.Sindri.Core.Boards.NewCardWake.Source.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.AgentPaneUnknown -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.AgentStartEnded -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader.Body(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueBodyRead!>
 Aw.Sindri.Core.Boards.IssueBodyRead

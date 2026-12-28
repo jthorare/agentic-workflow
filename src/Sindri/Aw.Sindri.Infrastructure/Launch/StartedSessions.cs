@@ -14,8 +14,6 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="events">Reads the payload.</param>
 internal sealed class StartedSessions(ILedgerStore ledger, EventFactory events) : IStartedSessions
 {
-    private const int Page = 500;
-
     private readonly ConcurrentDictionary<string, StartedEntry> _byAct = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
@@ -43,31 +41,18 @@ internal sealed class StartedSessions(ILedgerStore ledger, EventFactory events) 
             return known;
         }
 
-        var key = AgentOpRecorded.KeyFor(actId);
-        var after = 0L;
-        while (true)
+        var read = await ledger.ByKey(AgentOpRecorded.KeyFor(actId), cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { } recorded || StartOf(recorded) is not { } entry)
         {
-            var read = await ledger.ReadAfter(after, Page, cancellationToken).ConfigureAwait(false);
-            if (read.IsError || read.Value.Count == 0)
-            {
-                return null;
-            }
-
-            foreach (var recorded in read.Value)
-            {
-                if (StartOf(recorded, key) is { } entry)
-                {
-                    Keep(actId, entry);
-                    return entry;
-                }
-            }
-
-            after = read.Value[^1].Sequence;
+            return null;
         }
+
+        Keep(actId, entry);
+        return entry;
     }
 
-    private StartedEntry? StartOf(LedgerEvent recorded, string key) =>
-        string.Equals(recorded.IdempotencyKey, key, StringComparison.Ordinal) && string.Equals(recorded.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)
+    private StartedEntry? StartOf(LedgerEvent recorded) =>
+        string.Equals(recorded.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)
             && events.Payload<AgentOpRecorded>(recorded) is { IsSuccess: true } payload && payload.Value.Op == "start"
             && TmuxPaneId.TryFrom(payload.Value.Outcome, out var pane)   // an outcome that is no pane id is no stored answer
             ? new StartedEntry(pane, payload.Value.Worktree)

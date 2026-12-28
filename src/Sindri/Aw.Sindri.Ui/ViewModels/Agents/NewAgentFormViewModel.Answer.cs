@@ -27,6 +27,11 @@ internal sealed partial class NewAgentFormViewModel
     private void Refuse(Error error)
     {
         var words = string.IsNullOrWhiteSpace(error.Message) ? null : error.Message;
+        if (string.Equals(error.Code, "SND-AGENT-021", StringComparison.Ordinal))
+        {
+            ActId = _newActId();   // why: this id's agent has ended, so the next press is a new start
+        }
+
         switch (error.Code)
         {
             case "SND-AGENT-012":
