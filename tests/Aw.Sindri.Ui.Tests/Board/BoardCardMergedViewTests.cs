@@ -1,0 +1,110 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>Issue 7012: a merged card in its column and the same card opened offer the same main button.</summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class BoardCardMergedViewTests
+{
+    private const string Finish = "Move to Done";
+
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static BoardCardView Merged(bool handsOff, bool ended)
+    {
+        var card = BoardSamples.Card("crd_1", "To Do", "Rate limit the export", sessions: ended ? 0 : 1, working: 0);
+        return card with
+        {
+            Card = card.Card with { PrimaryPr = "acme/app#42", HandsOff = handsOff, AutoMove = new BoardCardAutoMoveView("off", "Its pull request is merged. Auto-move is off for this board, so this card didn't go to Done.") },
+            PrMerged = true,
+            AgentEnded = ended,
+        };
+    }
+
+    [Theory]
+    [InlineData(false, false, "merged-card")]
+    [InlineData(false, true, "merged-card-ended")]
+    [InlineData(true, true, "merged-card-hands-off")]
+    public Task The_opened_card_and_its_column_offer_the_same_and_one_press_finishes_it(bool handsOff, bool ended, string frame) => OnBoard(Merged(handsOff, ended), async (window, hub) =>
+    {
+        var card = hub.Columns.SelectMany(static c => c.All).Single();
+        hub.SelectCard(card);
+        await hub.LoadReplies(Token);
+        Settle(window);
+        FrameFile.Save(window, frame);
+        var face = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
+        var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
+
+        Assert.Equal((Finish, Finish), (Offered(face), Offered(panel)));
+        if (ended)
+        {
+            var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
+            Assert.Equal((true, Labels.RailResume, false), (rail.IsEffectivelyVisible, (string?)rail.Content, IsFilled(rail)));
+        }
+
+        var button = Primary(panel).Single();
+        Assert.True(button.IsEffectivelyEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((false, "Done"), (card.IsAskingAdvance, card.Column));
+        Assert.Contains("move-card crd_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
+    });
+
+    private static IEnumerable<Button> Primary(Control within) =>
+        within.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("board-qa-primary"));
+
+    private static string Offered(Control within) => string.Join('|', Primary(within).Select(static b => AutomationProperties.GetName(b)));
+
+    private static bool IsFilled(Button button) =>
+        button.Background is ISolidColorBrush brush && brush.Color == Assert.IsType<ISolidColorBrush>(button.FindResource("Brush.Primary"), exactMatch: false).Color;
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardMergedViewTests).Assembly).Dispatch(async () =>
+        {
+            var board = BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github);
+            _server.SeedBoards(board with { Board = board.Board with { Columns = ["To Do", "In Progress", "Done"] } });
+            _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(_url, Token);
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1500, Height = 800 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                await body(window, hub);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+}
