@@ -165,12 +165,14 @@ internal sealed partial class PhoneView : UserControl
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         // why: handled, so that nothing on the way to the list lights up, clicks or takes the focus
-        if (CoastGuard.Stops(e) || (_closed && e.ClickCount > 1))
+        var nobodys = CoastGuard.Stops(e);
+        if (nobodys || (_closed && e.ClickCount > 1))
         {
             e.Handled = true;
         }
 
-        _closed = false;
+        // why: a press that is made again comes by here once more, and must still find that the keyboard went
+        _closed &= nobodys;
         _away?.Dispose();
     }
 
