@@ -188,12 +188,24 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         return free.IsError ? free.Error : Results.Success<IReadOnlyList<BoardCardHistoryRow>?>(free.Value);
     }
 
-    private ValueTask<Result<BoardCardWritten?>> WriteUpsert(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken) =>
-        card is null
-            ? Add(step.Upsert, step.Id, step.Board, step.Grant, cancellationToken)
-            : BoardCardRules.Update(card, step.Upsert.Title, step.Upsert.IssueKey) is { } update
-                ? UpdateCard(card, update, step.Grant, cancellationToken)
-                : ValueTask.FromResult(Results.Success<BoardCardWritten?>(new BoardCardWritten(card, Sequence: null, Changed: false)));
+    private async ValueTask<Result<BoardCardWritten?>> WriteUpsert(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken)
+    {
+        if (card is null)
+        {
+            return await Add(step.Upsert, step.Id, step.Board, step.Grant, cancellationToken).ConfigureAwait(false);
+        }
+
+        // why: an agent or a workflow resends its card; that must not undo a rename (issue 6102)
+        var renamed = await BoardCardStanding.WasRenamed(views, card, cancellationToken).ConfigureAwait(false);
+        if (renamed.IsError)
+        {
+            return renamed.Error;
+        }
+
+        return BoardCardRules.Update(card, renamed.Value ? card.Title : step.Upsert.Title, step.Upsert.IssueKey) is { } update
+            ? await UpdateCard(card, update, step.Grant, cancellationToken).ConfigureAwait(false)
+            : new BoardCardWritten(card, Sequence: null, Changed: false);
+    }
 
     private readonly record struct UpsertStep(BoardCardUpsert Upsert, BoardCardId Id, BoardRow Board, LeaseGrant Grant);
 

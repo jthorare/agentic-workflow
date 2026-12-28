@@ -236,8 +236,11 @@
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding CanRename}">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" VerticalAlignment="Center" />
-                <TextBox x:Name="DetailTitleBox" LostFocus="OnDetailEdited" KeyDown="OnTitleKeyDown" Grid.Column="1" Text="{Binding TitleText, Mode=TwoWay}" TextWrapping="Wrap" MaxHeight="120" MaxLength="300"
-                         AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBox x:Name="DetailTitleBox" LostFocus="OnDetailEdited" KeyDown="OnTitleKeyDown" Text="{Binding TitleText, Mode=TwoWay}" TextWrapping="Wrap" MaxHeight="120" MaxLength="300"
+                           IsReadOnly="{Binding IsTitleFromIssue}" AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" />
+                  <TextBlock Classes="caption subtle" Text="{Binding TitleFromIssueText}" IsVisible="{Binding IsTitleFromIssue}" TextWrapping="Wrap" />
+                </StackPanel>
               </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />

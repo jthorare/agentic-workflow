@@ -20,7 +20,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
 /// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
-internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
+internal sealed partial class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
@@ -68,33 +68,23 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     }
 
     // each verb's own flags, the one link kind and a whole-number version
-    private static bool Shaped(string verb, BoardCardArgs parsed) => verb switch
+    private static bool Shaped(string verb, BoardCardArgs parsed) => parsed.Only(Taken(verb)) && verb switch
     {
-        "add" => parsed.Only("--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--json", "--no-start") && parsed.Value("--title") is not null,
-        "link" => LinkShaped(parsed),
-        "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
-        "details" => parsed.Only("--title", "--notes", "--priority", "--due", "--labels", "--json", "--no-start"),
-        "hands-off" => HandsOffShaped(parsed),
-        "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
-        "remove" or "restore" => parsed.Only("--version", "--json", "--no-start") && VersionOk(parsed),
+        "add" => parsed.Value("--title") is not null,
+        "link" => _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed),
+        "reopen" => parsed.Value("--reason") is not null && VersionOk(parsed),
+        "details" => true,
+        "hands-off" => parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed),
+        "move" => parsed.Value("--column") is not null && VersionOk(parsed),
+        "remove" or "restore" => VersionOk(parsed),
         "reply" => ReplyShaped(parsed),
-        "show" => ShowShaped(parsed),
+        "show" => !(parsed.Has("--fence") && parsed.Has("--no-fence")),
         _ => false,
     };
 
-    private static bool LinkShaped(BoardCardArgs parsed) =>
-        parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
-        && _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed);
-
-    private static bool HandsOffShaped(BoardCardArgs parsed) =>
-        parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed);
-
     private static bool ReplyShaped(BoardCardArgs parsed) => parsed.Value("--release") is not null
         ? parsed.Only("--release", "--json", "--no-start")
-        : parsed.Only("--text", "--stdin", "--reply-id", "--json", "--no-start") && (parsed.Value("--text") is not null) != parsed.Has("--stdin");
-
-    private static bool ShowShaped(BoardCardArgs parsed) =>
-        parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence"));
+        : !parsed.Has("--release") && (parsed.Value("--text") is not null) != parsed.Has("--stdin");
 
     private static bool VersionOk(BoardCardArgs parsed) => parsed.Value("--version") is null || Version(parsed) is > 0;
 

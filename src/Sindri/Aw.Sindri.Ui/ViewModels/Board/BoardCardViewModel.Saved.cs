@@ -14,6 +14,17 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True for a stored card, the only one that has a title of its own.</summary>
     public bool CanRename => !IsPrOnly && !IsSessionOnly;
 
+    /// <summary>True when a Linear issue owns the title.</summary>
+    public bool IsTitleFromIssue { get; private set => Set(ref field, value); }
+
+    /// <summary>True when the box holds a title that was not sent.</summary>
+    public bool HasTypedTitle => !string.Equals(TitleText, _savedTitle, StringComparison.Ordinal);
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
+    /// <summary>Why the title can't be changed.</summary>
+    public string TitleFromIssueText => Labels.BoardDetailTitleFromIssue;
+#pragma warning restore CA1822, MA0041
+
     /// <summary>True when the notes differ from what Sindri has.</summary>
     public bool HasUnsavedNotes => !string.Equals(Notes, _saved.Notes, StringComparison.Ordinal);
 
@@ -79,6 +90,7 @@ internal sealed partial class BoardCardViewModel
             LabelsText = served.Labels;
         }
 
+        IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
         var title = BoardText.Clean(row.Title);
         if (string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
         {

@@ -54,7 +54,8 @@ internal sealed partial class BoardHubViewModel
         if (saved.IsError)
         {
             card.ShowProblem(Labels.BoardActionFailed("save this card", saved.Error));
-            if (sent.Title is not null && saved.Error.Kind == ErrorKind.Invalid)
+            // why: a title typed since the send stays in the box
+            if (saved.Error.Kind == ErrorKind.Invalid && string.Equals(card.TitleText, sent.Title, StringComparison.Ordinal))
             {
                 card.RestoreTitle();
             }

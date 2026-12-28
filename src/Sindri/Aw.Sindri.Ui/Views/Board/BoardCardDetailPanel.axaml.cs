@@ -224,6 +224,11 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             e.Handled = true;
             SaveDetails();
         }
+        else if (e.Key == Key.Escape && CurrentCard is { HasTypedTitle: true } card)
+        { // why: Escape would close the panel, and closing saves what is in the box
+            e.Handled = true;
+            card.RestoreTitle();
+        }
     }
 
     private void OnPriorityChanged(object? sender, SelectionChangedEventArgs e) => SaveDetails();

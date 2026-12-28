@@ -59,7 +59,7 @@ internal sealed partial class BoardCards : IBoardCardDetails
             return linear.IsError ? linear.Error : SindriErrors.InvalidInput.With("this card's title comes from its Linear issue; rename the issue in Linear");
         }
 
-        var written = await UpdateCard(card, update, grant, cancellationToken).ConfigureAwait(false);
+        var written = await UpdateCard(card, update with { Renamed = true }, grant, cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : written.Value ?? kept;
     }
 
