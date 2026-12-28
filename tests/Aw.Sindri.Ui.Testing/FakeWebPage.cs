@@ -39,6 +39,10 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
         {
             _calls.Add("go " + address.AbsoluteUri);
         }
+        else
+        {
+            Say(WebPageStep.Refused, address.AbsoluteUri);
+        }
     }
 
     /// <inheritdoc />
@@ -64,7 +68,21 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
     /// <summary>The page wants to go somewhere: a link, a redirect, a frame or a new window.</summary>
     /// <param name="address">Where to.</param>
     /// <returns>Whether it may.</returns>
-    public bool Follow(string address) => mayOpen(new Uri(address));
+    public bool Follow(string address)
+    {
+        if (Asks(address))
+        {
+            return true;
+        }
+
+        Say(WebPageStep.Refused, address);
+        return false;
+    }
+
+    /// <summary>The engine asks whether an address may open, on a thread of its own, and has said nothing yet.</summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The answer.</returns>
+    public bool Asks(string address) => mayOpen(new Uri(address));
 
     /// <summary>The engine reports a step.</summary>
     /// <param name="step">What happened.</param>

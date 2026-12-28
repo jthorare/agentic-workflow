@@ -8,7 +8,8 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 /// </summary>
 /// <param name="engine">The system's web engine, or null for a head with none.</param>
 /// <param name="clock">Tells when an app has been silent for too long.</param>
-internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProvider clock) : ObservableObject
+/// <param name="sindri">The address of the running Sindri, which is no app to show here. Read on any thread.</param>
+internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProvider clock, Func<Uri?>? sindri = null) : ObservableObject
 {
     private static readonly TimeSpan _silentAfter = TimeSpan.FromSeconds(10);
 
@@ -149,6 +150,10 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
             Shown?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>Says which port the running Sindri opens for other computers; it is no app to show here either.</summary>
+    /// <param name="port">The port.</param>
+    internal void SetRemotePort(int port) => throw new NotSupportedException($"{sindri is null}, {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
 
     /// <summary>Takes the web page out for good, before the window closes.</summary>
     /// <returns>A task that ends once the engine let every page go. It needs no UI thread.</returns>

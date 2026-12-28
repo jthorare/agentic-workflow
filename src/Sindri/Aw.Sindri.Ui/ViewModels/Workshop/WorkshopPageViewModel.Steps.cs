@@ -16,29 +16,50 @@ internal sealed partial class WorkshopPageViewModel
 
     private void OnChanged(object? sender, WebPageEventArgs e)
     {
-        switch (e.Step)
+        if (e.Step is WebPageStep.Refused or WebPageStep.BoxRefused)
         {
-            case WebPageStep.Started:
-                (FailedTitle, FailedReason) = (string.Empty, string.Empty);
-                Loading(e.Address ?? _address);
-                break;
-            case WebPageStep.Arrived:
-                Arrived(e);
-                break;
-            case WebPageStep.Failed:
-                Fail(Labels.WorkshopFailedTitle(Words(e.Address ?? _address)), Labels.WorkshopFailedText(e.Reason));
-                break;
-            case WebPageStep.Crashed:
-                TakeOut();   // the page is of no use any more: Try again opens a new one
-                Fail(Labels.WorkshopCrashedTitle, Labels.WorkshopCrashedText);
-                break;
-            case WebPageStep.Finished:
-            default:
-                StopLoading();
-                break;
+            return;
+        }
+
+        if (e.Step is WebPageStep.Started or WebPageStep.Arrived)
+        {
+            Came(e);
+        }
+        else
+        {
+            Ended(e);
         }
 
         ShowAll();
+    }
+
+    private void Came(WebPageEventArgs e)
+    {
+        if (e.Step == WebPageStep.Arrived)
+        {
+            Arrived(e);
+            return;
+        }
+
+        (FailedTitle, FailedReason) = (string.Empty, string.Empty);
+        Loading(e.Address ?? _address);
+    }
+
+    private void Ended(WebPageEventArgs e)
+    {
+        if (e.Step == WebPageStep.Failed)
+        {
+            Fail(Labels.WorkshopFailedTitle(Words(e.Address ?? _address)), Labels.WorkshopFailedText(e.Reason));
+        }
+        else if (e.Step == WebPageStep.Crashed)
+        {
+            TakeOut();   // the page is of no use any more: Try again opens a new one
+            Fail(Labels.WorkshopCrashedTitle, Labels.WorkshopCrashedText);
+        }
+        else
+        {
+            StopLoading();
+        }
     }
 
     private static string Words(Uri? address) => address is null ? string.Empty : LocalAddress.Words(address);

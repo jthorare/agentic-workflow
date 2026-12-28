@@ -223,7 +223,9 @@ Aw.Sindri.Ui.Platform.WebPageEventArgs.Step.get -> Aw.Sindri.Ui.Platform.WebPage
 Aw.Sindri.Ui.Platform.WebPageEventArgs.WebPageEventArgs(Aw.Sindri.Ui.Platform.WebPageStep step, System.Uri? address) -> void
 Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Arrived = 1 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.BoxRefused = 6 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Crashed = 4 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep

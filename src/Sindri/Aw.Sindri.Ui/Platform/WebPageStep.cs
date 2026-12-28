@@ -17,4 +17,10 @@ public enum WebPageStep
 
     /// <summary>The engine's process for the page ended on its own.</summary>
     Crashed,
+
+    /// <summary>The page wanted to go where it may not. Its address says where; null when that can't be read.</summary>
+    Refused,
+
+    /// <summary>The page asked for a message box (alert, confirm or prompt) and got the answer "Cancel".</summary>
+    BoxRefused,
 }

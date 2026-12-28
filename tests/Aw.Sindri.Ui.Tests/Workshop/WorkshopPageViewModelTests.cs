@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.Tests.Workshop;
 public sealed class WorkshopPageViewModelTests
 {
     private const string Home = "http://localhost:5173/";
+    private const string Own = "That address is Sindri itself. The Workshop shows other apps.";
 
     private readonly FakeWebEngine _engine = new();
     private readonly FakeTimeProvider _clock = new(A.Noon);
@@ -19,6 +20,14 @@ public sealed class WorkshopPageViewModelTests
     {
         var page = new WorkshopPageViewModel(_engine, _clock);
         page.SetShown(shown: true);
+        return page;
+    }
+
+    private WorkshopPageViewModel WithSindri()
+    {
+        var page = new WorkshopPageViewModel(_engine, _clock, static () => new Uri("http://127.0.0.1:7410/"));
+        page.SetShown(shown: true);
+        page.SetRemotePort(7411);
         return page;
     }
 
@@ -87,6 +96,84 @@ public sealed class WorkshopPageViewModelTests
         Assert.Equal(line, page.Line);
         Assert.True(page.IsPageShown);
         Assert.Equal("localhost:5173", page.AddressText);
+    }
+
+    [Fact]
+    public async Task The_engine_gets_its_answer_on_its_own_thread_and_nothing_else_happens_there()
+    {
+        var page = Opened();
+        List<string?> changed = [];
+        page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        var opens = await Task.Run(() => _engine.Last.Asks("http://example.com/"), TestContext.Current.CancellationToken);
+
+        Assert.False(opens);
+        Assert.Empty(changed);
+        _engine.Last.Say(WebPageStep.Refused, "http://example.com/");
+        Assert.Equal("The page wanted to go to example.com. Only addresses on this computer open here.", page.Line);
+    }
+
+    [Fact]
+    public void An_address_that_cannot_be_read_does_not_open_and_the_page_says_so()
+    {
+        var page = Opened();
+
+        _engine.Last.Say(WebPageStep.Refused);
+
+        Assert.Equal("The page wanted to open an address that Sindri can't read.", page.Line);
+    }
+
+    [Fact]
+    public void A_message_box_of_the_page_is_refused_in_one_line()
+    {
+        var page = Opened();
+
+        _engine.Last.Say(WebPageStep.BoxRefused);
+
+        Assert.Equal("The page wanted to show a message box. The Workshop doesn't show those, so the page got the answer Cancel.", page.Line);
+        Assert.True(page.IsPageShown);
+    }
+
+    [Theory]
+    [InlineData("localhost:7410")]
+    [InlineData("127.0.0.1:7410/app")]
+    [InlineData("[::1]:7411")]
+    public void Sindris_own_address_does_not_open(string typed)
+    {
+        var page = WithSindri();
+        page.AddressText = typed;
+
+        page.Open();
+
+        Assert.Equal(Own, page.Line);
+        Assert.Empty(_engine.Pages);
+    }
+
+    [Fact]
+    public void A_link_to_Sindris_own_address_does_not_open()
+    {
+        var page = WithSindri();
+        page.AddressText = "5173";
+        page.Open();
+        _engine.Last.Load(Home);
+
+        Assert.False(_engine.Last.Follow("http://localhost:7410/"));
+        Assert.Equal(Own, page.Line);
+        Assert.False(_engine.Last.Follow("http://localhost:7411/app"));
+        Assert.True(_engine.Last.Follow("http://localhost:7412/"));
+    }
+
+    [Fact]
+    public void A_page_that_turns_out_to_be_Sindris_own_is_taken_out()
+    {
+        var page = Shown();
+        page.AddressText = "localhost:7411";
+        page.Open();
+
+        page.SetRemotePort(7411);
+
+        Assert.True(_engine.Last.IsClosed);
+        Assert.Equal((true, Own), (page.IsEmpty, page.Line));
     }
 
     [Fact]

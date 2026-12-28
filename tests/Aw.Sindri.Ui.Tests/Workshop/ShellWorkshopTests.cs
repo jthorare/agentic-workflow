@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
@@ -59,5 +61,23 @@ public sealed class ShellWorkshopTests
 
         shell.WindowShown(shown: true);
         Assert.False(_engine.Pages[2].IsClosed);
+    }, Token);
+
+    [Fact]
+    public Task Neither_port_of_the_running_Sindri_opens() => UiThread.Run(async () =>
+    {
+        _server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":true,"listening":true,"closedReason":null,"remotePort":7423,"tunnel":"","devices":[]}""");
+        var shell = await OnWorkshop();
+        await shell.Health.Refresh(Token);
+        var own = Assert.IsType<Uri>(shell.Health.ApiUrl()).Port;
+
+        foreach (var port in new[] { own, 7423 })
+        {
+            shell.Workshop.AddressText = port.ToString(CultureInfo.InvariantCulture);
+            shell.Workshop.Open();
+            Assert.Equal("That address is Sindri itself. The Workshop shows other apps.", shell.Workshop.Line);
+        }
+
+        Assert.Empty(_engine.Pages);
     }, Token);
 }
