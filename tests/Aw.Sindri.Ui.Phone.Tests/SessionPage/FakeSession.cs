@@ -19,6 +19,12 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
 
     internal Func<MateMessageBody, Result<MateMessageResult>> Answer { get; set; } = static b => new MateMessageResult(b.Id, "delivered");
 
+    /// <summary>Gets or sets the answer of a send that stays open until the test gives it.</summary>
+    internal TaskCompletionSource<Result<MateMessageResult>>? Held { get; set; }
+
+    /// <summary>Gets or sets a read that is still on its way.</summary>
+    internal TaskCompletionSource<Result<SessionRead>>? Waiting { get; set; }
+
     internal int Reads { get; private set; }
 
     internal int Streams { get; private set; }
@@ -32,7 +38,7 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
     public Task<Result<SessionRead>> Read(long? after, string? conversation, CancellationToken cancellationToken)
     {
         Reads++;
-        return Task.FromResult(Now);
+        return Waiting?.Task ?? Task.FromResult(Now);
     }
 
     public Task<Result<MateMessagesView>> ReadOlder(long before, string conversation, CancellationToken cancellationToken) =>
@@ -41,7 +47,7 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
     public Task<Result<MateMessageResult>> Send(MateMessageBody body, CancellationToken cancellationToken)
     {
         Sent.Add(body);
-        return Task.FromResult(Answer(body));
+        return Held?.Task ?? Task.FromResult(Answer(body));
     }
 
     internal static Result<SessionRead> View(string state, params MateMessageView[] messages) => new SessionRead(new MateMessagesView("a", state, messages));

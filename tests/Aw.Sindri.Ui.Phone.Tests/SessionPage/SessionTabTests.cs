@@ -94,7 +94,7 @@ public sealed class SessionTabTests
         _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(1, "mate", "Ready.")]), CanSend: false);
         var page = Page();
 
-        Assert.True(page is { ShowsChat: true, ShowsBox: false, ShowsFoot: false, OffersTerminal: true });
+        Assert.True(page is { ShowsChat: true, ShowsBox: false, ShowsFoot: true, OffersTerminal: true });
         Assert.False(page.Chat.IsOff);
         await Task.CompletedTask;
     });
@@ -142,7 +142,7 @@ public sealed class SessionTabTests
         await Say(page, "go on");
 
         Assert.Equal("go on", page.Chat.Draft);
-        Assert.Contains("the box holds another text", page.Chat.Note!, StringComparison.Ordinal);
+        Assert.Contains("the box holds another text", page.Chat.Note, StringComparison.Ordinal);
         Assert.Equal("1 message wasn't sent", page.BoxLine);
     });
 
@@ -208,6 +208,86 @@ public sealed class SessionTabTests
 
         _ = Assert.Single(again.Chat.Lines);
         Assert.Empty(_computer.Kept!.Messages);
+    });
+
+    // why: going back and in again leaves the old page's send open, and its answer must not write over what the new page keeps
+    [Fact]
+    public Task A_closed_page_never_writes_over_the_page_that_replaced_it() => OnUi(async () =>
+    {
+        _computer.Held = new TaskCompletionSource<Result<MateMessageResult>>();
+        var page = Page();
+        page.Chat.Draft = "first";
+        var sending = page.Chat.Send.Run();
+        page.Dispose();
+        var again = Page();
+        again.Chat.Draft = "second";
+
+        _computer.Held.SetResult(SindriUiErrors.Unreachable.With("the link dropped"));
+        await sending;
+
+        Assert.Equal("second", _computer.Kept!.Draft);
+        Assert.Equal("first", Assert.Single(_computer.Kept.Messages).Text);
+    });
+
+    // why: a new id would type the text a second time
+    [Fact]
+    public Task A_retry_with_too_old_an_id_may_have_arrived_and_is_not_offered_again() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => new Error("SND-CHAT-004", ErrorKind.Conflict, "the id is too old");
+        var page = Page();
+
+        await Say(page, "go on");
+
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
+        Assert.Equal((string.Empty, false), (page.Chat.Draft, bubble.CanRetry));
+    });
+
+    [Fact]
+    public Task An_ended_session_says_why_there_is_no_box_and_offers_no_terminal() => OnUi(async () =>
+    {
+        _computer.Now = View("ended", Said(1, "mate", "Done."));
+        var page = Page();
+
+        Assert.Equal("This session has ended", page.BoxLine);
+        Assert.Equal((false, false), (page.OffersTerminal, page.ShowsTerminal));
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_read_only_session_says_where_to_type() => OnUi(async () =>
+    {
+        _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(1, "mate", "Ready.")]), CanSend: false);
+
+        Assert.Equal("Read only here. Type in its terminal.", Page().BoxLine);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_link_that_drops_before_the_first_answer_leaves_a_line() => OnUi(async () =>
+    {
+        _computer.Waiting = new TaskCompletionSource<Result<SessionRead>>();
+        var page = Page();
+        Assert.Equal("Loading the chat…", page.Line);
+
+        page.Shown(on: false);
+
+        Assert.Equal("Away", page.Line);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_message_keeps_the_time_of_its_first_try() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+        await Say(page, "go on");
+        var first = _computer.Kept!.Messages[0].Tried;
+        await Pass(600);
+
+        await page.Chat.Lines.OfType<ChatBubble>().Last().Retry.Run();
+
+        Assert.Equal(first, _computer.Kept!.Messages[0].Tried);
     });
 
     // why: the fake terminal's screen is a control, which only the UI thread of the headless tests may make
