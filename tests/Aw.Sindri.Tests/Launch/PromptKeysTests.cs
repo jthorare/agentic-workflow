@@ -1,6 +1,10 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -23,7 +27,7 @@ public sealed class PromptKeysTests
     {
         using var claude = new FakeClaudePrompt(mode, hidden: hidden, suggestion: "run the tests now");
 
-        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken, idle: static () => true);
 
         Assert.Equal((CardReplySend.Sent, Line + "\n", ""), (sent, claude.Sent, claude.Box));
     }
@@ -35,7 +39,7 @@ public sealed class PromptKeysTests
     {
         using var claude = new FakeClaudePrompt(mode);
 
-        Assert.True(await claude.Host.SendLine(_session, Line, TestContext.Current.CancellationToken));
+        Assert.True(await claude.Host.SendLine(_session, Line, TestContext.Current.CancellationToken, idle: static () => true));
         Assert.Equal(Line + "\n", claude.Sent);
     }
 
@@ -48,9 +52,39 @@ public sealed class PromptKeysTests
     {
         using var claude = new FakeClaudePrompt(mode);
 
-        _ = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+        _ = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken, idle: static () => true);
 
         Assert.DoesNotContain("Escape", claude.Keys, StringComparer.Ordinal);
+    }
+
+    // why: Escape would stop the turn of an agent that may be at work
+    [Fact(Timeout = 60_000)]
+    public async Task An_agent_in_visual_mode_whose_turn_may_run_gets_no_key_at_all()
+    {
+        using var claude = new FakeClaudePrompt("visual");
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CardReplySend.NoLetters, sent);
+        Assert.Empty(claude.Keys);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_cards_reply_leaves_visual_mode_only_after_the_turn_was_reported_over(bool over)
+    {
+        using var claude = new FakeClaudePrompt("visual");
+        using var home = new TempHome();
+        var files = new FakeLaunchFiles();
+        if (over)
+        {
+            files.EndTurn(A.FirstLaunchId, DateTimeOffset.UnixEpoch);
+        }
+
+        var sent = await new TmuxCardReplyTerminal(claude.Host, home.Path, files).Send(A.FirstLaunchId, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((over ? CardReplySend.Sent : CardReplySend.NoLetters, over ? Line + "\n" : ""), (sent, claude.Sent));
     }
 
     [Theory(Timeout = 60_000)]
@@ -62,9 +96,9 @@ public sealed class PromptKeysTests
     {
         using var claude = new FakeClaudePrompt(mode, box: "my own words");
 
-        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken, idle: static () => true);
 
-        Assert.NotEqual(CardReplySend.Sent, sent);
+        Assert.Equal(CardReplySend.Draft, sent);
         Assert.Equal(("my own words", mode, ""), (claude.Box, claude.Mode, claude.Sent));
         Assert.Empty(claude.Keys);
     }
@@ -74,9 +108,9 @@ public sealed class PromptKeysTests
     {
         using var claude = new FakeClaudePrompt("stuck");
 
-        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken, idle: static () => true);
 
-        Assert.NotEqual(CardReplySend.Sent, sent);
+        Assert.Equal(CardReplySend.NoLetters, sent);
         Assert.DoesNotContain(Line, claude.Keys, StringComparer.Ordinal);
         Assert.DoesNotContain("Enter", claude.Keys, StringComparer.Ordinal);
     }

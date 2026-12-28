@@ -13,8 +13,9 @@ namespace Aw.Sindri.Tests.Mate;
 public sealed class MateTerminalRexTests : IDisposable
 {
     private const string Rule = "\u2500\u2500\u2500\u2500";
-    private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n";
-    private const string Holding = "done\n" + Rule + "\n\u276F hello Mate\n" + Rule + "\n";
+    private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n  -- INSERT --\n";
+    private const string Holding = "done\n" + Rule + "\n\u276F hello Mate\n" + Rule + "\n  -- INSERT --\n";
+    private const string Normal = "done\n" + Rule + "\n\u276F \n" + Rule + "\n  auto mode on\n";
     private const string Question = "Which one?\n\u001b[36m\u276F 1. Yes\u001b[0m\n  2. No\n";
     private const string NoBox = "some other screen\n";
 
@@ -49,9 +50,9 @@ public sealed class MateTerminalRexTests : IDisposable
     [Fact]
     public async Task A_message_that_left_the_box_is_delivered()
     {
-        Assert.Equal(MateSend.Delivered, await Send(Empty, Empty));
+        Assert.Equal(MateSend.Delivered, await Send(Empty, Holding, Empty));
 
-        Assert.Equal(["capture", "send", "send-key", "capture"], Verbs, StringComparer.Ordinal);
+        Assert.Equal(["capture", "send", "capture", "send-key", "capture"], Verbs, StringComparer.Ordinal);
         Assert.Equal("hello Mate", _rex.Inputs[1]);
         Assert.All(_rex.Calls, static c => Assert.DoesNotContain(c.Arguments, static a => a.Contains("hello", StringComparison.Ordinal)));   // why: other users can read a process's arguments
         Assert.All(_rex.Calls, static c => Assert.True(c.Arguments.Contains("sess-1", StringComparer.Ordinal) && c.Arguments.Contains("blk_1", StringComparer.Ordinal)));
@@ -61,7 +62,31 @@ public sealed class MateTerminalRexTests : IDisposable
     [InlineData(Holding, MateSend.Uncertain)]
     [InlineData(NoBox, MateSend.Sent)]
     [InlineData(null, MateSend.Sent)]
-    public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, after));
+    public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, Holding, after));
+
+    // why: in vim's normal mode the letters are commands, so the text never stands in the box (issue 7089)
+    [Fact]
+    public async Task A_mate_in_vims_normal_mode_is_put_into_insert_mode_first()
+    {
+        Assert.Equal(MateSend.Delivered, await Send(Normal, Empty, Holding, Empty));
+
+        Assert.Equal(["capture", "send", "capture", "send", "capture", "send-key", "capture"], Verbs, StringComparer.Ordinal);
+        Assert.Equal(("i", "hello Mate"), (_rex.Inputs[1], _rex.Inputs[3]));
+    }
+
+    [Fact]
+    public async Task A_draft_in_the_box_gets_nothing_typed()
+    {
+        Assert.Equal(MateSend.Draft, await Send(Holding));
+        Assert.Equal(["capture"], Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_text_that_never_shows_in_the_box_gets_no_enter()
+    {
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Empty, Empty, Empty, Empty));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
 
     [Fact]
     public async Task A_question_with_numbered_answers_gets_nothing_typed()
@@ -84,7 +109,7 @@ public sealed class MateTerminalRexTests : IDisposable
     {
         _fails = verb;
 
-        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Holding));
     }
 
     [Fact]
@@ -126,7 +151,7 @@ public sealed class MateTerminalRexTests : IDisposable
             }
         };
 
-        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Holding));
         Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
     }
 

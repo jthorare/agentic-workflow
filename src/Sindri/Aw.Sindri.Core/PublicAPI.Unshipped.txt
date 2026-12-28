@@ -33865,3 +33865,9 @@ Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Unreadable = 2 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.FolderReach
 static Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.CutOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+Aw.Sindri.Core.Boards.CardReplySend.Draft = 6 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplySend.NoLetters = 7 -> Aw.Sindri.Core.Boards.CardReplySend
+Aw.Sindri.Core.Boards.CardReplyRefusals
+static Aw.Sindri.Core.Boards.CardReplyRefusals.Reason(Aw.Sindri.Core.Boards.CardReplySend sent) -> string?
+Aw.Sindri.Core.Mate.MateSend.Draft = 7 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.NoLetters = 8 -> Aw.Sindri.Core.Mate.MateSend

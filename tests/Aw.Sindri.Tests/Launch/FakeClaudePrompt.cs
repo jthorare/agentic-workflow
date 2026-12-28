@@ -44,6 +44,7 @@ internal sealed class FakeClaudePrompt : IDisposable
 
     private string At(string name) => Path.Combine(_tmux.Scratch, name);
 
+#pragma warning disable MA0136 // why: a shell script, and no test of it runs on Windows, where a checkout could change its line ends
     private const string Script = """
         for last; do :; done
         mode=$(cat mode); box=$(cat box)
@@ -70,4 +71,5 @@ internal sealed class FakeClaudePrompt : IDisposable
         esac
 
         """;
+#pragma warning restore MA0136
 }
