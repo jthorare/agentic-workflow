@@ -1587,6 +1587,23 @@
       "confirm": null
     },
     {
+      "action": "MessageSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sessions/{provider}/{id}/messages",
+      "cli": "sindri agents say <ref> <text> [--json]",
+      "ui": "pending:SessionChat",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MintGatewayToken",
       "class": "desk",
       "allowedCallers": [
