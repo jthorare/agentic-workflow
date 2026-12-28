@@ -42,13 +42,13 @@ public sealed class ReviewFindingsReturnTests
     }
 
     [Theory]
-    [InlineData(PageId.Home)]
-    [InlineData(PageId.Settings)]
-    public Task Coming_back_to_a_running_review_watches_it_and_the_button_stays_off(PageId away) => UiThread.Run(async () =>
+    [InlineData(nameof(PageId.Home))]
+    [InlineData(nameof(PageId.Settings))]
+    public Task Coming_back_to_a_running_review_watches_it_and_the_button_stays_off(string away) => UiThread.Run(async () =>
     {
         var shell = await OnRunningReview();
         var findings = shell.ReviewPage.Findings;
-        shell.GoTo(away);
+        shell.GoTo(Enum.Parse<PageId>(away));
 
         shell.GoTo(PageId.Reviews);
 
@@ -62,13 +62,13 @@ public sealed class ReviewFindingsReturnTests
     }, Token);
 
     [Theory]
-    [InlineData(PageId.Home)]
-    [InlineData(PageId.Settings)]
-    public Task Coming_back_after_the_review_ended_shows_its_findings(PageId away) => UiThread.Run(async () =>
+    [InlineData(nameof(PageId.Home))]
+    [InlineData(nameof(PageId.Settings))]
+    public Task Coming_back_after_the_review_ended_shows_its_findings(string away) => UiThread.Run(async () =>
     {
         var shell = await OnRunningReview();
         var findings = shell.ReviewPage.Findings;
-        shell.GoTo(away);
+        shell.GoTo(Enum.Parse<PageId>(away));
         Succeed();   // the run ends while the page is away: no time passes here, so no poll of an old watch can see it
 
         shell.GoTo(PageId.Reviews);
@@ -88,13 +88,13 @@ public sealed class ReviewFindingsReturnTests
     }
 
     [Theory]
-    [InlineData(PageId.Home)]
-    [InlineData(PageId.Settings)]
-    public Task A_failed_read_on_the_way_back_leaves_the_button_on_and_says_nothing(PageId away) => UiThread.Run(async () =>
+    [InlineData(nameof(PageId.Home))]
+    [InlineData(nameof(PageId.Settings))]
+    public Task A_failed_read_on_the_way_back_leaves_the_button_on_and_says_nothing(string away) => UiThread.Run(async () =>
     {
         var shell = await OnRunningReview();
         var findings = shell.ReviewPage.Findings;
-        shell.GoTo(away);
+        shell.GoTo(Enum.Parse<PageId>(away));
         _server.WorkflowRunsAnswers["pr-review"] = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
 
         shell.GoTo(PageId.Reviews);
@@ -122,14 +122,14 @@ public sealed class ReviewFindingsReturnTests
         $$"""{"id":"pr-review@1:{{occurrence}}","revision":1,"status":"{{status}}","trigger":"manual","startedAt":"2026-01-01T00:00:00Z","endedAt":null,"error":null}""";
 
     [Theory]
-    [InlineData(PageId.Home)]
-    [InlineData(PageId.Settings)]
-    public Task Leaving_the_review_page_ends_the_watch(PageId away) => UiThread.Run(async () =>
+    [InlineData(nameof(PageId.Home))]
+    [InlineData(nameof(PageId.Settings))]
+    public Task Leaving_the_review_page_ends_the_watch(string away) => UiThread.Run(async () =>
     {
         var shell = await OnRunningReview();
         var findings = shell.ReviewPage.Findings;
 
-        shell.GoTo(away);
+        shell.GoTo(Enum.Parse<PageId>(away));
 
         ReviewFindingsRun.Serve(_server, "succeeded");
         _clock.Advance(TimeSpan.FromSeconds(2));
