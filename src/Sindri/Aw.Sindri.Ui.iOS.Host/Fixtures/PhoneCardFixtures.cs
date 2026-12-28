@@ -113,7 +113,7 @@ internal static class PhoneCardFixtures
         const string Card = "\"card\":{\"id\":\"card_1\",";
         if (details)
         {
-            answer = answer.Replace(Card, Card + "\"priority\":\"Urgent\",\"due\":\"2020-01-31\",\"labels\":\"backend, needs a second look before release, export, flaky, docs\",", StringComparison.Ordinal);
+            answer = answer.Replace(Card, Card + "\"handsOff\":true,\"priority\":\"Urgent\",\"due\":\"2020-01-31\",\"labels\":\"backend, needs a second look before release, export, flaky, docs\",", StringComparison.Ordinal);
         }
 
         return family
