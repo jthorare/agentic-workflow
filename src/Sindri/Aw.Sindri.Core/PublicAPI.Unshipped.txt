@@ -33906,6 +33906,11 @@ override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator !=(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator ==(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.BoardCardMergeUnanswered = "board.card.merge.unanswered" -> string!
+const Aw.Sindri.Core.Graph.Blocks.GraphCallEnd.StillRunning = "running" -> string!
+const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.MaxWaitSeconds = 43200 -> int
+const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.PassSeconds = 600 -> int
+const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.StillOpenField = "stillOpen" -> string!
+const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.TypeName = "run_workflow" -> string!
 Aw.Sindri.Core.Mate.IMateStartReport
 Aw.Sindri.Core.Mate.IMateStartReport.Started() -> bool
 Aw.Sindri.Core.Mate.MateSend.Starting = 6 -> Aw.Sindri.Core.Mate.MateSend

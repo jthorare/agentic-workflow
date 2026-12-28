@@ -1190,6 +1190,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-012` | The message id was used for another text, or it is older than every receipt Sindri keeps; nothing was typed (409; send with a new id) |
 | `SND-MATE-013` | The message receipts can't be read or saved; nothing was typed, and the file is never reset (503; on the computer, run `sindri mate restart`, then move `mate/messages.json` away) |
 | `SND-MATE-014` | The place in `before` is not one in the Mate's transcript, or the transcript can't be read (409; ask again without `before`) |
+| `SND-MATE-015` | No question to the Mate has that id (404) |
+| `SND-MATE-016` | The question id was reused for another card or question, is too old, or was already answered with another text (409) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
 | `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
@@ -1428,6 +1430,8 @@ The default home (`$AW_STATE_DIR/sindri-app`, else `~/.agentic-workflow/sindri-a
 ### The chat with the Mate (issue 5668)
 
 `GET /sindri/mate/messages?after=&conversation=&before=` reads what you and the Mate said, and `POST /sindri/mate/messages` with `{id, text, conversation}` types one line into its terminal. `sindri mate say <text>` does both from the command line.
+
+A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <card> <question>`), and the Mate or you answer with `mate_ask_answer` (`sindri mate answer <id> <answer>`). Sindri types one fixed line with the two ids into the Mate's terminal; the question is read with `mate_ask_get`, fenced. A card has one open question at a time, and a restart of Sindri forgets the open ones.
 
 - **Who:** only the owner, at the computer or on a paired device. Both services refuse every agent session, the Mate too (`SND-AUTH-002`). An agent outside a sandbox can still read the same words in the transcript file.
 - **Which session:** the Claude Code or Codex process that runs in the Mate's terminal right now. Sindri asks its own tmux server for the process in `snd-mate`, for each read and again right before the text and before Enter. In Rex, the process must run and carry the Mate's block (`REX_BLOCK`). A replaced Mate never gets the text. The oldest agent in the terminal is the Mate; an agent it started never is.

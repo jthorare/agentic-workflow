@@ -112,6 +112,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(ShowsNoteOnBoard));
+            OnChanged(nameof(ShowsResumeRefusal));
         }
     }
 
