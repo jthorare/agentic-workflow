@@ -21,6 +21,9 @@ internal sealed class ReviewRowViewModel : ObservableObject
     /// <summary>The author, or "you" for review.login.</summary>
     public string Author { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The author's login as served: a search matches it, also on the viewer's own rows.</summary>
+    internal string Login { get; private set; } = string.Empty;
+
     /// <summary>Since it opened: "5 h", "2 d".</summary>
     public string Age { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -142,6 +145,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
     {
         Title = row.Title;
         HeadSha = row.HeadSha;
+        Login = row.Author;
         Author = login is not null && string.Equals(row.Author, login, StringComparison.Ordinal) ? Labels.ReviewsYou : row.Author;
         Age = Labels.ReviewsAge(now - row.OpenedAt);
         (Ci, CiGlyph) = CiOf(row.Ci);

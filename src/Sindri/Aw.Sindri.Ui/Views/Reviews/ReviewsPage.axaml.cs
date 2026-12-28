@@ -87,7 +87,7 @@ internal sealed partial class ReviewsPage : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (OpenRowOnEnter(e))
+        if (GoToSearch(e) || OpenRowOnEnter(e))
         {
             return;
         }

@@ -59,7 +59,7 @@ internal static partial class Labels
     internal const string ReviewsConnectLine = "Pull requests waiting on your review, with their threads and checks.";
 
     /// <summary>The hint line under the list.</summary>
-    internal const string ReviewsHint = "J K next / previous PR · Enter open · G V go to Reviews";
+    internal const string ReviewsHint = "J K next / previous PR · Enter open · / search · G V go to Reviews";
 
     /// <summary>The first column's heading.</summary>
     internal const string ReviewsColPr = "PULL REQUEST";

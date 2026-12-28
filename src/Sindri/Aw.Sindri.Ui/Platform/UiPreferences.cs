@@ -26,6 +26,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsRepoOrder">The repos of the Reviews queue in the order the viewer dragged them to (owner/name, first wins); repos not listed follow A to Z. Null reads as no order.</param>
 /// <param name="ReviewsFoldedRepos">The repo headings the viewer folded, one entry per board and repo ("needs|owner/name"). Null reads as none.</param>
 /// <param name="ReviewsHiddenRepos">The repos the viewer hid from the Reviews queue (owner/name). Null reads as none.</param>
+/// <param name="ReviewsSearches">The viewer's saved searches of the Reviews queue, in the order saved (issue 2980). Null reads as none.</param>
 /// <param name="ReviewsViewed">Per PR ("owner/name#N"), the files the viewer marked Viewed: path to the fingerprint of the file's diff when it was marked (#5525 R2). A file whose diff changed since reads as not viewed. At most <see cref="MaxViewedPulls"/> PRs of <see cref="MaxViewedFiles"/> files, the newest last. Null reads as none.</param>
 /// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
@@ -54,6 +55,7 @@ internal sealed partial record UiPreferences(
     IReadOnlyList<string>? ReviewsRepoOrder = null,
     IReadOnlyList<string>? ReviewsFoldedRepos = null,
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
+    IReadOnlyList<string>? ReviewsSearches = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
     ReviewChatPrefs? ReviewsChat = null,
@@ -179,6 +181,7 @@ internal sealed partial record UiPreferences(
         FirstEach(ReviewsRepoOrder, MaxReviewRepos),
         FirstEach(ReviewsFoldedRepos, MaxReviewRepos * 2),
         FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
+        FirstEach(ReviewsSearches, MaxReviewRepos),
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
@@ -262,12 +265,6 @@ internal sealed partial record UiPreferences(
         && SameReviews(other);
 
     private bool SameReviews(UiPreferences other) => string.Equals(Theme, other.Theme, StringComparison.Ordinal) && SameQueue(other) && SameViewing(other);
-
-    private bool SameQueue(UiPreferences other) =>
-        string.Equals(ReviewsBoard, other.ReviewsBoard, StringComparison.Ordinal)
-        && (ReviewsRepoOrder ?? []).SequenceEqual(other.ReviewsRepoOrder ?? [], StringComparer.Ordinal)
-        && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
-        && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
     private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 

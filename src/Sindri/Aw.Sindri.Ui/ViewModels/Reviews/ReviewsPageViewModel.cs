@@ -249,6 +249,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         var now = _clock.GetUtcNow();
         var shown = ShowGroups(list, now);
+        _login = list.Login;
         ShowReadState(list, shown.Count);
         (Notice, LibraryText, WaitingCount) = (list.Notice, list.Library.Text, list.WaitingCount);
         _libraryState = list.Library.State;

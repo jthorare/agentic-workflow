@@ -93,6 +93,7 @@ internal sealed partial class ReviewsPageViewModel
         _folded = new HashSet<string>(stored.ReviewsFoldedRepos ?? [], StringComparer.Ordinal);
         _hidden = new HashSet<string>(stored.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
         _seen = new Dictionary<string, string>(stored.ReviewsSeenHeads ?? new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal);
+        RestoreSearches(stored.ReviewsSearches);
         RebuildQueue();
     }
 
@@ -103,8 +104,11 @@ internal sealed partial class ReviewsPageViewModel
     {
         if (SelectedBoard == board)
         {
+            SearchText = string.Empty;
             return Task.CompletedTask;
         }
+
+        SearchText = string.Empty;
 
         SelectedBoard = board;
         RebuildQueue();
@@ -185,6 +189,11 @@ internal sealed partial class ReviewsPageViewModel
 
     private IEnumerable<ReviewRowViewModel> PicksRows()
     {
+        if (IsSearching)
+        {
+            return AllRows().Where(r => ReviewQuery.Matches(r, SearchText, _login));
+        }
+
         var group = Groups.FirstOrDefault(g => g.IsWaiting == (SelectedBoard == ReviewBoard.NeedsMyReview));
         return group?.Sections.SelectMany(static s => s.Rows) ?? [];
     }
@@ -213,8 +222,8 @@ internal sealed partial class ReviewsPageViewModel
         var mine = Groups.FirstOrDefault(static g => !g.IsWaiting);
         Boards[0].Count = ShownCount(waiting);
         Boards[1].Count = ShownCount(mine);
-        Boards[0].IsSelected = SelectedBoard == ReviewBoard.NeedsMyReview;
-        Boards[1].IsSelected = SelectedBoard == ReviewBoard.MyPrs;
+        Boards[0].IsSelected = !IsSearching && SelectedBoard == ReviewBoard.NeedsMyReview;
+        Boards[1].IsSelected = !IsSearching && SelectedBoard == ReviewBoard.MyPrs;
 
         var rows = PicksRows().ToList();
         var byRepo = rows.GroupBy(static r => r.Repo, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.ToList(), StringComparer.Ordinal);
@@ -230,18 +239,29 @@ internal sealed partial class ReviewsPageViewModel
             }
 
             Patch.To(heading.Rows, byRepo[repo]);
-            heading.Show(byRepo[repo].Count, _folded.Contains(key), FlagUpdated(byRepo[repo]));
+            heading.Show(byRepo[repo].Count, !IsSearching && _folded.Contains(key), FlagUpdated(byRepo[repo]));
             shown.Add(heading);
         }
 
         // the heading that was moved keeps its controls, so keyboard focus stays on it
         Patch.To(Repos, shown, stays is not null && _repos.TryGetValue(FoldKey(stays), out var held) ? held : null);
         Patch.To(HiddenRepos, [.. _hidden.Order(StringComparer.OrdinalIgnoreCase)]);
-        BoardEmptyText = Groups.Count > 0 && rows.Count == 0 ? (SelectedBoard == ReviewBoard.NeedsMyReview ? Labels.ReviewsBoardNeedsEmpty : Labels.ReviewsBoardMineEmpty) : string.Empty;
+        BoardEmptyText = Groups.Count > 0 && rows.Count == 0 ? EmptyQueueText() : string.Empty;
+        CountSearches();
         OnChanged(nameof(ShowBoardEmpty));
         OnChanged(nameof(ShowQueue));
         OnChanged(nameof(HasHiddenRepos));
         OnChanged(nameof(HiddenText));
+    }
+
+    private string EmptyQueueText()
+    {
+        if (IsSearching)
+        {
+            return Labels.ReviewsNoMatch(SearchText.Trim());
+        }
+
+        return SelectedBoard == ReviewBoard.NeedsMyReview ? Labels.ReviewsBoardNeedsEmpty : Labels.ReviewsBoardMineEmpty;
     }
 
     // A sidebar count matches the queue the entry shows, so the rows of hidden repos are left out.

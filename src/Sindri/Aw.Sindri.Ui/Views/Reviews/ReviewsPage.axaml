@@ -120,9 +120,30 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Classes="eyebrow subtle" Text="MY SEARCHES" Margin="12,12,0,4" IsVisible="{Binding HasSearches}" />
+        <ItemsControl x:Name="ReviewsSearches" ItemsSource="{Binding Searches}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="rvm:ReviewSearchViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <Button x:Name="ReviewsSearchEntry" Classes="review-board" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Click="OnSearchEntry" AutomationProperties.Name="{Binding AutomationName}" ToolTip.Tip="{Binding Query}">
+                  <Grid ColumnDefinitions="*,Auto" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock Classes="body" Text="{Binding Query}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Count}" VerticalAlignment="Center" />
+                  </Grid>
+                </Button>
+                <Button x:Name="ReviewsSearchRemove" Grid.Column="1" Classes="repo-fold" Content="×" Click="OnRemoveSearch" AutomationProperties.Name="{Binding RemoveName}" ToolTip.Tip="{Binding RemoveName}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
 
       <StackPanel Grid.Column="1" Spacing="{StaticResource Space.SM}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.XS}">
+          <TextBox x:Name="ReviewsSearch" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Search, or paste a pull request link  /" KeyDown="OnSearchKey" AutomationProperties.Name="Search pull requests" />
+          <Button x:Name="ReviewsSaveSearch" Grid.Column="1" Content="Save search" IsVisible="{Binding CanSaveSearch}" Click="OnSaveSearch" AutomationProperties.Name="Save search" />
+        </Grid>
         <Border x:Name="ReviewsBoardEmpty" Classes="panel" IsVisible="{Binding ShowBoardEmpty}">
           <TextBlock Margin="32" Classes="body muted" Text="{Binding BoardEmptyText}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoardEmptyText}" />
         </Border>
