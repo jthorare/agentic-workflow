@@ -25,8 +25,9 @@ public sealed partial class MateChatOlderViewTests
         AssertSizes(far, words: 17, caption: 13.5, button: 16);
         Assert.Same(caption, Caption(far).TextLayout);
 
-        // why: more lines and higher ones, so the guess grows with the square of the size
-        Assert.InRange(far.Bounds.Height, (height * 2.25) - 1, (height * 2.25) + 1);
+        // why: taller lines, and more of them in a long message only, so the guess grows by less than the square of the size: the size to the power 1.5
+        var guess = height * Math.Pow(1.5, 1.5);
+        Assert.InRange(far.Bounds.Height, guess - 1, guess + 1);
 
         ToTop(window);
 
@@ -35,11 +36,12 @@ public sealed partial class MateChatOlderViewTests
     }));
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task A_fold_with_a_change_of_the_text_size_keeps_the_read_row(bool fromOpen) => OnUi(() => WithTextSize(() =>
+    [InlineData(false, 1.5)]
+    [InlineData(true, 1.5)]
+    [InlineData(true, Biggest)]
+    public Task A_fold_with_a_change_of_the_text_size_keeps_the_read_row(bool fromOpen, double size) => OnUi(() => WithTextSize(() =>
     {
-        TextSize(1.5);
+        TextSize(size);
         var truth = Heights(!fromOpen, 150);
         TextSize(1);
         var (window, _) = Built(fromOpen, 150);
@@ -47,7 +49,7 @@ public sealed partial class MateChatOlderViewTests
         var (row, share) = Edge(window);
         var before = Layouts(window);
 
-        PhoneTextScale.Apply(Application.Current!.Resources, 1.5);
+        PhoneTextScale.Apply(Application.Current!.Resources, size);
         Fold(window, !fromOpen);
 
         AssertKept(window, 0.5, row, share);

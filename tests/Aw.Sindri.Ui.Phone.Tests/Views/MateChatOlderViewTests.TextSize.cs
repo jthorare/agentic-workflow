@@ -18,6 +18,9 @@ public sealed partial class MateChatOlderViewTests
     // under three screens of rows at either size
     private const int NearRows = 40;
 
+    // iOS's largest: body text at 53 points where the default is 17
+    private const double Biggest = 53d / 17;
+
     [Theory]
     [InlineData(false, 0)]
     [InlineData(false, 0.5)]
@@ -69,6 +72,11 @@ public sealed partial class MateChatOlderViewTests
     [InlineData(true, 0.5, 1, 1.5)]
     [InlineData(true, 1, 1, 1.5)]
     [InlineData(true, 0.5, 1.5, 1)]
+    [InlineData(false, 0.5, 1, Biggest)]
+    [InlineData(false, 1, 1, Biggest)]
+    [InlineData(true, 0.5, 1, Biggest)]
+    [InlineData(false, 0.5, Biggest, 1)]
+    [InlineData(true, 0.5, Biggest, 1)]
     public Task A_change_of_the_text_size_keeps_the_read_row_with_true_heights(bool open, double place, double from, double to) => OnUi(() => WithTextSize(() =>
     {
         TextSize(to);
@@ -115,14 +123,18 @@ public sealed partial class MateChatOlderViewTests
     }));
 
     [Theory]
-    [InlineData(1, 1.5)]
-    [InlineData(1.5, 1)]
-    public Task Scrolling_after_a_change_of_the_text_size_shows_true_heights(double from, double to) => OnUi(() => WithTextSize(() =>
+    [InlineData(false, 1, 1.5)]
+    [InlineData(false, 1.5, 1)]
+    [InlineData(false, 1, Biggest)]
+    [InlineData(false, Biggest, 1)]
+    [InlineData(true, 1, Biggest)]
+    [InlineData(true, Biggest, 1)]
+    public Task Scrolling_after_a_change_of_the_text_size_shows_true_heights(bool open, double from, double to) => OnUi(() => WithTextSize(() =>
     {
         TextSize(to);
-        var truth = Heights(open: false, 150);
+        var truth = Heights(open, 150);
         TextSize(from);
-        var window = At(open: false, 150, 0.5);
+        var window = At(open, 150, 0.5);
         TextSize(to);
         var scroll = Scroll(window);
 
@@ -140,6 +152,26 @@ public sealed partial class MateChatOlderViewTests
             }
         }
 
+        window.Close();
+    }));
+
+    [Theory]
+    [InlineData(false, 0.5)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0.5)]
+    [InlineData(true, 1)]
+    public Task The_largest_text_size_and_back_lay_out_only_the_rows_near_the_screen_of_500(bool open, double place) => OnUi(() => WithTextSize(() =>
+    {
+        var window = At(open, 500, place);
+        var before = Layouts(window);
+        Assert.Equal(500, before.Count);
+
+        TextSize(Biggest);
+        var there = Layouts(window);
+        TextSize(1);
+
+        Assert.InRange(Changed(before, there), 1, NearRows);
+        Assert.InRange(Changed(there, Layouts(window)), 1, NearRows);
         window.Close();
     }));
 
