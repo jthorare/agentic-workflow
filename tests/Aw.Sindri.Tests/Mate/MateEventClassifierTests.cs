@@ -66,6 +66,7 @@ public sealed class MateEventClassifierTests
     [InlineData(BoardAutoMoveReasons.MainRed)]
     [InlineData(BoardAutoMoveReasons.MainRedOver)]
     [InlineData(BoardAutoMoveReasons.MainRedGaveUp)]
+    [InlineData("main-red-cleared")]
     public async Task A_card_that_waits_for_its_base_branch_is_no_news_for_the_Mate(string reason)
     {
         using var world = new MateScanWorld();
