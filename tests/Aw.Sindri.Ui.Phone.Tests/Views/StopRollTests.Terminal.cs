@@ -32,7 +32,7 @@ public sealed partial class StopRollTests
 
         Tap(window, spot);
 
-        Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        _ = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
         window.Close();
     });
 

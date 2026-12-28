@@ -4,7 +4,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -137,7 +136,7 @@ public sealed partial class StopRollTests
                 }
                 else
                 {
-                    e.Pointer.Capture(null);
+                    e.Pointer.Capture(control: null);
                 }
             },
             RoutingStrategies.Tunnel,
