@@ -264,7 +264,7 @@ public sealed class ScreenTests
         {
             var at = control.TranslatePoint(default, window) ?? default;
             Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
-            Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
+            Assert.True(control.Bounds.Height >= Finger, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }
