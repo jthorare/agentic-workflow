@@ -3,6 +3,7 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -111,6 +112,20 @@ public sealed class ShellHomeRowsTests
         Assert.Equal([true, true, true], _focusKeys.Select(k => shell.Press(k)));
 
         Assert.Equal(["filters", "rows", "rows"], asked, StringComparer.Ordinal);
+    }, Token);
+
+    [Theory]
+    [InlineData("]", "Reviews")]
+    [InlineData("[", "Agents")]
+    [InlineData("4", "Work")]
+    [InlineData("5", "Agents")]
+    public Task Brackets_step_the_splits_round_and_a_digit_jumps_to_one(string key, string split) => UiThread.Run(async () =>
+    {
+        var shell = await Read(await Connected(UiPreferences.HomeRows));
+
+        Assert.True(shell.Press(key));
+
+        Assert.Equal(Enum.Parse<HomeSplit>(split), shell.HomeRows.Split);
     }, Token);
 
     [Fact]

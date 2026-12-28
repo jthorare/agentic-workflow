@@ -39,6 +39,14 @@ public sealed class HomeMovingLinesTests
         Assert.Equal("Moving: 1 agent, 1 CI run, 2 others", Shown(Line(1), Line(2, "CI"), Line(3, "reviewer"), Line(4, "sam")).Groups[^1].Heading);
 
     [Fact]
+    public void No_tab_counts_a_Moving_line_so_All_is_what_needs_you()
+    {
+        var home = Shown(HomePages.Row("a"), HomePages.Row("b", "question"), Line(1), Line(2, "CI"));
+
+        Assert.Equal([2, 1, 0, 1, 0], home.Tabs.Select(static t => t.Count));
+    }
+
+    [Fact]
     public void Eight_lines_show_oldest_start_first_with_no_line_after_them()
     {
         var home = Shown([.. Lines(8).Reverse()]);
@@ -47,12 +55,12 @@ public sealed class HomeMovingLinesTests
     }
 
     [Fact]
-    public void Past_eight_lines_one_says_how_many_there_are_and_the_tab_counts_them_all()
+    public void Past_eight_lines_one_says_how_many_there_are_and_the_head_counts_them_all()
     {
         var home = Shown(Lines(11));
 
         Assert.Equal((9, "Title of m8", "Show all 11 in Agents"), (Titles(home).Length, Titles(home)[7], Titles(home)[8]));
-        Assert.Equal(11, home.Tabs[0].Count);
+        Assert.Equal(11, home.Groups[^1].Total);
     }
 
     [Fact]
