@@ -6,7 +6,8 @@
 #   --changed   only files changed since the merge base with REF (default origin/main), also uncommitted and untracked
 # It reads tokens, not the compiler's model, and prefers to miss. It does not see: `&` and `|` on bools (CA1502 counts
 # them), MA0051's 40-statement limit, top-level statements, branches in attributes, what a Debug build skips (under `#if`
-# only DEBUG and TRACE count as defined, and an `#if` with NET* or an expression is not read at all), and whether
+# only DEBUG and TRACE count as defined, so a platform symbol counts as undefined, and an `#if` with NET* or an
+# expression is not read at all), and whether
 # a method implements an interface from outside the repo (AW1006 skips `override`, `partial` and explicit implementations),
 # and suppressions other than `#pragma warning disable` ([SuppressMessage], an .editorconfig ratchet entry).
 # Like the analyzers, CA1502 does not count switch-expression arms, `catch` or `??=`.

@@ -215,6 +215,7 @@ function analyze(tokens) {
     let j = i - 1;
     for (let angle = 0; j >= 0; j--) {
       const t = tok(j);
+      if ([";", "{", "}", "(", ")"].includes(t)) break; // no type name holds these: the `>` was a comparison
       if (t === ">") angle++;
       else if (t === "<") angle--;
       else if (angle <= 0 && !(t === "." || t === "::" || (isName(t) && t !== "new"))) break;
