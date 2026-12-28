@@ -1586,6 +1586,8 @@ The remote port serves these routes of its own. A paired device also reaches the
 | `POST /app/pair` | the pair code | `{deviceId, name, token}`. The client keeps the token and sends it in a header. |
 | `POST /app/ticket` | the device | `{ticket, expiresAt}`: one WebSocket on the named path within 30 seconds. |
 | `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
+| `PUT /app/push` | the device | 204: keeps `{token, environment}`, the calling device's Apple address for notifications. |
+| `DELETE /app/push` | the device | 204: forgets the calling device's address. |
 
 Ledger table `paired_devices` (migration 0033) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and whether it was used or burned. `remote_state` holds on or off. `remote_install` holds the install id.
 

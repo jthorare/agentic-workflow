@@ -50,7 +50,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used). |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used), `notifications` (`true` when the device gave an address for notifications). |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session outside a sandbox may read it. A sandboxed one gets `SND-AUTH-002`.
 
@@ -157,6 +157,8 @@ A phone that wants notifications gives the computer its Apple address. Nothing s
 | `DELETE /app/push` | none | 204 |
 
 Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token` and `push_environment`). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
+
+**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
 
 ## A lost or stolen laptop
 

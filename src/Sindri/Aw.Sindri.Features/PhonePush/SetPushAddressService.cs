@@ -29,12 +29,13 @@ internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerCon
             return SindriErrors.InvalidInput.With("'token' is Apple's device token: 32 to 512 hex digits");
         }
 
-        if (!string.Equals(request.Environment, "sandbox", StringComparison.Ordinal) && !string.Equals(request.Environment, "production", StringComparison.Ordinal))
+        if (request.Environment is not { } environment
+            || (!string.Equals(environment, "sandbox", StringComparison.Ordinal) && !string.Equals(environment, "production", StringComparison.Ordinal)))
         {
             return SindriErrors.InvalidInput.With("'environment' is 'sandbox' or 'production'");
         }
 
-        var written = await store.SetPushAddress(device.Value, token, request.Environment!, cancellationToken).ConfigureAwait(false);
+        var written = await store.SetPushAddress(device.Value, token, environment, cancellationToken).ConfigureAwait(false);
         return PushCaller.Stored(written, notifications: true);
     }
 }
