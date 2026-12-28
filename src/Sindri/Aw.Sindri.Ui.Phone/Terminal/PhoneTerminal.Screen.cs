@@ -30,10 +30,10 @@ internal sealed partial class PhoneTerminal
         }
     }
 
-    // why: what is said, and "Retry", over the terminal's first lines
+    // why: what is said, and "Try again", over the terminal's first lines
     private void LaySaid()
     {
-        // why: a finger on the words goes through to the terminal under them; only "Retry" takes it
+        // why: a finger on the words goes through to the terminal under them; only "Try again" takes it
         _status.IsHitTestVisible = false;
         var ground = new Border { IsHitTestVisible = false };
         _ = ground.Bind(Border.BackgroundProperty, ground.GetResourceObservable("Brush.Canvas"));

@@ -40,8 +40,8 @@
          there too, and leads the page only when it leaves the cards no room. -->
     <Border DockPanel.Dock="Bottom" Classes="phone-card alarm" Padding="12" Margin="16,8,16,0" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBlock Classes="phone-text" VerticalAlignment="Center" Text="{Binding Problem}" />
-        <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Retry" Command="{Binding Reload}" />
+        <TextBlock Classes="phone-text once" VerticalAlignment="Center" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
+        <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Try again" Command="{Binding Reload}" />
       </Grid>
     </Border>
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">

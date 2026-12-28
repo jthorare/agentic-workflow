@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// showed at the last look, as a row that is made anew does. What stands at a page's first look is recorded as seen. An assertive text that changes after that
 /// look, in the page's first second, is spoken after it, if it still stands. A new text on a Needs You card is quiet when its row did not show at the last look,
 /// and one of class <c>on-change</c> is quiet whenever it comes with its words.
+/// One of class <c>once</c> that is hidden and shows again with the same words is not spoken again.
 /// </summary>
 /// <param name="view">The view.</param>
 /// <param name="voice">What speaks.</param>
@@ -96,11 +97,15 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
 
         var say = page == Age.Open && !old && IsNew(words, mark, row) && IsOnScreen(text);
         var first = IsFirst(showing, row, words);
-        mark.Words = words;
+        mark.Words = words ?? Hidden(text, mark);
         return say && first ? (words!, urgent) : null;
     }
 
     private static string? Shows(TextBlock text) => text.IsEffectivelyVisible && text.Text is { Length: > 0 } shown ? shown : null;
+
+    // why: a failed read over a list is hidden while a card is open; the same words are no new failure when they show again
+    private static string? Hidden(TextBlock text, Mark mark) =>
+        text.Classes.Contains("once") && string.Equals(text.Text, mark.Words, StringComparison.Ordinal) ? mark.Words : null;
 
     // why: an error that comes while its page opens must not be lost; no layout may follow, so it is looked at again
     private bool IsKeptBack(Mark mark, string? words, string? row, bool urgent, bool opening)

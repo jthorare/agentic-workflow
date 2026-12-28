@@ -13,7 +13,7 @@ internal sealed class HomeViewModel : ObservableObject
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
-    /// <param name="retry">What Retry does.</param>
+    /// <param name="retry">What "Try again" does.</param>
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
@@ -153,7 +153,7 @@ internal sealed class HomeViewModel : ObservableObject
     public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : "Try again";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : "Try again";
 
     /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
     public bool IsTrying => !Retry.CanExecute(parameter: null)

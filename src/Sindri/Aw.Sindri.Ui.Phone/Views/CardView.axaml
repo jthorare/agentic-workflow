@@ -75,6 +75,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Classes="phone-caption" Text="{Binding Talk.Status}" IsVisible="{Binding Talk.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone small" Content="Try again" Command="{Binding Talk.Reload}" IsVisible="{Binding Talk.ReadFailed, FallbackValue=False}" />
         <StackPanel Spacing="4" IsVisible="{Binding Talk.Kept, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
           <TextBlock Classes="phone-caption" Text="Your earlier reply" />
           <TextBlock Classes="phone-text" Text="{Binding Talk.Kept}" />
