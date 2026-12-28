@@ -20,6 +20,7 @@ public sealed partial class HomeRowsPageTests
     public Task K_stops_on_a_folded_head_and_Right_unfolds_it() => OnUi(() =>
     {
         var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
         home.Groups[0].IsCollapsed = true;
         Settle(_windows[0]);
         home.FocusRows();
