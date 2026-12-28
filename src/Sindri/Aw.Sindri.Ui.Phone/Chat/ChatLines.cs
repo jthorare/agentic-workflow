@@ -17,9 +17,6 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     // one that takes longer may never come
     private static readonly TimeSpan _soon = TimeSpan.FromMinutes(1);
 
-    // the computer's clock and the phone's differ a little
-    private static readonly TimeSpan _skew = TimeSpan.FromMinutes(2);
-
     // oldest first; they stand at the end of the lines
     private readonly List<ChatBubble> _open = [];
 
@@ -117,7 +114,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     private ChatBubble Older(MateMessageView message)
     {
         // why: the same words from before the first try are another message
-        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => message.At >= b.Tried - _skew && b.Is(message)) is not { } mine)
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => message.At >= b.Tried - ChatBubble.Skew && b.Is(message)) is not { } mine)
         {
             return new ChatBubble(message, clock);
         }

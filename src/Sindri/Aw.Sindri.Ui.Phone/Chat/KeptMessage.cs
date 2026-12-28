@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <param name="Tried">When it was sent first.</param>
 /// <param name="Mark">What became of it, or null while it was on its way.</param>
 /// <param name="CanRetry">Whether a tap sends it again.</param>
-internal sealed record KeptMessage(string? Id, string Text, DateTimeOffset Tried, string? Mark, bool CanRetry);
+/// <param name="GivenUp">Whether the computer once couldn't tell whether it arrived, so it may be taken away.</param>
+internal sealed record KeptMessage(string? Id, string Text, DateTimeOffset Tried, string? Mark, bool CanRetry, bool GivenUp = false);

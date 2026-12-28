@@ -14,6 +14,9 @@ internal sealed class ChatBubble : ObservableObject
     // why: a text is laid out whole, also the part below the screen, and a few very long ones make the chat slow to open
     private const int Longest = 2000;
 
+    // why: the computer's clock and the phone's differ a little. A missed match costs one tap under the same id; a wrong one loses the message
+    internal static readonly TimeSpan Skew = TimeSpan.FromSeconds(10);
+
     private DateTimeOffset _at;
     private string? _mark;
     private bool _givenUp;
@@ -135,19 +138,18 @@ internal sealed class ChatBubble : ObservableObject
     {
         var bubble = Mine(kept.Id ?? string.Empty, kept.Text, clock, retry, dismiss);
         (bubble.Id, bubble.Tried, bubble.LastTried, bubble._at) = (kept.Id, kept.Tried, kept.Tried, kept.Tried);
-        // why: the computer's clock and the phone's differ a little
-        bubble._since = kept.Tried - TimeSpan.FromMinutes(2);
+        bubble._since = kept.Tried - Skew;
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
         bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
         // why: this mark is only said of one that the computer can't tell about, or whose id is too old
-        bubble._givenUp = string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
+        bubble._givenUp = kept.GivenUp || string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
         bubble.Offer();
         return bubble;
     }
 
     /// <summary>What to keep of it.</summary>
     /// <returns>The record.</returns>
-    internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry);
+    internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry, _givenUp);
 
     /// <summary>Whether this is the bubble of a message in the transcript. A text with a secret comes back without it.</summary>
     /// <param name="message">The message.</param>
@@ -183,7 +185,9 @@ internal sealed class ChatBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
-        (IsDoubtful, _givenUp) = (doubtful, false);
+        IsDoubtful = doubtful;
+        // why: a try on its way, or one more that says nothing, doesn't take back that the computer can't tell
+        _givenUp &= doubtful || string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal);
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
         Offer();
         if (string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal))
