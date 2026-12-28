@@ -13,7 +13,8 @@
 #   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
 #   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key; then run the phone tests
 #      of that copy the same way. A failed build, a failed test, no test at all or a full disk: nothing is uploaded.
-#   6. put the app in an .xcarchive; xcodebuild signs and uploads it. This is the only command that gets the key
+#   6. put the app in an .xcarchive; xcodebuild signs and uploads it. Only xcodebuild gets the key. An app with rights
+#      (entitlements, only those in RIGHTS) is signed with them here first, and a local export of it is read before the upload
 #   7. write down the commit. The build number was written down before the upload, so a number is never used twice
 # Reads $AW_IOS_RELEASE_HOME (default ~/.aw-ios-release, mode 700): release.conf and AuthKey.p8, mode 600 each. Setup:
 # docs/ios/testflight.md. Exit: 0 published or nothing to do (it says which), 1 failed, 2 usage, 3 not a Mac. bash 3.2.
@@ -24,6 +25,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # no git call here reads your git config: a job of the Mac box can write it, and it can send a fetch somewhere else
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
+# every right (entitlement) a released app may hold. The project's file for the phone build must name exactly these, or nothing
+RIGHTS='{"aps-environment": "production"}'
 CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
 dry="" force="" build=""
 usage() { sed -n '4,7p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-release.sh [--dry-run | [--force] [--build N]]" >&2; exit 2; }
@@ -63,6 +66,29 @@ failed() {
 }
 # quiet: a real run that found nothing to do ends a row of failures
 quiet() { [ -n "$dry" ] || rm -f "$STATE/failed-runs"; }
+
+# rights_check PLIST [exported]: fails and says what differs from RIGHTS. exported: what Apple puts in every store build is fine
+rights_check() {
+  python3 -I - "$RIGHTS" "$@" <<'PY'
+import json, plistlib, re, sys
+want = json.loads(sys.argv[1])
+try:
+    with open(sys.argv[2], "rb") as f:
+        got = dict(plistlib.load(f))
+except Exception:
+    sys.exit("could not be read")
+if len(sys.argv) > 3:
+    for key in ("application-identifier", "com.apple.developer.team-identifier", "beta-reports-active"):
+        got.pop(key, None)
+    if got.get("get-task-allow") is False:
+        del got["get-task-allow"]
+names = lambda keys: ", ".join(sorted(re.sub(r"[^A-Za-z0-9_.-]", "?", str(k))[:80] for k in keys))
+missing = [k for k in want if k not in got]
+other = [k for k in got if got[k] != want.get(k)]
+if missing or other:
+    sys.exit("; ".join(t % names(k) for t, k in (("missing: %s", missing), ("not on the list: %s", other)) if k))
+PY
+}
 
 # ---- settings ----
 umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
@@ -223,9 +249,13 @@ for p in "$PROFILE" "$RESTORE_PROFILE" "$TEST_PROFILE"; do
 done
 missing=$(aw_ios_missing "$SRC" "$project") || failed "this Mac lacks something the build needs: $(echo "$missing" | sed 's/^- //' | tr '\n' ' ')"
 cd "$SRC" || failed "no $SRC"
-# an unsigned archive has no entitlements, so the signing at the upload would drop them without a word
-if [ -n "$(aw_dotnet msbuild "$project" -getProperty:CodesignEntitlements 2>/dev/null | tr -d '[:space:]')" ] || [ -f "$(dirname "$project")/Entitlements.plist" ]; then
-  failed "the phone app now has entitlements, and this release signs at the upload, which would drop them: scripts/ios-release.sh needs a change first"
+# An unsigned build has no entitlements. The ones the project names for a phone build are compared with RIGHTS, and step 6
+# signs with that list, never with the project's file. A file every build would sign with is refused.
+[ ! -f "$(dirname "$project")/Entitlements.plist" ] || failed "the phone app has an Entitlements.plist, which every build would sign with: name a file for the phone build instead"
+rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>/dev/null | tr -d '\r\n')
+if [ -n "$rights" ]; then
+  file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
+  m=$(rights_check "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
 fi
 echo "building (unsigned)"
 # masked COMMAND...: run it with its output in a log, without the ids. They are in the file only until the command ends
@@ -302,13 +332,26 @@ props.update(ApplicationPath="Applications/" + app, Architectures=["arm64"], Sig
 with open(archive + "/Info.plist", "wb") as f:
     plistlib.dump({"ApplicationProperties": props, "ArchiveVersion": 2, "CreationDate": datetime.datetime.now(), "Name": "Phone", "SchemeName": "Phone"}, f)
 PY
+if [ -n "$rights" ]; then
+  python3 -I -c 'import json,plistlib,sys; plistlib.dump(json.loads(sys.argv[1]), open(sys.argv[2], "wb"))' "$RIGHTS" "$logs/rights.plist" \
+    || failed "could not write the list of rights"
+  # a local signature, no certificate: the export signs again and takes the rights from it. Nested code goes first
+  signed=$archive/Products/Applications/$(basename "$app")
+  for d in "$signed"/Frameworks/*; do
+    [ ! -e "$d" ] || codesign --force --sign - "$d" >>"$logs/sign.log" 2>&1 || failed "could not sign $(basename "$d") ($logs/sign.log)"
+  done
+  codesign --force --sign - --entitlements "$logs/rights.plist" --generate-entitlement-der "$signed" >>"$logs/sign.log" 2>&1 \
+    || failed "could not sign the app with its rights ($logs/sign.log)"
+fi
 options=$logs/ExportOptions.plist
-cat >"$options" <<XML
+# write_options DESTINATION: "upload" sends the app to Apple, "export" leaves an .ipa here
+write_options() {
+  cat >"$options" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
+  <key>destination</key><string>$1</string>
   <key>signingStyle</key><string>automatic</string>
   <key>teamID</key><string>$team</string>
   <key>uploadSymbols</key><true/>
@@ -316,11 +359,28 @@ cat >"$options" <<XML
   <key>testFlightInternalTestingOnly</key><$([ "$internal" = 1 ] && echo true || echo false)/>
 </dict></plist>
 XML
+}
+# export_archive DIR LOG
+export_archive() {
+  masked "$2" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$1" -exportOptionsPlist "$options" \
+    -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
+}
+if [ -n "$rights" ]; then
+  echo "checking the rights of a local export (nothing is uploaded)"
+  check=$SRC/export-check; rm -rf "$check"
+  write_options export
+  export_archive "$check" "$logs/export-check.log" \
+    || failed "the local export failed, nothing is uploaded ($logs/export-check.log): $(grep -m 1 -i 'error' "$logs/export-check.log")"
+  unzip -q "$check"/*.ipa -d "$check/app" 2>/dev/null || failed "the local export left no .ipa to read: nothing is uploaded"
+  codesign -d --entitlements - --xml "$check"/app/Payload/*.app >"$check/rights.plist" 2>/dev/null \
+    || failed "could not read the rights of the exported app: nothing is uploaded"
+  m=$(rights_check "$check/rights.plist" exported 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded"
+fi
+write_options upload
 echo "signing and uploading"
 # both must be on disk before anything leaves: the number is then never used twice, and the commit never goes up twice unasked
 { put last-build-number "$build" && put uploading-sha "$sha"; } || failed "could not write the state: nothing is uploaded"
-masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$SRC/export" -exportOptionsPlist "$options" \
-  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
+export_archive "$SRC/export" "$logs/upload.log"
 rc=$?
 if [ "$rc" != 0 ]; then
   # A log that says "Upload succeeded" is up, whatever failed after it.
