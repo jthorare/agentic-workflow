@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
+             xmlns:boards="using:Aw.Sindri.Ui.Api.Boards"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearIssueSheetView"
@@ -163,6 +164,20 @@
           <TextBlock Classes="caption" Text="{Binding PrText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </Panel>
+
+      <StackPanel Spacing="4">
+        <Button x:Name="IssueAddToBoard" Content="{Binding AddToBoardText}" HorizontalAlignment="Left" Click="OnListBoards" AutomationProperties.Name="{Binding AddToBoardText}" />
+        <ItemsControl x:Name="IssueBoardChoices" ItemsSource="{Binding BoardChoices}" IsVisible="{Binding HasBoardChoices}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="boards:BoardRowView">
+              <Button HorizontalAlignment="Left" Click="OnAddToBoard" AutomationProperties.Name="{Binding Name}">
+                <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="IssueBoardNote" Classes="caption" Text="{Binding BoardNote}" IsVisible="{Binding HasBoardNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoardNote}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
 
       <StackPanel Spacing="4">
         <TextBlock Classes="eyebrow" Text="{Binding DescriptionHeading}" AutomationProperties.AccessibilityView="Raw" />

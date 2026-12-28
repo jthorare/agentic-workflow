@@ -112,13 +112,13 @@ public sealed class TerminalConnectionTests
     }
 
     [Fact]
-    public void Close_code_4016_says_Gone()
+    public void Close_code_4016_says_the_agent_no_longer_runs()
     {
         var f = new TerminalFixture().Attached(TerminalFixture.Lane());
 
         f.View.SocketClosed(4016);
 
-        Assert.Equal(("Gone", TerminalSide.List, "tmux session gone"), (f.View.StateWord, f.View.Side, f.View.CardReason));
+        Assert.Equal(("Ended", "Ended", TerminalSide.List, "The agent no longer runs here."), (f.View.StateWord, f.View.CardTitle, f.View.Side, f.View.CardReason));
     }
 
     [Fact]
