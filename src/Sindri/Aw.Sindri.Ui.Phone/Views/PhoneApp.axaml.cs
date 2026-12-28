@@ -74,4 +74,8 @@ public sealed class PhoneApp : Application
     /// <summary>Sizes the text for the phone's setting.</summary>
     /// <param name="scale">1 for the default.</param>
     public void ScaleText(double scale) => PhoneTextScale.Apply(Resources, scale);
+
+    /// <summary>Says whether the phone reads the screen aloud.</summary>
+    /// <param name="on">True while it does.</param>
+    public void ReadAloud(bool on) => Resources["Phone.ReadsAloud"] = on;
 }

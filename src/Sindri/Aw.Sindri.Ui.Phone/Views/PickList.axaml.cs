@@ -20,6 +20,7 @@ internal sealed partial class PickList : UserControl
     public PickList()
     {
         InitializeComponent();
+        RowList.ItemsSource = _built;
     }
 
     /// <summary>Tells a tab's list how wide its view is, and picks the item a person works in, so that opening the phone shows that one.</summary>
@@ -100,6 +101,13 @@ internal sealed partial class PickList : UserControl
     private static void BringUp(Control view, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
         () =>
         {
+            // why: a row picked from elsewhere may not be built yet
+            foreach (var list in view.GetVisualDescendants().OfType<PickList>())
+            {
+                list.Sync();
+                list.UpdateLayout();
+            }
+
             if (panes is not null && Place(view, panes) is { } place)
             {
                 Bring(view, place, closed);

@@ -93,6 +93,7 @@ Aw.Sindri.Ui.Phone.Views.PhoneApp.Leave() -> System.Threading.Tasks.Task!
 Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp() -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.PhoneApp(Aw.Sindri.Ui.Phone.Platform.PhonePorts! ports) -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.Return() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Phone.Views.PhoneApp.ReadAloud(bool on) -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.ScaleText(double scale) -> void
 override Aw.Sindri.Ui.Phone.Platform.KeyLeft.Equals(object? obj) -> bool
 override Aw.Sindri.Ui.Phone.Platform.KeyLeft.GetHashCode() -> int
