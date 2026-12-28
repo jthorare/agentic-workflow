@@ -34,7 +34,8 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, e) => CoastGuard.Released(e), RoutingStrategies.Bubble, handledEventsToo: true);
+        // why: a lift gives the focus to what the finger is on, which for a box's own rolling text is the box
+        AddHandler(PointerReleasedEvent, (_, e) => e.Handled |= CoastGuard.Stopped(e.Pointer), RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
         Cover.PropertyChanged += (_, e) =>

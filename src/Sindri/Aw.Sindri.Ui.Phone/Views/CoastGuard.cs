@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -19,14 +21,10 @@ internal static class CoastGuard
     private static readonly ConditionalWeakTable<Interactive, Drag> _drags = [];
     private static bool _watching;
     private static IPointer? _stopper;
-    private static Interactive? _held;
-    private static (Interactive On, Point At)? _again;
+    private static InputElement? _held;
 
     // why: in points a second. Slower than this a list moves less than 5 points while a finger taps, and a person takes it to stand
     private const double Standing = 30;
-
-    // why: how far a finger may move and still tap, as Avalonia's touch platforms have it
-    private const double TapSlack = 10;
 
     /// <summary>Gets or sets the clock a coast's age is read from.</summary>
     internal static TimeProvider Clock { get; set; } = TimeProvider.System;
@@ -47,7 +45,7 @@ internal static class CoastGuard
 
         // why: the stopping touch is the list's own, so its tap and long press are raised there; nothing above the list hears them either
         _ = InputElement.TappedEvent.AddClassHandler<ScrollContentPresenter>(static (at, e) => e.Handled |= e.Pointer == _stopper);
-        _ = InputElement.HoldingEvent.AddClassHandler<ScrollContentPresenter>(static (at, e) => e.Handled |= ReferenceEquals(at, _held) && ReferenceEquals(at, e.Source));
+        _ = InputElement.HoldingEvent.AddClassHandler<ScrollContentPresenter>(static (_, e) => e.Handled |= ReferenceEquals(e.Source, _held));
     }
 
     /// <summary>
@@ -57,31 +55,29 @@ internal static class CoastGuard
     internal static bool Stops(PointerPressedEventArgs e)
     {
         var after = _stopper is not null;
-        var list = e.Pointer.Type == PointerType.Mouse ? null : (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>()
+        var list = e.Pointer.Type == PointerType.Mouse ? null : (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<InputElement>()
             .FirstOrDefault(static at => _drags.TryGetValue(at, out var drag) && drag.Rolls(at));
         (_stopper, _held) = (list is null ? null : e.Pointer, list);
-        _again = after && list is null && e.ClickCount % 2 == 0 && e.Source is Interactive on ? (on, e.GetPosition(relativeTo: null)) : null;
-        if (list is null)
+        if (list is not null)
+        {
+            e.Pointer.Capture(list);
+            return true;
+        }
+
+        if (!after || e.ClickCount % 2 != 0 || e.Source is not Visual on || TopLevel.GetTopLevel(on) is not { } root)
         {
             return false;
         }
 
-        e.Pointer.Capture(list);
+        // why: a press right after the stopping one, in its place, is the second of a double tap to Avalonia, which then times no long press
+        // and raises no tap. So it is made again as a first press, once this one is over.
+        var first = new PointerPressedEventArgs(e.Source, e.Pointer, root, e.GetPosition(root), e.Timestamp, e.Properties, e.KeyModifiers);
+        Dispatcher.UIThread.Post(() => ((Interactive)on).RaiseEvent(first), DispatcherPriority.Send);
         return true;
     }
 
     /// <summary>Whether <paramref name="pointer"/> is the finger that stopped a roll.</summary>
     internal static bool Stopped(IPointer pointer) => ReferenceEquals(pointer, _stopper);
-
-    // why: a tap right after the stopping one, in its place, is the second of a double tap to Avalonia, which then raises no tap at all
-    internal static void Released(PointerReleasedEventArgs e)
-    {
-        if (_again is var (on, at) && Point.Distance(at, e.GetPosition(relativeTo: null)) < TapSlack)
-        {
-            _again = null;
-            on.RaiseEvent(new TappedEventArgs(InputElement.TappedEvent, e));
-        }
-    }
 
     private static void Ended(Interactive at, ScrollGestureEndedEventArgs e)
     {
@@ -142,11 +138,17 @@ internal static class CoastGuard
 
         internal long Since { get; set; }
 
-        // why: the way Avalonia itself slows a coast down. A direction counts while the list, or one around it that takes the coast over,
+        // why: the way Avalonia itself slows a coast down. A direction of a scroller counts while the list, or one around it that takes the coast over,
         // has room that way: nothing moves at an end, however fast the finger was
-        internal bool Rolls(ScrollContentPresenter list)
+        internal bool Rolls(InputElement list)
         {
             var left = Math.Pow(ScrollGestureRecognizer.InertialResistance, Clock.GetElapsedTime(Since).TotalSeconds);
+            // a recognizer of the app's own, as the terminal's, moves what no offset shows: only its end says that it stands
+            if (list is not ScrollContentPresenter)
+            {
+                return Speed.Length * left > Standing;
+            }
+
             return list.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>().Any(at => new Vector(
                 Room(Speed.X, at.Offset.X, at.Extent.Width - at.Viewport.Width),
                 Room(Speed.Y, at.Offset.Y, at.Extent.Height - at.Viewport.Height)).Length * left > Standing);
