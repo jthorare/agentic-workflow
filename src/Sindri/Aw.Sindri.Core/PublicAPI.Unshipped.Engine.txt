@@ -870,3 +870,11 @@ static Aw.Sindri.Core.Lease.LeaseDecision.Reclaim(Aw.Sindri.Core.Lease.LeaseRow?
 static readonly Aw.Sindri.Core.Lease.LeaseTiming.ReclaimEvery -> System.TimeSpan
 static readonly Aw.Sindri.Core.SindriErrors.LeasePaused -> Aw.Kernel.ErrorDefinition!
 static Aw.Sindri.Core.Health.HealthSummary.WithPause(Aw.Sindri.Core.Health.HealthReport! report, Aw.Sindri.Core.Lease.LeasePause? pause, System.DateTimeOffset? now) -> Aw.Sindri.Core.Health.HealthReport!
+Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.init -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnWorkSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.LaunchFacts.WithOwnWork(Aw.Sindri.Core.Sessions.SessionRow! row) -> Aw.Sindri.Core.Sessions.SessionRow!
+Aw.Sindri.Core.Sessions.OwnWorkWords
+static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
+Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void

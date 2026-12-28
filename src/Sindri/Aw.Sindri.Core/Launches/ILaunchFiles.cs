@@ -114,6 +114,11 @@ public interface ILaunchFiles
     /// <returns>The time, or null when it does not wait.</returns>
     public DateTimeOffset? BackgroundSince(LaunchId launch) => null;
 
+    /// <summary>Since when background work of its own runs in a session whose turn is over. A prompt or a tool call says that the agent goes on, and then it is null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null.</returns>
+    public DateTimeOffset? OwnWorkSince(LaunchId launch) => BackgroundRunning(launch) && TurnEndedAt(launch) is not null ? BackgroundSince(launch) : null;
+
     /// <summary>The ledger sequence of the launch's waiting line.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The sequence; null when nothing was recorded.</returns>

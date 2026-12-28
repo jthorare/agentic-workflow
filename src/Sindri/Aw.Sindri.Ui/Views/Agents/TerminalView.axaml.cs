@@ -18,11 +18,13 @@ internal sealed partial class TerminalView : UserControl
 {
     private const double NarrowBelow = 1100;
 
+    private readonly TerminalTyping _typing;
     private TerminalViewViewModel? _asking;
 
     public TerminalView()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(this, PaneKey);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => FollowStopAsk();
         Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
@@ -100,8 +102,7 @@ internal sealed partial class TerminalView : UserControl
                 e.Handled = true;
                 break;
             case TerminalKeyRoute.Pane:
-                e.Handled = true;
-                PaneKey(vm, name, e.KeySymbol);
+                _typing.Take(e, name);
                 break;
             case TerminalKeyRoute.Page:
             default:
@@ -111,8 +112,13 @@ internal sealed partial class TerminalView : UserControl
 
     // A key in the pane: Shift+PageUp and Shift+PageDown ask for one screen of tmux history further back or towards live and send no key; a paste
     // sends the clipboard's text as one paste; any other key goes to the agent (Serve puts the pane back on live for it).
-    private void PaneKey(TerminalViewViewModel vm, string name, string? symbol)
+    private void PaneKey(string name, string? symbol)
     {
+        if (DataContext is not TerminalViewViewModel vm)
+        {
+            return;
+        }
+
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
             PaneScrollRequested?.Invoke(this, new TerminalScrollEventArgs(1));
