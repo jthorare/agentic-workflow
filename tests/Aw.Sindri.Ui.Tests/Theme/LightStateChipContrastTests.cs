@@ -5,7 +5,8 @@ namespace Aw.Sindri.Ui.Tests.Theme;
 
 /// <summary>
 /// #6112: a state chip is its word on a 14 % tint of the state's colour. In the light look the word holds 4.5:1 on that
-/// tint over every surface a chip sits on, the lifted row (Surface3) included.
+/// tint over the canvas and the surfaces at rest or lifted (Surface3). The exception is a pressed row
+/// (Brush.Clickable.Pressed): there a chip is under 4.5:1 while the button is held, and this does not check it.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class LightStateChipContrastTests
