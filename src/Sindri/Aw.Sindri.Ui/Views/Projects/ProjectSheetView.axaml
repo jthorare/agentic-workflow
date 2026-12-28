@@ -166,7 +166,7 @@
         <Button x:Name="ProjectUnhide" Content="{Binding UnhideText}" IsVisible="{Binding CanUnhide}" Click="OnUnhide" Margin="0,0,8,8" AutomationProperties.Name="{Binding UnhideText}" />
       </WrapPanel>
 
-      <Border x:Name="ProjectRemoveAsk" Classes="card" IsVisible="{Binding IsConfirmingRemove}">
+      <Border x:Name="ProjectRemoveAsk" Classes="asks card" IsVisible="{Binding IsConfirmingRemove}">
         <StackPanel Spacing="8">
           <Border x:Name="ProjectRemoveQuestion" AutomationProperties.Name="{Binding RemoveQuestion}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="body" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

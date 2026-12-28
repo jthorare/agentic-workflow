@@ -81,6 +81,21 @@ internal static partial class Labels
     /// <summary>What it says when several cards hold the row and none stands out.</summary>
     internal const string PaletteManyCards = "More than one card on this board holds it";
 
+    /// <summary>The query field's words while it is empty.</summary>
+    internal const string PalettePlaceholder = "Search, or paste a link";
+
+    /// <summary>The heading over the card offered when nothing is found.</summary>
+    internal const string PaletteNothingNamed = "Nothing has this name.";
+
+    /// <summary>A pull request whose checks passed.</summary>
+    internal const string PaletteTestsPassed = "tests passed";
+
+    /// <summary>One whose checks failed.</summary>
+    internal const string PaletteTestsFailed = "tests failed";
+
+    /// <summary>One whose checks run.</summary>
+    internal const string PaletteTestsRunning = "tests running";
+
     /// <summary>A ready entry's status.</summary>
     internal const string Ready = "ready";
 

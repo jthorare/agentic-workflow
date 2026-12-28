@@ -58,7 +58,7 @@
     <!-- Sweep: the dry run first, then Confirm or Keep (Esc keeps). While a call is on its way the button says so and a second press does nothing. -->
     <StackPanel x:Name="WorktreesSweepArea" Spacing="8">
       <Button x:Name="WorktreesSweep" Content="{Binding SweepText}" Click="OnSweep" HorizontalAlignment="Left" AutomationProperties.Name="{Binding SweepName}" />
-      <Border x:Name="WorktreesSweepAsk" Classes="worktree-banner" IsVisible="{Binding IsSweepAsking}" AutomationProperties.Name="{Binding SweepAskText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <Border x:Name="WorktreesSweepAsk" Classes="asks worktree-banner" IsVisible="{Binding IsSweepAsking}" AutomationProperties.Name="{Binding SweepAskText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
         <StackPanel Spacing="8">
           <Border AutomationProperties.Name="{Binding SweepAskText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock x:Name="WorktreesSweepAskText" Classes="body-strong" Text="{Binding SweepAskText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -148,7 +148,7 @@
                       </WrapPanel>
                     </StackPanel>
                   </DockPanel>
-                  <WrapPanel x:Name="WorktreeConfirm" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsConfirming}">
+                  <WrapPanel Classes="asks" x:Name="WorktreeConfirm" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsConfirming}">
                     <Border AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" VerticalAlignment="Center">
                       <TextBlock x:Name="WorktreeConfirmText" Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                     </Border>

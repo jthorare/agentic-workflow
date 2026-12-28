@@ -23,6 +23,7 @@ internal sealed partial class PaletteEntry
             Link = DeepLink.ForReview(pull.Repo, pull.Number),
             Title = title,
             Tag = "#" + number,
+            Place = BoardText.Clean(pull.Repo),
             Detail = Line(BoardText.Clean(pull.Repo), Labels.PalettePullOpen),
             HeldBy = card => page is not null && card.Link is { } link && SamePage(link, page),
         };

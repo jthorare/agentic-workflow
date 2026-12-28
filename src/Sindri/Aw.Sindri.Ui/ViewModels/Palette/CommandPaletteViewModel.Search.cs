@@ -131,6 +131,13 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         PaletteSection pulls = new(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
+        // why: the cards' tests are from the last board read, so they are said only while that read is kept current
+        var held = BoardIsCurrent?.Invoke() == true ? Cards?.Invoke() ?? [] : [];
+        foreach (var pull in pulls.Entries)
+        {
+            pull.ShowChecks(held);
+        }
+
         PaletteSection issues = new(Labels.PaletteIssues, [.. found.Issues.Select(PaletteEntry.ForIssue)]);
 
         // why: the issue with exactly the typed or pasted key stands above a pull request that only names it
@@ -153,7 +160,7 @@ internal sealed partial class CommandPaletteViewModel
             return [];
         }
 
-        return [new PaletteSection(Labels.NoMatches, [PaletteEntry.ForNewCard(board, Query.Trim())])];
+        return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim())])];
     }
 
     private void NameUnread(string query)

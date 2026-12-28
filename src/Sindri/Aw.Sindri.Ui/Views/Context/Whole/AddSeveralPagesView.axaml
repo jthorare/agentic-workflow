@@ -86,7 +86,7 @@
     </ItemsControl>
     <TextBlock x:Name="AddSeveralMore" Classes="caption subtle" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" TextWrapping="Wrap" AutomationProperties.Name="{Binding MoreText}" />
     <TextBlock x:Name="AddSeveralNote" Classes="body" Foreground="{DynamicResource Brush.Error}" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Note}" />
-    <Border x:Name="AddSeveralDiscardAsk" Classes="card" IsVisible="{Binding IsConfirmingDiscard}">
+    <Border x:Name="AddSeveralDiscardAsk" Classes="asks card" IsVisible="{Binding IsConfirmingDiscard}">
       <StackPanel Spacing="8">
         <TextBlock Classes="body" Text="{Binding DiscardQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DiscardQuestion}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
