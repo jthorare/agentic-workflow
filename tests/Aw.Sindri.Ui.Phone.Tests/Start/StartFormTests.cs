@@ -200,14 +200,19 @@ public sealed class StartFormTests
     }
 
     [Fact]
-    public void A_computer_with_no_repo_says_to_add_one()
+    public void A_computer_that_names_no_repo_says_that_it_may_not_have_read_them_and_reads_again()
     {
         _read = Choices() with { Repos = [] };
 
         var form = Form();
 
-        Assert.Equal("Sindri knows no repo yet. Add one on the computer.", form.NoForm);
+        Assert.Equal("The computer named no repo. Either none is added there yet, or Sindri couldn't read them.", form.NoForm);
         Assert.False(form.HasStart);
+        Assert.True(form.Unread);
+        _read = Choices();
+        form.Reload.Execute(parameter: null);
+        Assert.Null(form.NoForm);
+        Assert.False(form.Unread);
     }
 
     [Fact]
