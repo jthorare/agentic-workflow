@@ -117,7 +117,7 @@ public sealed class MarkedPartTests
     {
         var script = PagePartScript.At(0.25, 0.5);
 
-        Assert.StartsWith("((function (across, down) {", script, StringComparison.Ordinal);
+        Assert.StartsWith("((function (across, down, which) {", script, StringComparison.Ordinal);
         Assert.EndsWith("}))(0.250000, 0.500000)", script, StringComparison.Ordinal);
     }
 

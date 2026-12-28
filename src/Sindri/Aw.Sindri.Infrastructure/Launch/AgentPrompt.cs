@@ -60,14 +60,14 @@ internal static class AgentPrompt
                 return false;
             }
 
-            shows = AgentInputBox.Holds(screen, line);
+            shows = terminal.Careful is { } careful ? careful.Shows(styled, line) : AgentInputBox.Holds(screen, line);
             if (shows is null && !boxed)
             {
                 return null;
             }
         }
 
-        return boxed ? shows == true : shows;
+        return boxed || terminal.Careful is not null ? shows == true : shows;   // why: the careful way needs a box that shows the line
     }
 
     // null when letters are text now and the box is empty
