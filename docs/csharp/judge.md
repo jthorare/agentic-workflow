@@ -350,7 +350,7 @@ undeclared fields dropped.
 `Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). `jev-1.16.0` is TypeSafe's first LTSafe model (24-month guaranteed support through December 2028) and supports `choice`, `noul`, `score`, and `box` batched questions plus 262k-token long context (`TypeSafe-Danger-Zone-Long-Context: true`, sent automatically when the serialized request exceeds `ProvidersConfig.LongContextThresholdChars` = 180,000 chars; `providers.inputCapChars` accepts up to 640,000). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
 keychain), read inside the question's budget: a keychain that sits on its unlock prompt ends as `timeout`, not as
 latency added in front of the call. Jev is the one provider that sends the input to a third party on the judge's own key, so `JevProvider`
-redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) both the state and the prompt, which embeds input fields word for word
+redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) each criterion, the state and the prompt, which embeds input fields word for word
 (ask-check's transcript tail, a rule-check hunk, a brief's proof command). claude and codex get the prompt as built,
 on standard input: they run on the user's own model logins, the same place the agent's session already sends that
 text. cursor-agent gets it redacted, because its prompt is an argument (The agent CLIs above).
