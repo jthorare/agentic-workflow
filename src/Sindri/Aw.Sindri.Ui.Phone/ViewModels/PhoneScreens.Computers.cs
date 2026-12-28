@@ -59,19 +59,32 @@ internal sealed partial class PhoneScreens
         Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
     }
 
-    private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
-        computer,
-        _book.Find(computer.Id)?.KeyMayBeThere == true,
-        alsoKey => Remove(computer, alsoKey),
-        () => Drop(computer),
-        () =>
-        {
-            ShowComputers();
-            return _session.StopRemoval();
-        })
+    private void ShowRemove(Computer computer)
     {
-        AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
-    });
+        // Stands for what this screen removes: a removal that doesn't happen puts back the switch it turned off.
+        var removal = new object();
+        RemoveComputerViewModel? screen = null;
+        screen = new RemoveComputerViewModel(
+            computer,
+            _book.Find(computer.Id)?.KeyMayBeThere == true,
+            alsoKey => Remove(computer, alsoKey, removal),
+            () => Kept(computer, removal, Drop(computer, removal)),
+            () =>
+            {
+                // One that ended and left the computer there. One still running does this itself when it ends.
+                if (screen?.Problem is not null)
+                {
+                    Notices.Restore(computer.Id, removal);
+                }
+
+                ShowComputers();
+                return _session.StopRemoval();
+            })
+        {
+            AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
+        };
+        Open(screen);
+    }
 
     private Task Act(FailureAction action)
     {

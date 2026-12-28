@@ -46,10 +46,17 @@ internal sealed class NoticesViewModel : ObservableObject
     /// <param name="canTryAgain">Whether a computer didn't get what its switch says.</param>
     internal void Show(bool refused, IReadOnlyList<NoticeRow> rows, bool canTryAgain = false)
     {
-        (IsRefused, Rows, CanTryAgain) = (refused, refused ? [] : rows, !refused && canTryAgain);
+        // A row that is shown keeps its object; the list is told only when the computers in it are others.
+        NoticeRow[] next = refused ? [] : [.. rows.Select(row => Rows.FirstOrDefault(old => old.Id == row.Id)?.Take(row) ?? row)];
+        (IsRefused, CanTryAgain) = (refused, !refused && canTryAgain);
+        if (!next.SequenceEqual(Rows))
+        {
+            Rows = next;
+            OnChanged(nameof(Rows));
+            OnChanged(nameof(HasRows));
+        }
+
         OnChanged(nameof(IsRefused));
-        OnChanged(nameof(Rows));
-        OnChanged(nameof(HasRows));
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(CanTryAgain));
     }

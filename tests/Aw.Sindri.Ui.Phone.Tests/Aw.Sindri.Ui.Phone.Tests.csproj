@@ -35,6 +35,7 @@
     <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; these files have no iPhone type. -->
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.Pages.cs" Link="Shared/PhoneFixtures.Pages.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/SessionFixtures.cs" Link="Shared/SessionFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/WallFixtures.cs" Link="Shared/WallFixtures.cs" />

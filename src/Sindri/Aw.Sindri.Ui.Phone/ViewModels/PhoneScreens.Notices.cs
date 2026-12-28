@@ -36,6 +36,7 @@ internal sealed partial class PhoneScreens
 
     private IReadOnlyList<NoticeRow> NoticeRows() =>
         [.. _book.Data.Computers.Select(saved => new NoticeRow(
+            saved.Computer.Id,
             saved.Computer.Name,
             PhoneLabels.NoticeLine(saved, Notices.FaultOf(saved.Computer.Id)),
             saved.WantsNotices,
