@@ -8,8 +8,8 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>
-/// What "Back" shows: its word, its arrow, or a cross on a page that closes. It always asks for the word's room, so that which one shows changes no measure; the panel around
-/// it gives the button less. It is drawn and is no text, so a screen reader finds only the button's name.
+/// What "Back" shows: its word, its arrow, or a cross on a page that closes. It asks for the word's room, so that which of the word and the arrow
+/// shows changes no measure; the panel around it gives the button less. A cross asks for its own room only, which the page's name needs. It is drawn and is no text, so a screen reader finds only the button's name.
 /// </summary>
 internal sealed class BackFace : Control
 #pragma warning restore MA0182
@@ -20,7 +20,7 @@ internal sealed class BackFace : Control
     static BackFace()
     {
         AffectsRender<BackFace>(ClosesProperty);
-        AffectsMeasure<BackFace>(TextElement.FontSizeProperty, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
+        AffectsMeasure<BackFace>(ClosesProperty, TextElement.FontSizeProperty, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
         AffectsRender<BackFace>(TextElement.ForegroundProperty);
     }
 
@@ -45,6 +45,8 @@ internal sealed class BackFace : Control
     /// <summary>Gets the arrow's width.</summary>
     public double ArrowWidth => Text("←").Width;
 
+    private double CrossSide => TextElement.GetFontSize(this) * 0.8;
+
     /// <inheritdoc />
     public override void Render(DrawingContext context)
     {
@@ -62,12 +64,12 @@ internal sealed class BackFace : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var word = Text("Back");
-        return new Size(word.Width, word.Height);
+        return new Size(Closes ? CrossSide : word.Width, word.Height);
     }
 
     private void DrawCross(DrawingContext context)
     {
-        var side = TextElement.GetFontSize(this) * 0.8;
+        var side = CrossSide;
         var box = new Rect((Bounds.Width - side) / 2, (Bounds.Height - side) / 2, side, side);
         var pen = new Pen(TextElement.GetForeground(this), thickness: 2, lineCap: PenLineCap.Round);
         context.DrawLine(pen, box.TopLeft, box.BottomRight);

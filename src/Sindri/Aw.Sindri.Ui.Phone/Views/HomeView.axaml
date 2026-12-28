@@ -135,7 +135,7 @@
           <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">
             <l:BackFace Closes="{Binding Sheet.Closes}" />
           </Button>
-          <TextBlock Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Sheet.Label}" />
+          <v:TitleText Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.closes="{Binding Sheet.Closes}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>
         <ContentControl Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
       </l:NameAndTools>
