@@ -37,7 +37,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="phone-caption" Text="{Binding Family}" TextWrapping="Wrap" IsVisible="{Binding Family, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Family}" AutomationProperties.Name="{Binding FamilySpoken}" TextWrapping="Wrap" IsVisible="{Binding Family, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="phone-caption" Text="{Binding Line}" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </Border>

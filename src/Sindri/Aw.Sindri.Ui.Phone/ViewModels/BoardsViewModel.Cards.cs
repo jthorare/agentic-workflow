@@ -18,17 +18,26 @@ internal sealed partial class BoardsViewModel
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
-        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(card)) : StoredChips(card))
+        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), ChipsOf(card))
         {
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
             Issue = card.Card.IssueKey,
             Family = BoardFamily.Of(card, _clock.GetUtcNow()).Line is { Length: > 0 } family ? family : null,
+            FamilySpoken = CardSaved.Spoken(card),
             PullRequest = CardRefs.PullRequest(card.Pr?.Url, card.Pr?.Pr ?? card.Card.PrimaryPr),
             Decisions = card.Decisions ?? [],
             Sessions = card.Sessions ?? [],
         },
         card.LatestRun);
+
+    private List<PhoneChip> ChipsOf(BoardCardView card)
+    {
+        var done = BoardColumnViewModel.IsDoneName(card.Card.Column);
+        var chips = done ? Done(StoredChips(card)) : StoredChips(card);
+        chips.AddRange(CardSaved.Of(card.Card, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime), done));
+        return chips;
+    }
 
     private static CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
         new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr)) { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [] };
