@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.ViewModels.Home;
 /// The Home page as rows (home spec §7.1, U1; issue 5250): the tabs with their counts, the filters, the line that names a source Sindri could not read, and the groups
 /// of the selected split in the order the API ranked them. The filters run here, over the rows the page holds (it holds every page of the read), so a pick shows at once.
 /// </summary>
-internal sealed class HomeRowsViewModel : ObservableObject
+internal sealed partial class HomeRowsViewModel : ObservableObject
 {
     private readonly HomeRowFilter _repo = new(Labels.AllRepos, "repo", static r => Known(r.Row.Repo), static v => v);
     private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);

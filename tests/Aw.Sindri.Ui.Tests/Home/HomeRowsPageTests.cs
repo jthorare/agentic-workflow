@@ -20,7 +20,7 @@ namespace Aw.Sindri.Ui.Tests.Home;
 
 /// <summary>Home as rows under the headless platform (home spec §7.1, §7.3, U1): the five tabs with their counts, the rows of the selected tab, and an empty tab's one line.</summary>
 [Lane(TestLane.Integration)]
-public sealed class HomeRowsPageTests
+public sealed partial class HomeRowsPageTests
 {
     private static readonly DateTimeOffset _now = new(2026, 11, 12, 9, 10, 0, TimeSpan.Zero);
 

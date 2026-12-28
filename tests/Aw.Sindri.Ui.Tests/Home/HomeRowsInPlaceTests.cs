@@ -64,4 +64,102 @@ public sealed class HomeRowsInPlaceTests
 
         Assert.Equal((2, true, "n"), (home.Groups.Count, home.Groups[1].IsCollapsed, Assert.Single(home.Groups[1].Rows).Key));
     }
+
+    private static HomeRowsViewModel Folded(params HomeRowView[] rows)
+    {
+        var home = Shown(rows);
+        foreach (var group in home.Groups)
+        {
+            group.IsCollapsed = true;
+        }
+
+        return home;
+    }
+
+    [Fact]
+    public void A_swapped_question_with_the_same_count_unfolds_Needs_you()
+    {
+        var home = Folded(HomePages.Row("a"), Moving("m"));
+
+        Read(home, HomePages.Row("b"), Moving("m"));
+
+        Assert.Equal((false, true), (home.Groups[0].IsCollapsed, home.Groups[1].IsCollapsed));
+    }
+
+    [Fact]
+    public void An_unchanged_read_keeps_Needs_you_folded()
+    {
+        var home = Folded(HomePages.Row("a"), Moving("m"));
+
+        Read(home, HomePages.Row("a"), Moving("m"));
+
+        Assert.True(home.Groups[0].IsCollapsed);
+    }
+
+    [Fact]
+    public void A_row_that_comes_from_Moving_unfolds_Needs_you()
+    {
+        var home = Folded(HomePages.Row("a"), Moving("m"));
+
+        Read(home, HomePages.Row("a"), HomePages.Row("m"));
+
+        Assert.False(home.Groups[0].IsCollapsed);
+    }
+
+    [Fact]
+    public void A_filter_pick_unfolds_nothing()
+    {
+        var home = Folded(HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web"));
+
+        home.Filters[0].Pick("web");
+        Read(home, HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web"));
+
+        Assert.True(home.Groups[0].IsCollapsed);
+    }
+
+    [Fact]
+    public void A_tab_change_unfolds_Needs_you_and_keeps_Moving_folded()
+    {
+        var home = Folded(HomePages.Row("a"), Moving("m"));
+
+        home.Select(HomeSplit.Reviews);
+
+        Assert.Equal((false, true), (home.Groups[0].IsCollapsed, home.Groups[1].IsCollapsed));
+    }
+
+    [Fact]
+    public void A_tab_whose_only_rows_are_moving_unfolds_Moving()
+    {
+        var home = Folded(Moving("m"));
+
+        home.Select(HomeSplit.Reviews);
+
+        Assert.False(Assert.Single(home.Groups).IsCollapsed);
+    }
+
+    [Fact]
+    public void A_new_minion_row_unfolds_the_Minion_group()
+    {
+        var home = new HomeRowsViewModel();
+        ReadMinion(home, "y");
+        home.Select(HomeSplit.Minion);
+        home.Groups[0].IsCollapsed = true;
+
+        ReadMinion(home, "z");
+
+        Assert.False(home.Groups[0].IsCollapsed);
+    }
+
+    [Fact]
+    public void Home_opens_with_Needs_you_unfolded_and_Moving_as_it_was_left()
+    {
+        var home = Folded(HomePages.Row("a"), Moving("m"));
+
+        home.Open();
+
+        Assert.Equal((false, true), (home.Groups[0].IsCollapsed, home.Groups[1].IsCollapsed));
+    }
+
+    private static void ReadMinion(HomeRowsViewModel home, string id) =>
+        home.Show([HomePages.Of()], HomePages.Now, minion: [HomePages.Of(HomePages.Row(id) with { Channel = "minion" })]);
 }
