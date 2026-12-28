@@ -568,6 +568,8 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
         ReviewsEntered++;
+        // why: the real forge reads and then writes, so what was read before the wait is what the post goes by
+        var seen = Locate(review.Link) is { IsSuccess: true } at && at.Value.Reviews.ContainsKey(review.Marker);
         if (ReviewGate is { } gate)
         {
             await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -575,7 +577,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
 
         return await Done(Locate(review.Link).Map(p =>
         {
-            if (p.Reviews.ContainsKey(review.Marker))
+            if (seen)
             {
                 return PullReviewOutcome.AlreadyDelivered;
             }
