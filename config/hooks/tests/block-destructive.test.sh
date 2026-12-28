@@ -122,4 +122,31 @@ for loc in "${LOCALES[@]}"; do
   done
 done
 
+# `<<<` is a here-string, not a heredoc: the lines after it are commands. A no-break space is part of its word, and reading it
+# as a plain space before the heredoc pass made a heredoc out of it.
+NBSP=$'\xc2\xa0'
+blocked "here-string, then a line with reset --hard" $'cat <<< EOF\nbody\ngit reset --hard'
+blocked "here-string with no space" $'cat <<<EOF\nbody\ngit reset --hard'
+blocked "here-string with a no-break space" "cat <<<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "heredoc word behind a no-break space" "cat <<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "sh -c behind a no-break space" "sh${NBSP}-c 'rm -rf x'"
+allowed "tab-stripped heredoc body" $'cat <<-EOF\n\trm -rf x\n\tEOF\nls'
+
+# A long command finishes: the work grows with its length, not with its square. The payload goes through a file because
+# it is too long for an argument. perl's alarm stands in for timeout, which macOS has not.
+# big <label> <command file> <expected rc>
+big() {
+  jq -Rsc '{tool_name:"Bash",tool_input:{command:.}}' "$2" > "$WORK/big.json"
+  perl -e 'alarm shift; exec @ARGV' 30 "$BASH" "$HOOK" < "$WORK/big.json" > /dev/null 2>&1
+  check "$1: exit $3 within 30 s" "$?" "$3"
+}
+# repeat <text> <times>: the text that many times, on one line.
+repeat() { awk -v t="$1" -v n="$2" 'BEGIN { r = ""; while (n > 0) { if (n % 2) r = r t; n = int(n / 2); if (n) t = t t } printf "%s", r }'; }
+{ printf 'echo '; repeat aaaaaaaa 131072; } > "$WORK/one-line"
+big "1 MB word" "$WORK/one-line" 0
+{ repeat 'a;' 524288; printf 'git reset --hard'; } > "$WORK/many"
+big "1 MB of short commands, then reset --hard" "$WORK/many" 2
+{ repeat 'x <<a ' 174762; printf '\nbody\na\nrm -rf x'; } > "$WORK/heredocs"
+big "1 MB of heredoc openers, then rm -rf" "$WORK/heredocs" 2
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
