@@ -928,7 +928,7 @@ One place makes, lists and removes the worktrees of a repo, so they stop piling 
 **Worktrees of ended workflow runs.** The `board-pr-sweep` service removes them every 5 minutes (issue 6199). A tree goes when its run ended and nobody works in it.
 It must also be on the run's branch, with no change, no commit that only it holds and no ignored file worth keeping. The branch stays.
 
-A run that did not succeed keeps its tree for `worktrees.keep_after_run` of the profile (default `24h`). A check that can't be answered keeps the tree, so on macOS nothing is removed.
+A run that did not succeed keeps its tree for `worktrees.keep_after_run` of the profile (default `24h`). A check that can't be answered keeps the tree. On macOS the look at processes is `lsof`, which compares folders by device and inode; a folder of yours that it can't read keeps every tree until the next look.
 `sindri worktree list` shows why a tree stayed after `kept:`.
 
 A person (CLI, app) may touch any tree. A session works on the repo its `X-Sindri-Repo` names, holds at most 3 trees, releases only the trees its own actor made (`SND-AUTH-002` otherwise), and a workflow Step's session (the call carries an instance address) is refused on all three MCP tools. A repo holds at most 64 tracked trees (`SND-WT-005`). Both limits count only the trees whose folder is still there, so a tree removed with `git worktree remove` takes no room. Its record stays, listed as `missing`, until `sweep --apply` or `remove` drops it. Tracked trees live in `<home>/worktrees/registry.json`. Exit codes: 0 ok, 1 attention (`SND-WT-004`, control plane down), 2 invalid or refused.

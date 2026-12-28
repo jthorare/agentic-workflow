@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 
-/// <summary>Reads back the escapes of a name lsof printed under LC_ALL=C: '\xc3' for a byte that is no ASCII, '\\' for a backslash, '\t' and its like for a control character.</summary>
+/// <summary>Reads back the escapes of a name lsof printed under LC_ALL=C: '\xc3' for a byte that is no ASCII, '\\' for a backslash, '\t' and its like for a control character. '^A' and '^[' stand for control characters too, but a name may hold those two characters itself, so such a name can't be read.</summary>
 internal static class LsofText
 {
     // the letter after the backslash, and at the same place the character it stands for
@@ -12,9 +12,14 @@ internal static class LsofText
 
     /// <summary>The name as it is on disk.</summary>
     /// <param name="printed">The field as lsof printed it.</param>
-    /// <returns>The name.</returns>
-    internal static string Decode(string printed)
+    /// <returns>The name, or null when it may hold a control character written with '^'.</returns>
+    internal static string? Decode(string printed)
     {
+        if (printed.Zip(printed.Skip(1)).Any(static pair => pair.First == '^' && pair.Second is >= '?' and <= '_'))
+        {
+            return null;
+        }
+
         var raw = Encoding.UTF8.GetBytes(printed);
         var plain = new byte[raw.Length];
         var length = 0;

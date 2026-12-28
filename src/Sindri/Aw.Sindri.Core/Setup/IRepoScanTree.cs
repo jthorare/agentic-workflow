@@ -14,6 +14,12 @@ public interface IRepoScanTree
     /// <returns>The real path, or null when it is missing, not a folder or unreadable.</returns>
     public string? Real(string path);
 
+    /// <summary>Whether two paths name one folder, however each is written.</summary>
+    /// <param name="first">An absolute path.</param>
+    /// <param name="second">Another.</param>
+    /// <returns>True when they do.</returns>
+    public bool Same(string first, string second) => string.Equals(first, second, StringComparison.Ordinal);
+
     /// <summary>The child folders of <paramref name="folder"/>, sorted by name; a symbolic link is never one of them. An unreadable folder has none.</summary>
     /// <param name="folder">A folder's real path.</param>
     /// <returns>The children's paths.</returns>

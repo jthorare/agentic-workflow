@@ -14,7 +14,7 @@ internal static class MacSessionSources
 
     /// <summary>Who works in a worktree, over the real lsof.</summary>
     /// <returns>The look.</returns>
-    internal static MacWorktreeHolders Holders() => new(_tools, OwnUid.Read());
+    internal static MacWorktreeHolders Holders() => new(new MacToolRunner(MacToolRunner.CallBudget, takePartial: false), OwnUid.Read());
 
     /// <summary>The socket table over the real lsof.</summary>
     /// <returns>The table.</returns>

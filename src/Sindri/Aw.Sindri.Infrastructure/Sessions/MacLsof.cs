@@ -11,37 +11,25 @@ internal static class MacLsof
     /// <param name="output">lsof's output.</param>
     /// <returns>The absolute path, or null.</returns>
     internal static string? Cwd(string output) =>
-        Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
+        Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/') is { } name ? LsofText.Decode(name) : null;
 
     /// <summary>The working folder of every process in "lsof -a -u UID -d cwd -F pcn".</summary>
     /// <param name="output">lsof's output.</param>
-    /// <returns>One entry for each process whose folder lsof could read.</returns>
+    /// <returns>One entry for each process.</returns>
     internal static IReadOnlyList<MacWorkingFolder> WorkingFolders(string output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        var found = new List<MacWorkingFolder>();
-        var pid = 0;
-        var command = string.Empty;
-        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            switch (line[0])
-            {
-                case 'p':
-                    pid = int.TryParse(line.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var read) ? read : 0;
-                    command = string.Empty;
-                    break;
-                case 'c':
-                    command = LsofText.Decode(line[1..]);
-                    break;
-                case 'n' when line.Length > 1 && line[1] == '/':
-                    found.Add(new MacWorkingFolder(pid, command, LsofText.Decode(line[1..])));
-                    break;
-                default:
-                    break;
-            }
-        }
+        return [.. ("\n" + output).Split("\np", StringSplitOptions.RemoveEmptyEntries).Where(static block => !string.IsNullOrWhiteSpace(block)).Select(WorkingFolder)];
+    }
 
-        return found;
+    // one process's lines, the first of them its pid without the 'p'
+    private static MacWorkingFolder WorkingFolder(string block)
+    {
+        var lines = block.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var pid = int.TryParse(lines[0], NumberStyles.None, CultureInfo.InvariantCulture, out var read) ? read : 0;
+        var command = lines.FirstOrDefault(static line => line[0] == 'c')?[1..] ?? string.Empty;
+        var folder = lines.FirstOrDefault(static line => line.StartsWith("n/", StringComparison.Ordinal))?[1..];
+        return new MacWorkingFolder(pid, LsofText.Decode(command) ?? command, folder is null ? null : LsofText.Decode(folder));
     }
 
     /// <summary>The targets of the descriptors in "lsof -a -p PID -d 0-65535 -F ftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
