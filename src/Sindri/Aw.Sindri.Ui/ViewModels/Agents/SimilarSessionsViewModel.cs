@@ -59,7 +59,9 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
     /// <param name="live">The live sessions.</param>
     /// <param name="failed">The boards whose read failed.</param>
     /// <param name="partial">True when the session list left some sources out.</param>
-    internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live, IReadOnlyList<string>? failed = null, bool partial = false)
+    /// <param name="ended">The sessions the list says have ended; only a partial read needs them.</param>
+    internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live, IReadOnlyList<string>? failed = null, bool partial = false,
+        IReadOnlyList<EndedSessionView>? ended = null)
     {
         _boards = [.. boards, .. _boards.Where(b => failed?.Contains(b.Board.Id, StringComparer.Ordinal) == true)];
         foreach (var renamed in live.Where(fresh => _live.Any(old => _said.Contains(old.Ref) && IsSame(old, fresh))))
@@ -67,7 +69,7 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
             _ = _said.Add(renamed.Ref);   // the same session under its own id now: it was said already
         }
 
-        _live = partial ? [.. live, .. _live.Where(old => !live.Any(fresh => IsSame(old, fresh)))] : live;
+        _live = partial ? [.. live, .. _live.Where(old => !live.Any(fresh => IsSame(old, fresh)) && !HasEnded(old, live, ended))] : live;
         Draw();
         if (string.Equals(_text, _stable, StringComparison.Ordinal))
         {
@@ -95,6 +97,12 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
         string.Equals(old.Ref, fresh.Ref, StringComparison.Ordinal)
         || (string.Equals(old.Provider, fresh.Provider, StringComparison.Ordinal)
             && (string.Equals(old.Id, fresh.Host.Session, StringComparison.Ordinal) || (old.LaunchId is { } launch && string.Equals(launch, fresh.LaunchId, StringComparison.Ordinal))));
+
+    // A source that fails can last for days, so an ended session goes on the server's word. Not when its process is still listed under another id: a
+    // Claude record that can't be opened lists the running session by its process, and its own id as ended
+    private static bool HasEnded(SessionRowView old, IReadOnlyList<SessionRowView> live, IReadOnlyList<EndedSessionView>? ended) =>
+        ended?.Any(e => string.Equals(e.Session.Ref, old.Ref, StringComparison.Ordinal)) == true
+        && !live.Any(fresh => old.Pid is not null && fresh.Pid == old.Pid && string.Equals(fresh.Provider, old.Provider, StringComparison.Ordinal));
 
     private IReadOnlyList<SimilarSessionRow> Find(string text) => SimilarSessions.Find(TicketRefs.Find(text), _repo, _boards, _live);
 

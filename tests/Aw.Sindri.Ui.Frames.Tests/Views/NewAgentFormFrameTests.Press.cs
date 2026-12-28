@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -55,6 +57,53 @@ public sealed partial class NewAgentFormFrameTests
         });
 
         Assert.False(open);
+    }
+
+    [Fact]
+    public async Task A_screen_readers_press_opens_a_row_that_just_appeared_6113()
+    {
+        var open = await OnForm((form, view, window) =>
+        {
+            _ = Arrived(form, view, window, "s2");
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(RowButton(view, "s2"))).Invoke();
+            Settle(window);
+            return Task.FromResult(form.IsOpen);
+        });
+
+        Assert.False(open);
+    }
+
+    [Fact]
+    public async Task A_row_is_dimmed_in_place_until_it_takes_a_press_6113()
+    {
+        var seen = await OnForm((form, view, window) =>
+        {
+            var clock = Arrived(form, view, window, "s2");
+            var row = RowButton(view, "s2");
+            var fresh = (row.Opacity, row.Bounds);
+            clock.Advance(TimeSpan.FromMilliseconds(500));
+            Settle(window);
+            return Task.FromResult((Fresh: fresh, Settled: (row.Opacity, row.Bounds)));
+        });
+
+        Assert.Equal((0.5, 1.0), (seen.Fresh.Opacity, seen.Settled.Opacity));
+        Assert.Equal(seen.Fresh.Bounds, seen.Settled.Bounds);
+    }
+
+    [Fact]
+    public async Task A_row_that_moved_is_dimmed_again_6113()
+    {
+        var opacity = await OnForm((form, view, window) =>
+        {
+            var clock = Arrived(form, view, window, "s1");
+            clock.Advance(TimeSpan.FromSeconds(5));
+            Settle(window);
+            Take(form, "s1", "s2");   // a second row moves the older one up
+            Settle(window);
+            return Task.FromResult(RowButton(view, "s1").Opacity);
+        });
+
+        Assert.Equal(0.5, opacity);
     }
 
     private static FakeTimeProvider Arrived(ViewModels.Agents.NewAgentFormViewModel form, NewAgentFormView view, Window window, string id)

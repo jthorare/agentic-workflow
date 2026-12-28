@@ -3,6 +3,10 @@
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
              x:Class="Aw.Sindri.Ui.Views.Agents.NewAgentFormView"
              x:DataType="ag:NewAgentFormViewModel">
+  <UserControl.Styles>
+    <!-- A warning row that does not take a press yet (SettledRows): dimmed as the session sheet dims, in place. -->
+    <Style Selector="Button.fresh"><Setter Property="Opacity" Value="0.5" /></Style>
+  </UserControl.Styles>
   <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Ticket (issue 6113), Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
        in words; the foot error has Retry; the line after a background start has Show it. Esc closes and keeps the text; there is no Cancel button. -->
   <Grid RowDefinitions="Auto,*,Auto" x:Name="NewAgentForm">
