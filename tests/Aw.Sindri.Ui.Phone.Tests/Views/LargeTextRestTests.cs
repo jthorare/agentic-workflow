@@ -65,14 +65,20 @@ public sealed class LargeTextRestTests
         window.Close();
     });
 
+    public static MatrixTheoryData<string, bool, double> Switches => new(["L3-lock-settings", "11-remove"], [false, true], [1, Largest]);
+
     [Theory]
-    [MemberData(nameof(Poses))]
-    public Task The_lock_switch_is_as_high_as_a_finger_needs(bool open, double text) => OnUi(text, () =>
+    [MemberData(nameof(Switches))]
+    public Task A_switch_is_as_high_as_a_finger_needs_with_its_pill_in_the_middle(string fixture, bool open, double text) => OnUi(text, () =>
     {
-        var (window, view) = Open("L3-lock-settings", open);
-        var lockSwitch = view.GetVisualDescendants().OfType<ToggleSwitch>().Single();
-        var area = new Rect(lockSwitch.TranslatePoint(default, window)!.Value, lockSwitch.Bounds.Size);
+        var (window, view) = Open(fixture, open);
+        var choice = view.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+        var area = new Rect(choice.TranslatePoint(default, window)!.Value, choice.Bounds.Size);
         Assert.True(area.Height >= 44 && area.Width >= 44, string.Create(CultureInfo.InvariantCulture, $"the switch is at {area}"));
+
+        var pill = choice.GetVisualDescendants().OfType<Control>().Single(static c => string.Equals(c.Name, "SwitchKnobBounds", StringComparison.Ordinal));
+        var middle = pill.TranslatePoint(new Point(0, pill.Bounds.Height / 2), choice)!.Value.Y;
+        Assert.Equal(choice.Bounds.Height / 2, middle, 0.5);
 
         // why: a hit is found in what was last drawn, and a busy session may not have drawn this window yet
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -80,7 +86,7 @@ public sealed class LargeTextRestTests
         foreach (var spot in (Point[])[new(area.Center.X, area.Top + 2), new(area.Center.X, area.Bottom - 2)])
         {
             var hit = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false);
-            Assert.Contains(lockSwitch, hit.GetSelfAndVisualAncestors());
+            Assert.Contains(choice, hit.GetSelfAndVisualAncestors());
         }
 
         window.Close();
