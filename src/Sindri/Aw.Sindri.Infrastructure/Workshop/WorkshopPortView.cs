@@ -18,8 +18,13 @@ internal sealed record WorkshopPortView(IPAddress? Address, string? Problem)
     /// <param name="path">The path that was asked.</param>
     /// <param name="port">Its port.</param>
     /// <param name="limit">How long Sindri waited.</param>
-    /// <param name="answers">Whether a page answered, without a word on whose it is.</param>
+    /// <param name="status">What the page answered with, without a word on whose it is; null without an answer.</param>
     /// <returns>The sentence.</returns>
-    internal static string Late(string path, int port, TimeSpan limit, bool answers) =>
-        string.Create(CultureInfo.InvariantCulture, $"{path} didn't answer on port {port} in {limit.TotalMinutes:0.#} minutes") + (answers ? "; " + Unknown : string.Empty);
+    internal static string Late(string path, int port, TimeSpan limit, int? status)
+    {
+        var minutes = string.Create(CultureInfo.InvariantCulture, $"{limit.TotalMinutes:0.#} minutes");
+        return status >= 400
+            ? string.Create(CultureInfo.InvariantCulture, $"{path} on port {port} still answers with {status} after {minutes} (fix: name a path that shows a page as \"ready\")")
+            : string.Create(CultureInfo.InvariantCulture, $"{path} didn't answer on port {port} in {minutes}") + (status is null ? string.Empty : "; " + Unknown);
+    }
 }

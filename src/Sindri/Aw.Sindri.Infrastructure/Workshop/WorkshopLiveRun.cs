@@ -200,7 +200,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         while (true)
         {
             var asked = view.Address;
-            var answers = await WorkshopAnswers.Ready(WorkshopAnswers.Address(asked, port, path), _over.Token).ConfigureAwait(false);
+            var status = await WorkshopAnswers.Status(WorkshopAnswers.Address(asked, port, path), _over.Token).ConfigureAwait(false);
             view = Listening(step);   // before and after the answer, so an answer counts only from the server itself
             if (view.Problem is { } wrong)
             {
@@ -208,7 +208,7 @@ internal sealed class WorkshopLiveRun : IDisposable
                 return;
             }
 
-            if (answers && asked is not null && asked.Equals(view.Address))
+            if (status < 400 && asked is not null && asked.Equals(view.Address))
             {
                 Set(() => step.State = step.State == WorkshopStepState.Running ? WorkshopStepState.Ready : step.State);
                 return;
@@ -216,7 +216,7 @@ internal sealed class WorkshopLiveRun : IDisposable
 
             if (_parts.Clock.GetElapsedTime(began) >= _parts.Limits.Ready)
             {
-                Fail(step, WorkshopPortView.Late(path, port, _parts.Limits.Ready, answers));
+                Fail(step, WorkshopPortView.Late(path, port, _parts.Limits.Ready, status));
                 return;
             }
 

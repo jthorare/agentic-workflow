@@ -21,20 +21,20 @@ internal static class WorkshopAnswers
         return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://{host}:{port}{path}"));
     }
 
-    /// <summary>Whether a page answers with a page or a redirect.</summary>
+    /// <summary>What a page answers with.</summary>
     /// <param name="page">Its address.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>True for a status below 400.</returns>
-    internal static async Task<bool> Ready(Uri page, CancellationToken cancellationToken)
+    /// <returns>The HTTP status; a server is ready below 400. Null without an answer.</returns>
+    internal static async Task<int?> Status(Uri page, CancellationToken cancellationToken)
     {
         try
         {
             using var answer = await _http.GetAsync(page, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            return (int)answer.StatusCode < 400;
+            return (int)answer.StatusCode;
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return false;
+            return null;
         }
     }
 

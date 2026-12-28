@@ -31,6 +31,10 @@ The steps start in this order.
 
 `{port}` in `run` is the server's own port. `{port:api}` is the port of the earlier server `api`.
 
+A step that needs a variable with a port in it sets it in `run`: `["/usr/bin/env", "API_URL=http://127.0.0.1:{port:api}", "npm", "run", "dev"]`.
+
+Sindri reads every settings file once, when the run starts. An earlier step can't create a settings file for a later one: that step fails, and the next start needs a new approval.
+
 Sindri refuses a field it doesn't know and a character that a reader can't see. A path that leads out of the repo is refused. The file has at most 64 KB. The schema is `schemas/repo-config/workshop.schema.json`.
 
 ## The approval

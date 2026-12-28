@@ -119,6 +119,20 @@ internal sealed class WorkshopLeftovers(WorkshopRunParts parts)
         {
             _open[record.Id] = record;
             _runs[record.Id] = Left(run);
+            Keep(record);
+        }
+    }
+
+    // The next Sindri needs the processes too. Without them on disk it still has the older record.
+    private void Keep(WorkshopRunRecord record)
+    {
+        try
+        {
+            parts.Records.Write(record);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // this Sindri still knows them
         }
     }
 
@@ -139,6 +153,11 @@ internal sealed class WorkshopLeftovers(WorkshopRunParts parts)
     {
         lock (_gate)
         {
+            if (!_open.ContainsKey(record.Id))
+            {
+                return true;   // a look at the list has just seen that nothing is left
+            }
+
             _runs[record.Id] = _runs[record.Id] with { State = WorkshopRunState.Stopping };
         }
 
