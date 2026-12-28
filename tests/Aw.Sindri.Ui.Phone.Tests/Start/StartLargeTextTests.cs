@@ -22,7 +22,9 @@ namespace Aw.Sindri.Ui.Phone.Tests.Start;
 public sealed class StartLargeTextTests
 {
     private const double Largest = 53d / 17;
-    private const int Keyboard = 270;
+    // why: the closed phone's keyboard as the simulator showed it, 304 of 678 points; the open one's is not measured yet
+    private const int ClosedKeyboard = 304;
+    private const int OpenKeyboard = 270;
     private const string LongRepo = "warehouse-inventory-reconciliation-service";
 
     public static MatrixTheoryData<bool> Poses => new([false, true]);
@@ -38,7 +40,24 @@ public sealed class StartLargeTextTests
     {
         var (window, view) = Open("9-start", open);
         Assert.True(view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus());
-        view.Fit(Edges(open), Keyboard);
+        view.Fit(Edges(open), Keyboard(open));
+        Dispatcher.UIThread.RunJobs();
+
+        var start = view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
+        Assert.Null(start.FindAncestorOfType<ScrollViewer>());
+        window.Close();
+    });
+
+    // why: a computer's long name wraps the line under Start, and a docked Start then leaves the page less
+    [Theory]
+    [MemberData(nameof(Poses))]
+    public Task Start_stays_under_the_page_under_a_long_computer_name(bool open) => OnUi(1, () =>
+    {
+        var (window, view) = Open("9-start", open);
+        view.GetVisualDescendants().OfType<StartView>().Single().DataContext = Form("the-build-machine-in-the-office-on-the-third-floor");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus());
+        view.Fit(Edges(open), Keyboard(open));
         Dispatcher.UIThread.RunJobs();
 
         var start = view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
@@ -53,7 +72,7 @@ public sealed class StartLargeTextTests
         var (window, view) = Open("9-start", open);
         var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
         Assert.True(box.Focus());
-        view.Fit(Edges(open), Keyboard);
+        view.Fit(Edges(open), Keyboard(open));
         Dispatcher.UIThread.RunJobs();
 
         box.Text = string.Concat(Enumerable.Repeat("Retry three times and then stop. ", 8));
@@ -103,14 +122,14 @@ public sealed class StartLargeTextTests
     public Task Every_row_of_an_open_list_is_whole_and_reachable(bool open) => OnUi(Largest, () =>
     {
         var (window, view) = Open("9-start", open);
-        var form = Form();
+        var form = Form("studio-mac");
         view.GetVisualDescendants().OfType<StartView>().Single().DataContext = form;
         Dispatcher.UIThread.RunJobs();
         foreach (var row in form.Rows)
         {
             row.Toggle.Execute(parameter: null);
             Dispatcher.UIThread.RunJobs();
-            view.Fit(Edges(open), Keyboard);
+            view.Fit(Edges(open), Keyboard(open));
             Dispatcher.UIThread.RunJobs();
             var rows = view.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("row")).ToList();
             Assert.True(rows.Count > form.Rows.Count, "no list is open");
@@ -120,7 +139,7 @@ public sealed class StartLargeTextTests
                 button.BringIntoView();
                 Dispatcher.UIThread.RunJobs();
                 var area = new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
-                Assert.True(area.Height >= 44 && area.Left >= 0 && area.Right <= (open ? 866 : 381) + 0.5 && area.Top < window.Height - Keyboard, $"{AutomationProperties.GetName(button)} stands at {area}");
+                Assert.True(area.Height >= 44 && area.Left >= 0 && area.Right <= (open ? 866 : 381) + 0.5 && area.Top < window.Height - Keyboard(open), $"{AutomationProperties.GetName(button)} stands at {area}");
                 var bottom = page.TranslatePoint(default, window)!.Value.Y + page.Viewport.Height;
                 Assert.True(button.Bounds.Height > page.Viewport.Height || area.Bottom <= bottom + 0.5, $"{AutomationProperties.GetName(button)} stands at {area}, the page ends at {bottom}");
                 Assert.All(button.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible), static t =>
@@ -148,12 +167,12 @@ public sealed class StartLargeTextTests
             }
 
             Assert.True(box.Focus(Avalonia.Input.NavigationMethod.Tab));
-            view.Fit(Edges(open), Keyboard);
+            view.Fit(Edges(open), Keyboard(open));
             Dispatcher.UIThread.RunJobs();
             Dispatcher.UIThread.RunJobs();
 
             var area = new Rect(box.TranslatePoint(default, window)!.Value, box.Bounds.Size);
-            Assert.True(area.Height >= 44 && area.Top >= 0 && area.Bottom <= window.Height - Keyboard + 0.5, $"{name} stands at {area}");
+            Assert.True(area.Height >= 44 && area.Top >= 0 && area.Bottom <= window.Height - Keyboard(open) + 0.5, $"{name} stands at {area}");
             if (string.Equals(name, "Port", StringComparison.Ordinal))
             {
                 var presenter = box.GetVisualDescendants().OfType<TextPresenter>().Single();
@@ -182,7 +201,7 @@ public sealed class StartLargeTextTests
         window.Close();
     });
 
-    private static StartViewModel Form()
+    private static StartViewModel Form(string computer)
     {
         var never = new TaskCompletionSource<Result<AgentStartedView>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var choices = new AgentLastStartView(
@@ -191,7 +210,7 @@ public sealed class StartLargeTextTests
             [new(LongRepo, Onboarded: true), new("api", Onboarded: true)],
             [new("codex", "Codex", Installed: true, SignedIn: true), new("claude-code", "Claude Code", Installed: true, SignedIn: false)]);
         var form = new StartViewModel(new StartPorts(
-            "studio-mac",
+            computer,
             _ => Task.FromResult<Result<AgentLastStartView>>(choices),
             _ => never.Task,
             static () => "actid0001",
@@ -202,6 +221,8 @@ public sealed class StartLargeTextTests
         form.Reload.Execute(parameter: null);
         return form;
     }
+
+    private static int Keyboard(bool open) => open ? OpenKeyboard : ClosedKeyboard;
 
     private static Thickness Edges(bool open) => open ? default : new Thickness(0, 0, 85, 0);
 
