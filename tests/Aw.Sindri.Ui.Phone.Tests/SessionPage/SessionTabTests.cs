@@ -236,7 +236,7 @@ public sealed class SessionTabTests
         Assert.True(bubble.CanDismiss);
         _computer.Now = View("idle", Said(1, "mate", "Ready."));
         await Pass(5);
-        Assert.Equal(string.Equals(state, "ended", StringComparison.Ordinal), bubble.CanDismiss);
+        Assert.False(bubble.CanDismiss);
     });
 
     [Fact]
