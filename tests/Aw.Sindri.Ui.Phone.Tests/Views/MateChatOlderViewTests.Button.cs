@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
@@ -80,6 +81,39 @@ public sealed partial class MateChatOlderViewTests
 
         Assert.True(scroll.Offset.Y > 0);
         Assert.Single(computer.Asked);
+        window.Close();
+    });
+
+    // why: a finger on the chat would not stop a coast that the button's own gesture runs
+    [Fact]
+    public Task A_quick_lift_on_the_button_starts_no_coast() => OnUi(() =>
+    {
+        var computer = new Computer(80) { Fails = 1 };
+        var (window, _) = Show(Closed, computer);
+        ToTop(window);
+        var note = Note(window);
+        var scroll = Scroll(window);
+        var coasted = false;
+        window.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasted = true, handledEventsToo: true);
+        Fingers.Draw(window);
+        var from = Fingers.Middle(window, note);
+
+        var finger = window.TouchBegin(from);
+        for (var step = 1; step <= 6; step++)
+        {
+            window.TouchMove(finger, from + new Point(0, -20 * step));
+        }
+
+        window.TouchEnd(finger, from + new Point(0, -120));
+        Dispatcher.UIThread.RunJobs();
+        var lifted = scroll.Offset.Y;
+        // why: a coast runs on the real clock
+        RealTime.Sleep(TimeSpan.FromMilliseconds(100));
+        Fingers.Draw(window);
+
+        Assert.True(lifted > 0);
+        Assert.False(coasted);
+        Assert.Equal(lifted, scroll.Offset.Y);
         window.Close();
     });
 
