@@ -1,6 +1,8 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -157,6 +159,81 @@ public sealed class SpokenMarksTests
 
             Assert.Equal([("Reconnecting", false)], rig.System.Announced);
             window.Close();
+        },
+        TestContext.Current.CancellationToken);
+
+    // why: the second press of a button that fails again is an answer of its own, and must not be silent
+    [Fact]
+    public Task A_pressed_answer_is_spoken_every_time_and_the_mark_of_it_is_not() => OnUi(shown =>
+    {
+        shown.Open();
+
+        shown.Voice.Say("Couldn't load", urgent: false);
+        shown.Voice.Say("Couldn't load", urgent: false);
+        shown.Polite.Text = "Couldn't load";
+        shown.Look();
+
+        Assert.Equal(2, shown.Said.Count);
+    });
+
+    [Fact]
+    public Task An_error_that_comes_while_a_page_opens_is_spoken_when_it_still_stands() => OnUi(shown =>
+    {
+        shown.Look();
+        shown.Urgent.Text = "Not sent";
+        shown.Look();
+        Assert.Empty(shown.Said);
+
+        shown.Clock.Advance(TimeSpan.FromSeconds(1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([("Not sent", true)], shown.Said);
+    });
+
+    [Fact]
+    public Task An_error_that_is_gone_before_the_page_has_opened_is_not_spoken() => OnUi(shown =>
+    {
+        shown.Look();
+        shown.Urgent.Text = "Not sent";
+        shown.Look();
+        shown.Urgent.Text = "";
+        shown.Look();
+
+        shown.Clock.Advance(TimeSpan.FromSeconds(1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(shown.Said);
+    });
+
+    // why: picking a card shows the refusal it already had; the person only opened it
+    [Fact]
+    public Task A_text_that_speaks_changes_only_is_quiet_when_it_comes_with_its_words() => OnUi(shown =>
+    {
+        shown.Open();
+        var old = Marked(AutomationLiveSetting.Assertive);
+        old.Classes.Add("on-change");
+        old.Text = "Refused";
+        shown.Rows.Children.Add(old);
+        shown.Look();
+        Assert.Empty(shown.Said);
+
+        old.Text = "Refused again";
+        shown.Look();
+
+        Assert.Equal([("Refused again", true)], shown.Said);
+    });
+
+    [Fact]
+    public Task The_refusals_of_a_card_speak_changes_only() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SpokenMarksTests).Assembly).Dispatch(
+        () =>
+        {
+            var card = Assert.IsAssignableFrom<IDataTemplate>(new NeedsYouView().Resources["Card"]).Build(null);
+
+            var marked = card!.GetLogicalDescendants().OfType<TextBlock>()
+                .Where(static text => AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off).ToList();
+
+            Assert.Equal(2, marked.Count);
+            Assert.All(marked, static text => Assert.Contains("on-change", text.Classes));
         },
         TestContext.Current.CancellationToken);
 

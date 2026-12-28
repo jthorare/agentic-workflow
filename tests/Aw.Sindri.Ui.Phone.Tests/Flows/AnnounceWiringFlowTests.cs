@@ -23,7 +23,7 @@ public sealed class AnnounceWiringFlowTests
             kept!.Announce("30 older messages loaded");
         });
 
-        Assert.Equal(["30 older messages loaded"], rig.System.Announced);
+        Assert.Equal([("30 older messages loaded", false)], rig.System.Announced);
     }
 
     private sealed class Page : ObservableObject, IPhoneTab
