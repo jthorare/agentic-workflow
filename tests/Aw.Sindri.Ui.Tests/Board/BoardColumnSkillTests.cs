@@ -89,7 +89,7 @@ public sealed class BoardColumnSkillTests
         Assert.Equal(("Loading the skills...", 0, null, false), (column.Skill.Note, column.Skill.Choices.Count, column.Skill.Chosen, column.Skill.CanSave));
         answer.SetResult();
         await opening;
-        Assert.Contains("no answer", column.Skill.Note, StringComparison.Ordinal);
+        Assert.Contains("No answer", column.Skill.Note, StringComparison.Ordinal);
         Assert.Equal((0, null, false), (column.Skill.Choices.Count, column.Skill.Chosen, column.Skill.CanSave));
     });
 
@@ -238,6 +238,71 @@ public sealed class BoardColumnSkillTests
 
         Assert.Equal(("gone", "Not installed here."), (column.Skill.Picked?.Name, column.Skill.Picked?.Description));
     });
+
+    [Fact]
+    public Task A_deleted_skill_says_on_the_column_and_in_the_menu_that_nothing_is_sent() => OnBoard([Rule("proof") with { Paused = true }], async (_, hub) =>
+    {
+        var column = Column(hub);
+        Assert.Equal("/proof (not installed) (paused)", column.Skill.Badge);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(
+            ("proof", false, "/proof is not installed here, so a card that enters In Progress gets nothing."),
+            (column.Skill.Chosen, column.Skill.CanSave, column.Skill.Preview));
+        column.Skill.Chosen = "review";
+        Assert.True(column.Skill.CanSave);
+    });
+
+    [Fact]
+    public Task Without_a_copy_of_the_repo_no_skill_is_called_missing() => OnBoard([Rule("proof")], async (_, hub) =>
+    {
+        _server.SkillsNoCopy = true;
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("/proof", true), (column.Skill.Badge, column.Skill.CanSave));
+    });
+
+    [Fact]
+    public Task After_each_choice_with_the_keys_the_focus_stays_in_the_menu() => OnBoard([], async (window, hub) =>
+    {
+        var open = window.GetVisualDescendants().OfType<Button>()
+            .First(static b => string.Equals(b.Name, "BoardColumnSkillButton", StringComparison.Ordinal) && b.DataContext is BoardColumnViewModel held && string.Equals(held.Key, Doing, StringComparison.Ordinal));
+        Click(open);
+        var panel = (Control)((Flyout)open.Flyout!).Content!;   // why: the button above declares its flyout with a panel in it
+        var picker = Find<ComboBox>(panel, "ColumnSkillPicker");
+        _ = picker.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+
+        for (var choice = 0; choice < 10; choice++)
+        {
+            Press(Focused(panel), PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+            Assert.True(picker.IsDropDownOpen, "Alt+Down opens the list");
+            Press(Focused(panel), choice % 2 == 0 ? PhysicalKey.ArrowDown : PhysicalKey.ArrowUp);
+            Press(Focused(panel), PhysicalKey.Enter);
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(picker, Focused(panel));
+        }
+
+        Press(Focused(panel), PhysicalKey.Tab);
+        Press(Focused(panel), PhysicalKey.Tab);
+        Assert.Same(Find<Button>(panel, "ColumnSkillSave"), Focused(panel));
+        Press(Focused(panel), PhysicalKey.Escape);
+        Assert.False(open.Flyout!.IsOpen);
+    });
+
+    private static Control Focused(Control within) => (Control)TopLevel.GetTopLevel(within)!.FocusManager!.GetFocusedElement()!;   // why: the menu is open, so something holds the focus
+
+    private static void Press(Control at, PhysicalKey key, RawInputModifiers held = RawInputModifiers.None)
+    {
+        var top = TopLevel.GetTopLevel(at)!;   // why: a focused control is on screen
+        top.KeyPressQwerty(key, held);
+        top.KeyReleaseQwerty(key, held);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static BoardBindingRowView Bound(string workflow) => Rule("x") with { Id = "bnd_workflow", Skills = null, Workflow = workflow };
 
