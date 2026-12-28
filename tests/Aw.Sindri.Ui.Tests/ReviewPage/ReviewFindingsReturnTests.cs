@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -72,7 +73,7 @@ public sealed class ReviewFindingsReturnTests
         Succeed();   // the run ends while the page is away: no time passes here, so no poll of an old watch can see it
 
         shell.GoTo(PageId.Reviews);
-        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
 
         AssertShowsTheFinding(shell);
     }, Token);
@@ -98,7 +99,7 @@ public sealed class ReviewFindingsReturnTests
         _server.WorkflowRunsAnswers["pr-review"] = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
 
         shell.GoTo(PageId.Reviews);
-        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), Token);   // a watch that was never ended would wait for the clock
+        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);   // a watch that was never ended would wait for the clock
 
         Assert.Equal((true, string.Empty), (findings.CanReview, findings.Status));
     }, Token);
@@ -119,7 +120,7 @@ public sealed class ReviewFindingsReturnTests
 
     // A row of the runs list; only run 1 has a run to read, as the others are of other pull requests.
     private static string Row(int occurrence, string status) =>
-        $$"""{"id":"pr-review@1:{{occurrence}}","revision":1,"status":"{{status}}","trigger":"manual","startedAt":"2026-01-01T00:00:00Z","endedAt":null,"error":null}""";
+        $$"""{"id":"pr-review@1:{{occurrence.ToString(CultureInfo.InvariantCulture)}}","revision":1,"status":"{{status}}","trigger":"manual","startedAt":"2026-01-01T00:00:00Z","endedAt":null,"error":null}""";
 
     [Theory]
     [InlineData(nameof(PageId.Home))]
