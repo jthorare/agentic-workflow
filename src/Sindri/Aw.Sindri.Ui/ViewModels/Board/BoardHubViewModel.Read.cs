@@ -67,8 +67,7 @@ internal sealed partial class BoardHubViewModel
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
                 TakeLinked();
-                LoadQuestions(url);
-                LoadLastMessage();
+                LoadWhatCardsSay(url);
                 FollowDecision();
             }
 
@@ -92,6 +91,14 @@ internal sealed partial class BoardHubViewModel
             _ = _bindingsCache.Remove(board);
             ShowNone();   // the board went between the two reads
         }
+    }
+
+    // What the board's answer leaves out: the open questions, the open card's last message and the reviews.
+    private void LoadWhatCardsSay(Uri url)
+    {
+        LoadQuestions(url);
+        LoadLastMessage();
+        LoadReviews(url);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -152,7 +159,7 @@ internal sealed partial class BoardHubViewModel
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
             ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
-            _ = ReadSeatAgain();   // a launch changes the seat and nothing on the board
+            _ = LoadReplies(CancellationToken.None);   // a launch or a stuck send changes the replies and nothing on the board
             return;
         }
 

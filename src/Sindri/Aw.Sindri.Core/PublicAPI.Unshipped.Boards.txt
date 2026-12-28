@@ -813,3 +813,37 @@ Aw.Sindri.Core.WaitingNotices.IAskingCards
 Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.DeliveredSince(Aw.Sindri.Core.Ids.BoardCardId card, string! keyPrefix, System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.get -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.CommentKey.init -> void
+const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AgentMarker = "<!-- sindri-agent -->" -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Commenter.init -> void
+static Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.IsAgentReply(string? body) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.ReviewCommentNotPosted -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Reviews.ReviewPullLinks
+Aw.Sindri.Core.Reviews.ReviewPullLinks.ReviewPullLinks(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Reviews.IReviewRepos! repos, Aw.Sindri.Core.Reviews.IReviewFacts! facts) -> void
+Aw.Sindri.Core.Reviews.ReviewPullLinks.Find(string! owner, string! repo, int number, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Reviews.ReviewPullFound!>!>
+static Aw.Sindri.Core.Reviews.ReviewPullLinks.NotFound(string! slug, int number) -> Aw.Kernel.Error!
+Aw.Sindri.Core.Reviews.ReviewPullFound
+Aw.Sindri.Core.Reviews.ReviewPullFound.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewPullFound!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Deconstruct(out string! Slug, out string! Link, out string! Author, out string! Login, out Aw.Sindri.Core.Profile.SindriProfile! Profile) -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Equals(Aw.Sindri.Core.Reviews.ReviewPullFound? other) -> bool
+Aw.Sindri.Core.Reviews.ReviewPullFound.ReviewPullFound(string! Slug, string! Link, string! Author, string! Login, Aw.Sindri.Core.Profile.SindriProfile! Profile) -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Author.get -> string!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Author.init -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Link.get -> string!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Link.init -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Login.get -> string!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Login.init -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Profile.get -> Aw.Sindri.Core.Profile.SindriProfile!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Profile.init -> void
+Aw.Sindri.Core.Reviews.ReviewPullFound.Slug.get -> string!
+Aw.Sindri.Core.Reviews.ReviewPullFound.Slug.init -> void
+override Aw.Sindri.Core.Reviews.ReviewPullFound.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Reviews.ReviewPullFound.GetHashCode() -> int
+override Aw.Sindri.Core.Reviews.ReviewPullFound.ToString() -> string!
+static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
+static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool

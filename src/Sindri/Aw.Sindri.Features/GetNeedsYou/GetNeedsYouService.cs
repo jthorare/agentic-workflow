@@ -8,6 +8,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Triage;
@@ -30,27 +31,29 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
     public async ValueTask<Result<GetNeedsYouResponse>> Handle(GetNeedsYouRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("the needs-you list needs a caller");
         }
 
         var current = status.Current;
-        var setup = await live.Read(cancellationToken).ConfigureAwait(false);   // at most two rows, read at request time: hashed as served, so every input they read (jobs, profile, consent, the mcp switch) is in the tag
+        var (setup, asking) = await live.Read(caller, cancellationToken).ConfigureAwait(false);   // read at request time: hashed as served, so every input they read is in the tag
         var marks = await Marks(setup, current, cancellationToken).ConfigureAwait(false);
         if (marks.IsError)
         {
             return marks.Error;
         }
 
-        var tag = TagOf(marks.Value, setup, current, json);
+        // why: the asking launches also take waiting lines out of the folded rows, which the served rows alone don't show
+        var told = asking.Count == 0 ? "" : "asking=" + string.Join(',', asking.Select(static a => a.Value).Order(StringComparer.Ordinal));
+        var tag = TagOf(marks.Value + told, setup, current, json);
         if (request.IfNoneMatch is not null && string.Equals(request.IfNoneMatch, tag, StringComparison.Ordinal))
         {
             return new GetNeedsYouResponse([], Empty: null, current.AsOf, Tag: tag, NotModified: true);
         }
 
         // why: the marks are read before the rows, so a write between the two gives a body newer than its tag: the next poll misses once, never a stale 304
-        var rows = await ReadRows(setup, cancellationToken).ConfigureAwait(false);
+        var rows = await ReadRows(setup, asking, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)
         {
             return rows.Error;
@@ -61,7 +64,7 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
     }
 
     /// <summary>The folded rows with the setup rows, sorted, each decision row joined to its pending decision.</summary>
-    private async ValueTask<Result<List<NeedsYouRow>>> ReadRows(IReadOnlyList<NeedsYouRow> setup, CancellationToken cancellationToken)
+    private async ValueTask<Result<List<NeedsYouRow>>> ReadRows(IReadOnlyList<NeedsYouRow> setup, IReadOnlyList<LaunchId> asking, CancellationToken cancellationToken)
     {
         var records = await views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
@@ -69,7 +72,7 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
             return records.Error;
         }
 
-        var folded = records.Value.Select(static r => r.Row).ToList();
+        var folded = records.Value.Select(static r => r.Row).Where(r => !AgentAsksRows.SaysTheSame(r.Id, asking)).ToList();
         var seen = folded.Select(static r => r.Id).ToHashSet();
         var read = setup.Where(r => !seen.Contains(r.Id));   // a stalled run's row gives way to the park row the run's own failure folds
         var joined = await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);

@@ -165,8 +165,11 @@ internal static partial class Labels
     /// <summary>The button that adds a card and starts its agent.</summary>
     internal const string BoardAddAndStart = "Add and start";
 
-    /// <summary>The tooltip of "Add and start": which agent it starts, and how to get another one.</summary>
+    /// <summary>The tooltip of "Add and start" without its list of agents: which agent it starts, and how to get another one.</summary>
     internal const string BoardAddAndStartTip = "Starts Claude Code. For another agent, add the card, open it, pick the agent, then press Start.";
+
+    /// <summary>The tooltip of "Add and start" with its list of agents.</summary>
+    internal const string BoardAddAndStartListTip = "Adds the card and starts the agent shown under this button.";
 
     /// <summary>Why a long message adds no card.</summary>
     internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
@@ -275,10 +278,6 @@ internal static partial class Labels
         failing > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open · {failing} failing")
             : string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open");
-
-    /// <summary>Card Review button label: "Review" for 1 PR, "Review 2" for multiple.</summary>
-    internal static string BoardReviewCount(int count) =>
-        count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{BoardReviewPr} {count}") : BoardReviewPr;
 
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");

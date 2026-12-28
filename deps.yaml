@@ -430,6 +430,11 @@ edges:
     status: current
     note: "Result, JSON (the in-app server and the client)"
   - from: SindriUi
+    to: Redaction
+    kind: project
+    status: current
+    note: "a fault marked on a running page (issue 7048): the page's texts are scrubbed in the app before they are cut short, because half a secret matches no rule of the server's scrub"
+  - from: SindriUi
     to: UiDriver
     kind: project
     status: current

@@ -11,8 +11,19 @@ internal static partial class BoardCardQuickActionResolver
     private static string? FinishedColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase)) ?? (columns.Count > 0 ? columns[^1] : null);
 
-    private static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
-        card.IsDoneColumn || (columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
+    // why: a finished card's button is never Resume, so a second press of the move that finished it brings no agent back (issue 7038); the menu has Resume.
+    // A workflow on that button may still have a step that runs an agent
+    private static bool ResumesFirst(BoardCardViewModel card, IReadOnlyList<string> columns) => card.AgentEnded && !IsFinished(card, columns);
+
+    /// <summary>
+    /// True when the card's work is finished: it stands in a column that is named so, or in the last one with its pull request merged or closed. The last column alone says nothing: it can be
+    /// one for work, or one that only a card names, which the board draws at the end.
+    /// </summary>
+    /// <param name="card">The board card.</param>
+    /// <param name="columns">The board's columns, in order.</param>
+    /// <returns>True for finished work.</returns>
+    internal static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
+        card.IsDoneColumn || ((card.IsPrMerged || card.IsPrClosed) && columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
 
     // the column the menu's move goes to; a merged card that stands in a finished column has none
     private static string? MenuColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>
@@ -20,10 +31,10 @@ internal static partial class BoardCardQuickActionResolver
         : IsFinished(card, columns) ? null
         : FinishedColumn(columns);
 
-    // why: Resume gave its place on the button to the finished column, so it stays here, unless it would be refused
+    // why: Resume is not on the button of a finished card or in front of the finished column, so it stays here, unless it would be refused
     private static void AddResumeMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card, IReadOnlyList<string> columns)
     {
-        if (card.AgentEnded && FinishColumn(card, columns) is not null && ResolveEnded(card) is { } resume)
+        if (card.AgentEnded && (IsFinished(card, columns) || FinishColumn(card, columns) is not null) && ResolveEnded(card) is { } resume)
         {
             items.Add(resume);
         }

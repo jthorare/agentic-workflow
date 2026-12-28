@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Skills;
@@ -44,7 +45,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddSingleton<ITemporalServer, DevServerTemporal>()
             .AddAgentRuntime()
             .AddGraphEngine()
-            .AddSingleton(provider => SindriWorker.Options(settings, provider.GetRequiredService<WorkerActivities>()))
+            .AddSingleton(provider => SindriWorker.Options(settings, provider.GetRequiredService<WorkerActivities>(), provider.GetRequiredService<HeldLease>()))
             .AddSingleton<TemporalFrontend>()
             .AddSingleton<ILaunchRequests, LaunchRequestsView>()       // API P10a U9: the item's launch still requested, read from the launches view (UI E-19)
             .AddSingleton<ITemporalWorker, SindriWorkerHost>()

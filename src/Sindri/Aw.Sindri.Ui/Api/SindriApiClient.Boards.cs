@@ -90,6 +90,10 @@ internal sealed partial class SindriApiClient
         Call<CardWakeResult>(api, HttpMethod.Post, BoardRoutes.Wake, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
     /// <inheritdoc />
+    public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken) =>
+        Call<CardPictureKeptView>(api, HttpMethod.Post, BoardRoutes.Attachments, cancellationToken, new CallOptions(Content: AwJson.Serialize(new KeepCardPictureBody(card, "page.png", png), Json)));
+
+    /// <inheritdoc />
     public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken) =>
         Call<CardWakeCancelResult>(api, HttpMethod.Post, BoardRoutes.WakeCancel, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
@@ -112,6 +116,10 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken) =>
         Get<BoardBindingsListView>(api, BoardRoutes.Bindings(board), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<BoardAgentsView>> ListBoardAgents(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<BoardAgentsView>(api, BoardRoutes.Agents(board), cancellationToken, view: true);
 
     /// <inheritdoc />
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken) =>

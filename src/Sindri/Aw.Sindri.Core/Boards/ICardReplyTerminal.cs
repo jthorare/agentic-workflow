@@ -11,6 +11,12 @@ public interface ICardReplyTerminal
     /// <returns><see cref="TerminalInput.Ready"/> when a line can be typed now, else the cause.</returns>
     public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken);
 
+    /// <summary>Whether the agent's input box can be seen and is empty.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also for an agent whose box can't be read.</returns>
+    public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken);
+
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="line">One line without control characters.</param>

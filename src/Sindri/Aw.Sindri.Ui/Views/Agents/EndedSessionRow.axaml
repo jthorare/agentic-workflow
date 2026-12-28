@@ -1,19 +1,21 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
+             xmlns:ctl="using:Aw.Sindri.Ui.ViewModels.Controls"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              x:Class="Aw.Sindri.Ui.Views.Agents.EndedSessionRow"
              x:DataType="ag:EndedSessionViewModel">
-  <!-- One session that ended recently: what it was, when, and the command that resumes it, with Copy. -->
+  <!-- One session that ended recently: what it was, when, what the agent said last, and the command that resumes it, with Copy. -->
   <UserControl.Styles>
     <Style Selector="TextBlock#EndedStatus"><Setter Property="MinWidth" Value="128" /></Style>
   </UserControl.Styles>
-  <Border x:Name="EndedRowFrame" Classes="item-row session-row clickable" Classes.selected="{Binding IsSelected}" Focusable="True"
+  <Border x:Name="EndedRowFrame" KeyDown="OnFrameKey" Classes="item-row session-row clickable" Classes.selected="{Binding IsSelected}" Focusable="True"
           AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
     <!-- The first column is the live table's status column (the shared size group AgStatus under the page's scope), so both title columns start at the same x (#2693). -->
     <Grid MinHeight="{StaticResource Row.Height.Default}" VerticalAlignment="Center">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" SharedSizeGroup="AgStatus" />
-        <ColumnDefinition Width="2*" /><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="2*" /><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="EndedStatus" Classes="body-strong" Margin="0,0,8,0" Text="{Binding StatusText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <Grid x:Name="EndedTitle" ColumnDefinitions="Auto,*" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
@@ -23,7 +25,14 @@
       <TextBlock x:Name="EndedRepo" Grid.Column="2" Classes="caption subtle" Text="{Binding RepoText}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="EndedResume" Grid.Column="3" Classes="caption mono" Text="{Binding ResumeText}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="EndedAgo" Grid.Column="4" Classes="caption subtle" Text="{Binding EndedText}" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-      <Button x:Name="EndedCopy" Grid.Column="5" Classes="copy" Click="OnCopy" IsEnabled="{Binding CanCopy}" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding CopyName}">
+      <Button x:Name="EndedMessage" Grid.Column="5" Classes="accent-link" Content="{Binding MessageLabel}" Click="OnMessage" Padding="4,2" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding MessageName}">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight">
+            <controls:LastMessageView DataContext="{Binding LastMessage}" x:DataType="ctl:StepMessageViewModel" />
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <Button x:Name="EndedCopy" Grid.Column="6" Classes="copy" Click="OnCopy" IsEnabled="{Binding CanCopy}" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding CopyName}">
         <TextBlock Classes="caption" Text="{Binding CopyLabel}" />
       </Button>
     </Grid>
