@@ -27,4 +27,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Mate.MateAskView)), JsonSerializable(typeof(MateEndpoints.AskMateBody)), JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]   // card agents asking the home Mate (#6109)
 [JsonSerializable(typeof(Features.Boards.ListBoardAgentsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardAgentsResponse))]   // the agents of the Add card form (issue 7014)
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest)), JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse)), JsonSerializable(typeof(ReviewFindingBody))]   // #6742: post one finding
+[JsonSerializable(typeof(BoardLayoutUpdated)), JsonSerializable(typeof(Features.Boards.SetBoardLayoutRequest)), JsonSerializable(typeof(BoardEndpoints.SetBoardLayoutBody))]   // board name and icon (#6105)
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

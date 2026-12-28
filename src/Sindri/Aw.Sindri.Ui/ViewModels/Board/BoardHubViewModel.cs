@@ -94,7 +94,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     public ObservableCollection<BoardChip> Buckets { get; } = [];
 
     /// <summary>The board's name; empty before the first board is read.</summary>
-    public string BoardName { get; private set => Set(ref field, value); } = string.Empty;
+    public string BoardName { get; private set { Set(ref field, value); OnChanged(nameof(BoardDisplayName)); } } = string.Empty;
 
     /// <summary>True until the first answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); } = true;

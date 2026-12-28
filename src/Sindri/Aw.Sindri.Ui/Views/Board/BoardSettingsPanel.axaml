@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardSettingsPanel"
              x:DataType="board:BoardHubViewModel">
   <!-- Right Board Settings & Stage Workflows panel (issue 5524):
@@ -11,7 +12,7 @@
       <!-- Header: Title + Close. Outside the scrolled part, so the scroll bar never lies on the close button -->
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <StackPanel Spacing="2">
-          <TextBlock Classes="caption mono subtle" Text="{Binding BoardName}" />
+          <TextBlock Classes="caption mono subtle" Text="{Binding BoardDisplayName}" />
           <TextBlock x:Name="SettingsPanelTitle" Classes="section-title" Text="{Binding SettingsTitle}" />
         </StackPanel>
         <Button x:Name="SettingsCloseButton" Grid.Column="1" Classes="board-col-icon" Content="×" Click="OnClose" VerticalAlignment="Top"
@@ -21,6 +22,40 @@
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <!-- the right margin is the room of the wide scroll bar -->
         <StackPanel Spacing="12" Margin="0,0,16,0">
+          <!-- Board name and icon (issue 6105) -->
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsNameTitle}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox x:Name="SettingsNameBox" Text="{Binding DraftName, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.BoardSettingsNamePrompt}"
+                         KeyDown="OnNameKeyDown" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsNamePrompt}" />
+                <Button x:Name="SettingsSaveNameButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsNameSave}" Click="OnSaveName"
+                        IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsNameSave}" />
+              </Grid>
+              <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsIconTitle}" />
+              <ItemsControl x:Name="SettingsIconChoices" ItemsSource="{Binding IconChoices}" IsEnabled="{Binding CanSaveLayout}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Content="{Binding}" Click="OnPickIcon" Margin="0,0,4,4" Padding="6,2" AutomationProperties.Name="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBox x:Name="SettingsIconBox" Text="{Binding DraftIcon, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.BoardSettingsIconPrompt}"
+                         KeyDown="OnIconKeyDown" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsIconPrompt}" />
+                <Button x:Name="SettingsSaveIconButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsIconSave}" Click="OnSaveIcon"
+                        IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsIconSave}" />
+                <Button x:Name="SettingsClearIconButton" Grid.Column="2" Content="{x:Static vm:Labels.BoardSettingsIconClear}" Click="OnClearIcon"
+                        IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsIconClear}" />
+              </Grid>
+              <TextBlock x:Name="SettingsNameErrorText" Classes="caption error" Text="{Binding NameError}" IsVisible="{Binding HasNameError}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding NameError}" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+          </Border>
+
           <!-- Auto-move Toggle Card -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="6">

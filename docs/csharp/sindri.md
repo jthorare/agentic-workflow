@@ -981,6 +981,10 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 - A card can't be added by hand. Triage and project boards can't be connected.
 - Sindri only reads from Linear.
 
+### A board's name and icon
+
+`sindri board layout <board>`, the MCP tools `board_layout_update` and `board_set_icon` and the app's board settings rename a board and set or clear its icon (an emoji or short symbol, at most 4 characters or emoji). A name another board of the repo has is refused (SND-BOARD-409), the Triage board keeps its name, and no other board can take it.
+
 ## Board cards (`sindri board card`)
 
 One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb, with two exceptions: a card's own agent can't remove it (see "Remove from board and restore"), and only the owner merges a card's pull request (`docs/teams/work/seams.md`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
