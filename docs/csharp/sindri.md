@@ -1680,6 +1680,7 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - Sindri types into a resumed Claude Code only after its input box shows, because a long conversation takes seconds to load. While no box
   shows, the message waits, and after 2 minutes the card asks you to open the terminal.
 - When the screen does not prove that a message arrived, Sindri looks for it in the agent's own conversation. A message that is there counts as delivered.
+  One line proves only one message, and only when it is from after Sindri typed that message.
   Sindri sends a message again by itself only when it is certain that the message is not there. Only plain text goes out again, at most once more. Any other
   message stays uncertain and blocks the card. The card says what Sindri knows about it, and you release it or send it again.
 
