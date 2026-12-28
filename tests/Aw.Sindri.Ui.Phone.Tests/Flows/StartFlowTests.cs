@@ -52,6 +52,7 @@ public sealed class StartFlowTests
         var actId = ActId(_rig.Sindri.Sent[^1]);
         _rig.Sindri.On("GET /sindri/sessions", Sessions("sindri-" + actId));
         await wall.Reload.Run();
+        Assert.Equal(string.Empty, wall.Message);
         Assert.Equal("started", _opened[^1].Id);
     });
 
@@ -159,11 +160,11 @@ public sealed class StartFlowTests
     {
         static string Row(string id, string host) => string.Format(
             CultureInfo.InvariantCulture,
-            """{{"ref":"claude-code/{0}","provider":"claude-code","providerLabel":"Claude","id":"{0}","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":{1},"pane":null,"socket":null}},"lane":null,"launchId":null,"startedAt":null,"since":"2026-01-01T00:00:00Z","focus":{{"action":"none","possible":false,"why":null}},"title":null,"pid":null}}""",
+            """{{"ref":"claude-code/{0}","provider":"claude-code","providerLabel":"Claude","id":"{0}","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":{1},"pane":null,"socket":null}},"lane":null,"launchId":null,"startedAt":null,"since":"2026-01-01T00:00:00Z","focus":{{"method":"none","possible":false,"why":null}},"title":null,"pid":null}}""",
             id,
             host);
         var rows = tmux is null ? Row("other", "null") : Row("other", "null") + "," + Row("started", "\"" + tmux + "\"");
-        return $$"""{"sessions":[{{rows}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"asOf":"2026-01-01T00:00:00Z"}""";
+        return $$"""{"sessions":[{{rows}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""";
     }
 
     private sealed class Silent : IWallTerminal
