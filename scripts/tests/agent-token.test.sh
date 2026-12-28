@@ -276,6 +276,24 @@ DFL='import os, signal, sys
 for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM, signal.SIGPROF, signal.SIGUSR1, signal.SIGALRM):
     signal.signal(s, signal.SIG_DFL)
 os.execvp(sys.argv[1], sys.argv[1:])'
+# round_state: what a round left, for a failure that nobody can repeat (#7042). Files older than the round mean a reused
+# folder; a request that isn't the script's means another sender; an error line, that the wrapper couldn't write its pid.
+# Names, sizes and ages only: `ls -l` would print the account's name. Paths are cut to <work> and <repo>.
+round_state() {
+  {
+    echo "folder: $(basename "$SRV"), port $(cat "$SRV/port")"
+    python3 - "$SRV" "$WORK/curl.pid" <<'PY'
+import os, sys, time
+srv, pid = sys.argv[1:]
+for p in sorted(os.path.join(srv, n) for n in os.listdir(srv)) + [pid]:
+    st = os.stat(p)
+    print(f"{os.path.basename(p)}: {st.st_size} bytes, {time.time() - st.st_mtime:.2f} s old")
+PY
+    echo "curl.pid: [$(cat "$WORK/curl.pid")]"
+    echo "requests.jsonl:"; cat "$SRV/requests.jsonl"
+    echo "stderr of the script:"; cat "$WORK/sig.err"
+  } 2>&1 | sed -e "s#$WORK#<work>#g" -e "s#$ROOT#<repo>#g" -e 's/^/# /'
+}
 # signal_mid_request "SIG [SIG2 ...]" WANT [kill]: send the signals back to back
 # to the script while the fake holds the request. WANT is the exit code or
 # "nonzero". With "kill" (SIGKILL: nothing can clean up) the request job
@@ -293,8 +311,7 @@ signal_mid_request() {
   fi
   if ! [ -s "$WORK/curl.pid" ]; then
     echo "not ok - $name: curl pid not recorded"; kill "$tpid" 2>/dev/null
-    # Files older than this round mean a reused folder; an error line means that the wrapper could not write its pid (#7042).
-    { date; ls -la "$SRV" "$WORK/curl.pid"; cat "$WORK/sig.err"; } 2>&1 | sed 's/^/# /'
+    round_state
     exit 1
   fi
   t0="$(ms)"
