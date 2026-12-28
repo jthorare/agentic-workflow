@@ -36,7 +36,7 @@ internal static class EndpointTable
         _ = queries.MapGetItemTimeline();
         _ = MapProjectQueries(queries);
         _ = queries.MapGetQueue().MapGetReviews().MapGetReviewPage().MapGetLibrary().MapGetLibraryDoc().MapListLinearIssues().MapGetLinearIssue().MapGetLinearTriage();
-        _ = queries.MapGetSession().MapGetLastStart();
+        _ = queries.MapGetSession().MapEndedSessionMessage().MapGetLastStart();
         _ = queries.MapGetRunSuspension();
         _ = queries.MapGetNeedsYou();
         _ = queries.MapListDecisions();
@@ -146,7 +146,7 @@ internal static class EndpointTable
         _ = commands.MapMissionWrites();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapPostReviewFinding().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();

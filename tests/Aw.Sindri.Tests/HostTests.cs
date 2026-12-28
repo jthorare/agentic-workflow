@@ -1,7 +1,9 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
@@ -13,11 +15,14 @@ using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
+using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests;
 
@@ -32,6 +37,32 @@ public sealed class HostTests : IDisposable
         }
     }
 
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_ledger_refuses_every_write_while_the_lease_is_paused()
+    {
+        await using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+        var held = provider.GetRequiredService<HeldLease>();
+        var grant = new LeaseGrant(FakeProcessProbe.Holder(1), 1, DateTimeOffset.UnixEpoch);
+        held.Hold(grant);
+        _ = held.PauseWrites(grant, DateTimeOffset.UnixEpoch);
+
+        var refused = await provider.GetRequiredService<LedgerDatabase>().BeginWrite(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.LeasePaused.Code, refused.Error.Code);   // why (issue 7057): the container hands the ledger the one held lease
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_workflow_worker_waits_out_a_pause_of_the_writes()
+    {
+        await using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+
+        var worker = provider.GetRequiredService<TemporalWorkerOptions>();
+
+        Assert.Contains(worker.Interceptors ?? [], static i => i is PauseInterceptor);   // why (issue 7057): without it a pause of more than 51 s fails the runs
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void Every_registered_service_resolves_in_a_scope()

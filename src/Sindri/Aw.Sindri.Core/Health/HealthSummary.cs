@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Health;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Core.Health;
 public static class HealthSummary
 {
     private const string SchedulerCode = "SND-SCHED-001";
+    private static readonly TimeSpan _pauseShown = TimeSpan.FromHours(12);
 
     /// <summary>The health for these inputs.</summary>
     /// <param name="running">Whether this process holds the lease.</param>
@@ -71,6 +73,35 @@ public static class HealthSummary
         var problems = report.Problems.Append(new HealthProblem("SND-BUILD-001", StaleBuild.Sentence(running!, installed!), "the running build is not the installed one")).ToList();   // why: Is is true only when both are known
         var word = report.Word == HealthWord.Healthy ? HealthWord.Degraded : report.Word;
         return new HealthReport(word, problems, Sentence(word, problems));
+    }
+
+    /// <summary>
+    /// A report that also names a pause of the writes (issue 7057). While it lasts, a healthy report is degraded. Afterwards the line stays for
+    /// 12 hours, so a person who was away reads what happened, and the word stays as it is: nothing is wrong any more.
+    /// </summary>
+    /// <param name="report">The report so far.</param>
+    /// <param name="pause">The last pause, or null.</param>
+    /// <param name="now">The current time; null shows a pause that ended without its age.</param>
+    /// <returns>The report; the same one when there was no pause, or it ended long ago.</returns>
+    public static HealthReport WithPause(HealthReport report, LeasePause? pause, DateTimeOffset? now)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (pause is null || now - pause.Until > _pauseShown)
+        {
+            return report;
+        }
+
+        if (pause.Until is not { } until)
+        {
+            var lasting = report.Problems.Append(new HealthProblem(SindriErrors.LeasePaused.Code, "This computer is very busy, so Sindri can't save right now. It keeps trying and goes on by itself. Your agents keep running.", "saving is paused because this computer is very busy")).ToList();
+            var word = report.Word == HealthWord.Healthy ? HealthWord.Degraded : report.Word;
+            return new HealthReport(word, lasting, Sentence(word, lasting));
+        }
+
+        var length = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, (int)(until - pause.From).TotalSeconds)} s");
+        var ago = now is { } at ? " " + AgeWords.Ago(at - until) : string.Empty;
+        var over = new HealthProblem(SindriErrors.LeasePaused.Code, $"This computer was very busy, so Sindri saved nothing for {length}. It went on by itself{ago}. Check a change that you made in that time.", $"saving was paused for {length} and works again");
+        return report with { Problems = [.. report.Problems, over] };
     }
 
     /// <summary>A report that also counts the agent runs whose session ended its turn without a report and is still not ended (issue #1000): any make a healthy report degraded, and join its problems and sentence.</summary>

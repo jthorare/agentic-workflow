@@ -296,6 +296,9 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             case [var provider, var id]:
                 _ = await server.Session(uri, provider, id, cancellationToken);
                 return Answer(server.SessionOneAnswer(provider, id));
+            case [var provider, var id, "last-message"]:
+                _ = await server.EndedSessionMessage(uri, provider, id, cancellationToken);
+                return Answer(server.EndedMessageAnswer);
             default:
                 return Text(HttpStatusCode.NotFound, "{}", "application/json");
         }

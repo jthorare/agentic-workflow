@@ -22,7 +22,7 @@ internal sealed partial class ShellView
     // Ctrl+Z (⌘Z) outside a text field and over no layer; in a text field it is the field's own undo.
     private bool ToastUndoKey(KeyEventArgs e) =>
         Shell is { } shell && !OverlayOpen && IsToastUndoKey(e.Key, e.KeyModifiers, OperatingSystem.IsMacOS())
-        && shell.Toast.PressUndoKey(inTextField: e.Source is TextBox);
+        && shell.Toast.PressUndoKey(inTextField: IsTyping(e));
 
     // The toast hid (it timed out, or Undo was clicked): when focus was on it and so is nowhere now, it goes to the page region like after Esc.
     internal void ToastHidden() =>

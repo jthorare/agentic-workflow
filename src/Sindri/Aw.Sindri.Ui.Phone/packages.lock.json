@@ -76,6 +76,9 @@
       "aw.kernel": {
         "type": "Project"
       },
+      "aw.redaction": {
+        "type": "Project"
+      },
       "aw.remotelink.core": {
         "type": "Project",
         "dependencies": {
@@ -91,6 +94,7 @@
           "Avalonia.Fonts.Inter": "[12.1.6, 12.1.6]",
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },

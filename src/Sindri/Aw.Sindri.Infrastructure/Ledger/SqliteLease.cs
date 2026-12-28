@@ -10,16 +10,10 @@ internal sealed class SqliteLease(LedgerDatabase database, IProcessProbe probe, 
 {
     public async ValueTask<Result<LeaseGrant>> Acquire(LeaseHolder candidate, CancellationToken cancellationToken)
     {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        var begun = await database.BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
-            return LedgerDatabase.Translate(begun.Error);
+            return begun.Error;
         }
 
         await using (begun.Value.ConfigureAwait(false))
@@ -47,6 +41,29 @@ internal sealed class SqliteLease(LedgerDatabase database, IProcessProbe probe, 
 
     public ValueTask<Result<LeaseGrant>> Renew(LeaseGrant grant, CancellationToken cancellationToken) =>
         Change(grant, renew: true, cancellationToken);
+
+    public async ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken)
+    {
+        var begun = await database.BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
+        if (begun.IsError)
+        {
+            return begun.Error;
+        }
+
+        await using (begun.Value.ConfigureAwait(false))
+        {
+            var row = await LeaseReads.Current(begun.Value, cancellationToken).ConfigureAwait(false);
+            var now = clock.GetUtcNow();
+            var decision = row.IsError ? row.Error : LeaseDecision.Reclaim(row.Value, expired, now);
+            if (decision.IsError)
+            {
+                return decision.Error;
+            }
+
+            var committed = await LeaseReads.WriteAndCommit(begun.Value, Upsert(decision.Value, now), cancellationToken).ConfigureAwait(false);
+            return committed.IsError ? committed.Error : decision;
+        }
+    }
 
     public async ValueTask<Result<Unit>> Release(LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -76,16 +93,10 @@ internal sealed class SqliteLease(LedgerDatabase database, IProcessProbe probe, 
 
     private async ValueTask<Result<LeaseGrant>> Change(LeaseGrant grant, bool renew, CancellationToken cancellationToken)
     {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        var begun = await database.BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
-            return LedgerDatabase.Translate(begun.Error);
+            return begun.Error;
         }
 
         await using (begun.Value.ConfigureAwait(false))

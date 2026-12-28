@@ -27,6 +27,27 @@ internal sealed class JobEventWriter(ILedgerStore ledger, HeldLease held, EventF
     /// <summary>Whether the control plane still holds the lease: a failed write with the lease held is the runner's to retry and then end the job over.</summary>
     public bool HoldsLease() => held.Current is not null;
 
+    /// <summary>In a pause of the writes (issue 7057), waits until they are open again: no restart follows a pause, so nothing else would record the event later.</summary>
+    /// <param name="stopping">Ends the wait.</param>
+    /// <returns>True when a pause ended and the write is worth another try; false when there was no pause, or a stop came first.</returns>
+    public async ValueTask<bool> Reopened(CancellationToken stopping)
+    {
+        if (!held.IsPaused)
+        {
+            return false;
+        }
+
+        try
+        {
+            await held.WhenResumed(stopping).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Records one progress line (cleaned here) as round <paramref name="round"/>.</summary>
     /// <param name="start">The job.</param>
     /// <param name="round">Its number.</param>

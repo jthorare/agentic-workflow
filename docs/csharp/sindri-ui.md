@@ -29,6 +29,7 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
   `HttpClient` that never uses a proxy). A service locator outside a Host would fail `ARCH-DI-001`.
 - **Packages.** MIT Avalonia packages only, all `[12.1.6]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
   (the library), `Avalonia.Desktop` (the head), `Avalonia.Headless` and `Avalonia.Skia` (tests).
+  `Avalonia.Controls.WebView` `[12.1.2]` (the head, for the Workshop) has its own version numbers.
 
 ## U0: theme, ports and preferences (UI spec §14, §15, §18 U0)
 
@@ -880,7 +881,7 @@ U9 builds the Context page in stages that run in parallel after U9a0: the lens s
 
 The contract (T0): `GET /sindri/sessions` and `GET /sindri/sessions/{provider}/{id}` (`ISindriApi.Sessions`, `.Session`), the `Api/Sessions` records, the fake and the handler arms, and the `session/<provider>/<id>` deep link.
 
-**Views.** `Views/Agents/AgentsPage` (the head "N live · M asking · K outside a workflow", the provider, state and repo filters, the problem lines, the groups and the "Recently ended" fold), `SessionGroup`, `SessionRow` (chip, provider and title as a button that opens the sheet, where it runs, how long, and the pending Focus with its copy line), `EndedSessionRow` (with the resume command and Copy; the copied line starts with `cd <folder> &&` when the server names the session's folder, quoted for the shell) and `SessionSheetView` (the 520 px sheet: cwd, host, socket, state history, the pending Focus, and `LivePreviewHost`, the collapsed seam CO-7c fills). Rows are kept by ref across reads, so a refresh moves neither focus nor scroll. Every named line is a Border wrapper, and a row's name is provider, title, state, what it asks and host.
+**Views.** `Views/Agents/AgentsPage` (the head "N live · M asking · K outside a workflow", the provider, state and repo filters, the problem lines, the groups and the "Recently ended" fold), `SessionGroup`, `SessionRow` (chip, provider and title as a button that opens the sheet, where it runs, how long, and the pending Focus with its copy line), `EndedSessionRow` (with "Last message", which opens what the agent said last as plain text in a popup, as Enter on the row does; beside an open terminal only Enter does. Then the resume command and Copy; the copied line starts with `cd <folder> &&` when the server names the session's folder, quoted for the shell) and `SessionSheetView` (the 520 px sheet: cwd, host, socket, state history, the pending Focus, and `LivePreviewHost`, the collapsed seam CO-7c fills). Rows are kept by ref across reads, so a refresh moves neither focus nor scroll. Every named line is a Border wrapper, and a row's name is provider, title, state, what it asks and host.
 
 **Routes and codes.** The page reads `GET /sindri/sessions` every 5 s (`AgentsPageViewModel.PollEvery`) while it is shown and the window is not minimised; the sheet reads `GET /sindri/sessions/{provider}/{id}` and again on every event while open. `SND-SESSION-002` (the collector cannot see sessions on this system) is the page's one line, with no rows and the filters disabled; `SND-SESSION-404` is the sheet's "This session has ended." (the sheet stays open, Focus disabled); `SND-SESSION-001` and `-003` are problem lines above a list that still draws. None of them is a Not responding banner.
 
@@ -1080,6 +1081,27 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
 
+### The Workshop: a local app's page inside Sindri (#7046)
+
+The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
+
+- **Addresses.** `LocalAddress` allows `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`. A port alone means `localhost`. The page
+  asks it before every navigation: a link, a redirect, a frame and a new window. It cancels any other address and names the site in one line.
+  Sindri's own address does not open in the Workshop.
+- **Ports.** `IWebEngine` says what to install and opens an `IWebPage`. The tests use `FakeWebEngine`. The desktop head has `SystemWebEngine`,
+  the only code that uses `Avalonia.Controls.WebView`. What the page's scripts send is never read.
+- **Offscreen.** On Linux the engine draws into a picture, so sheets and the palette lie over the page. `aw-ui-driver screenshot` shows that
+  picture black. Use a screen grab for proof.
+- **Failures.** The package reports every load on Linux as a success. `GtkPageSignals` listens to WebKitGTK's own `load-failed` signal.
+- **Threads.** The UI thread waits for GTK's thread at each pointer move and key, inside the package. So GTK's thread must never wait for the UI
+  thread. `GtkPageSignals` answers `decide-policy` on GTK's thread. On Linux nothing subscribes to the package's `NavigationStarted` and
+  `NewWindowRequested`: those wait. `tests/ui-checks/workshop-freeze.sh` goes red when they come back.
+- **Message boxes.** `alert`, `confirm` and `prompt` get the answer Cancel, and one line says so. `window.open` from a script does
+  nothing; a link with a target opens in the same page. A file field opens the computer's file window.
+- **End.** The web page leaves the window when you go to another page, hide the window or quit. Then the engine's processes end. A page still
+  in the window when it closes can crash the app. When you come back, the last address loads again. Cookies and stored data don't survive this.
+- **Needs.** Linux needs WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu). Without it the page says so, and the rest of the app works.
+
 ### Desktop app bundle and Linux launcher (#6829)
 
 `scripts/install-cs.sh` (via `scripts/lib/install-desktop-app.sh`) packages and installs Sindri as a native desktop application on macOS and Linux:
@@ -1088,3 +1110,37 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 - **Linux (FreeDesktop `.desktop` + hicolor icons)**: `--publish` stages `desktop/{sindri.svg,sindri-128.png,sindri-256.png,sindri-512.png}`. `--link` writes `$AW_STATE_DIR/bin/cs/sindri-desktop` (which exports `DOTNET_ROOT`, `PATH`, and sibling binary env vars and execs `current/sindri-ui`), installs `dev.sindri.app.desktop` under `${XDG_DATA_HOME:-~/.local/share}/applications/` with `StartupWMClass=dev.sindri.app` (matching `X11PlatformOptions.WmClass` in `Composition.Compose`) and `MimeType=x-scheme-handler/sindri;`, and installs the icons under `icons/hicolor/`.
 - **Window icon & environment**: `ShellWindow` embeds `Assets/sindri-icon.png` as its `WindowIcon`. `DetachedProcessStarter.Enrich` ensures `DOTNET_ROOT`, `AW_SINDRI_JUDGE`, `AW_PACKETS_BIN`, `AW_UI_EVIDENCE_BIN`, and standard tool directories on `PATH` are present when the GUI app starts `sindri --headless`.
 - **Overrides and isolation**: `AW_SINDRI_APP_DIR` overrides the target folder (`AW_SINDRI_APP_DIR=none` skips desktop install). When `AW_STATE_DIR` is set to a scratch location other than `~/.agentic-workflow` and `AW_SINDRI_APP_DIR` is unset, desktop files stay isolated inside `$AW_STATE_DIR` and never touch `/Applications` or `~/.local/share`.
+
+## The Workshop: marking a fault on the running page (issue 7048)
+
+A person presses "Mark a fault", clicks a part of the running app and writes one sentence. The fault becomes a card, or it goes to the agent of a card.
+
+How the Workshop's page plugs it in:
+
+1. The class that shows the page implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with its pixels.
+2. The page makes one `FaultMarkViewModel` with that object, Sindri's API and address, and a clock. `OpenCard` is optional.
+3. `MarkLayer` goes in the same cell as the web view, after it, and only over the page itself. `FaultForm` goes beside it. Both take the view model as their data context.
+4. The page calls `Stop()` when it goes to another address or closes, because the mark belongs to the old page.
+
+The layer needs a web view that draws inside the window. A native child window would cover the layer.
+
+What keeps the page as it was: the layer takes the pointer, so the page gets no event, and a link leads nowhere. `page-part.js` only reads. It climbs from the
+point to the nearest button, link or field, looks into open shadow roots and frames of the same origin, and finds disabled controls too. It never reads the value of a field.
+
+Before the send, the form shows everything that goes along with the sentence:
+
+- The text: the page's path without its query, the part, its text and the window's size. The person can change it.
+- The picture, with a button that leaves it out. A picture that is one colour or almost all black is dropped, and the form says so.
+
+`PageText` takes secrets out before it shortens a text, because half a secret matches no rule. Words from the
+page stay short and on their own labelled line.
+
+A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id. A new mark
+starts a new one. While a fault is on its way, no other one starts. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
+
+`scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. Four things need the real page, so a person tries them in the app:
+
+1. A part in a scrolled area is found where it is drawn.
+2. A link leads nowhere while a person marks.
+3. The page's own listeners get no event.
+4. The picture shows the page. `RenderTargetBitmap` draws it black, so the picture has to be the web engine's own snapshot.
