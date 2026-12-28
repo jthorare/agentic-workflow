@@ -98,9 +98,60 @@ public sealed class BoardCardRailShellTests : FrameHost
     {
         shell.Navigate(DeepLink.HomeNeedsYou);
         Settle(window);
+        PickAddCard(window, shell);
+        Type(window, PhysicalKey.C, "c");
+
+        Assert.False(shell.Create.IsOpen);
+        Assert.Equal("c", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
+    });
+
+    // why: the app lays out (at Render) before the jobs posted at Loaded and below run, and Settle alone would run those first
+    private static void PickAddCard(Window window, ShellViewModel shell)
+    {
         shell.Navigate(DeepLink.BoardAddCard);
+        window.UpdateLayout();
         Settle(window);
         Settle(window);
+    }
+
+    private static bool? PageEnabled(Window window) => window.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "Page", StringComparison.Ordinal)).IsEnabled;
+
+    [Fact]
+    public Task The_menu_bar_Add_card_takes_the_keys_beside_a_docked_sheet() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.Navigate(new DeepLink(DeepLinkKind.Item, "ITM-1"));
+        Settle(window);
+        Assert.Equal((true, true), (shell.IsSheetShown, PageEnabled(window)));
+
+        PickAddCard(window, shell);
+        Type(window, PhysicalKey.C, "c");
+
+        Assert.False(shell.Create.IsOpen);
+        Assert.Equal("c", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
+    });
+
+    [Fact]
+    public Task The_menu_bar_Add_card_takes_no_keys_behind_a_covering_sheet() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        window.Width = 900;
+        Settle(window);
+        shell.Navigate(new DeepLink(DeepLinkKind.Item, "ITM-1"));
+        Settle(window);
+        Assert.Equal((true, false), (shell.IsSheetShown, PageEnabled(window)));
+
+        PickAddCard(window, shell);
+
+        Assert.False(window.FocusManager?.GetFocusedElement() is TextBox { Name: "BoardAddCardBox" });
+        Assert.Null(shell.Board.AddKeysFor);
+    });
+
+    [Fact]
+    public Task The_menu_bar_Add_card_takes_the_keys_with_the_Mate_drawer_open() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.Mate.Open();
+        Settle(window);
+
+        PickAddCard(window, shell);
         Type(window, PhysicalKey.C, "c");
 
         Assert.False(shell.Create.IsOpen);
