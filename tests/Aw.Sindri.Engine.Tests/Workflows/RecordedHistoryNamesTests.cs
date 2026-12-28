@@ -22,6 +22,16 @@ public sealed partial class RecordedHistoryNamesTests
         Assert.Empty(named);
     }
 
+    // made-up names: a container's starts with a digit, and a computer may be called 'testbox'
+    [Theory]
+    [InlineData("7@4f2a9c", 1)]
+    [InlineData("7@testbox", 1)]
+    [InlineData("7@test-runner.local", 1)]
+    [InlineData("7@buildbox", 1)]
+    [InlineData("1@test", 0)]
+    [InlineData("\"identity\": \"1@test\",", 0)]
+    public void A_name_counts_unless_it_is_exactly_test(string identity, int names) => Assert.Equal(names, Names(identity));
+
     private static int Names(string history)
     {
         var all = new StringBuilder(history);
