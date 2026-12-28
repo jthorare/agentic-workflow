@@ -182,7 +182,7 @@ public sealed class BoardCardReviewTests : IDisposable
     {
         var read = AwJson.Deserialize<CardReplyDetailView>("""{"card":{"version":4},"links":[{"kind":"pr","reference":"acme/api#7","at":"2026-01-02T03:04:05+00:00","from":null,"primary":false}]}"""u8.ToArray(), SindriApiClient.Json);
 
-        Assert.Equal([new CardLinkView("pr", "acme/api#7")], read.Value.Links!);
+        Assert.Equal([new CardLinkView("pr", "acme/api#7")], read.Value.Links);
     }
 
     private void Findings(int count) => ReviewFindingsRun.Serve(_server, "succeeded", findings: [.. Enumerable.Range(1, count).Select(static line => ReviewFindingsRun.Finding("src/a.cs", line, "issue", "Wrong"))]);
