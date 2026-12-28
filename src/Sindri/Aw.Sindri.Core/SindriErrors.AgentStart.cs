@@ -31,5 +31,8 @@ public static partial class SindriErrors
     /// <summary>SND-AGENT-020: Sindri can't tell yet whether the session is there: no scan has finished, the last one couldn't ask tmux, or tmux took too long. A client tries again.</summary>
     public static readonly ErrorDefinition AgentPaneUnknown = new("SND-AGENT-020", ErrorKind.Unavailable, "Sindri can't tell yet whether the session is there");
 
-    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentPaneUnknown, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept, AgentTerminalLimitReached];
+    /// <summary>SND-AGENT-021: the act id of a one-off start was used before, and the agent it made has ended (after a computer restart, for one) or runs in another repo or as another agent. Nothing is started; a new start takes a new act id.</summary>
+    public static readonly ErrorDefinition AgentStartEnded = new("SND-AGENT-021", ErrorKind.Conflict, "The agent this start made has ended");
+
+    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentPaneUnknown, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept, AgentTerminalLimitReached, AgentStartEnded];
 }

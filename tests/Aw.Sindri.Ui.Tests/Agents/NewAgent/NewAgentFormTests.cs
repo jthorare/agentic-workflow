@@ -241,6 +241,21 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
+    public async Task Error_021_keeps_the_prompt_and_the_next_press_sends_a_new_actId()
+    {
+        var form = Form();
+        form.Prompt = "go";
+        _route.Refuse("SND-AGENT-021", "the agent this start made has ended");
+
+        await form.Start(background: false, Token);
+        var shown = (form.FootError, form.IsOpen, form.Prompt);
+        await form.Retry(Token);
+
+        Assert.Equal(("the agent this start made has ended", true, "go"), shown);
+        Assert.Equal(["act000001", "act000002"], _route.Sent.Select(r => r.ActId), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_refusal_without_words_never_shows_the_code_alone()
     {
         var form = Form();

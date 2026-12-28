@@ -239,7 +239,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     // The plain name, not '=name': a window option takes a window target, and '=name' is not one (tmux 3.4: "no such window").
     private static List<string> Create(HostSession session, string script) =>
         ["new-session", "-d", "-s", session.Name, .. session.Size is { } size ? (string[])["-x", Text(size.Cols), "-y", Text(size.Rows)] : [], "-c", session.WorkDir, "sh", script,
-            .. session.RemainOnExit ? (string[])[";", "set-option", "-t", session.Name, "remain-on-exit", "on"] : []];
+            .. session.RemainOnExit ? (string[])[";", "set-option", "-t", session.Name, "remain-on-exit", "on"] : [],
+            .. session.StartMark is { } mark ? (string[])[";", "set-option", "-t", session.Name, StartMarkOption, mark] : []];
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 

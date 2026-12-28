@@ -23971,6 +23971,9 @@ Aw.Sindri.Core.Launch.ISessionPanes
 Aw.Sindri.Core.Launch.ISessionPanes.PaneId(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Ids.TmuxPaneId?>
 Aw.Sindri.Core.Launch.ISessionPanes.Running(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
 Aw.Sindri.Core.Launch.ISessionPanes.Socket.get -> string!
+Aw.Sindri.Core.Launch.ISessionPanes.StartMark(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Launch.HostSession.StartMark.get -> string?
+Aw.Sindri.Core.Launch.HostSession.StartMark.init -> void
 Aw.Sindri.Core.Launch.IStartChecks
 Aw.Sindri.Core.Launch.IStartChecks.Agent(Aw.Sindri.Core.Launch.AgentEntry! agent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Launch.AgentReadiness!>
 Aw.Sindri.Core.Launch.IStartChecks.FolderExists(string! path) -> bool
@@ -24097,7 +24100,7 @@ override Aw.Sindri.Core.Launches.TodaysSpend.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Launches.TodaysSpend.ToString() -> string!
 Aw.Sindri.Core.Launch.IStartedSessions
 Aw.Sindri.Core.Launch.IStartedSessions.Enter(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>
-Aw.Sindri.Core.Launch.IStartedSessions.Find(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Launch.StartedEntry?>
+Aw.Sindri.Core.Launch.IStartedSessions.Find(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.StartedEntry?>!>
 Aw.Sindri.Core.Launch.IStartedSessions.InMemory(Aw.Sindri.Core.Ids.ActId actId) -> Aw.Sindri.Core.Launch.StartedEntry?
 Aw.Sindri.Core.Launch.IStartedSessions.Keep(Aw.Sindri.Core.Ids.ActId actId, Aw.Sindri.Core.Launch.StartedEntry! entry) -> void
 static Aw.Sindri.Core.Events.AgentOpRecorded.KeyFor(Aw.Sindri.Core.Ids.ActId actId) -> string!

@@ -28,7 +28,7 @@ public sealed class RemoteStartSessionTests : IAsyncLifetime
     private const string Route = "/sindri/sessions";
     private const string Body = """{"repo":"demo","agent":"claude-code","prompt":"hi","worktree":false,"actId":"k3j9x0a1"}""";
 
-    private readonly FakeSessionHost _tmux = new();
+    private readonly FakeSessionHost _tmux = new() { AnswersPresence = true };
     private readonly InMemoryProfiles _profiles = new();
     private readonly FakeStartChecks _checks = new();
     private readonly InMemorySetupFacts _facts = new();
