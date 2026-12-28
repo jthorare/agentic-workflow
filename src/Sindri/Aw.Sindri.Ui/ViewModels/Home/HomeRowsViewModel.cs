@@ -290,7 +290,7 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
         List<HomeRowItem> first = [.. shown.Where(static r => string.Equals(r.Row.Group, "needs-you", StringComparison.Ordinal))];
         Patch.To(_needsYou.Rows, Split == HomeSplit.Minion ? [] : first, Held);
         Patch.To(_minion.Rows, Split == HomeSplit.Minion ? first : [], Held);
-        Patch.To(_moving.Rows, [.. shown.Where(static r => string.Equals(r.Row.Group, "moving", StringComparison.Ordinal))], Held);
+        Patch.To(_moving.Rows, MovingLines([.. shown.Where(static r => string.Equals(r.Row.Group, "moving", StringComparison.Ordinal))]), Held);
         HomeRowGroup[] all = [_needsYou, _minion, _moving];
         Patch.To(Groups, shown.Count == 0 ? [_needsYou] : [.. all.Where(static g => g.Rows.Count > 0)]);
     }

@@ -104,6 +104,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         Health.Follow(ReadQueue);
         Health.FollowOnBeat(ReadHomeRows, IsHomeRowsBehind);
         HomeRows.MovingExpandedChanged += (_, _) => Remember(p => p with { HomeMovingExpanded = HomeRows.MovingExpanded });
+        HomeRows.AgentsRequested += (_, _) => GoTo(PageId.Agents);
         Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
     }

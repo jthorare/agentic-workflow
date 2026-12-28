@@ -17,6 +17,8 @@ internal sealed class HomeRowItem : IRowItem
     /// <inheritdoc cref="Why" />
     internal const string From = "from";
 
+    private const string ShowAllKey = "home.moving.show-all";
+
     private HomeRowItem(HomeRowView row)
     {
         Row = row;
@@ -101,6 +103,15 @@ internal sealed class HomeRowItem : IRowItem
             WaitsOn = needsYou ? null : Waits(row.WaitsOn),   // why: the Needs you header already says who (spec §7.1); only Moving's rows vary
         };
     }
+
+    /// <summary>True on the line that opens Agents, which is no row of the API.</summary>
+    internal bool IsShowAll => string.Equals(Key, ShowAllKey, StringComparison.Ordinal);
+
+    /// <summary>The line after Moving's last shown one.</summary>
+    /// <param name="title">Its words.</param>
+    /// <returns>The line.</returns>
+    internal static HomeRowItem ShowAll(string title) =>
+        new(new HomeRowView(ShowAllKey, 0, string.Empty, "moving", title, [], string.Empty, default, new HomeRankView(0, 0, 0, 0), [], [], "open", SnoozeUntil: null, DoneAt: null, [], new HomeSourceView("app", default, Connection: null))) { Kind = "item" };
 
     /// <summary>Takes the values of a newer read of the same row. It says it changed only when something the row draws or a screen reader hears differs, so an unchanged row is not read again.</summary>
     /// <param name="fresh">The newer row, with the same key.</param>
